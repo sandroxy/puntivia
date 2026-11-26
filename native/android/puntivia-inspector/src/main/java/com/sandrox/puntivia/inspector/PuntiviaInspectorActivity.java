@@ -66,6 +66,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     };
     private boolean foreground, mapPage, prompted, expanded, explicitWatch, active, fresh, failedMap;
     private boolean centerOnNextFix = true;
+    private final InspectorAddress deviceAddress = new InspectorAddress(), pickedAddress = new InspectorAddress();
     private LocationFix fix;
     private GeoPoint selected;
     private boolean pendingReference;
@@ -119,13 +120,20 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             render();
         });
         ui.recenter.setOnClickListener(v -> recenter());
+        ui.north.setOnClickListener(v -> { if (map != null) map.resetNorth(); updateCompass(); });
+        ui.clearPoint.setOnClickListener(v -> {
+            if (map != null) map.clearPoint();
+            selected = null;
+            pickedAddress.clear();
+            render();
+        });
+        ui.copyPick.setOnClickListener(v -> { if (selected != null) copyCoordinates(selected); });
+        ui.pickedAddress.setOnClickListener(v -> { if (pickedAddress.failed) { pickedAddress.clear(); render(); } });
+        ui.deviceAddress.setOnClickListener(v -> { if (deviceAddress.failed) { deviceAddress.clear(); render(); } });
         ui.copy.setOnClickListener(v -> {
             if (fix == null)
                 return;
-            ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE))
-                    .setPrimaryClip(ClipData.newPlainText(ui.s(pv_coordinates), fmt.point(fix.coordinate)));
-            if (Build.VERSION.SDK_INT < 33)
-                Toast.makeText(this, pv_copied, Toast.LENGTH_SHORT).show();
+            copyCoordinates(fix.coordinate);
         });
         ui.primary.setOnClickListener(v -> primary());
         diagnostics = runtime.observeDiagnostics(() -> {
@@ -164,7 +172,15 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         super.onPause();
     }
     private boolean mapVisible, previouslyReady;
+    private void copyCoordinates(GeoPoint point) {
+        ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE))
+                .setPrimaryClip(ClipData.newPlainText(ui.s(pv_coordinates), fmt.point(point)));
+        if (Build.VERSION.SDK_INT < 33) Toast.makeText(this, pv_copied, Toast.LENGTH_SHORT).show();
+    }
+
     private void pauseMap() {
+        deviceAddress.clear();
+        pickedAddress.clear();
         if (mapVisible && map != null)
             map.onPause();
         mapVisible = false;
@@ -220,6 +236,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (!runtime.hasConsent())
             clearPrivate();
         if (!runtime.hasForegroundPermission() || !runtime.servicesEnabled()) {
+            deviceAddress.clear();
             stopMapWatch();
             tools.stopOwned();
             if (map != null)
@@ -312,12 +329,13 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             try {
                 map = new PuntiviaMap(this, runtime, new PuntiviaMap.Listener() {
                     public void onTap(GeoPoint p) {
-                        select(p, false);
+                        select(p);
                     }
                     public void onError(LocationProblem problem) {
                         mapError = problem;
                         render();
                     }
+                    public void onCameraChanged() { updateCompass(); }
                     public void onCameraGesture() {
                         centerOnNextFix = false;
                     }
@@ -341,18 +359,18 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (pendingReference && map != null) {
             pendingReference = false;
             boolean bd = runtime.coordinateSystem == CoordinateSystem.BD09LL;
-            select(new GeoPoint(bd ? 39.91510 : 39.90882, bd ? 116.40390 : 116.39747, runtime.coordinateSystem),
-                    true);
+            select(new GeoPoint(bd ? 39.91510 : 39.90882, bd ? 116.40390 : 116.39747, runtime.coordinateSystem));
         }
     }
-    private void select(GeoPoint point, boolean center) {
+    private void select(GeoPoint point) {
         if (map == null)
             return;
         centerOnNextFix = false;
         expanded = true;
         try {
-            map.setPoint(point, center);
+            map.setPoint(point, true);
             selected = point;
+            ui.floating.scrollTo(0, 0);
         } catch (LocationProblem e) {
             mapError = e;
         }
@@ -443,6 +461,25 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         return Math.max(0L, (System.currentTimeMillis() - timestamp) / 1000);
     }
 
+    private void updateCompass() {
+        if (ui == null) return;
+        float angle = map == null ? 0 : map.northAngle();
+        GeoPoint center = map == null ? null : map.centerPoint();
+        ui.mapSlot.setContentDescription(center == null ? ui.s(pv_map) : fmt.row(pv_map, fmt.point(center)));
+        ui.needle.setRotation(angle);
+        ui.north.setContentDescription(ui.s(pv_north_reset) + " · " + Math.round(angle) + "°");
+        ui.north.setVisibility(map == null ? View.GONE : View.VISIBLE);
+    }
+
+    private void showAddress(android.widget.TextView label, InspectorAddress state, GeoPoint point, boolean device) {
+        boolean visible = point != null && expanded && foreground && mapPage && map != null && runtime.hasConsent();
+        label.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (!visible) return;
+        state.update(map, point, device, this::render);
+        label.setText(fmt.row(pv_address, state.address != null ? state.address : ui.s(state.failed ? pv_address_missing : pv_address_loading)));
+        label.setClickable(state.failed);
+    }
+
     private void render() {
         if (!mapPage)
             return;
@@ -479,7 +516,14 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         ui.arrow.setImageResource(expanded ? R.drawable.pv_up : R.drawable.pv_down);
         ui.details.setText(fmt.sample(fix));
         ui.details.setVisibility(expanded && allowed ? View.VISIBLE : View.GONE);
-        ui.selection.setText(selected == null ? "" : fmt.row(pv_selection, fmt.point(selected)));
+        boolean picked = expanded && selected != null && allowed;
+        ui.pickedHeading.setVisibility(picked ? View.VISIBLE : View.GONE);
+        ui.pickedActions.setVisibility(picked ? View.VISIBLE : View.GONE);
+        ui.deviceHeading.setVisibility(expanded && allowed ? View.VISIBLE : View.GONE);
+        ui.selection.setText(selected == null ? "" : fmt.point(selected));
+        showAddress(ui.pickedAddress, pickedAddress, selected, false);
+        showAddress(ui.deviceAddress, deviceAddress, permission && service && fix != null ? fix.coordinate : null, true);
+        updateCompass();
         ui.selection.setVisibility(expanded && selected != null ? View.VISIBLE : View.GONE);
         ui.copy.setVisibility(expanded && fix != null ? View.VISIBLE : View.GONE);
         int action = !allowed                               ? pv_grant

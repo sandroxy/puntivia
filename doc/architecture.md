@@ -22,6 +22,8 @@ A standalone map host adds a policy for consent, permission requests and next-la
 
 ## Navigation and spatial operations
 
+In the expanded map card, the selection and the device each own a cancellable reverse geocode. A new selection supersedes its previous search. The device section reuses a result within 50 metres and starts at most one automatic lookup every 30 seconds. A failed lookup can be retried from its address row. These lookups use the map SDK's configured coordinate system and never delay a location fix.
+
 The native baseline provides location and map surfaces. The following boundaries guide subsequent modules when they have implementations and device evidence.
 
 | Capability | Inputs and outputs | Host decisions |

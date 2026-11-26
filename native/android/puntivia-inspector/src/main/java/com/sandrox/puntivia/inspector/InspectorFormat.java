@@ -34,7 +34,29 @@ final class InspectorFormat {
     String sample(LocationFix fix) {
         if (fix == null)
             return s(pv_no_fix);
-        return point(fix.coordinate) + "\n" + row(pv_accuracy, accuracy(fix)) + "\n"
+        LocationDetails d = fix.details;
+        int source;
+        switch (d.source) {
+            case GNSS: source = pv_gnss; break;
+            case WIFI: source = pv_wifi; break;
+            case CELLULAR: source = pv_cellular; break;
+            case NETWORK: source = pv_network; break;
+            case OFFLINE: source = pv_offline; break;
+            case CACHE: source = pv_cache; break;
+            default: source = pv_unknown;
+        }
+        String environment = s(d.environment == LocationDetails.Environment.INDOOR ? pv_indoor
+                : d.environment == LocationDetails.Environment.OUTDOOR ? pv_outdoor : pv_undetermined);
+        StringBuilder observations = new StringBuilder(row(pv_source, s(source)))
+                .append("\n").append(row(pv_environment, environment));
+        if (d.floor != null) observations.append("\n").append(row(pv_floor, d.floor));
+        if (d.satellites != null) observations.append("\n").append(row(pv_satellites, String.valueOf(d.satellites)));
+        if (d.satelliteSignal != LocationDetails.Signal.UNKNOWN) {
+            int quality = d.satelliteSignal == LocationDetails.Signal.GOOD ? pv_good
+                    : d.satelliteSignal == LocationDetails.Signal.MODERATE ? pv_moderate : pv_weak;
+            observations.append("\n").append(row(pv_signal, s(quality)));
+        }
+        return point(fix.coordinate) + "\n" + row(pv_accuracy, accuracy(fix)) + "\n" + observations + "\n"
                 + row(pv_sampled, fix.sampledAtMs == null ? s(pv_unknown) : clock(fix.sampledAtMs)) + "\n"
                 + row(pv_received, clock(fix.receivedAtMs));
     }

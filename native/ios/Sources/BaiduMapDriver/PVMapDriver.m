@@ -94,6 +94,26 @@ static PVMapEngine *engine;
 
 - (void)setDarkAppearance:(BOOL)dark { self.surface.mapThemeMode = dark ? BMKMapThemeModeBasicDark : BMKMapThemeModeBasic; }
 
+- (void)clearPoint {
+    if (self.pin) [self.surface removeAnnotation:self.pin];
+    self.pin = nil;
+}
+
+- (void)resetNorth { self.surface.rotation = 0; }
+
+- (CLLocationCoordinate2D)centerCoordinate { return self.surface.centerCoordinate; }
+
+- (double)northAngle {
+    if (!self.surface.rotation) return 0;
+    CLLocationCoordinate2D c = self.surface.centerCoordinate;
+    CGPoint origin = [self.surface convertCoordinate:c toPointToView:self.surface];
+    BOOL reverse = c.latitude > 88;
+    c.latitude += reverse ? -1 : 1;
+    CGPoint north = [self.surface convertCoordinate:c toPointToView:self.surface];
+    double sign = reverse ? -1 : 1;
+    return atan2(sign * (north.x - origin.x), sign * (origin.y - north.y)) * 180 / M_PI;
+}
+
 - (void)clearLocation {
     if (self.locationPin) [self.surface removeAnnotation:self.locationPin];
     if (self.accuracyCircle) [self.surface removeOverlay:self.accuracyCircle];
@@ -108,6 +128,10 @@ static PVMapEngine *engine;
     view.strokeColor = [UIColor.systemBlueColor colorWithAlphaComponent:0.4];
     view.lineWidth = 1;
     return view;
+}
+
+- (void)mapStatusDidChanged:(BMKMapView *)mapView {
+    if (self.cameraChanged) self.cameraChanged();
 }
 
 - (void)mapView:(BMKMapView *)mapView regionWillChangeAnimated:(BOOL)animated reason:(BMKRegionChangeReason)reason {
@@ -153,6 +177,7 @@ static PVMapEngine *engine;
     self.locationPin = nil;
     self.accuracyCircle = nil;
     self.cameraGesture = nil;
+    self.cameraChanged = nil;
     self.tap = nil;
     self.authentication = nil;
     [engine.maps removeObject:self];

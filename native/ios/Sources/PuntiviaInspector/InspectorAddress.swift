@@ -1,0 +1,46 @@
+import CoreLocation
+import PuntiviaLocation
+import PuntiviaMap
+
+/// Each card section owns its query. Only the device section reuses a nearby address.
+@MainActor final class InspectorAddress {
+    private var anchor: GeoPoint?, request: Subscription?, nextSearch: TimeInterval = 0
+    private(set) var address: String?, failed = false
+
+    func clear() {
+        request?.close()
+        request = nil
+        anchor = nil
+        address = nil
+        failed = false
+        nextSearch = 0
+    }
+
+    func update(map: PuntiviaMap, point: GeoPoint, device: Bool, changed: @escaping () -> Void) {
+        if let anchor {
+            if anchor.latitude == point.latitude && anchor.longitude == point.longitude { return }
+            if device {
+                let from = CLLocation(latitude: anchor.latitude, longitude: anchor.longitude)
+                if from.distance(from: CLLocation(latitude: point.latitude, longitude: point.longitude)) <= 50 { return }
+            }
+        }
+        let earliest = nextSearch
+        clear()
+        nextSearch = earliest
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now >= earliest else { return }
+        anchor = point
+        nextSearch = device ? now + 30 : 0
+        do {
+            request = try map.reverseGeocode(point) { [weak self] result in
+                guard let self else { return }
+                self.request = nil
+                switch result {
+                case .success(let value): self.address = value
+                case .failure: self.failed = true
+                }
+                changed()
+            }
+        } catch { failed = true }
+    }
+}

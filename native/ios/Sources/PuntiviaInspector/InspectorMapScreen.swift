@@ -8,6 +8,10 @@ import UIKit
     private let disclosure = UIButton(type: .system), detail = UILabel(), selection = UILabel()
     private let copyButton = UIButton(type: .system), action = UIButton(type: .system),
         recenter = UIButton(type: .system)
+    private let pickedHeading = UILabel(), deviceHeading = UILabel(), pickedActions = UIStackView()
+    private let clearButton = UIButton(type: .system), copyPick = UIButton(type: .system), north = UIButton(type: .system)
+    private let deviceAddressLine = UIButton(type: .system), pickedAddressLine = UIButton(type: .system)
+    private let deviceAddress = InspectorAddress(), pickedAddress = InspectorAddress()
     private var map: PuntiviaMap?, subscription: Subscription?, timer: Timer?
     private var fix: LocationFix?, selected: GeoPoint?, problem: LocationProblem?, mapError: LocationProblem?
     private var expanded = false, live = false, fresh = false, appeared = false, explicitWatch = false
@@ -25,6 +29,10 @@ import UIKit
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .pvCanvas
+        slot.accessibilityIdentifier = "puntivia.surface"
+        slot.accessibilityLabel = t("map")
+        slot.isAccessibilityElement = true
+        slot.accessibilityTraits = [.allowsDirectInteraction]
         slot.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(slot)
         card.translatesAutoresizingMaskIntoConstraints = false
@@ -44,13 +52,39 @@ import UIKit
         disclosure.contentHorizontalAlignment = .fill
         disclosure.titleLabel?.numberOfLines = 0
         stack.addArrangedSubview(disclosure)
+        for (label, key, id) in [(pickedHeading, "selection", "pickedHeading"), (deviceHeading, "device_point", "deviceHeading")] {
+            label.text = t(key)
+            label.font = .preferredFont(forTextStyle: .headline)
+            label.adjustsFontForContentSizeCategory = true
+            label.setContentCompressionResistancePriority(.required, for: .vertical)
+            label.accessibilityTraits.insert(.header)
+            label.accessibilityIdentifier = "puntivia." + id
+        }
         for (label, id) in [(detail, "sample"), (selection, "selection")] {
+            label.setContentCompressionResistancePriority(.required, for: .vertical)
             label.font = .preferredFont(forTextStyle: .subheadline)
             label.adjustsFontForContentSizeCategory = true
             label.numberOfLines = 0
             label.textColor = .label
             label.accessibilityIdentifier = "puntivia." + id
-            stack.addArrangedSubview(label)
+        }
+        for (line, id) in [(deviceAddressLine, "deviceAddress"), (pickedAddressLine, "pickedAddress")] {
+            line.accessibilityIdentifier = "puntivia." + id
+            line.contentHorizontalAlignment = .leading
+            line.titleLabel?.font = .preferredFont(forTextStyle: .subheadline)
+            line.titleLabel?.numberOfLines = 0
+            line.addTarget(self, action: #selector(retryAddress(_:)), for: .touchUpInside)
+        }
+        configure(clearButton, id: "clearPoint", selector: #selector(clearSelection))
+        clearButton.configuration = button(t("clear_point"), "xmark.circle")
+        configure(copyPick, id: "copyPick", selector: #selector(copySelection))
+        copyPick.configuration = button(t("copy_pick"), "doc.on.doc")
+        pickedActions.spacing = 5
+        pickedActions.distribution = .fillEqually
+        pickedActions.addArrangedSubview(copyPick)
+        pickedActions.addArrangedSubview(clearButton)
+        for item in [pickedHeading, selection, pickedAddressLine, pickedActions, deviceHeading, detail, deviceAddressLine] as [UIView] {
+            stack.addArrangedSubview(item)
         }
         configure(copyButton, id: "copy", selector: #selector(copyPoint))
         copyButton.configuration = button(t("copy"), "doc.on.doc")
@@ -66,11 +100,28 @@ import UIKit
         recenter.accessibilityLabel = t("recenter")
         recenter.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(recenter)
+        configure(north, id: "north", selector: #selector(resetNorth))
+        var compass = recenter.configuration!
+        compass.image = UIImage(systemName: "location.north.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13))
+        compass.title = t("north_symbol")
+        compass.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+            var a = attributes
+            a.font = .preferredFont(forTextStyle: .caption2)
+            return a
+        }
+        compass.imagePlacement = .top
+        compass.contentInsets = .zero
+        compass.baseForegroundColor = .systemRed
+        north.configuration = compass
+        north.accessibilityLabel = t("north_reset")
+        north.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(north)
         let safe = view.safeAreaLayoutGuide
         let preferredWidth = card.widthAnchor.constraint(equalTo: safe.widthAnchor, constant: -28)
         preferredWidth.priority = .defaultHigh
         let preferredHeight = card.heightAnchor.constraint(equalTo: stack.heightAnchor, constant: 18)
-        preferredHeight.priority = .defaultHigh
+        // Let the viewport cap shorten the card while its content scrolls at full height.
+        preferredHeight.priority = .defaultLow
         NSLayoutConstraint.activate([
             slot.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             slot.trailingAnchor.constraint(equalTo: view.trailingAnchor),
@@ -80,7 +131,7 @@ import UIKit
             card.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
             card.widthAnchor.constraint(lessThanOrEqualToConstant: 450),
             card.widthAnchor.constraint(lessThanOrEqualTo: safe.widthAnchor, constant: -28), preferredWidth,
-            card.heightAnchor.constraint(lessThanOrEqualTo: safe.heightAnchor, multiplier: 0.55), preferredHeight,
+            card.heightAnchor.constraint(lessThanOrEqualTo: safe.heightAnchor, multiplier: 0.44), preferredHeight,
             stack.topAnchor.constraint(equalTo: card.contentLayoutGuide.topAnchor, constant: 9),
             stack.bottomAnchor.constraint(equalTo: card.contentLayoutGuide.bottomAnchor, constant: -9),
             stack.leadingAnchor.constraint(equalTo: card.contentLayoutGuide.leadingAnchor, constant: 15),
@@ -88,6 +139,9 @@ import UIKit
             stack.widthAnchor.constraint(equalTo: card.frameLayoutGuide.widthAnchor, constant: -30),
             recenter.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -16),
             recenter.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -34),
+            north.centerXAnchor.constraint(equalTo: recenter.centerXAnchor),
+            north.bottomAnchor.constraint(equalTo: recenter.topAnchor, constant: -8),
+            north.widthAnchor.constraint(equalToConstant: 48), north.heightAnchor.constraint(equalToConstant: 48),
             recenter.widthAnchor.constraint(equalToConstant: 48),
             recenter.heightAnchor.constraint(equalToConstant: 48),
         ])
@@ -125,6 +179,8 @@ import UIKit
         render()
     }
     func suspend() {
+        deviceAddress.clear()
+        pickedAddress.clear()
         subscription?.close()
         subscription = nil
         live = false
@@ -137,6 +193,7 @@ import UIKit
         }
     }
     func loseAccess() {
+        deviceAddress.clear()
         if let error = problem, ["permissionDenied", "servicesDisabled"].contains(error.code) { problem = nil }
         subscription?.close()
         subscription = nil
@@ -166,11 +223,12 @@ import UIKit
         if map == nil && !mapFailed {
             do {
                 let surface = try PuntiviaMap(
-                    runtime: owner.runtime, onTap: { [weak self] in self?.pick($0, center: false) },
+                    runtime: owner.runtime, onTap: { [weak self] in self?.pick($0) },
                     onError: { [weak self] in
                         self?.mapError = $0
                         self?.render()
                     })
+                surface.onCameraChanged = { [weak self] in self?.updateCompass() }
                 surface.onCameraGesture = { [weak self] in self?.centerOnNextFix = false }
                 surface.setLabelLanguage(t.usesChineseLabels ? .chinese : .english)
                 surface.setDarkAppearance(traitCollection.userInterfaceStyle == .dark)
@@ -194,7 +252,7 @@ import UIKit
             if let point = try? GeoPoint(
                 latitude: bd ? 39.91510 : 39.90882, longitude: bd ? 116.40390 : 116.39747, coordinateSystem: system)
             {
-                pick(point, center: true)
+                pick(point)
             }
         }
     }
@@ -206,12 +264,13 @@ import UIKit
         }
     }
 
-    private func pick(_ p: GeoPoint, center: Bool) {
+    private func pick(_ p: GeoPoint) {
         centerOnNextFix = false
         expanded = true
         do {
-            try map?.setPoint(p, center: center)
+            try map?.setPoint(p, center: true)
             selected = p
+            card.setContentOffset(.zero, animated: false)
         } catch let e as LocationProblem { mapError = e } catch {}
         render()
     }
@@ -243,6 +302,37 @@ import UIKit
     @objc private func toggle() {
         expanded.toggle()
         render()
+    }
+    @objc private func clearSelection() {
+        map?.clearPoint()
+        pickedAddress.clear()
+        selected = nil
+        render()
+    }
+    @objc private func copySelection() {
+        guard let selected else { return }
+        UIPasteboard.general.string = t.point(selected)
+        UIAccessibility.post(notification: .announcement, argument: t("copied"))
+    }
+    @objc private func resetNorth() { map?.resetNorth(); updateCompass() }
+    private func updateCompass() {
+        slot.accessibilityValue = map?.centerPoint.map(t.point)
+        north.isHidden = map == nil
+        let degrees = map?.northAngle ?? 0
+        north.imageView?.transform = CGAffineTransform(rotationAngle: degrees * .pi / 180)
+        north.accessibilityValue = "\(Int(degrees.rounded()))°"
+    }
+    @objc private func retryAddress(_ sender: UIButton) {
+        let state = sender === deviceAddressLine ? deviceAddress : pickedAddress
+        if state.failed { state.clear(); render() }
+    }
+    private func showAddress(_ line: UIButton, _ state: InspectorAddress, point: GeoPoint?, device: Bool) {
+        guard let point, expanded, appeared, let map, owner.runtime.hasConsent else { line.isHidden = true; return }
+        state.update(map: map, point: point, device: device) { [weak self] in self?.render() }
+        line.isHidden = false
+        line.setTitle(t.row("address", state.address ?? t(state.failed ? "address_missing" : "address_loading")), for: .normal)
+        line.isUserInteractionEnabled = state.failed
+        line.accessibilityTraits = state.failed ? .button : .staticText
     }
     @objc private func copyPoint() {
         if let fix {
@@ -349,7 +439,13 @@ import UIKit
         disclosure.accessibilityValue = t(state) + ". " + subtitle
         detail.text = t.sample(fix)
         detail.isHidden = !expanded || !allowed
-        selection.text = selected.map { t.row("selection", t.point($0)) }
+        pickedHeading.isHidden = !expanded || selected == nil
+        pickedActions.isHidden = pickedHeading.isHidden
+        deviceHeading.isHidden = !expanded || !allowed
+        selection.text = selected.map(t.point)
+        showAddress(pickedAddressLine, pickedAddress, point: selected, device: false)
+        showAddress(deviceAddressLine, deviceAddress, point: owner.ready ? fix?.coordinate : nil, device: true)
+        updateCompass()
         selection.isHidden = !expanded || selected == nil
         copyButton.isHidden = !expanded || fix == nil
         let cta =

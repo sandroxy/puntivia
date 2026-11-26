@@ -35,11 +35,14 @@ struct InspectorText {
     }
     func sample(_ fix: LocationFix?) -> String {
         guard let fix else { return self("no_fix") }
-        return [
-            point(fix.coordinate), row("accuracy", accuracy(fix)),
+        var lines = [point(fix.coordinate), row("accuracy", accuracy(fix)),
+                     row("source", self(fix.details.source == .system ? "system_source" : "unknown")),
+                     row("environment", self(fix.details.environment == .indoor ? "indoor" : "undetermined"))]
+        if let floor = fix.details.floor { lines.append(row("floor", floor)) }
+        return (lines + [
             row("sampled", fix.sampledAtMs.map(time) ?? self("unknown")),
             row("received", time(fix.receivedAtMs)),
-        ].joined(separator: "\n")
+        ]).joined(separator: "\n")
     }
     func problem(_ p: LocationProblem) -> String {
         ([p.stage, p.code] + [p.nativeDomain, p.nativeCode.map(String.init)].compactMap { $0 }).joined(

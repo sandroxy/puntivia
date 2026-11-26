@@ -9,8 +9,12 @@ import UIKit
     private static let openMaps = NSHashTable<PuntiviaMap>.weakObjects()
     private let runtime: PuntiviaLocation
     private let driver = PVMapDriver()
+    private var addresses = [UUID: PVAddressRequest]()
     private var closed = false
     public let view: UIView
+    public var onCameraChanged: (() -> Void)? {
+        didSet { driver.cameraChanged = onCameraChanged }
+    }
     public var onCameraGesture: (() -> Void)? {
         didSet { driver.cameraGesture = onCameraGesture }
     }
@@ -71,6 +75,33 @@ import UIKit
 
     public func setDarkAppearance(_ dark: Bool) { if !closed { driver.setDarkAppearance(dark) } }
 
+    /// Resolves a supplied map point in the session's coordinate system. Closing cancels its reply.
+    public func reverseGeocode(_ point: GeoPoint, completion: @escaping (Result<String, LocationProblem>) -> Void) throws -> Subscription {
+        guard !closed else { throw LocationProblem("mapClosed", stage: "reverseGeocode") }
+        try runtime.requireSupportedPoint(point)
+        let id = UUID()
+        let coordinate = CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
+        addresses[id] = PVAddressRequest(coordinate: coordinate) { [weak self] address, code in
+            guard self?.addresses.removeValue(forKey: id) != nil else { return }
+            if let address, !address.isEmpty { completion(.success(address)) }
+            else { completion(.failure(LocationProblem("addressUnavailable", stage: "reverseGeocode", nativeCode: code?.intValue))) }
+        }
+        return Subscription { [weak self] in self?.addresses.removeValue(forKey: id)?.cancel() }
+    }
+
+    public func clearPoint() { if !closed { driver.clearPoint() } }
+    public var centerPoint: GeoPoint? {
+        guard !closed else { return nil }
+        let center = driver.centerCoordinate()
+        guard let point = try? GeoPoint(latitude: center.latitude, longitude: center.longitude, coordinateSystem: runtime.coordinateSystem),
+              (try? runtime.requireSupportedPoint(point)) != nil else { return nil }
+        return point
+    }
+
+    public func resetNorth() { if !closed { driver.resetNorth() } }
+    /// Clockwise screen angle of geographic north.
+    public var northAngle: Double { closed ? 0 : driver.northAngle() }
+
     public func clearLocation() { if !closed { driver.clearLocation() } }
 
     public func appear() { if !closed { driver.appear() } }
@@ -79,6 +110,8 @@ import UIKit
     public func close() {
         guard !closed else { return }
         closed = true
+        addresses.values.forEach { $0.cancel() }
+        addresses.removeAll()
         Self.openMaps.remove(self)
         driver.close()
     }

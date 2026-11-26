@@ -24,10 +24,13 @@ final class InspectorViews {
     final int ink, muted, accent, tint, canvas, surface, outline;
     final LinearLayout root, tabs, tools, card;
     final FrameLayout body, mapPage, mapSlot;
-    final ScrollView toolScroll;
+    final ScrollView toolScroll, floating;
     final TextView title, subtitle, details, selection, primary, copy;
     final ImageView arrow;
-    final View disclosure, recenter;
+    final View disclosure, recenter, north;
+    final ImageView needle;
+    final TextView deviceHeading, pickedHeading, deviceAddress, pickedAddress, clearPoint, copyPick;
+    final LinearLayout pickedActions;
     final View[] tab = new View[2];
 
     InspectorViews(Context context) {
@@ -47,14 +50,15 @@ final class InspectorViews {
         root.addView(body, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
         mapPage = new FrameLayout(context);
         mapSlot = new FrameLayout(context);
+        mapSlot.setTag("puntivia.surface");
         mapPage.addView(mapSlot, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
         body.addView(mapPage);
         card = column();
         card.setPadding(dp(14), dp(4), dp(14), dp(5));
-        ScrollView floating = new ScrollView(context) {
+        floating = new ScrollView(context) {
             @Override
             protected void onMeasure(int w, int h) {
-                int cap = Math.max(dp(80), mapPage.getHeight() / 2);
+                int cap = Math.max(dp(80), mapPage.getHeight() * 44 / 100);
                 if (mapPage.getHeight() > 0)
                     h = MeasureSpec.makeMeasureSpec(cap, MeasureSpec.AT_MOST);
                 super.onMeasure(w, h);
@@ -96,8 +100,22 @@ final class InspectorViews {
         details.setTextIsSelectable(true);
         selection = text(14, muted, false);
         selection.setTag("puntivia.selection");
-        card.addView(details);
+        pickedHeading = sectionTitle(pv_selection, "pickedHeading");
+        deviceHeading = sectionTitle(pv_device_point, "deviceHeading");
+        pickedAddress = addressLine("pickedAddress");
+        deviceAddress = addressLine("deviceAddress");
+        card.addView(pickedHeading);
         card.addView(selection);
+        card.addView(pickedAddress);
+        pickedActions = row();
+        copyPick = button(pv_copy_pick, "copyPick", null);
+        clearPoint = button(pv_clear_point, "clearPoint", null);
+        pickedActions.addView(copyPick, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
+        pickedActions.addView(clearPoint, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
+        card.addView(pickedActions);
+        card.addView(deviceHeading);
+        card.addView(details);
+        card.addView(deviceAddress);
         copy = button(pv_copy, "copy", null);
         primary = button(pv_enable, "primary", null);
         card.addView(copy);
@@ -112,6 +130,20 @@ final class InspectorViews {
         targetParams.setMargins(dp(16), 0, dp(16), dp(35));
         mapPage.addView(target, targetParams);
         recenter = target;
+        LinearLayout compass = column();
+        compass.setGravity(Gravity.CENTER);
+        makeAction(compass, "north", 24, surface);
+        needle = new ImageView(context);
+        needle.setImageResource(R.drawable.pv_north);
+        compass.addView(needle, square(22));
+        TextView northLabel = text(11, ink, true);
+        northLabel.setText(pv_north_symbol);
+        compass.addView(northLabel);
+        compass.setElevation(dp(4));
+        FrameLayout.LayoutParams compassParams = new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.BOTTOM | Gravity.END);
+        compassParams.setMargins(dp(16), 0, dp(16), dp(90));
+        mapPage.addView(compass, compassParams);
+        north = compass;
         toolScroll = new ScrollView(context);
         toolScroll.setFillViewport(true);
         tools = column();
@@ -126,6 +158,20 @@ final class InspectorViews {
         addTab(1, pv_tools, R.drawable.pv_tools);
     }
 
+    private TextView sectionTitle(int label, String id) {
+        TextView v = text(16, ink, true);
+        v.setText(label);
+        v.setPadding(0, dp(8), 0, dp(2));
+        v.setTag("puntivia." + id);
+        if (android.os.Build.VERSION.SDK_INT >= 28) v.setAccessibilityHeading(true);
+        return v;
+    }
+    private TextView addressLine(String id) {
+        TextView v = text(14, muted, false);
+        v.setTag("puntivia." + id);
+        v.setPadding(0, dp(4), 0, dp(6));
+        return v;
+    }
     String s(int id) {
         return context.getString(id);
     }
