@@ -7,7 +7,10 @@ public final class LocationFix {
     public final long receivedAtMs;
     public final Double horizontalAccuracyMeters;
 
-    LocationFix(GeoPoint coordinate, Long sampledAtMs, long receivedAtMs, Double accuracyMeters) {
+    public final LocationDetails details;
+
+    LocationFix(GeoPoint coordinate, Long sampledAtMs, long receivedAtMs, Double accuracyMeters, LocationDetails details) {
+        this.details = details;
         this.coordinate = coordinate;
         this.sampledAtMs = sampledAtMs;
         this.receivedAtMs = receivedAtMs;

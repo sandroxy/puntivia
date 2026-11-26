@@ -4,7 +4,7 @@
 @interface PVLocationDriver () <BMKLocationAuthDelegate, BMKLocationManagerDelegate>
 @property(nonatomic, strong) BMKLocationManager *manager;
 @property(nonatomic, copy) void (^authReply)(NSInteger);
-@property(nonatomic, copy) void (^fixReply)(CLLocation *, NSError *, NSDate *);
+@property(nonatomic, copy) void (^fixReply)(CLLocation *, NSError *, NSDate *, BOOL, BOOL, NSString *);
 @end
 
 @implementation PVLocationDriver
@@ -46,7 +46,7 @@
     });
 }
 
-- (BOOL)start:(BOOL)bd09 receive:(void (^)(CLLocation *, NSError *, NSDate *))receive {
+- (BOOL)start:(BOOL)bd09 receive:(void (^)(CLLocation *, NSError *, NSDate *, BOOL, BOOL, NSString *))receive {
     self.manager = [[BMKLocationManager alloc] init];
     if (!self.manager) return NO;
     self.fixReply = receive;
@@ -61,8 +61,11 @@
 - (void)BMKLocationManager:(BMKLocationManager *)manager didUpdateLocation:(BMKLocation *)location orError:(NSError *)error {
     CLLocation *sample = location.location;
     NSDate *received = [NSDate date];
+    NSString *floor = location.floorString.length ? location.floorString : sample.floor ? @(sample.floor.level).stringValue : nil;
+    BOOL indoor = floor.length > 0 || location.buildingID.length > 0 || location.buildingName.length > 0;
+    BOOL system = location && location.provider == BMKLocationProviderIOS;
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (self.manager == manager && self.fixReply) self.fixReply(sample, error, received);
+        if (self.manager == manager && self.fixReply) self.fixReply(sample, error, received, system, indoor, floor);
     });
 }
 

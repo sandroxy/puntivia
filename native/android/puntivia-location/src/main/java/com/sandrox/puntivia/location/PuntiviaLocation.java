@@ -256,7 +256,7 @@ public final class PuntiviaLocation {
             BaiduLocationResult.requireSuccess(raw);
             fix = BaiduLocationResult.decode(coordinateSystem, raw, location.getLocationWhere(), location.getCoorType(),
                     location.getLatitude(), location.getLongitude(), location.hasRadius(), location.getRadius(),
-                    location.getTimeStamp(), receivedAt);
+                    location.getTimeStamp(), receivedAt, LocationDetails.from(location));
         } catch (LocationProblem problem) {
             if (BaiduLocationResult.temporarilyUnavailable(raw)) {
                 trace("providerUnavailable", raw);

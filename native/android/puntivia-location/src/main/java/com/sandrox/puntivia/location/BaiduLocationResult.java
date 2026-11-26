@@ -16,7 +16,7 @@ final class BaiduLocationResult {
     }
 
     static LocationFix decode(CoordinateSystem requested, int raw, int region, String reported, double latitude,
-                              double longitude, boolean hasRadius, double radius, long sampledAt, long receivedAt) {
+                              double longitude, boolean hasRadius, double radius, long sampledAt, long receivedAt, LocationDetails details) {
         boolean knownDomestic = region == BDLocation.LOCATION_WHERE_IN_CN;
         if (region == BDLocation.LOCATION_WHERE_OUT_CN ||
                 !(requested.identifier.equalsIgnoreCase(reported) || (reported == null && knownDomestic))) {
@@ -30,7 +30,7 @@ final class BaiduLocationResult {
             throw new LocationProblem("invalidFix", "location", raw, invalid.getMessage());
         }
         Double accuracy = hasRadius && Double.isFinite(radius) && radius >= 0 ? radius : null;
-        return new LocationFix(point, sampledAt > 0 ? sampledAt : null, receivedAt, accuracy);
+        return new LocationFix(point, sampledAt > 0 ? sampledAt : null, receivedAt, accuracy, details);
     }
 
     private BaiduLocationResult() {}

@@ -7,9 +7,24 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public final class LocationContractTest {
+    @Test public void reportsOnlySourceAndSatelliteDetailsAvailableForThisFix() {
+        LocationDetails network = new LocationDetails(161, null, -1, null, 0, 1);
+        assertEquals(LocationDetails.Source.NETWORK, network.source);
+        assertEquals(LocationDetails.Environment.UNKNOWN, network.environment);
+        assertNull(network.satellites);
+        assertEquals(LocationDetails.Signal.UNKNOWN, network.satelliteSignal);
+        assertEquals(LocationDetails.Source.WIFI, new LocationDetails(161, "wf", -1, null, -1, 0).source);
+        assertEquals(LocationDetails.Source.CELLULAR, new LocationDetails(161, "cl", -1, null, -1, 0).source);
+        LocationDetails satellite = new LocationDetails(61, null, 0, null, 12, 2);
+        assertEquals(Integer.valueOf(12), satellite.satellites);
+        assertEquals(LocationDetails.Signal.MODERATE, satellite.satelliteSignal);
+        assertEquals(LocationDetails.Environment.OUTDOOR, satellite.environment);
+        assertEquals(LocationDetails.Environment.INDOOR, new LocationDetails(161, "wf", -1, "F2", -1, 0).environment);
+    }
+
     private LocationFix fix(int where, String crs, boolean hasRadius, double radius, long sampledAt) {
         return BaiduLocationResult.decode(CoordinateSystem.GCJ02, 161, where, crs, 39.9, 116.4,
-                hasRadius, radius, sampledAt, 2000);
+                hasRadius, radius, sampledAt, 2000, new LocationDetails(161, null, -1, null, -1, 0));
     }
 
     @Test public void qualityAndTimingKeepMissingValues() {

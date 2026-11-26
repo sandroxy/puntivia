@@ -146,10 +146,11 @@ import Foundation
                     self.requests.failAll(LocationProblem("authenticationFailed", stage: "locationAuthentication", nativeCode: status))
                     return
                 }
-                let started = active.start(self.coordinateSystem == .bd09ll) { [weak self] sample, error, received in
+                let started = active.start(self.coordinateSystem == .bd09ll) { [weak self] sample, error, received, system, indoor, floor in
                     MainActor.assumeIsolated {
                         guard let self, self.attempt == generation, self.driver != nil else { return }
-                        self.receive(sample, error: error, received: received)
+                        self.receive(sample, error: error, received: received, details: LocationDetails(
+                            source: system ? .system : .unknown, environment: indoor ? .indoor : .unknown, floor: floor))
                     }
                 }
                 if started { self.trace("providerStarted") }
@@ -158,7 +159,7 @@ import Foundation
         }
     }
 
-    private func receive(_ sample: CLLocation?, error: Error?, received: Date) {
+    private func receive(_ sample: CLLocation?, error: Error?, received: Date, details: LocationDetails) {
         let native = error as NSError?
         trace("providerCallback", native?.code)
         if let native {
@@ -190,7 +191,7 @@ import Foundation
         trace("fixAccepted")
         requests.deliver(LocationFix(coordinate: point, sampledAtMs: Int64(sample.timestamp.timeIntervalSince1970 * 1000),
             receivedAtMs: Int64(received.timeIntervalSince1970 * 1000),
-            horizontalAccuracyMeters: sample.horizontalAccuracy))
+            horizontalAccuracyMeters: sample.horizontalAccuracy, details: details))
     }
 
     private func stopProvider() {
