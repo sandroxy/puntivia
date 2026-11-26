@@ -100,4 +100,26 @@
     <string name="pv_good">Good</string>
     <string name="pv_moderate">Moderate</string>
     <string name="pv_weak">Weak</string>
+    <string name="pv_manual_selection">Manual selection</string>
+    <string name="pv_return_device">Back to device</string>
+    <string name="pv_end_selection">End selection</string>
+    <string name="pv_collapse_short">Collapse</string>
+    <string name="pv_expand_short">Details</string>
+    <string name="pv_live_location">Live location</string>
+    <string name="pv_tools_title">Location tools</string>
+    <string name="pv_latest_first">Latest first fix</string>
+    <string name="pv_speed">Speed</string>
+    <string name="pv_altitude">Altitude</string>
+    <string name="pv_course">Course</string>
+    <string name="pv_device_heading">Device heading</string>
+    <string name="pv_target_range">Target radius</string>
+    <string name="pv_target_distance">Distance to target</string>
+    <string name="pv_area_action">Show a 500 m target at this point</string>
+    <string name="pv_area_clear">Remove target area</string>
+    <string name="pv_base_standard">Standard map</string>
+    <string name="pv_base_satellite">Satellite map</string>
+    <string name="pv_overseas">Overseas WGS-84</string>
+    <string name="pv_tokyo">Show Tokyo reference point</string>
+    <string name="pv_next_overseas">Overseas WGS-84 next launch</string>
+    <string name="pv_reference_address">Look up the Beijing reference address</string>
 </resources>

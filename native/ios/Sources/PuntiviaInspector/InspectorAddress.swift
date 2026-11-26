@@ -5,9 +5,11 @@ import PuntiviaMap
 /// Each card section owns its query. Only the device section reuses a nearby address.
 @MainActor final class InspectorAddress {
     private var anchor: GeoPoint?, request: Subscription?, nextSearch: TimeInterval = 0
+    private var generation = 0
     private(set) var address: String?, failed = false
 
     func clear() {
+        generation += 1
         request?.close()
         request = nil
         anchor = nil
@@ -31,9 +33,10 @@ import PuntiviaMap
         guard now >= earliest else { return }
         anchor = point
         nextSearch = device ? now + 30 : 0
+        let expected = generation
         do {
             request = try map.reverseGeocode(point) { [weak self] result in
-                guard let self else { return }
+                guard let self, self.generation == expected else { return }
                 self.request = nil
                 switch result {
                 case .success(let value): self.address = value

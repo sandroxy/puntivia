@@ -16,7 +16,11 @@ Local source integration supports Android 7.0 (API 24) or later and iOS 15 or la
 
 Hosts can open the inspector from settings, a diagnostics panel or any native entry point. On Android, subclass `PuntiviaInspectorActivity` and return the host's runtime from `provideRuntime()`. On iOS, present `PuntiviaInspectorController(runtime: runtime)`. The default Tools tab reads recent diagnostics. Opening it creates no location subscription and requests no permissions.
 
-A standalone map host can opt in with `standaloneMap()` on Android or `InspectorMapHost` on iOS. The host owns privacy decisions, permission entry points and preferences for the next launch. The map subscribes after consent and foreground authorization. Leaving the map or backgrounding the app closes the page's subscription. The first fresh fix centers the map once. Further fixes update the device layer while the camera stays where you put it. The recenter button moves the camera once per tap. Selecting a point centers it once. The expanded card shows separate coordinates, addresses and copy actions for the device and selection. Clearing the selection retains the device layer. Tap the compass to restore north. Details include the source, indoor status and satellite observations available for the fix.
+A standalone map host supplies privacy decisions, authorization and next-launch preferences through `standaloneMap()` on Android or `InspectorMapHost` on iOS. The foreground map starts positioning after consent and authorization. Leaving the page releases its subscription.
+
+The first fresh fix, each selection and each recenter action place the device dot’s center or the pin’s tip halfway between the toolbar and the settled sheet. Browsing before the first fix preserves the viewport. Expanding or scrolling the sheet, receiving an address and subsequent fixes leave the viewport in place.
+
+One point owns the summary, address and copy action. Selecting a point keeps the device layer updating. Back to device clears the pin and centers the latest fresh fix. With an unavailable or stale fix, End selection clears the pin in place. Tap the compass to restore north. Details show available device bearing, course, environment and satellite observations. Tools reports the measured first-fix time from the most recent successful attempt.
 
 Hosts can independently read or observe system service and precision authorization, choose a silence threshold for a watch, and read available altitude (metres), speed (m/s) and course (degrees). With the explicit `allowsOverseas` option, overseas fixes and map selections use WGS-84. The default keeps the domestic profile.
 
@@ -29,7 +33,7 @@ Hosts can control the camera and zoom, switch basemaps, observe readiness and lo
 3. Call `locate` for one fix or `watch` for continuous callbacks. Specify the first-fix deadline. Results include the coordinate system, sample and receipt timestamps, and horizontal accuracy when available.
 4. Pass the resulting `GeoPoint` directly to the map. Map taps return coordinates of the same type. Close location subscriptions when leaving the foreground and close maps when their views are discarded.
 
-The first fix must match the selected coordinate system. If the network supplies an overseas WGS-84 point first, the request keeps waiting until its original deadline. It reports `coordinateSystemUnavailable` if every sample was outside coverage. A Baidu authentication failure returns its native status immediately. Network, SIM and device language do not select the coordinate system.
+In the default domestic mode, the first fix must match the selected coordinate system. If the network supplies an overseas WGS-84 point first, the request keeps waiting until its original deadline. It reports `coordinateSystemUnavailable` if every sample was outside coverage. A Baidu authentication failure returns its native status immediately. Network, SIM and device language do not select the coordinate system.
 
 Android applications must preserve the packaged bytes of `liblocSDK8b.so`. iOS consumers restore the verified Baidu binaries, and map hosts bundle the resources for their selected platform slice. See the [development guide](DEVELOPMENT.md).
 

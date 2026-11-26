@@ -34,6 +34,9 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         return runtime.coordinateSystem;
     }
     protected void selectSystem(CoordinateSystem system) {}
+    /** Return null when the host does not offer a next-launch overseas preference. */
+    protected Boolean preferredOverseas() { return null; }
+    protected void selectOverseas(boolean enabled) {}
     protected boolean offerPrivacyOnLaunch() {
         return true;
     }
@@ -65,19 +68,16 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         }
     };
     private boolean foreground, mapPage, prompted, expanded, explicitWatch, active, fresh, failedMap;
-    private boolean centerOnNextFix = true;
+    private boolean centerOnNextFix = true, initialZoom = true;
+    private GeoPoint pendingFocus;
+    private boolean focusScheduled;
+    private Subscription accessChanges, headingWatch;
+    private Double bearing;
     private final InspectorAddress deviceAddress = new InspectorAddress(), pickedAddress = new InspectorAddress();
     private LocationFix fix;
     private GeoPoint selected;
-    private boolean pendingReference;
+    private boolean pendingReference, overseasReference;
     private LocationProblem locationError, mapError;
-    private final BroadcastReceiver serviceChanges = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context c, Intent i) {
-            refresh();
-        }
-    };
-
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -90,8 +90,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         prompted =
                 runtime.hasConsent() || !offerPrivacyOnLaunch() || (state != null && state.getBoolean("prompted"));
         setContentView(ui.root);
-        getWindow().setStatusBarColor(ui.canvas);
-        getWindow().setNavigationBarColor(ui.surface);
+        getWindow().setStatusBarColor(android.graphics.Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(android.graphics.Color.TRANSPARENT);
         boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
         View decor = getWindow().getDecorView();
@@ -102,10 +102,10 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets bars =
                         insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                ui.insets(bars.left, bars.top, bars.right, bars.bottom);
             } else
-                v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
-                        insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+                ui.insets(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                          insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
             return Build.VERSION.SDK_INT >= 30 ? WindowInsets.CONSUMED : insets.consumeSystemWindowInsets();
         });
         if (Build.VERSION.SDK_INT >= 30)
@@ -115,18 +115,12 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                     | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         ui.tab[0].setOnClickListener(v -> showPage(true));
         ui.tab[1].setOnClickListener(v -> showPage(false));
-        ui.disclosure.setOnClickListener(v -> {
-            expanded = !expanded;
+        ui.sheet.bind(expanded, show -> {
+            expanded = show;
             render();
         });
         ui.recenter.setOnClickListener(v -> recenter());
         ui.north.setOnClickListener(v -> { if (map != null) map.resetNorth(); updateCompass(); });
-        ui.clearPoint.setOnClickListener(v -> {
-            if (map != null) map.clearPoint();
-            selected = null;
-            pickedAddress.clear();
-            render();
-        });
         ui.copyPick.setOnClickListener(v -> { if (selected != null) copyCoordinates(selected); });
         ui.pickedAddress.setOnClickListener(v -> { if (pickedAddress.failed) { pickedAddress.clear(); render(); } });
         ui.deviceAddress.setOnClickListener(v -> { if (deviceAddress.failed) { deviceAddress.clear(); render(); } });
@@ -149,11 +143,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         });
         ui.select(mapPage);
         tools.open(InspectorTools.Page.HOME);
-        IntentFilter filter = new IntentFilter(LocationManager.MODE_CHANGED_ACTION);
-        if (Build.VERSION.SDK_INT >= 33)
-            registerReceiver(serviceChanges, filter, Context.RECEIVER_NOT_EXPORTED);
-        else
-            registerReceiver(serviceChanges, filter);
+        accessChanges = runtime.observeAccess(stateNow -> refresh());
     }
 
     @Override
@@ -165,6 +155,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     @Override
     protected void onPause() {
         foreground = false;
+        tools.stopSearch();
         stopMapWatch();
         tools.stopOwned();
         pauseMap();
@@ -187,7 +178,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
     @Override
     protected void onDestroy() {
-        unregisterReceiver(serviceChanges);
+        accessChanges.close();
         diagnostics.close();
         privacyChanges.close();
         closeMap();
@@ -218,8 +209,10 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (!toMap) {
             stopMapWatch();
             pauseMap();
-        } else
+        } else {
+            tools.stopSearch();
             tools.stopOwned();
+        }
         mapPage = toMap;
         ui.select(toMap);
         if (!toMap)
@@ -323,6 +316,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             map.close();
         map = null;
         centerOnNextFix = true;
+        initialZoom = true;
+        pendingFocus = null;
     }
     private void ensureMap() {
         if (map == null && !failedMap) {
@@ -335,12 +330,18 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                         mapError = problem;
                         render();
                     }
+                    public void onReady() { scheduleFocus(); }
+                    public void onLongPress(GeoPoint p) { select(p); }
                     public void onCameraChanged() { updateCompass(); }
                     public void onCameraGesture() {
                         centerOnNextFix = false;
+                        pendingFocus = null;
+                        initialZoom = false;
                     }
                 });
                 map.setZoomControlsVisible(false);
+                if (satellite)
+                    map.setBasemap(PuntiviaMap.Basemap.SATELLITE);
                 java.util.Locale locale = getResources().getConfiguration().getLocales().get(0);
                 map.setLabelLanguage("zh".equals(locale.getLanguage()) ? PuntiviaMap.LabelLanguage.CHINESE
                                                                        : PuntiviaMap.LabelLanguage.ENGLISH);
@@ -359,28 +360,58 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (pendingReference && map != null) {
             pendingReference = false;
             boolean bd = runtime.coordinateSystem == CoordinateSystem.BD09LL;
-            select(new GeoPoint(bd ? 39.91510 : 39.90882, bd ? 116.40390 : 116.39747, runtime.coordinateSystem));
+            select(overseasReference ? new GeoPoint(35.68124, 139.76712, CoordinateSystem.WGS84)
+                                     : new GeoPoint(bd ? 39.91510 : 39.90882, bd ? 116.40390 : 116.39747,
+                                                    runtime.coordinateSystem));
         }
+    }
+    boolean satellite, referenceArea;
+    void toggleBasemap() {
+        satellite = !satellite;
+        if (map != null)
+            map.setBasemap(satellite ? PuntiviaMap.Basemap.SATELLITE : PuntiviaMap.Basemap.STANDARD);
+    }
+    void toggleArea() {
+        referenceArea = !referenceArea;
+        updateArea();
+    }
+    private void updateArea() {
+        if (map == null)
+            return;
+        if (referenceArea && selected != null)
+            map.setTargetArea(selected, 500);
+        else
+            map.clearTargetArea();
     }
     private void select(GeoPoint point) {
         if (map == null)
             return;
         centerOnNextFix = false;
-        expanded = true;
         try {
-            map.setPoint(point, true);
+            map.setPoint(point, false);
+            pickedAddress.clear();
             selected = point;
+            updateArea();
+            pendingFocus = point;
+            scheduleFocus();
             ui.floating.scrollTo(0, 0);
         } catch (LocationProblem e) {
             mapError = e;
         }
         render();
     }
-    void showReference() {
+    void showReference(boolean overseas) {
+        overseasReference = overseas;
         pendingReference = true;
         showPage(true);
     }
     private void stopMapWatch() {
+        if (headingWatch != null)
+            headingWatch.close();
+        headingWatch = null;
+        bearing = null;
+        if (map != null && runtime.hasConsent())
+            map.setDeviceHeading(null);
         active = false;
         fresh = false;
         if (mapWatch != null)
@@ -390,30 +421,44 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     private void startMapWatch() {
         active = true;
         try {
-            Subscription request = runtime.watch(90000, new PuntiviaLocation.Listener() {
-                public void onFix(LocationFix sample) {
-                    if (!active)
-                        return;
-                    fix = sample;
-                    fresh = true;
-                    locationError = null;
-                    try {
-                        displayFix(sample);
-                    } catch (LocationProblem e) {
-                        mapError = e;
-                    }
-                    render();
-                }
-                public void onError(LocationProblem e) {
-                    active = false;
-                    fresh = false;
-                    locationError = e;
-                    render();
-                }
-            });
-            if (active)
+            Subscription request = runtime.watch(90000, 30000,
+                                                 state
+                                                 -> {
+                                                     if (state == PuntiviaLocation.Freshness.STALE) {
+                                                         fresh = false;
+                                                         if (map != null)
+                                                             map.setDeviceHeading(null);
+                                                         render();
+                                                     }
+                                                 },
+                                                 new PuntiviaLocation.Listener() {
+                                                     public void onFix(LocationFix sample) {
+                                                         if (!active)
+                                                             return;
+                                                         fix = sample;
+                                                         fresh = true;
+                                                         locationError = null;
+                                                         try {
+                                                             displayFix(sample);
+                                                         } catch (LocationProblem e) {
+                                                             mapError = e;
+                                                         }
+                                                         render();
+                                                     }
+                                                     public void onError(LocationProblem e) {
+                                                         stopMapWatch();
+                                                         locationError = e;
+                                                         render();
+                                                     }
+                                                 });
+            if (active) {
                 mapWatch = request;
-            else
+                headingWatch = runtime.observeDeviceHeading(value -> {
+                    bearing = value;
+                    if (map != null && runtime.hasConsent())
+                        map.setDeviceHeading(fresh ? value : null);
+                });
+            } else
                 request.close();
         } catch (LocationProblem e) {
             active = false;
@@ -423,11 +468,56 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     private void displayFix(LocationFix sample) {
         if (map == null) return;
         boolean center = centerOnNextFix && sampleAge(sample) < 30;
-        map.setLocationFix(sample, center);
-        if (center) centerOnNextFix = false;
+        map.setLocationFix(sample, false);
+        map.setDeviceHeading(sampleAge(sample) < 30 ? bearing : null);
+        if (center) {
+            centerOnNextFix = false;
+            pendingFocus = sample.coordinate;
+            scheduleFocus();
+        }
     }
 
+    private void scheduleFocus() {
+        if (pendingFocus == null || map == null || !map.isReady() || focusScheduled)
+            return;
+        focusScheduled = true;
+        ui.mapPage.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+            public boolean onPreDraw() {
+                ui.mapPage.getViewTreeObserver().removeOnPreDrawListener(this);
+                focusScheduled = false;
+                GeoPoint target = pendingFocus;
+                if (map == null || target == null || !mapPage || !foreground)
+                    return true;
+                pendingFocus = null;
+                try {
+                    map.moveCamera(target, initialZoom && selected == null ? 16f : null, ui.focusAnchor(), false);
+                } catch (LocationProblem e) {
+                    mapError = e;
+                }
+                initialZoom = false;
+                updateCompass();
+                return true;
+            }
+        });
+        ui.mapPage.invalidate();
+    }
+
+    private boolean usableFix() { return ready() && fresh && fix != null && sampleAge(fix) < 30; }
+
     private void recenter() {
+        if (selected != null) {
+            if (map != null)
+                map.clearPoint();
+            selected = null;
+            updateArea();
+            pickedAddress.clear();
+            pendingFocus = null;
+            centerOnNextFix = false;
+            if (!usableFix()) {
+                render();
+                return;
+            }
+        }
         centerOnNextFix = true;
         explicitWatch = true;
         locationError = null;
@@ -466,11 +556,23 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         float angle = map == null ? 0 : map.northAngle();
         GeoPoint center = map == null ? null : map.centerPoint();
         ui.mapSlot.setContentDescription(center == null ? ui.s(pv_map) : fmt.row(pv_map, fmt.point(center)));
+        ui.placeMarker(ui.deviceMarker, projected(map != null && ready() && fix != null ? fix.coordinate : null),
+                       false);
+        ui.placeMarker(ui.selectedMarker, projected(selected), true);
         ui.needle.setRotation(angle);
         ui.north.setContentDescription(ui.s(pv_north_reset) + " · " + Math.round(angle) + "°");
         ui.north.setVisibility(map == null ? View.GONE : View.VISIBLE);
     }
 
+    private android.graphics.Point projected(GeoPoint point) {
+        if (map == null || !runtime.hasConsent() || point == null || !map.isReady())
+            return null;
+        try {
+            return map.screenPosition(point);
+        } catch (LocationProblem ignored) {
+            return null;
+        }
+    }
     private void showAddress(android.widget.TextView label, InspectorAddress state, GeoPoint point, boolean device) {
         boolean visible = point != null && expanded && foreground && mapPage && map != null && runtime.hasConsent();
         label.setVisibility(visible ? View.VISIBLE : View.GONE);
@@ -494,38 +596,67 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                 : active                ? pv_searching
                                         : pv_idle;
         boolean missingKey = allowed && mapError != null && "missingKey".equals(mapError.code);
-        ui.title.setText(missingKey ? pv_map_error : state);
-        String subtitle = runtime.coordinateSystem.identifier;
-        if (fix != null)
-            subtitle = fmt.accuracy(fix) + "  ·  " + (age < 2 ? ui.s(pv_fresh) : age + " " + ui.s(pv_seconds))
-                    + "  ·  " + runtime.coordinateSystem.identifier;
-        if ((!allowed || !permission) && !providesAccessControls())
+        boolean picked = selected != null && allowed;
+        GeoPoint shown = picked ? selected : fix == null ? null : fix.coordinate;
+        String crs = shown == null ? runtime.coordinateSystem.identifier : shown.coordinateSystem.identifier;
+        ui.chip.setText(crs.equals("bd09ll") ? "BD-09LL" : crs.equals("wgs84") ? "WGS-84" : "GCJ-02");
+        ui.title.setText(picked ? pv_selection : missingKey ? pv_map_error : state);
+        ui.mode.setText(picked ? pv_manual_selection : pv_live_location);
+        String subtitle = picked        ? fmt.point(selected)
+                          : fix == null ? ui.s(pv_no_fix)
+                          : age < 2     ? ui.s(pv_fresh)
+                                        : age + " " + ui.s(pv_seconds);
+        if (picked && foreground && map != null && mapVisible) {
+            pickedAddress.update(map, selected, false, this::render);
+            if (pickedAddress.address != null)
+                subtitle = pickedAddress.address;
+        } else if ((!allowed || !permission) && !providesAccessControls())
             subtitle = ui.s(pv_permission_hint);
         else if (!allowed)
             subtitle = ui.s(pv_map_notice);
         else if (mapError != null)
-            subtitle = ui.s(pv_map_error) + " · " + fmt.problem(mapError);
+            subtitle = fmt.problem(mapError);
         else if (locationError != null)
             subtitle = fmt.problem(locationError);
-        else if (!precise() && permission)
+        else if (permission && !precise())
             subtitle += " · " + ui.s(pv_approx);
-        if (missingKey) subtitle = fmt.problem(mapError);
         ui.subtitle.setText(subtitle);
-        ui.disclosure.setContentDescription(
-                ui.s(expanded ? pv_collapse : pv_expand) + ". " + ui.title.getText() + ". " + subtitle);
-        ui.arrow.setImageResource(expanded ? R.drawable.pv_up : R.drawable.pv_down);
-        ui.details.setText(fmt.sample(fix));
-        ui.details.setVisibility(expanded && allowed ? View.VISIBLE : View.GONE);
-        boolean picked = expanded && selected != null && allowed;
-        ui.pickedHeading.setVisibility(picked ? View.VISIBLE : View.GONE);
-        ui.pickedActions.setVisibility(picked ? View.VISIBLE : View.GONE);
-        ui.deviceHeading.setVisibility(expanded && allowed ? View.VISIBLE : View.GONE);
-        ui.selection.setText(selected == null ? "" : fmt.point(selected));
-        showAddress(ui.pickedAddress, pickedAddress, selected, false);
-        showAddress(ui.deviceAddress, deviceAddress, permission && service && fix != null ? fix.coordinate : null, true);
+        ui.accuracyMetric.setVisibility(
+                !picked && fix != null && fix.horizontalAccuracyMeters != null && permission && service ? View.VISIBLE
+                                                                                                        : View.GONE);
+        if (fix != null && fix.horizontalAccuracyMeters != null)
+            ui.readout.setText(String.format(java.util.Locale.getDefault(), "%.0f m", fix.horizontalAccuracyMeters));
+        ui.disclosure.setContentDescription(ui.s(expanded ? pv_collapse : pv_expand) + ". " + ui.title.getText() +
+                                            ". " + subtitle);
+        ui.disclosure(expanded);
+        String sample = fmt.sample(fix);
+        if (bearing != null && usableFix())
+            sample = sample.replaceFirst(
+                    "\n",
+                    "\n" + fmt.row(pv_device_heading, String.format(java.util.Locale.getDefault(), "%.0f°", bearing)) +
+                            "\n");
+        ui.details.setText(sample);
+        ui.details.setVisibility(expanded && !picked && allowed ? View.VISIBLE : View.GONE);
+        String place = picked ? fmt.point(selected) : "";
+        if (picked && referenceArea) {
+            place += "\n" + fmt.row(pv_target_range, "500 m");
+            if (fix != null && ready() && fix.coordinate.coordinateSystem == selected.coordinateSystem) {
+                place += "\n" + fmt.row(pv_target_distance, String.format(java.util.Locale.getDefault(), "%.0f m",
+                                                                          selected.distanceTo(fix.coordinate)));
+            }
+        }
+        ui.selection.setText(place);
+        ui.selection.setVisibility(expanded && picked ? View.VISIBLE : View.GONE);
+        showAddress(ui.pickedAddress, pickedAddress, picked ? selected : null, false);
+        showAddress(ui.deviceAddress, deviceAddress,
+                    !picked && permission && service && fix != null ? fix.coordinate : null, true);
+        ui.copy.setVisibility(expanded && !picked && fix != null && allowed ? View.VISIBLE : View.GONE);
+        ui.copyPick.setVisibility(expanded && picked ? View.VISIBLE : View.GONE);
+        int returnText = picked && !usableFix() ? pv_end_selection : pv_return_device;
+        ui.recenterLabel.setText(returnText);
+        ui.recenterLabel.setVisibility(picked ? View.VISIBLE : View.GONE);
+        ui.recenter.setContentDescription(ui.s(picked ? returnText : pv_recenter));
         updateCompass();
-        ui.selection.setVisibility(expanded && selected != null ? View.VISIBLE : View.GONE);
-        ui.copy.setVisibility(expanded && fix != null ? View.VISIBLE : View.GONE);
         int action = !allowed                               ? pv_grant
                 : !service                                  ? pv_system_settings
                 : !permission                               ? pv_enable
@@ -534,6 +665,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if ((!allowed || !permission || !service) && !providesAccessControls())
             action = 0;
         if (missingKey) action = pv_health;
+        if (picked)
+            action = 0;
         ui.primary.setVisibility(action == 0 ? View.GONE : View.VISIBLE);
         if (action != 0)
             ui.primary.setText(action);

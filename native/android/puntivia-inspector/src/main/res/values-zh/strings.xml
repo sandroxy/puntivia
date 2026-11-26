@@ -100,4 +100,26 @@
     <string name="pv_good">良好</string>
     <string name="pv_moderate">一般</string>
     <string name="pv_weak">较弱</string>
+    <string name="pv_manual_selection">手动选点</string>
+    <string name="pv_return_device">回到设备位置</string>
+    <string name="pv_end_selection">结束选点</string>
+    <string name="pv_collapse_short">收起</string>
+    <string name="pv_expand_short">详情</string>
+    <string name="pv_live_location">连续定位</string>
+    <string name="pv_tools_title">定位工具</string>
+    <string name="pv_latest_first">最近一次首点</string>
+    <string name="pv_speed">移动速度</string>
+    <string name="pv_altitude">海拔</string>
+    <string name="pv_course">行进方向</string>
+    <string name="pv_device_heading">设备朝向</string>
+    <string name="pv_target_range">目标半径</string>
+    <string name="pv_target_distance">距目标</string>
+    <string name="pv_area_action">在此点显示 500 米目标范围</string>
+    <string name="pv_area_clear">移除目标范围</string>
+    <string name="pv_base_standard">普通地图</string>
+    <string name="pv_base_satellite">卫星地图</string>
+    <string name="pv_overseas">境外 WGS-84</string>
+    <string name="pv_tokyo">查看东京参考点</string>
+    <string name="pv_next_overseas">下次启动允许境外 WGS-84</string>
+    <string name="pv_reference_address">查询北京参考点地址</string>
 </resources>

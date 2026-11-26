@@ -49,6 +49,15 @@ final class InspectorFormat {
                 : d.environment == LocationDetails.Environment.OUTDOOR ? pv_outdoor : pv_undetermined);
         StringBuilder observations = new StringBuilder(row(pv_source, s(source)))
                 .append("\n").append(row(pv_environment, environment));
+        if (d.altitudeMeters != null)
+            observations.append("\n").append(
+                    row(pv_altitude, String.format(Locale.getDefault(), "%.1f m", d.altitudeMeters)));
+        if (d.speedMetersPerSecond != null)
+            observations.append("\n").append(
+                    row(pv_speed, String.format(Locale.getDefault(), "%.1f m/s", d.speedMetersPerSecond)));
+        if (d.courseDegrees != null)
+            observations.append("\n").append(
+                    row(pv_course, String.format(Locale.getDefault(), "%.0f°", d.courseDegrees)));
         if (d.floor != null) observations.append("\n").append(row(pv_floor, d.floor));
         if (d.satellites != null) observations.append("\n").append(row(pv_satellites, String.valueOf(d.satellites)));
         if (d.satelliteSignal != LocationDetails.Signal.UNKNOWN) {

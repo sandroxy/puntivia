@@ -38,6 +38,11 @@ struct InspectorText {
         var lines = [point(fix.coordinate), row("accuracy", accuracy(fix)),
                      row("source", self(fix.details.source == .system ? "system_source" : "unknown")),
                      row("environment", self(fix.details.environment == .indoor ? "indoor" : "undetermined"))]
+        if let value = fix.details.altitudeMeters { lines.append(row("altitude", String(format: "%.1f m", value))) }
+        if let value = fix.details.speedMetersPerSecond {
+            lines.append(row("speed", String(format: "%.1f m/s", value)))
+        }
+        if let value = fix.details.courseDegrees { lines.append(row("course", String(format: "%.0f°", value))) }
         if let floor = fix.details.floor { lines.append(row("floor", floor)) }
         return (lines + [
             row("sampled", fix.sampledAtMs.map(time) ?? self("unknown")),
@@ -53,6 +58,12 @@ struct InspectorText {
         return "\(clock(e.recordedAt))   \(source)  +\(e.elapsedMs) ms  \(e.stage)"
             + (e.nativeCode.map { " · \($0)" } ?? "")
     }
+    func firstFixTime(_ entries: [DiagnosticEvent]) -> String {
+        guard let attempt = entries.last(where: { $0.stage == "fixAccepted" })?.attempt,
+            let first = entries.first(where: { $0.stage == "fixAccepted" && $0.attempt == attempt })
+        else { return "—" }
+        return String(format: "%.2f s", locale: locale, Double(first.elapsedMs) / 1000)
+    }
     func timeline(_ entries: [DiagnosticEvent]) -> String {
         guard !entries.isEmpty else { return self("none") }
         var lines = [String]()
@@ -66,18 +77,5 @@ struct InspectorText {
             lines.append(row("first_fix", event(first)))
         }
         return (lines + [self("history")] + entries.suffix(10).reversed().map(event)).joined(separator: "\n")
-    }
-}
-
-extension UIColor {
-    static let pvAccent = UIColor {
-        $0.userInterfaceStyle == .dark
-            ? UIColor(red: 0.50, green: 0.87, blue: 0.75, alpha: 1)
-            : UIColor(red: 0.02, green: 0.37, blue: 0.28, alpha: 1)
-    }
-    static let pvCanvas = UIColor {
-        $0.userInterfaceStyle == .dark
-            ? UIColor(red: 0.06, green: 0.10, blue: 0.09, alpha: 1)
-            : UIColor(red: 0.93, green: 0.95, blue: 0.94, alpha: 1)
     }
 }

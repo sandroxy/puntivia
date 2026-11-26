@@ -4,15 +4,22 @@ import android.app.AlertDialog;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import com.sandrox.puntivia.location.*;
+import com.sandrox.puntivia.map.PuntiviaGeocoder;
+import com.sandrox.puntivia.map.PlaceAddress;
 import static com.sandrox.puntivia.inspector.R.string.*;
 
 final class InspectorTools {
     enum Page { HOME, REQUESTS, SYSTEMS, HEALTH }
     Page page = Page.HOME;
     private final PuntiviaInspectorActivity host;
+    private TextView hero, area, base, overseas;
     private TextView info, history, singleButton, watchButton, deadlineButton, consentButton, coldButton;
     private Subscription single, continuous;
     private boolean gettingOne, watching;
+    private PuntiviaGeocoder geocoder;
+    private Subscription addressRequest;
+    private TextView addressValue;
+    private String referenceAddress;
     private long timeout = 90000;
     private int status = pv_idle;
     private LocationFix sample;
@@ -24,6 +31,7 @@ final class InspectorTools {
     void open(Page selected) {
         if (page == Page.REQUESTS && selected != Page.REQUESTS)
             stopOwned();
+        if (selected != Page.SYSTEMS) stopSearch();
         page = selected;
         InspectorViews ui = host.ui;
         int title = page == Page.HOME   ? pv_tools
@@ -33,9 +41,9 @@ final class InspectorTools {
         ui.toolHeader(title, page == Page.HOME ? null : () -> open(Page.HOME));
         info = history = singleButton = watchButton = deadlineButton = consentButton = coldButton = null;
         if (page == Page.HOME) {
-            ui.link(pv_requests, pv_requests_sub, R.drawable.pv_pulse, "requests", () -> open(Page.REQUESTS));
-            ui.link(pv_systems, pv_systems_sub, R.drawable.pv_pin, "systems", () -> open(Page.SYSTEMS));
-            ui.link(pv_health, pv_health_sub, R.drawable.pv_history, "health", () -> open(Page.HEALTH));
+            hero = ui.hero(() -> open(Page.REQUESTS));
+            ui.link(pv_systems, pv_systems_sub, R.drawable.pv_art_systems, "systems", () -> open(Page.SYSTEMS));
+            ui.link(pv_health, pv_health_sub, R.drawable.pv_art_diagnostic, "health", () -> open(Page.HEALTH));
             if (!host.standaloneMap())
                 ui.info(ui.section(), "passive").setText(pv_about);
         } else {
@@ -53,7 +61,25 @@ final class InspectorTools {
                 case SYSTEMS:
                     if (host.standaloneMap())
                         ui.action(group, pv_selected_system, "system", this::chooseSystem);
-                    ui.action(group, pv_reference, "reference", host::showReference);
+                    if (host.preferredOverseas() != null)
+                        overseas = ui.action(group, pv_next_overseas, "nextOverseas", () -> {
+                            host.selectOverseas(!host.preferredOverseas());
+                            update();
+                        });
+                    ui.action(group, pv_reference, "reference", () -> host.showReference(false));
+                    if (host.runtime.allowsOverseas)
+                        ui.action(group, pv_tokyo, "tokyo", () -> host.showReference(true));
+                    base = ui.action(group, pv_base_satellite, "basemap", () -> {
+                        host.toggleBasemap();
+                        update();
+                    });
+                    area = ui.action(group, pv_area_action, "area", () -> {
+                        host.toggleArea();
+                        update();
+                    });
+                    LinearLayout search = ui.section();
+                    ui.action(search, pv_reference_address, "lookup", this::lookupReference);
+                    addressValue = ui.info(search, "referenceAddress");
                     break;
                 case HEALTH:
                     if (host.standaloneMap())
@@ -73,6 +99,26 @@ final class InspectorTools {
                     break;
             }
         }
+        update();
+    }
+    void stopSearch() {
+        if (addressRequest != null) addressRequest.close();
+        addressRequest = null;
+        if (geocoder != null) geocoder.close();
+        geocoder = null;
+    }
+    private void lookupReference() {
+        if (!host.runtime.hasConsent()) { host.accessAction(); return; }
+        stopSearch();
+        boolean bd = host.runtime.coordinateSystem == CoordinateSystem.BD09LL;
+        GeoPoint point = new GeoPoint(bd ? 39.91510 : 39.90882, bd ? 116.40390 : 116.39747, host.runtime.coordinateSystem);
+        try {
+            geocoder = new PuntiviaGeocoder(host, host.runtime);
+            addressRequest = geocoder.lookup(point, new PuntiviaGeocoder.Listener() {
+                public void onAddress(PlaceAddress value) { referenceAddress = value.formatted; stopSearch(); update(); }
+                public void onError(LocationProblem error) { referenceAddress = host.fmt.problem(error); stopSearch(); update(); }
+            });
+        } catch (LocationProblem error) { referenceAddress = host.fmt.problem(error); stopSearch(); }
         update();
     }
     private void chooseSystem() {
@@ -98,6 +144,18 @@ final class InspectorTools {
             host.askPrivacy();
     }
     void update() {
+        if (page == Page.HOME && hero != null) {
+            DiagnosticEvent first = null;
+            for (DiagnosticEvent event : host.runtime.recentDiagnostics())
+                if ("fixAccepted".equals(event.stage) && (first == null || event.attempt != first.attempt))
+                    first = event;
+            String value = first == null
+                                   ? "—"
+                                   : String.format(java.util.Locale.getDefault(), "%.2f s", first.elapsedMs / 1000.0);
+            hero.setText(value);
+            host.ui.tools.findViewWithTag("puntivia.requests")
+                    .setContentDescription(host.fmt.s(pv_requests) + ". " + host.fmt.row(pv_latest_first, value));
+        }
         if (info == null)
             return;
         InspectorFormat f = host.fmt;
@@ -111,7 +169,15 @@ final class InspectorTools {
             String value = f.row(pv_session, runtime.coordinateSystem.identifier);
             if (host.standaloneMap())
                 value += "\n" + f.row(pv_next, host.preferredSystem().identifier);
-            info.setText(value);
+            if (addressValue != null) {
+                addressValue.setText(addressRequest == null ? referenceAddress : f.s(pv_address_loading));
+                addressValue.setVisibility(addressValue.length() > 0 ? android.view.View.VISIBLE : android.view.View.GONE);
+            }
+            info.setText(value + "\n" + f.row(pv_overseas, f.s(runtime.allowsOverseas ? pv_on : pv_off)));
+            area.setText(host.referenceArea ? pv_area_clear : pv_area_action);
+            if (overseas != null && host.preferredOverseas() != null)
+                overseas.setText(f.row(pv_next_overseas, f.s(host.preferredOverseas() ? pv_on : pv_off)));
+            base.setText(host.satellite ? pv_base_standard : pv_base_satellite);
         } else {
             int permission = host.precise() ? pv_precise : pv_approx;
             if (!runtime.hasForegroundPermission()) permission = pv_denied;
@@ -202,6 +268,8 @@ final class InspectorTools {
         finish(false);
     }
     void clear() {
+        stopSearch();
+        referenceAddress = null;
         stopOwned();
         problem = null;
         sample = null;

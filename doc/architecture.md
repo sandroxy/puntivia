@@ -20,9 +20,11 @@ The optional inspector links the location and map products. A host presents it f
 
 A standalone map host adds a policy for consent, permission requests and next-launch preferences. The map uses separate overlays for a device fix, its accuracy radius, and a selected or reference point. The first fresh fix centers the map once, unless the user has already moved the camera or picked a point. Later fixes update only the location layer. Each recenter action uses a recent fix or waits for the next fresh sample, then leaves the camera in place. Only the standalone host can schedule a one-time cold launch into Tools. System appearance and localization are inherited from the presenting host.
 
-## Navigation and spatial operations
+The sheet retains its detent when a point is selected. Its visible object owns the summary, address and copy action. Geocoding is cancellable. The device section reuses a result within 50 metres and starts at most one automatic lookup every 30 seconds. Selecting another point or leaving the page supersedes pending lookups. A failed address can be retried from its row.
 
-In the expanded map card, the selection and the device each own a cancellable reverse geocode. A new selection supersedes its previous search. The device section reuses a result within 50 metres and starts at most one automatic lookup every 30 seconds. A failed lookup can be retried from its address row. These lookups use the map SDK's configured coordinate system and never delay a location fix.
+Camera actions use the map’s local coordinates. The anchor is midway across the safe width and vertically between the toolbar bottom and the final sheet top. Selection uses the pin tip and device centering uses the dot center. The settled sheet height is measured even during a transition. Scrolling the card, receiving an address or changing detents issues no camera command. Returning to a fresh device position clears the selection and centers once. A stale or missing fix clears the selection in place.
+
+## Navigation and spatial operations
 
 The native baseline provides location and map surfaces. The following boundaries guide subsequent modules when they have implementations and device evidence.
 

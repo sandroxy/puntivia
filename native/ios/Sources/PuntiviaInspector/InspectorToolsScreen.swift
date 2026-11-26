@@ -1,4 +1,5 @@
 import PuntiviaLocation
+import PuntiviaMap
 import UIKit
 
 @MainActor final class InspectorToolsScreen: UITableViewController {
@@ -16,6 +17,8 @@ import UIKit
     private let page: Page
     private var sections = [[Row]]()
     private var single: Subscription?, continuous: Subscription?
+    private var geocoder: PuntiviaGeocoder?, addressRequest: Subscription?
+    private var referenceAddress: String?
     private var sample: LocationFix?, problem: LocationProblem?
     private var status = "idle", timeout = 90000
     private var t: InspectorText { owner.copy }
@@ -24,16 +27,20 @@ import UIKit
         self.owner = owner
         self.page = page
         super.init(style: .insetGrouped)
-        title = owner.copy(page.rawValue)
+        title = owner.copy(page == .home ? "tools_title" : page.rawValue)
         navigationItem.largeTitleDisplayMode = page == .home ? .always : .never
     }
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
     override func viewDidLoad() {
         super.viewDidLoad()
         tableView.backgroundColor = .pvCanvas
+        tableView.contentInset.bottom = 80
+        tableView.verticalScrollIndicatorInsets.bottom = 80
+        if page == .home { navigationItem.titleView = InspectorStyle.brand() }
         tableView.rowHeight = UITableView.automaticDimension
         tableView.estimatedRowHeight = 58
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "row")
+        tableView.register(InspectorRequestCell.self, forCellReuseIdentifier: "requests")
     }
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
@@ -41,6 +48,7 @@ import UIKit
     }
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        stopSearch()
         stopOwned()
     }
     func stopOwned() {
@@ -50,7 +58,15 @@ import UIKit
         single = nil
         continuous = nil
     }
+    func stopSearch() {
+        addressRequest?.close()
+        addressRequest = nil
+        geocoder?.close()
+        geocoder = nil
+    }
     func clearPrivate() {
+        stopSearch()
+        referenceAddress = nil
         stopOwned()
         sample = nil
         problem = nil
@@ -69,7 +85,10 @@ import UIKit
             for (destination, hint, symbol) in links {
                 groups.append([
                     Row(
-                        id: destination.rawValue, title: t(destination.rawValue), detail: t(hint), symbol: symbol,
+                        id: destination.rawValue, title: t(destination.rawValue),
+                        detail: destination == .requests
+                            ? t("latest_first") + " · " + t.firstFixTime(owner.runtime.recentDiagnostics) : t(hint),
+                        symbol: symbol,
                         action: { [weak self] in
                             guard let self else { return }
                             self.navigationController?.pushViewController(
@@ -101,7 +120,35 @@ import UIKit
                         id: "system", title: t("next"), detail: policy.preferredSystem().rawValue,
                         action: { [weak self] in self?.chooseSystem() }))
             }
-            groups = [states, [control("reference", "reference", "mappin.and.ellipse") { $0.owner.showReference() }]]
+            states.append(
+                Row(id: "overseas", title: t("overseas"), detail: t(owner.runtime.allowsOverseas ? "on" : "off")))
+            if let preference = owner.policy?.preferredOverseas, let select = owner.policy?.selectOverseas {
+                states.append(
+                    Row(
+                        id: "nextOverseas", title: t("next_overseas"), detail: t(preference() ? "on" : "off"),
+                        action: { [weak self] in
+                            select(!preference()); self?.refreshValues()
+                        }))
+            }
+            groups = [
+                states,
+                [
+                    control("reference", "reference", "mappin.and.ellipse") { $0.owner.showReference() },
+                    control("basemap", owner.mapScreen.showsSatellite ? "base_standard" : "base_satellite", "map") {
+                        $0.owner.mapScreen.toggleSatellite(); $0.refreshValues()
+                    },
+                    control("area", owner.mapScreen.showsReferenceArea ? "area_clear" : "area_action", "circle.dashed")
+                    {
+                        $0.owner.mapScreen.toggleArea(); $0.refreshValues()
+                    },
+                ],
+            ]
+            groups.append([Row(id: "lookup", title: t("reference_address"),
+                               detail: addressRequest == nil ? referenceAddress : t("address_loading"),
+                               action: { [weak self] in self?.lookupReference() })])
+            if owner.runtime.allowsOverseas {
+                groups[1].append(control("tokyo", "tokyo", "mappin") { $0.owner.showReference(overseas: true) })
+            }
         case .health:
             groups = [
                 [
@@ -167,14 +214,28 @@ import UIKit
         Row(id: id, title: t(key), symbol: symbol, action: { [weak self] in if let self { action(self) } })
     }
     private func configure(_ cell: UITableViewCell, _ row: Row) {
+        if let hero = cell as? InspectorRequestCell {
+            hero.update(
+                title: row.title, caption: t("latest_first"), time: t.firstFixTime(owner.runtime.recentDiagnostics))
+            return
+        }
         var config = cell.defaultContentConfiguration()
         config.text = row.title
         config.secondaryText = row.detail
         config.textProperties.numberOfLines = 0
         config.secondaryTextProperties.numberOfLines = 0
         config.textProperties.color = row.action != nil && !row.navigation ? .pvAccent : .label
+        config.textProperties.color = .pvInk
+        config.secondaryTextProperties.color = .pvMuted
         config.image = row.symbol.flatMap { UIImage(systemName: $0) }
         config.imageProperties.tintColor = .pvAccent
+        if page == .home {
+            let art = row.id == "systems" ? "systems" : row.id == "health" ? "diagnostic" : "chart"
+            config.image = InspectorStyle.art(art)
+            config.imageProperties.maximumSize = CGSize(width: 65, height: 60)
+            config.directionalLayoutMargins = .init(top: 17, leading: 14, bottom: 17, trailing: 14)
+        }
+        cell.backgroundColor = .pvSurface
         cell.contentConfiguration = config
         cell.accessoryType = row.navigation ? .disclosureIndicator : .none
         cell.accessibilityIdentifier = "puntivia." + row.id
@@ -189,13 +250,36 @@ import UIKit
         sections[section].count
     }
     override func tableView(_ tableView: UITableView, cellForRowAt path: IndexPath) -> UITableViewCell {
-        let cell = tableView.dequeueReusableCell(withIdentifier: "row", for: path)
-        configure(cell, sections[path.section][path.row])
+        let row = sections[path.section][path.row]
+        let reuse = page == .home && row.id == "requests" ? "requests" : "row"
+        let cell = tableView.dequeueReusableCell(withIdentifier: reuse, for: path)
+        configure(cell, row)
         return cell
     }
     override func tableView(_ tableView: UITableView, didSelectRowAt path: IndexPath) {
         tableView.deselectRow(at: path, animated: true)
         sections[path.section][path.row].action?()
+    }
+    private func lookupReference() {
+        guard owner.runtime.hasConsent else { owner.askConsent(); return }
+        stopSearch()
+        do {
+            let bd = owner.runtime.coordinateSystem == .bd09ll
+            let point = try GeoPoint(latitude: bd ? 39.91510 : 39.90882, longitude: bd ? 116.40390 : 116.39747,
+                                     coordinateSystem: owner.runtime.coordinateSystem)
+            let client = try PuntiviaGeocoder(runtime: owner.runtime)
+            geocoder = client
+            addressRequest = try client.lookup(point) { [weak self] result in
+                guard let self else { return }
+                switch result {
+                case .success(let value): self.referenceAddress = value.formatted
+                case .failure(let error): self.referenceAddress = self.t.problem(error)
+                }
+                self.stopSearch()
+                self.refreshValues()
+            }
+        } catch let error as LocationProblem { referenceAddress = t.problem(error); stopSearch() } catch { stopSearch() }
+        refreshValues()
     }
     private func chooseSystem() {
         guard let policy = owner.policy else { return }

@@ -9,6 +9,8 @@ import UIKit
     public let changeConsent: (Bool) -> Void
     public let preferredSystem: () -> CoordinateSystem
     public let selectSystem: (CoordinateSystem) -> Void
+    public let preferredOverseas: (() -> Bool)?
+    public let selectOverseas: ((Bool) -> Void)?
     public let consumeColdLaunch: () -> Bool
     public let coldLaunchScheduled: () -> Bool
     public let scheduleColdLaunch: (Bool) -> Void
@@ -18,13 +20,16 @@ import UIKit
         requestConsent: @escaping (UIViewController, @escaping (Bool) -> Void) -> Void,
         changeConsent: @escaping (Bool) -> Void, preferredSystem: @escaping () -> CoordinateSystem,
         selectSystem: @escaping (CoordinateSystem) -> Void, consumeColdLaunch: @escaping () -> Bool,
-        coldLaunchScheduled: @escaping () -> Bool, scheduleColdLaunch: @escaping (Bool) -> Void
+        coldLaunchScheduled: @escaping () -> Bool, scheduleColdLaunch: @escaping (Bool) -> Void,
+        preferredOverseas: (() -> Bool)? = nil, selectOverseas: ((Bool) -> Void)? = nil
     ) {
         self.offerConsentOnLaunch = offerConsentOnLaunch
         self.requestConsent = requestConsent
         self.changeConsent = changeConsent
         self.preferredSystem = preferredSystem
         self.selectSystem = selectSystem
+        self.preferredOverseas = preferredOverseas
+        self.selectOverseas = selectOverseas
         self.consumeColdLaunch = consumeColdLaunch
         self.coldLaunchScheduled = coldLaunchScheduled
         self.scheduleColdLaunch = scheduleColdLaunch
@@ -46,7 +51,8 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     private var checkingServices = 0
     private var askedConsent = false, presentingConsent = false, askedAuthorization = false
     private var diagnostics: Subscription?, consent: Subscription?
-    private lazy var mapScreen = InspectorMapScreen(owner: self)
+    private let dock = UIStackView()
+    private(set) lazy var mapScreen = InspectorMapScreen(owner: self)
     private lazy var toolsScreen = InspectorToolsScreen(owner: self, page: .home)
     private lazy var navigation = UINavigationController(rootViewController: toolsScreen)
 
@@ -76,6 +82,29 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         selectedIndex = policy.map { $0.consumeColdLaunch() ? 1 : 0 } ?? 1
         if #available(iOS 18.0, *) { mode = .tabBar }
         if #available(iOS 26.0, *) { tabBarMinimizeBehavior = .never }
+        if #available(iOS 18.0, *) { setTabBarHidden(true, animated: false) } else { tabBar.isHidden = true }
+        dock.axis = .horizontal
+        dock.distribution = .fillEqually
+        dock.isLayoutMarginsRelativeArrangement = true
+        dock.layoutMargins = .init(top: 5, left: 5, bottom: 5, right: 5)
+        dock.backgroundColor = .pvDock
+        dock.layer.cornerRadius = 27.5
+        dock.translatesAutoresizingMaskIntoConstraints = false
+        dock.accessibilityIdentifier = "puntivia.dock"
+        for (index, id) in ["map", "tools"].enumerated() {
+            let tab = UIButton(type: .system)
+            tab.tag = index
+            tab.accessibilityIdentifier = "puntivia." + id + "Tab"
+            tab.addTarget(self, action: #selector(selectPanel(_:)), for: .touchUpInside)
+            dock.addArrangedSubview(tab)
+        }
+        view.addSubview(dock)
+        NSLayoutConstraint.activate([
+            dock.widthAnchor.constraint(equalToConstant: 228), dock.heightAnchor.constraint(equalToConstant: 55),
+            dock.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
+            dock.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -10),
+        ])
+        updateDock()
         permission.delegate = self
         diagnostics = runtime.observeDiagnostics { [weak self] in self?.visibleTools?.refreshValues() }
         consent = runtime.observeConsent { [weak self] granted in
@@ -90,6 +119,29 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
             self, selector: #selector(wake), name: UIApplication.didBecomeActiveNotification, object: nil)
         NotificationCenter.default.addObserver(
             self, selector: #selector(sleepUI), name: UIApplication.willResignActiveNotification, object: nil)
+    }
+    @objc private func selectPanel(_ sender: UIButton) {
+        selectedIndex = sender.tag
+        refresh()
+    }
+    private func updateDock() {
+        for case let tab as UIButton in dock.arrangedSubviews {
+            let active = selectedIndex == tab.tag
+            var config = UIButton.Configuration.filled()
+            config.cornerStyle = .capsule
+            config.title = copy(tab.tag == 0 ? "map" : "tools")
+            config.image = UIImage(systemName: tab.tag == 0 ? "map" : "slider.horizontal.3")
+            config.preferredSymbolConfigurationForImage = .init(pointSize: 15)
+            config.imagePadding = 5
+            config.baseBackgroundColor = active ? .pvSelected : .pvDock
+            config.baseForegroundColor = active ? UIColor(red: 0.14, green: 0.24, blue: 0.19, alpha: 1) : .pvDockText
+            tab.configuration = config
+            tab.accessibilityTraits = active ? [.button, .selected] : .button
+        }
+    }
+    public override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        view.bringSubviewToFront(dock)
     }
     public override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
@@ -138,6 +190,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         checkingServices += 1
         services = nil
         mapScreen.suspend()
+        visibleTools?.stopSearch()
         visibleTools?.stopOwned()
     }
     private func queryServices() {
@@ -169,6 +222,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
 
     func refresh() {
         guard isViewLoaded else { return }
+        updateDock()
         if !runtime.hasConsent { clearPrivate() }
         guard foreground else { return }
         if !authorized || services == false {
@@ -234,7 +288,8 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     func settings() {
         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
     }
-    func showReference() {
+    func showReference(overseas: Bool = false) {
+        mapScreen.overseasReference = overseas
         mapScreen.pendingReference = true
         selectedIndex = 0
         refresh()

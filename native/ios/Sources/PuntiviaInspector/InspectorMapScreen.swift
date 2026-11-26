@@ -4,20 +4,25 @@ import UIKit
 
 @MainActor final class InspectorMapScreen: UIViewController {
     private unowned let owner: PuntiviaInspectorController
-    private let slot = UIView(), card = UIScrollView(), stack = UIStackView()
-    private let disclosure = UIButton(type: .system), detail = UILabel(), selection = UILabel()
-    private let copyButton = UIButton(type: .system), action = UIButton(type: .system),
-        recenter = UIButton(type: .system)
-    private let pickedHeading = UILabel(), deviceHeading = UILabel(), pickedActions = UIStackView()
-    private let clearButton = UIButton(type: .system), copyPick = UIButton(type: .system), north = UIButton(type: .system)
+    private let slot = UIView(), toolbar = UIStackView(), chip = UILabel(), sheet = InspectorMapSheet()
+    private let toolbarFade = CAGradientLayer()
+    private let deviceMarker = UIView(), selectedMarker = UIView()
+    private var headingWatch: Subscription?, bearing: Double?
+    private let detail = UILabel(), selection = UILabel()
+    private let copyButton = UIButton(type: .system), copyPick = UIButton(type: .system)
+    private let recenter = UIButton(type: .system), north = UIButton(type: .system)
     private let deviceAddressLine = UIButton(type: .system), pickedAddressLine = UIButton(type: .system)
     private let deviceAddress = InspectorAddress(), pickedAddress = InspectorAddress()
     private var map: PuntiviaMap?, subscription: Subscription?, timer: Timer?
     private var fix: LocationFix?, selected: GeoPoint?, problem: LocationProblem?, mapError: LocationProblem?
-    private var expanded = false, live = false, fresh = false, appeared = false, explicitWatch = false
-    private var centerOnNextFix = true
+    private var expanded: Bool { sheet.expanded }
+    private var live = false, fresh = false, appeared = false, explicitWatch = false
+    private var centerOnNextFix = true, initialZoom = true
+    private var pendingFocus: GeoPoint?
+    private var presentedOnMap = false, focusScheduled = false
+    private var satellite = false, referenceArea = false
     private var mapFailed = false
-    var pendingReference = false
+    var pendingReference = false, overseasReference = false
     private var t: InspectorText { owner.copy }
 
     init(owner: PuntiviaInspectorController) {
@@ -35,38 +40,50 @@ import UIKit
         slot.accessibilityTraits = [.allowsDirectInteraction]
         slot.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(slot)
-        card.translatesAutoresizingMaskIntoConstraints = false
-        card.backgroundColor = .secondarySystemGroupedBackground
-        card.layer.cornerRadius = 20
-        card.layer.cornerCurve = .continuous
-        card.layer.borderWidth = 1 / traitCollection.displayScale
-        card.layer.borderColor = UIColor.separator.resolvedColor(with: traitCollection).cgColor
-        card.contentInsetAdjustmentBehavior = .never
-        card.showsVerticalScrollIndicator = true
-        view.addSubview(card)
-        stack.axis = .vertical
-        stack.spacing = 5
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        card.addSubview(stack)
-        configure(disclosure, id: "details", selector: #selector(toggle))
-        disclosure.contentHorizontalAlignment = .fill
-        disclosure.titleLabel?.numberOfLines = 0
-        stack.addArrangedSubview(disclosure)
-        for (label, key, id) in [(pickedHeading, "selection", "pickedHeading"), (deviceHeading, "device_point", "deviceHeading")] {
-            label.text = t(key)
-            label.font = .preferredFont(forTextStyle: .headline)
-            label.adjustsFontForContentSizeCategory = true
-            label.setContentCompressionResistancePriority(.required, for: .vertical)
-            label.accessibilityTraits.insert(.header)
-            label.accessibilityIdentifier = "puntivia." + id
+        for (marker, id, label) in [
+            (deviceMarker, "deviceMarker", "device_point"), (selectedMarker, "selectedMarker", "selection"),
+        ] {
+            marker.accessibilityIdentifier = "puntivia." + id
+            marker.accessibilityLabel = t(label)
+            marker.accessibilityTraits = .image
+            marker.isAccessibilityElement = true
+            marker.isUserInteractionEnabled = false
+            marker.isHidden = true
+            view.addSubview(marker)
         }
+        let gradient = UIView()
+        gradient.isUserInteractionEnabled = false
+        gradient.accessibilityElementsHidden = true
+        gradient.translatesAutoresizingMaskIntoConstraints = false
+        gradient.layer.addSublayer(toolbarFade)
+        view.addSubview(gradient)
+        view.addSubview(toolbar)
+        toolbar.translatesAutoresizingMaskIntoConstraints = false
+        toolbar.axis = .horizontal
+        toolbar.alignment = .center
+        toolbar.accessibilityIdentifier = "puntivia.toolbar"
+        toolbar.addArrangedSubview(InspectorStyle.brand())
+        toolbar.addArrangedSubview(UIView())
+        chip.font = .preferredFont(forTextStyle: .caption1)
+        chip.textColor = .pvInk
+        chip.textAlignment = .center
+        chip.backgroundColor = .pvSurface
+        chip.layer.cornerRadius = 18
+        chip.clipsToBounds = true
+        chip.accessibilityIdentifier = "puntivia.crs"
+        toolbar.addArrangedSubview(chip)
+        view.addSubview(sheet)
+        sheet.accessibilityIdentifier = "puntivia.sheet"
+        sheet.translatesAutoresizingMaskIntoConstraints = false
+        sheet.onDetent = { [weak self] in self?.render() }
         for (label, id) in [(detail, "sample"), (selection, "selection")] {
-            label.setContentCompressionResistancePriority(.required, for: .vertical)
-            label.font = .preferredFont(forTextStyle: .subheadline)
+            label.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(
+                for: .monospacedSystemFont(ofSize: 14, weight: .regular))
             label.adjustsFontForContentSizeCategory = true
             label.numberOfLines = 0
-            label.textColor = .label
+            label.textColor = .pvInk
             label.accessibilityIdentifier = "puntivia." + id
+            sheet.details.addArrangedSubview(label)
         }
         for (line, id) in [(deviceAddressLine, "deviceAddress"), (pickedAddressLine, "pickedAddress")] {
             line.accessibilityIdentifier = "puntivia." + id
@@ -74,83 +91,75 @@ import UIKit
             line.titleLabel?.font = .preferredFont(forTextStyle: .subheadline)
             line.titleLabel?.numberOfLines = 0
             line.addTarget(self, action: #selector(retryAddress(_:)), for: .touchUpInside)
+            sheet.details.addArrangedSubview(line)
         }
-        configure(clearButton, id: "clearPoint", selector: #selector(clearSelection))
-        clearButton.configuration = button(t("clear_point"), "xmark.circle")
         configure(copyPick, id: "copyPick", selector: #selector(copySelection))
         copyPick.configuration = button(t("copy_pick"), "doc.on.doc")
-        pickedActions.spacing = 5
-        pickedActions.distribution = .fillEqually
-        pickedActions.addArrangedSubview(copyPick)
-        pickedActions.addArrangedSubview(clearButton)
-        for item in [pickedHeading, selection, pickedAddressLine, pickedActions, deviceHeading, detail, deviceAddressLine] as [UIView] {
-            stack.addArrangedSubview(item)
-        }
         configure(copyButton, id: "copy", selector: #selector(copyPoint))
         copyButton.configuration = button(t("copy"), "doc.on.doc")
-        stack.addArrangedSubview(copyButton)
-        configure(action, id: "primary", selector: #selector(primary))
-        stack.addArrangedSubview(action)
+        [copyPick, copyButton].forEach(sheet.details.addArrangedSubview)
+        configure(sheet.primary, id: "primary", selector: #selector(primary))
         configure(recenter, id: "recenter", selector: #selector(center))
-        if #available(iOS 26.0, *) { recenter.configuration = .glass() } else { recenter.configuration = .filled() }
-        recenter.configuration?.image = UIImage(systemName: "location.fill")
-        recenter.configuration?.baseForegroundColor = .pvAccent
-        recenter.configuration?.baseBackgroundColor = .secondarySystemGroupedBackground
-        recenter.configuration?.cornerStyle = .capsule
-        recenter.accessibilityLabel = t("recenter")
-        recenter.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(recenter)
         configure(north, id: "north", selector: #selector(resetNorth))
-        var compass = recenter.configuration!
-        compass.image = UIImage(systemName: "location.north.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13))
-        compass.title = t("north_symbol")
-        compass.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
-            var a = attributes
-            a.font = .preferredFont(forTextStyle: .caption2)
-            return a
-        }
-        compass.imagePlacement = .top
-        compass.contentInsets = .zero
-        compass.baseForegroundColor = .systemRed
-        north.configuration = compass
+        InspectorStyle.capsule(north, title: t("north_symbol"), symbol: "location.north.fill")
+        north.configuration?.imagePlacement = .bottom
+        north.configuration?.imagePadding = 1
+        north.configuration?.preferredSymbolConfigurationForImage = .init(pointSize: 14)
+        north.configuration?.contentInsets = .zero
         north.accessibilityLabel = t("north_reset")
-        north.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(north)
+        for control in [north, recenter] {
+            control.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(control)
+        }
         let safe = view.safeAreaLayoutGuide
-        let preferredWidth = card.widthAnchor.constraint(equalTo: safe.widthAnchor, constant: -28)
-        preferredWidth.priority = .defaultHigh
-        let preferredHeight = card.heightAnchor.constraint(equalTo: stack.heightAnchor, constant: 18)
-        // Let the viewport cap shorten the card while its content scrolls at full height.
-        preferredHeight.priority = .defaultLow
+        let width = sheet.widthAnchor.constraint(equalTo: safe.widthAnchor, constant: -32)
+        width.priority = .defaultHigh
         NSLayoutConstraint.activate([
             slot.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             slot.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             slot.topAnchor.constraint(equalTo: view.topAnchor),
-            slot.bottomAnchor.constraint(equalTo: safe.bottomAnchor),
-            card.topAnchor.constraint(equalTo: safe.topAnchor, constant: 8),
-            card.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
-            card.widthAnchor.constraint(lessThanOrEqualToConstant: 450),
-            card.widthAnchor.constraint(lessThanOrEqualTo: safe.widthAnchor, constant: -28), preferredWidth,
-            card.heightAnchor.constraint(lessThanOrEqualTo: safe.heightAnchor, multiplier: 0.44), preferredHeight,
-            stack.topAnchor.constraint(equalTo: card.contentLayoutGuide.topAnchor, constant: 9),
-            stack.bottomAnchor.constraint(equalTo: card.contentLayoutGuide.bottomAnchor, constant: -9),
-            stack.leadingAnchor.constraint(equalTo: card.contentLayoutGuide.leadingAnchor, constant: 15),
-            stack.trailingAnchor.constraint(equalTo: card.contentLayoutGuide.trailingAnchor, constant: -15),
-            stack.widthAnchor.constraint(equalTo: card.frameLayoutGuide.widthAnchor, constant: -30),
+            slot.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            gradient.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            gradient.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            gradient.topAnchor.constraint(equalTo: view.topAnchor),
+            gradient.bottomAnchor.constraint(equalTo: toolbar.bottomAnchor),
+            toolbar.topAnchor.constraint(equalTo: safe.topAnchor), toolbar.heightAnchor.constraint(equalToConstant: 55),
+            toolbar.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: 16),
+            toolbar.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -16),
+            chip.widthAnchor.constraint(equalToConstant: 88), chip.heightAnchor.constraint(equalToConstant: 38),
+            sheet.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
+            sheet.widthAnchor.constraint(lessThanOrEqualTo: safe.widthAnchor, constant: -32),
+            sheet.widthAnchor.constraint(lessThanOrEqualToConstant: 490), width,
+            sheet.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -76),
             recenter.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -16),
-            recenter.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -34),
-            north.centerXAnchor.constraint(equalTo: recenter.centerXAnchor),
-            north.bottomAnchor.constraint(equalTo: recenter.topAnchor, constant: -8),
-            north.widthAnchor.constraint(equalToConstant: 48), north.heightAnchor.constraint(equalToConstant: 48),
-            recenter.widthAnchor.constraint(equalToConstant: 48),
+            recenter.bottomAnchor.constraint(equalTo: sheet.topAnchor, constant: -8),
             recenter.heightAnchor.constraint(equalToConstant: 48),
+            recenter.widthAnchor.constraint(greaterThanOrEqualToConstant: 48),
+            north.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -16),
+            north.topAnchor.constraint(equalTo: toolbar.bottomAnchor, constant: 7),
+            north.widthAnchor.constraint(equalToConstant: 49), north.heightAnchor.constraint(equalToConstant: 49),
         ])
         render()
+    }
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        sheet.resize(available: view.safeAreaLayoutGuide.layoutFrame.height)
+        toolbarFade.frame = CGRect(origin: .zero, size: CGSize(width: view.bounds.width, height: toolbar.frame.maxY))
+        let paper = UIColor.pvCanvas.resolvedColor(with: traitCollection)
+        toolbarFade.colors = [paper.withAlphaComponent(0.93).cgColor, paper.withAlphaComponent(0.0).cgColor]
+        scheduleFocus()
+    }
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        presentedOnMap = true
+        scheduleFocus()
     }
     private func configure(_ control: UIButton, id: String, selector: Selector) {
         control.accessibilityIdentifier = "puntivia." + id
         control.addTarget(self, action: selector, for: .touchUpInside)
-        control.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        let touchHeight = control.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
+        touchHeight.priority = UILayoutPriority(999)
+        touchHeight.isActive = true
     }
     private func button(_ title: String, _ symbol: String) -> UIButton.Configuration {
         var config = UIButton.Configuration.tinted()
@@ -163,6 +172,7 @@ import UIKit
     }
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        presentedOnMap = false
         suspend()
     }
     func resume() {
@@ -179,6 +189,7 @@ import UIKit
         render()
     }
     func suspend() {
+        stopHeading()
         deviceAddress.clear()
         pickedAddress.clear()
         subscription?.close()
@@ -187,12 +198,14 @@ import UIKit
         fresh = false
         timer?.invalidate()
         timer = nil
+        pendingFocus = nil
         if appeared {
             map?.disappear()
             appeared = false
         }
     }
     func loseAccess() {
+        stopHeading()
         deviceAddress.clear()
         if let error = problem, ["permissionDenied", "servicesDisabled"].contains(error.code) { problem = nil }
         subscription?.close()
@@ -207,6 +220,8 @@ import UIKit
         map?.close()
         map = nil
         centerOnNextFix = true
+        initialZoom = true
+        pendingFocus = nil
     }
     func clearPrivate() {
         suspend()
@@ -229,7 +244,14 @@ import UIKit
                         self?.render()
                     })
                 surface.onCameraChanged = { [weak self] in self?.updateCompass() }
-                surface.onCameraGesture = { [weak self] in self?.centerOnNextFix = false }
+                surface.onCameraGesture = { [weak self] in
+                    self?.centerOnNextFix = false
+                    self?.pendingFocus = nil
+                    self?.initialZoom = false
+                }
+                surface.onLongPress = { [weak self] in self?.pick($0) }
+                surface.onReady = { [weak self] in self?.scheduleFocus() }
+                try surface.setBasemap(satellite ? .satellite : .standard)
                 surface.setLabelLanguage(t.usesChineseLabels ? .chinese : .english)
                 surface.setDarkAppearance(traitCollection.userInterfaceStyle == .dark)
                 map = surface
@@ -244,13 +266,16 @@ import UIKit
         if let map, !appeared {
             map.appear()
             appeared = true
+            scheduleFocus()
         }
         if pendingReference, map != nil {
             pendingReference = false
             let system = owner.runtime.coordinateSystem
             let bd = system == .bd09ll
             if let point = try? GeoPoint(
-                latitude: bd ? 39.91510 : 39.90882, longitude: bd ? 116.40390 : 116.39747, coordinateSystem: system)
+                latitude: overseasReference ? 35.68124 : bd ? 39.91510 : 39.90882,
+                longitude: overseasReference ? 139.76712 : bd ? 116.40390 : 116.39747,
+                coordinateSystem: overseasReference ? .wgs84 : system)
             {
                 pick(point)
             }
@@ -260,24 +285,79 @@ import UIKit
         super.traitCollectionDidChange(previous)
         if traitCollection.hasDifferentColorAppearance(comparedTo: previous) {
             map?.setDarkAppearance(traitCollection.userInterfaceStyle == .dark)
-            card.layer.borderColor = UIColor.separator.resolvedColor(with: traitCollection).cgColor
         }
     }
 
-    private func pick(_ p: GeoPoint) {
-        centerOnNextFix = false
-        expanded = true
+    private func pick(_ point: GeoPoint) {
+        guard let map else { return }
         do {
-            try map?.setPoint(p, center: true)
-            selected = p
-            card.setContentOffset(.zero, animated: false)
-        } catch let e as LocationProblem { mapError = e } catch {}
-        render()
+            try map.setPoint(point, center: false)
+            centerOnNextFix = false
+            pickedAddress.clear()
+            selected = point
+            sheet.scroll.setContentOffset(.zero, animated: false)
+            updateArea()
+            render()
+            pendingFocus = point
+            scheduleFocus()
+        } catch let error as LocationProblem { mapError = error; render() } catch {}
+    }
+    var showsSatellite: Bool { satellite }
+    var showsReferenceArea: Bool { referenceArea }
+    func toggleSatellite() {
+        satellite.toggle()
+        try? map?.setBasemap(satellite ? .satellite : .standard)
+    }
+    func toggleArea() {
+        referenceArea.toggle()
+        updateArea()
+    }
+    private func updateArea() {
+        if referenceArea, let selected {
+            try? map?.setTargetArea(center: selected, radiusMeters: 500)
+        } else {
+            map?.clearTargetArea()
+        }
+    }
+    private func scheduleFocus() {
+        guard pendingFocus != nil, presentedOnMap, !focusScheduled else { return }
+        focusScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.applyFocus()
+            self.focusScheduled = false
+        }
+    }
+    private func applyFocus() {
+        guard let point = pendingFocus, let map, map.isReady, appeared, presentedOnMap, owner.foreground,
+            view.window != nil
+        else { return }
+        view.layoutIfNeeded()
+        let safe = view.safeAreaLayoutGuide.layoutFrame
+        guard slot.bounds.width > 0, sheet.frame.width > 0 else { return }
+        let anchor = slot.convert(CGPoint(x: safe.midX, y: (toolbar.frame.maxY + sheet.settledTop) / 2), from: view)
+        pendingFocus = nil
+        do { try map.moveCamera(to: point, zoom: initialZoom && selected == nil ? 16 : nil, anchor: anchor) } catch let
+            error as LocationProblem
+        { mapError = error } catch {}
+        initialZoom = false
+        updateCompass()
+    }
+    private func stopHeading() {
+        headingWatch?.close()
+        headingWatch = nil
+        bearing = nil
+        try? map?.setDeviceHeading(nil)
     }
     private func start() {
         live = true
         do {
-            subscription = try owner.runtime.watch(firstFixTimeoutMs: 90000) { [weak self] result in
+            subscription = try owner.runtime.watch(
+                firstFixTimeoutMs: 90000, staleAfterMs: 30000,
+                freshness: { [weak self] health in
+                    if health == .stale { self?.fresh = false; try? self?.map?.setDeviceHeading(nil); self?.render() }
+                }
+            ) { [weak self] result in
                 guard let self, self.live else { return }
                 switch result {
                 case .success(let sample):
@@ -288,26 +368,24 @@ import UIKit
                         try self.displayFix(sample)
                     } catch let e as LocationProblem { self.mapError = e } catch {}
                 case .failure(let error):
+                    self.stopHeading()
                     self.problem = error
                     self.live = false
                     self.fresh = false
                 }
                 self.render()
             }
+            if live {
+                headingWatch = try owner.runtime.observeDeviceHeading { [weak self] degrees in
+                    guard let self else { return }
+                    self.bearing = degrees
+                    try? self.map?.setDeviceHeading(self.fresh ? degrees : nil)
+                }
+            }
         } catch let error as LocationProblem {
             problem = error
             live = false
         } catch { live = false }
-    }
-    @objc private func toggle() {
-        expanded.toggle()
-        render()
-    }
-    @objc private func clearSelection() {
-        map?.clearPoint()
-        pickedAddress.clear()
-        selected = nil
-        render()
     }
     @objc private func copySelection() {
         guard let selected else { return }
@@ -317,10 +395,21 @@ import UIKit
     @objc private func resetNorth() { map?.resetNorth(); updateCompass() }
     private func updateCompass() {
         slot.accessibilityValue = map?.centerPoint.map(t.point)
+        placeMarker(selectedMarker, point: selected, pin: true)
+        placeMarker(deviceMarker, point: owner.ready ? fix?.coordinate : nil, pin: false)
         north.isHidden = map == nil
         let degrees = map?.northAngle ?? 0
         north.imageView?.transform = CGAffineTransform(rotationAngle: degrees * .pi / 180)
         north.accessibilityValue = "\(Int(degrees.rounded()))°"
+    }
+    private func placeMarker(_ marker: UIView, point: GeoPoint?, pin: Bool) {
+        guard let point, let map, let at = try? map.screenPosition(of: point), slot.bounds.contains(at) else {
+            marker.isHidden = true
+            return
+        }
+        let center = slot.convert(at, to: view)
+        marker.frame = CGRect(x: center.x - 12, y: center.y - (pin ? 32 : 16), width: 24, height: 32)
+        marker.isHidden = false
     }
     @objc private func retryAddress(_ sender: UIButton) {
         let state = sender === deviceAddressLine ? deviceAddress : pickedAddress
@@ -358,12 +447,26 @@ import UIKit
     }
     private func displayFix(_ sample: LocationFix) throws {
         guard let map else { return }
-        let center = centerOnNextFix && age(of: sample) < 30
-        try map.setLocationFix(sample, center: center)
-        if center { centerOnNextFix = false }
+        try map.setLocationFix(sample, center: false)
+        try map.setDeviceHeading(age(of: sample) < 30 ? bearing : nil)
+        if centerOnNextFix && age(of: sample) < 30 {
+            centerOnNextFix = false
+            pendingFocus = sample.coordinate
+            scheduleFocus()
+        }
     }
-
+    private var usableFix: Bool { owner.ready && fresh && fix.map { age(of: $0) < 30 } == true }
     @objc private func center() {
+        if selected != nil {
+            map?.clearPoint()
+            pickedAddress.clear()
+            selected = nil
+            updateArea()
+            centerOnNextFix = false
+            pendingFocus = nil
+            render()
+            if !usableFix { return }
+        }
         centerOnNextFix = true
         explicitWatch = true
         problem = nil
@@ -401,54 +504,61 @@ import UIKit
         } else {
             state = live ? "searching" : "idle"
         }
-        let system = owner.runtime.coordinateSystem.rawValue
-        var subtitle = system
-        if let fix {
-            subtitle = [t.accuracy(fix), age < 2 ? t("fresh") : "\(age) " + t("seconds"), system].joined(
-                separator: "  ·  ")
-        }
-        if (!allowed || !owner.authorized) && !owner.providesAccessControls {
+        let picked = allowed && selected != nil
+        let shown = picked ? selected : fix?.coordinate
+        let system = shown?.coordinateSystem ?? owner.runtime.coordinateSystem
+        chip.text = system == .gcj02 ? "GCJ-02" : system == .bd09ll ? "BD-09LL" : "WGS-84"
+        sheet.mode.text = t(picked ? "manual_selection" : "live_location")
+        sheet.title.text = t(picked ? "selection" : state)
+        var subtitle = fix == nil ? t("no_fix") : age < 2 ? t("fresh") : "\(age) " + t("seconds")
+        if picked, let selected {
+            if appeared, let map {
+                pickedAddress.update(map: map, point: selected, device: false) { [weak self] in self?.render() }
+            }
+            subtitle = pickedAddress.address ?? t.point(selected)
+        } else if (!allowed || !owner.authorized) && !owner.providesAccessControls {
             subtitle = t("permission_hint")
         } else if !allowed {
             subtitle = t("map_notice")
-        } else if let mapError {
-            subtitle = t("map_error") + " · " + t.problem(mapError)
-        } else if let problem {
-            subtitle = t.problem(problem)
+        } else if let error = mapError ?? problem {
+            subtitle = t.problem(error)
         } else if owner.authorized && !owner.precise {
             subtitle += " · " + t("approx")
         }
-        if missingKey, let mapError { subtitle = t.problem(mapError) }
-        var config = UIButton.Configuration.plain()
-        config.title = t(state)
-        config.subtitle = subtitle
-        config.titleAlignment = .leading
-        config.image = UIImage(systemName: expanded ? "chevron.up.circle" : "chevron.down.circle")
-        config.imagePlacement = .trailing
-        config.imagePadding = 12
-        config.titlePadding = 3
-        config.baseForegroundColor = .label
-        config.contentInsets = .init(top: 2, leading: 0, bottom: 2, trailing: 0)
-        config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { input in
-            var output = input
-            output.font = .preferredFont(forTextStyle: .headline)
-            return output
+        sheet.subtitle.text = subtitle
+        sheet.hint.text = t(expanded ? "collapse_short" : "expand_short") + (expanded ? "  ⌃" : "  ⌄")
+        sheet.unit.text = t("accuracy")
+        sheet.metric.isHidden =
+            picked || !owner.authorized || owner.services == false || fix?.horizontalAccuracyMeters == nil
+        if let accuracy = fix?.horizontalAccuracyMeters {
+            sheet.readout.text = String(format: "%.0f m", locale: t.locale, accuracy)
         }
-        disclosure.configuration = config
-        disclosure.accessibilityLabel = t(expanded ? "collapse" : "expand")
-        disclosure.accessibilityValue = t(state) + ". " + subtitle
-        detail.text = t.sample(fix)
-        detail.isHidden = !expanded || !allowed
-        pickedHeading.isHidden = !expanded || selected == nil
-        pickedActions.isHidden = pickedHeading.isHidden
-        deviceHeading.isHidden = !expanded || !allowed
-        selection.text = selected.map(t.point)
-        showAddress(pickedAddressLine, pickedAddress, point: selected, device: false)
-        showAddress(deviceAddressLine, deviceAddress, point: owner.ready ? fix?.coordinate : nil, device: true)
-        updateCompass()
-        selection.isHidden = !expanded || selected == nil
-        copyButton.isHidden = !expanded || fix == nil
-        let cta =
+        sheet.header.accessibilityLabel = t(expanded ? "collapse" : "expand")
+        sheet.header.accessibilityValue = [sheet.title.text ?? "", subtitle].joined(separator: ". ")
+        var lines = t.sample(fix).components(separatedBy: "\n")
+        if let bearing, usableFix {
+            lines.insert(t.row("device_heading", String(format: "%.0f°", locale: t.locale, bearing)), at: 1)
+        }
+        detail.text = lines.joined(separator: "\n")
+        detail.isHidden = picked || !allowed
+        selection.text = picked ? selected.map(t.point) : nil
+        if picked, let selected, referenceArea {
+            var rows = [t.point(selected), t.row("target_range", "500 m")]
+            if let fix, owner.ready, let meters = try? selected.distance(to: fix.coordinate) {
+                rows.append(t.row("target_distance", String(format: "%.0f m", locale: t.locale, meters)))
+            }
+            selection.text = rows.joined(separator: "\n")
+        }
+        selection.isHidden = !picked
+        showAddress(pickedAddressLine, pickedAddress, point: picked ? selected : nil, device: false)
+        showAddress(
+            deviceAddressLine, deviceAddress, point: !picked && owner.ready ? fix?.coordinate : nil, device: true)
+        copyPick.isHidden = !picked
+        copyButton.isHidden = picked || fix == nil || !allowed
+        let label = t(usableFix ? "return_device" : "end_selection")
+        InspectorStyle.capsule(recenter, title: picked ? label : nil, symbol: "scope")
+        recenter.accessibilityLabel = picked ? label : t("recenter")
+        let cta: String? =
             !allowed
             ? "grant"
             : missingKey
@@ -456,10 +566,11 @@ import UIKit
                 : owner.services == false
                     ? "system_settings"
                     : !owner.authorized ? "enable" : mapError != nil || problem != nil ? "retry" : nil
-        action.isHidden =
-            cta == nil
+        sheet.primary.isHidden =
+            picked || cta == nil
             || (!missingKey && (!allowed || !owner.authorized || owner.services == false)
                 && !owner.providesAccessControls)
-        if let cta { action.configuration = button(t(cta), "arrow.right") }
+        if let cta { sheet.primary.configuration = button(t(cta), "arrow.right") }
+        updateCompass()
     }
 }
