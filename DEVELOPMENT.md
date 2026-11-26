@@ -4,6 +4,8 @@
 
 Use JDK 17 or a compatible Android Studio runtime, Android SDK 36 and the checked-in Gradle wrapper. The modules use the basic Baidu Location SDK 9.7.0 and the Baidu Map SDK 9.0.0 from Maven Central.
 
+The location module supplies OkHttp for Baidu's network location service. A standalone host must receive it transitively even when the host has no HTTP client of its own. [Baidu Location SDK release notes](https://lbs.baidu.com/docs/android?title=android-locsdk%2Ftheupdatelog)
+
 ```sh
 native/android/gradlew -p native/android testDebugUnitTest assembleDebug lintDebug
 ```

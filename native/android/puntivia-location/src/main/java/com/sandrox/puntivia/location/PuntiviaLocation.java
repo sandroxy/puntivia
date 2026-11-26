@@ -39,6 +39,7 @@ public final class PuntiviaLocation {
     private boolean nativeLibraryLoaded;
     private LocationClient provider;
     private BDAbstractLocationListener receiver;
+    private BaiduSampleOrder sampleOrder;
     private long requestId;
     private long attempt;
     private long startedAt;
@@ -218,6 +219,7 @@ public final class PuntiviaLocation {
 
     private void startProvider() {
         long generation = ++attempt;
+        sampleOrder = new BaiduSampleOrder();
         startedAt = SystemClock.elapsedRealtime();
         trace("initializing", null);
         try {
@@ -268,6 +270,11 @@ public final class PuntiviaLocation {
             }
             trace(problem.code, raw, true);
             requests.failAll(problem);
+            return;
+        }
+        String rejection = sampleOrder.record(raw, fix.sampledAtMs, location.getTime());
+        if (rejection != null) {
+            trace(rejection, raw);
             return;
         }
         trace("fixAccepted", raw);
