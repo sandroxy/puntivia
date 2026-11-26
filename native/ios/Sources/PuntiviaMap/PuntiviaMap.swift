@@ -11,6 +11,9 @@ import UIKit
     private let driver = PVMapDriver()
     private var closed = false
     public let view: UIView
+    public var onCameraGesture: (() -> Void)? {
+        didSet { driver.cameraGesture = onCameraGesture }
+    }
 
     public init(runtime: PuntiviaLocation, onTap: @escaping (GeoPoint) -> Void,
                 onError: @escaping (LocationProblem) -> Void) throws {
@@ -34,7 +37,11 @@ import UIKit
             } catch let error as LocationProblem { onError(error) }
             catch { onError(LocationProblem("invalidFix", stage: "map")) }
         }, authentication: { code in
-            if code != 0 { onError(LocationProblem("authenticationFailed", stage: "mapAuthentication", nativeCode: Int(code))) }
+            if code != 0 {
+                let error = LocationProblem("authenticationFailed", stage: "mapAuthentication", nativeCode: Int(code))
+                runtime.recordMapFailure(error)
+                onError(error)
+            }
         })
         guard opened else { throw LocationProblem("providerFailed", stage: "mapInitialize") }
         view = driver.view
@@ -46,6 +53,18 @@ import UIKit
         try runtime.requireSupportedPoint(point)
         driver.show(CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude), center: center)
     }
+
+    /// Device fixes and reference pins occupy independent map layers.
+    public func setLocationFix(_ fix: LocationFix, center: Bool) throws {
+        guard !closed else { throw LocationProblem("mapClosed", stage: "map") }
+        try runtime.requireSupportedPoint(fix.coordinate)
+        driver.showLocation(CLLocationCoordinate2D(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude),
+                            accuracy: fix.horizontalAccuracyMeters ?? -1, center: center)
+    }
+
+    public func setDarkAppearance(_ dark: Bool) { if !closed { driver.setDarkAppearance(dark) } }
+
+    public func clearLocation() { if !closed { driver.clearLocation() } }
 
     public func appear() { if !closed { driver.appear() } }
     public func disappear() { if !closed { driver.disappear() } }

@@ -11,6 +11,29 @@ import Foundation
         didSet { diagnosticsRevision += 1 }
     }
     private var diagnosticsRevision = 0
+    private var journal = DiagnosticJournal()
+    private var observers = [UUID: () -> Void]()
+
+    public var recentDiagnostics: [DiagnosticEvent] { journal.snapshot }
+
+    /// Cancel to detach only this observer. Registration never starts a location request.
+    public func observeDiagnostics(_ changed: @escaping () -> Void) -> Subscription {
+        let id = UUID()
+        observers[id] = changed
+        return Subscription { [weak self] in self?.observers[id] = nil }
+    }
+
+    public func recordMapFailure(_ error: LocationProblem) {
+        record(error.stage, attempt: 0, elapsed: 0, code: error.nativeCode, failure: true)
+    }
+    private var consentObservers = [UUID: (Bool) -> Void]()
+
+    public func observeConsent(_ changed: @escaping (Bool) -> Void) -> Subscription {
+        let id = UUID()
+        consentObservers[id] = changed
+        return Subscription { [weak self] in self?.consentObservers[id] = nil }
+    }
+
     private var withdrawals = [UUID: () -> Void]()
     private let requests = FixRequests()
     private var driver: PVLocationDriver?
@@ -41,6 +64,11 @@ import Foundation
     public func setConsent(_ granted: Bool) {
         guard granted != hasConsent else { return }
         hasConsent = granted
+        defer {
+            for id in consentObservers.keys {
+                DispatchQueue.main.async { [weak self] in self?.consentObservers[id]?(granted) }
+            }
+        }
         if granted { PVLocationDriver.setConsent(true); return }
         Array(withdrawals.values).forEach { $0() }
         stopProvider()
@@ -113,7 +141,7 @@ import Foundation
         provider.authenticate(key) { [weak self] status in
             MainActor.assumeIsolated {
                 guard let self, self.attempt == generation, let active = self.driver else { return }
-                self.trace("authenticationResult", status)
+                self.trace("authenticationResult", status, failure: status != 0)
                 guard status == 0 else {
                     self.requests.failAll(LocationProblem("authenticationFailed", stage: "locationAuthentication", nativeCode: status))
                     return
@@ -145,6 +173,7 @@ import Foundation
             case .authentication: code = "authenticationFailed"
             default: code = "providerFailed"
             }
+            trace(code, native.code, failure: true)
             requests.failAll(LocationProblem(code, stage: "location", nativeCode: native.code, nativeDomain: native.domain))
             return
         }
@@ -171,14 +200,23 @@ import Foundation
         trace("providerStopped")
     }
 
-    private func trace(_ stage: String, _ code: Int? = nil) {
-        guard diagnostics != nil else { return }
+    private func trace(_ stage: String, _ code: Int? = nil, failure: Bool = false) {
         let revision = diagnosticsRevision
         let generation = attempt
         let elapsed = Int((ProcessInfo.processInfo.systemUptime - startedAt) * 1000)
+        record(stage, attempt: generation, elapsed: elapsed, code: code,
+               failure: failure || ["providerUnavailable", "coordinateRejected", "firstFixTimeout"].contains(stage))
+        guard diagnostics != nil else { return }
         DispatchQueue.main.async { [weak self] in
             guard let self, self.diagnosticsRevision == revision else { return }
             self.diagnostics?(stage, generation, elapsed, code)
+        }
+    }
+
+    private func record(_ stage: String, attempt: Int, elapsed: Int, code: Int?, failure: Bool) {
+        journal.record(DiagnosticEvent(stage: stage, attempt: attempt, elapsedMs: elapsed, recordedAt: Date(), nativeCode: code, failure: failure))
+        for id in observers.keys {
+            DispatchQueue.main.async { [weak self] in self?.observers[id]?() }
         }
     }
 }

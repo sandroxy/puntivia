@@ -31,6 +31,7 @@ public final class PuntiviaLocation {
     private static PuntiviaLocation shared;
     private final Context context;
     private final Handler main = new Handler(Looper.getMainLooper());
+    private final java.util.Map<Object, java.util.function.Consumer<Boolean>> consentObservers = new java.util.LinkedHashMap<>();
     private final Set<Runnable> revocations = new LinkedHashSet<>();
     private final FixRequests requests = new FixRequests(this::stopProvider);
     public final CoordinateSystem coordinateSystem;
@@ -42,6 +43,27 @@ public final class PuntiviaLocation {
     private long attempt;
     private long startedAt;
     private Diagnostics diagnostics;
+    private final DiagnosticJournal journal = new DiagnosticJournal();
+    private final java.util.Map<Object, Runnable> observers = new java.util.LinkedHashMap<>();
+
+    public java.util.List<DiagnosticEvent> recentDiagnostics() {
+        requireMain();
+        return journal.snapshot();
+    }
+
+    /** Invalidation is delivered on the main thread. Observing never starts a provider. */
+    public Subscription observeDiagnostics(Runnable changed) {
+        requireMain();
+        Object token = new Object();
+        observers.put(token, Objects.requireNonNull(changed));
+        return () -> { requireMain(); observers.remove(token); };
+    }
+
+    /** Map authentication can run independently of positioning. */
+    public void recordMapFailure(LocationProblem error) {
+        requireMain();
+        record(error.stage, 0, 0, error.nativeCode, true);
+    }
 
     private PuntiviaLocation(Context context, CoordinateSystem coordinateSystem) {
         this.context = context.getApplicationContext();
@@ -70,6 +92,22 @@ public final class PuntiviaLocation {
         this.diagnostics = diagnostics;
     }
 
+    /** Observe host privacy changes without initializing either SDK. */
+    public Subscription observeConsent(java.util.function.Consumer<Boolean> observer) {
+        requireMain();
+        Object token = new Object();
+        consentObservers.put(token, Objects.requireNonNull(observer));
+        return () -> { requireMain(); consentObservers.remove(token); };
+    }
+
+    private void consentChanged() {
+        boolean granted = consent;
+        for (Object token : new ArrayList<>(consentObservers.keySet())) main.post(() -> {
+            java.util.function.Consumer<Boolean> observer = consentObservers.get(token);
+            if (observer != null) observer.accept(granted);
+        });
+    }
+
     public boolean hasConsent() { return consent; }
 
     public void setConsent(boolean granted) {
@@ -78,6 +116,7 @@ public final class PuntiviaLocation {
         if (granted) {
             LocationClient.setAgreePrivacy(true);
             consent = true;
+            consentChanged();
             return;
         }
         consent = false;
@@ -85,6 +124,7 @@ public final class PuntiviaLocation {
         stopProvider();
         LocationClient.setAgreePrivacy(false);
         requests.failAll(new LocationProblem("consentRequired", "privacy", "Location consent was withdrawn"));
+        consentChanged();
     }
 
     /** Optional native modules release their own SDK resources on withdrawal. */
@@ -201,6 +241,7 @@ public final class PuntiviaLocation {
         } catch (Exception error) {
             LocationProblem problem = new LocationProblem("providerFailed", "initialize", error.getClass().getSimpleName());
             problem.initCause(error);
+            trace(problem.stage, problem.nativeCode, true);
             requests.failAll(problem);
         }
     }
@@ -225,6 +266,7 @@ public final class PuntiviaLocation {
                 requests.rejectSample(problem, true);
                 return;
             }
+            trace(problem.code, raw, true);
             requests.failAll(problem);
             return;
         }
@@ -245,12 +287,24 @@ public final class PuntiviaLocation {
     }
 
     private void trace(String stage, Integer rawCode) {
+        trace(stage, rawCode, stage.equals("providerUnavailable") || stage.equals("coordinateRejected") || stage.equals("firstFixTimeout"));
+    }
+
+    private void trace(String stage, Integer rawCode, boolean failure) {
         Diagnostics observer = diagnostics;
-        if (observer == null) return;
         long generation = attempt;
         long elapsed = SystemClock.elapsedRealtime() - startedAt;
-        main.post(() -> {
+        record(stage, generation, elapsed, rawCode, failure);
+        if (observer != null) main.post(() -> {
             if (diagnostics == observer) observer.onStage(stage, generation, elapsed, rawCode);
+        });
+    }
+
+    private void record(String stage, long generation, long elapsed, Integer code, boolean failure) {
+        journal.record(new DiagnosticEvent(stage, generation, elapsed, System.currentTimeMillis(), code, failure));
+        for (Object key : new ArrayList<>(observers.keySet())) main.post(() -> {
+            Runnable active = observers.get(key);
+            if (active != null) active.run();
         });
     }
 }

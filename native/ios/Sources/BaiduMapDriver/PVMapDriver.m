@@ -5,6 +5,9 @@
 @interface PVMapDriver () <BMKMapViewDelegate>
 @property(nonatomic, strong) BMKMapView *surface;
 @property(nonatomic, strong) BMKPointAnnotation *pin;
+@property(nonatomic, strong) BMKPointAnnotation *locationPin;
+@property(nonatomic, strong) BMKCircle *accuracyCircle;
+@property(nonatomic) BOOL centeredLocation;
 @property(nonatomic, copy) void (^tap)(CLLocationCoordinate2D);
 @property(nonatomic, copy) void (^authentication)(int);
 @end
@@ -65,7 +68,60 @@ static PVMapEngine *engine;
     if (center) [self.surface setCenterCoordinate:coordinate animated:NO];
 }
 
+- (void)showLocation:(CLLocationCoordinate2D)coordinate accuracy:(double)accuracy center:(BOOL)center {
+    if (!self.locationPin) {
+        self.locationPin = [BMKPointAnnotation new];
+        self.locationPin.coordinate = coordinate;
+        [self.surface addAnnotation:self.locationPin];
+    } else self.locationPin.coordinate = coordinate;
+    if (self.accuracyCircle) [self.surface removeOverlay:self.accuracyCircle];
+    self.accuracyCircle = nil;
+    if (accuracy > 0) {
+        self.accuracyCircle = [BMKCircle circleWithCenterCoordinate:coordinate radius:accuracy];
+        [self.surface addOverlay:self.accuracyCircle];
+    }
+    if (center) {
+        if (!self.centeredLocation) self.surface.zoomLevel = 16;
+        self.centeredLocation = YES;
+        [self.surface setCenterCoordinate:coordinate animated:NO];
+    }
+}
+
+- (void)setDarkAppearance:(BOOL)dark { self.surface.mapThemeMode = dark ? BMKMapThemeModeBasicDark : BMKMapThemeModeBasic; }
+
+- (void)clearLocation {
+    if (self.locationPin) [self.surface removeAnnotation:self.locationPin];
+    if (self.accuracyCircle) [self.surface removeOverlay:self.accuracyCircle];
+    self.locationPin = nil;
+    self.accuracyCircle = nil;
+}
+
+- (BMKOverlayView *)mapView:(BMKMapView *)mapView viewForOverlay:(id<BMKOverlay>)overlay {
+    if (overlay != self.accuracyCircle) return nil;
+    BMKCircleView *view = [[BMKCircleView alloc] initWithCircle:self.accuracyCircle];
+    view.fillColor = [UIColor.systemBlueColor colorWithAlphaComponent:0.12];
+    view.strokeColor = [UIColor.systemBlueColor colorWithAlphaComponent:0.4];
+    view.lineWidth = 1;
+    return view;
+}
+
+- (void)mapView:(BMKMapView *)mapView regionWillChangeAnimated:(BOOL)animated reason:(BMKRegionChangeReason)reason {
+    if (reason == BMKRegionChangeReasonGesture && self.cameraGesture) self.cameraGesture();
+}
+
 - (BMKAnnotationView *)mapView:(BMKMapView *)view viewForAnnotation:(id<BMKAnnotation>)annotation {
+    if (annotation == self.locationPin) {
+        BMKAnnotationView *puck = [[BMKAnnotationView alloc] initWithAnnotation:annotation reuseIdentifier:@"puntivia-location"];
+        UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(20, 20)];
+        puck.image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
+            [UIColor.whiteColor setFill];
+            [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(1, 1, 18, 18)] fill];
+            [UIColor.systemBlueColor setFill];
+            [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(4, 4, 12, 12)] fill];
+        }];
+        puck.centerOffset = CGPointZero;
+        return puck;
+    }
     if (annotation != self.pin) return nil;
     return [[BMKPinAnnotationView alloc] initWithAnnotation:annotation reuseIdentifier:@"puntivia-point"];
 }
@@ -86,6 +142,9 @@ static PVMapEngine *engine;
     [self.surface removeFromSuperview];
     self.surface = nil;
     self.pin = nil;
+    self.locationPin = nil;
+    self.accuracyCircle = nil;
+    self.cameraGesture = nil;
     self.tap = nil;
     self.authentication = nil;
     [engine.maps removeObject:self];

@@ -8,6 +8,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (BOOL)open:(NSString *)key bd09:(BOOL)bd09
          tap:(void (^)(CLLocationCoordinate2D))tap authentication:(void (^)(int))authentication;
 - (void)show:(CLLocationCoordinate2D)coordinate center:(BOOL)center;
+@property(nonatomic, copy, nullable) void (^cameraGesture)(void);
+- (void)showLocation:(CLLocationCoordinate2D)coordinate accuracy:(double)accuracy center:(BOOL)center;
+- (void)setDarkAppearance:(BOOL)dark;
+- (void)clearLocation;
 - (void)appear;
 - (void)disappear;
 - (void)close;
