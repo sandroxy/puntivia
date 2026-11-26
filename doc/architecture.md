@@ -1,0 +1,28 @@
+# Native modules and capability boundaries
+
+## Location
+
+One main-thread runtime owns the coordinate profile and privacy state of the application process. Configuration can precede consent. The host owns consent persistence, system permission prompts, foreground lifecycle and test credentials. Starting a request checks the prerequisites before the vendor starts producing locations.
+
+One provider serves the active foreground requests. Each request owns its cancellation and first-fix deadline. Ending the final request releases the provider. A later retry owns a new attempt. An iOS attempt checks location services, awaits the Baidu authentication delegate and then starts streaming. Android configures the provider before starting it and receives location status codes on its listener. A returned native code has meaning within its operation and platform.
+
+Subscription ownership follows a pattern used in mature location libraries. Expo Location assigns an identity to each watch and removes the native subscription when the caller unsubscribes. Geolocator tracks pending Android current-position requests by request ID. Puntivia uses an independent handle and deadline per caller while sharing the underlying foreground provider. [Expo Location subscriber implementation](https://github.com/expo/expo/blob/172a69f5f70c1d0e043e1532f924de97210cabc3/packages/expo-location/src/LocationSubscribers.ts) · [Geolocator Android request handling](https://github.com/Baseflow/flutter-geolocator/blob/main/geolocator_android/android/src/main/java/com/baseflow/geolocator/MethodCallHandlerImpl.java)
+
+## Map
+
+The optional map module owns engine setup, view lifecycle, selection and rendering. It passes the process coordinate profile to Baidu before creating a view. A map can open without a system location grant. Showing an explicitly supplied point and moving the camera are distinct actions. Tapping the map yields a coordinate in the same profile. Closing a view releases its callbacks. Consent withdrawal closes all open maps.
+
+Map rendering currently shares the location runtime and the vendor coverage check. A host can consume a fix without adding a map. Host-facing coordinate types have named latitude, longitude and coordinate system. The vendor’s internal tile projection stays inside its SDK.
+
+## Navigation and spatial operations
+
+The native baseline provides location and map surfaces. The following boundaries guide subsequent modules when they have implementations and device evidence.
+
+| Capability | Inputs and outputs | Host decisions |
+| --- | --- | --- |
+| Route planning and navigation | A route request yields route alternatives. A navigation session consumes a chosen route and timestamped fixes and emits progress, maneuvers and deviations. | Route selection, presentation, audio and accessibility preferences |
+| Road corridor monitoring | A polyline, corridor width and ordered fixes yield entry and exit events. Precision, hysteresis and repeated samples must be accounted for. | Which roads to monitor and how to act on an event |
+| Track matching and correction | Timestamped source fixes and a road network yield matched positions, confidence and unmatched segments. Source fixes retain their identity. | Retention, quality thresholds and visualization |
+| Point clustering | Identified coordinates, zoom and viewport yield deterministic groups and membership. | Styling, selection and expansion |
+
+A framework adapter can later map native configuration, subscriptions, errors, events and view lifecycle into its framework. Both native implementations must first agree on observable behavior. Business-specific attendance rules, spoken phrases and reporting destinations belong to the host.

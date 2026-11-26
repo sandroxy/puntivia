@@ -1,0 +1,59 @@
+import BaiduMapDriver
+import CoreLocation
+import PuntiviaLocation
+import UIKit
+
+/// The host owns the view's placement and appearance lifecycle.
+@MainActor public final class PuntiviaMap {
+    private static var privacyBinding: Subscription?
+    private static let openMaps = NSHashTable<PuntiviaMap>.weakObjects()
+    private let runtime: PuntiviaLocation
+    private let driver = PVMapDriver()
+    private var closed = false
+    public let view: UIView
+
+    public init(runtime: PuntiviaLocation, onTap: @escaping (GeoPoint) -> Void,
+                onError: @escaping (LocationProblem) -> Void) throws {
+        try runtime.requireConsent()
+        guard let key = runtime.accessKey else { throw LocationProblem("missingKey", stage: "configuration") }
+        self.runtime = runtime
+        if Self.privacyBinding == nil {
+            PVMapDriver.setConsent(true)
+            Self.privacyBinding = try runtime.onConsentWithdrawn {
+                Self.openMaps.allObjects.forEach { $0.close() }
+                PVMapDriver.setConsent(false)
+                Self.privacyBinding?.close()
+                Self.privacyBinding = nil
+            }
+        }
+        let opened = driver.open(key, bd09: runtime.coordinateSystem == .bd09ll, tap: { coordinate in
+            do {
+                let point = try GeoPoint(latitude: coordinate.latitude, longitude: coordinate.longitude, coordinateSystem: runtime.coordinateSystem)
+                try runtime.requireSupportedPoint(point)
+                onTap(point)
+            } catch let error as LocationProblem { onError(error) }
+            catch { onError(LocationProblem("invalidFix", stage: "map")) }
+        }, authentication: { code in
+            if code != 0 { onError(LocationProblem("authenticationFailed", stage: "mapAuthentication", nativeCode: Int(code))) }
+        })
+        guard opened else { throw LocationProblem("providerFailed", stage: "mapInitialize") }
+        view = driver.view
+        Self.openMaps.add(self)
+    }
+
+    public func setPoint(_ point: GeoPoint, center: Bool) throws {
+        guard !closed else { throw LocationProblem("mapClosed", stage: "map") }
+        try runtime.requireSupportedPoint(point)
+        driver.show(CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude), center: center)
+    }
+
+    public func appear() { if !closed { driver.appear() } }
+    public func disappear() { if !closed { driver.disappear() } }
+
+    public func close() {
+        guard !closed else { return }
+        closed = true
+        Self.openMaps.remove(self)
+        driver.close()
+    }
+}

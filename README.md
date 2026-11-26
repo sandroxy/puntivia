@@ -1,0 +1,25 @@
+# Puntivia
+
+Puntivia 基于百度地图开放平台，为移动应用提供统一的前台定位与地图坐标接口。宿主选定一次坐标系，即可用同一种坐标取点、落图和读取地图选点。默认使用 `gcj02`，也支持 `bd09ll`。
+
+[English](README-EN.md)
+
+| 模块 | Android | iOS |
+| --- | --- | --- |
+| 单次定位、连续定位、取消、首点超时与诊断 | `puntivia-location` | `PuntiviaLocation` |
+| 地图视图、参考点、相机居中与地图选点 | `puntivia-map` | `PuntiviaMap` |
+
+目前可通过本地源码接入 Android 7.0（API 24）及以上和 iOS 15 及以上的原生应用。地图模块依赖定位模块的会话与坐标契约。单独使用定位时只需链接定位模块。
+
+## 接入顺序
+
+1. 为宿主配置平台对应的百度 AK。Android AK 与安装包名和签名匹配，iOS AK 与 Bundle ID 匹配。
+2. 在主线程配置会话。宿主收到用户隐私同意后调用 `setConsent`，需要取设备位置时再申请系统前台定位权限。
+3. 用 `locate` 获取单个结果，或用 `watch` 连续接收回调。为请求指定首点等待上限。位置结果包含坐标系、采样时间、接收时间和可用的水平精度。
+4. 把结果中的 `GeoPoint` 直接传入地图。地图选点也返回同类型的坐标。离开前台时关闭定位订阅，宿主销毁视图时关闭地图。
+
+当百度只能提供境外 WGS-84 坐标时，当前两种坐标配置会返回 `coordinateSystemUnavailable`。网络、SIM 和系统语言不参与坐标系选择。
+
+Android 应用需在最终打包时原样保留 `liblocSDK8b.so`。iOS 消费者需恢复校验过的百度二进制依赖，地图宿主还需打包对应架构的资源。具体配置见[开发指南](DEVELOPMENT.md)。
+
+接口契约见[前台定位与地图坐标](contract/location.md)，模块边界见[架构设计](doc/architecture.md)。双端验收宿主位于 [integrated-plugins](https://github.com/sandroxy/integrated-plugins)。

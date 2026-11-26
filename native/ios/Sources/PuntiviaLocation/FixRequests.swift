@@ -1,0 +1,55 @@
+import Foundation
+
+@MainActor final class FixRequests {
+    typealias Callback = (Result<LocationFix, LocationProblem>) -> Void
+    private struct Request {
+        let once: Bool
+        let callback: Callback
+        var deadline: Timer?
+    }
+    private var live = [UUID: Request]()
+    var becameEmpty: (() -> Void)?
+
+    func add(once: Bool, timeoutMs: Int, callback: @escaping Callback, expired: @escaping () -> Void) -> Subscription {
+        let id = UUID()
+        let timer = Timer(timeInterval: Double(timeoutMs) / 1000, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.live[id]?.deadline != nil else { return }
+                expired()
+                self.remove(id)?.callback(.failure(LocationProblem("timeout", stage: "firstFix")))
+            }
+        }
+        live[id] = Request(once: once, callback: callback, deadline: timer)
+        RunLoop.main.add(timer, forMode: .common)
+        return Subscription { [weak self] in _ = self?.remove(id) }
+    }
+
+    private func remove(_ id: UUID) -> Request? {
+        guard let request = live.removeValue(forKey: id) else { return nil }
+        request.deadline?.invalidate()
+        if live.isEmpty { becameEmpty?() }
+        return request
+    }
+
+    func deliver(_ fix: LocationFix) {
+        for id in Array(live.keys) {
+            guard let request = live[id] else { continue }
+            if request.once {
+                _ = remove(id)
+            } else {
+                request.deadline?.invalidate()
+                live[id]?.deadline = nil
+            }
+            request.callback(.success(fix))
+        }
+    }
+
+    func failAll(_ problem: LocationProblem) {
+        guard !live.isEmpty else { return }
+        let pending = Array(live.values)
+        live.removeAll()
+        pending.forEach { $0.deadline?.invalidate() }
+        becameEmpty?()
+        pending.forEach { $0.callback(.failure(problem)) }
+    }
+}

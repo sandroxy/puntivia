@@ -1,0 +1,176 @@
+import BaiduLocationDriver
+import CoreLocation
+import Foundation
+
+@MainActor public final class PuntiviaLocation {
+    public typealias Listener = (Result<LocationFix, LocationProblem>) -> Void
+    private static var shared: PuntiviaLocation?
+    public let coordinateSystem: CoordinateSystem
+    public private(set) var hasConsent = false
+    public var diagnostics: ((_ stage: String, _ attempt: Int, _ elapsedMs: Int, _ nativeCode: Int?) -> Void)? {
+        didSet { diagnosticsRevision += 1 }
+    }
+    private var diagnosticsRevision = 0
+    private var withdrawals = [UUID: () -> Void]()
+    private let requests = FixRequests()
+    private var driver: PVLocationDriver?
+    private var attempt = 0
+    private var startedAt: TimeInterval = 0
+
+    public static func configure(_ system: CoordinateSystem = .gcj02) throws -> PuntiviaLocation {
+        if let shared {
+            guard shared.coordinateSystem == system else { throw LocationProblem("configurationConflict", stage: "configure") }
+            return shared
+        }
+        let runtime = PuntiviaLocation(system)
+        shared = runtime
+        return runtime
+    }
+
+    private init(_ system: CoordinateSystem) {
+        coordinateSystem = system
+        requests.becameEmpty = { [weak self] in self?.stopProvider() }
+    }
+
+    public var accessKey: String? {
+        guard let key = Bundle.main.object(forInfoDictionaryKey: "PuntiviaBaiduAK") as? String,
+              !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return key
+    }
+
+    public func setConsent(_ granted: Bool) {
+        guard granted != hasConsent else { return }
+        hasConsent = granted
+        if granted { PVLocationDriver.setConsent(true); return }
+        Array(withdrawals.values).forEach { $0() }
+        stopProvider()
+        PVLocationDriver.setConsent(false)
+        requests.failAll(LocationProblem("consentRequired", stage: "privacy"))
+    }
+
+    public func requireConsent() throws {
+        guard hasConsent else { throw LocationProblem("consentRequired", stage: "privacy") }
+    }
+
+    public func onConsentWithdrawn(_ action: @escaping () -> Void) throws -> Subscription {
+        try requireConsent()
+        let id = UUID()
+        withdrawals[id] = action
+        return Subscription { [weak self] in self?.withdrawals[id] = nil }
+    }
+
+    public func requireSupportedPoint(_ point: GeoPoint) throws {
+        try requireConsent()
+        guard point.coordinateSystem == coordinateSystem else { throw LocationProblem("coordinateSystemMismatch", stage: "map") }
+        guard covered(point) else { throw LocationProblem("coordinateSystemUnavailable", stage: "map") }
+    }
+
+    private func covered(_ point: GeoPoint) -> Bool {
+        PVLocationDriver.covers(CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude), bd09: coordinateSystem == .bd09ll)
+    }
+
+    public func locate(timeoutMs: Int, listener: @escaping Listener) throws -> Subscription {
+        try request(once: true, timeoutMs: timeoutMs, listener: listener)
+    }
+
+    public func watch(firstFixTimeoutMs: Int, listener: @escaping Listener) throws -> Subscription {
+        try request(once: false, timeoutMs: firstFixTimeoutMs, listener: listener)
+    }
+
+    private func request(once: Bool, timeoutMs: Int, listener: @escaping Listener) throws -> Subscription {
+        guard timeoutMs > 0 else { throw LocationProblem("invalidTimeout", stage: "configuration") }
+        try requireConsent()
+        guard let key = accessKey else { throw LocationProblem("missingKey", stage: "configuration") }
+        let subscription = requests.add(once: once, timeoutMs: timeoutMs, callback: listener) { [weak self] in
+            self?.trace("firstFixTimeout")
+        }
+        guard driver == nil else { return subscription }
+        let provider = PVLocationDriver()
+        driver = provider
+        attempt += 1
+        let generation = attempt
+        startedAt = ProcessInfo.processInfo.systemUptime
+        trace("checkingPermission")
+        // Apple may consult a system service here; keep the synchronous lookup off the UI thread.
+        DispatchQueue.global(qos: .userInitiated).async {
+            let enabled = CLLocationManager.locationServicesEnabled()
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.attempt == generation, let provider = self.driver else { return }
+                guard enabled else { self.requests.failAll(LocationProblem("servicesDisabled", stage: "permission")); return }
+                let status = CLLocationManager().authorizationStatus
+                guard [.authorizedAlways, .authorizedWhenInUse].contains(status) else {
+                    self.requests.failAll(LocationProblem("permissionDenied", stage: "permission")); return
+                }
+                self.authenticate(provider, key: key)
+            }
+        }
+        return subscription
+    }
+
+    private func authenticate(_ provider: PVLocationDriver, key: String) {
+        trace("authenticating")
+        let generation = attempt
+        provider.authenticate(key) { [weak self] status in
+            MainActor.assumeIsolated {
+                guard let self, self.attempt == generation, let active = self.driver else { return }
+                self.trace("authenticationResult", status)
+                guard status == 0 else {
+                    self.requests.failAll(LocationProblem("authenticationFailed", stage: "locationAuthentication", nativeCode: status))
+                    return
+                }
+                let started = active.start(self.coordinateSystem == .bd09ll) { [weak self] sample, error, received in
+                    MainActor.assumeIsolated {
+                        guard let self, self.attempt == generation, self.driver != nil else { return }
+                        self.receive(sample, error: error, received: received)
+                    }
+                }
+                if started { self.trace("providerStarted") }
+                else { self.requests.failAll(LocationProblem("providerFailed", stage: "initialize")) }
+            }
+        }
+    }
+
+    private func receive(_ sample: CLLocation?, error: Error?, received: Date) {
+        let native = error as NSError?
+        trace("providerCallback", native?.code)
+        if let native {
+            let code: String
+            switch PVLocationDriver.disposition(native) {
+            case .retry: return
+            case .denied: code = "permissionDenied"
+            case .authentication: code = "authenticationFailed"
+            default: code = "providerFailed"
+            }
+            requests.failAll(LocationProblem(code, stage: "location", nativeCode: native.code, nativeDomain: native.domain))
+            return
+        }
+        // Core Location defines negative horizontal accuracy as an invalid coordinate.
+        guard let sample, sample.horizontalAccuracy >= 0, sample.horizontalAccuracy.isFinite, let point = try? GeoPoint(latitude: sample.coordinate.latitude,
+            longitude: sample.coordinate.longitude, coordinateSystem: coordinateSystem) else {
+            requests.failAll(LocationProblem("invalidFix", stage: "location")); return
+        }
+        guard covered(point) else { requests.failAll(LocationProblem("coordinateSystemUnavailable", stage: "location")); return }
+        trace("fixAccepted")
+        requests.deliver(LocationFix(coordinate: point, sampledAtMs: Int64(sample.timestamp.timeIntervalSince1970 * 1000),
+            receivedAtMs: Int64(received.timeIntervalSince1970 * 1000),
+            horizontalAccuracyMeters: sample.horizontalAccuracy))
+    }
+
+    private func stopProvider() {
+        guard let current = driver else { return }
+        driver = nil
+        current.stop()
+        trace("providerStopped")
+    }
+
+    private func trace(_ stage: String, _ code: Int? = nil) {
+        guard diagnostics != nil else { return }
+        let revision = diagnosticsRevision
+        let generation = attempt
+        let elapsed = Int((ProcessInfo.processInfo.systemUptime - startedAt) * 1000)
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.diagnosticsRevision == revision else { return }
+            self.diagnostics?(stage, generation, elapsed, code)
+        }
+    }
+}

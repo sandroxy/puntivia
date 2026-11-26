@@ -1,0 +1,25 @@
+# Puntivia
+
+Puntivia provides foreground location and map coordinates for mobile applications using the Baidu Maps Platform. An application selects one coordinate system for location fixes, map placement and map taps. The default is `gcj02`. Applications can also select `bd09ll`.
+
+[简体中文](README.md)
+
+| Module | Android | iOS |
+| --- | --- | --- |
+| Single fixes, continuous updates, cancellation, first-fix deadlines and diagnostics | `puntivia-location` | `PuntiviaLocation` |
+| Map view, point placement, camera centering and tap coordinates | `puntivia-map` | `PuntiviaMap` |
+
+Local source integration supports Android 7.0 (API 24) or later and iOS 15 or later. The map module uses the location module’s session and coordinate contract. Location-only consumers can link the location module on its own.
+
+## Integration
+
+1. Configure a Baidu AK for each platform. The Android key must match the installed package name and signing certificate. The iOS key must match the bundle identifier.
+2. Configure the session on the main thread. Call `setConsent` after the user grants privacy consent. Request system foreground location authorization when an operation needs the device position.
+3. Call `locate` for one fix or `watch` for continuous callbacks. Specify the first-fix deadline. Results include the coordinate system, sample and receipt timestamps, and horizontal accuracy when available.
+4. Pass the resulting `GeoPoint` directly to the map. Map taps return coordinates of the same type. Close location subscriptions when leaving the foreground and close maps when their views are discarded.
+
+Both coordinate profiles report `coordinateSystemUnavailable` where Baidu supplies only WGS-84. Network, SIM and device language do not select the coordinate system.
+
+Android applications must preserve the packaged bytes of `liblocSDK8b.so`. iOS consumers restore the verified Baidu binaries, and map hosts bundle the resources for their selected platform slice. See the [development guide](DEVELOPMENT.md).
+
+See the [location contract](contract/location.md), [architecture](doc/architecture.md) and [native consumer hosts](https://github.com/sandroxy/integrated-plugins).

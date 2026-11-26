@@ -1,0 +1,58 @@
+# Native development
+
+## Android
+
+Use JDK 17 or a compatible Android Studio runtime, Android SDK 36 and the checked-in Gradle wrapper. The modules use the basic Baidu Location SDK 9.7.0 and the Baidu Map SDK 9.0.0 from Maven Central.
+
+```sh
+native/android/gradlew -p native/android testDebugUnitTest assembleDebug lintDebug
+```
+
+The host supplies `com.baidu.lbsapi.API_KEY` in its application manifest. Store AKs in the consumer's private build configuration. Foreground coarse and fine location permissions and the non-exported Baidu service are contributed by the library manifest. The host issues the runtime permission prompt. Android 12 and later can grant approximate access even when precise access was requested.
+
+Preserve the Baidu location shared object in the **application** Gradle configuration. The vendor ships a preprocessed library. Stripping it again removed its dynamic section header from the APK in the API 36 consumer check.
+
+```groovy
+android {
+    packaging.jniLibs.keepDebugSymbols += ["**/liblocSDK8b.so"]
+}
+```
+
+```java
+PuntiviaLocation runtime = PuntiviaLocation.configure(context, CoordinateSystem.GCJ02);
+// Call from the host's confirmed consent flow.
+runtime.setConsent(true);
+// After foreground permission is available, retain the handle until cancellation.
+Subscription handle = runtime.locate(15000, listener);
+```
+
+The map wrapper exposes a native view. Forward `onResume` and `onPause`, and call `close` when removing the view. Point placement uses `setPoint(point, center)`.
+
+## iOS
+
+Use Xcode with a Swift 5.9 or later toolchain. Restore the pinned official XCFramework archives before opening the package in Xcode. The script verifies SHA-256 and prepares the frameworks in a local ignored directory. It can reuse previously downloaded archives.
+
+```sh
+python3 scripts/prepare-ios-sdk.py
+xcodebuild -scheme PuntiviaMap -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+xcodebuild -scheme Puntivia-Package -destination 'platform=iOS Simulator,id=<simulator-udid>' test
+```
+
+Add the local package to the host. Link `PuntiviaLocation` and, for maps, `PuntiviaMap`. Set `PuntiviaBaiduAK` and a localized `NSLocationWhenInUseUsageDescription` in the host's Info.plist. Add `-ObjC` to the app linker flags. An app using the map copies `BaiduMapAPI_Map.framework/mapapi.bundle` from the target XCFramework slice into the main application bundle. The device and simulator contain different Metal libraries. The development host prepares a project per selected SDK.
+
+```swift
+let runtime = try PuntiviaLocation.configure(.gcj02)
+// Call after the host obtains privacy consent and foreground authorization.
+runtime.setConsent(true)
+let handle = try runtime.watch(firstFixTimeoutMs: 15_000) { result in
+    // Handle the fix or inspect the operation, error code and native status.
+}
+```
+
+Forward the view's visibility through `appear()` and `disappear()`, then call `close()` when discarding it. Permission prompts use the host's Core Location manager. A map-only screen can render an explicit point without starting device location updates.
+
+## Verification
+
+The [integration repository](https://github.com/sandroxy/integrated-plugins) provides the source-development hosts and the device scenarios. Build with an empty local key to check preflight failures. Use a platform-matched test key and signed device build to measure authentication, first-fix latency, map tiles, coordinate alignment, permission changes and foreground transitions. Retain the first failed attempt when comparing a manual retry.
+
+A simulator tests subscription ownership, deadlines, missing credentials and locally available coverage checks. A device run adds actual satellite/network fixes, authentication and renderer behavior. Navigation, geofencing, track matching, clustering and framework adapters have separate capability boundaries in the [architecture](doc/architecture.md).
