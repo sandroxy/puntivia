@@ -22,8 +22,6 @@
     <string name="pv_enable">Enable location</string>
     <string name="pv_settings">Open settings</string>
     <string name="pv_recenter">Recenter on my location</string>
-    <string name="pv_following">Following</string>
-    <string name="pv_exploring">Browsing map</string>
     <string name="pv_accuracy">Horizontal accuracy</string>
     <string name="pv_sampled">Sampled</string>
     <string name="pv_received">Received</string>

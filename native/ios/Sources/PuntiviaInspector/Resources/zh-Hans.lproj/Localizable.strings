@@ -21,8 +21,6 @@
 "enable" = "启用定位";
 "settings" = "打开系统设置";
 "recenter" = "回到当前位置";
-"following" = "跟随中";
-"exploring" = "浏览中";
 "accuracy" = "水平精度";
 "sampled" = "采样时间";
 "received" = "接收时间";

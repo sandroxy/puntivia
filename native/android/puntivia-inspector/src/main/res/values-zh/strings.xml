@@ -22,8 +22,6 @@
     <string name="pv_enable">启用定位</string>
     <string name="pv_settings">打开系统设置</string>
     <string name="pv_recenter">回到当前位置</string>
-    <string name="pv_following">跟随中</string>
-    <string name="pv_exploring">浏览中</string>
     <string name="pv_accuracy">水平精度</string>
     <string name="pv_sampled">采样时间</string>
     <string name="pv_received">接收时间</string>

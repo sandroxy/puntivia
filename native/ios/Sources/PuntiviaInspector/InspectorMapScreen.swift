@@ -10,8 +10,8 @@ import UIKit
         recenter = UIButton(type: .system)
     private var map: PuntiviaMap?, subscription: Subscription?, timer: Timer?
     private var fix: LocationFix?, selected: GeoPoint?, problem: LocationProblem?, mapError: LocationProblem?
-    private var expanded = false, following = true, live = false, fresh = false, appeared = false,
-        explicitWatch = false
+    private var expanded = false, live = false, fresh = false, appeared = false, explicitWatch = false
+    private var centerOnNextFix = true
     private var mapFailed = false
     var pendingReference = false
     private var t: InspectorText { owner.copy }
@@ -149,6 +149,7 @@ import UIKit
         appeared = false
         map?.close()
         map = nil
+        centerOnNextFix = true
     }
     func clearPrivate() {
         suspend()
@@ -170,10 +171,7 @@ import UIKit
                         self?.mapError = $0
                         self?.render()
                     })
-                surface.onCameraGesture = { [weak self] in
-                    self?.following = false
-                    self?.render()
-                }
+                surface.onCameraGesture = { [weak self] in self?.centerOnNextFix = false }
                 surface.setLabelLanguage(t.usesChineseLabels ? .chinese : .english)
                 surface.setDarkAppearance(traitCollection.userInterfaceStyle == .dark)
                 map = surface
@@ -209,7 +207,7 @@ import UIKit
     }
 
     private func pick(_ p: GeoPoint, center: Bool) {
-        following = false
+        centerOnNextFix = false
         expanded = true
         do {
             try map?.setPoint(p, center: center)
@@ -228,7 +226,7 @@ import UIKit
                     self.fresh = true
                     self.problem = nil
                     do {
-                        try self.map?.setLocationFix(sample, center: self.following && self.age(of: sample) < 30)
+                        try self.displayFix(sample)
                     } catch let e as LocationProblem { self.mapError = e } catch {}
                 case .failure(let error):
                     self.problem = error
@@ -268,15 +266,24 @@ import UIKit
         }
         center()
     }
+    private func displayFix(_ sample: LocationFix) throws {
+        guard let map else { return }
+        let center = centerOnNextFix && age(of: sample) < 30
+        try map.setLocationFix(sample, center: center)
+        if center { centerOnNextFix = false }
+    }
+
     @objc private func center() {
-        following = true
+        centerOnNextFix = true
         explicitWatch = true
         problem = nil
         guard owner.ready else {
             owner.accessAction()
             return
         }
-        if fresh, let fix, age(of: fix) < 30 { try? map?.setLocationFix(fix, center: true) }
+        if fresh, let fix, age(of: fix) < 30 {
+            do { try displayFix(fix) } catch let error as LocationProblem { mapError = error } catch {}
+        }
         owner.refresh()
     }
     private func age(of sample: LocationFix) -> Int64 {
@@ -305,7 +312,7 @@ import UIKit
             state = live ? "searching" : "idle"
         }
         let system = owner.runtime.coordinateSystem.rawValue
-        var subtitle = system + "  ·  " + t(following ? "following" : "exploring")
+        var subtitle = system
         if let fix {
             subtitle = [t.accuracy(fix), age < 2 ? t("fresh") : "\(age) " + t("seconds"), system].joined(
                 separator: "  ·  ")
@@ -358,7 +365,5 @@ import UIKit
             || (!missingKey && (!allowed || !owner.authorized || owner.services == false)
                 && !owner.providesAccessControls)
         if let cta { action.configuration = button(t(cta), "arrow.right") }
-        recenter.accessibilityValue = t(following ? "following" : "exploring")
-        recenter.configuration?.image = UIImage(systemName: following ? "location.fill" : "location")
     }
 }

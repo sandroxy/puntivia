@@ -64,8 +64,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             }
         }
     };
-    private boolean foreground, mapPage, prompted, expanded, following = true, explicitWatch, active, fresh,
-                                                             failedMap;
+    private boolean foreground, mapPage, prompted, expanded, explicitWatch, active, fresh, failedMap;
+    private boolean centerOnNextFix = true;
     private LocationFix fix;
     private GeoPoint selected;
     private boolean pendingReference;
@@ -305,6 +305,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (map != null)
             map.close();
         map = null;
+        centerOnNextFix = true;
     }
     private void ensureMap() {
         if (map == null && !failedMap) {
@@ -318,8 +319,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                         render();
                     }
                     public void onCameraGesture() {
-                        following = false;
-                        render();
+                        centerOnNextFix = false;
                     }
                 });
                 map.setZoomControlsVisible(false);
@@ -348,7 +348,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     private void select(GeoPoint point, boolean center) {
         if (map == null)
             return;
-        following = false;
+        centerOnNextFix = false;
         expanded = true;
         try {
             map.setPoint(point, center);
@@ -380,8 +380,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                     fresh = true;
                     locationError = null;
                     try {
-                        if (map != null)
-                            map.setLocationFix(sample, following && sampleAge(sample) < 30);
+                        displayFix(sample);
                     } catch (LocationProblem e) {
                         mapError = e;
                     }
@@ -403,17 +402,24 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             locationError = e;
         }
     }
+    private void displayFix(LocationFix sample) {
+        if (map == null) return;
+        boolean center = centerOnNextFix && sampleAge(sample) < 30;
+        map.setLocationFix(sample, center);
+        if (center) centerOnNextFix = false;
+    }
+
     private void recenter() {
-        following = true;
+        centerOnNextFix = true;
         explicitWatch = true;
         locationError = null;
         if (!ready()) {
             accessAction();
             return;
         }
-        if (map != null && fix != null && fresh && sampleAge(fix) < 30) {
+        if (fix != null && fresh && sampleAge(fix) < 30) {
             try {
-                map.setLocationFix(fix, true);
+                displayFix(fix);
             } catch (LocationProblem e) {
                 mapError = e;
             }
@@ -452,8 +458,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                                         : pv_idle;
         boolean missingKey = allowed && mapError != null && "missingKey".equals(mapError.code);
         ui.title.setText(missingKey ? pv_map_error : state);
-        String subtitle =
-                runtime.coordinateSystem.identifier + "  ·  " + ui.s(following ? pv_following : pv_exploring);
+        String subtitle = runtime.coordinateSystem.identifier;
         if (fix != null)
             subtitle = fmt.accuracy(fix) + "  ·  " + (age < 2 ? ui.s(pv_fresh) : age + " " + ui.s(pv_seconds))
                     + "  ·  " + runtime.coordinateSystem.identifier;
@@ -488,8 +493,5 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         ui.primary.setVisibility(action == 0 ? View.GONE : View.VISIBLE);
         if (action != 0)
             ui.primary.setText(action);
-        ui.recenter.setSelected(following);
-        ui.recenter.setAlpha(following ? 1f : 0.85f);
-        ui.recenter.setContentDescription(ui.s(pv_recenter) + ". " + ui.s(following ? pv_following : pv_exploring));
     }
 }

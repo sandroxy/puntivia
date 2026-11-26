@@ -96,7 +96,10 @@ public final class PuntiviaMap implements AutoCloseable {
         surface.getMap().setOnMapStatusChangeListener(new BaiduMap.OnMapStatusChangeListener() {
             public void onMapStatusChangeStart(MapStatus status) {}
             public void onMapStatusChangeStart(MapStatus status, int reason) {
-                if (!closed && reason == REASON_GESTURE) listener.onCameraGesture();
+                if (!closed && reason == REASON_GESTURE) {
+                    firstCenter = false;
+                    listener.onCameraGesture();
+                }
             }
             public void onMapStatusChange(MapStatus status) {}
             public void onMapStatusChangeFinish(MapStatus status) {}
@@ -156,7 +159,10 @@ public final class PuntiviaMap implements AutoCloseable {
         } else {
             marker.setCenter(coordinate);
         }
-        if (center) surface.getMap().setMapStatus(MapStatusUpdateFactory.newLatLng(coordinate));
+        if (center) {
+            firstCenter = false;
+            surface.getMap().setMapStatus(MapStatusUpdateFactory.newLatLng(coordinate));
+        }
     }
 
     /** Updates the device layer independently of reference pins and map selections. */

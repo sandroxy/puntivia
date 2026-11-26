@@ -16,7 +16,7 @@ Local source integration supports Android 7.0 (API 24) or later and iOS 15 or la
 
 Hosts can open the inspector from settings, a diagnostics panel or any native entry point. On Android, subclass `PuntiviaInspectorActivity` and return the host's runtime from `provideRuntime()`. On iOS, present `PuntiviaInspectorController(runtime: runtime)`. The default Tools tab reads recent diagnostics. Opening it creates no location subscription and requests no permissions.
 
-A standalone map host can opt in with `standaloneMap()` on Android or `InspectorMapHost` on iOS. The host owns privacy decisions, permission entry points and preferences for the next launch. The map subscribes after consent and foreground authorization. Leaving the map or backgrounding the app closes the page's subscription. Drag to browse and recenter to follow. Map selections and reference pins can be displayed alongside the device position.
+A standalone map host can opt in with `standaloneMap()` on Android or `InspectorMapHost` on iOS. The host owns privacy decisions, permission entry points and preferences for the next launch. The map subscribes after consent and foreground authorization. Leaving the map or backgrounding the app closes the page's subscription. The first fresh fix centers the map once. Further fixes update the device layer while the camera stays where you put it. The recenter button moves the camera once per tap. Map selections and reference pins can be displayed alongside the device position.
 
 ## Integration
 

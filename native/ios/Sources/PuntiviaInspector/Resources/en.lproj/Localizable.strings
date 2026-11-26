@@ -21,8 +21,6 @@
 "enable" = "Enable location";
 "settings" = "Open settings";
 "recenter" = "Recenter on my location";
-"following" = "Following";
-"exploring" = "Browsing map";
 "accuracy" = "Horizontal accuracy";
 "sampled" = "Sampled";
 "received" = "Received";

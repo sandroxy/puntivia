@@ -7,7 +7,7 @@
 @property(nonatomic, strong) BMKPointAnnotation *pin;
 @property(nonatomic, strong) BMKPointAnnotation *locationPin;
 @property(nonatomic, strong) BMKCircle *accuracyCircle;
-@property(nonatomic) BOOL centeredLocation;
+@property(nonatomic) BOOL hasChosenViewport;
 @property(nonatomic, copy) void (^tap)(CLLocationCoordinate2D);
 @property(nonatomic, copy) void (^authentication)(int);
 @end
@@ -65,7 +65,10 @@ static PVMapEngine *engine;
     } else {
         self.pin.coordinate = coordinate;
     }
-    if (center) [self.surface setCenterCoordinate:coordinate animated:NO];
+    if (center) {
+        self.hasChosenViewport = YES;
+        [self.surface setCenterCoordinate:coordinate animated:NO];
+    }
 }
 
 - (void)showLocation:(CLLocationCoordinate2D)coordinate accuracy:(double)accuracy center:(BOOL)center {
@@ -81,8 +84,8 @@ static PVMapEngine *engine;
         [self.surface addOverlay:self.accuracyCircle];
     }
     if (center) {
-        if (!self.centeredLocation) self.surface.zoomLevel = 16;
-        self.centeredLocation = YES;
+        if (!self.hasChosenViewport) self.surface.zoomLevel = 16;
+        self.hasChosenViewport = YES;
         [self.surface setCenterCoordinate:coordinate animated:NO];
     }
 }
@@ -108,7 +111,10 @@ static PVMapEngine *engine;
 }
 
 - (void)mapView:(BMKMapView *)mapView regionWillChangeAnimated:(BOOL)animated reason:(BMKRegionChangeReason)reason {
-    if (reason == BMKRegionChangeReasonGesture && self.cameraGesture) self.cameraGesture();
+    if (reason == BMKRegionChangeReasonGesture) {
+        self.hasChosenViewport = YES;
+        if (self.cameraGesture) self.cameraGesture();
+    }
 }
 
 - (BMKAnnotationView *)mapView:(BMKMapView *)view viewForAnnotation:(id<BMKAnnotation>)annotation {

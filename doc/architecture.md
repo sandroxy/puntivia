@@ -18,7 +18,7 @@ Map rendering currently shares the location runtime and the vendor coverage chec
 
 The optional inspector links the location and map products. A host presents it from any native entry point and supplies its existing runtime. Tools is the default tab. Opening it adds an independent diagnostics observer. Each explicit single or continuous request owns a cancellable subscription. Leaving the request screen, removing the inspector, or backgrounding the app closes only the subscriptions that screen owns.
 
-A standalone map host adds a policy for consent, permission requests and next-launch preferences. The map uses separate overlays for a device fix, its accuracy radius, and a selected or reference point. Dragging the map detaches the camera while location updates continue. The recenter action uses a recent fix or follows the next fresh sample. Only the standalone host can schedule a one-time cold launch into Tools. System appearance and localization are inherited from the presenting host.
+A standalone map host adds a policy for consent, permission requests and next-launch preferences. The map uses separate overlays for a device fix, its accuracy radius, and a selected or reference point. The first fresh fix centers the map once, unless the user has already moved the camera or picked a point. Later fixes update only the location layer. Each recenter action uses a recent fix or waits for the next fresh sample, then leaves the camera in place. Only the standalone host can schedule a one-time cold launch into Tools. System appearance and localization are inherited from the presenting host.
 
 ## Navigation and spatial operations
 
