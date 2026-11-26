@@ -5,12 +5,18 @@ import com.baidu.location.BDLocation;
 /** Interpret the vendor outcome before exposing it to a host. */
 final class BaiduLocationResult {
     static boolean temporarilyUnavailable(Integer raw) {
-        return raw != null && (raw == BDLocation.TypeCriteriaException || raw == BDLocation.TypeNetWorkException);
+        return raw != null && (raw == BDLocation.TypeCriteriaException || raw == BDLocation.TypeNetWorkException || raw == BDLocation.TypeServerError);
     }
 
     static void requireSuccess(Integer raw) {
         if (raw != null && (raw == BDLocation.TypeGpsLocation || raw == BDLocation.TypeNetWorkLocation
                 || raw == BDLocation.TypeOffLineLocation || raw == BDLocation.TypeCacheLocation)) return;
+        if (raw != null) {
+            if (raw == BDLocation.TYPE_NO_PERMISSION_LOCATION_FAIL || raw == BDLocation.TYPE_NO_PERMISSION_AND_CLOSE_SWITCH_FAIL)
+                throw new LocationProblem("permissionDenied", "permission", raw, "Baidu reported missing location permission");
+            if (raw == BDLocation.TYPE_CLOSE_LOCATION_SERVICE_SWITCH_FAIL)
+                throw new LocationProblem("servicesDisabled", "permission", raw, "Baidu reported disabled location services");
+        }
         String code = raw != null && raw == BDLocation.TypeServerCheckKeyError ? "authenticationFailed" : "providerFailed";
         throw new LocationProblem(code, "location", raw, "Baidu location request failed");
     }

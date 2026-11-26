@@ -37,7 +37,19 @@ public struct PlaceAddress {
     static let openClients = NSHashTable<PuntiviaGeocoder>.weakObjects()
     private let runtime: PuntiviaLocation
     private let engine = PVMapDriver()
-    private var pending = [UUID: PVAddressRequest]()
+    private final class Lookup {
+        let coordinate: CLLocationCoordinate2D
+        let completion: (Result<PlaceAddress, LocationProblem>) -> Void
+        var search: PVAddressRequest?
+        var timeout: Timer?
+        init(_ point: GeoPoint, _ completion: @escaping (Result<PlaceAddress, LocationProblem>) -> Void) {
+            coordinate = CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
+            self.completion = completion
+        }
+        func cancel() { timeout?.invalidate(); search?.cancel() }
+    }
+    private var pending = [UUID: Lookup]()
+    private var engineResponded = false
     private var closed = false
 
     public init(runtime: PuntiviaLocation) throws {
@@ -45,8 +57,13 @@ public struct PlaceAddress {
         try runtime.requireConsent()
         guard let key = runtime.accessKey else { throw LocationProblem("missingKey", stage: "configuration") }
         try PuntiviaMap.preparePrivacy(runtime)
-        guard engine.acquire(key, bd09: runtime.coordinateSystem == .bd09ll, authentication: { code in
-            if code != 0 { runtime.recordMapFailure(LocationProblem("authenticationFailed", stage: "mapAuthentication", nativeCode: Int(code))) }
+        guard engine.acquire(key, bd09: runtime.coordinateSystem == .bd09ll, authentication: { [weak self] code in
+            guard let self, !self.closed else { return }
+            self.engineResponded = true
+            if code != 0 {
+                runtime.recordMapFailure(LocationProblem("authenticationFailed", stage: "reverseGeocodeAuthentication", nativeCode: Int(code)))
+            }
+            for id in Array(self.pending.keys) { self.begin(id, status: Int(code)) }
         }) else { throw LocationProblem("providerFailed", stage: "mapInitialize") }
         Self.openClients.add(self)
     }
@@ -55,13 +72,35 @@ public struct PlaceAddress {
         guard !closed else { throw LocationProblem("geocoderClosed", stage: "reverseGeocode") }
         try runtime.requireSupportedPoint(point)
         let id = UUID()
-        let coordinate = CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
-        pending[id] = PVAddressRequest(coordinate: coordinate) { [weak self] data, code in
-            guard self?.pending.removeValue(forKey: id) != nil else { return }
-            if let data, let value = PlaceAddress(data) { completion(.success(value)) }
-            else { completion(.failure(LocationProblem("addressUnavailable", stage: "reverseGeocode", nativeCode: code?.intValue))) }
+        let lookup = Lookup(point, completion)
+        pending[id] = lookup
+        let timer = Timer(timeInterval: 15, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.finish(id, .failure(LocationProblem("addressUnavailable", stage: "reverseGeocode")))
+            }
         }
+        lookup.timeout = timer
+        RunLoop.main.add(timer, forMode: .common)
+        // A previous attempt's error stays in diagnostics. An explicit new query gets its own SDK result.
+        if engineResponded { DispatchQueue.main.async { [weak self] in self?.begin(id, status: 0) } }
         return Subscription { [weak self] in self?.pending.removeValue(forKey: id)?.cancel() }
+    }
+
+    private func begin(_ id: UUID, status: Int) {
+        guard let lookup = pending[id], lookup.search == nil else { return }
+        if status != 0 {
+            finish(id, .failure(LocationProblem("authenticationFailed", stage: "reverseGeocodeAuthentication", nativeCode: status)))
+            return
+        }
+        lookup.search = PVAddressRequest(coordinate: lookup.coordinate) { [weak self] data, code in
+            if let data, let value = PlaceAddress(data) { self?.finish(id, .success(value)) }
+            else { self?.finish(id, .failure(LocationProblem("addressUnavailable", stage: "reverseGeocode", nativeCode: code?.intValue))) }
+        }
+    }
+    private func finish(_ id: UUID, _ result: Result<PlaceAddress, LocationProblem>) {
+        guard let lookup = pending.removeValue(forKey: id) else { return }
+        lookup.cancel()
+        lookup.completion(result)
     }
     public func close() {
         guard !closed else { return }

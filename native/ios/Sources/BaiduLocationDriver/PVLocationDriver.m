@@ -3,6 +3,7 @@
 
 @interface PVLocationDriver () <BMKLocationAuthDelegate, BMKLocationManagerDelegate>
 @property(nonatomic, strong) BMKLocationManager *manager;
+@property(nonatomic, copy) void (^headingReply)(NSNumber *);
 @property(nonatomic, copy) void (^authReply)(NSInteger);
 @property(nonatomic, copy) void (^fixReply)(CLLocation *, NSError *, NSDate *, BOOL, BOOL, NSString *);
 @end
@@ -70,10 +71,31 @@
 }
 
 - (void)BMKLocationManager:(BMKLocationManager *)manager didFailWithError:(NSError *)error {
+    if ([error.domain isEqualToString:BMKLocationErrorDomain] && error.code == BMKLocationErrorHeadingFailed) {
+        [self BMKLocationManager:manager didUpdateHeading:nil];
+        return;
+    }
     [self BMKLocationManager:manager didUpdateLocation:nil orError:error];
 }
 
+- (void)observeHeading:(void (^)(NSNumber *))observer {
+    self.headingReply = observer;
+    if (observer && [BMKLocationManager headingAvailable]) {
+        self.manager.headingFilter = 1;
+        [self.manager startUpdatingHeading];
+    } else [self.manager stopUpdatingHeading];
+}
+- (void)BMKLocationManager:(BMKLocationManager *)manager didUpdateHeading:(CLHeading *)heading {
+    NSNumber *bearing = heading && heading.headingAccuracy >= 0 && heading.trueHeading >= 0 && heading.trueHeading < 360
+        ? @(heading.trueHeading) : nil;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (self.manager == manager && self.headingReply) self.headingReply(bearing);
+    });
+}
+
 - (void)stop {
+    self.headingReply = nil;
+    [self.manager stopUpdatingHeading];
     self.authReply = nil;
     self.fixReply = nil;
     self.manager.delegate = nil;

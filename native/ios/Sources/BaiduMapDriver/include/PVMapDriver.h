@@ -22,6 +22,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy, nullable) void (^loaded)(void);
 @property(nonatomic, copy, nullable) void (^longPress)(CLLocationCoordinate2D);
 - (void)move:(CLLocationCoordinate2D)coordinate zoom:(nullable NSNumber *)zoom anchor:(nullable NSValue *)anchor animated:(BOOL)animated;
+- (CGPoint)screenPosition:(CLLocationCoordinate2D)coordinate;
+- (void)setDeviceHeading:(nullable NSNumber *)heading;
 - (void)setSatellite:(BOOL)satellite;
 - (void)targetArea:(CLLocationCoordinate2D)coordinate radius:(double)radius;
 - (void)clearTargetArea;

@@ -66,6 +66,18 @@ import UIKit
     public var onReady: (() -> Void)? { didSet { driver.loaded = onReady } }
     public var onLongPress: ((GeoPoint) -> Void)?
 
+    /// View-local points for positioning host overlays and accessibility elements.
+    public func screenPosition(of point: GeoPoint) throws -> CGPoint? {
+        guard !closed else { throw LocationProblem("mapClosed", stage: "map") }
+        try runtime.requireSupportedPoint(point)
+        guard isReady else { return nil }
+        return driver.screenPosition(CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude))
+    }
+    public func setDeviceHeading(_ degrees: Double?) throws {
+        guard !closed else { throw LocationProblem("mapClosed", stage: "map") }
+        if let degrees, !(0..<360).contains(degrees) { throw LocationProblem("invalidHeading", stage: "map") }
+        driver.setDeviceHeading(degrees.map(NSNumber.init(value:)))
+    }
     public enum Basemap { case standard, satellite }
     public func setBasemap(_ type: Basemap) throws {
         guard !closed else { throw LocationProblem("mapClosed", stage: "map") }
@@ -76,7 +88,7 @@ import UIKit
     public func moveCamera(to point: GeoPoint, zoom: Double? = nil, anchor: CGPoint? = nil, animated: Bool = false) throws {
         guard !closed else { throw LocationProblem("mapClosed", stage: "map") }
         try runtime.requireSupportedPoint(point)
-        if let zoom, !(3...21).contains(zoom) { throw LocationProblem("invalidZoom", stage: "camera") }
+        if let zoom, !(4...21).contains(zoom) { throw LocationProblem("invalidZoom", stage: "camera") }
         driver.move(CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude),
                     zoom: zoom.map(NSNumber.init(value:)), anchor: anchor.map(NSValue.init(cgPoint:)), animated: animated)
     }

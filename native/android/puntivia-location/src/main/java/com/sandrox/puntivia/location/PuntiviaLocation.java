@@ -28,6 +28,7 @@ public final class PuntiviaLocation {
 
     private static PuntiviaLocation shared;
     private final Context context;
+    private final DeviceHeading heading;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final java.util.Map<Object, java.util.function.Consumer<Boolean>> consentObservers = new java.util.LinkedHashMap<>();
     private final Set<Runnable> revocations = new LinkedHashSet<>();
@@ -68,6 +69,7 @@ public final class PuntiviaLocation {
     private PuntiviaLocation(Context context, CoordinateSystem coordinateSystem, boolean allowsOverseas) {
         this.allowsOverseas = allowsOverseas;
         this.context = context.getApplicationContext();
+        heading = new DeviceHeading(this.context);
         this.coordinateSystem = Objects.requireNonNull(coordinateSystem);
     }
 
@@ -128,6 +130,7 @@ public final class PuntiviaLocation {
             return;
         }
         consent = false;
+        heading.revoke();
         for (Runnable close : new ArrayList<>(revocations)) close.run();
         stopProvider();
         LocationClient.setAgreePrivacy(false);
@@ -266,6 +269,15 @@ public final class PuntiviaLocation {
         return () -> { requireMain(); requests.cancel(id); };
     }
 
+    /**
+     * Observes the natural top edge in degrees east of true north while positioning is active. Null means unavailable.
+     */
+    public Subscription observeDeviceHeading(java.util.function.Consumer<Double> listener) {
+        requireMain();
+        requireConsent();
+        return heading.observe(java.util.Objects.requireNonNull(listener));
+    }
+
     private void startProvider() {
         long generation = ++attempt;
         sampleOrder = new BaiduSampleOrder();
@@ -314,6 +326,13 @@ public final class PuntiviaLocation {
             return;
         } catch (LocationProblem problem) {
             if (BaiduLocationResult.temporarilyUnavailable(raw)) {
+                // A network answer can fail while the already-running GNSS provider is still acquiring a fix.
+                if (!hasForegroundPermission() || !servicesEnabled()) {
+                    String code = !hasForegroundPermission() ? "permissionDenied" : "servicesDisabled";
+                    trace(code, raw, true);
+                    requests.failAll(new LocationProblem(code, "permission", raw, "System location access changed"));
+                    return;
+                }
                 trace("providerUnavailable", raw);
                 requests.rejectSample(problem, false);
                 return;
@@ -333,10 +352,12 @@ public final class PuntiviaLocation {
             return;
         }
         trace("fixAccepted", raw);
+        heading.position(fix);
         requests.deliver(fix);
     }
 
     private void stopProvider() {
+        heading.stop();
         LocationClient previous = provider;
         BDAbstractLocationListener listener = receiver;
         provider = null;

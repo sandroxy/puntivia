@@ -9,6 +9,8 @@
 @property(nonatomic, strong) BMKCircle *accuracyCircle;
 @property(nonatomic) BOOL hasChosenViewport;
 @property(nonatomic) BOOL ready;
+@property(nonatomic, strong) NSNumber *bearing;
+@property(nonatomic, weak) UIImageView *tip;
 @property(nonatomic, strong) BMKCircle *targetCircle;
 @property(nonatomic, copy) void (^tap)(CLLocationCoordinate2D);
 @property(nonatomic, copy) void (^authentication)(int);
@@ -110,6 +112,15 @@ static PVMapEngine *engine;
     [self.surface setMapStatus:status withAnimation:animated withAnimationTime:300];
 }
 
+- (CGPoint)screenPosition:(CLLocationCoordinate2D)coordinate {
+    return [self.surface convertCoordinate:coordinate toPointToView:self.surface];
+}
+- (void)setDeviceHeading:(NSNumber *)heading {
+    self.bearing = heading;
+    self.tip.hidden = heading == nil;
+    if (heading) self.tip.transform = CGAffineTransformMakeRotation((heading.doubleValue + [self northAngle]) * M_PI / 180);
+}
+
 - (void)setSatellite:(BOOL)satellite { self.surface.mapType = satellite ? BMKMapTypeSatellite : BMKMapTypeStandard; }
 
 - (void)targetArea:(CLLocationCoordinate2D)coordinate radius:(double)radius {
@@ -159,6 +170,7 @@ static PVMapEngine *engine;
 - (void)clearLocation {
     if (self.locationPin) [self.surface removeAnnotation:self.locationPin];
     if (self.accuracyCircle) [self.surface removeOverlay:self.accuracyCircle];
+    [self setDeviceHeading:nil];
     self.locationPin = nil;
     self.accuracyCircle = nil;
 }
@@ -176,6 +188,7 @@ static PVMapEngine *engine;
 }
 
 - (void)mapStatusDidChanged:(BMKMapView *)mapView {
+    if (self.bearing) [self setDeviceHeading:self.bearing];
     if (self.cameraChanged) self.cameraChanged();
 }
 
@@ -196,6 +209,19 @@ static PVMapEngine *engine;
             [[UIColor colorWithRed:0.78 green:0.32 blue:0.17 alpha:1] setFill];
             [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(4, 4, 12, 12)] fill];
         }];
+        UIImage *arrow = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(36, 36)]
+            imageWithActions:^(UIGraphicsImageRendererContext *context) {
+                UIBezierPath *tip = [UIBezierPath bezierPath];
+                [tip moveToPoint:CGPointMake(18, 1)]; [tip addLineToPoint:CGPointMake(12, 11)];
+                [tip addLineToPoint:CGPointMake(24, 11)]; [tip closePath];
+                [[UIColor colorWithRed:0.78 green:0.32 blue:0.17 alpha:1] setFill];
+                [tip fill]; [UIColor.whiteColor setStroke]; tip.lineWidth = 1; [tip stroke];
+            }];
+        UIImageView *tip = [[UIImageView alloc] initWithImage:arrow];
+        tip.center = CGPointMake(CGRectGetMidX(puck.bounds), CGRectGetMidY(puck.bounds));
+        [puck addSubview:tip];
+        self.tip = tip;
+        [self setDeviceHeading:self.bearing];
         puck.centerOffset = CGPointZero;
         return puck;
     }
@@ -233,6 +259,7 @@ static PVMapEngine *engine;
     [self.surface removeFromSuperview];
     self.surface = nil;
     self.pin = nil;
+    [self setDeviceHeading:nil];
     self.locationPin = nil;
     self.accuracyCircle = nil;
     self.cameraGesture = nil;

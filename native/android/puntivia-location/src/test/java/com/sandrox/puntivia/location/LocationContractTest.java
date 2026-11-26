@@ -82,6 +82,9 @@ public final class LocationContractTest {
         assertEquals("providerFailed", assertThrows(LocationProblem.class, () -> BaiduLocationResult.requireSuccess(63)).code);
         assertTrue(BaiduLocationResult.temporarilyUnavailable(62));
         assertTrue(BaiduLocationResult.temporarilyUnavailable(63));
+        assertTrue(BaiduLocationResult.temporarilyUnavailable(167));
+        assertEquals("permissionDenied", assertThrows(LocationProblem.class, () -> BaiduLocationResult.requireSuccess(70)).code);
+        assertEquals("servicesDisabled", assertThrows(LocationProblem.class, () -> BaiduLocationResult.requireSuccess(69)).code);
         assertFalse(BaiduLocationResult.temporarilyUnavailable(505));
         BaiduLocationResult.requireSuccess(BDLocation.TypeCacheLocation);
     }

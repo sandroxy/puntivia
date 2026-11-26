@@ -39,6 +39,9 @@ import Foundation
     private let requests = FixRequests()
     private var driver: PVLocationDriver?
     private var attempt = 0
+    private var lastSampleTime: Date?
+    private var bearing: Double?
+    private var headingObservers = [UUID: (Double?) -> Void]()
     private var startedAt: TimeInterval = 0
 
     public static func configure(_ system: CoordinateSystem = .gcj02, allowsOverseas: Bool = false) throws -> PuntiviaLocation {
@@ -75,6 +78,7 @@ import Foundation
         if granted { PVLocationDriver.setConsent(true); return }
         Array(withdrawals.values).forEach { $0() }
         stopProvider()
+        headingObservers.removeAll()
         PVLocationDriver.setConsent(false)
         requests.failAll(LocationProblem("consentRequired", stage: "privacy"))
     }
@@ -192,6 +196,29 @@ import Foundation
         return subscription
     }
 
+    /// True bearing of the handset's natural top edge during an active location session. Nil means unavailable.
+    public func observeDeviceHeading(_ changed: @escaping (Double?) -> Void) throws -> Subscription {
+        try requireConsent()
+        let id = UUID()
+        headingObservers[id] = changed
+        if headingObservers.count == 1 { connectHeading() }
+        changed(bearing)
+        return Subscription { [weak self] in
+            guard let self else { return }
+            self.headingObservers[id] = nil
+            if self.headingObservers.isEmpty { self.driver?.observeHeading(nil); self.bearing = nil }
+        }
+    }
+    private func publishHeading(_ value: Double?) {
+        guard bearing != value else { return }
+        bearing = value
+        for id in Array(headingObservers.keys) { headingObservers[id]?(value) }
+    }
+    private func connectHeading() {
+        guard !headingObservers.isEmpty else { return }
+        driver?.observeHeading { [weak self] value in self?.publishHeading(value?.doubleValue) }
+    }
+
     private func authenticate(_ provider: PVLocationDriver, key: String) {
         trace("authenticating")
         let generation = attempt
@@ -210,8 +237,9 @@ import Foundation
                             source: system ? .system : .unknown, environment: indoor ? .indoor : .unknown, floor: floor))
                     }
                 }
-                if started { self.trace("providerStarted") }
-                else { self.requests.failAll(LocationProblem("providerFailed", stage: "initialize")) }
+                if started {
+                    self.connectHeading(); self.trace("providerStarted")
+                } else { self.requests.failAll(LocationProblem("providerFailed", stage: "initialize")) }
             }
         }
     }
@@ -245,6 +273,11 @@ import Foundation
             requests.rejectSample(LocationProblem("coordinateSystemUnavailable", stage: "location"), endsActiveWatch: true)
             return
         }
+        if let previous = lastSampleTime, sample.timestamp <= previous {
+            trace(sample.timestamp == previous ? "sampleTimeRepeated" : "sampleOutOfOrder")
+            return
+        }
+        lastSampleTime = sample.timestamp
         var details = details
         if sample.verticalAccuracy >= 0, sample.altitude.isFinite { details.altitudeMeters = sample.altitude }
         if sample.speed >= 0, sample.speed.isFinite { details.speedMetersPerSecond = sample.speed }
@@ -259,6 +292,8 @@ import Foundation
         guard let current = driver else { return }
         driver = nil
         current.stop()
+        lastSampleTime = nil
+        publishHeading(nil)
         trace("providerStopped")
     }
 

@@ -53,6 +53,10 @@ public final class PuntiviaMap implements Subscription {
     private GeoPoint selection;
     private BitmapDescriptor pinIcon;
     private Dot locationDot, halo;
+    private LatLng devicePosition;
+    private Double deviceHeading;
+    private Marker headingTip;
+    private BitmapDescriptor headingIcon;
     private Circle targetArea;
     private boolean ready;
     private Circle accuracy;
@@ -69,7 +73,6 @@ public final class PuntiviaMap implements Subscription {
         authentication = (status, message) -> main.post(() -> {
             if (closed || status == 0 || RequestAuthResultListener.MESSAGE_AUTH_RESULT_NULL.equals(message)) return;
             LocationProblem failure = new LocationProblem("authenticationFailed", "mapAuthentication", status, "Baidu map authentication failed");
-            location.recordMapFailure(failure);
             listener.onError(failure);
         });
         SDKInitializer.addAuthResultListener(authentication);
@@ -176,9 +179,12 @@ public final class PuntiviaMap implements Subscription {
         requireOpen();
         location.requireSupportedPoint(coordinate);
         if (accuracyMeters != null && (!Double.isFinite(accuracyMeters) || accuracyMeters < 0))
-            throw new IllegalArgumentException("Accuracy must be finite and nonnegative");
+            throw new LocationProblem("invalidAccuracy", "map", "Accuracy must be finite and nonnegative");
         LatLng point = new LatLng(coordinate.latitude, coordinate.longitude);
         BaiduMap map = surface.getMap();
+        devicePosition = point;
+        if (headingTip != null)
+            headingTip.setPosition(point);
         if (locationDot == null) {
             halo = (Dot) map.addOverlay(new DotOptions().center(point).radius(dp(9)).color(0xffffffff).zIndex(5));
             locationDot = (Dot) map.addOverlay(new DotOptions().center(point).radius(dp(6)).color(0xffc7522b).zIndex(6));
@@ -186,6 +192,8 @@ public final class PuntiviaMap implements Subscription {
             halo.setCenter(point);
             locationDot.setCenter(point);
         }
+        if (deviceHeading != null && headingTip == null)
+            setDeviceHeading(deviceHeading);
         if (accuracyMeters != null && accuracyMeters > 0) {
             int radius = Math.max(1, (int) Math.round(accuracyMeters));
             if (accuracy == null) accuracy = (Circle) map.addOverlay(new CircleOptions().center(point).radius(radius)
@@ -196,6 +204,38 @@ public final class PuntiviaMap implements Subscription {
             map.setMapStatus(firstCenter ? MapStatusUpdateFactory.newLatLngZoom(point, 16) : MapStatusUpdateFactory.newLatLng(point));
             firstCenter = false;
         }
+    }
+
+    /** Returns coordinates in this view's pixels for host overlays and accessibility. */
+    public Point screenPosition(GeoPoint point) {
+        requireOpen();
+        location.requireSupportedPoint(point);
+        com.baidu.mapapi.map.Projection projection = surface.getMap().getProjection();
+        return projection == null ? null : projection.toScreenLocation(new LatLng(point.latitude, point.longitude));
+    }
+
+    /** Pass null to hide the orientation tip. Bearing is clockwise from geographic north. */
+    public void setDeviceHeading(Double bearing) {
+        requireOpen();
+        if (bearing != null && (!Double.isFinite(bearing) || bearing < 0 || bearing >= 360))
+            throw new LocationProblem("invalidHeading", "map", "Bearing must be in [0, 360)");
+        deviceHeading = bearing;
+        if (bearing == null || devicePosition == null) {
+            if (headingTip != null)
+                headingTip.remove();
+            headingTip = null;
+        } else if (headingTip == null) {
+            if (headingIcon == null)
+                headingIcon = MapSymbols.heading(surface.getContext());
+            headingTip = (Marker)surface.getMap().addOverlay(new MarkerOptions()
+                                                                     .position(devicePosition)
+                                                                     .icon(headingIcon)
+                                                                     .anchor(0.5f, 0.5f)
+                                                                     .flat(true)
+                                                                     .rotate((float)-bearing)
+                                                                     .zIndex(7));
+        } else
+            headingTip.setRotate((float)-bearing);
     }
 
     public enum Basemap { STANDARD, SATELLITE }
@@ -212,7 +252,8 @@ public final class PuntiviaMap implements Subscription {
     public void moveCamera(GeoPoint target, Float zoom, Point anchor, boolean animated) {
         requireOpen();
         location.requireSupportedPoint(target);
-        if (zoom != null && (!Float.isFinite(zoom) || zoom < 3 || zoom > 21)) throw new IllegalArgumentException("Zoom must be between 3 and 21");
+        if (zoom != null && (!Float.isFinite(zoom) || zoom < 4 || zoom > 21))
+            throw new LocationProblem("invalidZoom", "camera", "Zoom must be between 4 and 21");
         BaiduMap map = surface.getMap();
         MapStatus.Builder status = new MapStatus.Builder(map.getMapStatus()).target(new LatLng(target.latitude, target.longitude));
         if (zoom != null) status.zoom(zoom);
@@ -227,7 +268,7 @@ public final class PuntiviaMap implements Subscription {
         requireOpen();
         location.requireSupportedPoint(center);
         if (!Double.isFinite(radiusMeters) || radiusMeters < 1 || radiusMeters > Integer.MAX_VALUE)
-            throw new IllegalArgumentException("Radius must be 1 to 2147483647 metres");
+            throw new LocationProblem("invalidRadius", "map", "Radius must be 1 to 2147483647 metres");
         LatLng position = new LatLng(center.latitude, center.longitude);
         int radius = (int)Math.round(radiusMeters);
         if (targetArea == null) targetArea = (Circle)surface.getMap().addOverlay(new CircleOptions().center(position)
@@ -292,7 +333,12 @@ public final class PuntiviaMap implements Subscription {
 
     public void clearLocation() {
         PuntiviaLocation.requireMain();
-        if (closed || locationDot == null) return;
+        if (closed)
+            return;
+        devicePosition = null;
+        setDeviceHeading(null);
+        if (locationDot == null)
+            return;
         locationDot.remove();
         halo.remove();
         if (accuracy != null) accuracy.remove();
@@ -310,14 +356,12 @@ public final class PuntiviaMap implements Subscription {
         MapEngine.users.remove(this);
         if (geocoder != null) geocoder.close();
         SDKInitializer.removeAuthResultListener(authentication);
-        surface.getMap().setOnMapLoadedCallback(() -> { if (!closed) { ready = true; listener.onReady(); } });
-        surface.getMap().setOnMapLongClickListener(coordinate -> dispatchPoint(coordinate, true));
-        surface.getMap().setOnMarkerClickListener(pin -> {
-            if (pin != marker || selection == null) return false;
-            listener.onTap(selection);
-            return true;
-        });
+        if (headingTip != null)
+            headingTip.remove();
+        if (headingIcon != null)
+            headingIcon.recycle();
         clearPoint();
+        surface.getMap().setOnMarkerClickListener(null);
         surface.getMap().setOnMapLoadedCallback(null);
         surface.getMap().setOnMapLongClickListener(null);
         surface.getMap().setOnMapClickListener(null);

@@ -15,10 +15,7 @@
         BMKReverseGeoCodeSearchOption *options = [BMKReverseGeoCodeSearchOption new];
         options.location = point;
         BOOL sent = [self.search reverseGeoCode:options];
-        __weak PVAddressRequest *weakSelf = self;
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, sent ? 15 * NSEC_PER_SEC : 0), dispatch_get_main_queue(), ^{
-            [weakSelf finish:nil code:nil];
-        });
+        if (!sent) dispatch_async(dispatch_get_main_queue(), ^{ [self finish:nil code:nil]; });
     }
     return self;
 }

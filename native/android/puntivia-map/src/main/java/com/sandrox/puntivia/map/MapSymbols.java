@@ -31,5 +31,24 @@ final class MapSymbols {
         canvas.drawCircle(13, 13, 3, paint);
         return BitmapDescriptorFactory.fromBitmap(image);
     }
+    static BitmapDescriptor heading(Context context) {
+        float scale = context.getResources().getDisplayMetrics().density;
+        Bitmap image = Bitmap.createBitmap(Math.round(36 * scale), Math.round(36 * scale), Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(image);
+        canvas.scale(scale, scale);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        Path tip = new Path();
+        tip.moveTo(18, 1);
+        tip.lineTo(12, 11);
+        tip.lineTo(24, 11);
+        tip.close();
+        paint.setColor(0xffc7522b);
+        canvas.drawPath(tip, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(1);
+        paint.setColor(0xfffcfbf5);
+        canvas.drawPath(tip, paint);
+        return BitmapDescriptorFactory.fromBitmap(image);
+    }
     private MapSymbols() {}
 }
