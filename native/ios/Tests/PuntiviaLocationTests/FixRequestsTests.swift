@@ -4,6 +4,20 @@ import BaiduLocationDriver
 @testable import PuntiviaLocation
 
 final class FixRequestsTests: XCTestCase {
+    @MainActor func testPassiveAccessReportsInitialSnapshotOnceAndCanClose() async throws {
+        let runtime = try PuntiviaLocation.configure()
+        let initial = expectation(description: "initial system access")
+        var values = [LocationAccess]()
+        let observer = runtime.observeAccess { state in
+            values.append(state)
+            if values.count == 1 { initial.fulfill() }
+        }
+        await fulfillment(of: [initial], timeout: 5)
+        observer.close()
+        let current = await runtime.accessState()
+        XCTAssertEqual(values.last, current)
+    }
+
     @MainActor func testCoordinatesAndPreflight() throws {
         XCTAssertThrowsError(try GeoPoint(latitude: .nan, longitude: 0, coordinateSystem: .gcj02))
         XCTAssertEqual(try GeoPoint(latitude: 0, longitude: 0, coordinateSystem: .bd09ll).coordinateSystem, .bd09ll)

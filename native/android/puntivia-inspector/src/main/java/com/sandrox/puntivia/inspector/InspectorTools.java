@@ -76,7 +76,7 @@ final class InspectorTools {
         update();
     }
     private void chooseSystem() {
-        CoordinateSystem[] systems = CoordinateSystem.values();
+        CoordinateSystem[] systems = { CoordinateSystem.GCJ02, CoordinateSystem.BD09LL };
         String[] names = new String[systems.length];
         for (int i = 0; i < systems.length; i++) names[i] = systems[i].identifier;
         new AlertDialog.Builder(host)

@@ -121,8 +121,7 @@ public final class PuntiviaMap implements AutoCloseable {
         if (closed || coordinate == null) return;
         GeoPoint point;
         try {
-            point = new GeoPoint(coordinate.latitude, coordinate.longitude, location.coordinateSystem);
-            location.requireSupportedPoint(point);
+            point = location.mapPoint(coordinate.latitude, coordinate.longitude);
         } catch (IllegalArgumentException invalid) {
             listener.onError(new LocationProblem("invalidFix", "map", invalid.getMessage()));
             return;
@@ -238,9 +237,7 @@ public final class PuntiviaMap implements AutoCloseable {
         MapStatus status = surface.getMap().getMapStatus();
         if (status == null || status.target == null) return null;
         LatLng center = status.target;
-        GeoPoint result = new GeoPoint(center.latitude, center.longitude, location.coordinateSystem);
-        try { location.requireSupportedPoint(result); } catch (LocationProblem outside) { return null; }
-        return result;
+        try { return location.mapPoint(center.latitude, center.longitude); } catch (LocationProblem outside) { return null; }
     }
 
     public void resetNorth() {

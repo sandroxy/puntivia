@@ -6,6 +6,7 @@ import Foundation
     public typealias Listener = (Result<LocationFix, LocationProblem>) -> Void
     private static var shared: PuntiviaLocation?
     public let coordinateSystem: CoordinateSystem
+    public let allowsOverseas: Bool
     public private(set) var hasConsent = false
     public var diagnostics: ((_ stage: String, _ attempt: Int, _ elapsedMs: Int, _ nativeCode: Int?) -> Void)? {
         didSet { diagnosticsRevision += 1 }
@@ -40,17 +41,19 @@ import Foundation
     private var attempt = 0
     private var startedAt: TimeInterval = 0
 
-    public static func configure(_ system: CoordinateSystem = .gcj02) throws -> PuntiviaLocation {
+    public static func configure(_ system: CoordinateSystem = .gcj02, allowsOverseas: Bool = false) throws -> PuntiviaLocation {
+        guard system != .wgs84 else { throw LocationProblem("configurationConflict", stage: "configure") }
         if let shared {
-            guard shared.coordinateSystem == system else { throw LocationProblem("configurationConflict", stage: "configure") }
+            guard shared.coordinateSystem == system, shared.allowsOverseas == allowsOverseas else { throw LocationProblem("configurationConflict", stage: "configure") }
             return shared
         }
-        let runtime = PuntiviaLocation(system)
+        let runtime = PuntiviaLocation(system, allowsOverseas: allowsOverseas)
         shared = runtime
         return runtime
     }
 
-    private init(_ system: CoordinateSystem) {
+    private init(_ system: CoordinateSystem, allowsOverseas: Bool) {
+        self.allowsOverseas = allowsOverseas
         coordinateSystem = system
         requests.becameEmpty = { [weak self] in self?.stopProvider() }
     }
@@ -89,12 +92,32 @@ import Foundation
 
     public func requireSupportedPoint(_ point: GeoPoint) throws {
         try requireConsent()
-        guard point.coordinateSystem == coordinateSystem else { throw LocationProblem("coordinateSystemMismatch", stage: "map") }
-        guard covered(point) else { throw LocationProblem("coordinateSystemUnavailable", stage: "map") }
+        guard point.coordinateSystem == coordinateSystem || (allowsOverseas && point.coordinateSystem == .wgs84) else {
+            throw LocationProblem("coordinateSystemMismatch", stage: "map")
+        }
+        guard try mapPoint(latitude: point.latitude, longitude: point.longitude).coordinateSystem == point.coordinateSystem
+        else { throw LocationProblem("coordinateSystemMismatch", stage: "map") }
+    }
+
+    /// Baidu uses WGS-84 outside its domestic basemap coverage.
+    public func mapPoint(latitude: Double, longitude: Double) throws -> GeoPoint {
+        try requireConsent()
+        let point = try GeoPoint(latitude: latitude, longitude: longitude, coordinateSystem: coordinateSystem)
+        if covered(point) { return point }
+        guard allowsOverseas else { throw LocationProblem("coordinateSystemUnavailable", stage: "map") }
+        return try GeoPoint(latitude: latitude, longitude: longitude, coordinateSystem: .wgs84)
     }
 
     private func covered(_ point: GeoPoint) -> Bool {
         PVLocationDriver.covers(CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude), bd09: coordinateSystem == .bd09ll)
+    }
+
+    public func accessState() async -> LocationAccess { await LocationAccess.snapshot(CLLocationManager()) }
+
+    /// Delivers an initial snapshot and subsequent changes without acquiring a position.
+    public func observeAccess(_ listener: @escaping (LocationAccess) -> Void) -> Subscription {
+        let observer = AccessObserver(listener)
+        return Subscription { observer.close() }
     }
 
     public func locate(timeoutMs: Int, listener: @escaping Listener) throws -> Subscription {
@@ -103,6 +126,40 @@ import Foundation
 
     public func watch(firstFixTimeoutMs: Int, listener: @escaping Listener) throws -> Subscription {
         try request(once: false, timeoutMs: firstFixTimeoutMs, listener: listener)
+    }
+
+    public enum Freshness { case stale, recovered }
+
+    /// Silence is nonterminal. Cancelling this handle also cancels its independent silence timer.
+    public func watch(firstFixTimeoutMs: Int, staleAfterMs: Int, freshness: @escaping (Freshness) -> Void,
+                      listener: @escaping Listener) throws -> Subscription {
+        guard staleAfterMs > 0 else { throw LocationProblem("invalidTimeout", stage: "configuration") }
+        var deadline: Timer?
+        var stale = false
+        var closed = false
+        let handle = try watch(firstFixTimeoutMs: firstFixTimeoutMs) { [weak self] result in
+            deadline?.invalidate()
+            deadline = nil
+            var recovered = false
+            if case .success = result {
+                recovered = stale
+                stale = false
+                let timer = Timer(timeInterval: Double(staleAfterMs) / 1000, repeats: false) { _ in
+                    MainActor.assumeIsolated {
+                        guard !closed else { return }
+                        stale = true
+                        self?.trace("watchStale")
+                        freshness(.stale)
+                    }
+                }
+                deadline = timer
+                RunLoop.main.add(timer, forMode: .common)
+            } else { closed = true }
+            if recovered { self?.trace("watchRecovered") }
+            listener(result)
+            if recovered && !closed { freshness(.recovered) }
+        }
+        return Subscription { closed = true; deadline?.invalidate(); deadline = nil; handle.close() }
     }
 
     private func request(once: Bool, timeoutMs: Int, listener: @escaping Listener) throws -> Subscription {
@@ -183,13 +240,17 @@ import Foundation
             longitude: sample.coordinate.longitude, coordinateSystem: coordinateSystem) else {
             requests.failAll(LocationProblem("invalidFix", stage: "location")); return
         }
-        guard covered(point) else {
+        guard let resolved = try? mapPoint(latitude: point.latitude, longitude: point.longitude) else {
             trace("coordinateRejected")
             requests.rejectSample(LocationProblem("coordinateSystemUnavailable", stage: "location"), endsActiveWatch: true)
             return
         }
+        var details = details
+        if sample.verticalAccuracy >= 0, sample.altitude.isFinite { details.altitudeMeters = sample.altitude }
+        if sample.speed >= 0, sample.speed.isFinite { details.speedMetersPerSecond = sample.speed }
+        if (0..<360).contains(sample.course) { details.courseDegrees = sample.course }
         trace("fixAccepted")
-        requests.deliver(LocationFix(coordinate: point, sampledAtMs: Int64(sample.timestamp.timeIntervalSince1970 * 1000),
+        requests.deliver(LocationFix(coordinate: resolved, sampledAtMs: Int64(sample.timestamp.timeIntervalSince1970 * 1000),
             receivedAtMs: Int64(received.timeIntervalSince1970 * 1000),
             horizontalAccuracyMeters: sample.horizontalAccuracy, details: details))
     }

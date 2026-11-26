@@ -1,10 +1,8 @@
 package com.sandrox.puntivia.location;
 
-import android.Manifest;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
-import android.location.LocationManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -35,6 +33,7 @@ public final class PuntiviaLocation {
     private final Set<Runnable> revocations = new LinkedHashSet<>();
     private final FixRequests requests = new FixRequests(this::stopProvider);
     public final CoordinateSystem coordinateSystem;
+    public final boolean allowsOverseas;
     private boolean consent;
     private boolean nativeLibraryLoaded;
     private LocationClient provider;
@@ -66,7 +65,8 @@ public final class PuntiviaLocation {
         record(error.stage, 0, 0, error.nativeCode, true);
     }
 
-    private PuntiviaLocation(Context context, CoordinateSystem coordinateSystem) {
+    private PuntiviaLocation(Context context, CoordinateSystem coordinateSystem, boolean allowsOverseas) {
+        this.allowsOverseas = allowsOverseas;
         this.context = context.getApplicationContext();
         this.coordinateSystem = Objects.requireNonNull(coordinateSystem);
     }
@@ -77,8 +77,15 @@ public final class PuntiviaLocation {
 
     public static PuntiviaLocation configure(Context context, CoordinateSystem system) {
         requireMain();
-        if (shared == null) shared = new PuntiviaLocation(context, system);
-        if (shared.coordinateSystem != system) {
+        return configure(context, system, false);
+    }
+
+    /** Use WGS-84 outside the domestic profile only when the host explicitly opts in. */
+    public static PuntiviaLocation configure(Context context, CoordinateSystem system, boolean allowsOverseas) {
+        requireMain();
+        if (system == CoordinateSystem.WGS84) throw new IllegalArgumentException("Choose a domestic coordinate system");
+        if (shared == null) shared = new PuntiviaLocation(context, system, allowsOverseas);
+        if (shared.coordinateSystem != system || shared.allowsOverseas != allowsOverseas) {
             throw new LocationProblem("configurationConflict", "configure", "Coordinate system already selected for this process");
         }
         return shared;
@@ -156,15 +163,22 @@ public final class PuntiviaLocation {
     public void requireSupportedPoint(GeoPoint point) {
         requireMain();
         requireConsent();
-        if (point.coordinateSystem != coordinateSystem) {
+        if (point.coordinateSystem != coordinateSystem && !(allowsOverseas && point.coordinateSystem == CoordinateSystem.WGS84))
             throw new LocationProblem("coordinateSystemMismatch", "map", "Point belongs to a different coordinate system");
-        }
+        if (mapPoint(point.latitude, point.longitude).coordinateSystem != point.coordinateSystem)
+            throw new LocationProblem("coordinateSystemMismatch", "map", "Point does not match the geographic coverage of its coordinate system");
+    }
+
+    /** Tags coordinates returned by the map SDK using the process coverage policy. */
+    public GeoPoint mapPoint(double latitude, double longitude) {
+        requireMain();
+        requireConsent();
+        GeoPoint point = new GeoPoint(latitude, longitude, coordinateSystem);
         requireNativeLibrary();
-        // The coverage query takes longitude first and a conversion identifier for BD-09.
         String conversion = coordinateSystem == CoordinateSystem.BD09LL ? "bd09ll2gcj" : "gcj02";
-        if (!LocationClient.judgePtIsInChina(point.longitude, point.latitude, conversion)) {
-            throw new LocationProblem("coordinateSystemUnavailable", "map", "Point is outside supported coverage");
-        }
+        if (LocationClient.judgePtIsInChina(longitude, latitude, conversion)) return point;
+        if (allowsOverseas) return new GeoPoint(latitude, longitude, CoordinateSystem.WGS84);
+        throw new LocationProblem("coordinateSystemUnavailable", "map", "Point is outside the domestic profile");
     }
 
     public boolean hasAccessKey() { return hasAccessKey(context); }
@@ -180,19 +194,53 @@ public final class PuntiviaLocation {
         }
     }
 
-    public boolean hasForegroundPermission() {
-        return context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                || context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    public LocationAccess accessState() { requireMain(); return LocationAccess.read(context); }
+
+    /** Delivers the initial snapshot and subsequent changes on the main thread. */
+    public Subscription observeAccess(java.util.function.Consumer<LocationAccess> listener) {
+        requireMain();
+        return LocationAccess.observe(context, listener);
     }
 
-    public boolean servicesEnabled() {
-        LocationManager manager = (LocationManager) context.getSystemService(Context.LOCATION_SERVICE);
-        if (android.os.Build.VERSION.SDK_INT >= 28) return manager.isLocationEnabled();
-        return manager.isProviderEnabled(LocationManager.GPS_PROVIDER) || manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
-    }
+    public boolean hasForegroundPermission() { return accessState().permission != LocationAccess.Permission.NONE; }
+    public boolean servicesEnabled() { return accessState().servicesEnabled; }
 
     public Subscription locate(long timeoutMs, Listener listener) { return request(true, timeoutMs, listener); }
     public Subscription watch(long firstFixTimeoutMs, Listener listener) { return request(false, firstFixTimeoutMs, listener); }
+
+    public enum Freshness { STALE, RECOVERED }
+
+    /** Silence after a delivered fix is nonterminal. Each watch owns its threshold and timer. */
+    public Subscription watch(long firstFixTimeoutMs, long staleAfterMs,
+                              java.util.function.Consumer<Freshness> changed, Listener listener) {
+        requireMain();
+        if (staleAfterMs <= 0) throw new LocationProblem("invalidTimeout", "configuration", "Stale interval must be positive");
+        Objects.requireNonNull(changed);
+        Objects.requireNonNull(listener);
+        class MonitoredWatch implements Listener {
+            boolean stale;
+            final Runnable late = () -> {
+                stale = true;
+                trace("watchStale", null);
+                changed.accept(Freshness.STALE);
+            };
+            public void onFix(LocationFix fix) {
+                main.removeCallbacks(late);
+                main.postDelayed(late, staleAfterMs);
+                boolean recovered = stale;
+                stale = false;
+                if (recovered) trace("watchRecovered", null);
+                listener.onFix(fix);
+                if (recovered && active) changed.accept(Freshness.RECOVERED);
+            }
+            boolean active = true;
+            void stop() { active = false; main.removeCallbacks(late); }
+            public void onError(LocationProblem error) { stop(); listener.onError(error); }
+        }
+        MonitoredWatch watch = new MonitoredWatch();
+        Subscription subscription = watch(firstFixTimeoutMs, watch);
+        return () -> { requireMain(); watch.stop(); subscription.close(); };
+    }
 
     private Subscription request(boolean once, long timeoutMs, Listener listener) {
         requireMain();
@@ -200,8 +248,9 @@ public final class PuntiviaLocation {
         if (timeoutMs <= 0) throw new LocationProblem("invalidTimeout", "configuration", "First fix timeout must be positive");
         requireConsent();
         if (!hasAccessKey()) throw new LocationProblem("missingKey", "configuration", "Missing Android Baidu AK");
-        if (!hasForegroundPermission()) throw new LocationProblem("permissionDenied", "permission", "Foreground location permission is required");
-        if (!servicesEnabled()) throw new LocationProblem("servicesDisabled", "permission", "System location is disabled");
+        LocationAccess access = accessState();
+        if (access.permission == LocationAccess.Permission.NONE) throw new LocationProblem("permissionDenied", "permission", "Foreground location permission is required");
+        if (!access.servicesEnabled) throw new LocationProblem("servicesDisabled", "permission", "System location is disabled");
         requireNativeLibrary();
         long id = ++requestId;
         Runnable deadline = () -> {
@@ -254,9 +303,15 @@ public final class PuntiviaLocation {
         LocationFix fix;
         try {
             BaiduLocationResult.requireSuccess(raw);
-            fix = BaiduLocationResult.decode(coordinateSystem, raw, location.getLocationWhere(), location.getCoorType(),
+            CoordinateSystem expected = allowsOverseas
+                    ? mapPoint(location.getLatitude(), location.getLongitude()).coordinateSystem : coordinateSystem;
+            fix = BaiduLocationResult.decode(expected, raw, location.getLocationWhere(), location.getCoorType(),
                     location.getLatitude(), location.getLongitude(), location.hasRadius(), location.getRadius(),
                     location.getTimeStamp(), receivedAt, LocationDetails.from(location));
+        } catch (IllegalArgumentException invalid) {
+            trace("invalidFix", raw, true);
+            requests.failAll(new LocationProblem("invalidFix", "location", raw, "Invalid provider coordinates"));
+            return;
         } catch (LocationProblem problem) {
             if (BaiduLocationResult.temporarilyUnavailable(raw)) {
                 trace("providerUnavailable", raw);

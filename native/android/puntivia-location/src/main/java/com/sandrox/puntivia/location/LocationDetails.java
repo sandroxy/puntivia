@@ -14,7 +14,19 @@ public final class LocationDetails {
     public final Signal satelliteSignal;
     public final String floor;
 
+    public final Double altitudeMeters;
+    public final Double speedMetersPerSecond;
+    public final Double courseDegrees;
+
     LocationDetails(int type, String network, int indoor, String floor, int count, int quality) {
+        this(type, network, indoor, floor, count, quality, null, null, null);
+    }
+
+    LocationDetails(int type, String network, int indoor, String floor, int count, int quality,
+                    Double altitude, Double speedKmh, Double course) {
+        altitudeMeters = altitude != null && Double.isFinite(altitude) ? altitude : null;
+        speedMetersPerSecond = speedKmh != null && Double.isFinite(speedKmh) && speedKmh >= 0 ? speedKmh / 3.6 : null;
+        courseDegrees = type == BDLocation.TypeGpsLocation && course != null && course >= 0 && course < 360 ? course : null;
         this.floor = floor == null || floor.trim().isEmpty() ? null : floor.trim();
         if (type == BDLocation.TypeGpsLocation) source = Source.GNSS;
         else if (type == BDLocation.TypeCacheLocation) source = Source.CACHE;
@@ -40,6 +52,8 @@ public final class LocationDetails {
 
     static LocationDetails from(BDLocation sample) {
         return new LocationDetails(sample.getLocType(), sample.getNetworkLocationType(), sample.getUserIndoorState(),
-                sample.getFloor(), sample.getSatelliteNumber(), sample.getGnssAccuracyStatus());
+                sample.getFloor(), sample.getSatelliteNumber(), sample.getGnssAccuracyStatus(),
+                sample.hasAltitude() ? sample.getAltitude() : null, sample.hasSpeed() ? (double) sample.getSpeed() : null,
+                (double) sample.getDirection());
     }
 }

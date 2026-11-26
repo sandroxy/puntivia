@@ -18,6 +18,8 @@ Hosts can open the inspector from settings, a diagnostics panel or any native en
 
 A standalone map host can opt in with `standaloneMap()` on Android or `InspectorMapHost` on iOS. The host owns privacy decisions, permission entry points and preferences for the next launch. The map subscribes after consent and foreground authorization. Leaving the map or backgrounding the app closes the page's subscription. The first fresh fix centers the map once. Further fixes update the device layer while the camera stays where you put it. The recenter button moves the camera once per tap. Selecting a point centers it once. The expanded card shows separate coordinates, addresses and copy actions for the device and selection. Clearing the selection retains the device layer. Tap the compass to restore north. Details include the source, indoor status and satellite observations available for the fix.
 
+Hosts can independently read or observe system service and precision authorization, choose a silence threshold for a watch, and read available altitude (metres), speed (m/s) and course (degrees). With the explicit `allowsOverseas` option, overseas fixes and map selections use WGS-84. The default keeps the domestic profile.
+
 ## Integration
 
 1. Configure a Baidu AK for each platform. The Android key must match the installed package name and signing certificate. The iOS key must match the bundle identifier.

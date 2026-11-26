@@ -18,7 +18,8 @@ final class BaiduLocationResult {
     static LocationFix decode(CoordinateSystem requested, int raw, int region, String reported, double latitude,
                               double longitude, boolean hasRadius, double radius, long sampledAt, long receivedAt, LocationDetails details) {
         boolean knownDomestic = region == BDLocation.LOCATION_WHERE_IN_CN;
-        if (region == BDLocation.LOCATION_WHERE_OUT_CN ||
+        boolean overseas = requested == CoordinateSystem.WGS84;
+        if ((overseas ? knownDomestic : region == BDLocation.LOCATION_WHERE_OUT_CN) ||
                 !(requested.identifier.equalsIgnoreCase(reported) || (reported == null && knownDomestic))) {
             throw new LocationProblem("coordinateSystemUnavailable", "location", raw,
                     "Requested " + requested.identifier + ", provider reported " + (reported == null ? "unknown" : reported));

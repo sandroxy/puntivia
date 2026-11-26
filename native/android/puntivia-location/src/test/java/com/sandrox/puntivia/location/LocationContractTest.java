@@ -22,6 +22,25 @@ public final class LocationContractTest {
         assertEquals(LocationDetails.Environment.INDOOR, new LocationDetails(161, "wf", -1, "F2", -1, 0).environment);
     }
 
+    @Test public void motionPreservesMeasuredZeroAndUsesMetresPerSecond() {
+        LocationDetails moving = new LocationDetails(61, null, 0, null, 0, 0, -10.0, 36.0, 0.0);
+        assertEquals(-10.0, moving.altitudeMeters, 0);
+        assertEquals(10.0, moving.speedMetersPerSecond, 0);
+        assertEquals(0.0, moving.courseDegrees, 0);
+        LocationDetails missing = new LocationDetails(161, "wf", 0, null, 0, 0, null, null, 0.0);
+        assertNull(missing.courseDegrees);
+        assertNull(missing.speedMetersPerSecond);
+    }
+
+    @Test public void foreignSamplesRequireAnExplicitWgs84Result() {
+        LocationDetails details = new LocationDetails(61, null, 0, null, 0, 0);
+        LocationFix tokyo = BaiduLocationResult.decode(CoordinateSystem.WGS84, 61, BDLocation.LOCATION_WHERE_OUT_CN,
+                "wgs84", 35.68, 139.76, true, 10, 1000, 1000, details);
+        assertEquals(CoordinateSystem.WGS84, tokyo.coordinate.coordinateSystem);
+        assertThrows(LocationProblem.class, () -> BaiduLocationResult.decode(CoordinateSystem.WGS84, 61,
+                BDLocation.LOCATION_WHERE_IN_CN, "wgs84", 39.9, 116.4, true, 10, 1000, 1000, details));
+    }
+
     private LocationFix fix(int where, String crs, boolean hasRadius, double radius, long sampledAt) {
         return BaiduLocationResult.decode(CoordinateSystem.GCJ02, 161, where, crs, 39.9, 116.4,
                 hasRadius, radius, sampledAt, 2000, new LocationDetails(161, null, -1, null, -1, 0));

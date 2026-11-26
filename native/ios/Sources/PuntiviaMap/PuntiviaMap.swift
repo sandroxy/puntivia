@@ -35,8 +35,7 @@ import UIKit
         }
         let opened = driver.open(key, bd09: runtime.coordinateSystem == .bd09ll, tap: { coordinate in
             do {
-                let point = try GeoPoint(latitude: coordinate.latitude, longitude: coordinate.longitude, coordinateSystem: runtime.coordinateSystem)
-                try runtime.requireSupportedPoint(point)
+                let point = try runtime.mapPoint(latitude: coordinate.latitude, longitude: coordinate.longitude)
                 onTap(point)
             } catch let error as LocationProblem { onError(error) }
             catch { onError(LocationProblem("invalidFix", stage: "map")) }
@@ -93,9 +92,7 @@ import UIKit
     public var centerPoint: GeoPoint? {
         guard !closed else { return nil }
         let center = driver.centerCoordinate()
-        guard let point = try? GeoPoint(latitude: center.latitude, longitude: center.longitude, coordinateSystem: runtime.coordinateSystem),
-              (try? runtime.requireSupportedPoint(point)) != nil else { return nil }
-        return point
+        return try? runtime.mapPoint(latitude: center.latitude, longitude: center.longitude)
     }
 
     public func resetNorth() { if !closed { driver.resetNorth() } }

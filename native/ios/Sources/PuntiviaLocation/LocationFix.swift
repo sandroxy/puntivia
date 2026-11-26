@@ -3,6 +3,7 @@ import Foundation
 public enum CoordinateSystem: String, CaseIterable {
     case gcj02
     case bd09ll
+    case wgs84
 }
 
 public struct GeoPoint {
@@ -27,6 +28,9 @@ public struct LocationDetails {
     public let source: Source
     public let environment: Environment
     public let floor: String?
+    public internal(set) var altitudeMeters: Double?
+    public internal(set) var speedMetersPerSecond: Double?
+    public internal(set) var courseDegrees: Double?
     public internal(set) var satellites: Int? = nil
     public internal(set) var satelliteSignal: Signal = .unknown
 }

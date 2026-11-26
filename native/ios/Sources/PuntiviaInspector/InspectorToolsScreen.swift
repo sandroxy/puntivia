@@ -200,7 +200,7 @@ import UIKit
     private func chooseSystem() {
         guard let policy = owner.policy else { return }
         let sheet = UIAlertController(title: t("selected_system"), message: nil, preferredStyle: .alert)
-        for system in CoordinateSystem.allCases {
+        for system in [CoordinateSystem.gcj02, .bd09ll] {
             sheet.addAction(
                 UIAlertAction(title: system.rawValue, style: .default) { [weak self] _ in
                     policy.selectSystem(system)
