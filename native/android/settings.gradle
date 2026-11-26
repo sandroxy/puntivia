@@ -4,4 +4,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "Puntivia"
-include(":puntivia-location", ":puntivia-map")
+include(":puntivia-location", ":puntivia-map", ":puntivia-inspector")

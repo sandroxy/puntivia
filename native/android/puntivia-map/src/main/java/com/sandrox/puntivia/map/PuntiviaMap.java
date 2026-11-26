@@ -125,6 +125,16 @@ public final class PuntiviaMap implements AutoCloseable {
 
     public View view() { return surface; }
 
+    public enum LabelLanguage { CHINESE, ENGLISH }
+
+    /** Requests translated basemap labels where the provider has local coverage. */
+    public void setLabelLanguage(LabelLanguage language) {
+        PuntiviaLocation.requireMain();
+        java.util.Objects.requireNonNull(language);
+        if (!closed) surface.getMap().setMapLanguage(language == LabelLanguage.ENGLISH
+                ? com.baidu.mapapi.map.MapLanguage.ENGLISH : com.baidu.mapapi.map.MapLanguage.CHINESE);
+    }
+
     public void setDarkAppearance(boolean dark) {
         PuntiviaLocation.requireMain();
         if (!closed) surface.getMap().setMapThemeMode(dark ? com.baidu.mapapi.map.BMThemeMode.MapThemeModeDark

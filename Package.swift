@@ -5,10 +5,12 @@ let vendor = "native/ios/Vendor/"
 let sources = "native/ios/Sources/"
 let package = Package(
     name: "Puntivia",
+    defaultLocalization: "en",
     platforms: [.iOS(.v15)],
     products: [
         .library(name: "PuntiviaLocation", targets: ["PuntiviaLocation"]),
-        .library(name: "PuntiviaMap", targets: ["PuntiviaMap"])
+        .library(name: "PuntiviaMap", targets: ["PuntiviaMap"]),
+        .library(name: "PuntiviaInspector", targets: ["PuntiviaInspector"])
     ],
     targets: [
         .binaryTarget(name: "BMKLocationKit", path: vendor + "BMKLocationKit.xcframework"),
@@ -27,6 +29,9 @@ let package = Package(
                     .linkedLibrary("sqlite3"), .linkedLibrary("c++"), .linkedLibrary("z")
                 ]),
         .target(name: "PuntiviaMap", dependencies: ["PuntiviaLocation", "BaiduMapDriver"], path: sources + "PuntiviaMap"),
+        .target(name: "PuntiviaInspector", dependencies: ["PuntiviaLocation", "PuntiviaMap"], path: sources + "PuntiviaInspector",
+                resources: [.process("Resources")]),
+        .testTarget(name: "PuntiviaInspectorTests", dependencies: ["PuntiviaInspector", "PuntiviaLocation"], path: "native/ios/Tests/PuntiviaInspectorTests"),
         .testTarget(name: "PuntiviaLocationTests", dependencies: ["PuntiviaLocation", "BaiduLocationDriver"], path: "native/ios/Tests/PuntiviaLocationTests")
     ]
 )

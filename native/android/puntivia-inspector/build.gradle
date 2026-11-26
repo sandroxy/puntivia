@@ -1,0 +1,2 @@
+android { namespace = "com.sandrox.puntivia.inspector" }
+dependencies { api project(":puntivia-map") }

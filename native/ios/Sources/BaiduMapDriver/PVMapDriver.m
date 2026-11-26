@@ -87,6 +87,8 @@ static PVMapEngine *engine;
     }
 }
 
+- (void)setEnglishLabels:(BOOL)english { self.surface.languageType = english ? kBMKMapLanguageTypeEnglish : kBMKMapLanguageTypeChinese; }
+
 - (void)setDarkAppearance:(BOOL)dark { self.surface.mapThemeMode = dark ? BMKMapThemeModeBasicDark : BMKMapThemeModeBasic; }
 
 - (void)clearLocation {

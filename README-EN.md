@@ -7,9 +7,16 @@ Puntivia provides foreground location and map coordinates for mobile application
 | Module | Android | iOS |
 | --- | --- | --- |
 | Single fixes, continuous updates, cancellation, first-fix deadlines and diagnostics | `puntivia-location` | `PuntiviaLocation` |
-| Map view, point placement, camera centering and tap coordinates | `puntivia-map` | `PuntiviaMap` |
+| Map view, device layer, reference pins and tap coordinates | `puntivia-map` | `PuntiviaMap` |
+| Optional map home and location inspector | `puntivia-inspector` | `PuntiviaInspector` |
 
 Local source integration supports Android 7.0 (API 24) or later and iOS 15 or later. The map module uses the location module’s session and coordinate contract. Location-only consumers can link the location module on its own.
+
+## Map home and inspector
+
+Hosts can open the inspector from settings, a diagnostics panel or any native entry point. On Android, subclass `PuntiviaInspectorActivity` and return the host's runtime from `provideRuntime()`. On iOS, present `PuntiviaInspectorController(runtime: runtime)`. The default Tools tab reads recent diagnostics. Opening it creates no location subscription and requests no permissions.
+
+A standalone map host can opt in with `standaloneMap()` on Android or `InspectorMapHost` on iOS. The host owns privacy decisions, permission entry points and preferences for the next launch. The map subscribes after consent and foreground authorization. Leaving the map or backgrounding the app closes the page's subscription. Drag to browse and recenter to follow. Map selections and reference pins can be displayed alongside the device position.
 
 ## Integration
 

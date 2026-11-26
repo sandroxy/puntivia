@@ -11,6 +11,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy, nullable) void (^cameraGesture)(void);
 - (void)showLocation:(CLLocationCoordinate2D)coordinate accuracy:(double)accuracy center:(BOOL)center;
 - (void)setDarkAppearance:(BOOL)dark;
+- (void)setEnglishLabels:(BOOL)english;
 - (void)clearLocation;
 - (void)appear;
 - (void)disappear;

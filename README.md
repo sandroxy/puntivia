@@ -7,9 +7,16 @@ Puntivia 基于百度地图开放平台，为移动应用提供统一的前台�
 | 模块 | Android | iOS |
 | --- | --- | --- |
 | 单次定位、连续定位、取消、首点超时与诊断 | `puntivia-location` | `PuntiviaLocation` |
-| 地图视图、参考点、相机居中与地图选点 | `puntivia-map` | `PuntiviaMap` |
+| 地图视图、定位图层、参考点与地图选点 | `puntivia-map` | `PuntiviaMap` |
+| 可选的地图首页与定位调试工具 | `puntivia-inspector` | `PuntiviaInspector` |
 
 目前可通过本地源码接入 Android 7.0（API 24）及以上和 iOS 15 及以上的原生应用。地图模块依赖定位模块的会话与坐标契约。单独使用定位时只需链接定位模块。
+
+## 地图首页与调试入口
+
+宿主可以从设置页、调试面板或任意原生入口打开专项工具。Android 继承 `PuntiviaInspectorActivity` 并从 `provideRuntime()` 返回宿主的定位会话。iOS 展示 `PuntiviaInspectorController(runtime: runtime)`。默认进入工具页，读取当前会话的近期诊断。打开工具不会申请权限或创建定位订阅。
+
+独立地图宿主可在 Android 显式启用 `standaloneMap()`，在 iOS 传入 `InspectorMapHost`。宿主负责隐私决定、系统授权入口和下次启动配置。地图页在同意并取得前台权限后订阅位置；离开地图或切到后台会结束页面自己的订阅。拖图可自由浏览，回中恢复跟随。地图选点和参考点可以与设备位置同时显示。
 
 ## 接入顺序
 

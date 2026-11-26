@@ -53,6 +53,25 @@ let handle = try runtime.watch(firstFixTimeoutMs: 15_000) { result in
 
 Forward the view's visibility through `appear()` and `disappear()`, then call `close()` when discarding it. Permission prompts use the host's Core Location manager. A map-only screen can render an explicit point without starting device location updates.
 
+## Presenting the inspector
+
+On Android, add `io.github.sandroxy:puntivia-inspector` through the same local Gradle substitution as the map product. Declare a non-exported activity that subclasses `PuntiviaInspectorActivity`. Implement `provideRuntime()` with the application's already configured runtime. The host can open that activity with an explicit intent from its settings screen or another native action.
+
+```java
+startActivity(new Intent(this, LocationToolsActivity.class));
+```
+
+On iOS, link `PuntiviaInspector` and present its controller from the host. The controller inherits the host's appearance. Pass a locale when the host uses its own language preference.
+
+```swift
+import PuntiviaInspector
+
+let inspector = PuntiviaInspectorController(runtime: runtime)
+present(inspector, animated: true)
+```
+
+These entries open the Tools tab and observe the existing session. Explicit tests own their subscriptions. To offer a permission action inside an embedded inspector, connect the existing host authorization flow. Standalone map hosts supply an explicit policy and persist their consent decision and next-launch coordinate preference. The Android activity and iOS acceptance factory in the integration repository demonstrate that setup.
+
 ## Verification
 
 The [integration repository](https://github.com/sandroxy/integrated-plugins) provides the source-development hosts and the device scenarios. Build with an empty local key to check preflight failures. Use a platform-matched test key and signed device build to measure authentication, first-fix latency, map tiles, coordinate alignment, permission changes and foreground transitions. Retain the first failed attempt when comparing a manual retry.

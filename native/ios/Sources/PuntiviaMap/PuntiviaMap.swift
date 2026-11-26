@@ -62,6 +62,13 @@ import UIKit
                             accuracy: fix.horizontalAccuracyMeters ?? -1, center: center)
     }
 
+    public enum LabelLanguage { case chinese, english }
+
+    /// Requests translated basemap labels where supplied by the provider.
+    public func setLabelLanguage(_ language: LabelLanguage) {
+        if !closed { driver.setEnglishLabels(language == .english) }
+    }
+
     public func setDarkAppearance(_ dark: Bool) { if !closed { driver.setDarkAppearance(dark) } }
 
     public func clearLocation() { if !closed { driver.clearLocation() } }
