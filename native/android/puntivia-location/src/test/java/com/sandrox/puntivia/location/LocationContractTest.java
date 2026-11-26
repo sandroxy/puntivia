@@ -22,6 +22,13 @@ public final class LocationContractTest {
         assertEquals(LocationDetails.Environment.INDOOR, new LocationDetails(161, "wf", -1, "F2", -1, 0).environment);
     }
 
+    @Test public void distanceCrossesTheDateLineAndRejectsMixedCoordinates() {
+        GeoPoint from = new GeoPoint(0, 179.999, CoordinateSystem.WGS84);
+        assertEquals(222.39, from.distanceTo(new GeoPoint(0, -179.999, CoordinateSystem.WGS84)), .1);
+        assertEquals(0, from.distanceTo(from), 0);
+        assertThrows(LocationProblem.class, () -> from.distanceTo(new GeoPoint(0, 0, CoordinateSystem.GCJ02)));
+    }
+
     @Test public void motionPreservesMeasuredZeroAndUsesMetresPerSecond() {
         LocationDetails moving = new LocationDetails(61, null, 0, null, 0, 0, -10.0, 36.0, 0.0);
         assertEquals(-10.0, moving.altitudeMeters, 0);

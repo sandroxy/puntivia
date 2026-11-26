@@ -9,7 +9,7 @@ import UIKit
     private static let openMaps = NSHashTable<PuntiviaMap>.weakObjects()
     private let runtime: PuntiviaLocation
     private let driver = PVMapDriver()
-    private var addresses = [UUID: PVAddressRequest]()
+    private var geocoder: PuntiviaGeocoder?
     private var closed = false
     public let view: UIView
     public var onCameraChanged: (() -> Void)? {
@@ -24,15 +24,7 @@ import UIKit
         try runtime.requireConsent()
         guard let key = runtime.accessKey else { throw LocationProblem("missingKey", stage: "configuration") }
         self.runtime = runtime
-        if Self.privacyBinding == nil {
-            PVMapDriver.setConsent(true)
-            Self.privacyBinding = try runtime.onConsentWithdrawn {
-                Self.openMaps.allObjects.forEach { $0.close() }
-                PVMapDriver.setConsent(false)
-                Self.privacyBinding?.close()
-                Self.privacyBinding = nil
-            }
-        }
+        try Self.preparePrivacy(runtime)
         let opened = driver.open(key, bd09: runtime.coordinateSystem == .bd09ll, tap: { coordinate in
             do {
                 let point = try runtime.mapPoint(latitude: coordinate.latitude, longitude: coordinate.longitude)
@@ -49,7 +41,53 @@ import UIKit
         guard opened else { throw LocationProblem("providerFailed", stage: "mapInitialize") }
         view = driver.view
         Self.openMaps.add(self)
+        driver.longPress = { [weak self] coordinate in
+            guard let self else { return }
+            do { onLongPress?(try runtime.mapPoint(latitude: coordinate.latitude, longitude: coordinate.longitude)) }
+            catch let error as LocationProblem { onError(error) }
+            catch { onError(LocationProblem("invalidFix", stage: "map")) }
+        }
     }
+
+    static func preparePrivacy(_ runtime: PuntiviaLocation) throws {
+        if Self.privacyBinding == nil {
+            PVMapDriver.setConsent(true)
+            Self.privacyBinding = try runtime.onConsentWithdrawn {
+                Self.openMaps.allObjects.forEach { $0.close() }
+                PuntiviaGeocoder.openClients.allObjects.forEach { $0.close() }
+                PVMapDriver.setConsent(false)
+                Self.privacyBinding?.close()
+                Self.privacyBinding = nil
+            }
+        }
+    }
+
+    public var isReady: Bool { !closed && driver.ready }
+    public var onReady: (() -> Void)? { didSet { driver.loaded = onReady } }
+    public var onLongPress: ((GeoPoint) -> Void)?
+
+    public enum Basemap { case standard, satellite }
+    public func setBasemap(_ type: Basemap) throws {
+        guard !closed else { throw LocationProblem("mapClosed", stage: "map") }
+        driver.setSatellite(type == .satellite)
+    }
+
+    /// Anchor is in map-view points. Omitting it uses the physical center of the view.
+    public func moveCamera(to point: GeoPoint, zoom: Double? = nil, anchor: CGPoint? = nil, animated: Bool = false) throws {
+        guard !closed else { throw LocationProblem("mapClosed", stage: "map") }
+        try runtime.requireSupportedPoint(point)
+        if let zoom, !(3...21).contains(zoom) { throw LocationProblem("invalidZoom", stage: "camera") }
+        driver.move(CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude),
+                    zoom: zoom.map(NSNumber.init(value:)), anchor: anchor.map(NSValue.init(cgPoint:)), animated: animated)
+    }
+
+    public func setTargetArea(center: GeoPoint, radiusMeters: Double) throws {
+        guard !closed else { throw LocationProblem("mapClosed", stage: "map") }
+        try runtime.requireSupportedPoint(center)
+        guard (1...Double(Int32.max)).contains(radiusMeters) else { throw LocationProblem("invalidRadius", stage: "map") }
+        driver.targetArea(CLLocationCoordinate2D(latitude: center.latitude, longitude: center.longitude), radius: radiusMeters)
+    }
+    public func clearTargetArea() { if !closed { driver.clearTargetArea() } }
 
     public func setPoint(_ point: GeoPoint, center: Bool) throws {
         guard !closed else { throw LocationProblem("mapClosed", stage: "map") }
@@ -60,9 +98,17 @@ import UIKit
     /// Device fixes and reference pins occupy independent map layers.
     public func setLocationFix(_ fix: LocationFix, center: Bool) throws {
         guard !closed else { throw LocationProblem("mapClosed", stage: "map") }
-        try runtime.requireSupportedPoint(fix.coordinate)
-        driver.showLocation(CLLocationCoordinate2D(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude),
-                            accuracy: fix.horizontalAccuracyMeters ?? -1, center: center)
+        try setDevicePoint(fix.coordinate, accuracyMeters: fix.horizontalAccuracyMeters, center: center)
+    }
+
+    public func setDevicePoint(_ point: GeoPoint, accuracyMeters: Double?, center: Bool = false) throws {
+        guard !closed else { throw LocationProblem("mapClosed", stage: "map") }
+        try runtime.requireSupportedPoint(point)
+        if let accuracyMeters, !accuracyMeters.isFinite || accuracyMeters < 0 {
+            throw LocationProblem("invalidAccuracy", stage: "map")
+        }
+        driver.showLocation(CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude),
+                            accuracy: accuracyMeters ?? -1, center: center)
     }
 
     public enum LabelLanguage { case chinese, english }
@@ -77,15 +123,8 @@ import UIKit
     /// Resolves a supplied map point in the session's coordinate system. Closing cancels its reply.
     public func reverseGeocode(_ point: GeoPoint, completion: @escaping (Result<String, LocationProblem>) -> Void) throws -> Subscription {
         guard !closed else { throw LocationProblem("mapClosed", stage: "reverseGeocode") }
-        try runtime.requireSupportedPoint(point)
-        let id = UUID()
-        let coordinate = CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
-        addresses[id] = PVAddressRequest(coordinate: coordinate) { [weak self] address, code in
-            guard self?.addresses.removeValue(forKey: id) != nil else { return }
-            if let address, !address.isEmpty { completion(.success(address)) }
-            else { completion(.failure(LocationProblem("addressUnavailable", stage: "reverseGeocode", nativeCode: code?.intValue))) }
-        }
-        return Subscription { [weak self] in self?.addresses.removeValue(forKey: id)?.cancel() }
+        if geocoder == nil { geocoder = try PuntiviaGeocoder(runtime: runtime) }
+        return try geocoder!.lookup(point) { completion($0.map(\.formatted)) }
     }
 
     public func clearPoint() { if !closed { driver.clearPoint() } }
@@ -107,8 +146,8 @@ import UIKit
     public func close() {
         guard !closed else { return }
         closed = true
-        addresses.values.forEach { $0.cancel() }
-        addresses.removeAll()
+        geocoder?.close()
+        geocoder = nil
         Self.openMaps.remove(self)
         driver.close()
     }

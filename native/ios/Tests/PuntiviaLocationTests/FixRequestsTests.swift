@@ -4,6 +4,13 @@ import BaiduLocationDriver
 @testable import PuntiviaLocation
 
 final class FixRequestsTests: XCTestCase {
+    func testDistanceAcrossTheDateLine() throws {
+        let from = try GeoPoint(latitude: 0, longitude: 179.999, coordinateSystem: .wgs84)
+        let to = try GeoPoint(latitude: 0, longitude: -179.999, coordinateSystem: .wgs84)
+        XCTAssertEqual(try from.distance(to: to), 222.39, accuracy: 0.1)
+        XCTAssertThrowsError(try from.distance(to: GeoPoint(latitude: 0, longitude: 0, coordinateSystem: .gcj02)))
+    }
+
     @MainActor func testPassiveAccessReportsInitialSnapshotOnceAndCanClose() async throws {
         let runtime = try PuntiviaLocation.configure()
         let initial = expectation(description: "initial system access")

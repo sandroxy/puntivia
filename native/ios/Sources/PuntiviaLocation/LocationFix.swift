@@ -11,6 +11,16 @@ public struct GeoPoint {
     public let longitude: Double
     public let coordinateSystem: CoordinateSystem
 
+    /// Great-circle distance using the same mean Earth radius as Android.
+    public func distance(to other: GeoPoint) throws -> Double {
+        guard coordinateSystem == other.coordinateSystem else { throw LocationProblem("coordinateSystemMismatch", stage: "distance") }
+        let radians = Double.pi / 180
+        let a = sin((other.latitude - latitude) * radians / 2)
+        let b = sin((other.longitude - longitude) * radians / 2)
+        let h = a*a + cos(latitude*radians) * cos(other.latitude*radians) * b*b
+        return 12_742_017.6 * asin(sqrt(min(1, max(0, h))))
+    }
+
     public init(latitude: Double, longitude: Double, coordinateSystem: CoordinateSystem) throws {
         guard (-90...90).contains(latitude), (-180...180).contains(longitude) else {
             throw LocationProblem("invalidFix", stage: "coordinate")

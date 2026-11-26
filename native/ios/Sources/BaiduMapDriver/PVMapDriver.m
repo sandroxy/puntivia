@@ -8,6 +8,8 @@
 @property(nonatomic, strong) BMKPointAnnotation *locationPin;
 @property(nonatomic, strong) BMKCircle *accuracyCircle;
 @property(nonatomic) BOOL hasChosenViewport;
+@property(nonatomic) BOOL ready;
+@property(nonatomic, strong) BMKCircle *targetCircle;
 @property(nonatomic, copy) void (^tap)(CLLocationCoordinate2D);
 @property(nonatomic, copy) void (^authentication)(int);
 @end
@@ -35,6 +37,15 @@ static PVMapEngine *engine;
 + (void)setConsent:(BOOL)granted { [BMKMapManager setAgreePrivacy:granted]; }
 
 - (BOOL)open:(NSString *)key bd09:(BOOL)bd09 tap:(void (^)(CLLocationCoordinate2D))tap authentication:(void (^)(int))authentication {
+    if (![self acquire:key bd09:bd09 authentication:authentication]) return NO;
+    self.tap = tap;
+    self.surface = [[BMKMapView alloc] initWithFrame:CGRectZero];
+    if (!self.surface) { [self close]; return NO; }
+    self.surface.delegate = self;
+    return YES;
+}
+
+- (BOOL)acquire:(NSString *)key bd09:(BOOL)bd09 authentication:(void (^)(int))authentication {
     BMK_COORD_TYPE system = bd09 ? BMK_COORDTYPE_BD09LL : BMK_COORDTYPE_COMMON;
     if (engine && [BMKMapManager getCoordinateTypeUsedInBaiduMapSDK] != system) return NO;
     if (!engine) {
@@ -45,12 +56,8 @@ static PVMapEngine *engine;
         if (![[BMKMapManager sharedInstance] start:key generalDelegate:group]) return NO;
         engine = group;
     }
-    self.tap = tap;
     self.authentication = authentication;
     [engine.maps addObject:self];
-    self.surface = [[BMKMapView alloc] initWithFrame:CGRectZero];
-    if (!self.surface) { [self close]; return NO; }
-    self.surface.delegate = self;
     if (engine.lastStatus) authentication(engine.lastStatus.intValue);
     return YES;
 }
@@ -94,6 +101,41 @@ static PVMapEngine *engine;
 
 - (void)setDarkAppearance:(BOOL)dark { self.surface.mapThemeMode = dark ? BMKMapThemeModeBasicDark : BMKMapThemeModeBasic; }
 
+- (void)move:(CLLocationCoordinate2D)coordinate zoom:(NSNumber *)zoom anchor:(NSValue *)anchor animated:(BOOL)animated {
+    self.hasChosenViewport = YES;
+    BMKMapStatus *status = self.surface.getMapStatus;
+    status.targetGeoPt = coordinate;
+    status.targetScreenPt = anchor ? anchor.CGPointValue : CGPointMake(CGRectGetMidX(self.surface.bounds), CGRectGetMidY(self.surface.bounds));
+    if (zoom) status.fLevel = zoom.floatValue;
+    [self.surface setMapStatus:status withAnimation:animated withAnimationTime:300];
+}
+
+- (void)setSatellite:(BOOL)satellite { self.surface.mapType = satellite ? BMKMapTypeSatellite : BMKMapTypeStandard; }
+
+- (void)targetArea:(CLLocationCoordinate2D)coordinate radius:(double)radius {
+    [self clearTargetArea];
+    self.targetCircle = [BMKCircle circleWithCenterCoordinate:coordinate radius:radius];
+    [self.surface addOverlay:self.targetCircle];
+}
+- (void)clearTargetArea {
+    if (self.targetCircle) [self.surface removeOverlay:self.targetCircle];
+    self.targetCircle = nil;
+}
+- (void)mapViewDidFinishLoading:(BMKMapView *)mapView {
+    if (self.ready) return;
+    self.ready = YES;
+    if (self.loaded) self.loaded();
+}
+- (void)mapview:(BMKMapView *)mapView onLongClick:(CLLocationCoordinate2D)coordinate {
+    if (self.longPress) self.longPress(coordinate);
+}
+- (void)mapView:(BMKMapView *)mapView didSelectAnnotationView:(BMKAnnotationView *)view {
+    if (view.annotation == self.pin && self.tap) {
+        [mapView deselectAnnotation:self.pin animated:NO];
+        self.tap(self.pin.coordinate);
+    }
+}
+
 - (void)clearPoint {
     if (self.pin) [self.surface removeAnnotation:self.pin];
     self.pin = nil;
@@ -122,10 +164,13 @@ static PVMapEngine *engine;
 }
 
 - (BMKOverlayView *)mapView:(BMKMapView *)mapView viewForOverlay:(id<BMKOverlay>)overlay {
-    if (overlay != self.accuracyCircle) return nil;
-    BMKCircleView *view = [[BMKCircleView alloc] initWithCircle:self.accuracyCircle];
-    view.fillColor = [UIColor.systemBlueColor colorWithAlphaComponent:0.12];
-    view.strokeColor = [UIColor.systemBlueColor colorWithAlphaComponent:0.4];
+    BOOL target = overlay == self.targetCircle;
+    if (!target && overlay != self.accuracyCircle) return nil;
+    BMKCircleView *view = [[BMKCircleView alloc] initWithCircle:(BMKCircle *)overlay];
+    UIColor *ink = target ? [UIColor colorWithRed:0.20 green:0.39 blue:0.31 alpha:1]
+                          : [UIColor colorWithRed:0.78 green:0.32 blue:0.17 alpha:1];
+    view.fillColor = [ink colorWithAlphaComponent:0.13];
+    view.strokeColor = [ink colorWithAlphaComponent:0.65];
     view.lineWidth = 1;
     return view;
 }
@@ -148,14 +193,28 @@ static PVMapEngine *engine;
         puck.image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
             [UIColor.whiteColor setFill];
             [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(1, 1, 18, 18)] fill];
-            [UIColor.systemBlueColor setFill];
+            [[UIColor colorWithRed:0.78 green:0.32 blue:0.17 alpha:1] setFill];
             [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(4, 4, 12, 12)] fill];
         }];
         puck.centerOffset = CGPointZero;
         return puck;
     }
     if (annotation != self.pin) return nil;
-    return [[BMKPinAnnotationView alloc] initWithAnnotation:annotation reuseIdentifier:@"puntivia-point"];
+    BMKAnnotationView *pin = [[BMKAnnotationView alloc] initWithAnnotation:annotation reuseIdentifier:@"puntivia-point"];
+    pin.image = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(26, 36)] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        UIBezierPath *path = [UIBezierPath bezierPath];
+        [path moveToPoint:CGPointMake(13, 35)];
+        [path addCurveToPoint:CGPointMake(3,13) controlPoint1:CGPointMake(11,30) controlPoint2:CGPointMake(3,20)];
+        [path addCurveToPoint:CGPointMake(23,13) controlPoint1:CGPointMake(3,-1) controlPoint2:CGPointMake(23,-1)];
+        [path addCurveToPoint:CGPointMake(13,35) controlPoint1:CGPointMake(23,20) controlPoint2:CGPointMake(15,30)];
+        [path closePath];
+        [UIColor.whiteColor setFill]; [path fill];
+        UIColor *ink = [UIColor colorWithRed:0.14 green:0.24 blue:0.19 alpha:1];
+        [ink setStroke]; path.lineWidth = 2.4; [path stroke];
+        [ink setFill]; [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(10,10,6,6)] fill];
+    }];
+    pin.centerOffset = CGPointMake(0,-17);
+    return pin;
 }
 
 - (void)mapView:(BMKMapView *)view onClickedMapBlank:(CLLocationCoordinate2D)coordinate {
@@ -178,6 +237,9 @@ static PVMapEngine *engine;
     self.accuracyCircle = nil;
     self.cameraGesture = nil;
     self.cameraChanged = nil;
+    self.targetCircle = nil;
+    self.longPress = nil;
+    self.loaded = nil;
     self.tap = nil;
     self.authentication = nil;
     [engine.maps removeObject:self];

@@ -13,10 +13,10 @@ final class AddressRequest implements Subscription, OnGetGeoCoderResultListener 
     private final GeoCoder search = GeoCoder.newInstance();
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Set<AddressRequest> pending;
-    private PuntiviaMap.AddressListener listener;
+    private PuntiviaGeocoder.Listener listener;
     private final Runnable deadline = () -> finish(null, null);
 
-    AddressRequest(Set<AddressRequest> pending, PuntiviaMap.AddressListener listener) {
+    AddressRequest(Set<AddressRequest> pending, PuntiviaGeocoder.Listener listener) {
         this.pending = pending;
         this.listener = listener;
     }
@@ -32,18 +32,18 @@ final class AddressRequest implements Subscription, OnGetGeoCoderResultListener 
     @Override public void onGetGeoCodeResult(GeoCodeResult result) {}
 
     @Override public void onGetReverseGeoCodeResult(ReverseGeoCodeResult result) {
-        String address = result != null && result.error == SearchResult.ERRORNO.NO_ERROR ? result.getAddress() : null;
+        PlaceAddress address = result != null && result.error == SearchResult.ERRORNO.NO_ERROR ? new PlaceAddress(result) : null;
         Integer status = result == null || result.status == 0 ? null : result.status;
         main.post(() -> finish(address, status));
     }
 
-    private void finish(String address, Integer code) {
-        PuntiviaMap.AddressListener receiver = listener;
+    private void finish(PlaceAddress address, Integer code) {
+        PuntiviaGeocoder.Listener receiver = listener;
         if (receiver == null) return;
         close();
-        if (address == null || address.trim().isEmpty()) {
+        if (address == null || address.formatted == null) {
             receiver.onError(new LocationProblem("addressUnavailable", "reverseGeocode", code, "Address unavailable"));
-        } else receiver.onAddress(address.trim());
+        } else receiver.onAddress(address);
     }
 
     @Override public void close() {

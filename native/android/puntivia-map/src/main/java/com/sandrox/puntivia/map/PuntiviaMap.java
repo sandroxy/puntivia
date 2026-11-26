@@ -1,15 +1,14 @@
 package com.sandrox.puntivia.map;
 
 import android.content.Context;
+import android.graphics.Point;
+import com.baidu.mapapi.map.Marker;
+import com.baidu.mapapi.map.MarkerOptions;
+import com.baidu.mapapi.map.BitmapDescriptor;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Set;
-import java.util.WeakHashMap;
-import com.baidu.mapapi.CoordType;
 import com.baidu.mapapi.RequestAuthResultListener;
 import com.baidu.mapapi.SDKInitializer;
 import com.baidu.mapapi.map.BaiduMap;
@@ -24,17 +23,18 @@ import com.baidu.mapapi.map.MapPoi;
 import com.baidu.mapapi.map.MapStatusUpdateFactory;
 import com.baidu.mapapi.map.MapView;
 import com.baidu.mapapi.model.LatLng;
-import com.sandrox.puntivia.location.CoordinateSystem;
 import com.sandrox.puntivia.location.GeoPoint;
 import com.sandrox.puntivia.location.LocationProblem;
 import com.sandrox.puntivia.location.PuntiviaLocation;
 import com.sandrox.puntivia.location.Subscription;
 
 /** Owns one map surface. Creating a map does not request the device location. */
-public final class PuntiviaMap implements AutoCloseable {
+public final class PuntiviaMap implements Subscription {
     public interface Listener {
         void onTap(GeoPoint point);
         void onError(LocationProblem problem);
+        default void onReady() {}
+        default void onLongPress(GeoPoint point) {}
         default void onCameraGesture() {}
         default void onCameraChanged() {}
     }
@@ -44,14 +44,17 @@ public final class PuntiviaMap implements AutoCloseable {
         void onError(LocationProblem error);
     }
 
-    private final Set<AddressRequest> addresses = new java.util.HashSet<>();
-    private static Subscription privacyBinding;
-    private static final Set<PuntiviaMap> openMaps = Collections.newSetFromMap(new WeakHashMap<>());
+    private PuntiviaGeocoder geocoder;
     private final PuntiviaLocation location;
     private final Listener listener;
     private final MapView surface;
     private final RequestAuthResultListener authentication;
-    private Dot marker, locationDot, halo;
+    private Marker marker;
+    private GeoPoint selection;
+    private BitmapDescriptor pinIcon;
+    private Dot locationDot, halo;
+    private Circle targetArea;
+    private boolean ready;
     private Circle accuracy;
     private boolean firstCenter = true;
     private boolean closed;
@@ -62,20 +65,6 @@ public final class PuntiviaMap implements AutoCloseable {
         if (!location.hasAccessKey()) throw new LocationProblem("missingKey", "configuration", "Missing Android Baidu AK");
         this.location = location;
         this.listener = java.util.Objects.requireNonNull(listener);
-        Context application = context.getApplicationContext();
-        CoordType system = location.coordinateSystem == CoordinateSystem.GCJ02 ? CoordType.GCJ02 : CoordType.BD09LL;
-        if (privacyBinding == null) {
-            SDKInitializer.setAgreePrivacy(application, true);
-            privacyBinding = location.onConsentWithdrawn(() -> {
-                for (PuntiviaMap map : new ArrayList<>(openMaps)) map.close();
-                SDKInitializer.setAgreePrivacy(application, false);
-                privacyBinding.close();
-                privacyBinding = null;
-            });
-        }
-        if (SDKInitializer.isInitialized() && SDKInitializer.getCoordType() != system) {
-            throw new LocationProblem("configurationConflict", "map", "Existing Baidu map uses a different coordinate system");
-        }
         Handler main = new Handler(Looper.getMainLooper());
         authentication = (status, message) -> main.post(() -> {
             if (closed || status == 0 || RequestAuthResultListener.MESSAGE_AUTH_RESULT_NULL.equals(message)) return;
@@ -85,11 +74,7 @@ public final class PuntiviaMap implements AutoCloseable {
         });
         SDKInitializer.addAuthResultListener(authentication);
         try {
-            if (!SDKInitializer.isInitialized()) SDKInitializer.initialize(application);
-            SDKInitializer.setCoordType(system);
-            if (SDKInitializer.getCoordType() != system) {
-                throw new LocationProblem("configurationConflict", "map", "Baidu map rejected coordinate system");
-            }
+            MapEngine.prepare(context, location);
             surface = new MapView(context);
         } catch (RuntimeException | LinkageError failure) {
             SDKInitializer.removeAuthResultListener(authentication);
@@ -99,7 +84,7 @@ public final class PuntiviaMap implements AutoCloseable {
             problem.initCause(failure);
             throw problem;
         }
-        openMaps.add(this);
+        MapEngine.users.add(this);
         surface.getMap().setOnMapStatusChangeListener(new BaiduMap.OnMapStatusChangeListener() {
             public void onMapStatusChangeStart(MapStatus status) {}
             public void onMapStatusChangeStart(MapStatus status, int reason) {
@@ -111,13 +96,20 @@ public final class PuntiviaMap implements AutoCloseable {
             public void onMapStatusChange(MapStatus status) { if (!closed) listener.onCameraChanged(); }
             public void onMapStatusChangeFinish(MapStatus status) { if (!closed) listener.onCameraChanged(); }
         });
+        surface.getMap().setOnMapLoadedCallback(() -> { if (!closed) { ready = true; listener.onReady(); } });
+        surface.getMap().setOnMapLongClickListener(coordinate -> dispatchPoint(coordinate, true));
+        surface.getMap().setOnMarkerClickListener(pin -> {
+            if (pin != marker || selection == null) return false;
+            listener.onTap(selection);
+            return true;
+        });
         surface.getMap().setOnMapClickListener(new BaiduMap.OnMapClickListener() {
-            public void onMapClick(LatLng coordinate) { tapped(coordinate); }
-            public void onMapPoiClick(MapPoi poi) { if (poi != null) tapped(poi.getPosition()); }
+            public void onMapClick(LatLng coordinate) { dispatchPoint(coordinate, false); }
+            public void onMapPoiClick(MapPoi poi) { if (poi != null) dispatchPoint(poi.getPosition(), false); }
         });
     }
 
-    private void tapped(LatLng coordinate) {
+    private void dispatchPoint(LatLng coordinate, boolean longPress) {
         if (closed || coordinate == null) return;
         GeoPoint point;
         try {
@@ -129,7 +121,7 @@ public final class PuntiviaMap implements AutoCloseable {
             listener.onError(failure);
             return;
         }
-        listener.onTap(point);
+        if (longPress) listener.onLongPress(point); else listener.onTap(point);
     }
 
     public View view() { return surface; }
@@ -160,11 +152,12 @@ public final class PuntiviaMap implements AutoCloseable {
         if (closed) throw new LocationProblem("mapClosed", "map", "Map is closed");
         location.requireSupportedPoint(point);
         LatLng coordinate = new LatLng(point.latitude, point.longitude);
+        selection = point;
         if (marker == null) {
-            marker = (Dot) surface.getMap().addOverlay(new DotOptions().center(coordinate).radius(dp(11)).color(0xffc45b27).zIndex(4));
-        } else {
-            marker.setCenter(coordinate);
-        }
+            pinIcon = MapSymbols.selection(surface.getContext());
+            marker = (Marker) surface.getMap().addOverlay(new MarkerOptions().position(coordinate)
+                    .icon(pinIcon).anchor(0.5f, 1).zIndex(8));
+        } else marker.setPosition(coordinate);
         if (center) {
             firstCenter = false;
             surface.getMap().setMapStatus(MapStatusUpdateFactory.newLatLng(coordinate));
@@ -175,20 +168,28 @@ public final class PuntiviaMap implements AutoCloseable {
     public void setLocationFix(LocationFix fix, boolean center) {
         PuntiviaLocation.requireMain();
         if (closed) throw new LocationProblem("mapClosed", "map", "Map is closed");
-        location.requireSupportedPoint(fix.coordinate);
-        LatLng point = new LatLng(fix.coordinate.latitude, fix.coordinate.longitude);
+        setDevicePoint(fix.coordinate, fix.horizontalAccuracyMeters, center);
+    }
+
+    /** A host can render a position obtained elsewhere without creating a location subscription. */
+    public void setDevicePoint(GeoPoint coordinate, Double accuracyMeters, boolean center) {
+        requireOpen();
+        location.requireSupportedPoint(coordinate);
+        if (accuracyMeters != null && (!Double.isFinite(accuracyMeters) || accuracyMeters < 0))
+            throw new IllegalArgumentException("Accuracy must be finite and nonnegative");
+        LatLng point = new LatLng(coordinate.latitude, coordinate.longitude);
         BaiduMap map = surface.getMap();
         if (locationDot == null) {
             halo = (Dot) map.addOverlay(new DotOptions().center(point).radius(dp(9)).color(0xffffffff).zIndex(5));
-            locationDot = (Dot) map.addOverlay(new DotOptions().center(point).radius(dp(6)).color(0xff126ab3).zIndex(6));
+            locationDot = (Dot) map.addOverlay(new DotOptions().center(point).radius(dp(6)).color(0xffc7522b).zIndex(6));
         } else {
             halo.setCenter(point);
             locationDot.setCenter(point);
         }
-        if (fix.horizontalAccuracyMeters != null && fix.horizontalAccuracyMeters > 0) {
-            int radius = Math.max(1, (int) Math.round(fix.horizontalAccuracyMeters));
+        if (accuracyMeters != null && accuracyMeters > 0) {
+            int radius = Math.max(1, (int) Math.round(accuracyMeters));
             if (accuracy == null) accuracy = (Circle) map.addOverlay(new CircleOptions().center(point).radius(radius)
-                    .fillColor(0x20126ab3).stroke(new Stroke(dp(1), 0x66126ab3)).zIndex(1));
+                    .fillColor(0x22c7522b).stroke(new Stroke(dp(1), 0x99ad3e1c)).zIndex(1));
             else { accuracy.setCenter(point); accuracy.setRadius(radius); }
         } else if (accuracy != null) { accuracy.remove(); accuracy = null; }
         if (center) {
@@ -197,30 +198,72 @@ public final class PuntiviaMap implements AutoCloseable {
         }
     }
 
+    public enum Basemap { STANDARD, SATELLITE }
+
+    public boolean isReady() { PuntiviaLocation.requireMain(); return ready && !closed; }
+
+    public void setBasemap(Basemap type) {
+        requireOpen();
+        surface.getMap().setMapType(java.util.Objects.requireNonNull(type) == Basemap.SATELLITE
+                ? BaiduMap.MAP_TYPE_SATELLITE : BaiduMap.MAP_TYPE_NORMAL);
+    }
+
+    /** Places the target at a view-local pixel. Changing a sheet later does not move the camera. */
+    public void moveCamera(GeoPoint target, Float zoom, Point anchor, boolean animated) {
+        requireOpen();
+        location.requireSupportedPoint(target);
+        if (zoom != null && (!Float.isFinite(zoom) || zoom < 3 || zoom > 21)) throw new IllegalArgumentException("Zoom must be between 3 and 21");
+        BaiduMap map = surface.getMap();
+        MapStatus.Builder status = new MapStatus.Builder(map.getMapStatus()).target(new LatLng(target.latitude, target.longitude));
+        if (zoom != null) status.zoom(zoom);
+        if (anchor != null) status.targetScreen(anchor);
+        else if (surface.getWidth() > 0) status.targetScreen(new Point(surface.getWidth() / 2, surface.getHeight() / 2));
+        firstCenter = false;
+        if (animated) map.animateMapStatus(MapStatusUpdateFactory.newMapStatus(status.build()), 300);
+        else map.setMapStatus(MapStatusUpdateFactory.newMapStatus(status.build()));
+    }
+
+    public void setTargetArea(GeoPoint center, double radiusMeters) {
+        requireOpen();
+        location.requireSupportedPoint(center);
+        if (!Double.isFinite(radiusMeters) || radiusMeters < 1 || radiusMeters > Integer.MAX_VALUE)
+            throw new IllegalArgumentException("Radius must be 1 to 2147483647 metres");
+        LatLng position = new LatLng(center.latitude, center.longitude);
+        int radius = (int)Math.round(radiusMeters);
+        if (targetArea == null) targetArea = (Circle)surface.getMap().addOverlay(new CircleOptions().center(position)
+                .radius(radius).fillColor(0x2032634e).stroke(new Stroke(dp(2), 0xbb32634e)).zIndex(0));
+        else { targetArea.setCenter(position); targetArea.setRadius(radius); }
+    }
+
+    public void clearTargetArea() {
+        requireOpen();
+        if (targetArea != null) { targetArea.remove(); targetArea = null; }
+    }
+
+    private void requireOpen() {
+        PuntiviaLocation.requireMain();
+        if (closed) throw new LocationProblem("mapClosed", "map", "Map is closed");
+    }
+
     private int dp(int value) { return Math.round(value * surface.getResources().getDisplayMetrics().density); }
 
     /** Looks up a supplied map coordinate independently of the location subscription. */
     public Subscription reverseGeocode(GeoPoint point, AddressListener listener) {
         PuntiviaLocation.requireMain();
         if (closed) throw new LocationProblem("mapClosed", "reverseGeocode", "Map is closed");
-        location.requireSupportedPoint(point);
         java.util.Objects.requireNonNull(listener);
-        AddressRequest request = null;
-        try {
-            request = new AddressRequest(addresses, listener);
-            request.start(point);
-            return request;
-        } catch (RuntimeException cause) {
-            if (request != null) request.close();
-            LocationProblem problem = new LocationProblem("addressUnavailable", "reverseGeocode", "Address search failed");
-            problem.initCause(cause);
-            throw problem;
-        }
+        if (geocoder == null) geocoder = new PuntiviaGeocoder(surface.getContext(), location);
+        return geocoder.lookup(point, new PuntiviaGeocoder.Listener() {
+            public void onAddress(PlaceAddress value) { listener.onAddress(value.formatted); }
+            public void onError(LocationProblem problem) { listener.onError(problem); }
+        });
     }
 
     public void clearPoint() {
         PuntiviaLocation.requireMain();
+        selection = null;
         if (marker != null) { marker.remove(); marker = null; }
+        if (pinIcon != null) { pinIcon.recycle(); pinIcon = null; }
     }
 
     /** Clockwise screen angle of geographic north, independent of device heading. */
@@ -264,9 +307,19 @@ public final class PuntiviaMap implements AutoCloseable {
         PuntiviaLocation.requireMain();
         if (closed) return;
         closed = true;
-        openMaps.remove(this);
-        for (AddressRequest request : new ArrayList<>(addresses)) request.close();
+        MapEngine.users.remove(this);
+        if (geocoder != null) geocoder.close();
         SDKInitializer.removeAuthResultListener(authentication);
+        surface.getMap().setOnMapLoadedCallback(() -> { if (!closed) { ready = true; listener.onReady(); } });
+        surface.getMap().setOnMapLongClickListener(coordinate -> dispatchPoint(coordinate, true));
+        surface.getMap().setOnMarkerClickListener(pin -> {
+            if (pin != marker || selection == null) return false;
+            listener.onTap(selection);
+            return true;
+        });
+        clearPoint();
+        surface.getMap().setOnMapLoadedCallback(null);
+        surface.getMap().setOnMapLongClickListener(null);
         surface.getMap().setOnMapClickListener(null);
         surface.getMap().setOnMapStatusChangeListener(null);
         if (surface.getParent() instanceof ViewGroup) ((ViewGroup) surface.getParent()).removeView(surface);

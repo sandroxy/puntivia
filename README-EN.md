@@ -20,6 +20,8 @@ A standalone map host can opt in with `standaloneMap()` on Android or `Inspector
 
 Hosts can independently read or observe system service and precision authorization, choose a silence threshold for a watch, and read available altitude (metres), speed (m/s) and course (degrees). With the explicit `allowsOverseas` option, overseas fixes and map selections use WGS-84. The default keeps the domestic profile.
 
+Hosts can control the camera and zoom, switch basemaps, observe readiness and long presses, and supply external device positions, accuracy radii and target circles. GeoPoint measures surface distance between points in the same system. PuntiviaGeocoder resolves a supplied coordinate into an address, administrative components and nearby places without a map view or location permission. Consent and a valid key are required.
+
 ## Integration
 
 1. Configure a Baidu AK for each platform. The Android key must match the installed package name and signing certificate. The iOS key must match the bundle identifier.
