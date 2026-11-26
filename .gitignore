@@ -1,0 +1,10 @@
+.DS_Store
+.idea/
+.gradle/
+.build/
+DerivedData/
+**/build/
+**/local.properties
+native/ios/Vendor/
+.swiftpm/
+doc/dev/

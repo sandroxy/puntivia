@@ -1,0 +1,5 @@
+android { namespace = "com.sandrox.puntivia.map" }
+dependencies {
+    api project(":puntivia-location")
+    implementation "com.baidu.lbsyun:BaiduMapSDK_Map:9.0.0"
+}

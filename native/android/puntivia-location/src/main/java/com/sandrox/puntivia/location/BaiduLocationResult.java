@@ -1,0 +1,33 @@
+package com.sandrox.puntivia.location;
+
+import com.baidu.location.BDLocation;
+
+/** Interpret the vendor outcome before exposing it to a host. */
+final class BaiduLocationResult {
+    static void requireSuccess(Integer raw) {
+        if (raw != null && (raw == BDLocation.TypeGpsLocation || raw == BDLocation.TypeNetWorkLocation
+                || raw == BDLocation.TypeOffLineLocation || raw == BDLocation.TypeCacheLocation)) return;
+        String code = raw != null && raw == BDLocation.TypeServerCheckKeyError ? "authenticationFailed" : "providerFailed";
+        throw new LocationProblem(code, "location", raw, "Baidu location request failed");
+    }
+
+    static LocationFix decode(CoordinateSystem requested, int raw, int region, String reported, double latitude,
+                              double longitude, boolean hasRadius, double radius, long sampledAt, long receivedAt) {
+        boolean knownDomestic = region == BDLocation.LOCATION_WHERE_IN_CN;
+        if (region == BDLocation.LOCATION_WHERE_OUT_CN ||
+                !(requested.identifier.equalsIgnoreCase(reported) || (reported == null && knownDomestic))) {
+            throw new LocationProblem("coordinateSystemUnavailable", "location", raw,
+                    "Requested " + requested.identifier + ", provider reported " + (reported == null ? "unknown" : reported));
+        }
+        final GeoPoint point;
+        try {
+            point = new GeoPoint(latitude, longitude, requested);
+        } catch (IllegalArgumentException invalid) {
+            throw new LocationProblem("invalidFix", "location", raw, invalid.getMessage());
+        }
+        Double accuracy = hasRadius && Double.isFinite(radius) && radius >= 0 ? radius : null;
+        return new LocationFix(point, sampledAt > 0 ? sampledAt : null, receivedAt, accuracy);
+    }
+
+    private BaiduLocationResult() {}
+}

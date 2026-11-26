@@ -1,0 +1,5 @@
+android { namespace = "com.sandrox.puntivia.location" }
+dependencies {
+    implementation "com.baidu.lbsyun:BaiduMapSDK_Location:9.7.0"
+    testImplementation "junit:junit:4.13.2"
+}
