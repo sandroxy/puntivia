@@ -18,7 +18,7 @@ Local source integration supports Android 7.0 (API 24) or later and iOS 15 or la
 3. Call `locate` for one fix or `watch` for continuous callbacks. Specify the first-fix deadline. Results include the coordinate system, sample and receipt timestamps, and horizontal accuracy when available.
 4. Pass the resulting `GeoPoint` directly to the map. Map taps return coordinates of the same type. Close location subscriptions when leaving the foreground and close maps when their views are discarded.
 
-Both coordinate profiles report `coordinateSystemUnavailable` where Baidu supplies only WGS-84. Network, SIM and device language do not select the coordinate system.
+The first fix must match the selected coordinate system. If the network supplies an overseas WGS-84 point first, the request keeps waiting until its original deadline. It reports `coordinateSystemUnavailable` if every sample was outside coverage. A Baidu authentication failure returns its native status immediately. Network, SIM and device language do not select the coordinate system.
 
 Android applications must preserve the packaged bytes of `liblocSDK8b.so`. iOS consumers restore the verified Baidu binaries, and map hosts bundle the resources for their selected platform slice. See the [development guide](DEVELOPMENT.md).
 

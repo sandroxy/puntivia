@@ -136,7 +136,11 @@ import Foundation
         if let native {
             let code: String
             switch PVLocationDriver.disposition(native) {
-            case .retry: return
+            case .retry:
+                trace("providerUnavailable", native.code)
+                requests.rejectSample(LocationProblem("providerFailed", stage: "location", nativeCode: native.code,
+                                                      nativeDomain: native.domain), endsActiveWatch: false)
+                return
             case .denied: code = "permissionDenied"
             case .authentication: code = "authenticationFailed"
             default: code = "providerFailed"
@@ -149,7 +153,11 @@ import Foundation
             longitude: sample.coordinate.longitude, coordinateSystem: coordinateSystem) else {
             requests.failAll(LocationProblem("invalidFix", stage: "location")); return
         }
-        guard covered(point) else { requests.failAll(LocationProblem("coordinateSystemUnavailable", stage: "location")); return }
+        guard covered(point) else {
+            trace("coordinateRejected")
+            requests.rejectSample(LocationProblem("coordinateSystemUnavailable", stage: "location"), endsActiveWatch: true)
+            return
+        }
         trace("fixAccepted")
         requests.deliver(LocationFix(coordinate: point, sampledAtMs: Int64(sample.timestamp.timeIntervalSince1970 * 1000),
             receivedAtMs: Int64(received.timeIntervalSince1970 * 1000),

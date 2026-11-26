@@ -165,7 +165,7 @@ public final class PuntiviaLocation {
         long id = ++requestId;
         Runnable deadline = () -> {
             trace("firstFixTimeout", null);
-            requests.fail(id, new LocationProblem("timeout", "firstFix", "First fix deadline expired"));
+            requests.expire(id);
         };
         requests.add(id, once, new FixRequests.Listener() {
             public void fix(LocationFix fix) { listener.onFix(fix); }
@@ -215,6 +215,16 @@ public final class PuntiviaLocation {
                     location.getLatitude(), location.getLongitude(), location.hasRadius(), location.getRadius(),
                     location.getTimeStamp(), receivedAt);
         } catch (LocationProblem problem) {
+            if (BaiduLocationResult.temporarilyUnavailable(raw)) {
+                trace("providerUnavailable", raw);
+                requests.rejectSample(problem, false);
+                return;
+            }
+            if ("coordinateSystemUnavailable".equals(problem.code)) {
+                trace("coordinateRejected", raw);
+                requests.rejectSample(problem, true);
+                return;
+            }
             requests.failAll(problem);
             return;
         }

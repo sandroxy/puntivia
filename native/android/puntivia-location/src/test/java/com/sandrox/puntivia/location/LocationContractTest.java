@@ -1,6 +1,8 @@
 package com.sandrox.puntivia.location;
 
 import com.baidu.location.BDLocation;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
@@ -37,6 +39,9 @@ public final class LocationContractTest {
         assertEquals("location", failure.stage);
         assertEquals(Integer.valueOf(505), failure.nativeCode);
         assertEquals("providerFailed", assertThrows(LocationProblem.class, () -> BaiduLocationResult.requireSuccess(63)).code);
+        assertTrue(BaiduLocationResult.temporarilyUnavailable(62));
+        assertTrue(BaiduLocationResult.temporarilyUnavailable(63));
+        assertFalse(BaiduLocationResult.temporarilyUnavailable(505));
         BaiduLocationResult.requireSuccess(BDLocation.TypeCacheLocation);
     }
 
@@ -76,12 +81,41 @@ public final class LocationContractTest {
         FixRequests requests = new FixRequests(() -> stops[0]++);
         requests.add(1, true, listener(() -> fail(), () -> failures[0]++), () -> {});
         requests.add(2, false, listener(() -> updates[0]++, () -> fail()), () -> {});
-        requests.fail(1, new LocationProblem("timeout", "firstFix", ""));
-        requests.fail(1, new LocationProblem("timeout", "firstFix", ""));
+        requests.expire(1);
+        requests.expire(1);
         requests.deliver(null);
         assertEquals(1, failures[0]);
         assertEquals(1, updates[0]);
         assertEquals(0, stops[0]);
+    }
+
+    @Test public void rejectedFirstCoordinateWaitsForAUsableFixWithinEachDeadline() {
+        FixRequests requests = new FixRequests(() -> {});
+        LocationProblem outside = new LocationProblem("coordinateSystemUnavailable", "location", 161, "Outside coverage");
+        List<LocationProblem> failures = new ArrayList<>();
+        int[] delivered = {0};
+        FixRequests.Listener observer = new FixRequests.Listener() {
+            public void fix(LocationFix fix) { delivered[0]++; }
+            public void failed(LocationProblem problem) { failures.add(problem); }
+        };
+        requests.add(1, true, observer, () -> {});
+        requests.add(2, false, observer, () -> {});
+        requests.rejectSample(outside, true);
+        assertTrue(failures.isEmpty());
+        requests.add(3, true, observer, () -> {});
+        requests.expire(1);
+        requests.expire(3);
+        assertSame(outside, failures.get(0));
+        assertEquals("timeout", failures.get(1).code);
+        requests.deliver(null);
+        requests.expire(2);
+        assertEquals(1, delivered[0]);
+        requests.rejectSample(new LocationProblem("providerFailed", "location", 63, "Network unavailable"), false);
+        requests.deliver(null);
+        assertEquals(2, delivered[0]);
+        requests.rejectSample(outside, true);
+        assertEquals(3, failures.size());
+        assertSame(outside, failures.get(2));
     }
 
     @Test public void cancellingAnotherListenerInsideCallbackPreventsDelivery() {

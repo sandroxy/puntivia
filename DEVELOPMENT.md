@@ -10,6 +10,8 @@ native/android/gradlew -p native/android testDebugUnitTest assembleDebug lintDeb
 
 The host supplies `com.baidu.lbsapi.API_KEY` in its application manifest. Store AKs in the consumer's private build configuration. Foreground coarse and fine location permissions and the non-exported Baidu service are contributed by the library manifest. The host issues the runtime permission prompt. Android 12 and later can grant approximate access even when precise access was requested.
 
+The location service runs in the app-private `:puntivia_location` process. The manifest declares `ACCESS_WIFI_STATE` and `CHANGE_WIFI_STATE` for the Baidu network location provider to read Wi-Fi state and request scans. Both are install-time permissions. The host still grants SDK privacy consent and obtains foreground location permission before starting a location request. [Baidu Android SDK setup](https://lbsyun.baidu.com/docs/android?title=android-locsdk%2Fguide%2Fcreate-project%2Fandroid-studio)
+
 Preserve the Baidu location shared object in the **application** Gradle configuration. The vendor ships a preprocessed library. Stripping it again removed its dynamic section header from the APK in the API 36 consumer check.
 
 ```groovy

@@ -15,6 +15,7 @@ final class FixRequests {
         final boolean once;
         final Listener listener;
         Runnable clearDeadline;
+        LocationProblem lastRejection;
 
         void disarm() {
             if (clearDeadline == null) return;
@@ -45,11 +46,28 @@ final class FixRequests {
         if (live.isEmpty()) becameEmpty.run();
     }
 
-    void fail(long id, LocationProblem error) {
+    private void fail(long id, LocationProblem error) {
         Request request = live.get(id);
         if (request == null) return;
         cancel(id);
         request.listener.failed(error);
+    }
+
+    void expire(long id) {
+        Request request = live.get(id);
+        if (request == null || request.clearDeadline == null) return;
+        fail(id, request.lastRejection != null ? request.lastRejection
+                : new LocationProblem("timeout", "firstFix", "First fix deadline expired"));
+    }
+
+    /** A rejected sample belongs only to requests that were waiting when it arrived. */
+    void rejectSample(LocationProblem error, boolean endsActiveWatch) {
+        for (long id : new ArrayList<>(live.keySet())) {
+            Request request = live.get(id);
+            if (request == null) continue;
+            if (request.clearDeadline != null) request.lastRejection = error;
+            else if (endsActiveWatch) fail(id, error);
+        }
     }
 
     void failAll(LocationProblem error) {
@@ -66,7 +84,10 @@ final class FixRequests {
             Request request = live.get(id);
             if (request == null) continue;
             if (request.once) cancel(id);
-            else request.disarm();
+            else {
+                request.disarm();
+                request.lastRejection = null;
+            }
             request.listener.fix(fix);
         }
     }

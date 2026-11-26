@@ -6,6 +6,7 @@ import Foundation
         let once: Bool
         let callback: Callback
         var deadline: Timer?
+        var lastRejection: LocationProblem?
     }
     private var live = [UUID: Request]()
     var becameEmpty: (() -> Void)?
@@ -14,9 +15,10 @@ import Foundation
         let id = UUID()
         let timer = Timer(timeInterval: Double(timeoutMs) / 1000, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, self.live[id]?.deadline != nil else { return }
+                guard let self, let request = self.live[id], request.deadline != nil else { return }
                 expired()
-                self.remove(id)?.callback(.failure(LocationProblem("timeout", stage: "firstFix")))
+                let error = request.lastRejection ?? LocationProblem("timeout", stage: "firstFix")
+                self.remove(id)?.callback(.failure(error))
             }
         }
         live[id] = Request(once: once, callback: callback, deadline: timer)
@@ -39,8 +41,20 @@ import Foundation
             } else {
                 request.deadline?.invalidate()
                 live[id]?.deadline = nil
+                live[id]?.lastRejection = nil
             }
             request.callback(.success(fix))
+        }
+    }
+
+    func rejectSample(_ error: LocationProblem, endsActiveWatch: Bool) {
+        for id in Array(live.keys) {
+            guard let request = live[id] else { continue }
+            if request.deadline != nil {
+                live[id]?.lastRejection = error
+            } else if endsActiveWatch {
+                remove(id)?.callback(.failure(error))
+            }
         }
     }
 

@@ -93,6 +93,43 @@ final class FixRequestsTests: XCTestCase {
         XCTAssertEqual(stopped, 2)
     }
 
+    @MainActor func testRejectedFirstCoordinateUsesEachRequestsOwnDeadline() async throws {
+        let requests = FixRequests()
+        let outside = LocationProblem("coordinateSystemUnavailable", stage: "location")
+        let expired = expectation(description: "First-fix deadlines")
+        expired.expectedFulfillmentCount = 2
+        var updates = 0
+        var watchFailures = 0
+        _ = requests.add(once: true, timeoutMs: 20, callback: { result in
+            if case .failure(let error) = result { XCTAssertEqual(error.code, outside.code) } else { XCTFail() }
+            expired.fulfill()
+        }, expired: {})
+        _ = requests.add(once: false, timeoutMs: 5000, callback: { result in
+            switch result {
+            case .success: updates += 1
+            case .failure(let error):
+                XCTAssertEqual(error.code, outside.code)
+                watchFailures += 1
+            }
+        }, expired: { XCTFail() })
+        requests.rejectSample(outside, endsActiveWatch: true)
+        XCTAssertEqual(watchFailures, 0)
+        _ = requests.add(once: true, timeoutMs: 20, callback: { result in
+            if case .failure(let error) = result { XCTAssertEqual(error.code, "timeout") } else { XCTFail() }
+            expired.fulfill()
+        }, expired: {})
+        await fulfillment(of: [expired], timeout: 2)
+        let point = try GeoPoint(latitude: 39.9, longitude: 116.4, coordinateSystem: .gcj02)
+        let fix = LocationFix(coordinate: point, sampledAtMs: nil, receivedAtMs: 0, horizontalAccuracyMeters: nil)
+        requests.deliver(fix)
+        XCTAssertEqual(updates, 1)
+        requests.rejectSample(LocationProblem("providerFailed", stage: "location", nativeCode: 0), endsActiveWatch: false)
+        requests.deliver(fix)
+        XCTAssertEqual(updates, 2)
+        requests.rejectSample(outside, endsActiveWatch: true)
+        XCTAssertEqual(watchFailures, 1)
+    }
+
     @MainActor func testIndependentCancellationAndSingleDelivery() throws {
         let requests = FixRequests()
         var stops = 0, once = 0, updates = 0
