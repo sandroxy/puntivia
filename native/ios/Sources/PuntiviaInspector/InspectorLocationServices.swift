@@ -107,9 +107,17 @@ import SwiftUI
         if let monitor { monitor.close(); self.monitor = nil; record(t("close_monitor")); return }
         monitor = try runtime.openGeofences(authenticationTimeoutMs: 15000) { [weak self] event in
             guard let self else { return }
+            if event.requestID == self.pendingFenceRequest && event.stage == .created {
+                self.createdFenceID = event.fenceID
+            }
             self.record([event.stage.rawValue, event.label, event.fenceID ?? event.requestID,
                          event.providerStatus.map(String.init), event.problem.map(self.t.problem)].compactMap { $0 }.joined(separator: " · "), at: event.receivedAt)
         }
+    }
+    @Published var createdFenceID: String?
+    private var pendingFenceRequest: String?
+    func beginForm() {
+        label = ""; coordinates = ""; radius = ""; polygon = false; createdFenceID = nil; pendingFenceRequest = nil
     }
     func create() throws {
         guard let monitor else { throw LocationProblem("closed", stage: "geofence") }
@@ -126,6 +134,8 @@ import SwiftUI
             guard let center = points.first, points.count == 1, let metres = Double(radius) else { throw LocationProblem("invalidGeometry", stage: "geofence") }
             id = try monitor.circle(label: label, center: center, radiusMeters: metres)
         }
+        pendingFenceRequest = id
+        if let registered = monitor.fences.first(where: { $0.requestID == id }) { createdFenceID = registered.id }
         record(t("request_pending") + " · " + id)
     }
     func seedGeometry() {

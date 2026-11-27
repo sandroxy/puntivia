@@ -30,6 +30,15 @@ import UIKit
     @Published var city = "北京"
     @Published var origin = ""
     @Published var destination = ""
+    let drawings = InspectorDrawing()
+    weak var parent: InspectorMapLab?
+    var objectID: String?
+    @Published var objectName = ""
+    @Published var kind = InspectorDrawing.Kind.point
+    @Published var vertices = [GeoPoint]()
+    var routePath = [GeoPoint](), routeSummary = ""
+    private var fittedRoute = false
+    @Published var chosenRoute: Int?
     private(set) var examples: InspectorMapExamples?
     private var search: PuntiviaSearch?, request: Subscription?, packages: OfflineMaps?
 
@@ -52,8 +61,9 @@ import UIKit
             }
             let surface = try PuntiviaMap(runtime: runtime, onTap: { [weak self] point in
                 guard let self else { return }
-                self.message = self.t("map_tap_coordinate") + " · " + self.t.point(point)
-            }, onError: { [weak self] e in
+                    if self.screen.page == .draw { self.vertex(point); return }
+                    self.message = self.t("map_tap_coordinate") + " · " + self.t.point(point)
+                }, onError: { [weak self] e in
                 guard let self else { return }
                 self.message = self.t.problem(e)
             })
@@ -64,6 +74,7 @@ import UIKit
             }
             surface.onPlace = { [weak self] place in
                 guard let self else { return }
+                if self.screen.page == .draw { self.vertex(place.coordinate); return }
                 self.message = [self.t("map_place"), place.name, place.id, self.t.point(place.coordinate)]
                     .compactMap { $0 }.joined(separator: " · ")
             }
@@ -75,14 +86,56 @@ import UIKit
             surface.setDarkAppearance(screen.traitCollection.userInterfaceStyle == .dark)
             surface.appear()
             ready = surface.isReady
-            if screen.page != .mapLab { search = try PuntiviaSearch(runtime: runtime) }
+            surface.setLabelLanguage(t.usesChineseLabels ? .chinese : .english)
+            if [.routes, .mapSearch].contains(screen.page) { search = try PuntiviaSearch(runtime: runtime) }
+            if screen.page == .draw {
+                if let base = parent?.map, let center = base.centerPoint {
+                    try surface.moveCamera(to: center, zoom: base.zoomLevel)
+                }
+                paintDraft()
+            }
+            if screen.page == .routeDetail, routePath.count >= 2 {
+                try surface.putObject("route", .line(routePath, color: .pvSuccess, width: 4), order: 5)
+                message = routeSummary
+                fitVisibleRoute()
+            }
             if screen.page == .routes && origin.isEmpty {
                 origin = try coordinates(example(39.90882, 116.39747))
                 destination = try coordinates(example(39.9150, 116.4095))
             }
         }
     }
-    private func noteReady() { if map != nil { ready = true } }
+    func changeKind(_ selected: InspectorDrawing.Kind) {
+        kind = selected
+        if selected == .point, let first = vertices.first { vertices = [first] }
+        paintDraft()
+    }
+    func vertex(_ point: GeoPoint) {
+        if kind == .point { vertices = [point] } else { vertices.append(point) }
+        paintDraft()
+    }
+    func undoVertex() { if !vertices.isEmpty { vertices.removeLast(); paintDraft() } }
+    private func paintDraft() {
+        guard let map else { return }
+        perform {
+            let id = "puntivia.editor.preview"
+            if vertices.isEmpty {
+                try map.removeObject(id)
+            } else {
+                try InspectorDrawing.Shape(id: id, name: objectName, kind: kind, points: vertices).draw(
+                    on: map, preview: true)
+            }
+        }
+    }
+    func fitVisibleRoute() {
+        guard screen.page == .routeDetail, !fittedRoute, let map, map.isReady,
+            map.view.bounds.width > 48, map.view.bounds.height > 48, routePath.count >= 2
+        else { return }
+        do { try map.fit(routePath, padding: 24); fittedRoute = true } catch let e as LocationProblem {
+            message = t.problem(e)
+        } catch {}
+    }
+    private func noteReady() { if map != nil { ready = true; fitVisibleRoute() } }
     func example(_ latitude: Double, _ longitude: Double) throws -> GeoPoint {
         let point = try GeoPoint(latitude: latitude, longitude: longitude, coordinateSystem: .gcj02)
         return runtime.coordinateSystem == .gcj02 ? point : try runtime.operations.convert(point, to: runtime.coordinateSystem)
@@ -112,6 +165,7 @@ import UIKit
         message = map.objectIdentifiers.joined(separator: " · ")
     }
     func clearObjects() throws {
+        drawings.clear()
         try map?.clearObjects()
         message = t("map_objects") + " · 0"
     }
@@ -149,6 +203,9 @@ import UIKit
     }
     func route(_ kind: String) throws {
         let from = try node(origin), to = try node(destination)
+        chosenRoute = nil
+        routeSummary = ""
+        routePath = []
         try map?.removeObject("route")
         switch kind {
         case "plan_walk":
@@ -157,6 +214,12 @@ import UIKit
         case "plan_cycle":
             let opt = BMKRidingRoutePlanOption(); opt.from = from; opt.to = to
             try submit(MapQueries.cycling(opt)) { [weak self] in self?.alternatives($0.routes ?? []) ?? [] }
+        case "plan_transit":
+            let opt = BMKTransitRoutePlanOption(); opt.city = city; opt.from = from; opt.to = to
+            try submit(MapQueries.transit(opt)) { [weak self] in self?.alternatives($0.routes ?? []) ?? [] }
+        case "plan_intercity":
+            let opt = BMKMassTransitRoutePlanOption(); opt.from = from; opt.to = to
+            try submit(MapQueries.intercity(opt)) { [weak self] in self?.alternatives($0.routes ?? []) ?? [] }
         default:
             let opt = BMKDrivingRouteSearchOption(); opt.origin = from; opt.destination = to
             try submit(MapQueries.driving(opt)) { [weak self] in self?.alternatives($0.routes ?? []) ?? [] }
@@ -176,18 +239,29 @@ import UIKit
         }
     }
     private func preview(_ line: BMKRouteLine, _ index: Int) throws {
-        guard let map, let search else { return }
+        guard let search else { return }
         var path = [GeoPoint]()
-        for step in line.steps as? [BMKRouteStep] ?? [] where step.pointsCount > 0 {
+        let steps: [BMKRouteStep]
+        if let groups = line.steps as? [BMKMassTransitStep] {
+            steps = groups.flatMap { group -> [BMKRouteStep] in
+                let legs = group.steps ?? []
+                return group.isSubStep ? legs : Array(legs.prefix(1))
+            }
+        } else {
+            steps = line.steps as? [BMKRouteStep] ?? []
+        }
+        for step in steps where step.pointsCount > 0 {
             guard let segment = BMKPolyline(points: step.points, count: UInt(step.pointsCount)) else { continue }
             var out = [CLLocationCoordinate2D](repeating: CLLocationCoordinate2D(), count: Int(segment.pointCount))
             segment.getCoordinates(&out, range: NSRange(location: 0, length: out.count))
             path.append(contentsOf: try out.map { try search.coordinate(of: $0) })
         }
         guard path.count >= 2 else { throw LocationProblem("missingGeometry", stage: "route") }
-        try map.putObject("route", .line(path, color: .pvAccent, width: 4), order: 5)
-        try map.fit(path, padding: 24)
-        message = t("preview_route") + " \(index) · \(path.count)"
+        routePath = path
+        chosenRoute = index
+        routeSummary = t("preview_route") + " \(index) · \(line.distance) m"
+        message = routeSummary
+        screen.openWorkspace(.routeDetail)
     }
     private func submit<T>(_ query: MapQuery<T>, rows makeRows: @escaping (T) -> [Row]) throws {
         guard let search else { return }

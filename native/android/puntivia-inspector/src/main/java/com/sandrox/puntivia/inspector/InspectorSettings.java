@@ -15,8 +15,10 @@ final class InspectorSettings {
     private final PuntiviaInspectorActivity host;
     private final InspectorTools tools;
     private final InspectorToolLayout layout;
-    private final boolean zh;
-    private boolean single, fromCatalog;
+    private boolean chinese() {
+        return host.ui.context.getResources().getConfiguration().getLocales().get(0).getLanguage().equals("zh");
+    }
+    private boolean single;
     private BaiduLocationSettings draft, singleDraft, watchDraft;
     private String applyProblem;
     private Option field;
@@ -27,23 +29,27 @@ final class InspectorSettings {
     private LinearLayout results;
     private InspectorToolLayout.Row counts, indoor, diagnostic;
     private ObservationCard rawCard, acceptedCard;
-    private InspectorTools.Page origin = InspectorTools.Page.HOME;
-    private ProviderConfiguration snapshot;
+    private Long selectedId;
+    private TextView receiptText;
 
     InspectorSettings(PuntiviaInspectorActivity host, InspectorTools tools, InspectorToolLayout layout) {
         this.host = host;
         this.tools = tools;
         this.layout = layout;
-        zh = host.getResources().getConfiguration().getLocales().get(0).getLanguage().equals("zh");
     }
-    private String s(int id) { return host.getString(id); }
+    private String s(int id) {
+        return host.ui.s(id);
+    }
     void enter(InspectorTools.Page destination) {
-        origin = tools.page;
         selectKind(single);
-        snapshot = host.runtime.lastConfiguration();
+        selectRequest();
         tools.open(destination);
     }
-    void clear() { singleDraft = watchDraft = draft = null; snapshot = null; applyProblem = null; }
+    void clear() {
+        singleDraft = watchDraft = draft = null;
+        selectedId = null;
+        applyProblem = null;
+    }
     private void selectKind(boolean once) {
         if (draft != null) { if (single) singleDraft = draft; else watchDraft = draft; }
         single = once;
@@ -51,22 +57,13 @@ final class InspectorSettings {
         if (draft == null) draft = host.runtime.settings(once);
         applyProblem = null;
     }
-    void back() {
-        switch (tools.page) {
-            case FIELD: tools.open(fromCatalog ? InspectorTools.Page.CATALOG : InspectorTools.Page.SETTINGS); break;
-            case CATALOG: tools.open(InspectorTools.Page.SETTINGS); break;
-            case SNAPSHOT: tools.open(snapshotParent); break;
-            default: tools.open(origin);
-        }
-    }
-    private InspectorTools.Page snapshotParent = InspectorTools.Page.HOME;
     void snapshot() {
-        snapshotParent = tools.page;
-        snapshot = host.runtime.lastConfiguration();
+        selectRequest();
         tools.open(InspectorTools.Page.SNAPSHOT);
     }
     void show() {
         counts = null;
+        receiptText = null;
         switch (tools.page) {
             case SETTINGS: settings(); break;
             case CATALOG: catalog(); break;
@@ -76,7 +73,9 @@ final class InspectorSettings {
             default: break;
         }
     }
-    private String label(Option key) { return zh ? key.chinese : key.english; }
+    private String label(Option key) {
+        return chinese() ? key.chinese : key.english;
+    }
     private String value(String v) {
         if (v == null) return "—";
         if (v.equals("true") || v.equals("false")) return s(v.equals("true") ? pv_on_label : pv_off_label);
@@ -85,15 +84,24 @@ final class InspectorSettings {
     private String display(Option key, String v) {
         if (v == null || v.equals("—")) return "—";
         switch (v) {
-            case "SignIn": return zh ? "签到" : "Check-in";
-            case "Sport": return zh ? "运动" : "Sport";
-            case "Transport": return zh ? "交通出行" : "Transport";
-            case "Hight_Accuracy": return zh ? "高精度" : "High accuracy";
-            case "Battery_Saving": return zh ? "低功耗" : "Battery saving";
-            case "Device_Sensors": return zh ? "仅设备传感器" : "Device sensors";
-            case "Fuzzy_Locating": return zh ? "模糊定位" : "Approximate";
-            case "SPEED_IN_FIRST_LOC": return zh ? "速度优先" : "Speed first";
-            case "ACCURACY_IN_FIRST_LOC": return zh ? "准确性优先" : "Accuracy first";
+            case "SignIn":
+                return chinese() ? "签到" : "Check-in";
+            case "Sport":
+                return chinese() ? "运动" : "Sport";
+            case "Transport":
+                return chinese() ? "交通出行" : "Transport";
+            case "Hight_Accuracy":
+                return chinese() ? "高精度" : "High accuracy";
+            case "Battery_Saving":
+                return chinese() ? "低功耗" : "Battery saving";
+            case "Device_Sensors":
+                return chinese() ? "仅设备传感器" : "Device sensors";
+            case "Fuzzy_Locating":
+                return chinese() ? "模糊定位" : "Approximate";
+            case "SPEED_IN_FIRST_LOC":
+                return chinese() ? "速度优先" : "Speed first";
+            case "ACCURACY_IN_FIRST_LOC":
+                return chinese() ? "准确性优先" : "Accuracy first";
         }
         if (key.domain.startsWith("ms:")) return new java.text.DecimalFormat("0.###").format(Long.parseLong(v) / 1000.0) + " s";
         if (key.domain.startsWith("m:")) return v + " m";
@@ -106,40 +114,34 @@ final class InspectorSettings {
     private String profile(ProviderConfiguration run) {
         return s(!run.overrides.isEmpty() ? pv_profile_custom : run.usesVendorDefaults ? pv_vendor_profile : pv_profile_first);
     }
-    private void lastRun(ProviderConfiguration run) {
-        LinearLayout card = host.ui.column();
-        layout.pad(card, 17, 15);
-        card.setBackground(host.ui.shape(host.ui.dark ? 0xff293e30 : 0xff254435, 15, false));
-        LinearLayout title = host.ui.row();
-        layout.flexible(title, layout.text(s(pv_profile_recent), 12, 0xffe0e8d8, true));
-        title.addView(layout.text(run == null ? "—" : "#" + run.attempt, 12, 0xffe0e8d8, true));
-        card.addView(title);
-        layout.gap(card, 10);
-        card.addView(layout.text(run == null ? s(pv_no_request) : profile(run), 23, 0xfff0f1df, true));
-        layout.gap(card, 13);
-        View divider = new View(host); divider.setBackgroundColor(0x55869d87); card.addView(divider, layout.lp(-1, 1));
-        layout.gap(card, 10);
-        LinearLayout footer = host.ui.row();
-        layout.flexible(footer, layout.text(s(pv_profile_view), 12, 0xffe0e8d8, true));
-        footer.addView(host.ui.icon(R.drawable.pv_chevron, 0xffe0e8d8), host.ui.square(15));
-        card.addView(footer);
-        layout.tap(card, "snapshot", this::snapshot);
-        layout.page.addView(card);
+    private boolean custom(BaiduLocationSettings config) {
+        for (Option key : Option.values())
+            if (config.overrides(key))
+                return true;
+        return false;
     }
-    private void primary(int title, String id, Runnable action) {
-        layout.gap(layout.page, 12);
-        TextView button = layout.text(s(title), 14, 0xfff0f1df, true);
-        button.setGravity(android.view.Gravity.CENTER);
-        button.setMinHeight(host.ui.dp(48));
-        button.setBackground(host.ui.shape(host.ui.dark ? 0xff344f3f : 0xff223b30, 13, false));
-        layout.tap(button, id, action);
-        layout.page.addView(button);
+    private String initialLabel(BaiduLocationSettings config) {
+        return s(custom(config)                     ? pv_profile_custom
+                        : config.usesVendorDefaults ? pv_vendor_profile
+                                                    : pv_initial_profile);
     }
     private void settings() {
         if (draft == null) draft = host.runtime.settings(single);
         layout.page.addView(layout.text("Android · BaiduMapSDK_Location_All 9.7.0", 12, host.ui.sub, false));
         layout.gap(layout.page, 16);
-        lastRun(host.runtime.lastConfiguration());
+        TextView[] tabs = layout.segments(new String[] {s(pv_profile_once), s(pv_profile_watch)},
+                new String[] {"configOnce", "configWatch"}, i -> {
+                    selectKind(i == 0);
+                    tools.open(InspectorTools.Page.SETTINGS);
+                });
+        layout.selected(tabs, single ? 0 : 1);
+        layout.gap(layout.page, 12);
+        LinearLayout plate = host.ui.row();
+        layout.pad(plate, 15, 13);
+        plate.setBackground(host.ui.shape(host.ui.dock, 15, false));
+        layout.flexible(plate, layout.text(s(pv_current_config), 12, host.ui.dockText, true));
+        plate.addView(layout.text(initialLabel(host.runtime.settings(single)), 16, host.ui.dockText, true));
+        layout.page.addView(plate);
         Map<Option,String> values = preview();
         BaiduLocationSettings active = host.runtime.settings(single);
         Map<Option,String> prior = active.preview(single, host.runtime.coordinateSystem);
@@ -152,11 +154,6 @@ final class InspectorSettings {
                 android.text.TextUtils.join("\n", differences));
         }
         if (applyProblem != null) layout.note(applyProblem);
-        layout.section(pv_test_kind);
-        TextView[] tabs = layout.segments(new String[]{s(pv_profile_once), s(pv_profile_watch)}, new String[]{"configOnce", "configWatch"}, i -> {
-            selectKind(i == 0); tools.open(InspectorTools.Page.SETTINGS);
-        });
-        layout.selected(tabs, single ? 0 : 1);
         layout.gap(layout.page, 19);
         LinearLayout heading = host.ui.row();
         layout.flexible(heading, layout.text(s(pv_common_settings), 12, host.ui.sub, true));
@@ -166,25 +163,40 @@ final class InspectorSettings {
         layout.gap(layout.page, 8);
         LinearLayout rows = layout.panel();
         for (Option key : new Option[]{Option.MODE, Option.FIRST_FIX, Option.SCAN_MS, Option.GNSS_NOTIFY, Option.WIFI_CACHE_MS})
-            option(rows, key, values, false);
+            option(rows, key, values);
+        layout.section(pv_history_records);
+        LinearLayout records = layout.panel();
+        layout.row(records, "snapshot", s(pv_snapshot), "", R.drawable.pv_chevron, this::snapshot);
+        layout.row(records, "timing", s(pv_timing_recovery), "", R.drawable.pv_chevron,
+                () -> tools.open(InspectorTools.Page.TIMING));
         layout.section(pv_profile_base);
         LinearLayout base = layout.panel();
         layout.row(base, "vendorDefaults", s(pv_vendor_profile), "", R.drawable.pv_chevron, () -> reset(true));
         layout.row(base, "restoreInitial", s(pv_initial_reset), "", R.drawable.pv_chevron, () -> reset(false));
         layout.note(s(draft.usesVendorDefaults ? pv_vendor_profile : pv_initial_profile) + " · " + s(pv_pending_profile));
-        if (host.allowsConfigurationTests())
-            layout.button(layout.page, pv_start_profile, "applyProfile", R.drawable.pv_pulse, () -> {
-                if (!host.ready()) { host.accessAction(); return; }
-                tools.stopOwned();
-                if (host.runtime.hasActiveRequests()) {
-                    applyProblem = zh ? "其他订阅仍在使用当前会话。草稿已保留。" : "Another subscriber is using this session. Your draft is retained.";
-                    tools.open(InspectorTools.Page.SETTINGS); return;
-                }
-                host.runtime.setSettings(single, draft);
-                tools.open(InspectorTools.Page.REQUESTS);
-                tools.run(single);
-            }, false);
-        else layout.note(s(pv_settings_locked));
+        boolean changed = !differences.isEmpty() || draft.usesVendorDefaults != active.usesVendorDefaults;
+        if (host.allowsConfigurationTests() && changed)
+            layout.button(host.ui.shelf, tools.running() ? pv_stop_and_apply : pv_start_profile, "applyProfile",
+                    R.drawable.pv_pulse, () -> {
+                        if (!host.ready()) {
+                            host.accessAction();
+                            return;
+                        }
+                        host.stopMapWatch();
+                        tools.stopOwned();
+                        if (host.runtime.hasActiveRequests()) {
+                            applyProblem = chinese()
+                                    ? "其他订阅仍在使用当前会话。草稿已保留。"
+                                    : "Another subscriber is using this session. Your draft is retained.";
+                            tools.open(InspectorTools.Page.SETTINGS);
+                            return;
+                        }
+                        host.runtime.setSettings(single, draft);
+                        tools.open(InspectorTools.Page.REQUESTS);
+                        tools.run(single);
+                    }, false);
+        else if (!host.allowsConfigurationTests())
+            layout.note(s(pv_settings_locked));
         layout.section(pv_coords_option);
         layout.row(layout.panel(), "configSystem", host.runtime.coordinateSystem.identifier, s(pv_coord_process),
                 R.drawable.pv_chevron, () -> tools.open(InspectorTools.Page.SYSTEMS));
@@ -193,10 +205,16 @@ final class InspectorSettings {
         draft = vendor ? BaiduLocationSettings.vendorDefaults() : BaiduLocationSettings.initial();
         tools.open(InspectorTools.Page.SETTINGS);
     }
-    private void option(LinearLayout parent, Option key, Map<Option,String> values, boolean catalog) {
-        layout.row(parent, "option." + key.name(), label(key), "", R.drawable.pv_chevron, () -> {
-            field = key; fromCatalog = catalog; selectedChoice = values.get(key); tools.open(InspectorTools.Page.FIELD);
-        }).value(display(key, values.get(key)));
+    private void option(LinearLayout parent, Option key, Map<Option, String> values) {
+        layout.row(parent, "option." + key.name(), label(key), "", R.drawable.pv_chevron,
+                      () -> {
+                          field = key;
+                          selectedChoice = draft.arguments(single).get(key);
+                          tools.open(InspectorTools.Page.FIELD);
+                      })
+                .value(draft.arguments(single).containsKey(key)
+                                ? display(key, values.get(key))
+                                : s(pv_follow_sdk) + " · " + display(key, key.vendorDefault));
     }
     private static int group(Option key) {
         switch (key) {
@@ -207,14 +225,26 @@ final class InspectorSettings {
         }
     }
     private void catalog() {
-        EditText input = new EditText(host);
+        EditText input = new EditText(host.ui.context);
         input.setSingleLine(true); input.setHint(pv_setting_search); input.setText(search);
-        input.setTag("puntivia.settingsSearch"); layout.page.addView(input);
-        Spinner filter = new Spinner(host);
+        input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        input.setOnEditorActionListener((view, action, event) -> {
+            if (action != android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH)
+                return false;
+            host.getSystemService(android.view.inputmethod.InputMethodManager.class)
+                    .hideSoftInputFromWindow(view.getWindowToken(), 0);
+            view.clearFocus();
+            return true;
+        });
+        input.setTag("puntivia.settingsSearch");
+        host.ui.pinned.addView(input);
+        Spinner filter = new Spinner(host.ui.context);
         List<String> titles = new ArrayList<>(); titles.add(s(pv_all_groups));
         for (int id : GROUPS) titles.add(s(id));
         filter.setAdapter(new ArrayAdapter<>(host, android.R.layout.simple_spinner_dropdown_item, titles));
-        filter.setSelection(category); filter.setContentDescription(s(pv_filter_group)); layout.page.addView(filter);
+        filter.setSelection(category);
+        filter.setContentDescription(s(pv_filter_group));
+        host.ui.pinned.addView(filter);
         results = layout.panel();
         renderResults();
         filter.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
@@ -233,25 +263,41 @@ final class InspectorSettings {
         Map<Option,String> values = preview();
         String query = search.toLowerCase(Locale.ROOT).trim();
         for (Option key : Option.values())
-            if ((category == 0 || group(key) == category - 1) &&
-                    (key.chinese + key.english + key.sdkName() + key.name()).toLowerCase(Locale.ROOT).contains(query)) option(results, key, values, true);
+            if ((category == 0 || group(key) == category - 1)
+                    && (key.chinese + key.english + key.sdkName() + key.name())
+                            .toLowerCase(Locale.ROOT)
+                            .contains(query))
+                option(results, key, values);
         if (results.getChildCount() == 0) layout.row(results, "noResults", s(pv_empty_results), "", 0, null);
     }
     private void edit() {
         Option key = field;
         Map<Option,String> values = preview();
         layout.page.addView(layout.text(key.sdkName(), 12, host.ui.sub, false));
-        layout.gap(layout.page, 16);
+        layout.section(pv_setting_intent);
+        boolean[] write = {draft.arguments(single).containsKey(key)};
+        LinearLayout[] editor = new LinearLayout[1];
+        TextView[][] modes = new TextView[1][];
+        modes[0] = layout.segments(new String[] {s(pv_omit_write), s(pv_explicit_write)},
+                new String[] {"intentOmit", "intentWrite"}, index -> {
+                    write[0] = index == 1;
+                    editor[0].setVisibility(write[0] ? View.VISIBLE : View.GONE);
+                    layout.selected(modes[0], index);
+                });
+        layout.selected(modes[0], write[0] ? 1 : 0);
+        layout.gap(layout.page, 8);
         LinearLayout panel = layout.panel();
+        editor[0] = panel;
+        panel.setVisibility(write[0] ? View.VISIBLE : View.GONE);
         Runnable commit;
         if (key.domain.equals("bool") || key.domain.contains("|")) {
-            RadioGroup group = new RadioGroup(host);
+            RadioGroup group = new RadioGroup(host.ui.context);
             group.setOrientation(LinearLayout.VERTICAL);
             panel.addView(group);
             String[] choices = key == Option.FIRST_FIX ? new String[]{"ACCURACY_IN_FIRST_LOC", "SPEED_IN_FIRST_LOC"} : key.choices();
             for (String choice : choices) {
                 if (group.getChildCount() > 0) layout.line(group);
-                RadioButton radio = new RadioButton(host);
+                RadioButton radio = new RadioButton(host.ui.context);
                 radio.setId(View.generateViewId());
                 radio.setTag("puntivia.choice." + choice);
                 radio.setText(display(key, choice));
@@ -266,14 +312,19 @@ final class InspectorSettings {
             }
             commit = () -> { if (selectedChoice != null && !selectedChoice.equals("—")) save(selectedChoice); };
         } else {
-            EditText input = new EditText(host);
+            EditText input = new EditText(host.ui.context);
             input.setTag("puntivia.settingInput"); input.setSingleLine(true);
             boolean number = key.domain.contains(":");
             boolean seconds = key.domain.startsWith("ms:");
             input.setInputType(number ? InputType.TYPE_CLASS_NUMBER | (seconds ? InputType.TYPE_NUMBER_FLAG_DECIMAL : 0) :
                     InputType.TYPE_CLASS_TEXT | (key.isPrivate() ? InputType.TYPE_TEXT_VARIATION_PASSWORD : 0));
             if (number) input.setHint(seconds ? "s" : key.domain.split(":")[0]);
-            if (!key.isPrivate() && !"—".equals(values.get(key))) input.setText(seconds ? new java.math.BigDecimal(values.get(key)).movePointLeft(3).stripTrailingZeros().toPlainString() : values.get(key));
+            if (!key.isPrivate() && draft.arguments(single).get(key) != null)
+                input.setText(seconds ? new java.math.BigDecimal(values.get(key))
+                                                .movePointLeft(3)
+                                                .stripTrailingZeros()
+                                                .toPlainString()
+                                      : values.get(key));
             panel.addView(input); input.selectAll();
             if (number) {
                 String[] range = key.domain.split(":");
@@ -287,38 +338,133 @@ final class InspectorSettings {
                 } catch (IllegalArgumentException | ArithmeticException error) { input.setError(s(pv_apply_error)); }
             };
         }
-        layout.note(key.condition(zh));
+        layout.note(key.condition(chinese()));
         layout.section(pv_profile_defaults);
         LinearLayout facts = layout.panel();
         fact(facts, pv_applies, s(pv_new_provider)); fact(facts, pv_sdk_default, display(key, key.vendorDefault));
         fact(facts, pv_initial_value, display(key, BaiduLocationSettings.initial().preview(single, host.runtime.coordinateSystem).get(key)));
-        primary(pv_save_setting, "saveSetting", commit);
-        layout.button(layout.page, pv_sdk_default, "followSdk", R.drawable.pv_back, () -> { draft = draft.followingSdk(key); back(); }, false);
+        String argument = draft.arguments(single).get(key);
+        fact(facts, pv_draft_write, argument == null ? s(pv_omit_write) : display(key, argument));
+        ProviderConfiguration latest = null;
+        for (ProviderConfiguration run : host.runtime.configurations())
+            if (run.single == single)
+                latest = run;
+        fact(facts, pv_latest_readback, latest == null ? s(pv_unknown) : display(key, latest.values.get(key)));
+        layout.primary(host.ui.shelf, pv_save_setting, "saveSetting", () -> {
+            if (write[0]) {
+                commit.run();
+                return;
+            }
+            draft = draft.with(key, null);
+            if (draft.arguments(single).containsKey(key))
+                draft = draft.followingSdk(key);
+            tools.back();
+        });
         if (draft.overrides(key)) layout.button(layout.page, pv_inherit_setting, "inherit", R.drawable.pv_back, () -> save(null), false);
     }
-    private void save(String value) { draft = draft.with(field, value); back(); }
+    private void save(String value) {
+        draft = draft.with(field, value);
+        tools.back();
+    }
     private void fact(LinearLayout box, int name, String value) {
         layout.row(box, "fact." + name, s(name), "", 0, null).value(value);
     }
+    private void selectRequest() {
+        if ((tools.page == InspectorTools.Page.CALLBACKS || tools.page == InspectorTools.Page.SNAPSHOT)
+                && selectedId != null)
+            return;
+        List<LocationRequestSnapshot> all = host.runtime.requestHistory();
+        selectedId = tools.page == InspectorTools.Page.REQUESTS && tools.lastTestId != null ? tools.lastTestId
+                : all.isEmpty()                                                             ? null
+                                : Long.valueOf(all.get(0).id);
+    }
+    private LocationRequestSnapshot selectedRequest() {
+        if (selectedId != null)
+            for (LocationRequestSnapshot item : host.runtime.requestHistory())
+                if (item.id == selectedId)
+                    return item;
+        return null;
+    }
+    private String requestLabel(LocationRequestSnapshot item) {
+        return "#" + item.id + " · "
+                + s(item.origin == LocationRequestSnapshot.Origin.MAP ? pv_orig_map
+                                : item.single                         ? pv_profile_once
+                                                                      : pv_profile_watch);
+    }
+    private void receipt() {
+        LocationRequestSnapshot selected = selectedRequest();
+        InspectorToolLayout.Row choose =
+                layout.row(layout.panel(), "runPicker", s(pv_select_request), "", R.drawable.pv_down, () -> {
+                    android.app.AlertDialog.Builder dialog = new android.app.AlertDialog.Builder(host.ui.context);
+                    List<LocationRequestSnapshot> all = host.runtime.requestHistory();
+                    String[] names = new String[all.size()];
+                    for (int index = 0; index < all.size(); index++) names[index] = requestLabel(all.get(index));
+                    dialog.setTitle(s(pv_select_request))
+                            .setItems(names,
+                                    (d, index) -> {
+                                        selectedId = all.get(index).id;
+                                        tools.open(tools.page);
+                                    })
+                            .show();
+                });
+        choose.value(selected == null ? "—" : requestLabel(selected));
+        layout.gap(layout.page, 9);
+        receiptText = layout.text("", 13, host.ui.sub, false);
+        receiptText.setTag("puntivia.requestReceipt");
+        layout.pad(receiptText, 13, 12);
+        layout.panel().addView(receiptText);
+        updateReceipt(selected);
+    }
+    private void updateReceipt(LocationRequestSnapshot item) {
+        if (receiptText == null)
+            return;
+        if (item == null) {
+            receiptText.setText(s(selectedId == null ? pv_no_request : pv_record_expired));
+            return;
+        }
+        int state;
+        switch (item.state) {
+            case WAITING:
+                state = pv_waiting_state;
+                break;
+            case ACTIVE:
+                state = pv_active_state;
+                break;
+            case COMPLETED:
+                state = pv_completed_state;
+                break;
+            case CANCELLED:
+                state = pv_cancelled_state;
+                break;
+            default:
+                state = pv_failed_state;
+        }
+        List<String> lines = new ArrayList<>();
+        lines.add(requestLabel(item) + " · " + s(state));
+        lines.add(s(pv_request_started) + "   " + preciseTime(item.startedAtMs));
+        lines.add(s(pv_new_fix_deadline) + "   " + item.firstFixTimeoutMs + " ms");
+        if (item.endedAtMs != null)
+            lines.add(s(pv_request_ended) + "   " + preciseTime(item.endedAtMs));
+        lines.add(s(pv_provider_attempt) + "   " + (item.attempt == 0 ? s(pv_unknown) : "#" + item.attempt));
+        lines.add(s(pv_request_count) + "   " + item.callbackCount + " / " + item.deliveredCount);
+        if (item.configuration != null) {
+            lines.add(s(pv_process) + "   " + item.configuration.processId);
+            lines.add(s(pv_config_time) + "   " + preciseTime(item.configuration.configuredAtMs));
+        }
+        if (item.errorCode != null)
+            lines.add(item.errorStage + " · " + item.errorCode
+                    + (item.nativeCode == null ? "" : " · " + item.nativeCode));
+        receiptText.setText(android.text.TextUtils.join("\n", lines));
+    }
     private void snapshots() {
         List<ProviderConfiguration> history = host.runtime.configurations();
-        if (history.isEmpty() || snapshot == null) { layout.note(s(pv_no_request)); return; }
-        ProviderConfiguration run = snapshot;
-        LinearLayout selector = host.ui.row();
-        layout.flexible(selector, layout.text(s(pv_session_history), 12, host.ui.sub, true));
-        TextView selected = layout.text("#" + run.attempt + " · " + profile(run) + "  ⌄", 13, host.ui.ink, true);
-        layout.pad(selected, 10, 11); selected.setBackground(host.ui.shape(host.ui.surface, 9, true));
-        layout.tap(selected, "runPicker", () -> {
-            PopupMenu menu = new PopupMenu(host, selected);
-            for (int i = history.size() - 1; i >= 0; i--) {
-                ProviderConfiguration item = history.get(i);
-                menu.getMenu().add("#" + item.attempt + " · " + profile(item)).setOnMenuItemClickListener(m -> {
-                    snapshot = item; tools.open(InspectorTools.Page.SNAPSHOT); return true;
-                });
-            }
-            menu.show();
-        });
-        selector.addView(selected); layout.page.addView(selector);
+        receipt();
+        LocationRequestSnapshot item = selectedRequest();
+        if (item == null || item.configuration == null)
+            return;
+        layout.row(layout.panel(), "receiptCallbacks", s(pv_related_callbacks), "", R.drawable.pv_chevron,
+                () -> tools.open(InspectorTools.Page.CALLBACKS));
+        ProviderConfiguration run = item.configuration;
         layout.gap(layout.page, 12);
         LinearLayout summary = layout.panel();
         summary.setBackground(host.ui.shape(host.ui.wash, 15, true)); layout.pad(summary, 15, 12);
@@ -326,7 +472,9 @@ final class InspectorSettings {
         layout.gap(summary, 8); summary.addView(layout.text(profile(run), 23, host.ui.ink, true));
         layout.gap(summary, 6); summary.addView(layout.text("BaiduMapSDK_Location_All 9.7.0 · " + run.coordinateSystem.identifier, 12, host.ui.sub, false));
         ProviderConfiguration prior = null;
-        for (ProviderConfiguration item : history) if (item.attempt < run.attempt && item.single == run.single) prior = item;
+        for (ProviderConfiguration priorRun : history)
+            if (priorRun.attempt < run.attempt && priorRun.single == run.single)
+                prior = priorRun;
         if (prior != null) {
             List<Option> changed = new ArrayList<>();
             for (Option key : Option.values()) if (!Objects.equals(prior.values.get(key), run.values.get(key)) || prior.overrides.contains(key) != run.overrides.contains(key)) changed.add(key);
@@ -344,7 +492,9 @@ final class InspectorSettings {
                     .value(display(key, run.values.get(key)));
     }
     private void callbacks() {
-        ProviderConfiguration run = host.runtime.lastConfiguration();
+        receipt();
+        LocationRequestSnapshot item = selectedRequest();
+        ProviderConfiguration run = item == null ? null : item.configuration;
         if (run != null) layout.page.addView(layout.text("#" + run.attempt + " · " + profile(run), 12, host.ui.sub, false));
         layout.gap(layout.page, 12);
         LinearLayout status = layout.panel();
@@ -415,25 +565,43 @@ final class InspectorSettings {
                 if (part != null && !part.trim().isEmpty()) evidence.add(part);
             String permission = s(sample.permission == LocationAccess.Permission.PRECISE ? pv_precise :
                     sample.permission == LocationAccess.Permission.APPROXIMATE ? pv_approx : pv_denied);
-            extra.setText(sample.outcome + (sample.nativeCode == null ? "" : " · " + sample.nativeCode) + "\n" +
-                    s(pv_access) + " · " + permission + "\n" + s(pv_building) + " · " +
-                    (evidence.isEmpty() ? s(pv_building_unknown) : android.text.TextUtils.join(" · ", evidence)) + "\n" +
-                    s(pv_building_coverage) + " · " + (sample.coveredBuildingId == null || sample.coveredBuildingId.isEmpty() ? unknown : sample.coveredBuildingId));
+            extra.setText((sample.coordinate == null ? "" : host.fmt.point(sample.coordinate) + "\n") + sample.outcome
+                    + (sample.nativeCode == null ? "" : " · " + sample.nativeCode) + "\n" + s(pv_access) + " · "
+                    + permission + "\n" + s(pv_building) + " · "
+                    + (evidence.isEmpty() ? s(pv_building_unknown) : android.text.TextUtils.join(" · ", evidence))
+                    + "\n" + s(pv_building_coverage) + " · "
+                    + (sample.coveredBuildingId == null || sample.coveredBuildingId.isEmpty()
+                                    ? unknown
+                                    : sample.coveredBuildingId));
         }
     }
     void update() {
+        if (receiptText == null)
+            return;
+        LocationRequestSnapshot item = selectedRequest();
+        updateReceipt(item);
         if (counts == null || tools.page != InspectorTools.Page.CALLBACKS) return;
         PuntiviaLocation runtime = host.runtime;
-        ProviderObservation latest = runtime.lastCallback();
-        counts.name.setText(s(latest == null ? pv_profile_silent : "fixAccepted".equals(latest.outcome) ? pv_profile_new : runtime.lastAccepted() == null ? pv_profile_no_fix : pv_profile_retained));
-        counts.hint(s(pv_sample_counts) + "  " + runtime.callbacksInAttempt() + " / " + runtime.fixesInAttempt());
-        rawCard.show(runtime.lastCallback());
-        acceptedCard.show(runtime.lastAccepted());
+        ProviderObservation latest = item == null ? null : item.lastCallback;
+        counts.name.setText(s(latest == null                     ? pv_profile_silent
+                        : "fixAccepted".equals(latest.outcome) ? pv_profile_new
+                        : item.lastDelivered == null             ? pv_profile_no_fix
+                                                                 : pv_profile_retained));
+        counts.hint(s(pv_sample_counts) + "  " + (item == null ? 0 : item.callbackCount) + " / "
+                + (item == null ? 0 : item.deliveredCount));
+        rawCard.show(latest);
+        acceptedCard.show(item == null ? null : item.lastDelivered);
         String state;
         switch (runtime.indoorState()) {
-            case AWAITING_BUILDING: state = zh ? "等待建筑回包" : "Awaiting a covered building"; break;
-            case REQUESTED: state = zh ? "已请求" : "Requested"; break;
-            case DECLINED: state = zh ? "SDK 未接受" : "Declined by SDK"; break;
+            case AWAITING_BUILDING:
+                state = chinese() ? "等待建筑回包" : "Awaiting a covered building";
+                break;
+            case REQUESTED:
+                state = chinese() ? "已请求" : "Requested";
+                break;
+            case DECLINED:
+                state = chinese() ? "SDK 未接受" : "Declined by SDK";
+                break;
             default: state = s(pv_off_label);
         }
         indoor.value(state);

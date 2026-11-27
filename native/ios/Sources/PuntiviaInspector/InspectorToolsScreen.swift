@@ -8,6 +8,12 @@ final class ToolUpdates: ObservableObject {}
 @MainActor final class InspectorToolsScreen: UIViewController {
   enum Page: String {
     case home = "tools"
+    case fenceCreate = "fence_create", fenceDetail = "fence_detail", indoor = "indoor_service", weak =
+      "offline_location", components = "runtime_components"
+    case nearby = "nearby_places"
+    case draw = "edit_geometry", routeDetail = "route_result", navConditions = "nav_conditions"
+    case timing = "timing_recovery", viewport = "map_settings"
+    case guide = "map_feature", preferences, locationLab = "workbench_location", mapDirectory = "workbench_map"
     case requests, systems, health, settings, catalog, snapshot, callbacks
     case attached = "attached_result", queries = "position_query", fences = "fence_monitor", services = "provider_services"
     case mapLab = "map_lab", mapSearch = "map_search", routes = "route_preview", offline = "offline_maps"
@@ -15,15 +21,23 @@ final class ToolUpdates: ObservableObject {}
   }
   unowned let owner: PuntiviaInspectorController
   let page: Page
+  var guide: InspectorMapGuide?
   let backToMap: Bool
   let updates = ToolUpdates()
   lazy var mapTools = InspectorMapLab(screen: self)
-  lazy var locationTools = InspectorLocationServices(screen: self)
+  private lazy var ownLocationTools = InspectorLocationServices(screen: self)
+  var sharedLocationTools: InspectorLocationServices?
+  var locationTools: InspectorLocationServices { sharedLocationTools ?? ownLocationTools }
+  var fenceID: String?
   private(set) var single: Subscription?, continuous: Subscription?
   private var geocoder: PuntiviaGeocoder?, addressRequest: Subscription?
+  var lookupPoint: GeoPoint?, lookupResult: PlaceAddress?, lookupError: String?
   private(set) var referenceAddress: String?
   private(set) var sample: LocationFix?, problem: LocationProblem?
   private(set) var status = "idle", timeout = 90000
+  var selectedRequestID: Int?
+  private(set) var lastTestID: Int?
+  var staleAfterMs: Int?
   private(set) var firstFixSeconds: Double?
   private var started = ProcessInfo.processInfo.systemUptime
   var lookupText: String? { addressRequest == nil ? referenceAddress : t("address_loading") }
@@ -50,33 +64,102 @@ final class ToolUpdates: ObservableObject {}
   }
   override func viewWillAppear(_ animated: Bool) {
     super.viewWillAppear(animated)
-    if [.mapLab, .mapSearch, .routes, .offline].contains(page) { mapTools.open() }
+    if [.mapLab, .mapSearch, .routes, .offline, .draw, .routeDetail].contains(page) { mapTools.open() }
     refreshValues()
   }
   override func viewWillDisappear(_ animated: Bool) {
     super.viewWillDisappear(animated)
-    mapTools.close()
-    stopSearch()
-    if isMovingFromParent || isBeingDismissed || owner.selectedIndex != 1 { locationTools.leave(); stopOwned() }
+    if isMovingFromParent || isBeingDismissed {
+      mapTools.close(); stopSearch(); if sharedLocationTools == nil { locationTools.leave() }
+    }
+  }
+  override var canBecomeFirstResponder: Bool { page == .draw || super.canBecomeFirstResponder }
+  override var keyCommands: [UIKeyCommand]? {
+    guard page == .draw else { return super.keyCommands }
+    return [
+      UIKeyCommand.inputLeftArrow, UIKeyCommand.inputRightArrow, UIKeyCommand.inputUpArrow,
+      UIKeyCommand.inputDownArrow, "\r", "\u{8}",
+    ].map {
+      UIKeyCommand(input: $0, modifierFlags: [], action: #selector(editMapWithKey(_:)))
+    }
+  }
+  @objc private func editMapWithKey(_ command: UIKeyCommand) {
+    guard page == .draw, let map = mapTools.map, let point = map.centerPoint, let key = command.input else { return }
+    var anchor = CGPoint(x: map.view.bounds.midX, y: map.view.bounds.midY)
+    switch key {
+    case "\r": mapTools.vertex(point); return
+    case "\u{8}": mapTools.undoVertex(); return
+    case UIKeyCommand.inputLeftArrow: anchor.x += 16
+    case UIKeyCommand.inputRightArrow: anchor.x -= 16
+    case UIKeyCommand.inputUpArrow: anchor.y += 16
+    case UIKeyCommand.inputDownArrow: anchor.y -= 16
+    default: return
+    }
+    mapTools.perform { try map.moveCamera(to: point, anchor: anchor) }
   }
   func open(_ page: Page) {
     if page == .settings {
       let editor = owner.configurationEditor
       editor.select(editor.single, runtime: owner.runtime)
     }
-    if page == .snapshot { owner.configurationEditor.selected = owner.runtime.lastConfiguration }
-    navigationController?.pushViewController(InspectorToolsScreen(owner: owner, page: page), animated: true)
+    let target = page == .requests ? owner.requestScreen : InspectorToolsScreen(owner: owner, page: page)
+    if page == .snapshot || page == .callbacks {
+      let carried =
+        self.page == .requests
+        ? lastTestID : (self.page == .callbacks || self.page == .snapshot ? selectedRequestID : nil)
+      target.selectedRequestID = carried ?? owner.runtime.requestHistory.first?.id
+      if self.page == .callbacks || self.page == .snapshot,
+        let prior = navigationController?.viewControllers.dropLast().last as? InspectorToolsScreen,
+        prior.page == page, prior.selectedRequestID == target.selectedRequestID
+      {
+        navigationController?.popToViewController(prior, animated: true)
+        return
+      }
+    }
+    if navigationController?.viewControllers.contains(target) == true {
+      navigationController?.popToViewController(target, animated: true)
+    } else {
+      navigationController?.pushViewController(target, animated: true)
+    }
+  }
+  func openWorkspace(_ page: Page, shape: InspectorDrawing.Shape? = nil) {
+    let next = InspectorToolsScreen(owner: owner, page: page)
+    next.mapTools.parent = mapTools
+    if let shape {
+      next.mapTools.objectID = shape.id
+      next.mapTools.objectName = shape.name
+      next.mapTools.kind = shape.kind
+      next.mapTools.vertices = shape.points
+    }
+    next.mapTools.routePath = mapTools.routePath
+    next.mapTools.routeSummary = mapTools.routeSummary
+    navigationController?.pushViewController(next, animated: true)
+  }
+  func openFence(_ page: Page, id: String? = nil, replacingForm: Bool = false) {
+    guard let nav = navigationController else { return }
+    let next = InspectorToolsScreen(owner: owner, page: page)
+    next.sharedLocationTools = locationTools; next.fenceID = id
+    if replacingForm && nav.topViewController === self {
+      nav.setViewControllers(Array(nav.viewControllers.dropLast()) + [next], animated: true)
+    } else {
+      nav.pushViewController(next, animated: true)
+    }
+  }
+  func openGuide(_ item: InspectorMapGuide) {
+    let detail = InspectorToolsScreen(owner: owner, page: .guide)
+    detail.guide = item
+    navigationController?.pushViewController(detail, animated: true)
   }
   func applyProfile() {
     guard owner.allowsConfigurationTests else { return }
     guard owner.ready else { owner.accessAction(); return }
     let editor = owner.configurationEditor
     owner.stopToolRequests()
+    owner.mapScreen.suspend()
     if owner.runtime.hasActiveRequests { editor.sharing = true; return }
     if editor.single { owner.runtime.singleSettings = editor.draft } else { owner.runtime.watchSettings = editor.draft }
-    let test = InspectorToolsScreen(owner: owner, page: .requests)
-    navigationController?.pushViewController(test, animated: true)
-    test.run(once: editor.single)
+    open(.requests)
+    owner.requestScreen.run(once: editor.single)
   }
   func back() {
     navigationController?.popViewController(animated: !backToMap)
@@ -118,14 +201,32 @@ final class ToolUpdates: ObservableObject {}
     mapTools.close()
     locationTools.clear()
     stopSearch()
-    referenceAddress = nil
+    referenceAddress = nil; lookupPoint = nil; lookupResult = nil; lookupError = nil
     stopOwned()
     sample = nil
+    lastTestID = nil
+    selectedRequestID = nil
     problem = nil
     status = "idle"
     firstFixSeconds = nil
   }
 
+  func lookupNearby() {
+    guard owner.runtime.hasConsent, let point = lookupPoint else { return }
+    stopSearch(); lookupError = nil
+    do {
+      let client = try PuntiviaGeocoder(runtime: owner.runtime); geocoder = client
+      addressRequest = try client.lookup(point) { [weak self] result in
+        guard let self else { return }
+        switch result {
+        case .success(let value): self.lookupResult = value
+        case .failure(let error): self.lookupError = self.t.problem(error)
+        }
+        self.stopSearch(); self.refreshValues()
+      }
+    } catch let e as LocationProblem { lookupError = t.problem(e); stopSearch() } catch { stopSearch() }
+    refreshValues()
+  }
   func lookupReference() {
     guard owner.runtime.hasConsent else {
       owner.askConsent()
@@ -203,8 +304,17 @@ final class ToolUpdates: ObservableObject {}
       if once {
         single = try owner.runtime.locate(timeoutMs: timeout, listener: handler)
       } else {
-        continuous = try owner.runtime.watch(firstFixTimeoutMs: timeout, listener: handler)
+        if let staleAfterMs {
+          continuous = try owner.runtime.watch(
+            firstFixTimeoutMs: timeout, staleAfterMs: staleAfterMs,
+            freshness: { [weak self] state in
+              self?.status = state == .stale ? "stale_interval" : "current"; self?.refreshValues()
+            }, listener: handler)
+        } else {
+          continuous = try owner.runtime.watch(firstFixTimeoutMs: timeout, listener: handler)
+        }
       }
+      lastTestID = (once ? single : continuous)?.requestID
     } catch let error as LocationProblem { problem = error } catch {}
     refreshValues()
   }

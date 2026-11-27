@@ -4,6 +4,7 @@ import UIKit
 
 @MainActor final class InspectorMapScreen: UIViewController {
     private unowned let owner: PuntiviaInspectorController
+    var mapOrigin: String?
     private let slot = UIView(), toolbar = UIStackView(), chip = UIButton(type: .system), sheet = InspectorMapSheet()
     private let toolbarFade = CAGradientLayer(), footFade = CAGradientLayer()
     private let blank = UIStackView(), blankTitle = UILabel(), blankNote = UILabel(), needle = UIImageView()
@@ -13,7 +14,8 @@ import UIKit
     private let recenter = UIButton(type: .system), north = UIButton(type: .system)
     private let deviceAddress = InspectorAddress(), pickedAddress = InspectorAddress()
     private var map: PuntiviaMap?, subscription: Subscription?, timer: Timer?
-    private var selectedPlace: BasemapPlace?
+    private(set) var selectedPlace: BasemapPlace?
+    var inspectedAddress: PlaceAddress? { selected == nil ? deviceAddress.result : pickedAddress.result }
     private(set) var fix: LocationFix?
     private var selected: GeoPoint?, problem: LocationProblem?, mapError: LocationProblem?
     private var expanded: Bool { sheet.expanded }
@@ -21,6 +23,26 @@ import UIKit
     private var centerOnNextFix = true
     private var pendingFocus: GeoPoint?
     private var presentedOnMap = false, focusScheduled = false
+    private var viewportRequest: (GeoPoint?, Double?)?
+    var viewportReadback: String {
+        guard let map, map.isReady, let point = map.centerPoint, let zoom = map.zoomLevel else { return t("unknown") }
+        return t.point(point) + String(format: " · %.1f", zoom)
+    }
+    func showViewport(_ target: GeoPoint?, zoom: Double?) throws {
+        if let zoom, !zoom.isFinite || !(4...21).contains(zoom) {
+            throw LocationProblem("invalidZoom", stage: "camera")
+        }
+        if target != nil || zoom != nil {
+            viewportRequest = (target, zoom); centerOnNextFix = false; pendingFocus = nil
+        }
+        owner.projectMap(from: "map_settings"); try applyViewport()
+    }
+    private func applyViewport() throws {
+        guard let (target, zoom) = viewportRequest, let map, map.isReady, let point = target ?? map.centerPoint else {
+            return
+        }
+        try map.moveCamera(to: point, zoom: zoom); viewportRequest = nil
+    }
     private var satellite = false, referenceArea = false
     private var mapFailed = false
     var pendingReference = false, overseasReference = false
@@ -74,15 +96,16 @@ import UIKit
         toolbar.alignment = .center
         toolbar.accessibilityIdentifier = "puntivia.toolbar"
         toolbar.addArrangedSubview(InspectorStyle.brand())
-        toolbar.addArrangedSubview(UIView())
-        InspectorStyle.capsule(chip, symbol: "layer")
-        chip.configuration?.image = InspectorStyle.icon("layer", size: 15)
+        InspectorStyle.capsule(chip, symbol: "back")
+        chip.configuration?.image = InspectorStyle.icon("back", size: 15)
         chip.configuration?.baseForegroundColor = .pvInk
         chip.configuration?.contentInsets = .init(top: 0, leading: 11, bottom: 0, trailing: 11)
         chip.configuration?.titleTextAttributesTransformer = .init { input in var v = input; v.font = InspectorStyle.text(11, .semibold); return v }
-        chip.accessibilityIdentifier = "puntivia.crs"
-        chip.addTarget(self, action: #selector(openSystems), for: .touchUpInside)
+        chip.accessibilityIdentifier = "puntivia.mapOrigin"
+        chip.addTarget(self, action: #selector(returnToTool), for: .touchUpInside)
+        toolbar.spacing = 8
         toolbar.addArrangedSubview(chip)
+        toolbar.addArrangedSubview(UIView())
         view.addSubview(sheet)
         sheet.accessibilityIdentifier = "puntivia.sheet"
         sheet.translatesAutoresizingMaskIntoConstraints = false
@@ -91,6 +114,12 @@ import UIKit
         readings.radius.addAction(UIAction { [weak self] _ in
             if let self { self.editRadius(from: self) {} }
         }, for: .touchUpInside)
+        readings.nearby.addAction(
+            UIAction { [weak self] _ in
+                guard let self, let point = self.selected ?? self.fix?.coordinate else { return }
+                self.owner.showNearby(
+                    point, self.selected == nil ? self.deviceAddress.result : self.pickedAddress.result)
+            }, for: .touchUpInside)
         readings.range.addAction(UIAction { [weak self] _ in guard let self else { return }
             self.toggleArea(from: self) { self.render() } }, for: .touchUpInside)
         readings.copy.addTarget(self, action: #selector(copyDisplayedPoint), for: .touchUpInside)
@@ -134,9 +163,10 @@ import UIKit
             recenter.heightAnchor.constraint(equalToConstant: 48),
             recenter.widthAnchor.constraint(greaterThanOrEqualToConstant: 48),
             north.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -16),
-            north.topAnchor.constraint(equalTo: toolbar.bottomAnchor, constant: 26),
+            north.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
             north.widthAnchor.constraint(equalToConstant: 49), north.heightAnchor.constraint(equalToConstant: 49),
         ])
+        chip.isHidden = true
         render()
     }
     override func viewDidLayoutSubviews() {
@@ -164,12 +194,12 @@ import UIKit
         touchHeight.priority = UILayoutPriority(999)
         touchHeight.isActive = true
     }
-    @objc private func openSystems() { owner.showSystems() }
+    @objc private func returnToTool() { mapOrigin = nil; owner.selectedIndex = 1; owner.refresh() }
     @objc private func copyDisplayedPoint() { if selected == nil { copyPoint() } else { copySelection() } }
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         presentedOnMap = false
-        suspend()
+        hideSurface()
     }
     func resume() {
         loadViewIfNeeded()
@@ -192,9 +222,12 @@ import UIKit
         subscription = nil
         live = false
         fresh = false
+        pendingFocus = nil
+        hideSurface()
+    }
+    func hideSurface() {
         timer?.invalidate()
         timer = nil
-        pendingFocus = nil
         if appeared {
             map?.disappear()
             appeared = false
@@ -220,6 +253,7 @@ import UIKit
         pendingFocus = nil
     }
     func clearPrivate() {
+        viewportRequest = nil
         suspend()
         closeMap()
         fix = nil
@@ -248,7 +282,9 @@ import UIKit
                 }
                 surface.onPlace = { [weak self] place in self?.pick(place.coordinate, place: place) }
                 surface.onLongPress = { [weak self] in self?.pick($0) }
-                surface.onReady = { [weak self] in self?.scheduleFocus() }
+                surface.onReady = { [weak self] in
+                    try? self?.applyViewport(); self?.scheduleFocus()
+                }
                 try surface.setBasemap(satellite ? .satellite : .standard)
                 surface.setLabelLanguage(t.usesChineseLabels ? .chinese : .english)
                 surface.setDarkAppearance(traitCollection.userInterfaceStyle == .dark)
@@ -318,6 +354,12 @@ import UIKit
             apply.isEnabled = (1...Int(Int32.max)).contains(value)
         }, for: .editingChanged)
         presenter.present(alert, animated: true)
+    }
+    func applyReferenceRing(_ meters: Int?) {
+        referenceArea = meters != nil
+        referenceRadiusMeters = meters
+        updateArea()
+        render()
     }
     func setReferenceRadius(_ meters: Int) {
         guard (1...Int(Int32.max)).contains(meters) else { return }
@@ -507,6 +549,13 @@ import UIKit
         max(0, (Int64(Date().timeIntervalSince1970 * 1000) - (sample.sampledAtMs ?? sample.receivedAtMs)) / 1000)
     }
 
+    func updateDisplay() {
+        guard isViewLoaded else { return }
+        map?.setLabelLanguage(t.usesChineseLabels ? .chinese : .english)
+        map?.setDarkAppearance(traitCollection.userInterfaceStyle == .dark)
+        north.accessibilityLabel = t("north_reset")
+        render()
+    }
     private func render() {
         guard isViewLoaded else { return }
         let allowed = owner.runtime.hasConsent
@@ -531,13 +580,20 @@ import UIKit
         let picked = allowed && selected != nil
         let shown = picked ? selected : fix?.coordinate
         let system = shown?.coordinateSystem ?? owner.runtime.coordinateSystem
-        chip.configuration?.title = system == .gcj02 ? "GCJ-02" : system == .bd09ll ? "BD-09LL" : "WGS-84"
+        chip.configuration?.title = mapOrigin.map { t($0) }
+        chip.isHidden = mapOrigin == nil
         blank.isHidden = map != nil
         blankTitle.text = t(allowed ? "map_error" : "map_blank"); blankNote.text = t(allowed ? "no_fix" : "map_notice")
         sheet.modeImage.image = InspectorStyle.icon(picked ? "pin" : "pulse", size: 14)
         sheet.dot.isHidden = picked; sheet.dot.backgroundColor = usableFix ? .pvSuccess : .pvMuted
         sheet.mode.text = t(picked ? "manual_selection" : allowed && owner.authorized && owner.services != false ? "live_location" : "permission_state")
-        sheet.title.text = t(picked ? "selection" : state)
+        if !picked, allowed, let fix {
+            sheet.mode.text = t(fix.details.source == .system ? "system_source" : "unknown")
+        }
+        sheet.title.text = t(
+            picked
+                ? "selection"
+                : fix != nil && allowed && (owner.services == false || !owner.authorized) ? "previous" : state)
         var subtitle = fix == nil ? t("no_fix") : String(format: t(fix?.sampledAtMs == nil ? "received_ago" : "fresh_ago"), Int(age))
         if picked, let selected {
             if appeared, let map {
@@ -553,6 +609,14 @@ import UIKit
         } else if owner.authorized && !owner.precise {
             subtitle += " · " + t("approx")
         }
+        if picked, referenceArea, let selected {
+            if let fix, let distance = try? selected.distance(to: fix.coordinate) {
+                subtitle = String(format: "%.0f m · %@", distance, t(usableFix ? "current" : "previous"))
+            } else {
+                subtitle = t("reference_pending")
+            }
+        }
+        sheet.allowsDetails(allowed && shown != nil)
         sheet.subtitle.text = subtitle
         sheet.hint.text = t(expanded ? "collapse_short" : "expand_short")
         sheet.disclosureImage.image = InspectorStyle.icon(expanded ? "down" : "up", size: 12)
@@ -566,19 +630,23 @@ import UIKit
         }
         sheet.header.accessibilityLabel = t(expanded ? "collapse" : "expand")
         sheet.header.accessibilityValue = [sheet.title.text ?? "", subtitle].joined(separator: ". ")
-        var fields: [(String,String)] = shown.map { [("crs_label", $0.coordinateSystem.displayName)] } ?? []
+        var fields: [(String, String)] = []
         if picked, let selected {
             readings.radius.setTitle(t("target_range") + "   \(radiusLabel)  ›", for: .normal)
             readings.range.setTitle(t(referenceArea ? "area_clear" : "area_action"), for: .normal)
-            if let fix, owner.ready, let meters = try? selected.distance(to: fix.coordinate) {
+            if referenceArea, let fix, let meters = try? selected.distance(to: fix.coordinate) {
                 fields += [("target_distance", String(format: "%.0f m", meters)),
                            ("device_fix", t(usableFix ? "current" : "previous")),
                            ("device_time", String(format: t(fix.sampledAtMs == nil ? "received_ago" : "fresh_ago"), Int(age))),
                            ("source", t(fix.details.source == .system ? "system_source" : "unknown")),
                            ("accuracy", t.accuracy(fix))]
-            } else { fields.append(("target_distance", t("no_fix"))) }
+            } else if referenceArea {
+                fields.append(("target_distance", t("no_fix")))
+            }
         } else if !picked, let fix { fields += t.observations(fix, heading: usableFix ? bearing : nil) }
         let spoken = picked ? ([shown.map(t.point) ?? ""] + fields.map(t.row)).joined(separator: "\n") : t.sample(fix)
+        if !picked { fields.removeAll { $0.0 == "source" } }
+        readings.radius.isHidden = !referenceArea
         readings.render(point: allowed ? shown : nil, picked: picked, label: spoken, fields: allowed ? fields : [], text: t)
         let address = picked ? pickedAddress : deviceAddress
         if let shown, expanded, appeared, let map, allowed && (picked || owner.ready) {
@@ -587,6 +655,7 @@ import UIKit
         } else { readings.setAddress(nil, retry: false, text: t) }
         let label = t(usableFix ? "return_device" : "end_selection")
         InspectorStyle.capsule(recenter, title: picked ? label : nil, symbol: picked && !usableFix ? "pin" : "target")
+        recenter.configuration?.baseForegroundColor = owner.display.accent
         recenter.accessibilityLabel = picked ? label : t("recenter")
         let cta: String? =
             !allowed

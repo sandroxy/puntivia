@@ -6,7 +6,6 @@ import PuntiviaLocation
     @Published var single = false
     @Published var draft = BaiduLocationSettings.initial
     @Published var field = Option.desiredAccuracy
-    @Published var selected: ProviderConfiguration?
     @Published var sharing = false
     private var singleDraft: BaiduLocationSettings?, watchDraft: BaiduLocationSettings?
     private var loaded = false
@@ -17,7 +16,7 @@ import PuntiviaLocation
         sharing = false
         loaded = true
     }
-    func reset() { draft = .initial; singleDraft = nil; watchDraft = nil; loaded = false; selected = nil; sharing = false }
+    func reset() { draft = .initial; singleDraft = nil; watchDraft = nil; loaded = false; sharing = false }
 }
 
 @MainActor struct InspectorConfigurationPage: View {
@@ -26,8 +25,11 @@ import PuntiviaLocation
     unowned let screen: InspectorToolsScreen
     @ObservedObject var editor: InspectorConfigurationEditor
     @State private var query = ""
+    @FocusState private var searching: Bool
     @State private var input = ""
     @State private var choice: String?
+    private enum WriteMode { case omitted, disabled, value }
+    @State private var mode: WriteMode = .omitted
     @State private var invalid = false
     @State private var group = 0
     @State private var expandedObservations: Set<String> = []
@@ -70,9 +72,13 @@ import PuntiviaLocation
     private var values: [String: String] { editor.draft.preview(single: editor.single) }
     @ViewBuilder var body: some View {
         switch screen.page {
-        case .settings: settings
+        case .settings, .field:
+            InspectorReadingView(screen: screen) {
+                if screen.page == .settings { settings } else { edit }
+            } action: {
+                footer
+            }
         case .catalog: catalog
-        case .field: edit
         case .snapshot: snapshots
         case .callbacks: callbacks
         default: EmptyView()
@@ -85,30 +91,57 @@ import PuntiviaLocation
         Text(t(name)).font(UI.font(14, .semibold)).frame(maxWidth: .infinity, minHeight: 48)
             .foregroundColor(Color(white: 0.96)).toolPanel(.pvHero, line: .pvHeroLine, radius: 13)
     }
-    private var lastRun: some View {
-        let run = runtime.lastConfiguration
-        return Button { screen.open(.snapshot) } label: {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text(t("profile_recent")); Spacer()
-                    Text(run.map { "#\($0.attempt)" } ?? "—").monospacedDigit()
-                }.font(UI.font(12, .semibold))
-                Text(run.map(profile) ?? t("no_request")).font(UI.font(23, .bold))
-                Rectangle().fill(Color.white.opacity(0.22)).frame(height: 1).padding(.top, 2)
-                HStack { Text(t("profile_view")).font(UI.font(12, .semibold)); Spacer(); UI.icon("chevron", 15) }
-            }.padding(.horizontal, 17).padding(.vertical, 15).foregroundColor(Color(white: 0.94)).toolPanel(.pvHero, line: .pvHeroLine)
-        }.accessibilityIdentifier("puntivia.snapshot")
+    private var active: BaiduLocationSettings { editor.single ? runtime.singleSettings : runtime.watchSettings }
+    private var changed: Bool {
+        active.usesVendorDefaults != editor.draft.usesVendorDefaults
+            || Option.allCases.contains { !active.hasSameOverride($0, as: editor.draft) }
+    }
+    @ViewBuilder private var footer: some View {
+        if screen.page == .field && editor.field.applies(single: editor.single) {
+            Button {
+                switch mode {
+                case .omitted:
+                    if let base = try? editor.draft.with(editor.field, nil) {
+                        editor.draft =
+                            base.recordedArguments(single: editor.single)[editor.field.rawValue] == nil
+                            ? base : base.followingSDK(editor.field)
+                        screen.back()
+                    }
+                case .disabled: save("-1")
+                case .value:
+                    guard let value = editor.field.metadata.choices.isEmpty || !input.isEmpty ? input : choice,
+                        !value.isEmpty
+                    else { invalid = true; return }
+                    save(value)
+                }
+            } label: {
+                primary("save_setting")
+            }
+            .accessibilityIdentifier("puntivia.saveSetting")
+        } else if screen.page == .settings && changed && owner.allowsConfigurationTests {
+            Button(action: screen.applyProfile) {
+                primary(
+                    owner.requestScreen.single != nil || owner.requestScreen.continuous != nil
+                        ? "stop_and_apply" : "start_profile")
+            }.accessibilityIdentifier("puntivia.applyProfile")
+        }
     }
     private var settings: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("iOS · BMKLocationKit 2.1.4").font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.bottom, 16)
-            lastRun
-            differences
-            if editor.sharing { note(t("sharedProvider")) }
-            UI.section(t("test_kind"))
             UI.segments([t("profile_once"), t("profile_watch")], index: editor.single ? 0 : 1, ids: ["configOnce", "configWatch"]) { index in
                 editor.select(index == 0, runtime: runtime)
             }
+            HStack {
+                Text(t("current_config")).font(UI.font(12, .semibold)); Spacer()
+                Text(
+                    t(
+                        Option.allCases.contains(where: active.overrides)
+                            ? "profile_custom" : active.usesVendorDefaults ? "vendor_profile" : "initial_profile")
+                ).font(UI.font(16, .semibold))
+            }.padding(15).foregroundColor(UI.color(.pvDockText)).toolPanel(.pvDock).padding(.top, 12)
+            differences
+            if editor.sharing { note(t("sharedProvider")) }
             Button { screen.open(.catalog) } label: {
                 HStack {
                     Text(t("common_settings")); Spacer(); Text(t("catalog")); UI.icon("chevron", 13)
@@ -117,6 +150,14 @@ import PuntiviaLocation
             VStack(spacing: 0) {
                 rows([.desiredAccuracy, .distanceFilter, .activityType, .locationTimeout])
             }.toolPanel()
+            UI.section(t("history_records"))
+            VStack(spacing: 0) {
+                button(t("snapshot"), id: "snapshot", hint: runtime.requestHistory.first.map(requestLabel)) {
+                    screen.open(.snapshot)
+                }
+                UI.rule
+                button(t("timing_recovery"), id: "timing") { screen.open(.timing) }
+            }.toolPanel()
             UI.section(t("profile_base"))
             VStack(spacing: 0) {
                 button(t("vendor_profile"), id: "vendorDefaults") { editor.draft = .vendorDefaults }
@@ -124,10 +165,7 @@ import PuntiviaLocation
                 button(t("initial_reset"), id: "restoreInitial") { editor.draft = .initial }
             }.toolPanel()
             note(t(editor.draft.usesVendorDefaults ? "vendor_profile" : "initial_profile") + " · " + t("pending_profile"))
-            if owner.allowsConfigurationTests {
-                Button(action: screen.applyProfile) { UI.action(t("start_profile"), icon: "pulse") }
-                    .accessibilityIdentifier("puntivia.applyProfile")
-            } else { note(t("settings_locked")) }
+            if !owner.allowsConfigurationTests { note(t("settings_locked")) }
             UI.section(t("coords_option"))
             button(runtime.coordinateSystem.rawValue, id: "configSystem", hint: t("coord_process")) { screen.open(.systems) }.toolPanel()
         }
@@ -149,10 +187,18 @@ import PuntiviaLocation
     private func rows(_ options: [Option]) -> some View {
         ForEach(options, id: \.self) { key in
             if key != options.first { UI.rule }
-            button(label(key), id: "option." + key.rawValue, value: value(key, values[key.rawValue])) {
+            button(label(key), id: "option." + key.rawValue, value: rowValue(key)) {
                 editor.field = key; screen.open(.field)
             }
         }
+    }
+    private func rowValue(_ key: Option) -> String {
+        guard key.applies(single: editor.single) else {
+            return t(editor.single ? "applicable_single" : "only_single_path")
+        }
+        if let v = editor.draft.recordedArguments(single: editor.single)[key.rawValue] { return value(key, v) }
+        return t("follow_sdk") + " · "
+            + (key == .distanceFilter ? t("no_filter") : value(key, key.metadata.vendorDefault))
     }
     private func category(_ key: Option) -> Int {
         switch key {
@@ -168,10 +214,26 @@ import PuntiviaLocation
             (group == 0 || category(key) == group) &&
             (query.isEmpty || (label(key) + key.sdkName + key.metadata.english + key.metadata.chinese + key.rawValue).localizedCaseInsensitiveContains(query))
         }
-        return VStack(alignment: .leading, spacing: 10) {
-            TextField(t("setting_search"), text: $query).textFieldStyle(.roundedBorder).accessibilityIdentifier("puntivia.settingsSearch")
-            Picker(t("filter_group"), selection: $group) { ForEach(groups.indices, id: \.self) { Text(t(groups[$0])).tag($0) } }
-            if options.isEmpty { note(t("empty_results")) } else { VStack(spacing: 0) { rows(options) }.toolPanel() }
+        return VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 6) {
+                TextField(t("setting_search"), text: $query).focused($searching).submitLabel(.search).onSubmit {
+                    searching = false
+                }.textInputAutocapitalization(.never).disableAutocorrection(true).textFieldStyle(.roundedBorder)
+                    .accessibilityIdentifier(
+                        "puntivia.settingsSearch")
+                Picker(t("filter_group"), selection: $group) {
+                    ForEach(groups.indices, id: \.self) { Text(t(groups[$0])).tag($0) }
+                }
+            }.padding(.horizontal, 21).padding(.vertical, 6)
+            InspectorReadingView(screen: screen) {
+                if options.isEmpty {
+                    note(t("empty_results"))
+                } else {
+                    VStack(spacing: 0) { rows(options) }.toolPanel()
+                }
+            } action: {
+                EmptyView()
+            }
         }
     }
     private func save(_ value: String?) {
@@ -180,9 +242,24 @@ import PuntiviaLocation
     }
     private var edit: some View {
         let key = editor.field, meta = key.metadata
+        let filter = key == .distanceFilter || key == .headingFilter
+        let applicable = key.applies(single: editor.single)
         return VStack(alignment: .leading, spacing: 0) {
             Text(key.sdkName).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.bottom, 16)
-            if !meta.choices.isEmpty {
+            if applicable {
+                UI.section(t("setting_intent"))
+                let modes: [WriteMode] = filter ? [.omitted, .disabled, .value] : [.omitted, .value]
+                UI.segments(
+                    modes.map {
+                        t($0 == .omitted ? "omit_write" : $0 == .disabled ? "disable_filter" : "explicit_write")
+                    },
+                    index: modes.firstIndex(of: mode) ?? 0,
+                    ids: modes.map { $0 == .omitted ? "intentOmit" : $0 == .disabled ? "intentOff" : "intentWrite" }
+                ) { index in
+                    mode = modes[index]; invalid = false
+                }.padding(.bottom, 8)
+            }
+            if applicable && mode == .value && !meta.choices.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(meta.choices, id: \.self) { choice in
                         if choice != meta.choices.first { UI.rule }
@@ -202,12 +279,12 @@ import PuntiviaLocation
                     }
                 }.toolPanel()
             }
-            if meta.choices.isEmpty || key == .desiredAccuracy {
+            if applicable && mode == .value && (meta.choices.isEmpty || key == .desiredAccuracy) {
                 Group {
                     if meta.domain == "private" { SecureField(label(key), text: $input) }
                     else { TextField(key == .desiredAccuracy ? t("custom_value") : label(key), text: $input).keyboardType(.numbersAndPunctuation) }
                 }.textFieldStyle(.roundedBorder).accessibilityIdentifier("puntivia.settingInput")
-                    .onAppear { input = key == .userID || key == .desiredAccuracy ? "" : values[key.rawValue] ?? "" }
+
                 if invalid { note(t("apply_error") + " · " + meta.domain) }
             }
             if key == .indoor {
@@ -222,30 +299,78 @@ import PuntiviaLocation
                 UI.row(t("applies"), value: t("new_provider")); UI.rule
                 UI.row(t("sdk_default"), value: value(key, meta.vendorDefault)); UI.rule
                 UI.row(t("initial_value"), value: value(key, BaiduLocationSettings.initial.preview(single: editor.single)[key.rawValue]))
+                UI.rule
+                UI.row(
+                    t("draft_write"),
+                    value: editor.draft.recordedArguments(single: editor.single)[key.rawValue].map { value(key, $0) }
+                        ?? t("omit_write"))
+                UI.rule
+                UI.row(
+                    t("latest_readback"),
+                    value: runtime.configurations.last(where: { $0.single == editor.single })?.values[key.rawValue].map
+                    { value(key, $0) } ?? t("unknown"))
             }.toolPanel()
-            Button { save(meta.choices.isEmpty || !input.isEmpty ? input : choice) } label: { primary("save_setting") }
-                .padding(.top, 12).accessibilityIdentifier("puntivia.saveSetting")
-            button(t("sdk_default"), id: "followSdk") { editor.draft = editor.draft.followingSDK(key); screen.back() }
             if editor.draft.overrides(key) { button(t("inherit_setting"), id: "inherit") { save(nil) } }
-        }.disabled(!key.applies(single: editor.single)).onAppear { choice = values[key.rawValue] }
+        }.onAppear {
+            let argument = editor.draft.recordedArguments(single: editor.single)[key.rawValue]
+            mode = argument == nil ? .omitted : filter && argument == "-1" ? .disabled : .value
+            choice = argument
+            input =
+                key == .userID || (key == .desiredAccuracy && meta.choices.contains(argument ?? "")) || argument == "-1"
+                ? "" : argument ?? ""
+        }
+    }
+    private var selectedRequest: LocationRequestSnapshot? {
+        runtime.requestHistory.first { $0.id == screen.selectedRequestID }
+    }
+    private func requestLabel(_ item: LocationRequestSnapshot) -> String {
+        "#\(item.id) · " + t(item.origin == .map ? "orig_map" : item.single ? "profile_once" : "profile_watch")
+    }
+    @ViewBuilder private var requestReceipt: some View {
+        HStack {
+            Text(t("select_request")).font(UI.font(12, .semibold)); Spacer()
+            Menu {
+                ForEach(runtime.requestHistory, id: \.id) { item in
+                    Button(requestLabel(item)) {
+                        screen.selectedRequestID = item.id; screen.refreshValues()
+                    }
+                }
+            } label: {
+                HStack {
+                    Text(selectedRequest.map(requestLabel) ?? "—"); UI.icon("down", 12)
+                }
+                .padding(.horizontal, 16).frame(minHeight: 44).font(UI.font(13, .semibold)).toolPanel(radius: 12)
+            }.accessibilityIdentifier("puntivia.runPicker")
+        }
+        if let item = selectedRequest {
+            VStack(alignment: .leading, spacing: 6) {
+                timeRow("request_state", t(String(describing: item.state) + "_state"))
+                timeRow("request_origin", t(item.origin == .map ? "orig_map" : "orig_caller"))
+                timeRow("request_started", t.preciseClock(item.startedAt))
+                timeRow("new_fix_deadline", "\(item.firstFixTimeoutMs) ms")
+                if let end = item.endedAt { timeRow("request_ended", t.preciseClock(end)) }
+                timeRow("provider_attempt", item.attempt == 0 ? t("unknown") : "#\(item.attempt)")
+                timeRow("request_count", "\(item.callbackCount) / \(item.deliveredCount)")
+                if let config = item.configuration {
+                    timeRow("process", String(config.processID));
+                    timeRow("config_time", t.preciseClock(config.configuredAt))
+                }
+                if let error = item.error { Text(t.problem(error)).font(UI.font(12)).foregroundColor(UI.color(.pvBad)) }
+            }.padding(13).toolPanel().padding(.vertical, 9).accessibilityIdentifier("puntivia.requestReceipt")
+            if screen.page == .snapshot {
+                button(t("related_callbacks"), id: "receiptCallbacks") { screen.open(.callbacks) }.toolPanel()
+            }
+        } else {
+            note(t(screen.selectedRequestID == nil ? "no_request" : "record_expired"))
+        }
     }
     @ViewBuilder private var snapshots: some View {
-        if let run = editor.selected {
-            HStack {
-                Text(t("session_history")).font(UI.font(12, .semibold)); Spacer()
-                Menu {
-                    ForEach(runtime.configurations.reversed(), id: \.attempt) { item in
-                        Button("#\(item.attempt) · " + profile(item)) { editor.selected = item }
-                    }
-                } label: {
-                    HStack { Text("#\(run.attempt) · " + profile(run)); Image(systemName: "chevron.down") }
-                        .font(UI.font(13, .semibold)).padding(10).toolPanel(radius: 9)
-                }.accessibilityIdentifier("puntivia.runPicker")
-            }
+        requestReceipt
+        if let run = selectedRequest?.configuration {
             VStack(alignment: .leading, spacing: 7) {
                 Text(t(run.single ? "profile_once" : "profile_watch") + "   ·   #\(run.attempt)").font(UI.font(12))
                 Text(profile(run)).font(UI.font(23, .bold))
-                Text("BMKLocationKit 2.1.4 · " + run.coordinateSystem.rawValue).font(UI.font(12))
+                Text(run.providerVersion + " · " + run.coordinateSystem.rawValue).font(UI.font(12))
             }.padding(15).frame(maxWidth: .infinity, alignment: .leading).toolPanel(.pvWash).padding(.top, 12)
             if let prior = runtime.configurations.last(where: { $0.attempt < run.attempt && $0.single == run.single }) {
                 let changed = Option.allCases.filter { prior.values[$0.rawValue] != run.values[$0.rawValue] || prior.overrides.contains($0) != run.overrides.contains($0) }
@@ -292,6 +417,7 @@ import PuntiviaLocation
                         Text(point.accuracyMeters.map { "≈ " + $0.formatted(.number.precision(.fractionLength(0...1))) + " m" } ?? "—")
                             .font(UI.serif(21)).accessibilityLabel(t("accuracy") + " " + (point.accuracyMeters.map { "\($0) m" } ?? t("unknown")))
                     }
+                    if let coordinate = point.coordinate { timeRow("request_coords", t.point(coordinate)) }
                     timeRow("sampled", point.sampledAt.map(t.preciseClock) ?? t("unknown"))
                     timeRow("received", t.preciseClock(point.receivedAt))
                     UI.rule
@@ -302,6 +428,17 @@ import PuntiviaLocation
                     if expandedObservations.contains(key) {
                         let building = [point.buildingID, point.buildingName, point.floor].compactMap { $0 }.joined(separator: " · ")
                         timeRow("outcome", point.outcome + (point.nativeCode.map { " · \($0)" } ?? ""))
+                        timeRow(
+                            "access",
+                            t(
+                                point.permission == .precise
+                                    ? "precise" : point.permission == .approximate ? "approx" : "denied"))
+                        timeRow(
+                            "software_input",
+                            point.simulatedBySoftware.map { t($0 ? "on_label" : "off_label") } ?? t("unknown"))
+                        timeRow(
+                            "accessory_input",
+                            point.producedByAccessory.map { t($0 ? "on_label" : "off_label") } ?? t("unknown"))
                         timeRow("sdk_delay", t("unknown"))
                         timeRow("building", building.isEmpty ? t("building_unknown") : building)
                     }
@@ -311,17 +448,25 @@ import PuntiviaLocation
     }
     private var callbacks: some View {
         VStack(alignment: .leading, spacing: 0) {
-            let latest = runtime.lastCallback
-            if let run = runtime.lastConfiguration {
+            requestReceipt
+            let item = selectedRequest
+            let latest = item?.lastCallback
+            if let run = item?.configuration {
                 Text("#\(run.attempt) · " + profile(run)).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.bottom, 12)
             }
-            UI.row(t(latest == nil ? "profile_silent" : latest?.outcome == "fixAccepted" ? "profile_new" : runtime.lastAccepted == nil ? "profile_no_fix" : "profile_retained"),
-                   hint: t("sample_counts") + "   \(runtime.callbacksInAttempt) / \(runtime.fixesInAttempt)").toolPanel(.pvWash)
+            UI.row(
+                t(
+                    latest == nil
+                        ? "profile_silent"
+                        : latest?.outcome == "fixAccepted"
+                            ? "profile_new" : item?.lastDelivered == nil ? "profile_no_fix" : "profile_retained"),
+                hint: t("sample_counts") + "   \(item?.callbackCount ?? 0) / \(item?.deliveredCount ?? 0)"
+            ).toolPanel(.pvWash)
                 .accessibilityElement(children: .combine).accessibilityIdentifier("puntivia.callbackDetails")
-            observation("last_raw", runtime.lastCallback)
-            observation("last_adopted", runtime.lastAccepted)
+            observation("last_raw", latest)
+            observation("last_adopted", item?.lastDelivered)
             VStack(spacing: 0) {
-                button(t("snapshot"), id: "snapshot", hint: runtime.lastConfiguration.map { "#\($0.attempt)" }) { screen.open(.snapshot) }
+                button(t("snapshot"), id: "snapshot", hint: item.map(requestLabel)) { screen.open(.snapshot) }
                 UI.rule
                 button(t("health"), id: "health") { screen.open(.health) }
             }.toolPanel().padding(.top, 12)

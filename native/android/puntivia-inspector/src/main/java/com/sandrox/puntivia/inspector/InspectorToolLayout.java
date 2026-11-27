@@ -11,9 +11,12 @@ import static com.sandrox.puntivia.inspector.R.string.*;
 
 /** Native tool-page components share the same gutters, type scale and surface borders. */
 final class InspectorToolLayout {
-    final InspectorViews u;
-    final LinearLayout page;
+    InspectorViews u;
+    LinearLayout page;
     InspectorToolLayout(InspectorViews ui) {
+        bind(ui);
+    }
+    void bind(InspectorViews ui) {
         u = ui;
         page = ui.tools;
     }
@@ -70,35 +73,49 @@ final class InspectorToolLayout {
         if (u.context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true))
             view.setForeground(u.context.getDrawable(ripple.resourceId));
     }
-    void heading(String title, String session, Runnable back, int backLabel, boolean hasSubtitle) {
+    void heading(String title, String scope, Runnable back, String parent, boolean home, Runnable trailing) {
         page.removeAllViews();
+        u.shelf.removeAllViews();
+        u.pinned.removeAllViews();
         u.toolScroll.scrollTo(0, 0);
-        LinearLayout bar = u.row();
-        bar.setMinimumHeight(u.dp(back == null ? 39 : 48));
-        if (back == null)
-            u.addBrand(bar, 26);
-        else {
-            LinearLayout b = u.row();
-            b.setMinimumHeight(u.dp(48));
-            b.addView(u.icon(R.drawable.pv_back, u.sub), u.square(17));
-            TextView t = text(u.s(backLabel), 13, u.sub, false);
-            t.setPadding(u.dp(4), 0, 0, 0);
-            b.addView(t);
-            tap(b, "back", back);
-            bar.addView(b);
+        LinearLayout bar = u.navigation;
+        bar.removeAllViews();
+        if (back != null) {
+            ImageView arrow = u.icon(R.drawable.pv_back, u.ink);
+            int inset = u.dp(14);
+            arrow.setPadding(inset, inset, inset, inset);
+            arrow.setBackground(u.shape(u.wash, 14, false));
+            arrow.setContentDescription(parent);
+            bar.addView(arrow, u.square(48));
+            tap(arrow, "back", back);
+        } else {
+            ImageView brand = u.icon(R.drawable.pv_art_brand, u.accent);
+            brand.setPadding(u.dp(5), 0, u.dp(5), 0);
+            bar.addView(brand, u.square(37));
         }
-        bar.addView(new View(u.context), new LinearLayout.LayoutParams(0, 1, 1));
-        TextView tag = text(session, 10.5f, u.sub, true);
-        pad(tag, 8, 6);
-        tag.setBackground(u.shape(u.canvas, 18, true));
-        bar.addView(tag);
-        page.addView(bar);
-        gap(page, 18);
-        boolean chinese = u.context.getResources().getConfiguration().getLocales().get(0).getLanguage().equals("zh");
-        TextView heading = text(title, chinese ? 32 : 29, u.ink, true);
-        heading.setLetterSpacing(-.045f);
-        page.addView(heading);
-        gap(page, hasSubtitle ? 4 : 18);
+        LinearLayout identity = u.column();
+        identity.setPadding(u.dp(8), 0, u.dp(6), 0);
+        if (!home || !scope.isEmpty())
+            identity.addView(text(home ? scope : parent, 11.5f, u.sub, false));
+        TextView name = text(title, home ? 26 : 22, u.ink, true);
+        name.setLetterSpacing(-.035f);
+        if (android.os.Build.VERSION.SDK_INT >= 28)
+            name.setAccessibilityHeading(true);
+        identity.addView(name);
+        flexible(bar, identity);
+        if (trailing == null)
+            return;
+        LinearLayout action = u.row();
+        action.setGravity(Gravity.CENTER);
+        action.setMinimumHeight(u.dp(48));
+        if (home)
+            action.addView(u.icon(R.drawable.pv_globe, u.accent), u.square(18));
+        TextView label = text(u.s(home ? pv_preferences : pv_tools_home), 12.5f, home ? u.accent : u.sub, true);
+        label.setPadding(u.dp(5), 0, u.dp(4), 0);
+        label.setMaxWidth(u.dp(104));
+        action.addView(label);
+        tap(action, home ? "preferences" : "toolsHome", trailing);
+        bar.addView(action);
     }
     void section(int title) {
         gap(page, 19);
@@ -143,17 +160,22 @@ final class InspectorToolLayout {
             line(box);
         LinearLayout r = u.row(), words = u.column();
         r.setMinimumHeight(u.dp(48));
-        pad(r, 13, 10);
-        TextView name = text(title, 14, u.ink, true), sub = text("", 11, u.muted, false),
+        r.setPadding(u.dp(13), u.dp(9), u.dp(16), u.dp(9));
+        TextView name = text(title, 15, u.ink, true), sub = text("", 12, u.sub, false),
                  value = text("", 12, u.sub, false);
         words.addView(name);
         words.addView(sub);
         flexible(r, words);
         value.setGravity(Gravity.END);
+        value.setMaxWidth(u.context.getResources().getDisplayMetrics().widthPixels * 42 / 100);
         r.addView(value);
         ImageView icon = u.icon(symbol == 0 ? R.drawable.pv_chevron : symbol, u.sub);
-        if (symbol != 0)
-            r.addView(icon, u.square(16));
+        if (symbol != 0) {
+            LinearLayout.LayoutParams size =
+                    lp(symbol == R.drawable.pv_chevron || symbol == R.drawable.pv_down ? 12 : 16, 16);
+            size.leftMargin = u.dp(12);
+            r.addView(icon, size);
+        }
         Row row = new Row(r, name, sub, value, icon);
         row.hint(hint);
         row.value("");
@@ -271,6 +293,16 @@ final class InspectorToolLayout {
             items[i].setTextColor(i == index ? u.ink : u.muted);
             items[i].setBackground(u.shape(i == index ? u.surface : 0, 9, false));
         }
+    }
+    TextView primary(LinearLayout parent, int title, String id, Runnable action) {
+        TextView control = text(u.s(title), 14, 0xfff1f0df, true);
+        control.setGravity(Gravity.CENTER);
+        control.setMinHeight(u.dp(48));
+        pad(control, 13, 7);
+        control.setBackground(u.shape(u.dark ? 0xff344f3f : 0xff223b30, 13, false));
+        tap(control, id, action);
+        parent.addView(control);
+        return control;
     }
     TextView button(LinearLayout parent, int title, String id, int icon, Runnable action, boolean split) {
         LinearLayout button = u.row();

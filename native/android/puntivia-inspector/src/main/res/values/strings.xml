@@ -106,7 +106,7 @@
     <string name="pv_collapse_short">Collapse</string>
     <string name="pv_expand_short">Details</string>
     <string name="pv_live_location">Live location</string>
-    <string name="pv_tools_title">Location tools</string>
+    <string name="pv_tools_title">Field tools</string>
     <string name="pv_latest_first">Latest first fix</string>
     <string name="pv_speed">Speed</string>
     <string name="pv_altitude">Altitude</string>
@@ -123,7 +123,7 @@
     <string name="pv_next_overseas">Overseas WGS-84 next launch</string>
     <string name="pv_reference_address">Look up the Beijing reference address</string>
     <string name="pv_current_test">Current test</string>
-    <string name="pv_run_tests">Run a test</string>
+    <string name="pv_run_tests">Start and stop</string>
     <string name="pv_once_hint">Finish after one accepted fix</string>
     <string name="pv_watch_hint">Receive updates until stopped</string>
     <string name="pv_sample_heading">Sample</string>
@@ -180,7 +180,7 @@
     <string name="pv_edit_setting">Parameter</string>
     <string name="pv_common_settings">Frequently used</string>
     <string name="pv_profile_base">Configuration base</string>
-    <string name="pv_initial_profile">Puntivia initial profile</string>
+    <string name="pv_initial_profile">Puntivia initial settings</string>
     <string name="pv_vendor_profile">Use SDK defaults</string>
     <string name="pv_initial_reset">Restore initial configuration</string>
     <string name="pv_start_profile">Start test with this configuration</string>

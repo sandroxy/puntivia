@@ -24,6 +24,9 @@ final class InspectorViews {
     final int pane, sub, wash, success, bad;
     final int ink, muted, accent, tint, canvas, surface, outline, dock, dockText, selectedColor;
     final FrameLayout root, body, mapPage, mapSlot;
+    final LinearLayout toolPage, navigation, pinned, shelf;
+    private final FrameLayout.LayoutParams shelfBounds;
+    private int navigationBottom, keyboardBottom;
     final LinearLayout tabs, tools, card, header, toolbar;
     final ScrollView toolScroll, floating;
     final TextView title, subtitle, primary, readout, mode, chip, recenterLabel;
@@ -45,7 +48,7 @@ final class InspectorViews {
     private final FrameLayout.LayoutParams cardParams, targetParams, toolbarParams, compassParams, dockParams;
     final View deviceMarker, selectedMarker;
 
-    InspectorViews(Context context) {
+    InspectorViews(Context context, int accentColor) {
         this.context = context;
         dark = (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
@@ -56,7 +59,7 @@ final class InspectorViews {
         success = dark ? 0xffb4cc9c : 0xff32634e;
         ink = dark ? 0xffeff0df : 0xff1a3028;
         muted = dark ? 0xffa6b7a8 : 0xff59695e;
-        accent = dark ? 0xffff9d6c : 0xffad3e1c;
+        accent = accentColor;
         tint = dark ? 0xff4c3529 : 0xfff2e3d6;
         canvas = dark ? 0xff17231f : 0xfff5f3eb;
         surface = dark ? 0xff23312a : 0xfffcfbf5;
@@ -103,17 +106,21 @@ final class InspectorViews {
         toolbar.setPadding(dp(19), 0, dp(18), 0);
 
         addBrand(toolbar, 29);
-        toolbar.addView(new View(context), new LinearLayout.LayoutParams(0, 1, 1));
         LinearLayout crs = row();
         crs.setPadding(dp(11), 0, dp(11), 0);
         crs.setBackground(shape(pane, 16, true));
         crs.setFocusable(true);
-        crs.addView(icon(R.drawable.pv_layer, sub), square(15));
+        crs.addView(icon(R.drawable.pv_back, sub), square(15));
         chip = text(11, ink, true);
         chip.setPadding(dp(7), 0, 0, 0);
         crs.addView(chip);
         chipControl = crs;
-        toolbar.addView(crs, new LinearLayout.LayoutParams(WRAP_CONTENT, dp(48)));
+        crs.setTag("puntivia.mapOrigin");
+        crs.setVisibility(View.GONE);
+        LinearLayout.LayoutParams backBounds = new LinearLayout.LayoutParams(WRAP_CONTENT, dp(44));
+        backBounds.leftMargin = dp(9);
+        toolbar.addView(crs, backBounds);
+
         toolbarParams = new FrameLayout.LayoutParams(MATCH_PARENT, dp(48), Gravity.TOP);
         mapPage.addView(toolbar, toolbarParams);
 
@@ -227,7 +234,32 @@ final class InspectorViews {
         toolScroll.setFillViewport(true);
         tools = column();
         toolScroll.addView(tools);
-        body.addView(toolScroll, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
+        toolPage = column();
+        navigation = row();
+        navigation.setMinimumHeight(dp(61));
+        navigation.setPadding(dp(16), dp(2), dp(16), dp(8));
+        toolPage.addView(navigation);
+        View separator = new View(context);
+        separator.setBackgroundColor(outline);
+        toolPage.addView(separator, new LinearLayout.LayoutParams(MATCH_PARENT, dp(1)));
+        pinned = column();
+        pinned.setPadding(dp(20), 0, dp(20), 0);
+        toolPage.addView(pinned);
+        toolPage.setFocusableInTouchMode(true);
+        toolScroll.setTag("puntivia.reading");
+        FrameLayout reading = new FrameLayout(context);
+        toolPage.addView(reading, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
+        reading.addView(toolScroll, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
+        shelf = column();
+        shelfBounds = new FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM);
+        shelfBounds.leftMargin = dp(20);
+        shelfBounds.rightMargin = dp(20);
+        reading.addView(shelf, shelfBounds);
+        shelf.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, oright, ob) -> {
+            if (b - t != ob - ot)
+                updateReadingInsets();
+        });
+        body.addView(toolPage, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
         tabs = row();
         dockSurface = new FrameLayout(context);
         dockSurface.setTag("puntivia.dock");
@@ -253,6 +285,10 @@ final class InspectorViews {
             if (b - t != ob - ot)
                 sheet.resized();
         });
+        dockSurface.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, oright, ob) -> {
+            if (b - t != ob - ot)
+                updateReadingInsets();
+        });
         insets(0, 0, 0, 0);
     }
 
@@ -274,19 +310,41 @@ final class InspectorViews {
         marker.setY(p.y - (pin ? dp(32) : dp(32) / 2f));
         marker.setVisibility(View.VISIBLE);
     }
-    private final TextView disclosureHint;
+    final TextView disclosureHint;
     void insets(int left, int top, int right, int bottom) {
         root.setPadding(left, 0, right, 0);
         toolbarParams.topMargin = top + dp(8);
         toolbar.setLayoutParams(toolbarParams);
-        compassParams.topMargin = toolbarParams.topMargin + dp(77);
+        compassParams.topMargin = toolbarParams.topMargin;
         north.setLayoutParams(compassParams);
-        cardParams.bottomMargin = Math.max(dp(21), bottom) + dp(79);
+        navigationBottom = bottom;
+        cardParams.bottomMargin = Math.max(dp(21), bottom + dp(4)) + dp(79);
         card.setLayoutParams(cardParams);
-        dockParams.bottomMargin = Math.max(dp(21), bottom);
+        dockParams.bottomMargin = Math.max(dp(21), bottom + dp(4));
         dockSurface.setLayoutParams(dockParams);
-        tools.setPadding(dp(21), top + dp(10), dp(21), bottom + dp(96));
+        toolPage.setPadding(0, top, 0, 0);
+        updateReadingInsets();
         positionControl();
+    }
+    void keyboardInset(int pixels) {
+        if (keyboardBottom == pixels)
+            return;
+        keyboardBottom = pixels;
+        updateReadingInsets();
+    }
+    private void updateReadingInsets() {
+        int dock = dockSurface.isShown() || dockSurface.getVisibility() == View.VISIBLE
+                ? dockParams.bottomMargin + Math.max(dockSurface.getMeasuredHeight(), dockParams.height)
+                : navigationBottom;
+        int cover = Math.max(dock, keyboardBottom);
+        if (shelfBounds.bottomMargin != cover + dp(9)) {
+            shelfBounds.bottomMargin = cover + dp(9);
+            shelf.setLayoutParams(shelfBounds);
+        }
+        int action = shelf.getChildCount() == 0 ? 0 : shelf.getMeasuredHeight() + dp(9);
+        int tail = cover + action + dp(12);
+        if (tools.getPaddingBottom() != tail)
+            tools.setPadding(dp(20), dp(12), dp(20), tail);
     }
     private void positionControl() {
         int margin = cardParams.bottomMargin + card.getHeight() + dp(10);
@@ -429,7 +487,7 @@ final class InspectorViews {
     }
     void select(boolean map) {
         mapPage.setVisibility(map ? View.VISIBLE : View.GONE);
-        toolScroll.setVisibility(map ? View.GONE : View.VISIBLE);
+        toolPage.setVisibility(map ? View.GONE : View.VISIBLE);
         int next = map ? 0 : 1;
         if (next == activeTab) return;
         placeLens(tab[next], activeTab >= 0 && dockSurface.isLaidOut());

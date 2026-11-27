@@ -4,6 +4,7 @@ import SwiftUI
 @MainActor struct InspectorToolsPage: View {
   unowned let screen: InspectorToolsScreen
   @ObservedObject private var updates: ToolUpdates
+  @State private var openPlace: Int?
   @State private var showAccess = false
   @State private var openAttempts: Set<Int> = []
   @State private var choseInitialAttempt = false
@@ -20,6 +21,7 @@ import SwiftUI
 
   private var title: String {
     switch screen.page {
+    case .guide: return screen.guide?.title(t) ?? t("map_feature")
     case .home: return t("tools_title")
     case .settings: return t("settings_title")
     case .field:
@@ -28,57 +30,87 @@ import SwiftUI
     default: return t(screen.page.rawValue)
     }
   }
-  private var backLabel: String {
+  private var parent: String {
     if screen.backToMap { return t("map") }
-    switch screen.page {
-    case .home: return t("return_host")
-    case .field: return t("edit_setting")
-    case .catalog: return t("settings_title")
-    case .snapshot: return t("profile_back")
-    default: return t("tools")
-    }
+    let stack = screen.navigationController?.viewControllers ?? []
+    guard let index = stack.firstIndex(of: screen), index > 0, let prior = stack[index - 1] as? InspectorToolsScreen
+    else { return t("return_host") }
+    return t(prior.page == .home ? "tools_title" : prior.page == .settings ? "settings_title" : prior.page.rawValue)
+  }
+  private var bar: some View {
+    HStack(spacing: 8) {
+      if screen.page == .home, owner.policy != nil {
+        Image("pv_brandmark", bundle: .module).renderingMode(.template).resizable().scaledToFit()
+          .foregroundColor(.accentColor).frame(width: 26, height: 26).frame(width: 37)
+      } else {
+        Button {
+          if screen.page == .home { owner.leaveInspector() } else { screen.back() }
+        } label: {
+          InspectorToolComponents.icon("back", 20).frame(width: 44, height: 44)
+            .background(InspectorToolComponents.color(.pvWash), in: RoundedRectangle(cornerRadius: 14))
+        }.accessibilityIdentifier("puntivia.back").accessibilityLabel(parent)
+      }
+      VStack(alignment: .leading, spacing: 2) {
+        if screen.page != .home {
+          Text(parent).font(InspectorToolComponents.font(11.5)).foregroundColor(InspectorToolComponents.color(.pvSub))
+        } else if owner.policy == nil || owner.coldTools {
+          Text(t(owner.policy == nil ? "host_session" : "cold_session")).font(InspectorToolComponents.font(11.5))
+        }
+        Text(title).font(InspectorToolComponents.font(screen.page == .home ? 26 : 22, .semibold)).tracking(-0.7)
+          .accessibilityAddTraits(.isHeader)
+      }.frame(maxWidth: .infinity, alignment: .leading)
+      if screen.page == .home {
+        Button {
+          screen.open(.preferences)
+        } label: {
+          HStack(spacing: 5) {
+            Image(systemName: "globe").font(.system(size: 17));
+            Text(t("preferences")).font(InspectorToolComponents.font(12.5, .semibold))
+          }
+          .foregroundColor(.accentColor).frame(minHeight: 44)
+        }.accessibilityIdentifier("puntivia.preferences")
+      } else if (screen.navigationController?.viewControllers.count ?? 0) > 2 {
+        Button(t("tools_home")) { screen.navigationController?.popToRootViewController(animated: true) }
+          .font(InspectorToolComponents.font(12, .semibold)).frame(minHeight: 44).accessibilityIdentifier(
+            "puntivia.toolsHome")
+      }
+    }.padding(.horizontal, 16).padding(.bottom, 6).frame(minHeight: 59)
   }
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 0) {
-        HStack {
-          if screen.page == .home, owner.policy != nil {
-            HStack(spacing: 6) {
-              Image("pv_brandmark", bundle: .module).renderingMode(.template).resizable()
-                .scaledToFit().foregroundColor(InspectorToolComponents.color(.pvAccent)).frame(width: 22, height: 22)
-              Text("Puntivia").font(InspectorToolComponents.serif(26, italic: true)).tracking(-1)
-            }.accessibilityLabel("Puntivia")
-          } else {
-            Button {
-              if screen.page == .home { owner.leaveInspector() } else { screen.back() }
-            } label: {
-              HStack(spacing: 4) {
-                InspectorToolComponents.icon("back", 17)
-                Text(backLabel).font(InspectorToolComponents.font(13))
-              }
-              .foregroundColor(InspectorToolComponents.color(.pvSub)).frame(minHeight: 44)
-            }.accessibilityIdentifier("puntivia.back")
-          }
-          Spacer()
-          Text(
-            t(owner.policy == nil ? "host_session" : owner.coldTools ? "cold_session" : "session")
-          ).font(InspectorToolComponents.font(10.5, .medium))
-            .padding(.horizontal, 8).padding(.vertical, 6).toolPanel(.pvCanvas, radius: 16)
-        }.frame(minHeight: 39)
-        Text(title)
-          .font(InspectorToolComponents.font(t.usesChineseLabels ? 32 : 29, .bold)).tracking(-1.4)
-          .padding(.top, 18).padding(.bottom, [.settings, .field].contains(screen.page) ? 4 : 18).accessibilityAddTraits(.isHeader)
-        switch screen.page {
-        case .home: home
-        case .requests: requests
-        case .systems: systems
+    VStack(spacing: 0) {
+      bar
+      InspectorToolComponents.rule
+      if [.settings, .field, .catalog].contains(screen.page) {
+        InspectorConfigurationPage(screen: screen, editor: owner.configurationEditor)
+      } else {
+        InspectorReadingView(screen: screen) {
+          switch screen.page {
+          case .home: home
+          case .nearby: nearby
+          case .viewport, .timing: InspectorPolicyPage(screen: screen)
+          case .preferences: InspectorPreferencesPage(screen: screen)
+          case .locationLab: locationHub
+          case .mapDirectory: InspectorMapDirectoryPage(screen: screen)
+          case .guide: if let guide = screen.guide { InspectorGuidePage(screen: screen, item: guide) }
+          case .requests: requests
+          case .systems: systems
         case .health: health
-        case .mapLab, .mapSearch, .routes, .offline: InspectorMapLabPage(screen: screen, state: screen.mapTools)
-        case .attached, .queries, .fences, .services: InspectorLocationPage(screen: screen, state: screen.locationTools)
-        default: InspectorConfigurationPage(screen: screen, editor: owner.configurationEditor)
+          case .mapLab, .mapSearch, .routes, .offline, .draw, .routeDetail, .navConditions:
+            InspectorMapLabPage(screen: screen, state: screen.mapTools)
+          case .attached, .queries, .fences, .fenceCreate, .fenceDetail, .indoor, .weak, .components, .services:
+            InspectorLocationPage(screen: screen, state: screen.locationTools)
+          default: InspectorConfigurationPage(screen: screen, editor: owner.configurationEditor)
+          }
+        } action: {
+          if screen.page == .draw { InspectorDrawingSave(screen: screen, state: screen.mapTools) }
+          if screen.page == .fenceCreate {
+            InspectorFenceSubmit(screen: screen, state: screen.locationTools)
+          }
         }
-      }.padding(.horizontal, 21).padding(.top, 7).padding(.bottom, 98)
-    }.frame(maxWidth: .infinity).background(InspectorToolComponents.color(.pvCanvas)).foregroundColor(
+      }
+    }.ignoresSafeArea(.container, edges: .bottom).accentColor(Color(uiColor: owner.display.accent)).environment(
+      \.locale, t.locale
+    ).frame(maxWidth: .infinity).background(InspectorToolComponents.color(.pvCanvas)).foregroundColor(
       InspectorToolComponents.color(.pvInk)
     ).buttonStyle(.plain)
   }
@@ -94,9 +126,13 @@ import SwiftUI
   }
   @ViewBuilder private var home: some View {
     control("requests", action: { screen.open(.requests) }) {
-      InspectorToolComponents.hero(t("requests"), seconds: first, caption: t("latest_first"))
+      InspectorToolComponents.hero(
+        t("requests"), seconds: first,
+        caption: owner.requestScreen.continuous != nil || owner.requestScreen.single != nil
+          ? "#" + String(owner.requestScreen.lastTestID ?? 0) + " · " + t(owner.requestScreen.status)
+          : t("latest_first"))
     }
-    InspectorToolComponents.section(t("observations"))
+    InspectorToolComponents.section(t("config_observations"))
     VStack(spacing: 0) {
       control("settings", action: { screen.open(.settings) }) {
         InspectorToolComponents.row(t("settings_title"), hint: "iOS · BMKLocationKit 2.1.4", icon: "chevron")
@@ -105,7 +141,26 @@ import SwiftUI
       control("callbacks", action: { screen.open(.callbacks) }) {
         InspectorToolComponents.row(t("callbacks"), icon: "chevron")
       }
+      InspectorToolComponents.rule
+      control("mapSettings", action: { screen.open(.viewport) }) {
+        InspectorToolComponents.row(t("map_settings"), icon: "chevron")
+      }
+      InspectorToolComponents.rule
+      control("timing", action: { screen.open(.timing) }) {
+        InspectorToolComponents.row(t("timing_recovery"), icon: "chevron")
+      }
     }.toolPanel()
+    InspectorToolComponents.section(t("capabilities"))
+    VStack(spacing: 0) {
+      control("locationLab", action: { screen.open(.locationLab) }) {
+        InspectorToolComponents.row(t("workbench_location"), hint: t("location_work_hint"), icon: "chevron")
+      }
+      InspectorToolComponents.rule
+      control("mapDirectory", action: { screen.open(.mapDirectory) }) {
+        InspectorToolComponents.row(t("workbench_map"), hint: t("map_work_hint"), icon: "chevron")
+      }
+    }.toolPanel()
+    InspectorToolComponents.section(t("environment_diagnostics"))
     control("systems", action: { screen.open(.systems) }) {
       InspectorToolComponents.shortcut(t("systems"), t("systems_sub"), crs, art: "systems")
     }.padding(.top, 12)
@@ -117,46 +172,87 @@ import SwiftUI
           ? t("last505") + " · " + t("attempts")
           : t(screen.observed.isEmpty ? "none" : "see_history"), art: "diagnostic")
     }.padding(.top, 9)
-    InspectorToolComponents.section(t("location_capabilities"))
-    VStack(spacing: 0) {
-      ForEach([InspectorToolsScreen.Page.attached, .queries, .fences, .services], id: \.self) { page in
-        if page != .attached { InspectorToolComponents.rule }
-        control(page.rawValue, action: { screen.open(page) }) {
-          InspectorToolComponents.row(t(page.rawValue), icon: "chevron")
-        }
-      }
-    }.toolPanel()
-    InspectorToolComponents.section(t("maps_section"))
-    VStack(spacing: 0) {
-      ForEach([InspectorToolsScreen.Page.mapLab, .mapSearch, .routes, .offline], id: \.self) { page in
-        if page != .mapLab { InspectorToolComponents.rule }
-        control(page.rawValue, action: { screen.open(page) }) {
-          InspectorToolComponents.row(t(page.rawValue), icon: "chevron")
-        }
-      }
-    }.toolPanel()
     if owner.policy == nil || owner.coldTools {
       note(t(owner.policy == nil ? "about" : "cold_note"))
     }
   }
-  @ViewBuilder private var requests: some View {
-    InspectorToolComponents.hero(
-      t("current_test"),
-      seconds: screen.firstFixSeconds.map { String(format: "%.2f", locale: t.locale, $0) } ?? "—",
-      caption: screen.problem.map(t.problem) ?? t(screen.status), crs: crs
-    )
-    .accessibilityElement(children: .combine).accessibilityIdentifier("puntivia.information")
-    .accessibilityValue(
-      (screen.problem.map(t.problem) ?? t(screen.status)) + "\n" + t.sample(screen.sample))
-    InspectorToolComponents.section(t("deadline"))
-    InspectorToolComponents.segments(
-      ["15 s", "90 s"], index: screen.timeout == 15000 ? 0 : 1, ids: ["deadline", "deadline90"]
-    ) { screen.setDeadline($0 == 0 ? 15000 : 90000) }
+  @ViewBuilder private var nearby: some View {
+    if let point = screen.lookupPoint {
+      InspectorToolComponents.row(t("reverse_source"), hint: t.point(point)).toolPanel()
+      if let result = screen.lookupResult {
+        InspectorToolComponents.section(t("address"))
+        InspectorToolComponents.row(result.formatted).toolPanel()
+        InspectorToolComponents.section(t("nearby_places"), aside: String(result.nearby.count))
+        VStack(spacing: 0) {
+          if result.nearby.isEmpty { InspectorToolComponents.row(t("no_places")) }
+          ForEach(result.nearby.indices, id: \.self) { index in
+            let place = result.nearby[index]
+            if index > 0 { InspectorToolComponents.rule }
+            Button {
+              openPlace = openPlace == index ? nil : index
+            } label: {
+              InspectorToolComponents.row(
+                place.name,
+                hint: openPlace == index ? [place.id, place.address].compactMap { $0 }.joined(separator: " · ") : nil,
+                icon: "down")
+            }
+          }
+        }.toolPanel()
+      } else if let e = screen.lookupError {
+        note(e); Button(t("retry"), action: screen.lookupNearby).frame(minHeight: 44)
+      } else {
+        note(t("address_loading"))
+      }
+    }
+  }
+  private func locationRow(_ page: InspectorToolsScreen.Page, _ label: String? = nil) -> some View {
+    let hints: [InspectorToolsScreen.Page: String] = [
+      .callbacks: "hint_callback_ios", .attached: "hint_attached", .queries: "hint_query", .fences: "hint_fence",
+      .services: "hint_service", .indoor: "hint_indoor", .components: "hint_component",
+    ]
+    return control(page.rawValue, action: { screen.open(page) }) {
+      InspectorToolComponents.row(t(label ?? page.rawValue), hint: hints[page].map { t($0) }, icon: "chevron")
+    }
+  }
+  @ViewBuilder private var locationHub: some View {
+    InspectorToolComponents.section(t("recent_observation"))
+    let point = owner.runtime.lastCallback
+    HStack(alignment: .center) {
+      VStack(alignment: .leading, spacing: 5) {
+        Text(t("recent_observation")).font(InspectorToolComponents.font(12))
+        Text(point.map { t.eventName($0.outcome) } ?? t("wait_for_sample")).font(
+          InspectorToolComponents.font(21, .semibold))
+        Text(point.map { t.preciseClock($0.receivedAt) } ?? t("no_observation")).font(InspectorToolComponents.font(12))
+      }
+      Spacer()
+      if let accuracy = point?.accuracyMeters {
+        Text(String(format: "%.0f m", accuracy)).font(InspectorToolComponents.serif(27))
+      }
+    }.padding(16).foregroundColor(InspectorToolComponents.color(.pvDockText)).toolPanel(.pvDock)
+
+    InspectorToolComponents.section(t("location_checks"))
     VStack(spacing: 0) {
-      control("snapshot", action: { screen.open(.snapshot) }) { InspectorToolComponents.row(t("snapshot"), icon: "chevron") }
-      InspectorToolComponents.rule
-      control("settings", action: { screen.open(.settings) }) { InspectorToolComponents.row(t("settings_title"), icon: "chevron") }
-    }.toolPanel().padding(.top, 12)
+      locationRow(.callbacks, "provider_result"); InspectorToolComponents.rule; locationRow(.attached)
+      InspectorToolComponents.rule; locationRow(.queries)
+    }.toolPanel()
+    InspectorToolComponents.section(t("service_checks"))
+    VStack(spacing: 0) {
+      locationRow(.fences); InspectorToolComponents.rule; locationRow(.services); InspectorToolComponents.rule
+      locationRow(.indoor); InspectorToolComponents.rule; locationRow(.weak); InspectorToolComponents.rule;
+      locationRow(.components)
+    }.toolPanel()
+    InspectorToolComponents.section(t("config_observations"))
+    locationRow(.settings, "settings_title").toolPanel()
+  }
+  @ViewBuilder private var requests: some View {
+    HStack {
+      Text(screen.problem.map(t.problem) ?? t(screen.status)).font(InspectorToolComponents.font(15, .semibold))
+      Spacer()
+      if let id = screen.lastTestID { Text("#" + String(id)).monospacedDigit() }
+    }.padding(.horizontal, 14).frame(minHeight: 46).toolPanel(.pvWash, radius: 12)
+      .accessibilityElement(children: .combine).accessibilityIdentifier("puntivia.information")
+      .accessibilityValue(
+      (screen.problem.map(t.problem) ?? t(screen.status)) + "\n" + t.sample(screen.sample))
     InspectorToolComponents.section(t("run_tests"))
     VStack(spacing: 0) {
       control("locate", action: { screen.run(once: true) }) {
@@ -171,6 +267,21 @@ import SwiftUI
           icon: screen.continuous == nil ? "pulse" : "stop")
       }
     }.toolPanel()
+    InspectorToolComponents.section(t("new_fix_deadline"))
+    InspectorToolComponents.segments(
+      ["15 s", "90 s"], index: screen.timeout == 15000 ? 0 : 1, ids: ["deadline", "deadline90"]
+    ) { screen.setDeadline($0 == 0 ? 15000 : 90000) }
+    InspectorToolComponents.section(t("history_records"))
+    VStack(spacing: 0) {
+      control("snapshot", action: { screen.open(.snapshot) }) {
+        InspectorToolComponents.row(
+          t("latest_receipt"), hint: screen.lastTestID.map { "#" + String($0) }, icon: "chevron")
+      }
+      InspectorToolComponents.rule
+      control("settings", action: { screen.open(.settings) }) {
+        InspectorToolComponents.row(t("settings_title"), icon: "chevron")
+      }
+    }.toolPanel().padding(.top, 12)
     if let sample = screen.sample {
       InspectorToolComponents.section(t("sample_heading"))
       VStack(spacing: 0) {
@@ -184,7 +295,8 @@ import SwiftUI
     VStack(alignment: .leading, spacing: 6) {
       HStack {
         VStack(alignment: .leading, spacing: 3) {
-          Text(t("session")).font(InspectorToolComponents.font(12)).foregroundColor(InspectorToolComponents.color(.pvMuted))
+          Text(t("crs_label")).font(InspectorToolComponents.font(12)).foregroundColor(
+            InspectorToolComponents.color(.pvMuted))
           Text(crs).font(InspectorToolComponents.serif(37)).tracking(-1.3)
         }
         Spacer()
@@ -219,8 +331,10 @@ import SwiftUI
         }
       }
     }.toolPanel()
-    control("openMap", action: screen.showMap) { InspectorToolComponents.action(t("map_open_select"), icon: "map") }
-      .padding(.top, 12)
+    control("openMap", action: { owner.projectMap(from: "systems") }) {
+      InspectorToolComponents.action(t("map_open_select"), icon: "map")
+    }
+    .padding(.top, 12)
     InspectorToolComponents.section(t("map_options"))
     VStack(spacing: 0) {
       control(

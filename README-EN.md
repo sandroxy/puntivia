@@ -22,6 +22,8 @@ Location supplements, geofences, coordinate conversion and background delivery h
 
 Hosts can open the inspector from settings, a diagnostics panel or any native entry point. On Android, subclass `PuntiviaInspectorActivity` and return the host's runtime from `provideRuntime()`. On iOS, present `PuntiviaInspectorController(runtime: runtime)`. The default Tools tab reads recent diagnostics. Opening it creates no location subscription and requests no permissions. An embedded host can enable explicit test requests by overriding `allowsConfigurationTests()` on Android or passing `allowsConfigurationTests: true` on iOS. The inspector retains its draft while another owner uses the shared provider.
 
+Language and appearance are available in the upper-right corner of Tools. Standalone choices persist locally. An embedded inspector inherits the host language, appearance and accent and discards temporary overrides when dismissed. Switching tabs and reading request snapshots preserve active test subscriptions.
+
 A standalone map host supplies privacy decisions, authorization and next-launch preferences through `standaloneMap()` on Android or `InspectorMapHost` on iOS. The foreground map starts positioning after consent and authorization. Leaving the page releases its subscription.
 
 The coordinate badge opens the current session’s coordinate settings and returns to the map. Tools includes location requests, provider settings, received and accepted callbacks, coordinate and map checks, and access and diagnostics. Expand an attempt to inspect its stages, native codes and elapsed times.

@@ -2,7 +2,7 @@ import CoreText
 import UIKit
 
 extension UIColor {
-  private static func themed(_ day: Int, _ night: Int) -> UIColor {
+  static func themed(_ day: Int, _ night: Int) -> UIColor {
     UIColor { traits in
       let rgb = traits.userInterfaceStyle == .dark ? night : day
       return UIColor(

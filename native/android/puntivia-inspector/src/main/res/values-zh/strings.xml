@@ -106,7 +106,7 @@
     <string name="pv_collapse_short">收起</string>
     <string name="pv_expand_short">详情</string>
     <string name="pv_live_location">连续定位</string>
-    <string name="pv_tools_title">定位工具</string>
+    <string name="pv_tools_title">现场工具</string>
     <string name="pv_latest_first">最近一次首点</string>
     <string name="pv_speed">移动速度</string>
     <string name="pv_altitude">海拔</string>
@@ -123,7 +123,7 @@
     <string name="pv_next_overseas">下次启动允许境外 WGS-84</string>
     <string name="pv_reference_address">查询北京参考点地址</string>
     <string name="pv_current_test">当前测试</string>
-    <string name="pv_run_tests">主动测试</string>
+    <string name="pv_run_tests">发起与停止</string>
     <string name="pv_once_hint">取得一个可用位置后结束</string>
     <string name="pv_watch_hint">持续接收位置，直至手动停止</string>
     <string name="pv_sample_heading">本次样本</string>
@@ -179,7 +179,7 @@
     <string name="pv_edit_setting">参数</string>
     <string name="pv_common_settings">常用设置</string>
     <string name="pv_profile_base">配置起点</string>
-    <string name="pv_initial_profile">Puntivia 初始组合</string>
+    <string name="pv_initial_profile">Puntivia 初始配置</string>
     <string name="pv_vendor_profile">使用 SDK 默认</string>
     <string name="pv_initial_reset">恢复初始配置</string>
     <string name="pv_start_profile">以此配置新开请求</string>

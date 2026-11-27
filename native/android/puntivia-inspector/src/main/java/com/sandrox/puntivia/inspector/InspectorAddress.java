@@ -3,7 +3,7 @@ package com.sandrox.puntivia.inspector;
 import android.location.Location;
 import android.os.SystemClock;
 import com.sandrox.puntivia.location.*;
-import com.sandrox.puntivia.map.PuntiviaMap;
+import com.sandrox.puntivia.map.*;
 
 /** Address of one visible point. The moving device can trigger at most two searches a minute. */
 final class InspectorAddress {
@@ -11,6 +11,7 @@ final class InspectorAddress {
     private Subscription request;
     private long nextSearch;
     String address;
+    PlaceAddress result;
     boolean failed;
 
     void clear() {
@@ -18,6 +19,7 @@ final class InspectorAddress {
         request = null;
         anchor = null;
         address = null;
+        result = null;
         failed = false;
         nextSearch = 0;
     }
@@ -37,12 +39,21 @@ final class InspectorAddress {
         anchor = point;
         nextSearch = device ? now + 30000 : 0;
         try {
-            request = map.reverseGeocode(point, new PuntiviaMap.AddressListener() {
-                public void onAddress(String value) {
-                    if (anchor == point) { address = value; request = null; changed.run(); }
+            request = map.lookupAddress(point, new PuntiviaGeocoder.Listener() {
+                public void onAddress(PlaceAddress value) {
+                    if (anchor == point) {
+                        result = value;
+                        address = value.formatted;
+                        request = null;
+                        changed.run();
+                    }
                 }
                 public void onError(LocationProblem error) {
-                    if (anchor == point) { failed = true; request = null; changed.run(); }
+                    if (anchor == point) {
+                        failed = true;
+                        request = null;
+                        changed.run();
+                    }
                 }
             });
         } catch (LocationProblem error) { failed = true; }

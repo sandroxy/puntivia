@@ -12,19 +12,55 @@ import java.util.*;
 import static com.sandrox.puntivia.inspector.R.string.*;
 
 final class InspectorTools {
-    enum Page { HOME, REQUESTS, SYSTEMS, HEALTH, MAP_LAB, MAP_SEARCH, ROUTES, OFFLINE_MAPS, ATTACHED, QUERIES, FENCES, SERVICES, SETTINGS, CATALOG, FIELD, SNAPSHOT, CALLBACKS }
+    enum Page {
+        HOME,
+        PREFERENCES,
+        LOCATION_LAB,
+        MAP_DIRECTORY,
+        GUIDE,
+        MAP_SETTINGS,
+        TIMING,
+        FENCE_CREATE,
+        FENCE_DETAIL,
+        NEARBY,
+        DRAW,
+        ROUTE_DETAIL,
+        NAV_CONDITIONS,
+        INDOOR,
+        WEAK,
+        COMPONENTS,
+        REQUESTS,
+        SYSTEMS,
+        HEALTH,
+        MAP_LAB,
+        MAP_SEARCH,
+        ROUTES,
+        OFFLINE_MAPS,
+        ATTACHED,
+        QUERIES,
+        FENCES,
+        SERVICES,
+        SETTINGS,
+        CATALOG,
+        FIELD,
+        SNAPSHOT,
+        CALLBACKS
+    }
     Page page = Page.HOME;
     private final PuntiviaInspectorActivity host;
     private final InspectorToolLayout layout;
-    private final InspectorViews ui;
+    private InspectorViews ui;
+    private final Deque<Page> path = new ArrayDeque<>();
+    private final EnumMap<Page, Integer> positions = new EnumMap<>(Page.class);
     private final InspectorSettings settings;
+    private final InspectorMapDirectory directory;
     final InspectorLocationServices services;
     final InspectorMapLab maps;
     private InspectorToolLayout.Hero hero;
     private InspectorToolLayout.Row singleRow, watchRow, base, area, overseas, address, sampleAccuracy,
             sampleSystem, cold;
     private InspectorToolLayout.Row[] access;
-    private TextView fact, consentButton;
+    private TextView fact, consentButton, requestStatus;
     private TextView[] choices;
     private LinearLayout timeline, samplePanel;
     private View sampleTitle;
@@ -39,8 +75,17 @@ final class InspectorTools {
     private PuntiviaGeocoder geocoder;
     private Subscription addressRequest;
     private String referenceAddress;
+    private GeoPoint lookupPoint;
+    private com.sandrox.puntivia.map.PlaceAddress lookupResult;
+    private String lookupError;
     private long timeout = 90000, started;
     private Long firstFix;
+    Long lastTestId;
+    private final InspectorPolicies policies;
+    private Long staleAfterMs;
+    boolean running() {
+        return gettingOne || watching;
+    }
     private int status = pv_idle;
     private LocationFix sample;
     private LocationProblem problem;
@@ -52,6 +97,18 @@ final class InspectorTools {
         maps = new InspectorMapLab(host, this, layout);
         services = new InspectorLocationServices(host, this, layout);
         settings = new InspectorSettings(host, this, layout);
+        directory = new InspectorMapDirectory(host, this, layout);
+        policies = new InspectorPolicies(host, this, layout);
+    }
+    void openCallbacks() {
+        settings.enter(Page.CALLBACKS);
+    }
+    void openSettings() {
+        settings.enter(Page.SETTINGS);
+    }
+    void bind(InspectorViews views) {
+        ui = views;
+        layout.bind(views);
     }
     private String s(int key) {
         return ui.s(key);
@@ -62,22 +119,117 @@ final class InspectorTools {
                                                    : "WGS-84";
     }
     private boolean backToMap, healthFromCallbacks;
-    void openSystemsFromMap() {
+    void openNearby(GeoPoint point, com.sandrox.puntivia.map.PlaceAddress value) {
+        lookupPoint = point;
+        lookupResult = value;
+        lookupError = null;
         backToMap = true;
-        open(Page.SYSTEMS);
+        host.showPage(false);
+        open(Page.NEARBY);
+        if (value == null)
+            queryNearby();
     }
+    private void queryNearby() {
+        if (lookupPoint == null || !host.runtime.hasConsent())
+            return;
+        stopSearch();
+        final GeoPoint input = lookupPoint;
+        try {
+            geocoder = new PuntiviaGeocoder(host, host.runtime);
+            addressRequest = geocoder.lookup(input, new PuntiviaGeocoder.Listener() {
+                public void onAddress(com.sandrox.puntivia.map.PlaceAddress value) {
+                    if (lookupPoint != input || page != Page.NEARBY)
+                        return;
+                    lookupResult = value;
+                    stopSearch();
+                    open(Page.NEARBY);
+                }
+                public void onError(LocationProblem problem) {
+                    lookupError = host.fmt.problem(problem);
+                    stopSearch();
+                    if (page == Page.NEARBY)
+                        open(Page.NEARBY);
+                }
+            });
+        } catch (LocationProblem problem) {
+            lookupError = host.fmt.problem(problem);
+            open(Page.NEARBY);
+        }
+    }
+    private void nearby() {
+        if (lookupPoint == null)
+            return;
+        layout.row(layout.panel(), "nearbySource", s(pv_reverse_source), host.fmt.point(lookupPoint), 0, null);
+        if (lookupResult == null) {
+            layout.note(lookupError == null ? s(pv_address_loading) : lookupError);
+            if (lookupError != null)
+                layout.button(layout.page, pv_retry, "retryLookup", R.drawable.pv_back, this::queryNearby, false);
+            return;
+        }
+        layout.section(pv_address);
+        layout.note(lookupResult.formatted);
+        layout.section(pv_nearby_places);
+        LinearLayout list = layout.panel();
+        for (com.sandrox.puntivia.map.PlaceAddress.Place place : lookupResult.nearby) {
+            InspectorToolLayout.Row row =
+                    layout.row(list, "nearby." + list.getChildCount(), place.name, "", R.drawable.pv_down, null);
+            layout.tap(row.view, "nearby." + list.getChildCount(),
+                    ()
+                            -> row.hint(row.hint.getVisibility() == View.VISIBLE
+                                            ? ""
+                                            : String.join(" · ",
+                                                      Arrays.asList(Objects.toString(place.id, ""),
+                                                              Objects.toString(place.address, "")))));
+        }
+        if (lookupResult.nearby.isEmpty())
+            layout.note(s(pv_no_places));
+    }
+
     void back() {
-        if (page == Page.HEALTH && healthFromCallbacks) { open(Page.CALLBACKS); return; }
-        if (page.ordinal() >= Page.SETTINGS.ordinal()) { settings.back(); return; }
-        if (backToMap) host.showPage(true);
-        else open(Page.HOME);
+        if (path.isEmpty()) {
+            host.showPage(true);
+            return;
+        }
+        boolean fromMap = page == Page.NEARBY;
+        Page parent = path.removeLast();
+        navigate(parent, false);
+        if (backToMap && (path.isEmpty() || fromMap)) {
+            backToMap = false;
+            host.showPage(true);
+        }
+    }
+    void home() {
+        path.clear();
+        positions.clear();
+        backToMap = false;
+        navigate(Page.HOME, false);
+    }
+    void replace(Page next) {
+        navigate(next, false);
     }
     void open(Page selected) {
-        if (selected == Page.HEALTH && page != Page.HEALTH) healthFromCallbacks = page == Page.CALLBACKS;
-        if (maps.handles(page) && page != selected) maps.close();
-        if (services.handles(page) && selected != page) services.leave();
-        if (selected != Page.SYSTEMS) backToMap = false;
-        if (page == Page.REQUESTS && selected == Page.HOME) stopOwned();
+        navigate(selected, true);
+    }
+    private void navigate(Page selected, boolean push) {
+        if (push && path.peekLast() == selected
+                && ((page == Page.SNAPSHOT && selected == Page.CALLBACKS)
+                        || (page == Page.CALLBACKS && selected == Page.SNAPSHOT))) {
+            path.removeLast();
+            push = false;
+        }
+        if (selected != page) {
+            positions.put(page, ui.toolScroll.getScrollY());
+            if (push) {
+                path.addLast(page);
+                positions.remove(selected);
+            }
+        }
+        if (page == Page.GUIDE && page != selected)
+            directory.clear();
+        if (maps.handles(page) && page != selected)
+            maps.leaving(page, selected);
+        if (services.handles(page) && selected != page && !(services.fenceFlow(page) && services.fenceFlow(selected)))
+            services.leave();
         if (selected != Page.SYSTEMS)
             stopSearch();
         if (page != selected) {
@@ -89,20 +241,19 @@ final class InspectorTools {
         }
         page = selected;
         boolean home = page == Page.HOME, embedded = !host.standaloneMap();
-        int title = home                ? pv_tools_title
-                : page == Page.REQUESTS ? pv_requests
-                : maps.handles(page) ? maps.title(page)
-                : services.handles(page) ? services.title(page)
-                : page == Page.SETTINGS ? pv_settings_title : page == Page.CATALOG ? pv_catalog : page == Page.FIELD ? pv_edit_setting
-                : page == Page.SNAPSHOT ? pv_snapshot : page == Page.CALLBACKS ? pv_callbacks : page == Page.SYSTEMS ? pv_systems
-                                        : pv_health;
-        layout.heading(page == Page.FIELD ? settings.fieldLabel() : s(title),
-                s(embedded ? pv_host_session
-                                : host.coldTools ? pv_cold_session
-                                                 : pv_session),
-                home ? (embedded ? host::finish : null) : this::back, home && embedded ? pv_return_host : backToMap ? pv_map : page == Page.FIELD ? pv_edit_setting :
-                page == Page.CATALOG ? pv_settings_title : page == Page.SNAPSHOT ? pv_profile_back : pv_tools,
-                page == Page.SETTINGS || page == Page.FIELD);
+        String title = page == Page.FIELD ? settings.fieldLabel()
+                : page == Page.GUIDE      ? directory.title()
+                                          : s(title(page));
+        String parent = path.isEmpty() ? s(embedded ? pv_return_host : pv_tools) : s(title(path.peekLast()));
+        layout.heading(title,
+                embedded                 ? s(pv_host_session)
+                        : host.coldTools ? s(pv_cold_session)
+                                         : "",
+                home ? (embedded ? host::finish : null) : this::back, parent, home,
+                home ? ()
+                               -> open(Page.PREFERENCES)
+                : path.size() > 1 ? this::home
+                                  : null);
         choices = null;
         timeline = null;
         attemptCards.clear();
@@ -114,19 +265,48 @@ final class InspectorTools {
         switch (page) {
             case HOME:
                 hero = layout.new Hero(true, crs(host.runtime.coordinateSystem), () -> open(Page.REQUESTS));
-                layout.section(pv_observations);
+                layout.section(pv_config_observations);
                 LinearLayout config = layout.panel();
                 layout.row(config, "settings", s(pv_settings_title), "Android · AAR 9.7.0", R.drawable.pv_chevron, () -> settings.enter(Page.SETTINGS));
                 layout.row(config, "callbacks", s(pv_callbacks), "", R.drawable.pv_chevron, () -> settings.enter(Page.CALLBACKS));
+                layout.row(config, "mapSettings", s(pv_map_settings), "", R.drawable.pv_chevron,
+                        () -> open(Page.MAP_SETTINGS));
+                layout.row(config, "timing", s(pv_timing_recovery), "", R.drawable.pv_chevron, () -> open(Page.TIMING));
+                layout.section(pv_capabilities);
+                LinearLayout labs = layout.panel();
+                layout.row(labs, "locationLab", s(pv_workbench_location), s(pv_location_work_hint),
+                        R.drawable.pv_chevron, () -> open(Page.LOCATION_LAB));
+                layout.row(labs, "mapDirectory", s(pv_workbench_map), s(pv_map_work_hint), R.drawable.pv_chevron,
+                        () -> open(Page.MAP_DIRECTORY));
+                layout.section(pv_environment_diagnostics);
                 layout.shortcut(pv_systems, pv_systems_sub, R.drawable.pv_art_systems, "systems",
                               () -> open(Page.SYSTEMS))
                         .setText(crs(host.runtime.coordinateSystem));
                 fact = layout.shortcut(pv_health, pv_health_sub, R.drawable.pv_art_diagnostic, "health",
                         () -> open(Page.HEALTH));
-                services.menu();
-                maps.menu();
                 if (embedded || host.coldTools)
                     layout.note(s(embedded ? pv_about : pv_cold_note));
+                break;
+            case PREFERENCES:
+                new InspectorPreferences(host, layout).show();
+                break;
+            case LOCATION_LAB:
+                services.menu();
+                break;
+            case MAP_DIRECTORY:
+                directory.show();
+                break;
+            case NEARBY:
+                nearby();
+                break;
+            case MAP_SETTINGS:
+                policies.viewport();
+                break;
+            case TIMING:
+                policies.timing(timeout, staleAfterMs);
+                break;
+            case GUIDE:
+                directory.detail();
                 break;
             case REQUESTS:
                 requests();
@@ -137,28 +317,79 @@ final class InspectorTools {
             case HEALTH:
                 health();
                 break;
-            case MAP_LAB: case MAP_SEARCH: case ROUTES: case OFFLINE_MAPS: maps.show(); break;
+            case DRAW:
+            case ROUTE_DETAIL:
+            case NAV_CONDITIONS:
+            case MAP_LAB:
+            case MAP_SEARCH:
+            case ROUTES:
+            case OFFLINE_MAPS:
+                maps.show();
+                break;
+            case FENCE_CREATE:
+            case FENCE_DETAIL:
+            case INDOOR:
+            case WEAK:
+            case COMPONENTS:
             case ATTACHED: case QUERIES: case FENCES: case SERVICES: services.render(); break;
             default: settings.show(); break;
         }
+        int offset = positions.getOrDefault(selected, 0);
+        ui.toolScroll.post(() -> {
+            if (page == selected)
+                ui.toolScroll.scrollTo(0, offset);
+        });
         update();
     }
+    int title(Page page) {
+        return page == Page.HOME             ? pv_tools_title
+                : page == Page.PREFERENCES   ? pv_preferences
+                : page == Page.LOCATION_LAB  ? pv_workbench_location
+                : page == Page.NEARBY        ? pv_nearby_places
+                : page == Page.TIMING        ? pv_timing_recovery
+                : page == Page.MAP_SETTINGS  ? pv_map_settings
+                : page == Page.GUIDE         ? pv_map_feature
+                : page == Page.MAP_DIRECTORY ? pv_workbench_map
+                : page == Page.REQUESTS      ? pv_requests
+                : maps.handles(page)         ? maps.title(page)
+                : services.handles(page)     ? services.title(page)
+                : page == Page.SETTINGS      ? pv_settings_title
+                : page == Page.CATALOG       ? pv_catalog
+                : page == Page.FIELD         ? pv_edit_setting
+                : page == Page.SNAPSHOT      ? pv_snapshot
+                : page == Page.CALLBACKS     ? pv_callbacks
+                : page == Page.SYSTEMS       ? pv_systems
+                                             : pv_health;
+    }
+    void setTiming(long first, Long stale) {
+        timeout = first;
+        staleAfterMs = stale;
+    }
     private void requests() {
-        hero = layout.new Hero(false, crs(host.runtime.coordinateSystem), null);
-        layout.section(pv_deadline);
-        choices = layout.segments(new String[] {"15 s", "90 s"}, new String[] {"deadline", "deadline90"}, i -> {
-            timeout = i == 0 ? 15000 : 90000;
-            update();
-        });
-        LinearLayout config = layout.panel();
-        layout.row(config, "snapshot", s(pv_snapshot), "", R.drawable.pv_chevron, settings::snapshot);
-        layout.row(config, "settings", s(pv_settings_title), "", R.drawable.pv_chevron, () -> settings.enter(Page.SETTINGS));
+        requestStatus = layout.text("", 15, ui.ink, true);
+        requestStatus.setMinimumHeight(ui.dp(46));
+        requestStatus.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        layout.pad(requestStatus, 14, 6);
+        requestStatus.setBackground(ui.shape(ui.wash, 12, true));
+        requestStatus.setTag("puntivia.information");
+        layout.page.addView(requestStatus);
         layout.section(pv_run_tests);
         LinearLayout group = layout.panel();
         singleRow =
                 layout.row(group, "locate", s(pv_once), s(pv_once_hint), R.drawable.pv_locate, () -> run(true));
         watchRow = layout.row(
                 group, "watch", s(pv_watch), s(pv_watch_hint), R.drawable.pv_pulse, () -> run(false));
+        layout.section(pv_new_fix_deadline);
+        choices = layout.segments(new String[] {"15 s", "90 s"}, new String[] {"deadline", "deadline90"}, i -> {
+            timeout = i == 0 ? 15000 : 90000;
+            update();
+        });
+        layout.section(pv_history_records);
+        LinearLayout config = layout.panel();
+        layout.row(config, "snapshot", s(pv_latest_receipt), lastTestId == null ? "" : "#" + lastTestId,
+                R.drawable.pv_chevron, settings::snapshot);
+        layout.row(config, "settings", s(pv_settings_title), "", R.drawable.pv_chevron,
+                () -> settings.enter(Page.SETTINGS));
         layout.section(pv_sample_heading);
         sampleTitle = ui.tools.getChildAt(ui.tools.getChildCount() - 2);
         samplePanel = layout.panel();
@@ -188,8 +419,7 @@ final class InspectorTools {
             layout.row(points, "tokyo", s(pv_tokyo), "35.68124, 139.76712 · WGS-84", R.drawable.pv_chevron,
                     () -> host.showReference(true));
         layout.gap(ui.tools, 12);
-        layout.button(
-                ui.tools, pv_map_open_select, "openMap", R.drawable.pv_map, () -> host.showPage(true), false);
+        layout.button(ui.tools, pv_map_open_select, "openMap", R.drawable.pv_map, host::projectMap, false);
         layout.section(pv_map_options);
         LinearLayout map = layout.panel();
         base = layout.row(map, "basemap", "", "", R.drawable.pv_layer, () -> {
@@ -314,14 +544,15 @@ final class InspectorTools {
         if (page == Page.HOME) {
             if (hero == null || fact == null)
                 return;
-            hero.set(first == null ? "—" : seconds(first.elapsedMs), s(pv_latest_first));
+            hero.set(first == null ? "—" : seconds(first.elapsedMs),
+                    running() && lastTestId != null ? "#" + lastTestId + " · " + s(status) : s(pv_latest_first));
             fact.setText(last505 != null ? s(pv_last505) + " · " + s(pv_attempts)
                                          : s(events.isEmpty() ? pv_none : pv_see_history));
         } else if (page == Page.REQUESTS) {
-            hero.set(firstFix == null ? "—" : seconds(firstFix),
-                    problem != null ? host.fmt.problem(problem) : s(status));
-            hero.view.setContentDescription(hero.caption.getText() + "\n" + host.fmt.sample(sample));
-            layout.selected(choices, timeout == 15000 ? 0 : 1);
+            String caption = problem != null ? host.fmt.problem(problem) : s(status);
+            requestStatus.setText(lastTestId == null ? caption : caption + "   ·   #" + lastTestId);
+            requestStatus.setContentDescription(caption + "\n" + host.fmt.sample(sample));
+            layout.selected(choices, timeout == 15000 ? 0 : timeout == 90000 ? 1 : -1);
             singleRow.name.setText(gettingOne ? pv_cancel_once : pv_once);
             singleRow.icon.setImageResource(gettingOne ? R.drawable.pv_stop : R.drawable.pv_locate);
             watchRow.name.setText(watching ? pv_stop : pv_watch);
@@ -560,8 +791,14 @@ final class InspectorTools {
             }
         };
         try {
-            Subscription request =
-                    once ? host.runtime.locate(timeout, listener) : host.runtime.watch(timeout, listener);
+            Subscription request = once ? host.runtime.locate(timeout, listener)
+                    : staleAfterMs == null
+                    ? host.runtime.watch(timeout, listener)
+                    : host.runtime.watch(timeout, staleAfterMs, freshness -> {
+                          status = freshness == PuntiviaLocation.Freshness.STALE ? pv_stale_interval : pv_current;
+                          update();
+                      }, listener);
+            lastTestId = request.requestId();
             if (once && gettingOne)
                 single = request;
             else if (!once && watching)
@@ -595,15 +832,21 @@ final class InspectorTools {
         finish(false);
     }
     void clear() {
+        policies.clear();
+        directory.clear();
         maps.close();
         services.clear();
         settings.clear();
         stopSearch();
         referenceAddress = null;
+        lookupResult = null;
+        lookupPoint = null;
+        lookupError = null;
         stopOwned();
         problem = null;
         sample = null;
         status = pv_idle;
         firstFix = null;
+        lastTestId = null;
     }
 }

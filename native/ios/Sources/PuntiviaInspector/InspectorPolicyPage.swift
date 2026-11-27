@@ -1,0 +1,158 @@
+import PuntiviaLocation
+import SwiftUI
+
+@MainActor final class InspectorViewportPolicy: ObservableObject {
+    @Published var center: GeoPoint?
+    @Published var zoom: Double?
+}
+
+@MainActor struct InspectorPolicyPage: View {
+    typealias UI = InspectorToolComponents
+    unowned let screen: InspectorToolsScreen
+    @ObservedObject var policy: InspectorViewportPolicy
+    @State private var centerSpecified = false
+    @State private var zoomSpecified = false
+    @State private var ringEnabled = false
+    @State private var latitude = ""
+    @State private var longitude = ""
+    @State private var zoom = ""
+    @State private var radius = ""
+    @State private var deadline = ""
+    @State private var silence = ""
+    @State private var customSilence = false
+    @State private var error = ""
+    private var t: InspectorText { screen.t }
+    private var map: InspectorMapScreen { screen.owner.mapScreen }
+    private var requests: InspectorToolsScreen { screen.owner.requestScreen }
+    init(screen: InspectorToolsScreen) {
+        self.screen = screen
+        policy = screen.owner.viewportPolicy
+    }
+    var body: some View {
+        Group { if screen.page == .viewport { viewport } else { timing } }
+            .onAppear { load() }
+    }
+    private func load() {
+        centerSpecified = policy.center != nil
+        zoomSpecified = policy.zoom != nil
+        ringEnabled = map.showsReferenceArea
+        latitude = policy.center.map { String($0.latitude) } ?? ""
+        longitude = policy.center.map { String($0.longitude) } ?? ""
+        zoom = policy.zoom.map { String($0) } ?? ""
+        radius = map.referenceRadiusMeters.map(String.init) ?? ""
+        deadline = String(Double(requests.timeout) / 1000)
+        customSilence = requests.staleAfterMs != nil
+        silence = requests.staleAfterMs.map { String(Double($0) / 1000) } ?? ""
+    }
+    @ViewBuilder private var viewport: some View {
+        UI.section(t("applied_map"))
+        VStack(spacing: 0) {
+            UI.row(t("initial_center"), value: policy.center.map(t.point) ?? t("center_unspecified"))
+            UI.rule
+            UI.row(t("camera_zoom"), value: policy.zoom.map { String($0) } ?? t("keep_zoom"))
+            UI.rule
+            UI.row(t("ring_policy"), value: map.showsReferenceArea ? map.radiusLabel : t("off_label"))
+            UI.rule
+            UI.row(t("map_actual"), value: map.viewportReadback)
+        }.toolPanel()
+        UI.section(t("edit_viewport"))
+        choice("initial_center", $centerSpecified, "center_unspecified", "host_center", "centerMode")
+        if centerSpecified {
+            field("latitude", $latitude, "viewport.0")
+            field("longitude", $longitude, "viewport.1")
+        }
+        choice("camera_zoom", $zoomSpecified, "keep_zoom", "custom_zoom", "zoomMode")
+        if zoomSpecified { field("camera_zoom", $zoom, "viewport.2") }
+        choice("ring_policy", $ringEnabled, "off_label", "on_label", "ringMode")
+        if ringEnabled { field("target_range", $radius, "viewport.3") }
+        if !error.isEmpty { Text(error).font(UI.font(13)).foregroundColor(UI.color(.pvBad)) }
+        Button(action: apply) { UI.primary(t("apply_map")) }.padding(.vertical, 10).accessibilityIdentifier(
+            "puntivia.saveViewport")
+        VStack(spacing: 0) {
+            Button {
+                policy.center = nil
+                policy.zoom = nil
+                map.applyReferenceRing(nil)
+                error = ""
+                load()
+            } label: {
+                UI.row(t("reset_map"), icon: "back")
+            }
+            .accessibilityIdentifier("puntivia.resetViewport")
+            UI.rule
+            Button {
+                do { try map.showViewport(policy.center, zoom: policy.zoom) } catch {
+                    self.error = t("invalid_viewport")
+                }
+            } label: {
+                UI.row(t("show_viewport"), icon: "map")
+            }.accessibilityIdentifier("puntivia.applyViewport")
+        }.toolPanel()
+    }
+    private func apply() {
+        do {
+            var point: GeoPoint?
+            if centerSpecified {
+                guard let lat = Double(latitude), let lon = Double(longitude) else {
+                    throw LocationProblem("invalidCoordinate", stage: "camera")
+                }
+                point = try GeoPoint(
+                    latitude: lat, longitude: lon, coordinateSystem: screen.owner.runtime.coordinateSystem)
+            }
+            let z = zoomSpecified ? Double(zoom) : nil
+            let r = ringEnabled ? Int(radius) : nil
+            guard !zoomSpecified || z.map({ $0.isFinite && (4...21).contains($0) }) == true,
+                !ringEnabled || r.map({ (1...Int(Int32.max)).contains($0) }) == true
+            else {
+                error = t("invalid_viewport")
+                return
+            }
+            policy.center = point
+            policy.zoom = z
+            map.applyReferenceRing(r)
+            error = ""
+            screen.refreshValues()
+        } catch { self.error = t("invalid_viewport") }
+    }
+    @ViewBuilder private var timing: some View {
+        UI.section(t("new_fix_deadline"))
+        field("seconds_unit", $deadline, "firstDeadline")
+        choice("stale_interval", $customSilence, "unset_value", "explicit_write", "staleMode")
+        if customSilence { field("seconds_unit", $silence, "staleSeconds") }
+        UI.section(t("recovery"))
+        UI.row(t("recovery_observe"), hint: t("recovery_explain")).toolPanel()
+        if !error.isEmpty { Text(error).foregroundColor(UI.color(.pvBad)) }
+        Button {
+            guard let first = millis(deadline), !customSilence || millis(silence) != nil else {
+                error = t("apply_error")
+                return
+            }
+            requests.setDeadline(first)
+            requests.staleAfterMs = customSilence ? millis(silence) : nil
+            error = ""
+            screen.open(.requests)
+        } label: {
+            UI.action(t("save_timing"), icon: "pulse")
+        }.padding(.top, 12).accessibilityIdentifier("puntivia.saveTiming")
+    }
+    private func millis(_ text: String) -> Int? {
+        guard let seconds = Double(text), seconds.isFinite, (0.001...2147483.647).contains(seconds) else { return nil }
+        return Int((seconds * 1000).rounded())
+    }
+    private func choice(_ name: String, _ value: Binding<Bool>, _ off: String, _ on: String, _ id: String) -> some View
+    {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(t(name)).font(UI.font(12, .semibold)).foregroundColor(UI.color(.pvSub))
+            Menu {
+                Button(t(off)) { value.wrappedValue = false }
+                Button(t(on)) { value.wrappedValue = true }
+            } label: {
+                UI.row(t(value.wrappedValue ? on : off), icon: "down").toolPanel(radius: 10)
+            }.accessibilityIdentifier("puntivia." + id)
+        }.padding(.vertical, 5)
+    }
+    private func field(_ key: String, _ binding: Binding<String>, _ id: String) -> some View {
+        TextField(t(key), text: binding).keyboardType(.numbersAndPunctuation).font(UI.font(15)).frame(minHeight: 44)
+            .padding(.horizontal, 13).toolPanel(radius: 10).accessibilityIdentifier("puntivia." + id)
+    }
+}

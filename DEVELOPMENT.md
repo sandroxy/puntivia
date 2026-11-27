@@ -65,7 +65,7 @@ On Android, add `io.github.sandroxy:puntivia-inspector` through the same local G
 startActivity(new Intent(this, LocationToolsActivity.class));
 ```
 
-On iOS, link `PuntiviaInspector` and present its controller from the host. The controller inherits the host's appearance. Pass a locale when the host uses its own language preference.
+On iOS, link `PuntiviaInspector` and present its controller from the host. Supply `InspectorDisplayEnvironment(language:appearance:accent:)` to `PuntiviaInspectorController` when the host manages display preferences. Each closure reads the effective host value. Absent values use the system language and appearance and the Inspector’s terracotta accent. The Android equivalents on `PuntiviaInspectorActivity` are `inspectorLanguage()`, `inspectorDarkAppearance()` and `inspectorAccentColor()`. Embedded overrides belong to one presentation.
 
 ```swift
 import PuntiviaInspector

@@ -31,6 +31,10 @@ final class SheetDetents {
         resized();
     }
 
+    void collapseEmpty() {
+        if (expanded)
+            settle(false, false);
+    }
     int finalHeight() { return expanded ? maxHeight() : 0; }
     private int maxHeight() { return Math.max(ui.dp(52), Math.min(ui.dp(210), (int)(ui.mapPage.getHeight() * .30f))); }
     void resized() {

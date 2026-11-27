@@ -7,7 +7,7 @@ import SwiftUI
   static func serif(_ size: CGFloat, italic: Bool = false) -> Font {
     Font(InspectorStyle.serif(size, italic: italic))
   }
-  static func color(_ value: UIColor) -> Color { Color(uiColor: value) }
+  static func color(_ value: UIColor) -> Color { value === UIColor.pvAccent ? .accentColor : Color(uiColor: value) }
   static func icon(_ name: String, _ size: CGFloat) -> some View {
     Image("pv_" + name, bundle: .module).renderingMode(.template).resizable().scaledToFit()
       .frame(width: size, height: size).accessibilityHidden(true)
@@ -72,15 +72,15 @@ import SwiftUI
   ) -> some View {
     HStack(spacing: 12) {
       VStack(alignment: .leading, spacing: 3) {
-        Text(name).font(font(14, .semibold))
-        if let hint { Text(hint).font(font(11)).foregroundColor(color(.pvMuted)) }
+        Text(name).font(font(15, .semibold))
+        if let hint { Text(hint).font(font(12)).foregroundColor(color(.pvSub)) }
       }
       Spacer(minLength: 0)
       if !value.isEmpty {
         Text(value).font(font(12)).multilineTextAlignment(.trailing).foregroundColor(color(.pvSub))
       }
-      if let image { icon(image, 16).foregroundColor(color(.pvSub)) }
-    }.padding(.horizontal, 13).padding(.vertical, 9).frame(minHeight: 48).contentShape(Rectangle())
+      if let image { icon(image, image == "chevron" || image == "down" ? 12 : 16).foregroundColor(color(.pvSub)) }
+    }.padding(.leading, 13).padding(.trailing, 16).padding(.vertical, 9).frame(minHeight: 48).contentShape(Rectangle())
   }
   static func segments(
     _ names: [String], index: Int, ids: [String], choose: @escaping (Int) -> Void
@@ -100,6 +100,11 @@ import SwiftUI
           i == index ? .isSelected : [])
       }
     }.padding(3).toolPanel(.pvWash, radius: 13)
+  }
+  static func primary(_ title: String) -> some View {
+    Text(title).font(font(14, .semibold)).foregroundColor(Color(white: 0.95)).multilineTextAlignment(.center)
+      .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 48).toolPanel(
+        .pvHero, line: .pvHeroLine, radius: 13)
   }
   static func action(_ title: String, icon image: String? = nil) -> some View {
     HStack(spacing: 7) {

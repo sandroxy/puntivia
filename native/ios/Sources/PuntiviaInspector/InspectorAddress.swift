@@ -6,6 +6,7 @@ import PuntiviaMap
 @MainActor final class InspectorAddress {
     private var anchor: GeoPoint?, request: Subscription?, nextSearch: TimeInterval = 0
     private var generation = 0
+    private(set) var result: PlaceAddress?
     private(set) var address: String?, failed = false
 
     func clear() {
@@ -14,6 +15,7 @@ import PuntiviaMap
         request = nil
         anchor = nil
         address = nil
+        result = nil
         failed = false
         nextSearch = 0
     }
@@ -35,11 +37,11 @@ import PuntiviaMap
         nextSearch = device ? now + 30 : 0
         let expected = generation
         do {
-            request = try map.reverseGeocode(point) { [weak self] result in
+            request = try map.lookupAddress(point) { [weak self] result in
                 guard let self, self.generation == expected else { return }
                 self.request = nil
                 switch result {
-                case .success(let value): self.address = value
+                case .success(let value): self.result = value; self.address = value.formatted
                 case .failure: self.failed = true
                 }
                 changed()

@@ -1,5 +1,6 @@
 import CoreLocation
 import PuntiviaLocation
+import PuntiviaMap
 import UIKit
 
 /// Supply this policy only for a standalone map host. The host owns consent and next-launch preferences.
@@ -47,9 +48,11 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     CLLocationManagerDelegate
 {
     let configurationEditor = InspectorConfigurationEditor()
+    let viewportPolicy = InspectorViewportPolicy()
     let runtime: PuntiviaLocation
     let policy: InspectorMapHost?
-    let copy: InspectorText
+    let display: InspectorDisplay
+    private(set) var copy: InspectorText
     private let requestAccess: (() -> Void)?
     private let permission = CLLocationManager()
     private(set) var services: Bool?
@@ -62,6 +65,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     private var lastPanel: Int?
     private(set) var coldTools = false
     private(set) lazy var mapScreen = InspectorMapScreen(owner: self)
+    lazy var requestScreen = InspectorToolsScreen(owner: self, page: .requests)
     private lazy var toolsScreen = InspectorToolsScreen(owner: self, page: .home)
     private lazy var navigation = UINavigationController(rootViewController: toolsScreen)
 
@@ -69,20 +73,24 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
 
     public init(
         runtime: PuntiviaLocation, locale: Locale? = nil, mapHost: InspectorMapHost? = nil,
-        allowsConfigurationTests: Bool = false, requestAccess: (() -> Void)? = nil
+        allowsConfigurationTests: Bool = false, displayEnvironment: InspectorDisplayEnvironment? = nil,
+        requestAccess: (() -> Void)? = nil
     ) {
         self.runtime = runtime
         self.policy = mapHost
         self.allowsConfigurationTests = mapHost != nil || allowsConfigurationTests
         self.requestAccess = requestAccess
-        self.copy = InspectorText(locale: locale)
+        let environment = displayEnvironment ?? InspectorDisplayEnvironment(language: { locale })
+        display = InspectorDisplay(embedded: mapHost == nil || displayEnvironment != nil, source: environment)
+        self.copy = InspectorText(locale: display.locale)
         super.init(nibName: nil, bundle: nil)
     }
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
     public override func viewDidLoad() {
         super.viewDidLoad()
-        view.tintColor = .pvAccent
+        overrideUserInterfaceStyle = display.appearance
+        view.tintColor = display.accent
         askedConsent = runtime.hasConsent || !(policy?.offerConsentOnLaunch() ?? false)
         delegate = self
         mapScreen.tabBarItem = UITabBarItem(
@@ -125,8 +133,11 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         NSLayoutConstraint.activate([
             dock.widthAnchor.constraint(equalToConstant: 228), dock.heightAnchor.constraint(equalToConstant: 55),
             dock.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
-            dock.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -2),
+            dock.bottomAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -4),
+            dock.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor, constant: -23),
         ])
+        let bottomPreference = dock.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -23)
+        bottomPreference.priority = .defaultHigh; bottomPreference.isActive = true
         updateDock()
         permission.delegate = self
         diagnostics = runtime.observeDiagnostics { [weak self] in self?.visibleTools?.refreshValues() }
@@ -144,13 +155,13 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
             self, selector: #selector(sleepUI), name: UIApplication.willResignActiveNotification, object: nil)
     }
     @objc private func selectPanel(_ sender: UIButton) {
+        mapScreen.mapOrigin = nil
         selectedIndex = sender.tag
         refresh()
     }
     private func updateDock() {
         guard lastPanel != selectedIndex else { return }
         let animate = lastPanel != nil && dock.window != nil && !UIAccessibility.isReduceMotionEnabled
-        if lastPanel == 1 && selectedIndex == 0 { stopToolRequests() }
         lastPanel = selectedIndex
         positionSelection(animated: animate)
         for case let tab as UIButton in dock.arrangedSubviews {
@@ -167,6 +178,19 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
             tab.accessibilityTraits = active ? [.button, .selected] : .button
         }
     }
+    var inheritedStyle: UIUserInterfaceStyle {
+        let supplied = display.source.appearance()
+        return supplied == .unspecified ? view.window?.traitCollection.userInterfaceStyle ?? .light : supplied
+    }
+    func applyDisplay() {
+        copy = InspectorText(locale: display.locale)
+        overrideUserInterfaceStyle = display.appearance
+        view.tintColor = display.accent
+        lastPanel = nil
+        updateDock()
+        mapScreen.updateDisplay()
+        navigation.viewControllers.compactMap { $0 as? InspectorToolsScreen }.forEach { $0.refreshValues() }
+    }
     private func positionSelection(animated: Bool) {
         guard dock.arrangedSubviews.indices.contains(selectedIndex) else { return }
         let frame = dock.arrangedSubviews[selectedIndex].frame
@@ -175,6 +199,12 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         if animated {
             UIView.animate(withDuration: 0.22, delay: 0, options: [.beginFromCurrentState, .curveEaseInOut], animations: place)
         } else { place() }
+    }
+    func bottomCover(at viewportBottom: CGFloat) -> CGFloat {
+        guard let window = view.window else { return max(23, view.safeAreaInsets.bottom + 4) + 55 }
+        let top = dock.convert(dock.bounds, to: window).minY
+        guard !dock.isHidden, dock.frame.height > 0 else { return view.safeAreaInsets.bottom }
+        return max(0, viewportBottom - top)
     }
     public override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
@@ -186,6 +216,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     }
     public override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        applyDisplay()
         if UIApplication.shared.applicationState == .active { wake() }
     }
     public override func viewDidDisappear(_ animated: Bool) {
@@ -258,10 +289,15 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         refresh()
     }
     func stopToolRequests() {
-        navigation.viewControllers.compactMap { $0 as? InspectorToolsScreen }.forEach { $0.stopOwned() }
+        requestScreen.stopOwned()
+        navigation.viewControllers.compactMap { $0 as? InspectorToolsScreen }.filter { $0 !== requestScreen }.forEach {
+            $0.stopOwned()
+        }
     }
     private func clearPrivate() {
+        viewportPolicy.center = nil; viewportPolicy.zoom = nil
         configurationEditor.reset()
+        requestScreen.clearPrivate()
         mapScreen.clearPrivate()
         navigation.viewControllers.compactMap { $0 as? InspectorToolsScreen }.forEach { $0.clearPrivate() }
     }
@@ -289,7 +325,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
             }
             mapScreen.resume()
         } else {
-            mapScreen.suspend()
+            mapScreen.hideSurface()
             visibleTools?.refreshValues()
         }
     }
@@ -337,9 +373,15 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
             navigationController.popViewController(animated: true)
         } else { dismiss(animated: true) }
     }
-    func showSystems() {
-        selectedIndex = 1
-        navigation.setViewControllers([toolsScreen, InspectorToolsScreen(owner: self, page: .systems, backToMap: true)], animated: false)
+    func showNearby(_ point: GeoPoint, _ result: PlaceAddress?) {
+        let detail = InspectorToolsScreen(owner: self, page: .nearby, backToMap: true)
+        detail.lookupPoint = point; detail.lookupResult = result
+        navigation.pushViewController(detail, animated: false); selectedIndex = 1; refresh()
+        if result == nil { detail.lookupNearby() }
+    }
+    func projectMap(from page: String) {
+        mapScreen.mapOrigin = page
+        selectedIndex = 0
         refresh()
     }
     func settings() {
@@ -348,7 +390,6 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     func showReference(overseas: Bool = false) {
         mapScreen.overseasReference = overseas
         mapScreen.pendingReference = true
-        selectedIndex = 0
-        refresh()
+        projectMap(from: "systems")
     }
 }

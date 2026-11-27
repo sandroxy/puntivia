@@ -135,6 +135,13 @@ import UIKit
     maximum = newMax
     if expanded { viewport.constant = maximum }
   }
+  func allowsDetails(_ allowed: Bool) {
+    header.isUserInteractionEnabled = allowed
+    header.accessibilityTraits = allowed ? .button : .staticText
+    hint.isHidden = !allowed
+    disclosureImage.isHidden = !allowed
+    if !allowed && expanded { settle(false) }
+  }
   @objc private func toggle() { settle(!expanded) }
   private func settle(_ next: Bool) {
     expanded = next

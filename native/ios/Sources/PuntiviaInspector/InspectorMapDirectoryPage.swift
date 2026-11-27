@@ -1,0 +1,132 @@
+import SwiftUI
+
+struct InspectorMapGuide: Decodable, Identifiable {
+    let id, name, en, task, preset, url: String
+    let group: Int
+    static let groups = [
+        "layer_group", "controls_group", "drawing_group", "search_group", "route_group", "navigation_group",
+        "utilities_group",
+    ]
+    static let entries: [Self] = {
+        guard let url = Bundle.module.url(forResource: "map-guides", withExtension: "json"),
+            let data = try? Data(contentsOf: url)
+        else { return [] }
+        return (try? JSONDecoder().decode([Self].self, from: data)) ?? []
+    }()
+    func title(_ text: InspectorText) -> String { text.usesChineseLabels ? name : en }
+    var destination: InspectorToolsScreen.Page? {
+        switch task {
+        case "packs": return .offline
+        case "places": return preset == "reverse" ? nil : .mapSearch
+        case "search": return nil
+        case "routes": return .routes
+        case "navigation": return .navConditions
+        case "condition": return nil
+        case "advanced": return ["cluster", "heat", "track", "trail", "motion"].contains(preset) ? .mapLab : nil
+        case "utilities": return preset == "convert" ? .queries : .mapLab
+        default: return .mapLab
+        }
+    }
+}
+
+@MainActor struct InspectorMapDirectoryPage: View {
+    typealias UI = InspectorToolComponents
+    unowned let screen: InspectorToolsScreen
+    @State private var query = ""
+    @FocusState private var focused: Bool
+    @State private var expanded: Set<Int> = []
+    private var t: InspectorText { screen.t }
+    private func row(_ key: String, _ page: InspectorToolsScreen.Page) -> some View {
+        Button {
+            screen.open(page)
+        } label: {
+            UI.row(
+                t(key), hint: page == .mapSearch ? t("hint_places") : page == .routes ? t("hint_routes") : nil,
+                icon: "chevron")
+        }.accessibilityIdentifier("puntivia." + page.rawValue)
+    }
+    var body: some View {
+        UI.section(t("common_operations"))
+        VStack(spacing: 0) {
+            row("map_lab", .mapLab)
+            UI.rule
+            row("map_search", .mapSearch)
+            UI.rule
+            row("routes_planning", .routes)
+        }.toolPanel()
+        UI.section(t("map_catalog"), aside: String(InspectorMapGuide.entries.count))
+        TextField(t("directory_search"), text: $query).textFieldStyle(.roundedBorder).textInputAutocapitalization(
+            .never
+        )
+        .disableAutocorrection(true).focused($focused).submitLabel(.search).onSubmit { focused = false }.frame(
+            minHeight: 44
+        )
+        .accessibilityIdentifier("puntivia.mapDirectorySearch")
+        VStack(spacing: 0) {
+            ForEach(InspectorMapGuide.groups.indices, id: \.self) { index in
+                let items = InspectorMapGuide.entries.filter {
+                    $0.group == index
+                        && (query.isEmpty
+                            || [$0.id, $0.name, $0.en].joined(separator: " ").localizedCaseInsensitiveContains(query))
+                }
+                if !items.isEmpty {
+                    Button {
+                        if !expanded.insert(index).inserted { expanded.remove(index) }
+                    } label: {
+                        UI.row(t(InspectorMapGuide.groups[index]), value: String(items.count), icon: "down")
+                    }
+                    .accessibilityIdentifier("puntivia.mapGroup." + String(index))
+                    if !query.isEmpty || expanded.contains(index) {
+                        ForEach(items) { item in
+                            UI.rule
+                            Button {
+                                screen.openGuide(item)
+                            } label: {
+                                UI.row(item.title(t), value: item.id, icon: "chevron")
+                            }
+                            .accessibilityIdentifier("puntivia.guide." + item.id)
+                        }
+                    }
+                    UI.rule
+                }
+            }
+        }.toolPanel()
+        if !query.isEmpty
+            && !InspectorMapGuide.entries.contains(where: {
+                [$0.id, $0.name, $0.en].joined(separator: " ").localizedCaseInsensitiveContains(query)
+            })
+        {
+            Text(t("no_matches")).font(UI.font(13))
+        }
+    }
+}
+
+@MainActor struct InspectorGuidePage: View {
+    typealias UI = InspectorToolComponents
+    unowned let screen: InspectorToolsScreen
+    let item: InspectorMapGuide
+    var body: some View {
+        let t = screen.t
+        UI.section(t(InspectorMapGuide.groups[item.group]), aside: item.id)
+        UI.row(item.title(t), hint: t(item.task == "navigation" ? "nav_notice" : "component_conditions")).toolPanel()
+        if item.task == "search" || item.preset == "reverse" {
+            InspectorGuideSearchPage(screen: screen, preset: item.preset)
+        }
+        if item.task == "condition" || (item.task == "advanced" && item.destination == nil) {
+            Text(t(item.task == "condition" ? "map_rights" : "advanced_resources")).font(UI.font(13)).padding(
+                .vertical, 8)
+        }
+        if let page = item.destination {
+            Button {
+                screen.open(page)
+            } label: {
+                UI.action(t("use_native"), icon: "chevron")
+            }
+            .accessibilityIdentifier("puntivia.guide.open").padding(.top, 12)
+        }
+        if let url = URL(string: item.url) {
+            Link(t("guide_entry"), destination: url).font(UI.font(14, .semibold)).frame(minHeight: 44).foregroundColor(
+                .accentColor)
+        }
+    }
+}

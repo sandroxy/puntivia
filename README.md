@@ -22,6 +22,8 @@ Puntivia 基于百度地图开放平台，为移动应用提供统一的前台�
 
 宿主可以从设置页、调试面板或任意原生入口打开专项工具。Android 继承 `PuntiviaInspectorActivity` 并从 `provideRuntime()` 返回宿主的定位会话。iOS 展示 `PuntiviaInspectorController(runtime: runtime)`。默认进入工具页，读取当前会话的近期诊断。打开工具不会申请权限或创建定位订阅。嵌入宿主也可在 Android 重写 `allowsConfigurationTests()` 或在 iOS 传入 `allowsConfigurationTests: true`，允许用户手动发起配置测试。其他订阅仍在用定位时，Inspector 保留草稿。
 
+工具首页右上角可以切换简体中文、English、明暗外观和主题色。独立入口在本机记住选择。嵌入入口读取宿主的语言、外观和强调色，本次打开期间可覆盖，关闭面板后重新继承。查看请求快照或切换页签时，手动发起的请求仍然有效。
+
 独立地图宿主可在 Android 启用 `standaloneMap()`，在 iOS 传入 `InspectorMapHost`。宿主负责隐私决定、系统授权和下次启动配置。取得同意与前台权限后，地图开始订阅位置。离开地图或切到后台时释放本页订阅。
 
 从地图标题旁的坐标系标签可打开此次会话的坐标说明，返回时会回到地图。工具页提供定位请求、定位配置、回调与采用、坐标与地图和权限与诊断。请求记录可展开每次尝试，核对阶段、原始码和耗时。

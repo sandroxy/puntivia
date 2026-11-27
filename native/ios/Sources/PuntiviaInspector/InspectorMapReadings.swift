@@ -3,6 +3,7 @@ import UIKit
 
 /// The selected point and device share one coordinate header. Address retry and copy remain separate actions.
 @MainActor final class InspectorMapReadings {
+  let nearby = UIButton(type: .system), caption = UILabel()
   let content = UIStackView(), coordinate = UIStackView(), copy = UIButton(type: .system)
   let address = UIButton(type: .system), radius = UIButton(type: .system), range = UIButton(type: .system)
   private let rangeActions = UIStackView()
@@ -18,6 +19,8 @@ import UIKit
     let lines = UIStackView()
     lines.axis = .vertical
     lines.spacing = 1
+    caption.font = InspectorStyle.text(11, .semibold); caption.textColor = .pvSub
+    lines.addArrangedSubview(caption)
     for (axis, number) in zip(axes, numbers) {
       axis.font = InspectorStyle.serif(15, italic: true)
       axis.textColor = .pvAccent
@@ -63,7 +66,10 @@ import UIKit
       button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
       rangeActions.addArrangedSubview(button)
     }
-    [rule, topSpace, coordinate, empty, bottomSpace, rangeActions, fields].forEach(content.addArrangedSubview)
+    nearby.contentHorizontalAlignment = .leading; nearby.titleLabel?.font = InspectorStyle.text(13, .semibold)
+    nearby.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+    nearby.accessibilityIdentifier = "puntivia.nearby"
+    [rule, topSpace, coordinate, empty, bottomSpace, rangeActions, fields, nearby].forEach(content.addArrangedSubview)
     content.setCustomSpacing(10, after: rule)
     content.setCustomSpacing(10, after: coordinate)
     topSpace.heightAnchor.constraint(equalTo: bottomSpace.heightAnchor).isActive = true
@@ -98,7 +104,9 @@ import UIKit
     empty.isHidden = point != nil
     topSpace.isHidden = !picked
     bottomSpace.isHidden = !picked
+    nearby.isHidden = point == nil; nearby.setTitle(text("reverse_pick"), for: .normal)
     if let point {
+      caption.text = text("geo_axes") + "  ·  " + point.coordinateSystem.displayName
       for (i, v) in [point.latitude, point.longitude].enumerated() {
         axes[i].text = (i == 0 ? (v < 0 ? "S" : "N") : (v < 0 ? "W" : "E"))
         numbers[i].font = UIFontMetrics.default.scaledFont(

@@ -13,7 +13,7 @@ import static com.sandrox.puntivia.inspector.R.string.*;
 final class InspectorMapReadings {
     final LinearLayout content, coordinates, words, metadata;
     final ImageView copy;
-    final TextView address;
+    final TextView address, nearby, axesCaption;
     final LinearLayout addressRow, rangeActions;
     final TextView radius, range;
     private final InspectorViews u;
@@ -34,6 +34,8 @@ final class InspectorMapReadings {
         coordinates = u.row();
         coordinates.setPadding(0, u.dp(10), 0, u.dp(9));
         words = u.column();
+        axesCaption = u.text(11, u.sub, true);
+        words.addView(axesCaption);
         for (int i = 0; i < 2; i++) {
             LinearLayout row = u.row();
             axes[i] = u.text(15, u.accent, false);
@@ -72,6 +74,12 @@ final class InspectorMapReadings {
         addressLabel.setText(pv_address);
         address = (TextView) addressRow.getChildAt(1);
         metadata.addView(addressRow);
+        nearby = u.text(13, u.accent, true);
+        nearby.setMinHeight(u.dp(48));
+        nearby.setGravity(Gravity.CENTER_VERTICAL);
+        nearby.setText(pv_reverse_pick);
+        nearby.setTag("puntivia.nearby");
+        content.addView(nearby);
     }
     private LinearLayout field() {
         LinearLayout row = u.row();
@@ -85,6 +93,10 @@ final class InspectorMapReadings {
         return row;
     }
     void update(GeoPoint point, boolean picked, String spoken, List<Pair<Integer, String>> fields) {
+        nearby.setVisibility(point != null ? View.VISIBLE : View.GONE);
+        if (point != null)
+            axesCaption.setText(
+                    u.s(pv_geo_axes) + "   ·   " + point.coordinateSystem.identifier.toUpperCase(Locale.ROOT));
         rangeActions.setVisibility(picked ? View.VISIBLE : View.GONE);
         coordinates.setVisibility(point == null ? View.GONE : View.VISIBLE);
         empty.setVisibility(point == null ? View.VISIBLE : View.GONE);

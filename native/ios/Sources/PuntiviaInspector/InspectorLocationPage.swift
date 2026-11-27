@@ -4,6 +4,7 @@ import SwiftUI
 @MainActor struct InspectorLocationPage: View {
     unowned let screen: InspectorToolsScreen
     @ObservedObject var state: InspectorLocationServices
+    @State private var confirmRemoval = false
     private var t: InspectorText { screen.t }
     private func action(_ key: String, id: String? = nil, _ operation: @escaping () throws -> Void) -> some View {
         Button { state.perform(operation) } label: { InspectorToolComponents.row(t(key), icon: "chevron") }
@@ -22,16 +23,19 @@ import SwiftUI
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if screen.page != .fences {
+            if [.attached, .queries, .services].contains(screen.page) {
                 action(state.watch == nil ? "active_client" : "stop_client", id: "active_client") { try state.toggleWatch() }.toolPanel()
             }
             switch screen.page {
             case .attached: attached
             case .queries: queries
             case .fences: fences
+            case .fenceCreate: createForm
+            case .fenceDetail: fenceDetail
+            case .indoor, .weak, .components: evidence
             default: services
             }
-            if screen.page != .attached {
+            if [.queries, .services, .fences, .fenceDetail].contains(screen.page) {
                 InspectorToolComponents.section(t("events_service"))
                 Text(state.events.isEmpty ? t("none") : state.events.joined(separator: "\n"))
                     .font(InspectorToolComponents.font(12)).foregroundColor(InspectorToolComponents.color(.pvSub))
@@ -87,6 +91,28 @@ import SwiftUI
     @ViewBuilder private var fences: some View {
         action(state.monitor == nil ? "open_monitor" : "close_monitor") { try state.toggleMonitor() }.toolPanel()
         if let monitor = state.monitor {
+            Button {
+                state.beginForm(); screen.openFence(.fenceCreate)
+            } label: {
+                InspectorToolComponents.action(t("fence_create"))
+            }.accessibilityIdentifier("puntivia.fenceCreate").padding(.top, 10)
+            action("actions_fences") { try state.startTransitions() }.disabled(!monitor.isReady)
+            InspectorToolComponents.section(t("objects_count"), aside: String(monitor.fences.count))
+            VStack(spacing: 0) {
+                if monitor.fences.isEmpty { InspectorToolComponents.row(t("none")) }
+                ForEach(monitor.fences, id: \.id) { fence in
+                    Button {
+                        screen.openFence(.fenceDetail, id: fence.id)
+                    } label: {
+                        InspectorToolComponents.row(fence.label, hint: fence.id, icon: "chevron")
+                    }
+                    .accessibilityIdentifier("puntivia.fence." + fence.id)
+                }
+            }.toolPanel()
+        }
+    }
+    private var createForm: some View {
+        VStack(alignment: .leading, spacing: 0) {
             InspectorToolComponents.section(t("fence_geometry"))
             VStack(alignment: .leading, spacing: 10) {
                 Picker(t("fence_geometry"), selection: $state.polygon) {
@@ -101,22 +127,71 @@ import SwiftUI
                     TextField(t("radius_metres"), text: $state.radius).keyboardType(.decimalPad).accessibilityIdentifier("puntivia.fenceRadius")
                 }
             }.font(InspectorToolComponents.font(14)).padding(13).toolPanel()
-            VStack(spacing: 0) {
-                action(state.polygon ? "polygon_fence" : "circle_fence", id: "submitFence") {
-                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                    try state.create()
-                }.disabled(!monitor.isReady)
-                action("actions_fences") { try state.startTransitions() }.disabled(!monitor.isReady)
-            }.toolPanel().padding(.top, 10)
-            InspectorToolComponents.section(t("list_fences"))
-            VStack(spacing: 0) {
-                if monitor.fences.isEmpty { InspectorToolComponents.row(t("none")) }
-                ForEach(monitor.fences, id: \.id) { fence in
-                    Button { state.perform { try state.remove(fence.id) } } label: {
-                        InspectorToolComponents.row(fence.label, hint: fence.id + " · " + t("remove_fence"), icon: "stop")
-                    }.accessibilityIdentifier("puntivia.removeFence")
-                }
-            }.toolPanel()
+            if let event = state.events.first {
+                Text(event).font(InspectorToolComponents.font(12)).foregroundColor(
+                    InspectorToolComponents.color(.pvSub))
+            }
+        }.onReceive(state.$createdFenceID.compactMap { $0 }) { id in
+            guard screen.navigationController?.topViewController === screen else { return }
+            screen.openFence(.fenceDetail, id: id, replacingForm: true)
         }
+    }
+    @ViewBuilder private var fenceDetail: some View {
+        if let fence = state.monitor?.fences.first(where: { $0.id == screen.fenceID }) {
+            InspectorToolComponents.row(fence.label, value: fence.shape, hint: fence.id).toolPanel()
+            InspectorToolComponents.row(t("fence_status"), value: String(fence.providerStatus)).toolPanel()
+            Button(t("remove_fence"), role: .destructive) { confirmRemoval = true }
+                .accessibilityIdentifier("puntivia.removeFence").frame(minHeight: 44)
+                .alert(t("remove_confirm"), isPresented: $confirmRemoval) {
+                    Button(t("remove_fence"), role: .destructive) {
+                        state.perform {
+                            try state.remove(fence.id); screen.back()
+                        }
+                    }.accessibilityIdentifier("puntivia.confirmRemove")
+                    Button(t("cancel"), role: .cancel) {}
+                } message: {
+                    Text(fence.label + " · " + fence.id)
+                }
+        } else {
+            InspectorToolComponents.row(t("none")).toolPanel()
+        }
+    }
+    @ViewBuilder private var evidence: some View {
+        if screen.page == .weak {
+            Text(t("ios_offline_notice")).font(InspectorToolComponents.font(13))
+            InspectorToolComponents.row(t("device_location"), hint: t.sample(state.fix)).toolPanel()
+        } else {
+            InspectorToolComponents.row(t("component_build"), value: "BMKLocationKit 2.1.4").toolPanel()
+            action("version_read") { try state.query("version_read") }
+            if screen.page == .indoor {
+                InspectorToolComponents.row(
+                    t("indoor_mode"),
+                    value: t(
+                        screen.owner.runtime.indoorRequested
+                            ? "indoorRequested" : screen.owner.runtime.indoorAvailability)
+                ).toolPanel()
+                InspectorToolComponents.row(t("device_floor"), value: state.fix?.details.floor ?? t("unknown"))
+                    .toolPanel()
+                InspectorToolComponents.row(
+                    t("capability_building"), hint: state.fix?.details.buildingName ?? t("no_indoor_evidence")
+                ).toolPanel()
+            }
+            if !state.events.isEmpty {
+                Text(state.events.joined(separator: "\n")).font(InspectorToolComponents.font(12))
+            }
+        }
+    }
+}
+@MainActor struct InspectorFenceSubmit: View {
+    unowned let screen: InspectorToolsScreen
+    @ObservedObject var state: InspectorLocationServices
+    var body: some View {
+        Button {
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            state.perform { try state.create() }
+        } label: {
+            InspectorToolComponents.primary(screen.t("fence_create"))
+        }
+        .disabled(state.monitor?.isReady != true).accessibilityIdentifier("puntivia.submitFence")
     }
 }
