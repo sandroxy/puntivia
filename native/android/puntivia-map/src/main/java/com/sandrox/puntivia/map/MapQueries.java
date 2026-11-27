@@ -46,7 +46,18 @@ public final class MapQueries {
             return new PuntiviaSearch.Call(() -> client.searchInBound(options), client::destroy);
         });
     }
+    /** Uses the provider's batch response even when the caller supplies only one UID. */
     public static PuntiviaSearch.Query<PoiDetailSearchResult> placeDetails(PoiDetailSearchOption options) {
+        if (!options.isSearchByUids()) {
+            PoiDetailSearchOption batch = new PoiDetailSearchOption().poiUids(options.getUid())
+                    .setShowPhoto(options.isShowPhoto()).extendAdcode(options.isExtendAdcode());
+            batch.mLanguageType = options.mLanguageType;
+            batch.mServerType = options.mServerType;
+            return detailBatch(batch);
+        }
+        return detailBatch(options);
+    }
+    private static PuntiviaSearch.Query<PoiDetailSearchResult> detailBatch(PoiDetailSearchOption options) {
         return new PuntiviaSearch.Query<>("placeDetails", PoiDetailSearchResult.class, sink -> {
             PoiSearch client = PoiSearch.newInstance();
             client.setOnGetPoiSearchResultListener(poiListener(sink));

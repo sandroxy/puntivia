@@ -2,37 +2,63 @@ import Foundation
 import PuntiviaLocation
 
 public enum PointClusters {
-    public struct Cluster {
+    public struct Cluster: Sendable {
         public let id: String
         public let members: [String]
         public let center: GeoPoint
     }
-    /// A pan-stable Mercator grid with a host-selected cell size in logical pixels of a 256-unit world tile.
-    public static func group(_ points: [String: GeoPoint], zoom: Double, cellSize: Double) throws -> [Cluster] {
-        guard zoom.isFinite, (0...24).contains(zoom), cellSize.isFinite, cellSize >= 1 else {
-            throw LocationProblem("invalidGrid", stage: "clustering")
+    private struct Cell: Hashable {
+        let system: CoordinateSystem
+        let column, row: Int
+    }
+    private struct Projected: Sendable {
+        let id: String
+        let point: GeoPoint
+        let x, y: Double
+    }
+    private struct Bucket {
+        let anchor: GeoPoint
+        var ids = [String]()
+        var latitude = 0.0, longitudeOffset = 0.0
+        mutating func add(_ item: Projected) {
+            ids.append(item.id)
+            latitude += item.point.latitude
+            longitudeOffset += (item.point.longitude - anchor.longitude + 540).truncatingRemainder(dividingBy: 360) - 180
         }
-        let count = max(1, Int(ceil(256 * pow(2, floor(zoom)) / cellSize)))
-        var buckets = [String: [String]]()
-        for (id, p) in points.sorted(by: { $0.key < $1.key }) {
-            guard !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw LocationProblem("invalidID", stage: "clustering") }
-            let latitude = min(85.05112878, max(-85.05112878, p.latitude)) * .pi / 180
-            let column = Int(floor((p.longitude + 180) / 360 * Double(count) + 0.5)) % count
-            let y = (1 - log(tan(.pi / 4 + latitude / 2)) / .pi) / 2
-            let row = max(0, min(count - 1, Int(floor(y * Double(count)))))
-            let key = "\(p.coordinateSystem.rawValue)/\(count)/\(column)/\(row)"
-            buckets[key, default: []].append(id)
+    }
+    /// Build once off the UI thread. A Sendable index shares its immutable projection across zoom queries.
+    public struct Index: Sendable {
+        private let items: [Projected]
+        public init(_ points: [String: GeoPoint]) throws {
+            items = try points.map { id, p in
+                guard !id.isEmpty, id.contains(where: { !$0.isWhitespace }) else { throw LocationProblem("invalidID", stage: "clustering") }
+                let latitude = min(85.05112878, max(-85.05112878, p.latitude)) * .pi / 180
+                return Projected(id: id, point: p, x: (p.longitude + 180) / 360,
+                                 y: (1 - log(tan(.pi / 4 + latitude / 2)) / .pi) / 2)
+            }.sorted { $0.id < $1.id }
         }
-        return try buckets.keys.sorted().compactMap { key in
-            guard let ids = buckets[key], let firstID = ids.first, let first = points[firstID] else { return nil }
-            var latitude = 0.0, delta = 0.0
-            for id in ids {
-                guard let point = points[id] else { continue }
-                latitude += point.latitude
-                delta += (point.longitude - first.longitude + 540).truncatingRemainder(dividingBy: 360) - 180
+        /// The host selects a cell size in logical pixels of a 256-unit world tile.
+        public func group(zoom: Double, cellSize: Double) throws -> [Cluster] {
+            guard zoom.isFinite, (0...24).contains(zoom), cellSize.isFinite, cellSize >= 1 else {
+                throw LocationProblem("invalidGrid", stage: "clustering")
             }
-            let lon = (first.longitude + delta / Double(ids.count) + 540).truncatingRemainder(dividingBy: 360) - 180
-            return try Cluster(id: key, members: ids, center: GeoPoint(latitude: latitude / Double(ids.count), longitude: lon, coordinateSystem: first.coordinateSystem))
+            let count = max(1, Int(ceil(256 * pow(2, floor(zoom)) / cellSize)))
+            var buckets = [Cell: Bucket]()
+            for item in items {
+                let column = Int(floor(item.x * Double(count) + 0.5)) % count
+                let row = max(0, min(count - 1, Int(floor(item.y * Double(count)))))
+                let cell = Cell(system: item.point.coordinateSystem, column: column, row: row)
+                buckets[cell, default: Bucket(anchor: item.point)].add(item)
+            }
+            return try buckets.map { key, bucket in
+                let size = Double(bucket.ids.count)
+                let lon = (bucket.anchor.longitude + bucket.longitudeOffset / size + 540).truncatingRemainder(dividingBy: 360) - 180
+                let center = try GeoPoint(latitude: bucket.latitude / size, longitude: lon, coordinateSystem: key.system)
+                return Cluster(id: "\(key.system.rawValue)/\(count)/\(key.column)/\(key.row)", members: bucket.ids, center: center)
+            }.sorted { $0.id < $1.id }
         }
+    }
+    public static func group(_ points: [String: GeoPoint], zoom: Double, cellSize: Double) throws -> [Cluster] {
+        try Index(points).group(zoom: zoom, cellSize: cellSize)
     }
 }

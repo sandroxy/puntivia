@@ -293,7 +293,7 @@ static PVMapEngine *engine;
 }
 
 - (void)mapView:(BMKMapView *)view onClickedMapPoi:(BMKMapPoi *)poi {
-    if (self.placeTap) self.placeTap(poi.pt, poi.text, poi.uid);
+    if (self.placeTap) self.placeTap(poi.pt, poi.text, poi.uid, poi.trafficUGCType);
     else if (self.tap) self.tap(poi.pt);
 }
 
@@ -322,6 +322,7 @@ static PVMapEngine *engine;
     if ([layer isEqual:@"tilt"]) return self.surface.overlookEnabled;
     if ([layer isEqual:@"scale"]) return self.surface.showMapScaleBar;
     if ([layer isEqual:@"buildings"]) return self.surface.buildingsEnabled;
+    if ([layer isEqual:@"trafficEvents"]) return self.surface.showTrafficUGCLayer;
     if ([layer isEqual:@"traffic"]) return self.surface.trafficEnabled;
     if ([layer isEqual:@"places"]) return self.surface.showMapPoi;
     return self.surface.baseIndoorMapEnabled;
@@ -333,6 +334,7 @@ static PVMapEngine *engine;
     else if ([layer isEqual:@"tilt"]) self.surface.overlookEnabled = value;
     else if ([layer isEqual:@"scale"]) self.surface.showMapScaleBar = value;
     else if ([layer isEqual:@"buildings"]) self.surface.buildingsEnabled = value;
+    else if ([layer isEqual:@"trafficEvents"]) self.surface.showTrafficUGCLayer = value;
     else if ([layer isEqual:@"traffic"]) self.surface.trafficEnabled = value;
     else if ([layer isEqual:@"places"]) self.surface.showMapPoi = value;
     else if ([layer isEqual:@"indoor"]) self.surface.baseIndoorMapEnabled = value;

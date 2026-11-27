@@ -124,6 +124,11 @@ public final class PuntiviaMap implements Subscription {
             listener.onTap(selection);
             return true;
         });
+        surface.getMap().setOnCircleClickListener(this::objectClicked);
+        surface.getMap().setOnArcClickListener(this::objectClicked);
+        surface.getMap().setOnTextClickListener(this::objectClicked);
+        surface.getMap().setOnGroundOverlayClickListener(this::objectClicked);
+        surface.getMap().setOnPrismClickListener(this::objectClicked);
         surface.getMap().setOnPolygonClickListener(this::objectClicked);
         surface.getMap().setOnPolylineClickListener(this::objectClicked);
         surface.getMap().setOnMapClickListener(new BaiduMap.OnMapClickListener() {
@@ -415,6 +420,11 @@ public final class PuntiviaMap implements Subscription {
         MapEngine.users.remove(this);
         rendering.dispose();
         objects.dispose();
+        surface.getMap().setOnCircleClickListener(null);
+        surface.getMap().setOnArcClickListener(null);
+        surface.getMap().setOnTextClickListener(null);
+        surface.getMap().setOnGroundOverlayClickListener(null);
+        surface.getMap().setOnPrismClickListener(null);
         surface.getMap().setOnPolygonClickListener(null);
         surface.getMap().setOnPolylineClickListener(null);
         if (geocoder != null) geocoder.close();

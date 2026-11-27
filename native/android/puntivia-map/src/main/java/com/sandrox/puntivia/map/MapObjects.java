@@ -62,15 +62,15 @@ public final class MapObjects {
     }
     public void circle(String id, GeoPoint point, double radiusMeters, int fill, int stroke, float widthDp, int zIndex) {
         if (!Double.isFinite(radiusMeters) || radiusMeters <= 0 || radiusMeters > Integer.MAX_VALUE) throw new IllegalArgumentException("Invalid radius");
-        put(id, new CircleOptions().center(coordinate(point)).radius(Math.max(1, (int)Math.round(radiusMeters)))
+        put(id, new CircleOptions().setClickable(true).center(coordinate(point)).radius(Math.max(1, (int)Math.round(radiusMeters)))
                 .fillColor(fill).stroke(new Stroke(pixels(widthDp), stroke)).zIndex(zIndex));
     }
     public void arc(String id, GeoPoint start, GeoPoint middle, GeoPoint end, int color, float widthDp, int zIndex) {
-        put(id, new ArcOptions().points(coordinate(start), coordinate(middle), coordinate(end)).color(color).width(pixels(widthDp)).zIndex(zIndex));
+        put(id, new ArcOptions().setClickable(true).points(coordinate(start), coordinate(middle), coordinate(end)).color(color).width(pixels(widthDp)).zIndex(zIndex));
     }
     public void text(String id, GeoPoint point, String text, int color, float sizeDp, int zIndex) {
         if (text == null || text.isEmpty()) throw new IllegalArgumentException("Non-empty text is required");
-        put(id, new TextOptions().position(coordinate(point)).text(text).fontColor(color).fontSize(pixels(sizeDp)).zIndex(zIndex));
+        put(id, new TextOptions().setClickable(true).position(coordinate(point)).text(text).fontColor(color).fontSize(pixels(sizeDp)).zIndex(zIndex));
     }
     public boolean remove(String id) {
         owner.requireOpen();

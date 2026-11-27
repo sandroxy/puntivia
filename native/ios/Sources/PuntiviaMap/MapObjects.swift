@@ -6,6 +6,8 @@ import UIKit
 public struct BasemapPlace {
     public let coordinate: GeoPoint
     public let name, id: String?
+    /// Nonzero native BMKTrafficUGCType from this tap. Unknown future types retain their raw value.
+    public let trafficEventCode: Int?
 }
 
 public enum MapDrawing {
@@ -18,7 +20,7 @@ public enum MapDrawing {
 }
 
 extension PuntiviaMap {
-    public enum Layer: String, CaseIterable { case scroll, zoom, rotate, tilt, scale, buildings, traffic, places, indoor }
+    public enum Layer: String, CaseIterable { case scroll, zoom, rotate, tilt, scale, buildings, traffic, trafficEvents, places, indoor }
     public struct IndoorFloor {
         public let buildingID, displayedFloor: String?
         public let availableFloors: [String]

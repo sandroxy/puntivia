@@ -18,6 +18,18 @@ public final class MapRendering {
     private TileOverlay tiles;
 
     MapRendering(PuntiviaMap owner, MapView view) { this.owner = owner; this.view = view; }
+    /** Passing null restores the default loading grid. The host owns this descriptor. */
+    public void loadingGrid(BitmapDescriptor image) { owner.requireOpen(); view.getMap().setMapBackgroundImage(image); }
+    public void showInfoWindow(InfoWindow window, boolean replaceExisting) {
+        owner.requireOpen(); view.getMap().showInfoWindow(Objects.requireNonNull(window), replaceExisting);
+    }
+    public void hideInfoWindow(InfoWindow window) {
+        owner.requireOpen(); view.getMap().hideInfoWindow(Objects.requireNonNull(window));
+    }
+    public void overlaysBelowPlaces(boolean enabled) { owner.requireOpen(); view.getMap().setOverlayUnderPoi(enabled); }
+    public void exchangeLayers(MapLayer first, MapLayer second) {
+        owner.requireOpen(); view.getMap().switchLayerOrder(Objects.requireNonNull(first), Objects.requireNonNull(second));
+    }
     public void heatmap(HeatMap value) {
         owner.requireOpen();
         if (heat == value) return;

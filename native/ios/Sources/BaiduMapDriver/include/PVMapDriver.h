@@ -16,7 +16,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (BOOL)acquire:(NSString *)key bd09:(BOOL)bd09 authentication:(void (^)(int))authentication;
 - (BOOL)open:(NSString *)key bd09:(BOOL)bd09
          tap:(void (^)(CLLocationCoordinate2D))tap authentication:(void (^)(int))authentication;
-@property(nonatomic, copy, nullable) void (^placeTap)(CLLocationCoordinate2D, NSString * _Nullable, NSString * _Nullable);
+@property(nonatomic, copy, nullable) void (^placeTap)(CLLocationCoordinate2D, NSString * _Nullable, NSString * _Nullable, NSInteger);
 @property(nonatomic, copy, nullable) void (^objectTap)(NSString *);
 - (BOOL)putObject:(NSString *)identifier kind:(NSString *)kind coordinates:(const CLLocationCoordinate2D *)points count:(NSUInteger)count
              text:(nullable NSString *)text fill:(UIColor *)fill stroke:(UIColor *)stroke width:(CGFloat)width radius:(double)radius order:(NSInteger)order;

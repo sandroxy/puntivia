@@ -1,12 +1,12 @@
 import Foundation
 
-public enum CoordinateSystem: String, CaseIterable {
+public enum CoordinateSystem: String, CaseIterable, Sendable {
     case gcj02
     case bd09ll
     case wgs84
 }
 
-public struct GeoPoint {
+public struct GeoPoint: Sendable {
     public let latitude: Double
     public let longitude: Double
     public let coordinateSystem: CoordinateSystem

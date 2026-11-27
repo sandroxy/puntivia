@@ -47,4 +47,4 @@ Android applications must preserve the packaged bytes of `liblocSDK8b.so` and `l
 
 See the [location contract](contract/location.md), [architecture](doc/architecture.md) and [native consumer hosts](https://github.com/sandroxy/integrated-plugins).
 
-Drawing, search, route preview, offline basemaps and spatial utilities are described in [Native maps](contract/map-en.md).
+Place details, coordinate-aware AOI search, drawing, reusable point clustering, route preview and offline basemaps are described in [Native maps](contract/map-en.md).

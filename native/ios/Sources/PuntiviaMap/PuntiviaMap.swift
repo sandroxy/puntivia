@@ -47,12 +47,12 @@ import UIKit
         guard opened else { throw LocationProblem("providerFailed", stage: "mapInitialize") }
         view = driver.view
         Self.openMaps.add(self)
-        driver.placeTap = { [weak self] coordinate, name, id in
+        driver.placeTap = { [weak self] coordinate, name, id, traffic in
             guard let self, !self.closed else { return }
             do {
                 let point = try runtime.mapPoint(latitude: coordinate.latitude, longitude: coordinate.longitude)
                 if let callback = self.onPlace {
-                    callback(BasemapPlace(coordinate: point, name: name?.isEmpty == false ? name : nil, id: id?.isEmpty == false ? id : nil))
+                    callback(BasemapPlace(coordinate: point, name: name?.isEmpty == false ? name : nil, id: id?.isEmpty == false ? id : nil, trafficEventCode: traffic == 0 ? nil : traffic))
                 } else { onTap(point) }
             } catch let error as LocationProblem { onError(error) }
             catch { onError(LocationProblem("invalidFix", stage: "map")) }

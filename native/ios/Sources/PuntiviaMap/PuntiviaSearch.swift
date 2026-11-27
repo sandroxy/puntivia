@@ -1,3 +1,4 @@
+import BaiduMapAPI_Search
 import BaiduMapDriver
 import CoreLocation
 import Foundation
@@ -31,6 +32,17 @@ import PuntiviaLocation
             for request in Array(self.pending.values) where request.native == nil { request.start(Int(code)) }
         }) else { throw LocationProblem("providerFailed", stage: "mapInitialize") }
         withdrawal = try runtime.onConsentWithdrawn { [weak self] in self?.close() }
+    }
+    /// AOI accepts BD-09LL longitude,latitude strings regardless of the map's process coordinate system.
+    public func areaOfInterest(at points: [GeoPoint]) throws -> MapQuery<BMKAOISearchResult> {
+        try runtime.requireConsent()
+        guard !closed, !points.isEmpty else { throw LocationProblem(closed ? "closed" : "invalidOptions", stage: "areaOfInterest") }
+        let options = BMKAOISearchOption()
+        options.locations = try points.map { point in
+            let converted = try runtime.operations.convert(point, to: .bd09ll)
+            return "\(converted.longitude),\(converted.latitude)"
+        }.joined(separator: ";")
+        return MapQueries.areaOfInterest(options)
     }
     public func coordinate(of value: CLLocationCoordinate2D) throws -> GeoPoint {
         try runtime.mapPoint(latitude: value.latitude, longitude: value.longitude)
