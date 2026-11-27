@@ -9,6 +9,7 @@ import UIKit
     public let changeConsent: (Bool) -> Void
     public let preferredSystem: () -> CoordinateSystem
     public let selectSystem: (CoordinateSystem) -> Void
+    public let requestIndoorAuthorization: (() -> Void)?
     public let preferredOverseas: (() -> Bool)?
     public let selectOverseas: ((Bool) -> Void)?
     public let consumeColdLaunch: () -> Bool
@@ -21,13 +22,15 @@ import UIKit
         changeConsent: @escaping (Bool) -> Void, preferredSystem: @escaping () -> CoordinateSystem,
         selectSystem: @escaping (CoordinateSystem) -> Void, consumeColdLaunch: @escaping () -> Bool,
         coldLaunchScheduled: @escaping () -> Bool, scheduleColdLaunch: @escaping (Bool) -> Void,
-        preferredOverseas: (() -> Bool)? = nil, selectOverseas: ((Bool) -> Void)? = nil
+        preferredOverseas: (() -> Bool)? = nil, selectOverseas: ((Bool) -> Void)? = nil,
+        requestIndoorAuthorization: (() -> Void)? = nil
     ) {
         self.offerConsentOnLaunch = offerConsentOnLaunch
         self.requestConsent = requestConsent
         self.changeConsent = changeConsent
         self.preferredSystem = preferredSystem
         self.selectSystem = selectSystem
+        self.requestIndoorAuthorization = requestIndoorAuthorization
         self.preferredOverseas = preferredOverseas
         self.selectOverseas = selectOverseas
         self.consumeColdLaunch = consumeColdLaunch
@@ -41,6 +44,7 @@ import UIKit
 public final class PuntiviaInspectorController: UITabBarController, UITabBarControllerDelegate,
     CLLocationManagerDelegate
 {
+    let configurationEditor = InspectorConfigurationEditor()
     let runtime: PuntiviaLocation
     let policy: InspectorMapHost?
     let copy: InspectorText
@@ -59,12 +63,15 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     private lazy var toolsScreen = InspectorToolsScreen(owner: self, page: .home)
     private lazy var navigation = UINavigationController(rootViewController: toolsScreen)
 
+    let allowsConfigurationTests: Bool
+
     public init(
         runtime: PuntiviaLocation, locale: Locale? = nil, mapHost: InspectorMapHost? = nil,
-        requestAccess: (() -> Void)? = nil
+        allowsConfigurationTests: Bool = false, requestAccess: (() -> Void)? = nil
     ) {
         self.runtime = runtime
         self.policy = mapHost
+        self.allowsConfigurationTests = mapHost != nil || allowsConfigurationTests
         self.requestAccess = requestAccess
         self.copy = InspectorText(locale: locale)
         super.init(nibName: nil, bundle: nil)
@@ -141,6 +148,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     private func updateDock() {
         guard lastPanel != selectedIndex else { return }
         let animate = lastPanel != nil && dock.window != nil && !UIAccessibility.isReduceMotionEnabled
+        if lastPanel == 1 && selectedIndex == 0 { stopToolRequests() }
         lastPanel = selectedIndex
         positionSelection(animated: animate)
         for case let tab as UIButton in dock.arrangedSubviews {
@@ -222,7 +230,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         services = nil
         mapScreen.suspend()
         visibleTools?.stopSearch()
-        visibleTools?.stopOwned()
+        stopToolRequests()
     }
     private func queryServices() {
         guard foreground else { return }
@@ -246,7 +254,11 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     public func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {
         refresh()
     }
+    func stopToolRequests() {
+        navigation.viewControllers.compactMap { $0 as? InspectorToolsScreen }.forEach { $0.stopOwned() }
+    }
     private func clearPrivate() {
+        configurationEditor.reset()
         mapScreen.clearPrivate()
         navigation.viewControllers.compactMap { $0 as? InspectorToolsScreen }.forEach { $0.clearPrivate() }
     }
@@ -258,7 +270,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         guard foreground else { return }
         if !authorized || services == false {
             mapScreen.loseAccess()
-            visibleTools?.stopOwned()
+            stopToolRequests()
         }
         if selectedIndex == 0 {
             if !runtime.hasConsent, policy != nil, !askedConsent {

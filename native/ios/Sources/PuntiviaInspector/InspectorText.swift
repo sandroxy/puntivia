@@ -29,6 +29,12 @@ struct InspectorText {
     func clock(_ date: Date) -> String {
         date.formatted(Date.FormatStyle(date: .omitted, time: .standard).locale(locale))
     }
+    func preciseClock(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.dateFormat = "HH:mm:ss.SSS"
+        return formatter.string(from: date)
+    }
     func time(_ ms: Int64) -> String { clock(Date(timeIntervalSince1970: Double(ms) / 1000)) }
     func accuracy(_ fix: LocationFix) -> String {
         fix.horizontalAccuracyMeters.map { String(format: "± %.0f m", locale: locale, $0) } ?? self("unknown")

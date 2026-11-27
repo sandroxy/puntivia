@@ -21,6 +21,9 @@ import static com.sandrox.puntivia.inspector.R.string.*;
 /** Subclass to supply the host's existing runtime. The default entry observes diagnostics passively. */
 public abstract class PuntiviaInspectorActivity extends Activity {
     protected abstract PuntiviaLocation provideRuntime();
+    /** Embedded hosts can permit explicit test requests while keeping their normal map and access policy. */
+    protected boolean allowsConfigurationTests() { return standaloneMap(); }
+
     protected boolean standaloneMap() {
         return false;
     }
@@ -177,6 +180,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             showPage(false);
             tools.openSystemsFromMap();
         });
+        ui.readings.radius.setOnClickListener(v -> editRadius(this::render));
+        ui.readings.range.setOnClickListener(v -> { toggleArea(); render(); });
         ui.readings.copy.setOnClickListener(v -> {
             GeoPoint point = selected != null ? selected : fix != null ? fix.coordinate : null;
             if (point != null)
@@ -367,8 +372,9 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                 Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
     }
     void clearPrivate() {
-        stopMapWatch();
+        // The runtime closes the old map synchronously when consent is withdrawn.
         closeMap();
+        stopMapWatch();
         tools.clear();
         fix = null;
         selected = null;
@@ -441,6 +447,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         }
     }
     boolean satellite, referenceArea;
+    int referenceRadiusMeters = 500;
     void toggleBasemap() {
         satellite = !satellite;
         if (map != null)
@@ -450,11 +457,35 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         referenceArea = !referenceArea;
         updateArea();
     }
+    void editRadius(Runnable changed) {
+        EditText input = new EditText(this);
+        input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        input.setText(String.valueOf(referenceRadiusMeters));
+        input.selectAll();
+        input.setContentDescription(getString(pv_target_range));
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this).setTitle(pv_target_range)
+                .setView(input).setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok, null).create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(-1).setOnClickListener(view -> {
+            try {
+                setReferenceRadius(Integer.parseInt(input.getText().toString()));
+                dialog.dismiss();
+                changed.run();
+            } catch (IllegalArgumentException error) { input.setError(getString(pv_radius_positive)); }
+        }));
+        dialog.show();
+        input.requestFocus();
+    }
+    void setReferenceRadius(int meters) {
+        if (meters < 1) throw new IllegalArgumentException("Radius must be positive");
+        referenceRadiusMeters = meters;
+        updateArea();
+    }
     private void updateArea() {
         if (map == null)
             return;
         if (referenceArea && selected != null)
-            map.setTargetArea(selected, 500);
+            map.setTargetArea(selected, referenceRadiusMeters);
         else
             map.clearTargetArea();
     }
@@ -706,7 +737,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         ui.subtitle.setPadding(picked ? 0 : ui.dp(6), 0, 0, 0);
         String subtitle = picked ? fmt.point(selected)
                 : fix == null    ? ui.s(pv_no_fix)
-                                 : getString(pv_fresh_ago, age);
+                                 : fmt.age(fix, age);
         if (picked && foreground && map != null && mapVisible) {
             pickedAddress.update(map, selected, false, this::render);
             subtitle = pickedAddress.address != null ? pickedAddress.address
@@ -738,13 +769,20 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (allowed && shown != null)
             fields.add(android.util.Pair.create(pv_crs_label, ui.chip.getText().toString()));
         String spoken = picked ? fmt.point(selected) : fmt.sample(fix);
-        if (picked && referenceArea) {
-            fields.add(android.util.Pair.create(pv_target_range, "500 m"));
-            spoken += "\n" + fmt.row(pv_target_range, "500 m");
-            if (fix != null && ready() && selected.coordinateSystem == fix.coordinate.coordinateSystem)
-                fields.add(android.util.Pair.create(pv_target_distance,
-                        String.format(
-                                java.util.Locale.getDefault(), "%.0f m", selected.distanceTo(fix.coordinate))));
+        if (picked) {
+            ui.readings.range.setText(referenceArea ? pv_area_clear : pv_area_action);
+            ui.readings.radius.setText(getString(pv_target_range) + "   " + referenceRadiusMeters + " m  ›");
+            if (fix != null && ready() && selected.coordinateSystem == fix.coordinate.coordinateSystem) {
+                fields.add(android.util.Pair.create(pv_target_distance, String.format(
+                        java.util.Locale.getDefault(), "%.0f m", selected.distanceTo(fix.coordinate))));
+                fields.add(android.util.Pair.create(pv_device_fix, ui.s(usableFix() ? pv_current : pv_previous)));
+                fields.add(android.util.Pair.create(pv_device_time, fmt.age(fix, age)));
+                fields.add(android.util.Pair.create(pv_source, fmt.source(fix.details)));
+                fields.add(android.util.Pair.create(pv_accuracy, fmt.accuracy(fix)));
+            }
+            else fields.add(android.util.Pair.create(pv_target_distance, ui.s(pv_no_fix)));
+            spoken += "\n" + fmt.row(pv_target_range, referenceRadiusMeters + " m");
+            for (android.util.Pair<Integer, String> field : fields) spoken += "\n" + fmt.row(field.first, field.second);
         } else if (!picked && allowed && fix != null)
             fields.addAll(fmt.observations(fix, usableFix() ? bearing : null));
         ui.readings.update(allowed ? shown : null, picked, spoken, fields);

@@ -31,10 +31,10 @@ final class InspectorFormat {
                 ? s(pv_unknown)
                 : String.format(Locale.getDefault(), "± %.0f m", fix.horizontalAccuracyMeters);
     }
-    java.util.List<android.util.Pair<Integer, String>> observations(LocationFix fix, Double heading) {
-        LocationDetails d = fix.details;
+    String source(LocationDetails d) { return source(d.source); }
+    String source(LocationDetails.Source kind) {
         int source;
-        switch (d.source) {
+        switch (kind) {
             case GNSS:
                 source = pv_gnss;
                 break;
@@ -56,11 +56,18 @@ final class InspectorFormat {
             default:
                 source = pv_unknown;
         }
+        return s(source);
+    }
+    String age(LocationFix fix, long seconds) {
+        return context.getString(fix.sampledAtMs == null ? pv_received_ago : pv_fresh_ago, seconds);
+    }
+    java.util.List<android.util.Pair<Integer, String>> observations(LocationFix fix, Double heading) {
+        LocationDetails d = fix.details;
         String environment = s(d.environment == LocationDetails.Environment.INDOOR ? pv_indoor
                         : d.environment == LocationDetails.Environment.OUTDOOR     ? pv_outdoor
                                                                                    : pv_undetermined);
         java.util.List<android.util.Pair<Integer, String>> fields = new java.util.ArrayList<>();
-        fields.add(android.util.Pair.create(pv_source, s(source)));
+        fields.add(android.util.Pair.create(pv_source, source(d)));
         fields.add(android.util.Pair.create(pv_environment, environment));
         if (d.satellites != null)
             fields.add(android.util.Pair.create(pv_satellites, d.satellites.toString()));

@@ -296,7 +296,8 @@ import Foundation
                 }
                 if started {
                     let configuration = ProviderConfiguration(attempt: generation, single: self.isSingle,
-                        usesVendorDefaults: self.activeSettings.usesVendorDefaults, coordinateSystem: self.coordinateSystem,
+                        usesVendorDefaults: self.activeSettings.usesVendorDefaults,
+                        overrides: Set(BaiduLocationSettings.Option.allCases.filter(self.activeSettings.overrides)), coordinateSystem: self.coordinateSystem,
                         values: active.effectiveSettings)
                     self.lastConfiguration = configuration
                     if self.configurations.count == 8 { self.configurations.removeFirst() }

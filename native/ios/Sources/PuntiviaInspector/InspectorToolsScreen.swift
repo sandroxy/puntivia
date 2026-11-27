@@ -8,7 +8,8 @@ final class ToolUpdates: ObservableObject {}
 @MainActor final class InspectorToolsScreen: UIViewController {
   enum Page: String {
     case home = "tools"
-    case requests, systems, health
+    case requests, systems, health, settings, catalog, snapshot, callbacks
+    case field = "edit_setting"
   }
   unowned let owner: PuntiviaInspectorController
   let page: Page
@@ -50,11 +51,26 @@ final class ToolUpdates: ObservableObject {}
   override func viewWillDisappear(_ animated: Bool) {
     super.viewWillDisappear(animated)
     stopSearch()
-    stopOwned()
+    if isMovingFromParent || isBeingDismissed || owner.selectedIndex != 1 { stopOwned() }
   }
   func open(_ page: Page) {
-    navigationController?.pushViewController(
-      InspectorToolsScreen(owner: owner, page: page), animated: true)
+    if page == .settings {
+      let editor = owner.configurationEditor
+      editor.select(editor.single, runtime: owner.runtime)
+    }
+    if page == .snapshot { owner.configurationEditor.selected = owner.runtime.lastConfiguration }
+    navigationController?.pushViewController(InspectorToolsScreen(owner: owner, page: page), animated: true)
+  }
+  func applyProfile() {
+    guard owner.allowsConfigurationTests else { return }
+    guard owner.ready else { owner.accessAction(); return }
+    let editor = owner.configurationEditor
+    owner.stopToolRequests()
+    if owner.runtime.hasActiveRequests { editor.sharing = true; return }
+    if editor.single { owner.runtime.singleSettings = editor.draft } else { owner.runtime.watchSettings = editor.draft }
+    let test = InspectorToolsScreen(owner: owner, page: .requests)
+    navigationController?.pushViewController(test, animated: true)
+    test.run(once: editor.single)
   }
   func back() {
     navigationController?.popViewController(animated: !backToMap)
@@ -65,6 +81,7 @@ final class ToolUpdates: ObservableObject {}
     owner.refresh()
   }
   func refreshValues() { if isViewLoaded { updates.objectWillChange.send() } }
+  func editRadius() { owner.mapScreen.editRadius(from: self) { [weak self] in self?.refreshValues() } }
   func setDeadline(_ ms: Int) {
     timeout = ms
     refreshValues()

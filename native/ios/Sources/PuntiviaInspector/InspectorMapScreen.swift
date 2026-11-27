@@ -86,6 +86,10 @@ import UIKit
         sheet.translatesAutoresizingMaskIntoConstraints = false
         sheet.onDetent = { [weak self] in self?.render() }
         sheet.details.addArrangedSubview(readings.content)
+        readings.radius.addAction(UIAction { [weak self] _ in
+            if let self { self.editRadius(from: self) {} }
+        }, for: .touchUpInside)
+        readings.range.addAction(UIAction { [weak self] _ in self?.toggleArea(); self?.render() }, for: .touchUpInside)
         readings.copy.addTarget(self, action: #selector(copyDisplayedPoint), for: .touchUpInside)
         readings.address.addTarget(self, action: #selector(retryAddress), for: .touchUpInside)
         configure(sheet.primary, id: "primary", selector: #selector(primary))
@@ -292,6 +296,27 @@ import UIKit
         } catch let error as LocationProblem { mapError = error; render() } catch {}
     }
     var showsSatellite: Bool { satellite }
+    private(set) var referenceRadiusMeters = 500
+    func editRadius(from presenter: UIViewController, changed: @escaping () -> Void) {
+        let alert = UIAlertController(title: t("target_range"), message: t("radius_positive"), preferredStyle: .alert)
+        alert.addTextField { field in field.keyboardType = .numberPad; field.text = String(self.referenceRadiusMeters) }
+        alert.addAction(UIAlertAction(title: t("cancel"), style: .cancel))
+        let apply = UIAlertAction(title: t("apply"), style: .default) { [weak self, weak alert] _ in
+            if let value = Int(alert?.textFields?.first?.text ?? "") { self?.setReferenceRadius(value); changed() }
+        }
+        alert.addAction(apply)
+        alert.textFields?.first?.addAction(UIAction { [weak alert] _ in
+            let value = Int(alert?.textFields?.first?.text ?? "") ?? 0
+            apply.isEnabled = (1...Int(Int32.max)).contains(value)
+        }, for: .editingChanged)
+        presenter.present(alert, animated: true)
+    }
+    func setReferenceRadius(_ meters: Int) {
+        guard (1...Int(Int32.max)).contains(meters) else { return }
+        referenceRadiusMeters = meters
+        updateArea()
+        render()
+    }
     var showsReferenceArea: Bool { referenceArea }
     func toggleSatellite() {
         satellite.toggle()
@@ -303,7 +328,7 @@ import UIKit
     }
     private func updateArea() {
         if referenceArea, let selected {
-            try? map?.setTargetArea(center: selected, radiusMeters: 500)
+            try? map?.setTargetArea(center: selected, radiusMeters: Double(referenceRadiusMeters))
         } else {
             map?.clearTargetArea()
         }
@@ -495,7 +520,7 @@ import UIKit
         sheet.dot.isHidden = picked; sheet.dot.backgroundColor = usableFix ? .pvSuccess : .pvMuted
         sheet.mode.text = t(picked ? "manual_selection" : allowed && owner.authorized && owner.services != false ? "live_location" : "permission_state")
         sheet.title.text = t(picked ? "selection" : state)
-        var subtitle = fix == nil ? t("no_fix") : String(format: t("fresh_ago"), Int(age))
+        var subtitle = fix == nil ? t("no_fix") : String(format: t(fix?.sampledAtMs == nil ? "received_ago" : "fresh_ago"), Int(age))
         if picked, let selected {
             if appeared, let map {
                 pickedAddress.update(map: map, point: selected, device: false) { [weak self] in self?.render() }
@@ -524,9 +549,16 @@ import UIKit
         sheet.header.accessibilityLabel = t(expanded ? "collapse" : "expand")
         sheet.header.accessibilityValue = [sheet.title.text ?? "", subtitle].joined(separator: ". ")
         var fields: [(String,String)] = shown.map { [("crs_label", $0.coordinateSystem.displayName)] } ?? []
-        if picked, let selected, referenceArea {
-            fields.append(("target_range", "500 m"))
-            if let fix, owner.ready, let meters = try? selected.distance(to: fix.coordinate) { fields.append(("target_distance", String(format: "%.0f m", meters))) }
+        if picked, let selected {
+            readings.radius.setTitle(t("target_range") + "   \(referenceRadiusMeters) m  ›", for: .normal)
+            readings.range.setTitle(t(referenceArea ? "area_clear" : "area_action"), for: .normal)
+            if let fix, owner.ready, let meters = try? selected.distance(to: fix.coordinate) {
+                fields += [("target_distance", String(format: "%.0f m", meters)),
+                           ("device_fix", t(usableFix ? "current" : "previous")),
+                           ("device_time", String(format: t(fix.sampledAtMs == nil ? "received_ago" : "fresh_ago"), Int(age))),
+                           ("source", t(fix.details.source == .system ? "system_source" : "unknown")),
+                           ("accuracy", t.accuracy(fix))]
+            } else { fields.append(("target_distance", t("no_fix"))) }
         } else if !picked, let fix { fields += t.observations(fix, heading: usableFix ? bearing : nil) }
         let spoken = picked ? ([shown.map(t.point) ?? ""] + fields.map(t.row)).joined(separator: "\n") : t.sample(fix)
         readings.render(point: allowed ? shown : nil, picked: picked, label: spoken, fields: allowed ? fields : [], text: t)

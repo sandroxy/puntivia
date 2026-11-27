@@ -18,6 +18,26 @@ import SwiftUI
     updates = screen.updates
   }
 
+  private var title: String {
+    switch screen.page {
+    case .home: return t("tools_title")
+    case .settings: return t("settings_title")
+    case .field:
+      let field = owner.configurationEditor.field.metadata
+      return t.usesChineseLabels ? field.chinese : field.english
+    default: return t(screen.page.rawValue)
+    }
+  }
+  private var backLabel: String {
+    if screen.backToMap { return t("map") }
+    switch screen.page {
+    case .home: return t("return_host")
+    case .field: return t("edit_setting")
+    case .catalog: return t("settings_title")
+    case .snapshot: return t("profile_back")
+    default: return t("tools")
+    }
+  }
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 0) {
@@ -34,7 +54,7 @@ import SwiftUI
             } label: {
               HStack(spacing: 4) {
                 InspectorToolComponents.icon("back", 17)
-                Text(t(screen.page == .home ? "return_host" : screen.backToMap ? "map" : "tools")).font(InspectorToolComponents.font(13))
+                Text(backLabel).font(InspectorToolComponents.font(13))
               }
               .foregroundColor(InspectorToolComponents.color(.pvSub)).frame(minHeight: 44)
             }.accessibilityIdentifier("puntivia.back")
@@ -45,14 +65,15 @@ import SwiftUI
           ).font(InspectorToolComponents.font(10.5, .medium))
             .padding(.horizontal, 8).padding(.vertical, 6).toolPanel(.pvCanvas, radius: 16)
         }.frame(minHeight: 39)
-        Text(t(screen.page == .home ? "tools_title" : screen.page.rawValue))
+        Text(title)
           .font(InspectorToolComponents.font(t.usesChineseLabels ? 32 : 29, .bold)).tracking(-1.4)
-          .padding(.top, 18).padding(.bottom, 18).accessibilityAddTraits(.isHeader)
+          .padding(.top, 18).padding(.bottom, [.settings, .field].contains(screen.page) ? 4 : 18).accessibilityAddTraits(.isHeader)
         switch screen.page {
         case .home: home
         case .requests: requests
         case .systems: systems
         case .health: health
+        default: InspectorConfigurationPage(screen: screen, editor: owner.configurationEditor)
         }
       }.padding(.horizontal, 21).padding(.top, 7).padding(.bottom, 98)
     }.frame(maxWidth: .infinity).background(InspectorToolComponents.color(.pvCanvas)).foregroundColor(
@@ -73,6 +94,16 @@ import SwiftUI
     control("requests", action: { screen.open(.requests) }) {
       InspectorToolComponents.hero(t("requests"), seconds: first, caption: t("latest_first"))
     }
+    InspectorToolComponents.section(t("observations"))
+    VStack(spacing: 0) {
+      control("settings", action: { screen.open(.settings) }) {
+        InspectorToolComponents.row(t("settings_title"), hint: "iOS · BMKLocationKit 2.1.4", icon: "chevron")
+      }
+      InspectorToolComponents.rule
+      control("callbacks", action: { screen.open(.callbacks) }) {
+        InspectorToolComponents.row(t("callbacks"), icon: "chevron")
+      }
+    }.toolPanel()
     control("systems", action: { screen.open(.systems) }) {
       InspectorToolComponents.shortcut(t("systems"), t("systems_sub"), crs, art: "systems")
     }.padding(.top, 12)
@@ -101,6 +132,11 @@ import SwiftUI
     InspectorToolComponents.segments(
       ["15 s", "90 s"], index: screen.timeout == 15000 ? 0 : 1, ids: ["deadline", "deadline90"]
     ) { screen.setDeadline($0 == 0 ? 15000 : 90000) }
+    VStack(spacing: 0) {
+      control("snapshot", action: { screen.open(.snapshot) }) { InspectorToolComponents.row(t("snapshot"), icon: "chevron") }
+      InspectorToolComponents.rule
+      control("settings", action: { screen.open(.settings) }) { InspectorToolComponents.row(t("settings_title"), icon: "chevron") }
+    }.toolPanel().padding(.top, 12)
     InspectorToolComponents.section(t("run_tests"))
     VStack(spacing: 0) {
       control("locate", action: { screen.run(once: true) }) {
@@ -187,6 +223,10 @@ import SwiftUI
       ) {
         InspectorToolComponents.row(
           t(owner.mapScreen.showsReferenceArea ? "area_clear" : "area_action"), icon: "target")
+      }
+      InspectorToolComponents.rule
+      control("radius", action: screen.editRadius) {
+        InspectorToolComponents.row(t("target_range"), value: "\(owner.mapScreen.referenceRadiusMeters) m")
       }
       InspectorToolComponents.rule
       InspectorToolComponents.row(t("overseas"), value: t(owner.runtime.allowsOverseas ? "on" : "service_off"))

@@ -12,11 +12,12 @@ import java.util.*;
 import static com.sandrox.puntivia.inspector.R.string.*;
 
 final class InspectorTools {
-    enum Page { HOME, REQUESTS, SYSTEMS, HEALTH }
+    enum Page { HOME, REQUESTS, SYSTEMS, HEALTH, SETTINGS, CATALOG, FIELD, SNAPSHOT, CALLBACKS }
     Page page = Page.HOME;
     private final PuntiviaInspectorActivity host;
     private final InspectorToolLayout layout;
     private final InspectorViews ui;
+    private final InspectorSettings settings;
     private InspectorToolLayout.Hero hero;
     private InspectorToolLayout.Row singleRow, watchRow, base, area, overseas, address, sampleAccuracy,
             sampleSystem, cold;
@@ -46,6 +47,7 @@ final class InspectorTools {
         this.host = host;
         ui = host.ui;
         layout = new InspectorToolLayout(ui);
+        settings = new InspectorSettings(host, this, layout);
     }
     private String s(int key) {
         return ui.s(key);
@@ -55,19 +57,21 @@ final class InspectorTools {
                 : system == CoordinateSystem.GCJ02 ? "GCJ-02"
                                                    : "WGS-84";
     }
-    private boolean backToMap;
+    private boolean backToMap, healthFromCallbacks;
     void openSystemsFromMap() {
         backToMap = true;
         open(Page.SYSTEMS);
     }
     void back() {
+        if (page == Page.HEALTH && healthFromCallbacks) { open(Page.CALLBACKS); return; }
+        if (page.ordinal() >= Page.SETTINGS.ordinal()) { settings.back(); return; }
         if (backToMap) host.showPage(true);
         else open(Page.HOME);
     }
     void open(Page selected) {
+        if (selected == Page.HEALTH && page != Page.HEALTH) healthFromCallbacks = page == Page.CALLBACKS;
         if (selected != Page.SYSTEMS) backToMap = false;
-        if (page == Page.REQUESTS && selected != Page.REQUESTS)
-            stopOwned();
+        if (page == Page.REQUESTS && selected == Page.HOME) stopOwned();
         if (selected != Page.SYSTEMS)
             stopSearch();
         if (page != selected) {
@@ -81,13 +85,16 @@ final class InspectorTools {
         boolean home = page == Page.HOME, embedded = !host.standaloneMap();
         int title = home                ? pv_tools_title
                 : page == Page.REQUESTS ? pv_requests
-                : page == Page.SYSTEMS  ? pv_systems
+                : page == Page.SETTINGS ? pv_settings_title : page == Page.CATALOG ? pv_catalog : page == Page.FIELD ? pv_edit_setting
+                : page == Page.SNAPSHOT ? pv_snapshot : page == Page.CALLBACKS ? pv_callbacks : page == Page.SYSTEMS ? pv_systems
                                         : pv_health;
-        layout.heading(title,
+        layout.heading(page == Page.FIELD ? settings.fieldLabel() : s(title),
                 s(embedded ? pv_host_session
                                 : host.coldTools ? pv_cold_session
                                                  : pv_session),
-                home ? (embedded ? host::finish : null) : this::back, home && embedded ? pv_return_host : backToMap ? pv_map : pv_tools);
+                home ? (embedded ? host::finish : null) : this::back, home && embedded ? pv_return_host : backToMap ? pv_map : page == Page.FIELD ? pv_edit_setting :
+                page == Page.CATALOG ? pv_settings_title : page == Page.SNAPSHOT ? pv_profile_back : pv_tools,
+                page == Page.SETTINGS || page == Page.FIELD);
         choices = null;
         timeline = null;
         attemptCards.clear();
@@ -99,6 +106,10 @@ final class InspectorTools {
         switch (page) {
             case HOME:
                 hero = layout.new Hero(true, crs(host.runtime.coordinateSystem), () -> open(Page.REQUESTS));
+                layout.section(pv_observations);
+                LinearLayout config = layout.panel();
+                layout.row(config, "settings", s(pv_settings_title), "Android · 9.7.0", R.drawable.pv_chevron, () -> settings.enter(Page.SETTINGS));
+                layout.row(config, "callbacks", s(pv_callbacks), "", R.drawable.pv_chevron, () -> settings.enter(Page.CALLBACKS));
                 layout.shortcut(pv_systems, pv_systems_sub, R.drawable.pv_art_systems, "systems",
                               () -> open(Page.SYSTEMS))
                         .setText(crs(host.runtime.coordinateSystem));
@@ -116,6 +127,7 @@ final class InspectorTools {
             case HEALTH:
                 health();
                 break;
+            default: settings.show(); break;
         }
         update();
     }
@@ -126,6 +138,9 @@ final class InspectorTools {
             timeout = i == 0 ? 15000 : 90000;
             update();
         });
+        LinearLayout config = layout.panel();
+        layout.row(config, "snapshot", s(pv_snapshot), "", R.drawable.pv_chevron, settings::snapshot);
+        layout.row(config, "settings", s(pv_settings_title), "", R.drawable.pv_chevron, () -> settings.enter(Page.SETTINGS));
         layout.section(pv_run_tests);
         LinearLayout group = layout.panel();
         singleRow =
@@ -138,6 +153,7 @@ final class InspectorTools {
         sampleAccuracy = layout.row(samplePanel, "accuracy", s(pv_accuracy), "", 0, null);
         sampleSystem = layout.row(samplePanel, "sampleSystem", s(pv_crs_label), "", 0, null);
     }
+    private void editRadius() { host.editRadius(() -> open(Page.SYSTEMS)); }
     private void systems() {
         boolean bd = host.runtime.coordinateSystem == CoordinateSystem.BD09LL;
         layout.systemPanel(crs(host.runtime.coordinateSystem));
@@ -172,6 +188,8 @@ final class InspectorTools {
             host.toggleArea();
             update();
         });
+        InspectorToolLayout.Row radius = layout.row(map, "radius", s(pv_target_range), "", R.drawable.pv_chevron, this::editRadius);
+        radius.value(host.referenceRadiusMeters + " m");
         layout.row(map, "overseas", s(pv_overseas), "", 0, null)
                 .value(s(host.runtime.allowsOverseas ? pv_on : pv_service_off));
         if (host.preferredOverseas() != null)
@@ -269,6 +287,7 @@ final class InspectorTools {
         return String.format(Locale.getDefault(), "%.2f", ms / 1000.0);
     }
     void update() {
+        if (page.ordinal() >= Page.SETTINGS.ordinal()) { settings.update(); return; }
         List<DiagnosticEvent> events = host.runtime.recentDiagnostics();
         DiagnosticEvent first = null, last505 = null, error = null;
         for (DiagnosticEvent event : events) {
@@ -483,7 +502,7 @@ final class InspectorTools {
         }
         update();
     }
-    private void run(boolean once) {
+    void run(boolean once) {
         if (once ? gettingOne : watching) {
             finish(once);
             status = pv_cancelled;
@@ -562,6 +581,7 @@ final class InspectorTools {
         finish(false);
     }
     void clear() {
+        settings.clear();
         stopSearch();
         referenceAddress = null;
         stopOwned();

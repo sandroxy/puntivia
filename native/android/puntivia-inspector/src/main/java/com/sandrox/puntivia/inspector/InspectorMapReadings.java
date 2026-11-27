@@ -14,7 +14,8 @@ final class InspectorMapReadings {
     final LinearLayout content, coordinates, words, metadata;
     final ImageView copy;
     final TextView address;
-    final LinearLayout addressRow;
+    final LinearLayout addressRow, rangeActions;
+    final TextView radius, range;
     private final InspectorViews u;
     private final View before, after;
     private final TextView empty;
@@ -56,6 +57,14 @@ final class InspectorMapReadings {
         empty.setText(pv_no_fix);
         content.addView(empty);
         content.addView(after, new LinearLayout.LayoutParams(1, 0, 1));
+        rangeActions = u.row();
+        range = u.text(12, u.accent, true); radius = u.text(12, u.accent, true);
+        range.setTag("puntivia.rangeToggle"); radius.setTag("puntivia.radiusValue");
+        for (TextView control : new TextView[]{range, radius}) {
+            control.setGravity(Gravity.CENTER); control.setMinHeight(u.dp(44)); control.setFocusable(true);
+            rangeActions.addView(control, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
+        }
+        content.addView(rangeActions);
         metadata = u.column();
         content.addView(metadata);
         addressRow = field();
@@ -76,6 +85,7 @@ final class InspectorMapReadings {
         return row;
     }
     void update(GeoPoint point, boolean picked, String spoken, List<Pair<Integer, String>> fields) {
+        rangeActions.setVisibility(picked ? View.VISIBLE : View.GONE);
         coordinates.setVisibility(point == null ? View.GONE : View.VISIBLE);
         empty.setVisibility(point == null ? View.VISIBLE : View.GONE);
         before.setVisibility(picked ? View.VISIBLE : View.GONE);

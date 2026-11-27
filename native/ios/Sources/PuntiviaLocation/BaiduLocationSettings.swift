@@ -126,6 +126,10 @@ public struct BaiduLocationSettings {
         }
         return result
     }
+    /// Compares two drafts without exposing private option contents.
+    public func hasSameOverride(_ key: Option, as other: Self) -> Bool {
+        overrides[key] == other.overrides[key]
+    }
     public func preview(single: Bool) -> [String: String] {
         let args = arguments(single: single)
         var result = [String: String]()
@@ -141,6 +145,7 @@ public struct BaiduLocationSettings {
 public struct ProviderConfiguration {
     public let attempt: Int
     public let single, usesVendorDefaults: Bool
+    public let overrides: Set<BaiduLocationSettings.Option>
     public let coordinateSystem: CoordinateSystem
     public let values: [String: String]
 }

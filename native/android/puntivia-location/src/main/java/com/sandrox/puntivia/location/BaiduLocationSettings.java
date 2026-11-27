@@ -188,6 +188,10 @@ public final class BaiduLocationSettings {
         return new BaiduLocationSettings(usesVendorDefaults, values);
     }
     public boolean overrides(Option key) { return changes.containsKey(key); }
+    /** Compares drafts without exposing private option contents. */
+    public boolean hasSameOverride(Option key, BaiduLocationSettings other) {
+        return Objects.equals(changes.get(key), other.changes.get(key));
+    }
     boolean indoor() { return Boolean.parseBoolean(changes.get(Option.INDOOR)); }
     public Map<Option, String> preview(boolean single, CoordinateSystem system) {
         return read(makeOptions(single, system));

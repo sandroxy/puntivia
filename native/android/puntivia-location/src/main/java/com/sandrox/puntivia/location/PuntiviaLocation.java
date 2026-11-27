@@ -404,7 +404,7 @@ public final class PuntiviaLocation {
         try {
             LocationClientOption options = settings.makeOptions(single, coordinateSystem);
             provider = new LocationClient(context, options);
-            lastConfiguration = new ProviderConfiguration(attempt, single, settings.usesVendorDefaults,
+            lastConfiguration = new ProviderConfiguration(attempt, single, settings,
                     coordinateSystem, settings.read(provider.getLocOption()));
             if (configurations.size() == 8) configurations.removeFirst();
             configurations.addLast(lastConfiguration);

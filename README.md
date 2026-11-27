@@ -12,13 +12,17 @@ Puntivia 基于百度地图开放平台，为移动应用提供统一的前台�
 
 目前可通过本地源码接入 Android 7.0（API 24）及以上和 iOS 15 及以上的原生应用。地图模块依赖定位模块的会话与坐标契约。单独使用定位时只需链接定位模块。
 
+## 定位配置
+
+单次与持续请求各有一份初始配置。Android 持续采用高精度、首点准确性优先、5 秒扫描，iOS 持续采用导航级精度与 5 米距离过滤。宿主可替换配置，Inspector 可以逐项修改、恢复初始组合、选择当前 SDK 默认并读取实际服务本次请求的客户端配置。Android 的室内引擎随完整包提供，iOS 的室内变体可按需链接。[配置清单与回包解释](contract/provider-settings.md) · [原生接入](DEVELOPMENT.md)
+
 ## 地图首页与调试入口
 
-宿主可以从设置页、调试面板或任意原生入口打开专项工具。Android 继承 `PuntiviaInspectorActivity` 并从 `provideRuntime()` 返回宿主的定位会话。iOS 展示 `PuntiviaInspectorController(runtime: runtime)`。默认进入工具页，读取当前会话的近期诊断。打开工具不会申请权限或创建定位订阅。
+宿主可以从设置页、调试面板或任意原生入口打开专项工具。Android 继承 `PuntiviaInspectorActivity` 并从 `provideRuntime()` 返回宿主的定位会话。iOS 展示 `PuntiviaInspectorController(runtime: runtime)`。默认进入工具页，读取当前会话的近期诊断。打开工具不会申请权限或创建定位订阅。嵌入宿主也可在 Android 重写 `allowsConfigurationTests()` 或在 iOS 传入 `allowsConfigurationTests: true`，允许用户手动发起配置测试。其他订阅仍在用定位时，Inspector 保留草稿。
 
 独立地图宿主可在 Android 启用 `standaloneMap()`，在 iOS 传入 `InspectorMapHost`。宿主负责隐私决定、系统授权和下次启动配置。取得同意与前台权限后，地图开始订阅位置。离开地图或切到后台时释放本页订阅。
 
-从地图标题旁的坐标系标签可打开此次会话的坐标说明，返回时会回到地图。工具页提供定位请求、坐标与地图、权限与诊断三个入口。请求记录可展开每次尝试，核对阶段、原始码和耗时。
+从地图标题旁的坐标系标签可打开此次会话的坐标说明，返回时会回到地图。工具页提供定位请求、定位配置、回调与采用、坐标与地图和权限与诊断。请求记录可展开每次尝试，核对阶段、原始码和耗时。
 
 设备点以圆心对齐，所选点以图钉尖端对齐。首个新鲜位置、每次选点和手动回中，各把目标移到顶部工具栏下沿与卡片最终顶边之间的中点一次。首点前已拖图或选点时保留视野。拉高卡片、滚动详情、地址返回和后续定位均保留地图位置。
 
@@ -37,6 +41,6 @@ Puntivia 基于百度地图开放平台，为移动应用提供统一的前台�
 
 默认仅接受宿主所选的国内坐标系。配置时显式启用 `allowsOverseas` 后，海外定位和地图选点标为 WGS-84。在默认国内模式下，若网络先返回境外 WGS-84 点，插件会在同一请求的期限内继续等候可用位置。到期仍只有境外点时，返回 `coordinateSystemUnavailable`。百度鉴权失败会立即返回原始错误码。网络、SIM 和系统语言不参与坐标系选择。
 
-Android 应用需在最终打包时原样保留 `liblocSDK8b.so`。iOS 消费者需恢复校验过的百度二进制依赖，地图宿主还需打包对应架构的资源。具体配置见[开发指南](DEVELOPMENT.md)。
+Android 应用需在最终打包时原样保留 `liblocSDK8b.so` 和 `libindoor.so`。iOS 消费者需恢复校验过的百度二进制依赖，地图宿主还需打包对应架构的资源。具体配置见[开发指南](DEVELOPMENT.md)。
 
 接口契约见[前台定位与地图坐标](contract/location.md)，模块边界见[架构设计](doc/architecture.md)。双端验收宿主位于 [integrated-plugins](https://github.com/sandroxy/integrated-plugins)。

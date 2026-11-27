@@ -1,18 +1,26 @@
 package com.sandrox.puntivia.location;
 
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.Map;
+import java.util.Set;
 
 /** Readback from the client that serves this request, including when a single joins a watch. */
 public final class ProviderConfiguration {
     public final long attempt;
     public final boolean single, usesVendorDefaults;
     public final CoordinateSystem coordinateSystem;
+    public final Set<BaiduLocationSettings.Option> overrides;
     public final Map<BaiduLocationSettings.Option, String> values;
-    ProviderConfiguration(long attempt, boolean single, boolean vendor, CoordinateSystem system,
+    ProviderConfiguration(long attempt, boolean single, BaiduLocationSettings settings, CoordinateSystem system,
                           Map<BaiduLocationSettings.Option, String> values) {
         this.attempt = attempt;
         this.single = single;
-        usesVendorDefaults = vendor;
+        usesVendorDefaults = settings.usesVendorDefaults;
+        EnumSet<BaiduLocationSettings.Option> keys = EnumSet.noneOf(BaiduLocationSettings.Option.class);
+        for (BaiduLocationSettings.Option key : BaiduLocationSettings.Option.values())
+            if (settings.overrides(key)) keys.add(key);
+        overrides = Collections.unmodifiableSet(keys);
         coordinateSystem = system;
         this.values = values;
     }

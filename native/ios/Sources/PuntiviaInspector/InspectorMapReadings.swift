@@ -4,7 +4,8 @@ import UIKit
 /// The selected point and device share one coordinate header. Address retry and copy remain separate actions.
 @MainActor final class InspectorMapReadings {
   let content = UIStackView(), coordinate = UIStackView(), copy = UIButton(type: .system)
-  let address = UIButton(type: .system)
+  let address = UIButton(type: .system), radius = UIButton(type: .system), range = UIButton(type: .system)
+  private let rangeActions = UIStackView()
   private let axes = [UILabel(), UILabel()], numbers = [UILabel(), UILabel()]
   private let topSpace = UIView(), bottomSpace = UIView(), fields = UIStackView(), empty = UILabel()
   private let meta = UIStackView()
@@ -55,7 +56,14 @@ import UIKit
     address.contentHorizontalAlignment = .fill
     address.contentEdgeInsets = .zero
     address.setContentHuggingPriority(.required, for: .vertical)
-    [rule, topSpace, coordinate, empty, bottomSpace, fields].forEach(content.addArrangedSubview)
+    rangeActions.distribution = .fillEqually
+    range.accessibilityIdentifier = "puntivia.rangeToggle"; radius.accessibilityIdentifier = "puntivia.radiusValue"
+    for button in [range, radius] {
+      button.titleLabel?.font = InspectorStyle.text(12, .semibold); button.tintColor = .pvAccent
+      button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+      rangeActions.addArrangedSubview(button)
+    }
+    [rule, topSpace, coordinate, empty, bottomSpace, rangeActions, fields].forEach(content.addArrangedSubview)
     content.setCustomSpacing(10, after: rule)
     content.setCustomSpacing(10, after: coordinate)
     topSpace.heightAnchor.constraint(equalTo: bottomSpace.heightAnchor).isActive = true
@@ -84,6 +92,7 @@ import UIKit
     point: GeoPoint?, picked: Bool, label: String, fields values: [(String, String)],
     text: InspectorText
   ) {
+    rangeActions.isHidden = !picked
     coordinate.isHidden = point == nil
     empty.text = text("no_fix")
     empty.isHidden = point != nil

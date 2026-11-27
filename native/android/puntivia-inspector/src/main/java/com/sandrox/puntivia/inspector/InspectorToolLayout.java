@@ -49,7 +49,7 @@ final class InspectorToolLayout {
         if (u.context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true))
             view.setForeground(u.context.getDrawable(ripple.resourceId));
     }
-    void heading(int title, String session, Runnable back, int backLabel) {
+    void heading(String title, String session, Runnable back, int backLabel, boolean hasSubtitle) {
         page.removeAllViews();
         u.toolScroll.scrollTo(0, 0);
         LinearLayout bar = u.row();
@@ -74,10 +74,10 @@ final class InspectorToolLayout {
         page.addView(bar);
         gap(page, 18);
         boolean chinese = u.context.getResources().getConfiguration().getLocales().get(0).getLanguage().equals("zh");
-        TextView heading = text(u.s(title), chinese ? 32 : 29, u.ink, true);
+        TextView heading = text(title, chinese ? 32 : 29, u.ink, true);
         heading.setLetterSpacing(-.045f);
         page.addView(heading);
-        gap(page, 18);
+        gap(page, hasSubtitle ? 4 : 18);
     }
     void section(int title) {
         gap(page, 19);

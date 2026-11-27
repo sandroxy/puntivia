@@ -12,13 +12,17 @@ Puntivia provides foreground location and map coordinates for mobile application
 
 Local source integration supports Android 7.0 (API 24) or later and iOS 15 or later. The map module uses the location module’s session and coordinate contract. Location-only consumers can link the location module on its own.
 
+## Location settings
+
+Single and continuous requests have independent initial profiles. Android starts continuous tracking with high accuracy, accuracy-first acquisition and a five-second scan interval. iOS requests navigation accuracy with a five-meter distance filter. Hosts can change either profile. Inspector can restore the initial profile, choose the linked SDK defaults and read the serving client's effective options. Android includes the indoor engine. iOS hosts can select a separate indoor package. [Provider settings](contract/provider-settings.md) · [Native integration](DEVELOPMENT.md)
+
 ## Map home and inspector
 
-Hosts can open the inspector from settings, a diagnostics panel or any native entry point. On Android, subclass `PuntiviaInspectorActivity` and return the host's runtime from `provideRuntime()`. On iOS, present `PuntiviaInspectorController(runtime: runtime)`. The default Tools tab reads recent diagnostics. Opening it creates no location subscription and requests no permissions.
+Hosts can open the inspector from settings, a diagnostics panel or any native entry point. On Android, subclass `PuntiviaInspectorActivity` and return the host's runtime from `provideRuntime()`. On iOS, present `PuntiviaInspectorController(runtime: runtime)`. The default Tools tab reads recent diagnostics. Opening it creates no location subscription and requests no permissions. An embedded host can enable explicit test requests by overriding `allowsConfigurationTests()` on Android or passing `allowsConfigurationTests: true` on iOS. The inspector retains its draft while another owner uses the shared provider.
 
 A standalone map host supplies privacy decisions, authorization and next-launch preferences through `standaloneMap()` on Android or `InspectorMapHost` on iOS. The foreground map starts positioning after consent and authorization. Leaving the page releases its subscription.
 
-The coordinate badge opens the current session’s coordinate settings and returns to the map. Tools includes location requests, coordinate and map checks, and access and diagnostics. Expand an attempt to inspect its stages, native codes and elapsed times.
+The coordinate badge opens the current session’s coordinate settings and returns to the map. Tools includes location requests, provider settings, received and accepted callbacks, coordinate and map checks, and access and diagnostics. Expand an attempt to inspect its stages, native codes and elapsed times.
 
 The first fresh fix, each selection and each recenter action place the device dot’s center or the pin’s tip halfway between the toolbar and the settled sheet. Browsing before the first fix preserves the viewport. Expanding or scrolling the sheet, receiving an address and subsequent fixes leave the viewport in place.
 
@@ -37,6 +41,6 @@ Hosts can control the camera and zoom, switch basemaps, observe readiness and lo
 
 In the default domestic mode, the first fix must match the selected coordinate system. If the network supplies an overseas WGS-84 point first, the request keeps waiting until its original deadline. It reports `coordinateSystemUnavailable` if every sample was outside coverage. A Baidu authentication failure returns its native status immediately. Network, SIM and device language do not select the coordinate system.
 
-Android applications must preserve the packaged bytes of `liblocSDK8b.so`. iOS consumers restore the verified Baidu binaries, and map hosts bundle the resources for their selected platform slice. See the [development guide](DEVELOPMENT.md).
+Android applications must preserve the packaged bytes of `liblocSDK8b.so` and `libindoor.so`. iOS consumers restore the verified Baidu binaries, and map hosts bundle the resources for their selected platform slice. See the [development guide](DEVELOPMENT.md).
 
 See the [location contract](contract/location.md), [architecture](doc/architecture.md) and [native consumer hosts](https://github.com/sandroxy/integrated-plugins).

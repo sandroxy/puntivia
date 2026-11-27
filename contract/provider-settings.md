@@ -5,7 +5,7 @@ Android 取值以线上 9.6.6.1 和当前 `BaiduMapSDK_Location_All:9.7.0` 的�
 ## 配置如何生效
 
 - `BaiduLocationSettings.initial` 提供线上初始组合。`vendorDefaults` 新建供应商选项或管理器，从该版本默认值开始。两种起点都保留进程级坐标约定。默认 GCJ‑02，宿主可在下次进程初始化时选择 BD‑09LL。境外 WGS‑84 由进程的境外策略决定。BD‑09MC 是投影米坐标，定位与地图公共接口只接收带坐标系的经纬度。
-- 单次和持续各持一份不可变配置。宿主可在主线程替换下一会话的配置。新建客户端时应用，入组单次沿用正在服务的客户端。单次客户端中途加入持续订阅时，运行时切换到持续配置并保留已有请求的超时、取消和采样顺序。旧客户端的回包通过代次隔离。Inspector 中的修改先进入草稿，独立宿主明确新开测试请求后生效。嵌入入口可以观察宿主。
+- 单次和持续各持一份不可变配置。宿主可在主线程替换下一会话的配置。新建客户端时应用，入组单次沿用正在服务的客户端。单次客户端中途加入持续订阅时，运行时切换到持续配置并保留已有请求的超时、取消和采样顺序。旧客户端的回包通过代次隔离。Inspector 中的修改先进入草稿，独立宿主明确新开测试请求后生效。嵌入入口默认观察宿主，宿主也可显式开放配置测试。其他订阅仍在使用定位时，Inspector 保留草稿，待其自然结束后再新开请求。
 - Android 通过订阅 `configuration()`、iOS 通过 `subscription.configuration` 读取实际服务本次请求的客户端。iOS 在鉴权和启动完成后有回读。两端留存最近八次已启动客户端的配置。快照显示应用或读取的参数。硬件、系统策略、网络和建筑覆盖决定实际结果。
 - 每个订阅的首点期限从订阅开始计算。SDK 网络或逆地理超时只约束相应原生操作。任何水平精度的有效新定位都能更新。系统权限、隐私同意、AK 始终由宿主提供。
 - 代理地址、用户名、密码和 iOS 用户标识只用于内存中的选项，回读会脱敏。回包对照保存最近收到与最近采用两条观测，无轨迹历史。停止后五分钟清理，撤回同意立即清理原始诊断。每个回包保留自身采样时间与接收时间。缺采样时间时仅报告接收年龄。
@@ -94,4 +94,4 @@ Android 的 `onLocDiagnosticMessage` 保留自身接收时刻、定位类型、�
 
 Puntivia 初始恢复策略是被动观察。选择 Android `LEGACY_WATCHDOG` 后，持续请求每 5 秒检查一次。连续 15 秒没有采用新点时主动请求一次，此后每个检查周期可再次请求。达到 45 秒时重建供应商客户端并沿用订阅期限，时间线标记 `recoveryRequest` 和 `recoveryRestart`。首点超时、单个 watch 的 stale/recovered 通知和此策略相互独立。室内信号弱、系统休眠和移动网络延迟都可能造成沉默，自动重建会重置供应商采集过程，所以仅在宿主明确启用时执行。
 
-Android 完整包提供 libindoor 与 `startIndoorMode`。打开选项后先等有效回包提供楼层，再请求高精度室内模式并记录 SDK 是否接收。iOS 标准 SDK 继续支持 iOS 15。真机室内变体使用官方 2.1.4 室内二进制、CoreBluetooth、CoreMotion、AdSupport 及 ZipArchive 2.6.0，最低 iOS 15.5。Apple Silicon 模拟器使用标准 SDK。宿主须提供蓝牙用途并授权，再显式请求室内定位。iOS 接口仅确认已发起调用。记录建筑和楼层的现场观测后，仍需已知参考点才能判断实际定位误差。普通包的楼层观测本身不证明高精度模式生效。[Android 室内定位](https://lbsyun.baidu.com/docs/android?title=android-locsdk/guide/get-location/indoors) · [iOS 室内定位](https://lbsyun.baidu.com/docs/ios?title=ios-locsdk/guide/get-location/indoors) · [ZipArchive 2.6.0](https://github.com/ZipArchive/ZipArchive/tree/2.6.0)
+Android 完整包提供 libindoor 与 `startIndoorMode`。打开选项后先等有效回包提供楼层，再请求高精度室内模式并记录 SDK 是否接收。iOS 标准 SDK 继续支持 iOS 15。真机室内变体使用官方 2.1.4 室内二进制、CoreBluetooth、CoreMotion、AdSupport 及 ZipArchive 2.6.0，最低 iOS 15.5。Apple Silicon 模拟器使用标准 SDK。宿主须提供蓝牙用途并授权，再显式请求室内定位。iOS 接口仅确认已发起调用。记录建筑和楼层的现场观测后，仍需已知参考点才能判断实际定位误差。选择室内变体也会替换普通定位所用的设备二进制，需在同一宿主回归日常取点。标准包和室内包应分别验证实际移动。两种包的楼层观测均不能单独证明高精度模式生效。[Android 室内定位](https://lbsyun.baidu.com/docs/android?title=android-locsdk/guide/get-location/indoors) · [iOS 室内定位](https://lbsyun.baidu.com/docs/ios?title=ios-locsdk/guide/get-location/indoors) · [ZipArchive 2.6.0](https://github.com/ZipArchive/ZipArchive/tree/2.6.0)
