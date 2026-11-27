@@ -142,7 +142,8 @@ public struct BaiduLocationSettings {
         }
         return result
     }
-    func recordedArguments(single: Bool) -> [String: String] {
+    /// Arguments sent by the selected request path. Private values are redacted.
+    public func recordedArguments(single: Bool) -> [String: String] {
         var result = arguments(single: single)
         if result["userID"] != nil { result["userID"] = "•••" }
         return result
@@ -185,6 +186,9 @@ public struct ProviderObservation {
     public let sampledAt: Date?
     public let accuracyMeters: Double?
     public let source: LocationDetails.Source
+    /// Authorization observed at receipt. Source flags stay absent when the provider omits them.
+    public let permission: LocationAccess.Permission
+    public let simulatedBySoftware, producedByAccessory: Bool?
     public let outcome: String
     public let nativeCode: Int?
     public let floor, buildingID, buildingName: String?

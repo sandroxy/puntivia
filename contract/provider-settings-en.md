@@ -10,6 +10,8 @@ Each admitted location request has a process-local `Subscription.requestId()` on
 
 Requests sharing the same provider have separate IDs and start with zero observations. Their `attempt` identifies the serving provider session. The optional `configuration` captures its actual mode, submitted arguments, readback, readback time, process ID and reported SDK version once available. Decoded observations retain their tagged coordinates. `lastCallback` is the last provider response observed while that request was live. `lastDelivered` is the last position delivered to its listener. Compare attempt and sequence to match them. Completion, failure or cancellation freezes the row. The runtime keeps live requests and up to eight terminal rows in memory. Terminal rows expire after five minutes. Revoking consent clears this history.
 
+iOS observations record the accuracy authorization at receipt and the software simulation and accessory flags supplied with that location. Missing source information stays unknown. Compare these fields with the same request’s `desiredAccuracy` readback, sample timestamp and reported horizontal accuracy.
+
 ## Android 9.7.0
 
 | Option | Accepted value and unit | SDK default | Initial single / watch | Applies when |

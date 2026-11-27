@@ -8,8 +8,11 @@ public struct LocationAccess: Equatable, Sendable {
 
     @MainActor static func snapshot(_ manager: CLLocationManager) async -> Self {
         let enabled = await Task.detached { CLLocationManager.locationServicesEnabled() }.value
-        let authorized = [.authorizedAlways, .authorizedWhenInUse].contains(manager.authorizationStatus)
-        return Self(servicesEnabled: enabled, permission: authorized ? (manager.accuracyAuthorization == .fullAccuracy ? .precise : .approximate) : .none)
+        return Self(servicesEnabled: enabled, permission: permission(of: manager))
+    }
+    @MainActor static func permission(of manager: CLLocationManager) -> Permission {
+        guard [.authorizedAlways, .authorizedWhenInUse].contains(manager.authorizationStatus) else { return .none }
+        return manager.accuracyAuthorization == .fullAccuracy ? .precise : .approximate
     }
 }
 

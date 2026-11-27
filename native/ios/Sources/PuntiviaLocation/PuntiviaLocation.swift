@@ -11,6 +11,7 @@ import Foundation
     public var diagnostics: ((_ stage: String, _ attempt: Int, _ elapsedMs: Int, _ nativeCode: Int?) -> Void)? {
         didSet { diagnosticsRevision += 1 }
     }
+    private lazy var authorizationReader = CLLocationManager()
     private var diagnosticsRevision = 0
     private var journal = DiagnosticJournal()
     private var observers = [UUID: () -> Void]()
@@ -346,6 +347,8 @@ import Foundation
             callbacksInAttempt += 1
             let observation = ProviderObservation(coordinate: point, attempt: attempt, sequence: callbacksInAttempt, receivedAt: received, sampledAt: sample?.timestamp,
                 accuracyMeters: accuracy.flatMap { $0 >= 0 && $0.isFinite ? $0 : nil }, source: details.source,
+                permission: LocationAccess.permission(of: authorizationReader), simulatedBySoftware: sample?.sourceInformation?.isSimulatedBySoftware,
+                producedByAccessory: sample?.sourceInformation?.isProducedByAccessory,
                 outcome: outcome, nativeCode: native?.code, floor: details.floor, buildingID: details.buildingID, buildingName: details.buildingName)
             lastCallback = observation
             history.observed(observation)

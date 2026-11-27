@@ -8,7 +8,8 @@ final class RequestHistoryTests: XCTestCase {
         history.bind(watch, attempt: 42, configuration: nil)
         func sample(_ sequence: Int, _ outcome: String) -> ProviderObservation {
             ProviderObservation(coordinate: nil, attempt: 42, sequence: sequence, receivedAt: Date(), sampledAt: nil,
-                accuracyMeters: 110, source: .unknown, outcome: outcome, nativeCode: nil, floor: nil, buildingID: nil, buildingName: nil)
+                accuracyMeters: 110, source: .unknown, permission: .precise, simulatedBySoftware: nil, producedByAccessory: nil,
+                outcome: outcome, nativeCode: nil, floor: nil, buildingID: nil, buildingName: nil)
         }
         let first = sample(1, "fixAccepted")
         history.observed(first); history.delivered(watch, sample: first)
