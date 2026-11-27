@@ -357,11 +357,18 @@ public final class PuntiviaMap implements Subscription {
         PuntiviaLocation.requireMain();
         if (closed) throw new LocationProblem("mapClosed", "reverseGeocode", "Map is closed");
         java.util.Objects.requireNonNull(listener);
-        if (geocoder == null) geocoder = new PuntiviaGeocoder(surface.getContext(), location);
-        return geocoder.lookup(point, new PuntiviaGeocoder.Listener() {
+        return lookupAddress(point, new PuntiviaGeocoder.Listener() {
             public void onAddress(PlaceAddress value) { listener.onAddress(value.formatted); }
             public void onError(LocationProblem problem) { listener.onError(problem); }
         });
+    }
+
+    /** Looks up the structured address and nearby places for this point on the map. */
+    public Subscription lookupAddress(GeoPoint point, PuntiviaGeocoder.Listener listener) {
+        PuntiviaLocation.requireMain();
+        if (closed) throw new LocationProblem("mapClosed", "reverseGeocode", "Map is closed");
+        if (geocoder == null) geocoder = new PuntiviaGeocoder(surface.getContext(), location);
+        return geocoder.lookup(point, listener);
     }
 
     public void clearPoint() {

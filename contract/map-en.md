@@ -25,6 +25,8 @@ Build one immutable `PointClusters.Index` on a worker thread for a fixed dataset
 
 On iOS the traffic incident layer has its own switch. `BasemapPlace.trafficEventCode` carries the nonzero incident code from that tap. Android circle, arc, text, prism and ground-overlay taps report the named object ID when the provider accepts the tap. Pass a host-owned bitmap descriptor for the Android loading grid, or null to restore the provider grid.
 
+Call `lookupAddress` on a map to obtain a structured `PlaceAddress` and nearby places. `reverseGeocode` returns the formatted address from the same lookup path. Closing the request cancels its callback. Map disposal releases the lookup service. Places attached to a fix, reverse lookup, basemap taps and keyword search retain their respective sources.
+
 ## Search and offline basemaps
 
 Each request owns a native search client, callback and positive timeout in milliseconds. Closing the request cancels it independently. Closing the service or withdrawing consent closes all its requests. A service response can report ambiguous input, no results, network failure or missing service access. Typed native options and results preserve provider-specific fields. A route result retains alternatives, distance, duration, steps and geometry. Preview draws a chosen alternative. Guidance has its own lifecycle.

@@ -154,9 +154,14 @@ import UIKit
 
     /// Resolves a supplied map point in the session's coordinate system. Closing cancels its reply.
     public func reverseGeocode(_ point: GeoPoint, completion: @escaping (Result<String, LocationProblem>) -> Void) throws -> Subscription {
+        try lookupAddress(point) { completion($0.map(\.formatted)) }
+    }
+
+    /// Resolves the structured address and nearby places for one supplied point.
+    public func lookupAddress(_ point: GeoPoint, completion: @escaping (Result<PlaceAddress, LocationProblem>) -> Void) throws -> Subscription {
         guard !closed else { throw LocationProblem("mapClosed", stage: "reverseGeocode") }
         if geocoder == nil { geocoder = try PuntiviaGeocoder(runtime: runtime) }
-        return try geocoder!.lookup(point) { completion($0.map(\.formatted)) }
+        return try geocoder!.lookup(point,completion:completion)
     }
 
     public func clearPoint() { if !closed { driver.clearPoint() } }
