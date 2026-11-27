@@ -14,7 +14,7 @@ Local source integration supports Android 7.0 (API 24) or later and iOS 15 or la
 
 ## Location settings
 
-Single and continuous requests have independent initial profiles. Android starts continuous tracking with high accuracy, accuracy-first acquisition and a five-second scan interval. iOS requests navigation accuracy with a five-meter distance filter. Hosts can change either profile. Inspector can restore the initial profile, choose the linked SDK defaults and read the serving client's effective options. Android includes the indoor engine. iOS hosts can select a separate indoor package. [Provider settings](contract/provider-settings.md) · [Native integration](DEVELOPMENT.md)
+Single and continuous requests have independent initial profiles. Android selects high accuracy and accuracy-first acquisition, and enables per-second valid GNSS reports on a watch. Scan interval and Wi-Fi cache duration inherit the linked SDK. iOS watches have no initial displacement threshold. Hosts can explicitly choose a distance and accuracy target. Hosts can change either profile. Inspector can restore the initial profile, choose the linked SDK defaults and read the serving client's effective options. Android includes the indoor engine. iOS hosts can select a separate indoor package. [Provider settings](contract/provider-settings-en.md) · [Native integration](DEVELOPMENT.md)
 
 ## Map home and inspector
 

@@ -217,8 +217,7 @@ import SwiftUI
       control(
         "area",
         action: {
-          owner.mapScreen.toggleArea()
-          screen.refreshValues()
+          owner.mapScreen.toggleArea(from: screen) { screen.refreshValues() }
         }
       ) {
         InspectorToolComponents.row(
@@ -226,7 +225,7 @@ import SwiftUI
       }
       InspectorToolComponents.rule
       control("radius", action: screen.editRadius) {
-        InspectorToolComponents.row(t("target_range"), value: "\(owner.mapScreen.referenceRadiusMeters) m")
+        InspectorToolComponents.row(t("target_range"), value: owner.mapScreen.radiusLabel)
       }
       InspectorToolComponents.rule
       InspectorToolComponents.row(t("overseas"), value: t(owner.runtime.allowsOverseas ? "on" : "service_off"))

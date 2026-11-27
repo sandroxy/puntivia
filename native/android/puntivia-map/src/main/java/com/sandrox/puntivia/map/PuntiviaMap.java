@@ -60,7 +60,7 @@ public final class PuntiviaMap implements Subscription {
     private Circle targetArea;
     private boolean ready;
     private Circle accuracy;
-    private boolean firstCenter = true;
+
     private boolean closed;
 
     public PuntiviaMap(Context context, PuntiviaLocation location, Listener listener) {
@@ -92,7 +92,7 @@ public final class PuntiviaMap implements Subscription {
             public void onMapStatusChangeStart(MapStatus status) {}
             public void onMapStatusChangeStart(MapStatus status, int reason) {
                 if (!closed && reason == REASON_GESTURE) {
-                    firstCenter = false;
+
                     listener.onCameraGesture();
                 }
             }
@@ -174,7 +174,7 @@ public final class PuntiviaMap implements Subscription {
                     .icon(pinIcon).anchor(0.5f, 1).zIndex(8));
         } else marker.setPosition(coordinate);
         if (center) {
-            firstCenter = false;
+
             surface.getMap().setMapStatus(MapStatusUpdateFactory.newLatLng(coordinate));
         }
     }
@@ -212,10 +212,7 @@ public final class PuntiviaMap implements Subscription {
                     .fillColor(0x22c7522b).stroke(new Stroke(dp(1), 0x99ad3e1c)).zIndex(1));
             else { accuracy.setCenter(point); accuracy.setRadius(radius); }
         } else if (accuracy != null) { accuracy.remove(); accuracy = null; }
-        if (center) {
-            map.setMapStatus(firstCenter ? MapStatusUpdateFactory.newLatLngZoom(point, 16) : MapStatusUpdateFactory.newLatLng(point));
-            firstCenter = false;
-        }
+        if (center) map.setMapStatus(MapStatusUpdateFactory.newLatLng(point));
     }
 
     /** Returns coordinates in this view's pixels for host overlays and accessibility. */
@@ -271,7 +268,7 @@ public final class PuntiviaMap implements Subscription {
         if (zoom != null) status.zoom(zoom);
         if (anchor != null) status.targetScreen(anchor);
         else if (surface.getWidth() > 0) status.targetScreen(new Point(surface.getWidth() / 2, surface.getHeight() / 2));
-        firstCenter = false;
+
         if (animated) map.animateMapStatus(MapStatusUpdateFactory.newMapStatus(status.build()), 300);
         else map.setMapStatus(MapStatusUpdateFactory.newMapStatus(status.build()));
     }

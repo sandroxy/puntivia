@@ -1,0 +1,77 @@
+# Location provider settings
+
+A new provider applies the selected profile. A subscriber joining an existing watch shares its provider and configuration. Both subscription types require their own positive first-fix deadline in milliseconds. The Android SDK network timeout and the iOS single-fix and reverse-geocoding timeouts apply to separate operations.
+
+Start with `initial` or `vendorDefaults`. Set one value with `with`, omit an individual setter with Android `followingSdk` or iOS `followingSDK`, and remove an override with `with(key, null)` or `with(key, nil)`. The request snapshot separates redacted submitted `arguments` from client `values`. Required call arguments, locally handled indoor requests and the iOS heading calibration delegate have no independent SDK getter.
+
+## Android 9.7.0
+
+| Option | Accepted value and unit | SDK default | Initial single / watch | Applies when |
+| --- | --- | --- | --- | --- |
+| Location purpose · `PURPOSE` | SignIn / Sport / Transport | unset / undocumented | inherit | Compound preset. Applied before individual overrides. |
+| Location mode · `MODE` | Hight_Accuracy / Battery_Saving / Device_Sensors / Fuzzy_Locating | unset / undocumented | Hight_Accuracy | Changes GNSS and priority together. Inspect the resulting client. |
+| First fix strategy · `FIRST_FIX` | SPEED_IN_FIRST_LOC / ACCURACY_IN_FIRST_LOC | SPEED_IN_FIRST_LOC | ACCURACY_IN_FIRST_LOC | First callback only. Independent of acquisition mode. |
+| SDK one-shot · `ONCE` | true / false | false | true / false | Provider one-shot flag. The host handle still owns delivery and cancellation. |
+| Scan interval · `SCAN_MS` | 0…2147483647 ms | 1000 | inherit | 9.7.0 clamps values below 1000 ms to 1000. A one-shot still ends after one fix. |
+| Enable GNSS · `GNSS` | true / false | false | inherit | Requires location access and hardware. Signal acquisition varies. The initial high-accuracy mode sets this field. |
+| Report valid GNSS every second · `GNSS_NOTIFY` | true / false | false | inherit / true | Only while GNSS is enabled and delivering valid data. |
+| SDK network timeout · `TIMEOUT_MS` | 1…2147483647 ms | 12000 | inherit | Vendor network timeout. Each subscription has an independent first-fix deadline. |
+| Wi-Fi cache timeout · `WIFI_CACHE_MS` | 10000…2147483647 ms | 2147483647 | inherit | Network fixes. The setter ignores values below 10000 ms. |
+| Include address · `ADDRESS` | true / false | false | inherit | Address fields depend on a provider result and network service. |
+| Location description · `DESCRIPTION` | true / false | false | inherit | Semantic description when available from Baidu. |
+| Nearby POIs · `POIS` | true / false | false | inherit | Nearby POIs when present in the provider result. |
+| POI region · `REGION` | true / false | false | inherit | One of three independent setSema flags. |
+| Regular semantic details · `REGULAR` | true / false | false | inherit | Vendor semantic flag. The SDK has no dedicated result getter. |
+| Updated reverse geocoding · `NEW_RGC` | true / false | true | inherit | Relevant to reverse-geocoded results. |
+| Device direction · `DIRECTION` | true / false | false | inherit | Provider direction data depends on sensors and mode. |
+| Include altitude · `ALTITUDE` | true / false | false | inherit | Requests extra altitude. The fix reports observed altitude if available. |
+| BeiDou mode · `BEIDOU_MODE` | true / false | false | inherit | Supported receivers and satellite visibility required. |
+| BeiDou only · `ONLY_BEIDOU` | true / false | false | inherit | Independent of BeiDou mode, receiver support required. |
+| Legacy provider priority · `PRIORITY` | 1 / 3 | 1 | inherit | Legacy setter accepts 1 or 3. GNSS-only (2) and fuzzy (4) are set by mode. The initial high-accuracy mode sets this field. |
+| Automatic notification mode · `AUTO_NOTIFY` | true / false | false | inherit | Enables SDK automatic reporting. Defaults are 180000 ms maximum and high sensitivity. |
+| Minimum notification interval · `AUTO_MIN_MS` | 0…2147482647 ms | 0 | inherit | Only with automatic notifications. Configure maximum above minimum. |
+| Minimum notification distance · `AUTO_DISTANCE_M` | 0…2147483647 m | 0 | inherit | Only with automatic notifications. |
+| Notification sensitivity · `AUTO_SENSITIVITY` | 0.5 / 0.3 / 0.1 | 0.5 | inherit | Only with automatic notifications. High 0.5, medium 0.3, low 0.1. |
+| Maximum notification interval · `AUTO_MAX_MS` | 10000…2147483647 ms | 0 | inherit | A positive maximum enables automatic notifications. Disable via automatic mode. |
+| Enable SDK cache · `SDK_CACHE` | true / false | true | inherit | Independent from the legacy disable-location-cache field. Added since the online SDK. |
+| Disable legacy location cache · `DISABLE_LOC_CACHE` | true / false | true | inherit | Legacy disableCache flag. The current SDK also exposes enableCache. |
+| System network fallback · `SYSTEM_FALLBACK` | true / false | true | inherit | Network fallback. Old SDK has no equivalent switch. |
+| Allow simulated GNSS · `SIMULATED_GNSS` | true / false | false | inherit | Applies to GNSS input when simulation is available. |
+| Ignore cache exceptions · `IGNORE_CACHE_EXCEPTION` | true / false | true | inherit | Vendor exception handling. |
+| Ignore service process termination · `IGNORE_KILL_PROCESS` | true / false | true | inherit | Applies to the dedicated Baidu service process on shutdown. |
+| SDK location status flag · `LOC_STATUS` | true / false | true | inherit | Setter encodes true as 1 and false as −2. Provider legal status is not host consent. |
+| Force global service URL · `GLOBAL_URL` | true / false | false | inherit | Changes the SDK network endpoint. Independent from the coordinate contract. |
+| Product name · `PRODUCT` | nonempty text | SDK6.0 | inherit | Up to 64 characters. |
+| Service name · `SERVICE` | nonempty text | com.baidu.location.service_v2.9 | inherit | Advanced vendor service identifier. Use a supported service. |
+| HTTP proxy host · `PROXY_HOST` | nonempty private text | unset / undocumented | inherit | Requires a reachable proxy and a valid port. Input is masked. |
+| HTTP proxy port · `PROXY_PORT` | 1…65535 port | -1 | inherit | Requires an HTTP proxy host. |
+| Proxy username · `PROXY_USER` | nonempty private text | unset / undocumented | inherit | Requires a proxy with authentication. Input is masked. |
+| Proxy password · `PROXY_PASSWORD` | nonempty private text | unset / undocumented | inherit | Requires a proxy with authentication. Input is masked. |
+| Try high-accuracy indoor positioning · `INDOOR` | true / false | false | inherit | Location_All 9.7.0. Starting the API does not confirm coverage. Inspect building and floor observations. |
+
+## iOS 2.1.4
+
+| Option | Accepted value and unit | SDK default | Initial single / watch | Applies when |
+| --- | --- | --- | --- | --- |
+| Desired horizontal accuracy · `desiredAccuracy` | navigation / best / 10 / 100 / 1000 / 3000 / reduced | best | inherit | Choose a system accuracy target or specify a positive distance in meters. |
+| Distance filter · `distanceFilter` | -1…2147483647 m | -1 | n/a / inherit | Minimum movement in meters, −1 requests no filtering. System may coalesce updates. |
+| Display heading calibration · `headingCalibration` | true / false | undocumented | inherit | Only consulted when the handset needs heading calibration. |
+| Heading filter · `headingFilter` | -1…360 ° | 1 | inherit | Degrees, −1 for all headings. Requires a heading observer and supported hardware. |
+| Activity type · `activityType` | other / automotive / fitness / otherNavigation / airborne | automotive | other | Guides system power and motion decisions. |
+| Allow automatic pauses · `pausesAutomatically` | system / true / false | false | inherit | The system considers activity type and device state when pausing updates. |
+| Allow background updates · `backgroundUpdates` | true / false | false | inherit | Requires host UIBackgroundModes location, authorization and an appropriate lifecycle. |
+| Background indicator · `backgroundIndicator` | true / false | false | inherit | Only meaningful with background updates and Always authorization. |
+| SDK single location timeout · `locationTimeout` | 2…2147483647 s | 10 | inherit / n/a | Single only, minimum 2 seconds. Starts after authorization is known. |
+| SDK single address timeout · `reGeocodeTimeout` | 2…2147483647 s | 10 | inherit / n/a | Single with reverse geocoding, minimum 2 seconds. |
+| Continuous reverse geocoding · `continuousAddress` | true / false | true | n/a / false | Continuous only. Returned address depends on the network result. |
+| Updated reverse geocoding · `newReGeocode` | true / false | true | inherit | Only when reverse geocoding was requested. |
+| Single request address · `singleAddress` | true / false | argument | false / n/a | Required argument to the single request call. Puntivia supplies false when unspecified. |
+| Single request network state · `singleNetwork` | true / false | argument | false / n/a | Single-call argument. Reports network state separately from the location source. |
+| Provider user ID · `userID` | nonempty private text | undocumented | inherit | Optional, masked in readback. The vendor does not publish a default value. |
+| Try high-accuracy indoor positioning · `indoor` | true / false | false | inherit | Requires the device indoor package, Bluetooth authorization and a surveyed building. |
+
+Both platforms use the host-selected domestic coordinate system for the process (initially GCJ-02); optional overseas output is tagged WGS-84. Map camera center and zoom have no application-level fallback. The Inspector begins with no reference area or radius. Supply a positive radius to draw one. The same accepted point can drive the device marker and a single camera request. Further updates leave the viewport in place.
+
+Android 9.6.6.1 accepts an explicit `setScanSpan(0)` as zero. The linked 9.7.0 returns 1000 ms both on construction and after a zero setter. Inspect the arguments to distinguish the two. Android watch recovery defaults to observation. With `REQUEST_AND_RESTART` a 5-second check requests a fix after 15 seconds of silence and rebuilds the client at 45 seconds. Active subscriber deadlines survive the rebuild. New coarse positions remain eligible regardless of their estimated horizontal accuracy.
+
+[Android location options](https://lbsyun.baidu.com/docs/android?title=android-locsdk/guide/get-location/latlng) · [iOS continuous location](https://lbsyun.baidu.com/docs/ios?title=ios-locsdk/guide/get-location/always)

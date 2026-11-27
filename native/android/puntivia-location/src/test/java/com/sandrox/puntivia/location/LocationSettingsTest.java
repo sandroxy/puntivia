@@ -15,8 +15,12 @@ public final class LocationSettingsTest {
         assertThrows(IllegalArgumentException.class, () -> initial.with(WIFI_CACHE_MS, "9999"));
         assertThrows(IllegalArgumentException.class, () -> initial.with(MODE, "accurate-first"));
         assertTrue(PROXY_PASSWORD.isPrivate());
-        assertEquals("0", SCAN_MS.initial(true));
-        assertEquals("5000", SCAN_MS.initial(false));
+        assertNull(SCAN_MS.initial(true));
+        assertNull(SCAN_MS.initial(false));
+        assertNull(initial.arguments(false).get(WIFI_CACHE_MS));
+        assertEquals("0", initial.with(SCAN_MS, "0").arguments(false).get(SCAN_MS));
+        assertFalse(initial.followingSdk(FIRST_FIX).arguments(false).containsKey(FIRST_FIX));
+        assertEquals("ACCURACY_IN_FIRST_LOC", initial.followingSdk(FIRST_FIX).with(FIRST_FIX, null).arguments(false).get(FIRST_FIX));
     }
     @Test public void freshCoarseFixRetainsItsProviderTypeAndEstimate() {
         int raw = com.baidu.location.BDLocation.TypeCoarseLocation;

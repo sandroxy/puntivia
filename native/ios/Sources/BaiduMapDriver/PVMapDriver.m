@@ -7,7 +7,6 @@
 @property(nonatomic, strong) BMKPointAnnotation *pin;
 @property(nonatomic, strong) BMKPointAnnotation *locationPin;
 @property(nonatomic, strong) BMKCircle *accuracyCircle;
-@property(nonatomic) BOOL hasChosenViewport;
 @property(nonatomic) BOOL ready;
 @property(nonatomic) BOOL satellite;
 @property(nonatomic) BOOL darkAppearance;
@@ -76,10 +75,7 @@ static PVMapEngine *engine;
     } else {
         self.pin.coordinate = coordinate;
     }
-    if (center) {
-        self.hasChosenViewport = YES;
-        [self.surface setCenterCoordinate:coordinate animated:NO];
-    }
+    if (center) [self.surface setCenterCoordinate:coordinate animated:NO];
 }
 
 - (void)showLocation:(CLLocationCoordinate2D)coordinate accuracy:(double)accuracy center:(BOOL)center {
@@ -95,8 +91,6 @@ static PVMapEngine *engine;
         [self.surface addOverlay:self.accuracyCircle];
     }
     if (center) {
-        if (!self.hasChosenViewport) self.surface.zoomLevel = 16;
-        self.hasChosenViewport = YES;
         [self.surface setCenterCoordinate:coordinate animated:NO];
     }
 }
@@ -136,7 +130,6 @@ static PVMapEngine *engine;
 }
 
 - (void)move:(CLLocationCoordinate2D)coordinate zoom:(NSNumber *)zoom anchor:(NSValue *)anchor animated:(BOOL)animated {
-    self.hasChosenViewport = YES;
     BMKMapStatus *status = self.surface.getMapStatus;
     status.targetGeoPt = coordinate;
     status.targetScreenPt = anchor ? anchor.CGPointValue : CGPointMake(CGRectGetMidX(self.surface.bounds), CGRectGetMidY(self.surface.bounds));
@@ -230,7 +223,6 @@ static PVMapEngine *engine;
 
 - (void)mapView:(BMKMapView *)mapView regionWillChangeAnimated:(BOOL)animated reason:(BMKRegionChangeReason)reason {
     if (reason == BMKRegionChangeReasonGesture) {
-        self.hasChosenViewport = YES;
         if (self.cameraGesture) self.cameraGesture();
     }
 }

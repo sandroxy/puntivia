@@ -225,8 +225,9 @@ import PuntiviaLocation
             }.toolPanel()
             Button { save(meta.choices.isEmpty || !input.isEmpty ? input : choice) } label: { primary("save_setting") }
                 .padding(.top, 12).accessibilityIdentifier("puntivia.saveSetting")
+            button(t("sdk_default"), id: "followSdk") { editor.draft = editor.draft.followingSDK(key); screen.back() }
             if editor.draft.overrides(key) { button(t("inherit_setting"), id: "inherit") { save(nil) } }
-        }.onAppear { choice = values[key.rawValue] }
+        }.disabled(!key.applies(single: editor.single)).onAppear { choice = values[key.rawValue] }
     }
     @ViewBuilder private var snapshots: some View {
         if let run = editor.selected {
@@ -262,11 +263,11 @@ import PuntiviaLocation
             VStack(spacing: 0) {
                 ForEach(Option.allCases, id: \.self) { key in
                     if key != Option.allCases.first { UI.rule }
-                    let initial = run.single ? key.metadata.single : key.metadata.watch
-                    UI.row(label(key), value: value(key, run.values[key.rawValue]), hint: t(run.overrides.contains(key) ? "profile_explicit" :
-                            run.usesVendorDefaults || initial == nil ? "sdk_default" : "profile_first"))
+                    let written = run.arguments[key.rawValue]
+                    UI.row(label(key), value: key.applies(single: run.single) ? value(key, run.values[key.rawValue]) : "—",
+                           hint: written.map { t(run.overrides.contains(key) ? "profile_explicit" : "profile_first") + " · " + value(key, $0) } ?? t("sdk_default"))
                         .accessibilityElement(children: .ignore).accessibilityLabel(label(key))
-                        .accessibilityValue(value(key, run.values[key.rawValue]))
+                        .accessibilityValue(key.applies(single: run.single) ? value(key, run.values[key.rawValue]) : "—")
                         .accessibilityIdentifier("puntivia.effective." + key.rawValue)
                 }
             }.toolPanel()

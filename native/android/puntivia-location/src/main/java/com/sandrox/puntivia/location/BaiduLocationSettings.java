@@ -13,19 +13,19 @@ public final class BaiduLocationSettings {
         MODE("定位模式", "Location mode", "Hight_Accuracy|Battery_Saving|Device_Sensors|Fuzzy_Locating", "—", "Hight_Accuracy", "Hight_Accuracy"),
         FIRST_FIX("首次返回策略", "First fix strategy", "SPEED_IN_FIRST_LOC|ACCURACY_IN_FIRST_LOC", "SPEED_IN_FIRST_LOC", "ACCURACY_IN_FIRST_LOC", "ACCURACY_IN_FIRST_LOC"),
         ONCE("SDK 单次定位", "SDK one-shot", "bool", "false", "true", "false"),
-        SCAN_MS("扫描间隔", "Scan interval", "ms:0:2147483647", "1000", "0", "5000"),
-        GNSS("启用 GNSS", "Enable GNSS", "bool", "false", "true", "true"),
-        GNSS_NOTIFY("有效 GNSS 每秒回报", "Report valid GNSS every second", "bool", "false", "true", "true"),
-        TIMEOUT_MS("SDK 网络超时", "SDK network timeout", "ms:1:2147483647", "12000", "30000", "30000"),
-        WIFI_CACHE_MS("Wi-Fi 缓存有效期", "Wi-Fi cache timeout", "ms:10000:2147483647", "2147483647", "120000", "120000"),
-        ADDRESS("返回地址", "Include address", "bool", "false", "true", "true"),
-        DESCRIPTION("位置描述", "Location description", "bool", "false", "true", "true"),
-        POIS("附近兴趣点", "Nearby POIs", "bool", "false", "true", "true"),
+        SCAN_MS("扫描间隔", "Scan interval", "ms:0:2147483647", "1000", null, null),
+        GNSS("启用 GNSS", "Enable GNSS", "bool", "false", null, null),
+        GNSS_NOTIFY("有效 GNSS 每秒回报", "Report valid GNSS every second", "bool", "false", null, "true"),
+        TIMEOUT_MS("SDK 网络超时", "SDK network timeout", "ms:1:2147483647", "12000", null, null),
+        WIFI_CACHE_MS("Wi-Fi 缓存有效期", "Wi-Fi cache timeout", "ms:10000:2147483647", "2147483647", null, null),
+        ADDRESS("返回地址", "Include address", "bool", "false", null, null),
+        DESCRIPTION("位置描述", "Location description", "bool", "false", null, null),
+        POIS("附近兴趣点", "Nearby POIs", "bool", "false", null, null),
         REGION("兴趣点区域", "POI region", "bool", "false", null, null),
         REGULAR("常规语义信息", "Regular semantic details", "bool", "false", null, null),
-        NEW_RGC("新版逆地理数据", "Updated reverse geocoding", "bool", "true", "true", "true"),
-        DIRECTION("设备方向信息", "Device direction", "bool", "false", "true", "true"),
-        ALTITUDE("附加海拔", "Include altitude", "bool", "false", "false", "false"),
+        NEW_RGC("新版逆地理数据", "Updated reverse geocoding", "bool", "true", null, null),
+        DIRECTION("设备方向信息", "Device direction", "bool", "false", null, null),
+        ALTITUDE("附加海拔", "Include altitude", "bool", "false", null, null),
         BEIDOU_MODE("北斗模式", "BeiDou mode", "bool", "false", null, null),
         ONLY_BEIDOU("仅北斗", "BeiDou only", "bool", "false", null, null),
         PRIORITY("旧版定位优先级", "Legacy provider priority", "1|3", "1", null, null),
@@ -37,9 +37,9 @@ public final class BaiduLocationSettings {
         SDK_CACHE("允许 SDK 缓存", "Enable SDK cache", "bool", "true", null, null),
         DISABLE_LOC_CACHE("禁用旧版定位缓存", "Disable legacy location cache", "bool", "true", null, null),
         SYSTEM_FALLBACK("系统网络定位回退", "System network fallback", "bool", "true", null, null),
-        SIMULATED_GNSS("允许模拟 GNSS", "Allow simulated GNSS", "bool", "false", "false", "false"),
-        IGNORE_CACHE_EXCEPTION("忽略缓存异常", "Ignore cache exceptions", "bool", "true", "false", "false"),
-        IGNORE_KILL_PROCESS("忽略服务进程退出", "Ignore service process termination", "bool", "true", "false", "false"),
+        SIMULATED_GNSS("允许模拟 GNSS", "Allow simulated GNSS", "bool", "false", null, null),
+        IGNORE_CACHE_EXCEPTION("忽略缓存异常", "Ignore cache exceptions", "bool", "true", null, null),
+        IGNORE_KILL_PROCESS("忽略服务进程退出", "Ignore service process termination", "bool", "true", null, null),
         LOC_STATUS("SDK 定位状态标志", "SDK location status flag", "bool", "true", null, null),
         GLOBAL_URL("使用全球服务地址", "Force global service URL", "bool", "false", null, null),
         PRODUCT("产品名称", "Product name", "text", "SDK6.0", null, null),
@@ -132,7 +132,7 @@ public final class BaiduLocationSettings {
                 case AUTO_DISTANCE_M: return zh ? "仅用于自动通知。" : "Only with automatic notifications.";
                 case AUTO_SENSITIVITY: return zh ? "仅用于自动通知，高 0.5、中 0.3、低 0.1。" : "Only with automatic notifications. High 0.5, medium 0.3, low 0.1.";
                 case AUTO_MAX_MS: return zh ? "正数会开启自动通知，通过自动通知开关关闭。" : "A positive maximum enables automatic notifications. Disable via automatic mode.";
-                case SDK_CACHE: return zh ? "与旧定位缓存字段独立，线上旧包无此开关。" : "Independent from the legacy disable-location-cache field. Added since the online SDK.";
+                case SDK_CACHE: return zh ? "与 disableCache 定位缓存标志独立。" : "Independent of the disable-location-cache field.";
                 case DISABLE_LOC_CACHE: return zh ? "旧 disableCache 标志，新版同时公开独立的 enableCache。" : "Legacy disableCache flag. The current SDK also exposes enableCache.";
                 case SYSTEM_FALLBACK: return zh ? "系统网络定位回退。旧包没有同名开关。" : "Network fallback. Old SDK has no equivalent switch.";
                 case SIMULATED_GNSS: return zh ? "仅在有可用模拟 GNSS 输入时影响取点。" : "Applies to GNSS input when simulation is available.";
@@ -173,6 +173,7 @@ public final class BaiduLocationSettings {
 
     public final boolean usesVendorDefaults;
     private final EnumMap<Option, String> changes;
+    // A null entry explicitly suppresses this profile's optional setter.
     private BaiduLocationSettings(boolean vendor, EnumMap<Option, String> changes) {
         this.usesVendorDefaults = vendor;
         this.changes = changes;
@@ -187,10 +188,25 @@ public final class BaiduLocationSettings {
         if (value == null) values.remove(option); else values.put(option, option.validate(value));
         return new BaiduLocationSettings(usesVendorDefaults, values);
     }
+    /** Omits this setter, including when the initial profile would write it. */
+    public BaiduLocationSettings followingSdk(Option key) {
+        EnumMap<Option, String> values = new EnumMap<>(changes);
+        values.put(Objects.requireNonNull(key), null);
+        return new BaiduLocationSettings(usesVendorDefaults, values);
+    }
+    public boolean followsSdk(Option key) { return changes.containsKey(key) && changes.get(key) == null; }
+    public Map<Option, String> arguments(boolean single) {
+        EnumMap<Option, String> writes = new EnumMap<>(Option.class);
+        for (Option key : Option.values()) {
+            String value = changes.containsKey(key) ? changes.get(key) : usesVendorDefaults ? null : key.initial(single);
+            if (value != null) writes.put(key, key.isPrivate() ? "•••" : value);
+        }
+        return Collections.unmodifiableMap(writes);
+    }
     public boolean overrides(Option key) { return changes.containsKey(key); }
     /** Compares drafts without exposing private option contents. */
     public boolean hasSameOverride(Option key, BaiduLocationSettings other) {
-        return Objects.equals(changes.get(key), other.changes.get(key));
+        return overrides(key) == other.overrides(key) && Objects.equals(changes.get(key), other.changes.get(key));
     }
     boolean indoor() { return Boolean.parseBoolean(changes.get(Option.INDOOR)); }
     public Map<Option, String> preview(boolean single, CoordinateSystem system) {
@@ -199,19 +215,16 @@ public final class BaiduLocationSettings {
 
     LocationClientOption makeOptions(boolean single, CoordinateSystem system) {
         LocationClientOption o = new LocationClientOption();
-        if (!usesVendorDefaults) {
-            for (Option key : Option.values()) {
-                String value = key.initial(single);
-                if (value != null) apply(o, key, value);
-            }
+        // Apply compound options before their individually configured fields.
+        for (Option key : Option.values()) {
+            String value = overrides(key) ? changes.get(key) : usesVendorDefaults ? null : key.initial(single);
+            if (value != null) apply(o, key, value);
         }
-        // Compound presets run before individual overrides and the process-wide coordinate contract wins last.
-        for (Map.Entry<Option, String> e : changes.entrySet()) apply(o, e.getKey(), e.getValue());
         if (o.autoNotifyMaxInterval > 0) {
             int sensitivity = o.autoNotifyLocSensitivity == 0.1f ? 3 : o.autoNotifyLocSensitivity == 0.3f ? 2 : 1;
             int maximum = o.autoNotifyMaxInterval;
             o.setOpenAutoNotifyMode(o.autoNotifyMinTimeInterval, o.autoNotifyMinDistance, sensitivity);
-            if (changes.containsKey(Option.AUTO_MAX_MS)) o.autoNotifyMaxInterval = maximum;
+            if (changes.get(Option.AUTO_MAX_MS) != null) o.autoNotifyMaxInterval = maximum;
         }
         o.setCoorType(system.identifier);
         return o;

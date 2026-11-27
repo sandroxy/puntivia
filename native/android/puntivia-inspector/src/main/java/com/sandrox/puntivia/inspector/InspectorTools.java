@@ -189,7 +189,7 @@ final class InspectorTools {
             update();
         });
         InspectorToolLayout.Row radius = layout.row(map, "radius", s(pv_target_range), "", R.drawable.pv_chevron, this::editRadius);
-        radius.value(host.referenceRadiusMeters + " m");
+        radius.value(host.radiusLabel());
         layout.row(map, "overseas", s(pv_overseas), "", 0, null)
                 .value(s(host.runtime.allowsOverseas ? pv_on : pv_service_off));
         if (host.preferredOverseas() != null)

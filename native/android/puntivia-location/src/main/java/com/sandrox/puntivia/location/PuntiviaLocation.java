@@ -42,7 +42,9 @@ public final class PuntiviaLocation {
     private BDAbstractLocationListener receiver;
     private BaiduSampleOrder sampleOrder;
     public enum RecoveryPolicy {
-        PASSIVE, LEGACY_WATCHDOG;
+        PASSIVE, REQUEST_AND_RESTART;
+        /** Kept for callers that already selected the same silent-provider recovery policy. */
+        @Deprecated public static final RecoveryPolicy LEGACY_WATCHDOG = REQUEST_AND_RESTART;
         RecoveryAction action(long silenceMs) {
             if (this == PASSIVE || silenceMs < 15000) return RecoveryAction.NONE;
             return silenceMs < 45000 ? RecoveryAction.REQUEST : RecoveryAction.RESTART;
@@ -101,11 +103,11 @@ public final class PuntiviaLocation {
     }
     private void scheduleRecovery() {
         main.removeCallbacks(recoveryTick);
-        if (provider != null && !providerSingle && policy == RecoveryPolicy.LEGACY_WATCHDOG)
+        if (provider != null && !providerSingle && policy == RecoveryPolicy.REQUEST_AND_RESTART)
             main.postDelayed(recoveryTick, 5000);
     }
     private void checkRecovery() {
-        if (provider == null || !consent || providerSingle || policy != RecoveryPolicy.LEGACY_WATCHDOG) return;
+        if (provider == null || !consent || providerSingle || policy != RecoveryPolicy.REQUEST_AND_RESTART) return;
         long silence = SystemClock.elapsedRealtime() - lastSuccessElapsed;
         RecoveryAction action = policy.action(silence);
         if (action == RecoveryAction.RESTART) {

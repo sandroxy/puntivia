@@ -117,7 +117,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     };
     boolean coldTools;
     private boolean foreground, mapPage, prompted, expanded, explicitWatch, active, fresh, failedMap;
-    private boolean centerOnNextFix = true, initialZoom = true;
+    private boolean centerOnNextFix = true;
     private GeoPoint pendingFocus;
     private boolean focusScheduled;
     private Subscription accessChanges, headingWatch;
@@ -389,7 +389,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             map.close();
         map = null;
         centerOnNextFix = true;
-        initialZoom = true;
+
         pendingFocus = null;
     }
     private void ensureMap() {
@@ -415,7 +415,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                     public void onCameraGesture() {
                         centerOnNextFix = false;
                         pendingFocus = null;
-                        initialZoom = false;
+
                     }
                 });
                 map.setZoomControlsVisible(false);
@@ -447,20 +447,25 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         }
     }
     boolean satellite, referenceArea;
-    int referenceRadiusMeters = 500;
+    Integer referenceRadiusMeters;
+    String radiusLabel() { return referenceRadiusMeters == null ? "—" : referenceRadiusMeters + " m"; }
     void toggleBasemap() {
         satellite = !satellite;
         if (map != null)
             map.setBasemap(satellite ? PuntiviaMap.Basemap.SATELLITE : PuntiviaMap.Basemap.STANDARD);
     }
     void toggleArea() {
+        if (referenceRadiusMeters == null) {
+            editRadius(() -> { referenceArea = true; updateArea(); render(); });
+            return;
+        }
         referenceArea = !referenceArea;
         updateArea();
     }
     void editRadius(Runnable changed) {
         EditText input = new EditText(this);
         input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        input.setText(String.valueOf(referenceRadiusMeters));
+        if (referenceRadiusMeters != null) input.setText(String.valueOf(referenceRadiusMeters));
         input.selectAll();
         input.setContentDescription(getString(pv_target_range));
         android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this).setTitle(pv_target_range)
@@ -484,7 +489,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     private void updateArea() {
         if (map == null)
             return;
-        if (referenceArea && selected != null)
+        if (referenceArea && selected != null && referenceRadiusMeters != null)
             map.setTargetArea(selected, referenceRadiusMeters);
         else
             map.clearTargetArea();
@@ -598,12 +603,12 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                             return true;
                         pendingFocus = null;
                         try {
-                            map.moveCamera(target, initialZoom && selected == null ? 16f : null,
+                            map.moveCamera(target, null,
                                     ui.focusAnchor(), false);
                         } catch (LocationProblem e) {
                             mapError = e;
                         }
-                        initialZoom = false;
+
                         updateCompass();
                         return true;
                     }
@@ -771,7 +776,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         String spoken = picked ? fmt.point(selected) : fmt.sample(fix);
         if (picked) {
             ui.readings.range.setText(referenceArea ? pv_area_clear : pv_area_action);
-            ui.readings.radius.setText(getString(pv_target_range) + "   " + referenceRadiusMeters + " m  ›");
+            ui.readings.radius.setText(getString(pv_target_range) + "   " + radiusLabel() + "  ›");
             if (fix != null && ready() && selected.coordinateSystem == fix.coordinate.coordinateSystem) {
                 fields.add(android.util.Pair.create(pv_target_distance, String.format(
                         java.util.Locale.getDefault(), "%.0f m", selected.distanceTo(fix.coordinate))));
@@ -781,7 +786,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                 fields.add(android.util.Pair.create(pv_accuracy, fmt.accuracy(fix)));
             }
             else fields.add(android.util.Pair.create(pv_target_distance, ui.s(pv_no_fix)));
-            spoken += "\n" + fmt.row(pv_target_range, referenceRadiusMeters + " m");
+            spoken += "\n" + fmt.row(pv_target_range, radiusLabel());
             for (android.util.Pair<Integer, String> field : fields) spoken += "\n" + fmt.row(field.first, field.second);
         } else if (!picked && allowed && fix != null)
             fields.addAll(fmt.observations(fix, usableFix() ? bearing : null));

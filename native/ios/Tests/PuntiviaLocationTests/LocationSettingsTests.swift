@@ -4,9 +4,15 @@ import XCTest
 final class LocationSettingsTests: XCTestCase {
     func testProfilesPreserveProviderDefaultsAndIndependentKinds() throws {
         let initial = BaiduLocationSettings.initial
-        XCTAssertEqual(initial.arguments(single: true)["desiredAccuracy"], "best")
-        XCTAssertEqual(initial.arguments(single: false)["desiredAccuracy"], "navigation")
-        XCTAssertEqual(initial.arguments(single: false)["distanceFilter"], "5")
+        XCTAssertNil(initial.arguments(single: true)["desiredAccuracy"])
+        XCTAssertNil(initial.arguments(single: false)["desiredAccuracy"])
+        XCTAssertNil(initial.arguments(single: false)["distanceFilter"])
+        let displacement = try initial.with(.distanceFilter, "5")
+        XCTAssertNil(displacement.arguments(single: true)["distanceFilter"])
+        XCTAssertEqual(displacement.arguments(single: false)["distanceFilter"], "5")
+        XCTAssertNil(try displacement.with(.distanceFilter, nil).arguments(single: false)["distanceFilter"])
+        XCTAssertNil(initial.followingSDK(.activityType).arguments(single: false)["activityType"])
+        XCTAssertEqual(initial.preview(single: true)["distanceFilter"], "—")
         XCTAssertTrue(BaiduLocationSettings.vendorDefaults.arguments(single: false).isEmpty)
         let changed = try initial.with(.locationTimeout, "8")
         XCTAssertNil(initial.arguments(single: true)["locationTimeout"])

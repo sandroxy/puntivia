@@ -293,6 +293,7 @@ final class InspectorSettings {
         fact(facts, pv_applies, s(pv_new_provider)); fact(facts, pv_sdk_default, display(key, key.vendorDefault));
         fact(facts, pv_initial_value, display(key, BaiduLocationSettings.initial().preview(single, host.runtime.coordinateSystem).get(key)));
         primary(pv_save_setting, "saveSetting", commit);
+        layout.button(layout.page, pv_sdk_default, "followSdk", R.drawable.pv_back, () -> { draft = draft.followingSdk(key); back(); }, false);
         if (draft.overrides(key)) layout.button(layout.page, pv_inherit_setting, "inherit", R.drawable.pv_back, () -> save(null), false);
     }
     private void save(String value) { draft = draft.with(field, value); back(); }
@@ -339,8 +340,7 @@ final class InspectorSettings {
         layout.section(pv_profile_value);
         LinearLayout details = layout.panel();
         for (Option key : Option.values())
-            layout.row(details, "effective." + key.name(), label(key), s(run.overrides.contains(key) ? pv_profile_explicit :
-                    run.usesVendorDefaults || key.initial(run.single) == null ? pv_sdk_default : pv_profile_first), 0, null)
+            layout.row(details, "effective." + key.name(), label(key), run.arguments.containsKey(key) ? s(run.overrides.contains(key) ? pv_profile_explicit : pv_profile_first) + " · " + display(key, run.arguments.get(key)) : s(pv_sdk_default), 0, null)
                     .value(display(key, run.values.get(key)));
     }
     private void callbacks() {
@@ -363,7 +363,7 @@ final class InspectorSettings {
         layout.section(pv_recovery);
         if (host.standaloneMap()) {
             TextView[] buttons = layout.segments(new String[]{s(pv_passive), s(pv_legacy_recovery)}, new String[]{"passive","legacyRecovery"}, i -> {
-                host.runtime.setRecoveryPolicy(i == 0 ? PuntiviaLocation.RecoveryPolicy.PASSIVE : PuntiviaLocation.RecoveryPolicy.LEGACY_WATCHDOG);
+                host.runtime.setRecoveryPolicy(i == 0 ? PuntiviaLocation.RecoveryPolicy.PASSIVE : PuntiviaLocation.RecoveryPolicy.REQUEST_AND_RESTART);
                 tools.open(InspectorTools.Page.CALLBACKS);
             });
             layout.selected(buttons, host.runtime.recoveryPolicy() == PuntiviaLocation.RecoveryPolicy.PASSIVE ? 0 : 1);

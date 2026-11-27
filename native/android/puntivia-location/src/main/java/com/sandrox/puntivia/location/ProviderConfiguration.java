@@ -11,6 +11,8 @@ public final class ProviderConfiguration {
     public final boolean single, usesVendorDefaults;
     public final CoordinateSystem coordinateSystem;
     public final Set<BaiduLocationSettings.Option> overrides;
+    /** Explicit option arguments before the provider applies presets or clamps values. */
+    public final Map<BaiduLocationSettings.Option, String> arguments;
     public final Map<BaiduLocationSettings.Option, String> values;
     ProviderConfiguration(long attempt, boolean single, BaiduLocationSettings settings, CoordinateSystem system,
                           Map<BaiduLocationSettings.Option, String> values) {
@@ -22,6 +24,7 @@ public final class ProviderConfiguration {
             if (settings.overrides(key)) keys.add(key);
         overrides = Collections.unmodifiableSet(keys);
         coordinateSystem = system;
+        arguments = settings.arguments(single);
         this.values = values;
     }
 }

@@ -16,7 +16,7 @@ import UIKit
     private var fix: LocationFix?, selected: GeoPoint?, problem: LocationProblem?, mapError: LocationProblem?
     private var expanded: Bool { sheet.expanded }
     private var live = false, fresh = false, appeared = false, explicitWatch = false
-    private var centerOnNextFix = true, initialZoom = true
+    private var centerOnNextFix = true
     private var pendingFocus: GeoPoint?
     private var presentedOnMap = false, focusScheduled = false
     private var satellite = false, referenceArea = false
@@ -89,7 +89,8 @@ import UIKit
         readings.radius.addAction(UIAction { [weak self] _ in
             if let self { self.editRadius(from: self) {} }
         }, for: .touchUpInside)
-        readings.range.addAction(UIAction { [weak self] _ in self?.toggleArea(); self?.render() }, for: .touchUpInside)
+        readings.range.addAction(UIAction { [weak self] _ in guard let self else { return }
+            self.toggleArea(from: self) { self.render() } }, for: .touchUpInside)
         readings.copy.addTarget(self, action: #selector(copyDisplayedPoint), for: .touchUpInside)
         readings.address.addTarget(self, action: #selector(retryAddress), for: .touchUpInside)
         configure(sheet.primary, id: "primary", selector: #selector(primary))
@@ -213,7 +214,7 @@ import UIKit
         map?.close()
         map = nil
         centerOnNextFix = true
-        initialZoom = true
+
         pendingFocus = nil
     }
     func clearPrivate() {
@@ -240,7 +241,7 @@ import UIKit
                 surface.onCameraGesture = { [weak self] in
                     self?.centerOnNextFix = false
                     self?.pendingFocus = nil
-                    self?.initialZoom = false
+
                 }
                 surface.onLongPress = { [weak self] in self?.pick($0) }
                 surface.onReady = { [weak self] in self?.scheduleFocus() }
@@ -296,14 +297,16 @@ import UIKit
         } catch let error as LocationProblem { mapError = error; render() } catch {}
     }
     var showsSatellite: Bool { satellite }
-    private(set) var referenceRadiusMeters = 500
+    private(set) var referenceRadiusMeters: Int?
+    var radiusLabel: String { referenceRadiusMeters.map { "\($0) m" } ?? "—" }
     func editRadius(from presenter: UIViewController, changed: @escaping () -> Void) {
         let alert = UIAlertController(title: t("target_range"), message: t("radius_positive"), preferredStyle: .alert)
-        alert.addTextField { field in field.keyboardType = .numberPad; field.text = String(self.referenceRadiusMeters) }
+        alert.addTextField { field in field.keyboardType = .numberPad; field.text = self.referenceRadiusMeters.map(String.init) }
         alert.addAction(UIAlertAction(title: t("cancel"), style: .cancel))
         let apply = UIAlertAction(title: t("apply"), style: .default) { [weak self, weak alert] _ in
             if let value = Int(alert?.textFields?.first?.text ?? "") { self?.setReferenceRadius(value); changed() }
         }
+        apply.isEnabled = referenceRadiusMeters != nil
         alert.addAction(apply)
         alert.textFields?.first?.addAction(UIAction { [weak alert] _ in
             let value = Int(alert?.textFields?.first?.text ?? "") ?? 0
@@ -322,12 +325,21 @@ import UIKit
         satellite.toggle()
         try? map?.setBasemap(satellite ? .satellite : .standard)
     }
-    func toggleArea() {
-        referenceArea.toggle()
-        updateArea()
+    func toggleArea(from presenter: UIViewController, changed: @escaping () -> Void) {
+        if referenceRadiusMeters == nil {
+            editRadius(from: presenter) { [weak self] in
+                self?.referenceArea = true
+                self?.updateArea()
+                changed()
+            }
+        } else {
+            referenceArea.toggle()
+            updateArea()
+            changed()
+        }
     }
     private func updateArea() {
-        if referenceArea, let selected {
+        if referenceArea, let selected, let referenceRadiusMeters {
             try? map?.setTargetArea(center: selected, radiusMeters: Double(referenceRadiusMeters))
         } else {
             map?.clearTargetArea()
@@ -351,10 +363,10 @@ import UIKit
         guard slot.bounds.width > 0, sheet.frame.width > 0 else { return }
         let anchor = slot.convert(CGPoint(x: safe.midX, y: (toolbar.frame.maxY + sheet.settledTop) / 2), from: view)
         pendingFocus = nil
-        do { try map.moveCamera(to: point, zoom: initialZoom && selected == nil ? 16 : nil, anchor: anchor) } catch let
+        do { try map.moveCamera(to: point, anchor: anchor) } catch let
             error as LocationProblem
         { mapError = error } catch {}
-        initialZoom = false
+
         updateCompass()
     }
     private func stopHeading() {
@@ -550,7 +562,7 @@ import UIKit
         sheet.header.accessibilityValue = [sheet.title.text ?? "", subtitle].joined(separator: ". ")
         var fields: [(String,String)] = shown.map { [("crs_label", $0.coordinateSystem.displayName)] } ?? []
         if picked, let selected {
-            readings.radius.setTitle(t("target_range") + "   \(referenceRadiusMeters) m  ›", for: .normal)
+            readings.radius.setTitle(t("target_range") + "   \(radiusLabel)  ›", for: .normal)
             readings.range.setTitle(t(referenceArea ? "area_clear" : "area_action"), for: .normal)
             if let fix, owner.ready, let meters = try? selected.distance(to: fix.coordinate) {
                 fields += [("target_distance", String(format: "%.0f m", meters)),
