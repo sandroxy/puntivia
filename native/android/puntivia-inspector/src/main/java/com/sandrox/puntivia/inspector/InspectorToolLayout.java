@@ -17,6 +17,27 @@ final class InspectorToolLayout {
         u = ui;
         page = ui.tools;
     }
+    void form(int title, int[] names, String[] initial, java.util.function.Consumer<String[]> confirmed) {
+        LinearLayout box = new LinearLayout(u.context);
+        box.setOrientation(LinearLayout.VERTICAL);
+        pad(box, 18, 5);
+        EditText[] fields = new EditText[names.length];
+        for (int i = 0; i < names.length; i++) {
+            fields[i] = new EditText(u.context);
+            fields[i].setHint(names[i]); fields[i].setText(initial[i]); fields[i].setSingleLine(names[i] != pv_vertices);
+            box.addView(fields[i]);
+        }
+        android.widget.ScrollView scroll = new android.widget.ScrollView(u.context); scroll.addView(box);
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(u.context).setTitle(title).setView(scroll)
+                .setNegativeButton(android.R.string.cancel, null).setPositiveButton(android.R.string.ok, null).create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String[] values = new String[names.length];
+            for (int i = 0; i < names.length; i++) values[i] = fields[i].getText().toString().trim();
+            try { confirmed.accept(values); dialog.dismiss(); }
+            catch (RuntimeException error) { fields[fields.length - 1].setError(error.getMessage()); }
+        }));
+        dialog.show();
+    }
     TextView text(String text, float size, int color, boolean strong) {
         TextView v = u.text((int) size, color, strong);
         v.setTextSize(size);

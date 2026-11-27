@@ -1,6 +1,9 @@
 android { namespace = "com.sandrox.puntivia.map" }
 dependencies {
     api project(":puntivia-location")
-    implementation "com.baidu.lbsyun:BaiduMapSDK_Map:9.0.0"
-    implementation "com.baidu.lbsyun:BaiduMapSDK_Search:9.0.0"
+    // Baidu 9.0.0 heatmaps reference the Jetified sparse collection at runtime.
+    implementation "androidx.collection:collection:1.2.0"
+    api "com.baidu.lbsyun:BaiduMapSDK_Map:9.0.0"
+    api "com.baidu.lbsyun:BaiduMapSDK_Search:9.0.0"
+    api "com.baidu.lbsyun:BaiduMapSDK_Util:9.0.0"
 }

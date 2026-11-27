@@ -30,10 +30,21 @@ import com.sandrox.puntivia.location.Subscription;
 
 /** Owns one map surface. Creating a map does not request the device location. */
 public final class PuntiviaMap implements Subscription {
+    public static final class BasemapPlace {
+        public final GeoPoint coordinate;
+        public final String name, id;
+        BasemapPlace(GeoPoint coordinate, String name, String id) {
+            this.coordinate = coordinate;
+            this.name = name == null || name.isEmpty() ? null : name;
+            this.id = id == null || id.isEmpty() ? null : id;
+        }
+    }
     public interface Listener {
         void onTap(GeoPoint point);
         void onError(LocationProblem problem);
         default void onReady() {}
+        default void onPlace(BasemapPlace place) { onTap(place.coordinate); }
+        default void onObject(String identifier) {}
         default void onLongPress(GeoPoint point) {}
         default void onCameraGesture() {}
         default void onCameraChanged() {}
@@ -44,6 +55,9 @@ public final class PuntiviaMap implements Subscription {
         void onError(LocationProblem error);
     }
 
+    public final MapObjects objects;
+    public final MapLayers layers;
+    public final MapRendering rendering;
     private PuntiviaGeocoder geocoder;
     private final PuntiviaLocation location;
     private final Listener listener;
@@ -87,6 +101,9 @@ public final class PuntiviaMap implements Subscription {
             problem.initCause(failure);
             throw problem;
         }
+        objects = new MapObjects(this, location, surface);
+        layers = new MapLayers(this, surface);
+        rendering = new MapRendering(this, surface);
         MapEngine.users.add(this);
         surface.getMap().setOnMapStatusChangeListener(new BaiduMap.OnMapStatusChangeListener() {
             public void onMapStatusChangeStart(MapStatus status) {}
@@ -102,14 +119,29 @@ public final class PuntiviaMap implements Subscription {
         surface.getMap().setOnMapLoadedCallback(() -> { if (!closed) { ready = true; listener.onReady(); } });
         surface.getMap().setOnMapLongClickListener(coordinate -> dispatchPoint(coordinate, true));
         surface.getMap().setOnMarkerClickListener(pin -> {
+            if (objectClicked(pin)) return true;
             if (pin != marker || selection == null) return false;
             listener.onTap(selection);
             return true;
         });
+        surface.getMap().setOnPolygonClickListener(this::objectClicked);
+        surface.getMap().setOnPolylineClickListener(this::objectClicked);
         surface.getMap().setOnMapClickListener(new BaiduMap.OnMapClickListener() {
             public void onMapClick(LatLng coordinate) { dispatchPoint(coordinate, false); }
-            public void onMapPoiClick(MapPoi poi) { if (poi != null) dispatchPoint(poi.getPosition(), false); }
+            public void onMapPoiClick(MapPoi poi) {
+                if (closed || poi == null || poi.getPosition() == null) return;
+                LatLng position = poi.getPosition();
+                try { listener.onPlace(new BasemapPlace(location.mapPoint(position.latitude, position.longitude), poi.getName(), poi.getUid())); }
+                catch (LocationProblem error) { listener.onError(error); }
+            }
         });
+    }
+
+    private boolean objectClicked(com.baidu.mapapi.map.Overlay object) {
+        String id = objects.id(object);
+        if (closed || id == null) return false;
+        listener.onObject(id);
+        return true;
     }
 
     private void dispatchPoint(LatLng coordinate, boolean longPress) {
@@ -126,6 +158,24 @@ public final class PuntiviaMap implements Subscription {
         }
         if (longPress) listener.onLongPress(point); else listener.onTap(point);
     }
+
+    /** Fits host points to the laid-out view. Padding is in density-independent pixels. */
+    public void fit(java.util.List<GeoPoint> points, int paddingDp) {
+        requireOpen();
+        if (points == null || points.isEmpty() || paddingDp < 0) throw new IllegalArgumentException("Invalid map bounds");
+        com.baidu.mapapi.model.LatLngBounds.Builder bounds = new com.baidu.mapapi.model.LatLngBounds.Builder();
+        for (GeoPoint point : points) {
+            location.requireSupportedPoint(point);
+            bounds.include(new LatLng(point.latitude, point.longitude));
+        }
+        int padding = dp(paddingDp);
+        if (surface.getWidth() <= 2 * padding || surface.getHeight() <= 2 * padding)
+            throw new LocationProblem("invalidViewport", "map", "Map has insufficient visible area");
+        surface.getMap().setMapStatus(MapStatusUpdateFactory.newLatLngBounds(bounds.build(), padding, padding, padding, padding));
+    }
+
+    /** Actual camera zoom after the supplier has applied its bounds and constraints. */
+    public float zoomLevel() { requireOpen(); return surface.getMap().getMapStatus().zoom; }
 
     public View view() { return surface; }
 
@@ -290,7 +340,7 @@ public final class PuntiviaMap implements Subscription {
         if (targetArea != null) { targetArea.remove(); targetArea = null; }
     }
 
-    private void requireOpen() {
+    void requireOpen() {
         PuntiviaLocation.requireMain();
         if (closed) throw new LocationProblem("mapClosed", "map", "Map is closed");
     }
@@ -363,6 +413,10 @@ public final class PuntiviaMap implements Subscription {
         if (closed) return;
         closed = true;
         MapEngine.users.remove(this);
+        rendering.dispose();
+        objects.dispose();
+        surface.getMap().setOnPolygonClickListener(null);
+        surface.getMap().setOnPolylineClickListener(null);
         if (geocoder != null) geocoder.close();
         SDKInitializer.removeAuthResultListener(authentication);
         if (headingTip != null)

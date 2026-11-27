@@ -10,12 +10,14 @@ final class ToolUpdates: ObservableObject {}
     case home = "tools"
     case requests, systems, health, settings, catalog, snapshot, callbacks
     case attached = "attached_result", queries = "position_query", fences = "fence_monitor", services = "provider_services"
+    case mapLab = "map_lab", mapSearch = "map_search", routes = "route_preview", offline = "offline_maps"
     case field = "edit_setting"
   }
   unowned let owner: PuntiviaInspectorController
   let page: Page
   let backToMap: Bool
   let updates = ToolUpdates()
+  lazy var mapTools = InspectorMapLab(screen: self)
   lazy var locationTools = InspectorLocationServices(screen: self)
   private(set) var single: Subscription?, continuous: Subscription?
   private var geocoder: PuntiviaGeocoder?, addressRequest: Subscription?
@@ -48,10 +50,12 @@ final class ToolUpdates: ObservableObject {}
   }
   override func viewWillAppear(_ animated: Bool) {
     super.viewWillAppear(animated)
+    if [.mapLab, .mapSearch, .routes, .offline].contains(page) { mapTools.open() }
     refreshValues()
   }
   override func viewWillDisappear(_ animated: Bool) {
     super.viewWillDisappear(animated)
+    mapTools.close()
     stopSearch()
     if isMovingFromParent || isBeingDismissed || owner.selectedIndex != 1 { locationTools.leave(); stopOwned() }
   }
@@ -111,6 +115,7 @@ final class ToolUpdates: ObservableObject {}
     geocoder = nil
   }
   func clearPrivate() {
+    mapTools.close()
     locationTools.clear()
     stopSearch()
     referenceAddress = nil

@@ -127,6 +127,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     private final InspectorAddress deviceAddress = new InspectorAddress(),
                                    pickedAddress = new InspectorAddress();
     private LocationFix fix;
+    private PuntiviaMap.BasemapPlace selectedPlace;
     LocationFix displayedFix() { return fix; }
     private GeoPoint selected;
     private boolean pendingReference, overseasReference;
@@ -218,12 +219,14 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (tools != null) tools.maps.resume();
         foreground = true;
         refresh();
     }
     @Override
     protected void onPause() {
         foreground = false;
+        tools.maps.pause();
         tools.stopSearch();
         stopMapWatch();
         tools.stopOwned();
@@ -248,6 +251,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
     @Override
     protected void onDestroy() {
+        tools.maps.close();
         tools.services.clear();
         accessChanges.close();
         diagnostics.close();
@@ -281,6 +285,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             stopMapWatch();
             pauseMap();
         } else {
+            tools.maps.close();
             tools.services.leave();
             tools.stopSearch();
             tools.stopOwned();
@@ -384,6 +389,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         tools.clear();
         fix = null;
         selected = null;
+        selectedPlace = null;
         pendingReference = false;
         locationError = null;
         mapError = null;
@@ -404,6 +410,9 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                 map = new PuntiviaMap(this, runtime, new PuntiviaMap.Listener() {
                     public void onTap(GeoPoint p) {
                         select(p);
+                    }
+                    public void onPlace(PuntiviaMap.BasemapPlace place) {
+                        select(place.coordinate, place);
                     }
                     public void onError(LocationProblem problem) {
                         mapError = problem;
@@ -500,7 +509,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         else
             map.clearTargetArea();
     }
-    private void select(GeoPoint point) {
+    private void select(GeoPoint point) { select(point, null); }
+    private void select(GeoPoint point, PuntiviaMap.BasemapPlace place) {
         if (map == null)
             return;
         centerOnNextFix = false;
@@ -508,6 +518,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             map.setPoint(point, false);
             pickedAddress.clear();
             selected = point;
+            selectedPlace = place;
             updateArea();
             pendingFocus = point;
             scheduleFocus();
@@ -631,6 +642,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             if (map != null)
                 map.clearPoint();
             selected = null;
+            selectedPlace = null;
             updateArea();
             pickedAddress.clear();
             pendingFocus = null;
@@ -751,7 +763,9 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                                  : fmt.age(fix, age);
         if (picked && foreground && map != null && mapVisible) {
             pickedAddress.update(map, selected, false, this::render);
-            subtitle = pickedAddress.address != null ? pickedAddress.address
+            subtitle = selectedPlace != null && selectedPlace.name != null ? selectedPlace.name
+                    + (selectedPlace.id == null ? "" : " · " + selectedPlace.id)
+                    : pickedAddress.address != null ? pickedAddress.address
                     : pickedAddress.failed           ? fmt.point(selected)
                                                      : ui.s(pv_address_loading);
         } else if ((!allowed || !permission) && !providesAccessControls())

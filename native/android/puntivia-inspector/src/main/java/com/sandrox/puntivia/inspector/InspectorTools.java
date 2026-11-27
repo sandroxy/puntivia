@@ -12,13 +12,14 @@ import java.util.*;
 import static com.sandrox.puntivia.inspector.R.string.*;
 
 final class InspectorTools {
-    enum Page { HOME, REQUESTS, SYSTEMS, HEALTH, ATTACHED, QUERIES, FENCES, SERVICES, SETTINGS, CATALOG, FIELD, SNAPSHOT, CALLBACKS }
+    enum Page { HOME, REQUESTS, SYSTEMS, HEALTH, MAP_LAB, MAP_SEARCH, ROUTES, OFFLINE_MAPS, ATTACHED, QUERIES, FENCES, SERVICES, SETTINGS, CATALOG, FIELD, SNAPSHOT, CALLBACKS }
     Page page = Page.HOME;
     private final PuntiviaInspectorActivity host;
     private final InspectorToolLayout layout;
     private final InspectorViews ui;
     private final InspectorSettings settings;
     final InspectorLocationServices services;
+    final InspectorMapLab maps;
     private InspectorToolLayout.Hero hero;
     private InspectorToolLayout.Row singleRow, watchRow, base, area, overseas, address, sampleAccuracy,
             sampleSystem, cold;
@@ -48,6 +49,7 @@ final class InspectorTools {
         this.host = host;
         ui = host.ui;
         layout = new InspectorToolLayout(ui);
+        maps = new InspectorMapLab(host, this, layout);
         services = new InspectorLocationServices(host, this, layout);
         settings = new InspectorSettings(host, this, layout);
     }
@@ -72,6 +74,7 @@ final class InspectorTools {
     }
     void open(Page selected) {
         if (selected == Page.HEALTH && page != Page.HEALTH) healthFromCallbacks = page == Page.CALLBACKS;
+        if (maps.handles(page) && page != selected) maps.close();
         if (services.handles(page) && selected != page) services.leave();
         if (selected != Page.SYSTEMS) backToMap = false;
         if (page == Page.REQUESTS && selected == Page.HOME) stopOwned();
@@ -88,6 +91,7 @@ final class InspectorTools {
         boolean home = page == Page.HOME, embedded = !host.standaloneMap();
         int title = home                ? pv_tools_title
                 : page == Page.REQUESTS ? pv_requests
+                : maps.handles(page) ? maps.title(page)
                 : services.handles(page) ? services.title(page)
                 : page == Page.SETTINGS ? pv_settings_title : page == Page.CATALOG ? pv_catalog : page == Page.FIELD ? pv_edit_setting
                 : page == Page.SNAPSHOT ? pv_snapshot : page == Page.CALLBACKS ? pv_callbacks : page == Page.SYSTEMS ? pv_systems
@@ -120,6 +124,7 @@ final class InspectorTools {
                 fact = layout.shortcut(pv_health, pv_health_sub, R.drawable.pv_art_diagnostic, "health",
                         () -> open(Page.HEALTH));
                 services.menu();
+                maps.menu();
                 if (embedded || host.coldTools)
                     layout.note(s(embedded ? pv_about : pv_cold_note));
                 break;
@@ -132,6 +137,7 @@ final class InspectorTools {
             case HEALTH:
                 health();
                 break;
+            case MAP_LAB: case MAP_SEARCH: case ROUTES: case OFFLINE_MAPS: maps.show(); break;
             case ATTACHED: case QUERIES: case FENCES: case SERVICES: services.render(); break;
             default: settings.show(); break;
         }
@@ -293,7 +299,7 @@ final class InspectorTools {
         return String.format(Locale.getDefault(), "%.2f", ms / 1000.0);
     }
     void update() {
-        if (services.handles(page)) return;
+        if (services.handles(page) || maps.handles(page)) return;
         if (page.ordinal() >= Page.SETTINGS.ordinal()) { settings.update(); return; }
         List<DiagnosticEvent> events = host.runtime.recentDiagnostics();
         DiagnosticEvent first = null, last505 = null, error = null;
@@ -589,6 +595,7 @@ final class InspectorTools {
         finish(false);
     }
     void clear() {
+        maps.close();
         services.clear();
         settings.clear();
         stopSearch();

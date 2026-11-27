@@ -24,6 +24,7 @@ PACKAGES = [
      ["BaiduMapKit-XCFramework/BaiduMapAPI_Base.xcframework",
       "BaiduMapKit-XCFramework/BaiduMapAPI_Map.xcframework",
       "BaiduMapKit-XCFramework/BaiduMapAPI_Search.xcframework",
+      "BaiduMapKit-XCFramework/BaiduMapAPI_Utils.xcframework",
       "BaiduMapKit-XCFramework/thirdlibs/libzstd.xcframework"]),
 ]
 

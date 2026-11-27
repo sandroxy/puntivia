@@ -13,6 +13,7 @@ import UIKit
     private let recenter = UIButton(type: .system), north = UIButton(type: .system)
     private let deviceAddress = InspectorAddress(), pickedAddress = InspectorAddress()
     private var map: PuntiviaMap?, subscription: Subscription?, timer: Timer?
+    private var selectedPlace: BasemapPlace?
     private(set) var fix: LocationFix?
     private var selected: GeoPoint?, problem: LocationProblem?, mapError: LocationProblem?
     private var expanded: Bool { sheet.expanded }
@@ -223,6 +224,7 @@ import UIKit
         closeMap()
         fix = nil
         selected = nil
+        selectedPlace = nil
         problem = nil
         mapError = nil
         mapFailed = false
@@ -244,6 +246,7 @@ import UIKit
                     self?.pendingFocus = nil
 
                 }
+                surface.onPlace = { [weak self] place in self?.pick(place.coordinate, place: place) }
                 surface.onLongPress = { [weak self] in self?.pick($0) }
                 surface.onReady = { [weak self] in self?.scheduleFocus() }
                 try surface.setBasemap(satellite ? .satellite : .standard)
@@ -283,13 +286,14 @@ import UIKit
         }
     }
 
-    private func pick(_ point: GeoPoint) {
+    private func pick(_ point: GeoPoint, place: BasemapPlace? = nil) {
         guard let map else { return }
         do {
             try map.setPoint(point, center: false)
             centerOnNextFix = false
             pickedAddress.clear()
             selected = point
+            selectedPlace = place
             sheet.scroll.setContentOffset(.zero, animated: false)
             updateArea()
             render()
@@ -480,6 +484,7 @@ import UIKit
             map?.clearPoint()
             pickedAddress.clear()
             selected = nil
+            selectedPlace = nil
             updateArea()
             centerOnNextFix = false
             pendingFocus = nil
@@ -538,7 +543,7 @@ import UIKit
             if appeared, let map {
                 pickedAddress.update(map: map, point: selected, device: false) { [weak self] in self?.render() }
             }
-            subtitle = pickedAddress.address ?? (pickedAddress.failed ? t.point(selected) : t("address_loading"))
+            subtitle = selectedPlace?.name.map { $0 + (selectedPlace?.id.map { " · " + $0 } ?? "") } ?? pickedAddress.address ?? (pickedAddress.failed ? t.point(selected) : t("address_loading"))
         } else if (!allowed || !owner.authorized) && !owner.providesAccessControls {
             subtitle = t("permission_hint")
         } else if !allowed {

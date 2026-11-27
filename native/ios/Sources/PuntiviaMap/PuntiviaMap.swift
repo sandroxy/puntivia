@@ -7,10 +7,16 @@ import UIKit
 @MainActor public final class PuntiviaMap {
     private static var privacyBinding: Subscription?
     private static let openMaps = NSHashTable<PuntiviaMap>.weakObjects()
-    private let runtime: PuntiviaLocation
-    private let driver = PVMapDriver()
+    let runtime: PuntiviaLocation
+    let driver = PVMapDriver()
     private var geocoder: PuntiviaGeocoder?
-    private var closed = false
+    private(set) var closed = false
+    func requireOpen() throws {
+        guard !closed else { throw LocationProblem("mapClosed", stage: "map") }
+        try runtime.requireConsent()
+    }
+    public var onPlace: ((BasemapPlace) -> Void)?
+    public var onObject: ((String) -> Void)? { didSet { driver.objectTap = onObject } }
     public let view: UIView
     public var onCameraChanged: (() -> Void)? {
         didSet { driver.cameraChanged = onCameraChanged }
@@ -41,6 +47,16 @@ import UIKit
         guard opened else { throw LocationProblem("providerFailed", stage: "mapInitialize") }
         view = driver.view
         Self.openMaps.add(self)
+        driver.placeTap = { [weak self] coordinate, name, id in
+            guard let self, !self.closed else { return }
+            do {
+                let point = try runtime.mapPoint(latitude: coordinate.latitude, longitude: coordinate.longitude)
+                if let callback = self.onPlace {
+                    callback(BasemapPlace(coordinate: point, name: name?.isEmpty == false ? name : nil, id: id?.isEmpty == false ? id : nil))
+                } else { onTap(point) }
+            } catch let error as LocationProblem { onError(error) }
+            catch { onError(LocationProblem("invalidFix", stage: "map")) }
+        }
         driver.longPress = { [weak self] coordinate in
             guard let self else { return }
             do { onLongPress?(try runtime.mapPoint(latitude: coordinate.latitude, longitude: coordinate.longitude)) }

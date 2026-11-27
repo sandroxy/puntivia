@@ -1,4 +1,6 @@
 #import <UIKit/UIKit.h>
+#import "PVMapSearch.h"
+#import <BaiduMapAPI_Map/BMKMapComponent.h>
 #import <CoreLocation/CoreLocation.h>
 
 NS_ASSUME_NONNULL_BEGIN
@@ -14,6 +16,20 @@ NS_ASSUME_NONNULL_BEGIN
 - (BOOL)acquire:(NSString *)key bd09:(BOOL)bd09 authentication:(void (^)(int))authentication;
 - (BOOL)open:(NSString *)key bd09:(BOOL)bd09
          tap:(void (^)(CLLocationCoordinate2D))tap authentication:(void (^)(int))authentication;
+@property(nonatomic, copy, nullable) void (^placeTap)(CLLocationCoordinate2D, NSString * _Nullable, NSString * _Nullable);
+@property(nonatomic, copy, nullable) void (^objectTap)(NSString *);
+- (BOOL)putObject:(NSString *)identifier kind:(NSString *)kind coordinates:(const CLLocationCoordinate2D *)points count:(NSUInteger)count
+             text:(nullable NSString *)text fill:(UIColor *)fill stroke:(UIColor *)stroke width:(CGFloat)width radius:(double)radius order:(NSInteger)order;
+- (BOOL)putProviderOverlay:(NSString *)identifier overlay:(id<BMKOverlay>)overlay order:(NSInteger)order
+                  renderer:(BMKOverlayView * _Nullable (^)(id<BMKOverlay>))renderer;
+@property(nonatomic, copy, nullable) void (^drawFrame)(BMKMapView *, BMKMapStatus *);
+- (BOOL)removeObject:(NSString *)identifier;
+- (NSArray<NSString *> *)objectIdentifiers;
+- (void)clearObjects;
+- (BOOL)layer:(NSString *)layer;
+- (void)setLayer:(NSString *)layer value:(BOOL)value;
+- (nullable NSDictionary<NSString *, id> *)indoorFloor;
+- (NSInteger)switchBuilding:(NSString *)building floor:(NSString *)floor;
 - (void)show:(CLLocationCoordinate2D)coordinate center:(BOOL)center;
 @property(nonatomic, copy, nullable) void (^cameraGesture)(void);
 @property(nonatomic, copy, nullable) void (^cameraChanged)(void);
@@ -22,6 +38,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy, nullable) void (^loaded)(void);
 @property(nonatomic, copy, nullable) void (^longPress)(CLLocationCoordinate2D);
 - (void)move:(CLLocationCoordinate2D)coordinate zoom:(nullable NSNumber *)zoom anchor:(nullable NSValue *)anchor animated:(BOOL)animated;
+- (BOOL)fit:(const CLLocationCoordinate2D *)points count:(NSUInteger)count padding:(CGFloat)padding;
 - (CGPoint)screenPosition:(CLLocationCoordinate2D)coordinate;
 - (void)setDeviceHeading:(nullable NSNumber *)heading;
 - (void)positionControlsAbove:(CGFloat)bottom;

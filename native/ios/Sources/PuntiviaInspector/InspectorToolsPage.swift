@@ -73,6 +73,7 @@ import SwiftUI
         case .requests: requests
         case .systems: systems
         case .health: health
+        case .mapLab, .mapSearch, .routes, .offline: InspectorMapLabPage(screen: screen, state: screen.mapTools)
         case .attached, .queries, .fences, .services: InspectorLocationPage(screen: screen, state: screen.locationTools)
         default: InspectorConfigurationPage(screen: screen, editor: owner.configurationEditor)
         }
@@ -120,6 +121,15 @@ import SwiftUI
     VStack(spacing: 0) {
       ForEach([InspectorToolsScreen.Page.attached, .queries, .fences, .services], id: \.self) { page in
         if page != .attached { InspectorToolComponents.rule }
+        control(page.rawValue, action: { screen.open(page) }) {
+          InspectorToolComponents.row(t(page.rawValue), icon: "chevron")
+        }
+      }
+    }.toolPanel()
+    InspectorToolComponents.section(t("maps_section"))
+    VStack(spacing: 0) {
+      ForEach([InspectorToolsScreen.Page.mapLab, .mapSearch, .routes, .offline], id: \.self) { page in
+        if page != .mapLab { InspectorToolComponents.rule }
         control(page.rawValue, action: { screen.open(page) }) {
           InspectorToolComponents.row(t(page.rawValue), icon: "chevron")
         }

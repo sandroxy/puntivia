@@ -2,7 +2,6 @@ package com.sandrox.puntivia.inspector;
 
 import android.app.AlertDialog;
 import android.app.Notification;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import com.sandrox.puntivia.location.*;
@@ -11,7 +10,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Consumer;
 import static com.sandrox.puntivia.inspector.R.string.*;
 
 final class InspectorLocationServices {
@@ -150,7 +148,7 @@ final class InspectorLocationServices {
     private void choosePoint() {
         new AlertDialog.Builder(host).setTitle(pv_query_input).setItems(new String[]{s(pv_sample_scope), s(pv_beijing_input), s(pv_tokyo_input), s(pv_edit_coordinates)}, (dialog, which) -> invoke(() -> {
             if (which == 3) {
-                form(new int[]{pv_edit_coordinates}, new String[]{""}, values -> {
+                layout.form(title(tools.page), new int[]{pv_edit_coordinates}, new String[]{""}, values -> {
                     input = parse(values[0], host.runtime.coordinateSystem); record(host.fmt.point(input));
                 });
                 return;
@@ -207,7 +205,7 @@ final class InspectorLocationServices {
         action(group, pv_wifi_settings, () -> host.startActivity(LocationOperations.wifiSettings()));
         action(group, pv_alert_location, () -> {
             if (reminder != null) { reminder.close(); reminder = null; record(s(pv_stop)); return; }
-            form(new int[]{pv_edit_coordinates, pv_radius_metres}, new String[]{coordinateText(), ""}, values -> {
+            layout.form(title(tools.page), new int[]{pv_edit_coordinates, pv_radius_metres}, new String[]{coordinateText(), ""}, values -> {
                 GeoPoint center = parse(values[0], host.runtime.coordinateSystem);
                 reminder = ops.remind(center, Float.parseFloat(values[1]), distance -> record(s(pv_alert_location) + " · " + Math.round(distance) + " m"));
                 record(s(pv_request_pending));
@@ -247,7 +245,7 @@ final class InspectorLocationServices {
         }
     }
     private String coordinateText() { return sample == null ? "" : sample.coordinate.latitude + "," + sample.coordinate.longitude; }
-    private static GeoPoint parse(String text, CoordinateSystem system) {
+    static GeoPoint parse(String text, CoordinateSystem system) {
         String[] parts = text.trim().split(",", -1);
         if (parts.length != 2) throw new IllegalArgumentException("latitude, longitude");
         return new GeoPoint(Double.parseDouble(parts[0].trim()), Double.parseDouble(parts[1].trim()), system);
@@ -260,7 +258,7 @@ final class InspectorLocationServices {
                 : new int[]{pv_fence_name, pv_keyword_input, pv_category_input, pv_edit_coordinates, pv_radius_metres, pv_count_input};
         String[] initial = new String[names.length];
         for (int i = 0; i < names.length; i++) initial[i] = names[i] == pv_edit_coordinates ? coordinateText() : names[i] == pv_count_input ? "1" : "";
-        form(names, initial, v -> {
+        layout.form(title(tools.page), names, initial, v -> {
             CoordinateSystem crs = host.runtime.coordinateSystem;
             if (shape == pv_circle_fence) fenceRequest = fences.circle(v[0], parse(v[1], crs), Float.parseFloat(v[2]));
             else if (shape == pv_polygon_fence) {
@@ -272,27 +270,6 @@ final class InspectorLocationServices {
             else fenceRequest = fences.nearbyPlaces(v[0], v[1], v[2], parse(v[3], crs), Float.parseFloat(v[4]), Integer.parseInt(v[5]));
             record(s(pv_request_pending) + " · " + fenceRequest);
         });
-    }
-    private void form(int[] names, String[] initial, Consumer<String[]> confirmed) {
-        LinearLayout box = new LinearLayout(host);
-        box.setOrientation(LinearLayout.VERTICAL);
-        layout.pad(box, 18, 5);
-        EditText[] fields = new EditText[names.length];
-        for (int i = 0; i < names.length; i++) {
-            fields[i] = new EditText(host);
-            fields[i].setHint(names[i]); fields[i].setText(initial[i]); fields[i].setSingleLine(names[i] != pv_vertices);
-            box.addView(fields[i]);
-        }
-        android.widget.ScrollView scroll = new android.widget.ScrollView(host); scroll.addView(box);
-        AlertDialog dialog = new AlertDialog.Builder(host).setTitle(title(tools.page)).setView(scroll)
-                .setNegativeButton(android.R.string.cancel, null).setPositiveButton(android.R.string.ok, null).create();
-        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            String[] values = new String[names.length];
-            for (int i = 0; i < names.length; i++) values[i] = fields[i].getText().toString().trim();
-            try { confirmed.accept(values); dialog.dismiss(); }
-            catch (RuntimeException error) { fields[fields.length - 1].setError(error.getMessage()); }
-        }));
-        dialog.show();
     }
     private void stopServices() {
         ++generation;

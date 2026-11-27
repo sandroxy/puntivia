@@ -46,3 +46,5 @@ In the default domestic mode, the first fix must match the selected coordinate s
 Android applications must preserve the packaged bytes of `liblocSDK8b.so` and `libindoor.so`. iOS consumers restore the verified Baidu binaries, and map hosts bundle the resources for their selected platform slice. See the [development guide](DEVELOPMENT.md).
 
 See the [location contract](contract/location.md), [architecture](doc/architecture.md) and [native consumer hosts](https://github.com/sandroxy/integrated-plugins).
+
+Drawing, search, route preview, offline basemaps and spatial utilities are described in [Native maps](contract/map-en.md).

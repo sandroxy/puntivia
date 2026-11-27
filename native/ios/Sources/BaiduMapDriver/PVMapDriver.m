@@ -1,9 +1,11 @@
 #import "PVMapDriver.h"
+#import "PVMapDrawings.h"
 #import <BaiduMapAPI_Base/BMKMapManager.h>
 #import <BaiduMapAPI_Map/BMKMapComponent.h>
 
 @interface PVMapDriver () <BMKMapViewDelegate>
 @property(nonatomic, strong) BMKMapView *surface;
+@property(nonatomic, strong) PVMapDrawings *drawings;
 @property(nonatomic, strong) BMKPointAnnotation *pin;
 @property(nonatomic, strong) BMKPointAnnotation *locationPin;
 @property(nonatomic, strong) BMKCircle *accuracyCircle;
@@ -43,6 +45,7 @@ static PVMapEngine *engine;
     if (![self acquire:key bd09:bd09 authentication:authentication]) return NO;
     self.tap = tap;
     self.surface = [[BMKMapView alloc] initWithFrame:CGRectZero];
+    self.drawings = [[PVMapDrawings alloc] initWithSurface:self.surface];
     if (!self.surface) { [self close]; return NO; }
     self.surface.delegate = self;
     return YES;
@@ -137,6 +140,14 @@ static PVMapEngine *engine;
     [self.surface setMapStatus:status withAnimation:animated withAnimationTime:300];
 }
 
+- (BOOL)fit:(const CLLocationCoordinate2D *)points count:(NSUInteger)count padding:(CGFloat)padding {
+    if (!count || CGRectGetWidth(self.surface.bounds) <= padding * 2 || CGRectGetHeight(self.surface.bounds) <= padding * 2) return NO;
+    BMKPolyline *line = [BMKPolyline polylineWithCoordinates:(CLLocationCoordinate2D *)points count:count];
+    if (!line) return NO;
+    [self.surface setVisibleMapRect:line.boundingMapRect edgePadding:UIEdgeInsetsMake(padding, padding, padding, padding) animated:NO];
+    return YES;
+}
+
 - (CGPoint)screenPosition:(CLLocationCoordinate2D)coordinate {
     return [self.surface convertCoordinate:coordinate toPointToView:self.surface];
 }
@@ -170,6 +181,8 @@ static PVMapEngine *engine;
     if (self.longPress) self.longPress(coordinate);
 }
 - (void)mapView:(BMKMapView *)mapView didSelectAnnotationView:(BMKAnnotationView *)view {
+    NSString *identifier = [self.drawings identifierForItem:view.annotation];
+    if (identifier && self.objectTap) { self.objectTap(identifier); return; }
     if (view.annotation == self.pin && self.tap) {
         [mapView deselectAnnotation:self.pin animated:NO];
         self.tap(self.pin.coordinate);
@@ -205,6 +218,8 @@ static PVMapEngine *engine;
 }
 
 - (BMKOverlayView *)mapView:(BMKMapView *)mapView viewForOverlay:(id<BMKOverlay>)overlay {
+    BMKOverlayView *custom = [self.drawings viewForOverlay:overlay];
+    if (custom) return custom;
     BOOL target = overlay == self.targetCircle;
     if (!target && overlay != self.accuracyCircle) return nil;
     BMKCircleView *view = [[BMKCircleView alloc] initWithCircle:(BMKCircle *)overlay];
@@ -228,6 +243,8 @@ static PVMapEngine *engine;
 }
 
 - (BMKAnnotationView *)mapView:(BMKMapView *)view viewForAnnotation:(id<BMKAnnotation>)annotation {
+    BMKAnnotationView *custom = [self.drawings viewForAnnotation:annotation];
+    if (custom) return custom;
     if (annotation == self.locationPin) {
         BMKAnnotationView *puck = [[BMKAnnotationView alloc] initWithAnnotation:annotation reuseIdentifier:@"puntivia-location"];
         UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(20, 20)];
@@ -276,14 +293,69 @@ static PVMapEngine *engine;
 }
 
 - (void)mapView:(BMKMapView *)view onClickedMapPoi:(BMKMapPoi *)poi {
-    if (self.tap) self.tap(poi.pt);
+    if (self.placeTap) self.placeTap(poi.pt, poi.text, poi.uid);
+    else if (self.tap) self.tap(poi.pt);
 }
 
+- (void)mapView:(BMKMapView *)mapView onClickedBMKOverlayView:(BMKOverlayView *)view {
+    NSString *identifier = [self.drawings identifierForItem:view.overlay];
+    if (identifier && self.objectTap) self.objectTap(identifier);
+}
+- (BOOL)putObject:(NSString *)identifier kind:(NSString *)kind coordinates:(const CLLocationCoordinate2D *)points count:(NSUInteger)count
+             text:(NSString *)text fill:(UIColor *)fill stroke:(UIColor *)stroke width:(CGFloat)width radius:(double)radius order:(NSInteger)order {
+    return [self.drawings put:identifier kind:kind coordinates:points count:count text:text fill:fill stroke:stroke width:width radius:radius order:order];
+}
+- (BOOL)putProviderOverlay:(NSString *)identifier overlay:(id<BMKOverlay>)overlay order:(NSInteger)order
+                  renderer:(BMKOverlayView * (^)(id<BMKOverlay>))renderer {
+    return [self.drawings putProviderOverlay:identifier overlay:overlay order:order renderer:renderer];
+}
+- (void)mapView:(BMKMapView *)mapView onDrawMapFrame:(BMKMapStatus *)status {
+    if (self.drawFrame) self.drawFrame(mapView, status);
+}
+- (BOOL)removeObject:(NSString *)identifier { return [self.drawings remove:identifier]; }
+- (NSArray<NSString *> *)objectIdentifiers { return self.drawings.identifiers; }
+- (void)clearObjects { [self.drawings clear]; }
+- (BOOL)layer:(NSString *)layer {
+    if ([layer isEqual:@"scroll"]) return self.surface.scrollEnabled;
+    if ([layer isEqual:@"zoom"]) return self.surface.zoomEnabled;
+    if ([layer isEqual:@"rotate"]) return self.surface.rotateEnabled;
+    if ([layer isEqual:@"tilt"]) return self.surface.overlookEnabled;
+    if ([layer isEqual:@"scale"]) return self.surface.showMapScaleBar;
+    if ([layer isEqual:@"buildings"]) return self.surface.buildingsEnabled;
+    if ([layer isEqual:@"traffic"]) return self.surface.trafficEnabled;
+    if ([layer isEqual:@"places"]) return self.surface.showMapPoi;
+    return self.surface.baseIndoorMapEnabled;
+}
+- (void)setLayer:(NSString *)layer value:(BOOL)value {
+    if ([layer isEqual:@"scroll"]) self.surface.scrollEnabled = value;
+    else if ([layer isEqual:@"zoom"]) self.surface.zoomEnabled = value;
+    else if ([layer isEqual:@"rotate"]) self.surface.rotateEnabled = value;
+    else if ([layer isEqual:@"tilt"]) self.surface.overlookEnabled = value;
+    else if ([layer isEqual:@"scale"]) self.surface.showMapScaleBar = value;
+    else if ([layer isEqual:@"buildings"]) self.surface.buildingsEnabled = value;
+    else if ([layer isEqual:@"traffic"]) self.surface.trafficEnabled = value;
+    else if ([layer isEqual:@"places"]) self.surface.showMapPoi = value;
+    else if ([layer isEqual:@"indoor"]) self.surface.baseIndoorMapEnabled = value;
+}
+- (NSDictionary *)indoorFloor {
+    BMKBaseIndoorMapInfo *info = [self.surface getFocusedBaseIndoorMapInfo];
+    if (!info) return nil;
+    NSMutableDictionary *floor = [NSMutableDictionary dictionary];
+    floor[@"buildingID"] = info.strID; floor[@"floor"] = info.strFloor; floor[@"floors"] = info.arrStrFloors;
+    return floor;
+}
+- (NSInteger)switchBuilding:(NSString *)building floor:(NSString *)floor {
+    return [self.surface switchBaseIndoorMapFloor:floor withID:building];
+}
 - (void)appear { [self.surface viewWillAppear]; }
 - (void)disappear { [self.surface viewWillDisappear]; }
 
 - (void)close {
     self.surface.delegate = nil;
+    [self.drawings clear];
+    self.drawings = nil;
+    self.placeTap = nil;
+    self.objectTap = nil;
     [self.surface removeFromSuperview];
     self.surface = nil;
     self.pin = nil;
@@ -296,6 +368,7 @@ static PVMapEngine *engine;
     self.longPress = nil;
     self.loaded = nil;
     self.tap = nil;
+    self.drawFrame = nil;
     self.authentication = nil;
     [engine.maps removeObject:self];
     if (engine && engine.maps.count == 0) {

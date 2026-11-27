@@ -2,7 +2,9 @@
 
 ## Android
 
-Use JDK 17 or a compatible Android Studio runtime, Android SDK 36 and the checked-in Gradle wrapper. The modules use the full Baidu Location SDK 9.7.0 and the Baidu Map and Search SDKs 9.0.0 from Maven Central.
+Use JDK 17 or a compatible Android Studio runtime, Android SDK 36 and the checked-in Gradle wrapper. The modules use the full Baidu Location SDK 9.7.0 and the Baidu Map, Search and Utility SDKs 9.0.0 from Maven Central.
+
+For heatmap rendering on AndroidX, enable Jetifier in the consumer with `android.enableJetifier=true`. Baidu Map 9.0.0 references the legacy Support sparse collection at runtime. The map module supplies AndroidX Collection transitively.
 
 The location module supplies OkHttp for Baidu's network location service. A standalone host must receive it transitively even when the host has no HTTP client of its own. [Baidu Location SDK release notes](https://lbs.baidu.com/docs/android?title=android-locsdk%2Ftheupdatelog)
 
