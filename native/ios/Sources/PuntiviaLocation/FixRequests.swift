@@ -3,12 +3,14 @@ import Foundation
 @MainActor final class FixRequests {
     typealias Callback = (Result<LocationFix, LocationProblem>) -> Void
     private struct Request {
+        let handle: Subscription
         let once: Bool
         let callback: Callback
         var deadline: Timer?
         var lastRejection: LocationProblem?
     }
     private var live = [UUID: Request]()
+    var hasRequests: Bool { !live.isEmpty }
     var becameEmpty: (() -> Void)?
 
     func add(once: Bool, timeoutMs: Int, callback: @escaping Callback, expired: @escaping () -> Void) -> Subscription {
@@ -21,11 +23,15 @@ import Foundation
                 self.remove(id)?.callback(.failure(error))
             }
         }
-        live[id] = Request(once: once, callback: callback, deadline: timer)
+        let handle = Subscription { [weak self] in _ = self?.remove(id) }
+        live[id] = Request(handle: handle, once: once, callback: callback, deadline: timer)
         RunLoop.main.add(timer, forMode: .common)
-        return Subscription { [weak self] in _ = self?.remove(id) }
+        return handle
     }
 
+    func assign(_ configuration: ProviderConfiguration) {
+        for request in live.values { request.handle.configuration = configuration }
+    }
     private func remove(_ id: UUID) -> Request? {
         guard let request = live.removeValue(forKey: id) else { return nil }
         request.deadline?.invalidate()

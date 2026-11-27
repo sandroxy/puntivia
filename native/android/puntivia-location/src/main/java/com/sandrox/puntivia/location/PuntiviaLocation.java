@@ -36,10 +36,98 @@ public final class PuntiviaLocation {
     public final CoordinateSystem coordinateSystem;
     public final boolean allowsOverseas;
     private boolean consent;
+    private long consentRevision, stoppedElapsed;
     private boolean nativeLibraryLoaded;
     private LocationClient provider;
     private BDAbstractLocationListener receiver;
     private BaiduSampleOrder sampleOrder;
+    public enum RecoveryPolicy {
+        PASSIVE, LEGACY_WATCHDOG;
+        RecoveryAction action(long silenceMs) {
+            if (this == PASSIVE || silenceMs < 15000) return RecoveryAction.NONE;
+            return silenceMs < 45000 ? RecoveryAction.REQUEST : RecoveryAction.RESTART;
+        }
+    }
+    enum RecoveryAction { NONE, REQUEST, RESTART }
+    public enum IndoorState { OFF, AWAITING_BUILDING, REQUESTED, DECLINED }
+    private BaiduLocationSettings singleSettings = BaiduLocationSettings.initial(), watchSettings = BaiduLocationSettings.initial();
+    private BaiduLocationSettings activeSettings;
+    private boolean providerSingle;
+    private ProviderConfiguration lastConfiguration;
+    private final java.util.ArrayDeque<ProviderConfiguration> configurations = new java.util.ArrayDeque<>();
+    private int callbacks, accepted;
+    public java.util.List<ProviderConfiguration> configurations() {
+        requireMain(); return new ArrayList<>(configurations);
+    }
+    public boolean hasActiveRequests() { requireMain(); return !handles.isEmpty(); }
+    public int callbacksInAttempt() { requireMain(); return callbacks; }
+    public int fixesInAttempt() { requireMain(); return accepted; }
+    private ProviderObservation lastCallback, lastAccepted;
+    private DiagnosticEvent lastSdkDiagnostic;
+    private IndoorState indoorState = IndoorState.OFF;
+    private RecoveryPolicy policy = RecoveryPolicy.PASSIVE;
+    private long lastSuccessElapsed;
+    private final Set<RequestHandle> handles = new LinkedHashSet<>();
+    private final Runnable recoveryTick = this::checkRecovery;
+    private final Runnable retrySingle = () -> {
+        if (provider == null || !providerSingle || !consent) return;
+        if (!provider.isStarted()) restartProvider(true, activeSettings);
+        else trace("singleRetry", provider.requestLocation());
+    };
+    private final Runnable forgetObservations = this::clearObservations;
+
+    public BaiduLocationSettings settings(boolean single) { requireMain(); return single ? singleSettings : watchSettings; }
+    /** Changes apply when a new provider starts. Existing subscribers retain their effective configuration. */
+    public void setSettings(boolean single, BaiduLocationSettings settings) {
+        requireMain();
+        Objects.requireNonNull(settings);
+        if (single) singleSettings = settings; else watchSettings = settings;
+    }
+    public ProviderConfiguration lastConfiguration() { requireMain(); return lastConfiguration; }
+    public ProviderObservation lastCallback() { requireMain(); return lastCallback; }
+    public ProviderObservation lastAccepted() { requireMain(); return lastAccepted; }
+    public DiagnosticEvent lastSdkDiagnostic() {
+        requireMain();
+        if (lastSdkDiagnostic != null && System.currentTimeMillis() - lastSdkDiagnostic.recordedAtMs > 300000)
+            lastSdkDiagnostic = null;
+        return lastSdkDiagnostic;
+    }
+    public IndoorState indoorState() { requireMain(); return indoorState; }
+    public RecoveryPolicy recoveryPolicy() { requireMain(); return policy; }
+    public void setRecoveryPolicy(RecoveryPolicy value) {
+        requireMain();
+        policy = Objects.requireNonNull(value);
+        scheduleRecovery();
+    }
+    private void scheduleRecovery() {
+        main.removeCallbacks(recoveryTick);
+        if (provider != null && !providerSingle && policy == RecoveryPolicy.LEGACY_WATCHDOG)
+            main.postDelayed(recoveryTick, 5000);
+    }
+    private void checkRecovery() {
+        if (provider == null || !consent || providerSingle || policy != RecoveryPolicy.LEGACY_WATCHDOG) return;
+        long silence = SystemClock.elapsedRealtime() - lastSuccessElapsed;
+        RecoveryAction action = policy.action(silence);
+        if (action == RecoveryAction.RESTART) {
+            trace("recoveryRestart", null);
+            restartProvider(false, activeSettings);
+        } else {
+            if (action == RecoveryAction.REQUEST) trace("recoveryRequest", provider.requestLocation());
+            scheduleRecovery();
+        }
+    }
+    private void clearObservations() {
+        lastAccepted = lastCallback = null;
+        lastSdkDiagnostic = null;
+        notifyObservers();
+    }
+    private final class RequestHandle implements Subscription {
+        final long id;
+        ProviderConfiguration configuration;
+        RequestHandle(long id) { this.id = id; }
+        public ProviderConfiguration configuration() { requireMain(); return configuration; }
+        public void close() { requireMain(); handles.remove(this); requests.cancel(id); }
+    }
     private long requestId;
     private long attempt;
     private long startedAt;
@@ -123,6 +211,7 @@ public final class PuntiviaLocation {
     public void setConsent(boolean granted) {
         requireMain();
         if (consent == granted) return;
+        consentRevision++;
         if (granted) {
             LocationClient.setAgreePrivacy(true);
             consent = true;
@@ -131,6 +220,11 @@ public final class PuntiviaLocation {
         }
         consent = false;
         heading.revoke();
+        lastConfiguration = null;
+        configurations.clear();
+        callbacks = accepted = 0;
+        clearObservations();
+        journal.clear();
         for (Runnable close : new ArrayList<>(revocations)) close.run();
         stopProvider();
         LocationClient.setAgreePrivacy(false);
@@ -242,7 +336,10 @@ public final class PuntiviaLocation {
         }
         MonitoredWatch watch = new MonitoredWatch();
         Subscription subscription = watch(firstFixTimeoutMs, watch);
-        return () -> { requireMain(); watch.stop(); subscription.close(); };
+        return new Subscription() {
+            public ProviderConfiguration configuration() { return subscription.configuration(); }
+            public void close() { requireMain(); watch.stop(); subscription.close(); }
+        };
     }
 
     private Subscription request(boolean once, long timeoutMs, Listener listener) {
@@ -256,17 +353,27 @@ public final class PuntiviaLocation {
         if (!access.servicesEnabled) throw new LocationProblem("servicesDisabled", "permission", "System location is disabled");
         requireNativeLibrary();
         long id = ++requestId;
+        RequestHandle handle = new RequestHandle(id);
+        handles.add(handle);
         Runnable deadline = () -> {
             trace("firstFixTimeout", null);
             requests.expire(id);
         };
         requests.add(id, once, new FixRequests.Listener() {
-            public void fix(LocationFix fix) { listener.onFix(fix); }
-            public void failed(LocationProblem problem) { listener.onError(problem); }
+            public void fix(LocationFix fix) { if (once) handles.remove(handle); listener.onFix(fix); }
+            public void failed(LocationProblem problem) { handles.remove(handle); listener.onError(problem); }
         }, () -> main.removeCallbacks(deadline));
         main.postDelayed(deadline, timeoutMs);
-        if (provider == null) startProvider();
-        return () -> { requireMain(); requests.cancel(id); };
+        if (provider == null) {
+            sampleOrder = new BaiduSampleOrder();
+            startProvider(once, settings(once));
+        } else if (!once && providerSingle) {
+            restartProvider(false, watchSettings);
+        } else {
+            handle.configuration = lastConfiguration;
+            trace("joinedProvider", null);
+        }
+        return handle;
     }
 
     /**
@@ -278,19 +385,45 @@ public final class PuntiviaLocation {
         return heading.observe(java.util.Objects.requireNonNull(listener));
     }
 
-    private void startProvider() {
+    private void restartProvider(boolean single, BaiduLocationSettings settings) {
+        stopProvider();
+        startProvider(single, settings);
+    }
+    private void startProvider(boolean single, BaiduLocationSettings settings) {
+        main.removeCallbacks(forgetObservations);
         long generation = ++attempt;
-        sampleOrder = new BaiduSampleOrder();
+        long privacy = consentRevision;
+        providerSingle = single;
+        lastConfiguration = null;
+        activeSettings = settings;
+        callbacks = accepted = 0;
+        lastCallback = null;
+        lastSuccessElapsed = SystemClock.elapsedRealtime();
         startedAt = SystemClock.elapsedRealtime();
         trace("initializing", null);
         try {
-            LocationClientOption options = new LocationClientOption();
-            options.setCoorType(coordinateSystem.identifier);
-            options.setLocationMode(LocationClientOption.LocationMode.Hight_Accuracy);
-            options.setOpenGps(true);
-            options.setScanSpan(1000);
+            LocationClientOption options = settings.makeOptions(single, coordinateSystem);
             provider = new LocationClient(context, options);
+            lastConfiguration = new ProviderConfiguration(attempt, single, settings.usesVendorDefaults,
+                    coordinateSystem, settings.read(provider.getLocOption()));
+            if (configurations.size() == 8) configurations.removeFirst();
+            configurations.addLast(lastConfiguration);
+            for (RequestHandle handle : handles) handle.configuration = lastConfiguration;
             receiver = new BDAbstractLocationListener() {
+                @Override public void onLocDiagnosticMessage(int type, int diagnostic, String message) {
+                    long recorded = System.currentTimeMillis();
+                    long elapsed = SystemClock.elapsedRealtime() - startedAt;
+                    main.post(() -> {
+                        // A diagnostic can follow the terminal location callback from the same SDK delivery.
+                        if (generation != attempt || privacy != consentRevision || !consent) return;
+                        if (provider == null && SystemClock.elapsedRealtime() - stoppedElapsed > 5000) return;
+                        lastSdkDiagnostic = new DiagnosticEvent("sdkDiagnostic", generation, elapsed,
+                                recorded, type, false, diagnostic, message);
+                        journal.record(new DiagnosticEvent("sdkDiagnostic", generation, elapsed, recorded,
+                                type, false, diagnostic, null));
+                        notifyObservers();
+                    });
+                }
                 @Override public void onReceiveLocation(BDLocation location) {
                     long receivedAt = System.currentTimeMillis();
                     main.post(() -> {
@@ -300,6 +433,8 @@ public final class PuntiviaLocation {
             };
             provider.registerLocationListener(receiver);
             provider.start();
+            indoorState = settings.indoor() ? IndoorState.AWAITING_BUILDING : IndoorState.OFF;
+            scheduleRecovery();
             trace("providerStarted", null);
         } catch (Exception error) {
             LocationProblem problem = new LocationProblem("providerFailed", "initialize", error.getClass().getSimpleName());
@@ -309,6 +444,20 @@ public final class PuntiviaLocation {
         }
     }
 
+    private void observed(BDLocation raw, long received, String outcome) {
+        callbacks++;
+        lastCallback = new ProviderObservation(attempt, callbacks, raw, received, outcome, LocationAccess.permission(context));
+        if (providerSingle && (outcome.equals("providerUnavailable") || outcome.equals("coordinateRejected") ||
+                outcome.equals("networkCacheReplay") || outcome.equals("sampleTimeRepeated") || outcome.equals("sampleOutOfOrder"))) {
+            main.removeCallbacks(retrySingle);
+            main.postDelayed(retrySingle, 1200);
+        }
+        if ("fixAccepted".equals(outcome)) {
+            accepted++;
+            lastAccepted = lastCallback;
+            lastSuccessElapsed = SystemClock.elapsedRealtime();
+        }
+    }
     private void receive(BDLocation location, long receivedAt) {
         Integer raw = location == null ? null : location.getLocType();
         trace("providerCallback", raw);
@@ -321,6 +470,7 @@ public final class PuntiviaLocation {
                     location.getLatitude(), location.getLongitude(), location.hasRadius(), location.getRadius(),
                     location.getTimeStamp(), receivedAt, LocationDetails.from(location));
         } catch (IllegalArgumentException invalid) {
+            observed(location, receivedAt, "invalidFix");
             trace("invalidFix", raw, true);
             requests.failAll(new LocationProblem("invalidFix", "location", raw, "Invalid provider coordinates"));
             return;
@@ -329,42 +479,59 @@ public final class PuntiviaLocation {
                 // A network answer can fail while the already-running GNSS provider is still acquiring a fix.
                 if (!hasForegroundPermission() || !servicesEnabled()) {
                     String code = !hasForegroundPermission() ? "permissionDenied" : "servicesDisabled";
+                    observed(location, receivedAt, code);
                     trace(code, raw, true);
                     requests.failAll(new LocationProblem(code, "permission", raw, "System location access changed"));
                     return;
                 }
+                observed(location, receivedAt, "providerUnavailable");
                 trace("providerUnavailable", raw);
                 requests.rejectSample(problem, false);
                 return;
             }
             if ("coordinateSystemUnavailable".equals(problem.code)) {
+                observed(location, receivedAt, "coordinateRejected");
                 trace("coordinateRejected", raw);
                 requests.rejectSample(problem, true);
                 return;
             }
+            observed(location, receivedAt, problem.code);
             trace(problem.code, raw, true);
             requests.failAll(problem);
             return;
         }
         String rejection = sampleOrder.record(raw, fix.sampledAtMs, location.getTime(), location.getDelayTime());
         if (rejection != null) {
+            observed(location, receivedAt, rejection);
             trace(rejection, raw);
             return;
         }
+        if (indoorState == IndoorState.AWAITING_BUILDING && fix.details.floor != null) {
+            indoorState = provider.startIndoorMode() ? IndoorState.REQUESTED : IndoorState.DECLINED;
+            trace(indoorState == IndoorState.REQUESTED ? "indoorRequested" : "indoorDeclined", null);
+        }
+        observed(location, receivedAt, "fixAccepted");
         trace("fixAccepted", raw);
         heading.position(fix);
         requests.deliver(fix);
     }
 
     private void stopProvider() {
+        main.removeCallbacks(recoveryTick);
+        main.removeCallbacks(retrySingle);
         heading.stop();
         LocationClient previous = provider;
         BDAbstractLocationListener listener = receiver;
         provider = null;
         receiver = null;
         if (previous != null) {
+            stoppedElapsed = SystemClock.elapsedRealtime();
+            if (indoorState == IndoorState.REQUESTED) previous.stopIndoorMode();
+            indoorState = IndoorState.OFF;
             if (listener != null) previous.unRegisterLocationListener(listener);
             previous.stop();
+            main.removeCallbacks(forgetObservations);
+            main.postDelayed(forgetObservations, 300000);
             trace("providerStopped", null);
         }
     }
@@ -385,6 +552,9 @@ public final class PuntiviaLocation {
 
     private void record(String stage, long generation, long elapsed, Integer code, boolean failure) {
         journal.record(new DiagnosticEvent(stage, generation, elapsed, System.currentTimeMillis(), code, failure));
+        notifyObservers();
+    }
+    private void notifyObservers() {
         for (Object key : new ArrayList<>(observers.keySet())) main.post(() -> {
             Runnable active = observers.get(key);
             if (active != null) active.run();

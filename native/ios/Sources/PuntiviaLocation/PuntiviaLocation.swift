@@ -39,6 +39,20 @@ import Foundation
     private let requests = FixRequests()
     private var driver: PVLocationDriver?
     private var attempt = 0
+    public var singleSettings = BaiduLocationSettings.initial
+    public var watchSettings = BaiduLocationSettings.initial
+    public private(set) var lastConfiguration: ProviderConfiguration?
+    public var hasActiveRequests: Bool { requests.hasRequests }
+    public private(set) var configurations: [ProviderConfiguration] = []
+    public private(set) var callbacksInAttempt = 0, fixesInAttempt = 0
+    public private(set) var lastCallback: ProviderObservation?
+    public private(set) var lastAccepted: ProviderObservation?
+    public var indoorAvailability: String { hasConsent ? PVLocationDriver.indoorAvailability() : "consentRequired" }
+    public private(set) var indoorRequested = false
+    private var isSingle = false
+    private var activeSettings = BaiduLocationSettings.initial
+    private var singleRetry: DispatchWorkItem?
+    private var forgetObservations: DispatchWorkItem?
     private var lastSampleTime: Date?
     private var bearing: Double?
     private var headingObservers = [UUID: (Double?) -> Void]()
@@ -78,6 +92,12 @@ import Foundation
         if granted { PVLocationDriver.setConsent(true); return }
         Array(withdrawals.values).forEach { $0() }
         stopProvider()
+        lastConfiguration = nil
+        configurations.removeAll()
+        callbacksInAttempt = 0; fixesInAttempt = 0
+        lastCallback = nil
+        lastAccepted = nil
+        journal = DiagnosticJournal()
         headingObservers.removeAll()
         PVLocationDriver.setConsent(false)
         requests.failAll(LocationProblem("consentRequired", stage: "privacy"))
@@ -163,17 +183,45 @@ import Foundation
             listener(result)
             if recovered && !closed { freshness(.recovered) }
         }
-        return Subscription { closed = true; deadline?.invalidate(); deadline = nil; handle.close() }
+        let monitor = Subscription { closed = true; deadline?.invalidate(); deadline = nil; handle.close() }
+        monitor.servingSubscription = handle
+        return monitor
     }
 
     private func request(once: Bool, timeoutMs: Int, listener: @escaping Listener) throws -> Subscription {
         guard timeoutMs > 0 else { throw LocationProblem("invalidTimeout", stage: "configuration") }
         try requireConsent()
         guard let key = accessKey else { throw LocationProblem("missingKey", stage: "configuration") }
+        let settings = once ? singleSettings : watchSettings
+        if driver == nil || (!once && isSingle) {
+            let arguments = settings.arguments(single: once)
+            if arguments["backgroundUpdates"] == "true",
+               !(Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String] ?? []).contains("location") {
+                throw LocationProblem("backgroundModeMissing", stage: "configuration")
+            }
+            if arguments["indoor"] == "true", indoorAvailability != "available" {
+                throw LocationProblem(indoorAvailability, stage: "indoor")
+            }
+        }
         let subscription = requests.add(once: once, timeoutMs: timeoutMs, callback: listener) { [weak self] in
             self?.trace("firstFixTimeout")
         }
-        guard driver == nil else { return subscription }
+        if driver != nil {
+            if once || !isSingle {
+                if lastConfiguration?.attempt == attempt { subscription.configuration = lastConfiguration }
+                trace("joinedProvider")
+                return subscription
+            }
+            let watermark = lastSampleTime
+            stopProvider()
+            lastSampleTime = watermark
+        }
+        isSingle = once
+        lastConfiguration = nil
+        callbacksInAttempt = 0; fixesInAttempt = 0; lastCallback = nil
+        activeSettings = settings
+        forgetObservations?.cancel()
+        forgetObservations = nil
         let provider = PVLocationDriver()
         driver = provider
         attempt += 1
@@ -230,14 +278,32 @@ import Foundation
                     self.requests.failAll(LocationProblem("authenticationFailed", stage: "locationAuthentication", nativeCode: status))
                     return
                 }
-                let started = active.start(self.coordinateSystem == .bd09ll) { [weak self] sample, error, received, system, indoor, floor in
+                let started = active.start(self.coordinateSystem == .bd09ll, single: self.isSingle,
+                                           options: self.activeSettings.arguments(single: self.isSingle)) { [weak self] sample, error, received, system, fields in
                     MainActor.assumeIsolated {
                         guard let self, self.attempt == generation, self.driver != nil else { return }
-                        self.receive(sample, error: error, received: received, details: LocationDetails(
-                            source: system ? .system : .unknown, environment: indoor ? .indoor : .unknown, floor: floor))
+                        let floor = fields["floor"] as? String, building = fields["buildingID"] as? String
+                        let name = fields["buildingName"] as? String
+                        let indoor = [floor, building, name].contains { $0?.isEmpty == false }
+                        var details = LocationDetails(source: system ? .system : .unknown, environment: indoor ? .indoor : .unknown, floor: floor)
+                        details.buildingID = building; details.buildingName = name
+                        details.address = fields["address"] as? String; details.locationDescription = fields["description"] as? String
+                        details.nearbyPlaces = fields["places"] as? [String] ?? []
+                        details.poiRegion = fields["poiRegion"] as? String
+                        details.networkState = fields["network"] as? Int
+                        self.receive(sample, error: error, received: received, details: details)
                     }
                 }
                 if started {
+                    let configuration = ProviderConfiguration(attempt: generation, single: self.isSingle,
+                        usesVendorDefaults: self.activeSettings.usesVendorDefaults, coordinateSystem: self.coordinateSystem,
+                        values: active.effectiveSettings)
+                    self.lastConfiguration = configuration
+                    if self.configurations.count == 8 { self.configurations.removeFirst() }
+                    self.configurations.append(configuration)
+                    self.requests.assign(configuration)
+                    self.indoorRequested = active.effectiveSettings["indoor"] == "true"
+                    if self.indoorRequested { self.trace("indoorRequested") }
                     self.connectHeading(); self.trace("providerStarted")
                 } else { self.requests.failAll(LocationProblem("providerFailed", stage: "initialize")) }
             }
@@ -246,11 +312,32 @@ import Foundation
 
     private func receive(_ sample: CLLocation?, error: Error?, received: Date, details: LocationDetails) {
         let native = error as NSError?
+        func observed(_ outcome: String) {
+            let accuracy = sample?.horizontalAccuracy
+            callbacksInAttempt += 1
+            lastCallback = ProviderObservation(attempt: attempt, sequence: callbacksInAttempt, receivedAt: received, sampledAt: sample?.timestamp,
+                accuracyMeters: accuracy.flatMap { $0 >= 0 && $0.isFinite ? $0 : nil }, source: details.source,
+                outcome: outcome, nativeCode: native?.code, floor: details.floor, buildingID: details.buildingID, buildingName: details.buildingName)
+            if outcome == "fixAccepted" { fixesInAttempt += 1; lastAccepted = lastCallback }
+            else if isSingle && ["providerUnavailable", "coordinateRejected", "sampleTimeRepeated", "sampleOutOfOrder"].contains(outcome) {
+                let generation = attempt
+                singleRetry?.cancel()
+                let retry = DispatchWorkItem { [weak self] in
+                    guard let self, self.attempt == generation, let driver = self.driver, self.hasConsent else { return }
+                    self.trace("singleRetry")
+                    if !driver.retrySingle() { self.requests.failAll(LocationProblem("providerFailed", stage: "singleRetry")) }
+                }
+                singleRetry = retry
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: retry)
+            }
+        }
         trace("providerCallback", native?.code)
-        if let native {
+        let extrasOnly = sample != nil && native.map(PVLocationDriver.isSupplementError) == true
+        if let native, !extrasOnly {
             let code: String
             switch PVLocationDriver.disposition(native) {
             case .retry:
+                observed("providerUnavailable")
                 trace("providerUnavailable", native.code)
                 requests.rejectSample(LocationProblem("providerFailed", stage: "location", nativeCode: native.code,
                                                       nativeDomain: native.domain), endsActiveWatch: false)
@@ -259,6 +346,7 @@ import Foundation
             case .authentication: code = "authenticationFailed"
             default: code = "providerFailed"
             }
+            observed(code)
             trace(code, native.code, failure: true)
             requests.failAll(LocationProblem(code, stage: "location", nativeCode: native.code, nativeDomain: native.domain))
             return
@@ -266,15 +354,20 @@ import Foundation
         // Core Location defines negative horizontal accuracy as an invalid coordinate.
         guard let sample, sample.horizontalAccuracy >= 0, sample.horizontalAccuracy.isFinite, let point = try? GeoPoint(latitude: sample.coordinate.latitude,
             longitude: sample.coordinate.longitude, coordinateSystem: coordinateSystem) else {
+            observed("invalidFix")
+            trace("invalidFix", failure: true)
             requests.failAll(LocationProblem("invalidFix", stage: "location")); return
         }
         guard let resolved = try? mapPoint(latitude: point.latitude, longitude: point.longitude) else {
+            observed("coordinateRejected")
             trace("coordinateRejected")
             requests.rejectSample(LocationProblem("coordinateSystemUnavailable", stage: "location"), endsActiveWatch: true)
             return
         }
         if let previous = lastSampleTime, sample.timestamp <= previous {
-            trace(sample.timestamp == previous ? "sampleTimeRepeated" : "sampleOutOfOrder")
+            let reason = sample.timestamp == previous ? "sampleTimeRepeated" : "sampleOutOfOrder"
+            observed(reason)
+            trace(reason)
             return
         }
         lastSampleTime = sample.timestamp
@@ -282,6 +375,8 @@ import Foundation
         if sample.verticalAccuracy >= 0, sample.altitude.isFinite { details.altitudeMeters = sample.altitude }
         if sample.speed >= 0, sample.speed.isFinite { details.speedMetersPerSecond = sample.speed }
         if (0..<360).contains(sample.course) { details.courseDegrees = sample.course }
+        observed("fixAccepted")
+        if extrasOnly { trace("supplementUnavailable", native?.code) }
         trace("fixAccepted")
         requests.deliver(LocationFix(coordinate: resolved, sampledAtMs: Int64(sample.timestamp.timeIntervalSince1970 * 1000),
             receivedAtMs: Int64(received.timeIntervalSince1970 * 1000),
@@ -291,7 +386,18 @@ import Foundation
     private func stopProvider() {
         guard let current = driver else { return }
         driver = nil
+        singleRetry?.cancel()
+        singleRetry = nil
         current.stop()
+        indoorRequested = false
+        let forget = DispatchWorkItem { [weak self] in
+            guard let self, self.driver == nil else { return }
+            self.lastCallback = nil; self.lastAccepted = nil
+            for observer in Array(self.observers.values) { observer() }
+        }
+        forgetObservations?.cancel()
+        forgetObservations = forget
+        DispatchQueue.main.asyncAfter(deadline: .now() + 300, execute: forget)
         lastSampleTime = nil
         publishHeading(nil)
         trace("providerStopped")

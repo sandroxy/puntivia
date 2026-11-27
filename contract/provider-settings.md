@@ -1,0 +1,97 @@
+# 定位配置与回包
+
+Android 取值以线上 9.6.6.1 和当前 `BaiduMapSDK_Location_All:9.7.0` 的公开类、构造器和 setter 为依据。iOS 取值以 BMKLocationKit 2.1.4 的公开头文件、实际管理器回读，以及线上锁定的 Expo Location 19.0.8 实现为依据。相同单位可以比较，精度目标、定位来源、采样间隔和首点策略分别解释。[百度 Android 定位](https://lbsyun.baidu.com/docs/android?title=android-locsdk/guide/get-location/latlng) · [百度 iOS 单次定位](https://lbsyun.baidu.com/docs/ios?title=ios-locsdk/guide/get-location/once) · [Expo 19.0.8 原始发布包](https://registry.npmjs.org/expo-location/-/expo-location-19.0.8.tgz)
+
+## 配置如何生效
+
+- `BaiduLocationSettings.initial` 提供线上初始组合。`vendorDefaults` 新建供应商选项或管理器，从该版本默认值开始。两种起点都保留进程级坐标约定。默认 GCJ‑02，宿主可在下次进程初始化时选择 BD‑09LL。境外 WGS‑84 由进程的境外策略决定。BD‑09MC 是投影米坐标，定位与地图公共接口只接收带坐标系的经纬度。
+- 单次和持续各持一份不可变配置。宿主可在主线程替换下一会话的配置。新建客户端时应用，入组单次沿用正在服务的客户端。单次客户端中途加入持续订阅时，运行时切换到持续配置并保留已有请求的超时、取消和采样顺序。旧客户端的回包通过代次隔离。Inspector 中的修改先进入草稿，独立宿主明确新开测试请求后生效。嵌入入口可以观察宿主。
+- Android 通过订阅 `configuration()`、iOS 通过 `subscription.configuration` 读取实际服务本次请求的客户端。iOS 在鉴权和启动完成后有回读。两端留存最近八次已启动客户端的配置。快照显示应用或读取的参数。硬件、系统策略、网络和建筑覆盖决定实际结果。
+- 每个订阅的首点期限从订阅开始计算。SDK 网络或逆地理超时只约束相应原生操作。任何水平精度的有效新定位都能更新。系统权限、隐私同意、AK 始终由宿主提供。
+- 代理地址、用户名、密码和 iOS 用户标识只用于内存中的选项，回读会脱敏。回包对照保存最近收到与最近采用两条观测，无轨迹历史。停止后五分钟清理，撤回同意立即清理原始诊断。每个回包保留自身采样时间与接收时间。缺采样时间时仅报告接收年龄。
+
+## Android 9.7.0
+
+表中初始值的两个数依次对应单次与持续，“继承”表示保留新建选项的值。所有下列参数在新建客户端时设置，`INDOOR` 的引擎动作另需建筑回包。Inspector 中的时间以秒编辑，Android API 收整毫秒。枚举保留供应商公开值。
+
+| 参数与公开 API | 可设值及单位 | 当前 SDK 默认 | 初始值（单次 / 持续） | 适用条件 |
+| --- | --- | --- | --- | --- |
+| 场景预设 · `setLocationPurpose` | `SignIn` / `Sport` / `Transport` | 未设 | 继承 | 场景组合先应用，随后应用单项覆盖。 |
+| 定位模式 · `setLocationMode` | `Hight_Accuracy` / `Battery_Saving` / `Device_Sensors` / `Fuzzy_Locating` | 未设 | Hight_Accuracy | 同时设置 GNSS 和优先级，请查看客户端回读。 |
+| 首次返回策略 · `setFirstLocType` | `SPEED_IN_FIRST_LOC` / `ACCURACY_IN_FIRST_LOC` | SPEED_IN_FIRST_LOC | ACCURACY_IN_FIRST_LOC | 只影响首点，与定位模式独立。 |
+| SDK 单次定位 · `setOnceLocation` | 开 / 关 | false | true / false | 供应商单次开关。宿主订阅独立决定交付和取消。 |
+| 扫描间隔 · `setScanSpan` | 0–2147483647 ms | 1000 | 0 / 5000 | 9.7.0 将小于 1000 毫秒的值修正至 1000。单次仍在一次有效定位后结束。 |
+| 启用 GNSS · `setOpenGnss / setOpenGps` | 开 / 关 | false | true | 依赖权限、硬件和现场信号。 |
+| 有效 GNSS 每秒回报 · `setLocationNotify` | 开 / 关 | false | true | 仅启用 GNSS 且取得有效卫星定位时生效。 |
+| SDK 网络超时 · `setTimeOut` | 1–2147483647 ms | 12000 | 30000 | 供应商网络超时。订阅的首点期限独立计时。 |
+| Wi-Fi 缓存有效期 · `setWifiCacheTimeOut` | 10000–2147483647 ms | 2147483647 | 120000 | 网络定位使用，setter 忽略小于 10000 毫秒的值。 |
+| 返回地址 · `setIsNeedAddress / setAddrType` | 开 / 关 | false | true | 回包地址取决于供应商结果和网络服务。 |
+| 位置描述 · `setIsNeedLocationDescribe / setSema` | 开 / 关 | false | true | 百度回包有语义描述时返回。 |
+| 附近兴趣点 · `setIsNeedLocationPoiList` | 开 / 关 | false | true | 百度回包有附近兴趣点时返回。 |
+| 兴趣点区域 · `setSema / isNeedPoiRegion` | 开 / 关 | false | 继承 | setSema 的三个独立参数之一。 |
+| 常规语义信息 · `setSema / isNeedRegular` | 开 / 关 | false | 继承 | 语义标志。SDK 没有公开独立的结果读取接口。 |
+| 新版逆地理数据 · `setNeedNewVersionRgc` | 开 / 关 | true | true | 适用于需要返回地址的请求。 |
+| 设备方向信息 · `setNeedDeviceDirect` | 开 / 关 | false | true | 供应商方向数据取决于传感器及模式。 |
+| 附加海拔 · `setIsNeedAltitude` | 开 / 关 | false | false | 请求附加海拔。有实际观测时返回。 |
+| 北斗模式 · `setIsEnableBeidouMode` | 开 / 关 | false | 继承 | 依赖支持北斗的接收机及可见卫星。 |
+| 仅北斗 · `setOnlyBeidou` | 开 / 关 | false | 继承 | 与北斗模式独立，依赖硬件支持。 |
+| 旧版定位优先级 · `setPriority` | `1` / `3` | 1 | 继承 | 旧 setter 接受 1 或 3。纯卫星的 2 与模糊模式的 4 通过定位模式产生。 |
+| 自动通知模式 · `setOpenAutoNotifyMode` | 开 / 关 | false | 继承 | 开启 SDK 自动通知，初始最长间隔 180000 毫秒、灵敏度高。 |
+| 自动通知最短间隔 · `autoNotifyMinTimeInterval` | 0–2147482647 ms | 0 | 继承 | 仅用于自动通知，最长间隔应大于最短间隔。 |
+| 自动通知最短距离 · `autoNotifyMinDistance` | 0–2147483647 m | 0 | 继承 | 仅用于自动通知。 |
+| 自动通知灵敏度 · `autoNotifyLocSensitivity` | `0.5` / `0.3` / `0.1` | 0.5 | 继承 | 仅用于自动通知，高 0.5、中 0.3、低 0.1。 |
+| 自动通知最长间隔 · `autoNotifyMaxInterval` | 10000–2147483647 ms | 0 | 继承 | 正数会开启自动通知，通过自动通知开关关闭。 |
+| 允许 SDK 缓存 · `setEnableCache` | 开 / 关 | true | 继承 | 与旧定位缓存字段独立，线上旧包无此开关。 |
+| 禁用旧版定位缓存 · `disableCache` | 开 / 关 | true | 继承 | 旧 disableCache 标志，新版同时公开独立的 enableCache。 |
+| 系统网络定位回退 · `setEnableSystemNetworkFallback` | 开 / 关 | true | 继承 | 系统网络定位回退。旧包没有同名开关。 |
+| 允许模拟 GNSS · `setEnableSimulateGnss / setEnableSimulateGps` | 开 / 关 | false | false | 仅在有可用模拟 GNSS 输入时影响取点。 |
+| 忽略缓存异常 · `SetIgnoreCacheException` | 开 / 关 | true | false | 供应商异常处理。 |
+| 忽略服务进程退出 · `setIgnoreKillProcess` | 开 / 关 | true | false | 作用于停止服务时的百度独立进程。 |
+| SDK 定位状态标志 · `setLocStatus / locLegalStatus` | 开 / 关 | true | 继承 | setter 将开编码为 1、关编码为 −2。宿主隐私同意另行管理。 |
+| 使用全球服务地址 · `setForceGlobalUrl` | 开 / 关 | false | 继承 | 影响 SDK 网络服务地址，宿主坐标约定独立。 |
+| 产品名称 · `setProdName` | 文本 | SDK6.0 | 继承 | 最多 64 个字符。 |
+| 服务名称 · `setServiceName` | 文本 | com.baidu.location.service_v2.9 | 继承 | 高级供应商服务名称，需服务端支持。 |
+| HTTP 代理主机 · `setProxy / mProxyHost` | 可选私密文本 | 未设 | 继承 | 需要可达的代理及端口。输入脱敏。 |
+| HTTP 代理端口 · `setProxy / mProxyPort` | 1–65535 port | -1 | 继承 | 需要同时配置 HTTP 代理主机。 |
+| 代理用户名 · `setHttpProxyUsernameAndPassword / mUsername` | 可选私密文本 | 未设 | 继承 | 仅认证代理需要。输入脱敏。 |
+| 代理密码 · `setHttpProxyUsernameAndPassword / mPassword` | 可选私密文本 | 未设 | 继承 | 仅认证代理需要。输入脱敏。 |
+| 尝试高精度室内定位 · `startIndoorMode / stopIndoorMode` | 开 / 关 | false | 继承 | Location_All 9.7.0。发起室内请求后，需结合建筑与楼层回包判断覆盖。 |
+| 坐标系 · `setCoorType` | GCJ‑02 / BD‑09LL。境外见进程策略 | gcj02 | gcj02 | 宿主进程级，一处选定，同时约束地图与定位。 |
+
+9.6.6.1 的扫描间隔构造值为 0，调用 `setScanSpan(0)` 也保留 0。9.7.0 的构造值为 1000，setter 把 0 修正为 1000。初始单次仍向 SDK 设置单次标志，首个有效回包后关闭订阅。定位模式构造器未写入枚举名，底层字段为 priority=1、openGnss=false。显式设置高精度会同步改写这两个字段。选项中的场景预设先于单项覆盖，进程坐标系最后统一。setSema 同时设置位置描述、POI 区域和常规语义开关，Puntivia 保留该次未修改的其余位。当前版的全球服务地址、仅北斗、enableCache 和系统网络回退在旧包中缺少对应 setter。两版余下共有构造字段的默认值一致。
+
+`LocationClient` 还公开前台通知服务、WebView 辅助定位、主动离线取点、热点查询、VDR、外部点输入、距离提醒和坐标工具。这些是单独的操作与生命周期。普通定位配置不隐式发通知、绑定 WebView 或注入设备点。`setAgreePrivacy` 和凭据随宿主时序提供。
+
+## iOS 2.1.4
+
+参照宿主的持续定位路径将 Expo `BestForNavigation` 与 5 米距离过滤传给 CLLocationManager。直接调用单次服务的基值为 `Highest` 与 0 米，调用方可覆盖。宿主的单次调用封装另有 `High`（10 米目标）。通用初始单次采用直接服务基值。Expo 的前台原生请求实际读取 `accuracy` 与 `distanceInterval`，其额外 JS 字段 `timeInterval`、`maximumAge`、`timeout` 不构成 iOS 前台单次或持续 SDK 定时器。Expo 使用系统 Core Location，百度的鉴权、逆地理和室内服务另有生命周期。5 米是相对上次定位的水平位移条件，手机静置时不会保证按时间连续回报。[Core Location 距离过滤](https://developer.apple.com/documentation/corelocation/cllocationmanager/distancefilter)
+
+| 参数与公开 API | 可设值及单位 | SDK 默认 | 初始值（单次 / 持续） | 适用条件 |
+| --- | --- | --- | --- | --- |
+| 目标水平精度 · `desiredAccuracy` | `navigation` / `best` / `10` / `100` / `1000` / `3000` / `reduced` 或正数米 | best | best / navigation | 期望精度。Expo Highest 对应 Best，BestForNavigation 对应导航。也可输入正数米。 |
+| 最小位移 · `distanceFilter` | -1–2147483647 m | -1 | 0 / 5 | 最小位移米数，−1 表示不按距离过滤。系统可能合并更新。 |
+| 朝向变化阈值 · `headingFilter` | -1–360 ° | 1 | 继承 | 角度，−1 返回所有方向变化。需方向订阅及支持的硬件。 |
+| 活动类型 · `activityType` | `other` / `automotive` / `fitness` / `otherNavigation` / `airborne` | automotive | other | 影响系统对运动和能耗的判断。 |
+| 允许自动暂停 · `pausesLocationUpdatesAutomatically` | 系统默认 / 开 / 关 | false | 读取本机 CLLocationManager 初始值 | 初始组合读取本机 CLLocationManager 默认值，与 Expo 保持一致。 |
+| 允许后台更新 · `allowsBackgroundLocationUpdates` | 开 / 关 | false | false | 需宿主声明后台定位模式、授权并管理相应生命周期。 |
+| 后台定位指示器 · `showsBackgroundLocationIndicator` | 开 / 关 | false | 继承 | 需后台更新及始终授权。 |
+| SDK 单次定位超时 · `locationTimeout` | 2–2147483647 s | 10 | 继承 | 仅单次，最短 2 秒。从定位授权已明确后开始。 |
+| SDK 单次逆地理超时 · `reGeocodeTimeout` | 2–2147483647 s | 10 | 继承 | 仅单次请求地址时适用，最短 2 秒。 |
+| 持续定位返回地址 · `locatingWithReGeocode` | 开 / 关 | true | false | 仅持续定位。地址依赖网络结果。 |
+| 新版逆地理数据 · `isNeedNewVersionReGeocode` | 开 / 关 | true | 继承 | 适用于请求逆地理数据时。 |
+| 单次定位请求地址 · `requestLocationWithReGeocode` | 开 / 关 | 调用必填 | false | 单次调用必填参数。未显式配置时由 Puntivia 传关。 |
+| 单次定位请求网络状态 · `withNetworkState` | 开 / 关 | 调用必填 | false | 单次参数。返回的网络状态与位置来源分别记录。 |
+| 供应商用户标识 · `userID` | 可选私密文本 | 未公开 | 继承 | 可选，回读脱敏。供应商未发布默认值。 |
+| 尝试高精度室内定位 · `tryIndoorLocation / stopIndoorLocation` | 开 / 关 | false | 继承 | 需要真机室内包、蓝牙授权及供应商已采集的建筑。 |
+| 方向校准界面 · `BMKLocationManagerShouldDisplayHeadingCalibration` | 开 / 关 | 未公开 | 不实现该可选响应 | 设定后在系统需要方向校准时由代理返回。 |
+| 坐标系 · `coordinateType` | GCJ‑02 / BD‑09LL。境外见进程策略 | GCJ‑02 | GCJ‑02 | 下次进程初始化。地理坐标与地图共用。 |
+
+单次用 `requestLocationWithReGeocode:withNetworkState:completionBlock:`，持续用 `startUpdatingLocation`。单次两个布尔参数必须显式传入，选择 SDK 默认时由适配器传 false。只有回包实际携带时才有地址、楼层、建筑或网络状态。网络接入状态与定位来源分别读取。iOS 当前 SDK 只标识系统或其他提供方，未给出 Wi‑Fi / 蜂窝 / GNSS 细分和卫星数。磁航向校准、系统精确授权与展示后台指示器分别处理。定位代理由运行时管理，临时精确授权与始终授权由宿主按用途决定。[百度 iOS 持续定位](https://lbsyun.baidu.com/docs/ios?title=ios-locsdk/guide/get-location/always)
+
+## 现场解释与恢复
+
+Android 的 `onLocDiagnosticMessage` 保留自身接收时刻、定位类型、诊断类型和原文。Inspector 可对照原始码、采样与接收时刻、水平精度、供应商延迟与处理原因。160 是该版本公开的模糊定位成功类型，161 是网络定位成功类型。解码后保留原始码。来源另取实际回包字段，水平精度另读半径，系统精确或大致授权也单独记录。`getNetworkLocationType()` 的 `wf`、`cl`、`ll` 分别按供应商标为 Wi-Fi、基站和 GNSS。码 160 的子来源与精度也照实展示，设备实际使用的传感器链路及真实误差需单独验证。SDK 无新回包时计数保持。重发旧点只增加收到计数。新粗定位可以增加采用计数。iOS 回包未提供对应的 SDK 延迟字段。[百度回包字段](https://mapopen-pub-androidsdk.cdn.bcebos.com/location/doc/v9.4.0/com/baidu/location/BDLocation.html) · [百度 Android 失败诊断](https://lbsyun.baidu.com/docs/android?title=android-locsdk/guide/addition-func/error-code)
+
+Puntivia 初始恢复策略是被动观察。选择 Android `LEGACY_WATCHDOG` 后，持续请求每 5 秒检查一次。连续 15 秒没有采用新点时主动请求一次，此后每个检查周期可再次请求。达到 45 秒时重建供应商客户端并沿用订阅期限，时间线标记 `recoveryRequest` 和 `recoveryRestart`。首点超时、单个 watch 的 stale/recovered 通知和此策略相互独立。室内信号弱、系统休眠和移动网络延迟都可能造成沉默，自动重建会重置供应商采集过程，所以仅在宿主明确启用时执行。
+
+Android 完整包提供 libindoor 与 `startIndoorMode`。打开选项后先等有效回包提供楼层，再请求高精度室内模式并记录 SDK 是否接收。iOS 标准 SDK 继续支持 iOS 15。真机室内变体使用官方 2.1.4 室内二进制、CoreBluetooth、CoreMotion、AdSupport 及 ZipArchive 2.6.0，最低 iOS 15.5。Apple Silicon 模拟器使用标准 SDK。宿主须提供蓝牙用途并授权，再显式请求室内定位。iOS 接口仅确认已发起调用。记录建筑和楼层的现场观测后，仍需已知参考点才能判断实际定位误差。普通包的楼层观测本身不证明高精度模式生效。[Android 室内定位](https://lbsyun.baidu.com/docs/android?title=android-locsdk/guide/get-location/indoors) · [iOS 室内定位](https://lbsyun.baidu.com/docs/ios?title=ios-locsdk/guide/get-location/indoors) · [ZipArchive 2.6.0](https://github.com/ZipArchive/ZipArchive/tree/2.6.0)

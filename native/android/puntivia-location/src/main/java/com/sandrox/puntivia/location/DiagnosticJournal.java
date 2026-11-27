@@ -23,6 +23,10 @@ final class DiagnosticJournal {
         recent.addLast(event);
     }
 
+    void clear() {
+        recent.clear();
+        firstFailure = lastFailure = last505 = firstFix = null;
+    }
     List<DiagnosticEvent> snapshot() {
         List<DiagnosticEvent> result = new ArrayList<>(recent);
         for (DiagnosticEvent event : new DiagnosticEvent[] {firstFailure, lastFailure, last505, firstFix}) {

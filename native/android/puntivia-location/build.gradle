@@ -1,6 +1,6 @@
 android { namespace = "com.sandrox.puntivia.location" }
 dependencies {
-    implementation "com.baidu.lbsyun:BaiduMapSDK_Location:9.7.0"
+    implementation "com.baidu.lbsyun:BaiduMapSDK_Location_All:9.7.0"
     // The vendor's network location service uses OkHttp but omits it from its published dependencies.
     implementation "com.squareup.okhttp3:okhttp:4.12.0"
     testImplementation "junit:junit:4.13.2"

@@ -5,3 +5,5 @@ Puntivia integrates Baidu Maps Platform SDKs. Android resolves the location and 
 The Android Gradle wrapper is distributed by the Gradle project under the Apache License 2.0. [Gradle](https://github.com/gradle/gradle) · [Wrapper license](licenses/gradle-wrapper-LICENSE.txt)
 
 The optional inspector distributes Instrument Serif by the Instrument Serif project authors under the SIL Open Font License 1.1. Each inspector resource bundle includes the original copyright and license in OFL.txt.
+
+The optional iOS indoor variant uses Baidu’s 2.1.4 indoor device distribution and ZipArchive 2.6.0 with its bundled minizip sources. The preparation script keeps their upstream licenses with the local source inputs. [Baidu iOS downloads](https://lbsyun.baidu.com/docs/ios?title=ios-locsdk/getsdk-ios-download) · [ZipArchive license](https://github.com/ZipArchive/ZipArchive/blob/2.6.0/LICENSE.txt)

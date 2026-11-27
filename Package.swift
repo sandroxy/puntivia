@@ -1,26 +1,29 @@
 // swift-tools-version: 5.9
 import PackageDescription
 
+let indoor = false
 let vendor = "native/ios/Vendor/"
 let sources = "native/ios/Sources/"
 let package = Package(
     name: "Puntivia",
     defaultLocalization: "en",
-    platforms: [.iOS(.v15)],
+    platforms: [.iOS(indoor ? "15.5" : "15.0")],
     products: [
         .library(name: "PuntiviaLocation", targets: ["PuntiviaLocation"]),
         .library(name: "PuntiviaMap", targets: ["PuntiviaMap"]),
         .library(name: "PuntiviaInspector", targets: ["PuntiviaInspector"])
     ],
+    dependencies: indoor ? [.package(path: "ZipArchive")] : [],
     targets: [
         .binaryTarget(name: "BMKLocationKit", path: vendor + "BMKLocationKit.xcframework"),
         .binaryTarget(name: "BaiduMapAPI_Base", path: vendor + "BaiduMapAPI_Base.xcframework"),
         .binaryTarget(name: "BaiduMapAPI_Map", path: vendor + "BaiduMapAPI_Map.xcframework"),
         .binaryTarget(name: "BaiduMapAPI_Search", path: vendor + "BaiduMapAPI_Search.xcframework"),
         .binaryTarget(name: "libzstd", path: vendor + "libzstd.xcframework"),
-        .target(name: "BaiduLocationDriver", dependencies: ["BMKLocationKit"], path: sources + "BaiduLocationDriver",
+        .target(name: "BaiduLocationDriver", dependencies: [.target(name: "BMKLocationKit")] + (indoor ? [.product(name: "ZipArchive", package: "ZipArchive")] : []), path: sources + "BaiduLocationDriver",
+                cSettings: indoor ? [.define("PUNTIVIA_INDOOR")] : [],
                 linkerSettings: [.linkedFramework("CoreLocation"), .linkedFramework("CoreTelephony"),
-                                 .linkedFramework("SystemConfiguration"), .linkedFramework("Security"), .linkedLibrary("c++")]),
+                                 .linkedFramework("SystemConfiguration"), .linkedFramework("Security"), .linkedLibrary("c++")] + (indoor ? [.linkedFramework("CoreBluetooth"), .linkedFramework("CoreMotion"), .linkedFramework("AdSupport")] : [])),
         .target(name: "PuntiviaLocation", dependencies: ["BaiduLocationDriver"], path: sources + "PuntiviaLocation"),
         .target(name: "BaiduMapDriver", dependencies: ["BaiduMapAPI_Base", "BaiduMapAPI_Map", "BaiduMapAPI_Search", "libzstd"],
                 path: sources + "BaiduMapDriver", linkerSettings: [

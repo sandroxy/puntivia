@@ -13,7 +13,13 @@ typedef NS_ENUM(NSInteger, PVErrorDisposition) {
 + (void)setConsent:(BOOL)granted NS_SWIFT_NAME(setConsent(_:));
 + (BOOL)covers:(CLLocationCoordinate2D)coordinate bd09:(BOOL)bd09 NS_SWIFT_NAME(covers(_:bd09:));
 - (void)authenticate:(NSString *)key completion:(void (^)(NSInteger))completion;
-- (BOOL)start:(BOOL)bd09 receive:(void (^)(CLLocation * _Nullable, NSError * _Nullable, NSDate *, BOOL, BOOL, NSString * _Nullable))receive;
++ (NSString *)indoorAvailability;
+@property(nonatomic, readonly) NSDictionary<NSString *, NSString *> *effectiveSettings;
+- (BOOL)start:(BOOL)bd09 single:(BOOL)single options:(NSDictionary<NSString *, NSString *> *)options
+      receive:(void (^)(CLLocation * _Nullable, NSError * _Nullable, NSDate *, BOOL, NSDictionary<NSString *, id> *))receive
+      NS_SWIFT_NAME(start(_:single:options:receive:));
+- (BOOL)retrySingle;
++ (BOOL)isSupplementError:(NSError *)error NS_SWIFT_NAME(isSupplementError(_:));
 - (void)observeHeading:(void (^ _Nullable)(NSNumber * _Nullable))observer;
 - (void)stop;
 @end

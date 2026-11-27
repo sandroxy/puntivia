@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Install pinned Baidu binary dependencies from their published CocoaPods archives."""
+import argparse
 import hashlib
+import subprocess
 import os
 from pathlib import Path
 import shutil
@@ -34,12 +36,12 @@ def digest(path):
     return h.hexdigest()
 
 
-def prepare(relative_url, expected, frameworks):
-    archive = CACHE / Path(relative_url).name
+def fetch(url, name, expected):
+    archive = CACHE / name
     if not archive.is_file() or digest(archive) != expected:
         with tempfile.NamedTemporaryFile(dir=CACHE, delete=False) as download:
             try:
-                with urlopen(BASE + relative_url, timeout=90) as source:
+                with urlopen(url, timeout=90) as source:
                     shutil.copyfileobj(source, download)
                 download.flush()
                 if digest(Path(download.name)) != expected:
@@ -47,6 +49,11 @@ def prepare(relative_url, expected, frameworks):
                 os.replace(download.name, archive)
             finally:
                 Path(download.name).unlink(missing_ok=True)
+    return archive
+
+
+def prepare(relative_url, expected, frameworks):
+    archive = fetch(BASE + relative_url, Path(relative_url).name, expected)
     with ZipFile(archive) as package:
         for prefix in frameworks:
             target = VENDOR / Path(prefix).name
@@ -73,11 +80,67 @@ def prepare(relative_url, expected, frameworks):
                 stamp.write_text(expected)
 
 
+def prepare_indoor():
+    """Build a separate local package. Apple Silicon simulators use the standard SDK slice."""
+    root = ROOT / ".build" / "indoor-package"
+    vendor = root / "native/ios/Vendor"
+    vendor.mkdir(parents=True, exist_ok=True)
+    for folder in ("Sources", "Tests"):
+        link = vendor.parent / folder
+        if not link.exists():
+            link.symlink_to(VENDOR.parent / folder, target_is_directory=True)
+    for source in VENDOR.glob("*.xcframework"):
+        target = vendor / source.name
+        if source.name != "BMKLocationKit.xcframework" and not target.exists():
+            target.symlink_to(source, target_is_directory=True)
+    loc_digest = "7bb968d950bf1eb1a958b1dd8c5843195748c80712c7e123b85778b0e84ea5d2"
+    loc = fetch("https://mapopen-pub-iossdk.cdn.bcebos.com/locsdk/v2.1.4/BMKLocationKit_indoor.zip",
+                "BMKLocationKit_indoor.zip", loc_digest)
+    stamp = vendor / "indoor.sha256"
+    xc = vendor / "BMKLocationKit.xcframework"
+    if not stamp.exists() or stamp.read_text() != loc_digest or not xc.is_dir():
+        with tempfile.TemporaryDirectory(dir=vendor) as workspace:
+            staged = Path(workspace) / xc.name
+            shutil.copytree(VENDOR / xc.name, staged)
+            device = staged / "ios-arm64/BMKLocationKit.framework"
+            with ZipFile(loc) as archive:
+                for name in archive.namelist():
+                    if name.startswith("BMKLocationKit.framework/Headers/") and not name.endswith("/"):
+                        (device / "Headers" / Path(name).name).write_bytes(archive.read(name))
+                fat = Path(workspace) / "device-and-intel-simulator"
+                fat.write_bytes(archive.read("BMKLocationKit.framework/BMKLocationKit"))
+            subprocess.run(["xcrun", "lipo", "-thin", "arm64", str(fat), "-output", str(device / "BMKLocationKit")], check=True)
+            if xc.exists():
+                xc.rename(Path(workspace) / "previous")
+            staged.rename(xc)
+            stamp.write_text(loc_digest)
+    source_digest = "41c7cae8a7e905e94708ac7bb92600382aa98d8729cdcbf85bdf3494304117b5"
+    zipsource = fetch("https://codeload.github.com/ZipArchive/ZipArchive/zip/refs/tags/2.6.0",
+                      "ZipArchive-2.6.0.zip", source_digest)
+    dependency = root / "ZipArchive"
+    if not (dependency / ".archive-sha256").is_file() or (dependency / ".archive-sha256").read_text() != source_digest:
+        with tempfile.TemporaryDirectory(dir=root) as workspace, ZipFile(zipsource) as archive:
+            # The checksummed release contains its minizip sources and license.
+            archive.extractall(workspace)
+            package = Path(workspace) / "ZipArchive-2.6.0"
+            if dependency.exists():
+                dependency.rename(Path(workspace) / "previous")
+            package.rename(dependency)
+            (dependency / ".archive-sha256").write_text(source_digest)
+    manifest = (ROOT / "Package.swift").read_text().replace("let indoor = false", "let indoor = true", 1)
+    (root / "Package.swift").write_text(manifest)
+
+
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--indoor", action="store_true", help="also prepare .build/indoor-package for iOS 15.5+ devices")
+    indoor = parser.parse_args().indoor
     CACHE.mkdir(parents=True, exist_ok=True)
     VENDOR.mkdir(parents=True, exist_ok=True)
     with (CACHE / "prepare.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         for package in PACKAGES:
             prepare(*package)
+        if indoor:
+            prepare_indoor()
     print("Verified Baidu SDK inputs for iOS.")

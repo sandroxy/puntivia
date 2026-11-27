@@ -41,6 +41,13 @@ public struct LocationDetails {
     public internal(set) var altitudeMeters: Double?
     public internal(set) var speedMetersPerSecond: Double?
     public internal(set) var courseDegrees: Double?
+    public internal(set) var address: String?
+    public internal(set) var locationDescription: String?
+    public internal(set) var nearbyPlaces: [String] = []
+    public internal(set) var poiRegion: String?
+    public internal(set) var buildingID: String?
+    public internal(set) var buildingName: String?
+    public internal(set) var networkState: Int?
     public internal(set) var satellites: Int? = nil
     public internal(set) var satelliteSignal: Signal = .unknown
 }
@@ -69,6 +76,12 @@ public struct LocationProblem: Error {
 
 /// Close on the main thread. Closing the same subscription twice is safe.
 @MainActor public final class Subscription {
+    var servingSubscription: Subscription?
+    public internal(set) var configuration: ProviderConfiguration? {
+        get { servingSubscription?.configuration ?? effective }
+        set { effective = newValue }
+    }
+    private var effective: ProviderConfiguration?
     private var cancel: (() -> Void)?
     public init(_ cancel: @escaping () -> Void) { self.cancel = cancel }
     public func close() {

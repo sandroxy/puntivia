@@ -9,7 +9,7 @@ final class BaiduLocationResult {
     }
 
     static void requireSuccess(Integer raw) {
-        if (raw != null && (raw == BDLocation.TypeGpsLocation || raw == BDLocation.TypeNetWorkLocation
+        if (raw != null && (raw == BDLocation.TypeGpsLocation || raw == BDLocation.TypeNetWorkLocation || raw == BDLocation.TypeCoarseLocation
                 || raw == BDLocation.TypeOffLineLocation || raw == BDLocation.TypeCacheLocation)) return;
         if (raw != null) {
             if (raw == BDLocation.TYPE_NO_PERMISSION_LOCATION_FAIL || raw == BDLocation.TYPE_NO_PERMISSION_AND_CLOSE_SWITCH_FAIL)
@@ -37,7 +37,7 @@ final class BaiduLocationResult {
             throw new LocationProblem("invalidFix", "location", raw, invalid.getMessage());
         }
         Double accuracy = hasRadius && Double.isFinite(radius) && radius >= 0 ? radius : null;
-        return new LocationFix(point, sampledAt > 0 ? sampledAt : null, receivedAt, accuracy, details);
+        return new LocationFix(point, sampledAt > 0 ? sampledAt : null, receivedAt, accuracy, details, raw);
     }
 
     private BaiduLocationResult() {}

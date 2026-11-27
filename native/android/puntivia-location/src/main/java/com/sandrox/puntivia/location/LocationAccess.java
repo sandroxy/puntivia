@@ -29,9 +29,13 @@ public final class LocationAccess {
         LocationManager manager = context.getSystemService(LocationManager.class);
         boolean enabled = Build.VERSION.SDK_INT >= 28 ? manager.isLocationEnabled()
                 : manager.isProviderEnabled(LocationManager.GPS_PROVIDER) || manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
+        return new LocationAccess(enabled, permission(context));
+    }
+
+    static Permission permission(Context context) {
         boolean fine = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
         boolean coarse = context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
-        return new LocationAccess(enabled, fine ? Permission.PRECISE : coarse ? Permission.APPROXIMATE : Permission.NONE);
+        return fine ? Permission.PRECISE : coarse ? Permission.APPROXIMATE : Permission.NONE;
     }
 
     static Subscription observe(Context context, Consumer<LocationAccess> listener) {

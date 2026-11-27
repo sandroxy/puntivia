@@ -18,7 +18,7 @@ Preserve the Baidu location shared object in the **application** Gradle configur
 
 ```groovy
 android {
-    packaging.jniLibs.keepDebugSymbols += ["**/liblocSDK8b.so"]
+    packaging.jniLibs.keepDebugSymbols += ["**/liblocSDK8b.so", "**/libindoor.so"]
 }
 ```
 
@@ -79,3 +79,23 @@ These entries open the Tools tab and observe the existing session. Explicit test
 The [integration repository](https://github.com/sandroxy/integrated-plugins) provides the source-development hosts and the device scenarios. Build with an empty local key to check preflight failures. Use a platform-matched test key and signed device build to measure authentication, first-fix latency, map tiles, coordinate alignment, permission changes and foreground transitions. Retain the first failed attempt when comparing a manual retry.
 
 A simulator tests subscription ownership, deadlines, missing credentials and locally available coverage checks. A device run adds actual satellite/network fixes, authentication and renderer behavior. Navigation, geofencing, track matching, clustering and framework adapters have separate capability boundaries in the [architecture](doc/architecture.md).
+
+## Configure a provider
+
+```java
+BaiduLocationSettings profile = BaiduLocationSettings.initial()
+        .with(BaiduLocationSettings.Option.SCAN_MS, "3000");
+runtime.setSettings(false, profile);
+Subscription watch = runtime.watch(15000, listener);
+ProviderConfiguration serving = watch.configuration();
+```
+
+```swift
+runtime.watchSettings = try .initial.with(.distanceFilter, "10")
+let watch = try runtime.watch(firstFixTimeoutMs: 15000, listener: listener)
+// Read watch.configuration after authentication and the provider start.
+```
+
+Apply changes before a new provider session. Call `vendorDefaults()` on Android or use `.vendorDefaults` on iOS to start from the linked SDK defaults. The process-wide coordinate settings still apply. Inspector and native request handles expose readback from the serving client. The parameter catalogue lists supported values, units and prerequisites. [Provider settings](contract/provider-settings.md)
+
+For indoor positioning on an iOS device, run `python3 scripts/prepare-ios-sdk.py --indoor` and select the local package in `.build/indoor-package` in place of the standard package. The indoor package requires iOS 15.5 or newer. Provide the Bluetooth and motion usage descriptions and acquire Bluetooth authorization in the host. The package bundles the matching indoor device slice and ZipArchive sources from checksummed publisher archives. The standard package and the arm64 simulator continue to use their original SDK inputs.
