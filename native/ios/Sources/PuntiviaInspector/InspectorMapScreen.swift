@@ -384,7 +384,7 @@ import UIKit
         live = true
         do {
             subscription = try owner.runtime.watch(
-                firstFixTimeoutMs: 90000, staleAfterMs: 30000,
+                firstFixTimeoutMs: 90000, staleAfterMs: 30000, origin: .map,
                 freshness: { [weak self] health in
                     if health == .stale { self?.fresh = false; try? self?.map?.setDeviceHeading(nil); self?.render() }
                 }

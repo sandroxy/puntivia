@@ -13,7 +13,7 @@ import Foundation
     var hasRequests: Bool { !live.isEmpty }
     var becameEmpty: (() -> Void)?
 
-    func add(once: Bool, timeoutMs: Int, callback: @escaping Callback, expired: @escaping () -> Void) -> Subscription {
+    func add(once: Bool, timeoutMs: Int, callback: @escaping Callback, cancelled: (() -> Void)? = nil, expired: @escaping () -> Void) -> Subscription {
         let id = UUID()
         let timer = Timer(timeInterval: Double(timeoutMs) / 1000, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -23,7 +23,7 @@ import Foundation
                 self.remove(id)?.callback(.failure(error))
             }
         }
-        let handle = Subscription { [weak self] in _ = self?.remove(id) }
+        let handle = Subscription { [weak self] in if self?.remove(id) != nil { cancelled?() } }
         live[id] = Request(handle: handle, once: once, callback: callback, deadline: timer)
         RunLoop.main.add(timer, forMode: .common)
         return handle

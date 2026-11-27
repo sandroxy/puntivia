@@ -7,7 +7,10 @@ import java.util.Set;
 
 /** Readback from the client that serves this request, including when a single joins a watch. */
 public final class ProviderConfiguration {
-    public final long attempt;
+    public final long attempt, configuredAtMs;
+    public final int processId;
+    /** Version reported by this SDK client at configuration readback. */
+    public final String providerVersion;
     public final boolean single, usesVendorDefaults;
     public final CoordinateSystem coordinateSystem;
     public final Set<BaiduLocationSettings.Option> overrides;
@@ -15,7 +18,10 @@ public final class ProviderConfiguration {
     public final Map<BaiduLocationSettings.Option, String> arguments;
     public final Map<BaiduLocationSettings.Option, String> values;
     ProviderConfiguration(long attempt, boolean single, BaiduLocationSettings settings, CoordinateSystem system,
-                          Map<BaiduLocationSettings.Option, String> values) {
+                          Map<BaiduLocationSettings.Option, String> values, String providerVersion) {
+        configuredAtMs = System.currentTimeMillis();
+        processId = android.os.Process.myPid();
+        this.providerVersion = providerVersion;
         this.attempt = attempt;
         this.single = single;
         usesVendorDefaults = settings.usesVendorDefaults;

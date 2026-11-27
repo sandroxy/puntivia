@@ -45,4 +45,6 @@ Puntivia 基于百度地图开放平台，为移动应用提供统一的前台�
 
 Android 应用需在最终打包时原样保留 `liblocSDK8b.so` 和 `libindoor.so`。iOS 消费者需恢复校验过的百度二进制依赖，地图宿主还需打包对应架构的资源。具体配置见[开发指南](DEVELOPMENT.md)。
 
+定位订阅返回自己的请求编号，可对照这笔请求收到的回包、采用的位置和实际生效的配置。[定位配置与请求历史](contract/provider-settings.md)
+
 地点详情、带坐标系的 AOI 检索、地图绘制、可复用点聚合索引、路线预览与离线底图见[原生地图](contract/map.md)。接口契约见[前台定位与地图坐标](contract/location.md)，模块边界见[架构设计](doc/architecture.md)。双端验收宿主位于 [integrated-plugins](https://github.com/sandroxy/integrated-plugins)。

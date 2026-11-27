@@ -37,6 +37,8 @@ import Foundation
 
     private var withdrawals = [UUID: () -> Void]()
     private let requests = FixRequests()
+    private let history = RequestHistory()
+    public var requestHistory: [LocationRequestSnapshot] { history.snapshots() }
     private(set) var driver: PVLocationDriver?
     public private(set) lazy var operations = LocationOperations(self)
     private var attempt = 0
@@ -91,6 +93,7 @@ import Foundation
             }
         }
         if granted { PVLocationDriver.setConsent(true); return }
+        history.clear()
         Array(withdrawals.values).forEach { $0() }
         stopProvider()
         lastConfiguration = nil
@@ -146,11 +149,18 @@ import Foundation
     }
 
     public func locate(timeoutMs: Int, listener: @escaping Listener) throws -> Subscription {
-        try request(once: true, timeoutMs: timeoutMs, listener: listener)
+        try request(once: true, timeoutMs: timeoutMs, origin: .caller, listener: listener)
     }
 
     public func watch(firstFixTimeoutMs: Int, listener: @escaping Listener) throws -> Subscription {
-        try request(once: false, timeoutMs: firstFixTimeoutMs, listener: listener)
+        try request(once: false, timeoutMs: firstFixTimeoutMs, origin: .caller, listener: listener)
+    }
+
+    public func locate(timeoutMs: Int, origin: LocationRequestSnapshot.Origin, listener: @escaping Listener) throws -> Subscription {
+        try request(once: true, timeoutMs: timeoutMs, origin: origin, listener: listener)
+    }
+    public func watch(firstFixTimeoutMs: Int, origin: LocationRequestSnapshot.Origin, listener: @escaping Listener) throws -> Subscription {
+        try request(once: false, timeoutMs: firstFixTimeoutMs, origin: origin, listener: listener)
     }
 
     public enum Freshness { case stale, recovered }
@@ -158,11 +168,15 @@ import Foundation
     /// Silence is nonterminal. Cancelling this handle also cancels its independent silence timer.
     public func watch(firstFixTimeoutMs: Int, staleAfterMs: Int, freshness: @escaping (Freshness) -> Void,
                       listener: @escaping Listener) throws -> Subscription {
+        try watch(firstFixTimeoutMs: firstFixTimeoutMs, staleAfterMs: staleAfterMs, origin: .caller, freshness: freshness, listener: listener)
+    }
+    public func watch(firstFixTimeoutMs: Int, staleAfterMs: Int, origin: LocationRequestSnapshot.Origin,
+                      freshness: @escaping (Freshness) -> Void, listener: @escaping Listener) throws -> Subscription {
         guard staleAfterMs > 0 else { throw LocationProblem("invalidTimeout", stage: "configuration") }
         var deadline: Timer?
         var stale = false
         var closed = false
-        let handle = try watch(firstFixTimeoutMs: firstFixTimeoutMs) { [weak self] result in
+        let handle = try request(once: false, timeoutMs: firstFixTimeoutMs, origin: origin) { [weak self] result in
             deadline?.invalidate()
             deadline = nil
             var recovered = false
@@ -189,7 +203,7 @@ import Foundation
         return monitor
     }
 
-    private func request(once: Bool, timeoutMs: Int, listener: @escaping Listener) throws -> Subscription {
+    private func request(once: Bool, timeoutMs: Int, origin: LocationRequestSnapshot.Origin, listener: @escaping Listener) throws -> Subscription {
         guard timeoutMs > 0 else { throw LocationProblem("invalidTimeout", stage: "configuration") }
         try requireConsent()
         guard let key = accessKey else { throw LocationProblem("missingKey", stage: "configuration") }
@@ -204,12 +218,21 @@ import Foundation
                 throw LocationProblem(indoorAvailability, stage: "indoor")
             }
         }
-        let subscription = requests.add(once: once, timeoutMs: timeoutMs, callback: listener) { [weak self] in
-            self?.trace("firstFixTimeout")
-        }
+        let id = history.open(single: once, timeoutMs: timeoutMs, origin: origin)
+        let subscription = requests.add(once: once, timeoutMs: timeoutMs, callback: { [weak self] result in
+            switch result {
+            case .success: self?.history.delivered(id, sample: self?.lastAccepted)
+            case .failure(let error): self?.history.finish(id, state: .failed, error: error)
+            }
+            listener(result)
+        }, cancelled: { [weak self] in
+            if self?.history.finish(id, state: .cancelled) == true { self?.trace("requestCancelled") }
+        }) { [weak self] in self?.trace("firstFixTimeout") }
+        subscription.locationRequestID = id
         if driver != nil {
             if once || !isSingle {
                 if lastConfiguration?.attempt == attempt { subscription.configuration = lastConfiguration }
+                history.bind(id, attempt: attempt, configuration: subscription.configuration)
                 trace("joinedProvider")
                 return subscription
             }
@@ -226,6 +249,7 @@ import Foundation
         let provider = PVLocationDriver()
         driver = provider
         attempt += 1
+        history.bindAll(attempt: attempt, configuration: nil)
         let generation = attempt
         startedAt = ProcessInfo.processInfo.systemUptime
         trace("checkingPermission")
@@ -297,7 +321,7 @@ import Foundation
                     }
                 }
                 if started {
-                    let configuration = ProviderConfiguration(attempt: generation, single: self.isSingle,
+                    let configuration = ProviderConfiguration(providerVersion: PVLocationDriver.sdkVersion(), attempt: generation, single: self.isSingle,
                         usesVendorDefaults: self.activeSettings.usesVendorDefaults,
                         overrides: Set(BaiduLocationSettings.Option.allCases.filter(self.activeSettings.overrides)), coordinateSystem: self.coordinateSystem,
                         arguments: self.activeSettings.recordedArguments(single: self.isSingle),
@@ -306,6 +330,7 @@ import Foundation
                     if self.configurations.count == 8 { self.configurations.removeFirst() }
                     self.configurations.append(configuration)
                     self.requests.assign(configuration)
+                    self.history.bindAll(attempt: generation, configuration: configuration)
                     self.indoorRequested = active.effectiveSettings["indoor"] == "true"
                     if self.indoorRequested { self.trace("indoorRequested") }
                     self.connectHeading(); self.trace("providerStarted")
@@ -316,12 +341,14 @@ import Foundation
 
     private func receive(_ sample: CLLocation?, error: Error?, received: Date, details: LocationDetails) {
         let native = error as NSError?
-        func observed(_ outcome: String) {
+        func observed(_ outcome: String, point: GeoPoint? = nil) {
             let accuracy = sample?.horizontalAccuracy
             callbacksInAttempt += 1
-            lastCallback = ProviderObservation(attempt: attempt, sequence: callbacksInAttempt, receivedAt: received, sampledAt: sample?.timestamp,
+            let observation = ProviderObservation(coordinate: point, attempt: attempt, sequence: callbacksInAttempt, receivedAt: received, sampledAt: sample?.timestamp,
                 accuracyMeters: accuracy.flatMap { $0 >= 0 && $0.isFinite ? $0 : nil }, source: details.source,
                 outcome: outcome, nativeCode: native?.code, floor: details.floor, buildingID: details.buildingID, buildingName: details.buildingName)
+            lastCallback = observation
+            history.observed(observation)
             if outcome == "fixAccepted" { fixesInAttempt += 1; lastAccepted = lastCallback }
             else if isSingle && ["providerUnavailable", "coordinateRejected", "sampleTimeRepeated", "sampleOutOfOrder"].contains(outcome) {
                 let generation = attempt
@@ -370,7 +397,7 @@ import Foundation
         }
         if let previous = lastSampleTime, sample.timestamp <= previous {
             let reason = sample.timestamp == previous ? "sampleTimeRepeated" : "sampleOutOfOrder"
-            observed(reason)
+            observed(reason, point: resolved)
             trace(reason)
             return
         }
@@ -379,7 +406,7 @@ import Foundation
         if sample.verticalAccuracy >= 0, sample.altitude.isFinite { details.altitudeMeters = sample.altitude }
         if sample.speed >= 0, sample.speed.isFinite { details.speedMetersPerSecond = sample.speed }
         if (0..<360).contains(sample.course) { details.courseDegrees = sample.course }
-        observed("fixAccepted")
+        observed("fixAccepted", point: resolved)
         if extrasOnly { trace("supplementUnavailable", native?.code) }
         trace("fixAccepted")
         requests.deliver(LocationFix(coordinate: resolved, sampledAtMs: Int64(sample.timestamp.timeIntervalSince1970 * 1000),

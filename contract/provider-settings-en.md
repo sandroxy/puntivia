@@ -4,6 +4,12 @@ A new provider applies the selected profile. A subscriber joining an existing wa
 
 Start with `initial` or `vendorDefaults`. Set one value with `with`, omit an individual setter with Android `followingSdk` or iOS `followingSDK`, and remove an override with `with(key, null)` or `with(key, nil)`. The request snapshot separates redacted submitted `arguments` from client `values`. Required call arguments, locally handled indoor requests and the iOS heading calibration delegate have no independent SDK getter.
 
+## Requests and observations
+
+Each admitted location request has a process-local `Subscription.requestId()` on Android or `Subscription.requestID` on iOS. A map may pass `MAP` or `.map` as the origin. Request kind records one-shot or watch independently. Look up the ID in `runtime.requestHistory()` or `runtime.requestHistory` for its start, deadline, end, state, error stage and native code. A preflight error thrown before admission has no request ID.
+
+Requests sharing the same provider have separate IDs and start with zero observations. Their `attempt` identifies the serving provider session. The optional `configuration` captures its actual mode, submitted arguments, readback, readback time, process ID and reported SDK version once available. Decoded observations retain their tagged coordinates. `lastCallback` is the last provider response observed while that request was live. `lastDelivered` is the last position delivered to its listener. Compare attempt and sequence to match them. Completion, failure or cancellation freezes the row. The runtime keeps live requests and up to eight terminal rows in memory. Terminal rows expire after five minutes. Revoking consent clears this history.
+
 ## Android 9.7.0
 
 | Option | Accepted value and unit | SDK default | Initial single / watch | Applies when |

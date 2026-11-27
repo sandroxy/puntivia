@@ -549,7 +549,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     private void startMapWatch() {
         active = true;
         try {
-            Subscription request = runtime.watch(90000, 30000,
+            Subscription request = runtime.watch(90000, 30000, com.sandrox.puntivia.location.LocationRequestSnapshot.Origin.MAP,
                     state
                     -> {
                         if (state == PuntiviaLocation.Freshness.STALE) {

@@ -165,6 +165,10 @@ public struct BaiduLocationSettings {
 }
 
 public struct ProviderConfiguration {
+    public let configuredAt = Date()
+    public let processID = ProcessInfo.processInfo.processIdentifier
+    /// Version reported by the linked location kit at configuration readback.
+    public let providerVersion: String
     public let attempt: Int
     public let single, usesVendorDefaults: Bool
     public let overrides: Set<BaiduLocationSettings.Option>
@@ -175,6 +179,7 @@ public struct ProviderConfiguration {
 }
 
 public struct ProviderObservation {
+    public let coordinate: GeoPoint?
     public let attempt, sequence: Int
     public let receivedAt: Date
     public let sampledAt: Date?

@@ -8,11 +8,13 @@ public final class ProviderObservation {
     public final int sequence;
     public final Long sampledAtMs, sdkDelaySeconds;
     public final Double accuracyMeters;
+    public final GeoPoint coordinate;
     public final LocationDetails.Source source;
     public final LocationAccess.Permission permission;
     public final String outcome, buildingId, buildingName, floor, coveredBuildingId;
     public final Integer nativeCode;
-    ProviderObservation(long attempt, int sequence, BDLocation raw, long received, String outcome, LocationAccess.Permission permission) {
+    ProviderObservation(long attempt, int sequence, BDLocation raw, long received, String outcome, LocationAccess.Permission permission, GeoPoint coordinate) {
+        this.coordinate = coordinate;
         this.attempt = attempt;
         this.sequence = sequence;
         receivedAtMs = received;

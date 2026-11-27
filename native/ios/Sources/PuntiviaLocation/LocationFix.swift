@@ -78,6 +78,9 @@ public struct LocationProblem: Error {
 /// Close on the main thread. Closing the same subscription twice is safe.
 @MainActor public final class Subscription {
     var servingSubscription: Subscription?
+    var locationRequestID: Int?
+    /// Nil for handles that do not acquire a position.
+    public var requestID: Int? { servingSubscription?.requestID ?? locationRequestID }
     public internal(set) var configuration: ProviderConfiguration? {
         get { servingSubscription?.configuration ?? effective }
         set { effective = newValue }

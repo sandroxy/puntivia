@@ -31,6 +31,8 @@ public final class PuntiviaLocation {
     private final DeviceHeading heading;
     public final LocationOperations operations;
     private final Handler main = new Handler(Looper.getMainLooper());
+    private final RequestHistory history = new RequestHistory(main);
+    public java.util.List<LocationRequestSnapshot> requestHistory() { requireMain(); return history.snapshots(); }
     private final java.util.Map<Object, java.util.function.Consumer<Boolean>> consentObservers = new java.util.LinkedHashMap<>();
     private final Set<Runnable> revocations = new LinkedHashSet<>();
     private final FixRequests requests = new FixRequests(this::stopProvider);
@@ -129,7 +131,14 @@ public final class PuntiviaLocation {
         ProviderConfiguration configuration;
         RequestHandle(long id) { this.id = id; }
         public ProviderConfiguration configuration() { requireMain(); return configuration; }
-        public void close() { requireMain(); handles.remove(this); requests.cancel(id); }
+        public Long requestId() { return id; }
+        public void close() {
+            requireMain();
+            if (!handles.remove(this)) return;
+            history.finish(id, LocationRequestSnapshot.State.CANCELLED, null);
+            requests.cancel(id);
+            notifyObservers();
+        }
     }
     private long requestId;
     private long attempt;
@@ -227,6 +236,7 @@ public final class PuntiviaLocation {
         operations.revoke();
         lastConfiguration = null;
         configurations.clear();
+        history.clear();
         callbacks = accepted = 0;
         clearObservations();
         journal.clear();
@@ -318,13 +328,24 @@ public final class PuntiviaLocation {
     public boolean hasForegroundPermission() { return accessState().permission != LocationAccess.Permission.NONE; }
     public boolean servicesEnabled() { return accessState().servicesEnabled; }
 
-    public Subscription locate(long timeoutMs, Listener listener) { return request(true, timeoutMs, listener); }
-    public Subscription watch(long firstFixTimeoutMs, Listener listener) { return request(false, firstFixTimeoutMs, listener); }
+    public Subscription locate(long timeoutMs, Listener listener) { return request(true, timeoutMs, LocationRequestSnapshot.Origin.CALLER, listener); }
+    public Subscription watch(long firstFixTimeoutMs, Listener listener) { return request(false, firstFixTimeoutMs, LocationRequestSnapshot.Origin.CALLER, listener); }
+
+    public Subscription locate(long timeoutMs, LocationRequestSnapshot.Origin origin, Listener listener) {
+        return request(true, timeoutMs, origin, listener);
+    }
+    public Subscription watch(long firstFixTimeoutMs, LocationRequestSnapshot.Origin origin, Listener listener) {
+        return request(false, firstFixTimeoutMs, origin, listener);
+    }
 
     public enum Freshness { STALE, RECOVERED }
 
     /** Silence after a delivered fix is nonterminal. Each watch owns its threshold and timer. */
     public Subscription watch(long firstFixTimeoutMs, long staleAfterMs,
+                              java.util.function.Consumer<Freshness> changed, Listener listener) {
+        return watch(firstFixTimeoutMs, staleAfterMs, LocationRequestSnapshot.Origin.CALLER, changed, listener);
+    }
+    public Subscription watch(long firstFixTimeoutMs, long staleAfterMs, LocationRequestSnapshot.Origin origin,
                               java.util.function.Consumer<Freshness> changed, Listener listener) {
         requireMain();
         if (staleAfterMs <= 0) throw new LocationProblem("invalidTimeout", "configuration", "Stale interval must be positive");
@@ -351,14 +372,15 @@ public final class PuntiviaLocation {
             public void onError(LocationProblem error) { stop(); listener.onError(error); }
         }
         MonitoredWatch watch = new MonitoredWatch();
-        Subscription subscription = watch(firstFixTimeoutMs, watch);
+        Subscription subscription = request(false, firstFixTimeoutMs, origin, watch);
         return new Subscription() {
+            public Long requestId() { return subscription.requestId(); }
             public ProviderConfiguration configuration() { return subscription.configuration(); }
             public void close() { requireMain(); watch.stop(); subscription.close(); }
         };
     }
 
-    private Subscription request(boolean once, long timeoutMs, Listener listener) {
+    private Subscription request(boolean once, long timeoutMs, LocationRequestSnapshot.Origin origin, Listener listener) {
         requireMain();
         Objects.requireNonNull(listener);
         if (timeoutMs <= 0) throw new LocationProblem("invalidTimeout", "configuration", "First fix timeout must be positive");
@@ -369,6 +391,7 @@ public final class PuntiviaLocation {
         if (!access.servicesEnabled) throw new LocationProblem("servicesDisabled", "permission", "System location is disabled");
         requireNativeLibrary();
         long id = ++requestId;
+        history.open(id, once, timeoutMs, Objects.requireNonNull(origin));
         RequestHandle handle = new RequestHandle(id);
         handles.add(handle);
         Runnable deadline = () -> {
@@ -376,8 +399,16 @@ public final class PuntiviaLocation {
             requests.expire(id);
         };
         requests.add(id, once, new FixRequests.Listener() {
-            public void fix(LocationFix fix) { if (once) handles.remove(handle); listener.onFix(fix); }
-            public void failed(LocationProblem problem) { handles.remove(handle); listener.onError(problem); }
+            public void fix(LocationFix fix) {
+                history.delivered(id, lastAccepted);
+                if (once) handles.remove(handle);
+                listener.onFix(fix);
+            }
+            public void failed(LocationProblem problem) {
+                history.finish(id, LocationRequestSnapshot.State.FAILED, problem);
+                handles.remove(handle);
+                listener.onError(problem);
+            }
         }, () -> main.removeCallbacks(deadline));
         main.postDelayed(deadline, timeoutMs);
         if (provider == null) {
@@ -387,6 +418,7 @@ public final class PuntiviaLocation {
             restartProvider(false, watchSettings);
         } else {
             handle.configuration = lastConfiguration;
+            history.bind(id, attempt, lastConfiguration);
             trace("joinedProvider", null);
         }
         return handle;
@@ -416,15 +448,22 @@ public final class PuntiviaLocation {
         lastCallback = null;
         lastSuccessElapsed = SystemClock.elapsedRealtime();
         startedAt = SystemClock.elapsedRealtime();
+        for (RequestHandle handle : handles) {
+            handle.configuration = null;
+            history.bind(handle.id, attempt, null);
+        }
         trace("initializing", null);
         try {
             LocationClientOption options = settings.makeOptions(single, coordinateSystem);
             provider = new LocationClient(context, options);
             lastConfiguration = new ProviderConfiguration(attempt, single, settings,
-                    coordinateSystem, settings.read(provider.getLocOption()));
+                    coordinateSystem, settings.read(provider.getLocOption()), provider.getVersion());
             if (configurations.size() == 8) configurations.removeFirst();
             configurations.addLast(lastConfiguration);
-            for (RequestHandle handle : handles) handle.configuration = lastConfiguration;
+            for (RequestHandle handle : handles) {
+                handle.configuration = lastConfiguration;
+                history.bind(handle.id, attempt, lastConfiguration);
+            }
             receiver = new BDAbstractLocationListener() {
                 @Override public void onConnectHotSpotMessage(String identifier, int state) {
                     long received = System.currentTimeMillis();
@@ -465,8 +504,12 @@ public final class PuntiviaLocation {
     }
 
     private void observed(BDLocation raw, long received, String outcome) {
+        observed(raw, received, outcome, null);
+    }
+    private void observed(BDLocation raw, long received, String outcome, GeoPoint point) {
         callbacks++;
-        lastCallback = new ProviderObservation(attempt, callbacks, raw, received, outcome, LocationAccess.permission(context));
+        lastCallback = new ProviderObservation(attempt, callbacks, raw, received, outcome, LocationAccess.permission(context), point);
+        history.observed(lastCallback);
         if (providerSingle && (outcome.equals("providerUnavailable") || outcome.equals("coordinateRejected") ||
                 outcome.equals("networkCacheReplay") || outcome.equals("sampleTimeRepeated") || outcome.equals("sampleOutOfOrder"))) {
             main.removeCallbacks(retrySingle);
@@ -540,7 +583,7 @@ public final class PuntiviaLocation {
         }
         String rejection = sampleOrder.record(raw, fix.sampledAtMs, location.getTime(), location.getDelayTime());
         if (rejection != null) {
-            observed(location, receivedAt, rejection);
+            observed(location, receivedAt, rejection, fix.coordinate);
             trace(rejection, raw);
             return;
         }
@@ -548,7 +591,7 @@ public final class PuntiviaLocation {
             indoorState = provider.startIndoorMode() ? IndoorState.REQUESTED : IndoorState.DECLINED;
             trace(indoorState == IndoorState.REQUESTED ? "indoorRequested" : "indoorDeclined", null);
         }
-        observed(location, receivedAt, "fixAccepted");
+        observed(location, receivedAt, "fixAccepted", fix.coordinate);
         trace("fixAccepted", raw);
         heading.position(fix);
         requests.deliver(fix);
