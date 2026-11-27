@@ -41,6 +41,7 @@ public struct LocationDetails {
     public internal(set) var altitudeMeters: Double?
     public internal(set) var speedMetersPerSecond: Double?
     public internal(set) var courseDegrees: Double?
+    public internal(set) var supplement = LocationSupplement()
     public internal(set) var address: String?
     public internal(set) var locationDescription: String?
     public internal(set) var nearbyPlaces: [String] = []

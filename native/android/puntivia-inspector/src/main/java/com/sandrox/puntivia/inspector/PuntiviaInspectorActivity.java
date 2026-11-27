@@ -22,6 +22,8 @@ import static com.sandrox.puntivia.inspector.R.string.*;
 public abstract class PuntiviaInspectorActivity extends Activity {
     protected abstract PuntiviaLocation provideRuntime();
     /** Embedded hosts can permit explicit test requests while keeping their normal map and access policy. */
+    /** Return a notification only when the host opts in to foreground location services. */
+    protected android.app.Notification locationServiceNotification() { return null; }
     protected boolean allowsConfigurationTests() { return standaloneMap(); }
 
     protected boolean standaloneMap() {
@@ -125,6 +127,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     private final InspectorAddress deviceAddress = new InspectorAddress(),
                                    pickedAddress = new InspectorAddress();
     private LocationFix fix;
+    LocationFix displayedFix() { return fix; }
     private GeoPoint selected;
     private boolean pendingReference, overseasReference;
     private LocationProblem locationError, mapError;
@@ -245,6 +248,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
     @Override
     protected void onDestroy() {
+        tools.services.clear();
         accessChanges.close();
         diagnostics.close();
         privacyChanges.close();
@@ -277,6 +281,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             stopMapWatch();
             pauseMap();
         } else {
+            tools.services.leave();
             tools.stopSearch();
             tools.stopOwned();
         }
@@ -296,6 +301,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (!runtime.hasConsent())
             clearPrivate();
         if (!runtime.hasForegroundPermission() || !runtime.servicesEnabled()) {
+            tools.services.clear();
             deviceAddress.clear();
             stopMapWatch();
             tools.stopOwned();

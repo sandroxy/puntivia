@@ -16,6 +16,8 @@ Local source integration supports Android 7.0 (API 24) or later and iOS 15 or la
 
 Single and continuous requests have independent initial profiles. Android selects high accuracy and accuracy-first acquisition, and enables per-second valid GNSS reports on a watch. Scan interval and Wi-Fi cache duration inherit the linked SDK. iOS watches have no initial displacement threshold. Hosts can explicitly choose a distance and accuracy target. Hosts can change either profile. Inspector can restore the initial profile, choose the linked SDK defaults and read the serving client's effective options. Android includes the indoor engine. iOS hosts can select a separate indoor package. [Provider settings](contract/provider-settings-en.md) · [Native integration](DEVELOPMENT.md)
 
+Location supplements, geofences, coordinate conversion and background delivery have dedicated native APIs. [Location service guide](contract/location-services-en.md)
+
 ## Map home and inspector
 
 Hosts can open the inspector from settings, a diagnostics panel or any native entry point. On Android, subclass `PuntiviaInspectorActivity` and return the host's runtime from `provideRuntime()`. On iOS, present `PuntiviaInspectorController(runtime: runtime)`. The default Tools tab reads recent diagnostics. Opening it creates no location subscription and requests no permissions. An embedded host can enable explicit test requests by overriding `allowsConfigurationTests()` on Android or passing `allowsConfigurationTests: true` on iOS. The inspector retains its draft while another owner uses the shared provider.

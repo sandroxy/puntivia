@@ -1,0 +1,54 @@
+package com.sandrox.puntivia.inspector;
+
+import android.app.AlertDialog;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import com.sandrox.puntivia.location.LocationOperations;
+import com.sandrox.puntivia.location.Subscription;
+import java.io.ByteArrayInputStream;
+import java.util.function.Consumer;
+
+/** Exercises geolocation in a single bundled document. No external page can access the assistant. */
+final class InspectorWebLocation {
+    private static final String ORIGIN = "https://puntivia.invalid";
+    private InspectorWebLocation() {}
+    @android.annotation.SuppressLint("SetJavaScriptEnabled")
+    static void show(PuntiviaInspectorActivity host, LocationOperations operations, Consumer<String> result) {
+        WebView web = new WebView(host);
+        web.getSettings().setAllowFileAccess(false);
+        web.getSettings().setAllowContentAccess(false);
+        web.getSettings().setJavaScriptEnabled(true);
+        web.getSettings().setGeolocationEnabled(true);
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) { return true; }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public void onGeolocationPermissionsShowPrompt(String origin, android.webkit.GeolocationPermissions.Callback reply) {
+                reply.invoke(origin, host.ready() && (ORIGIN.equals(origin) || (ORIGIN + "/").equals(origin)), false);
+            }
+        });
+        Subscription binding;
+        try { binding = operations.bindAssistant(web); }
+        catch (RuntimeException error) { web.destroy(); throw error; }
+        String button = android.text.TextUtils.htmlEncode(host.getString(R.string.pv_once));
+        web.loadDataWithBaseURL(ORIGIN + "/", "<meta name='viewport' content='width=device-width,initial-scale=1'><button id='request'>" +
+                button + "</button><output id='result'></output><script>request.onclick=()=>navigator.geolocation.getCurrentPosition(" +
+                "p=>result.textContent=p.coords.latitude+', '+p.coords.longitude+' ±'+p.coords.accuracy+' m'," +
+                "e=>result.textContent=e.code+' '+e.message)</script>", "text/html", "UTF-8", null);
+        AlertDialog dialog = new AlertDialog.Builder(host).setTitle(R.string.pv_web_assistant)
+                .setView(web).setNegativeButton(android.R.string.cancel, null).create();
+        Subscription revoke = host.runtime.onConsentWithdrawn(dialog::dismiss);
+        dialog.setOnDismissListener(ignored -> {
+            binding.close(); revoke.close();
+            web.stopLoading(); web.destroy();
+            if (host.runtime.hasConsent()) result.accept(host.getString(R.string.pv_web_assistant) + " · " + host.getString(R.string.pv_stop));
+        });
+        dialog.show();
+    }
+}

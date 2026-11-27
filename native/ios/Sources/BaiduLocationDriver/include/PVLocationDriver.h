@@ -14,6 +14,17 @@ typedef NS_ENUM(NSInteger, PVErrorDisposition) {
 + (BOOL)covers:(CLLocationCoordinate2D)coordinate bd09:(BOOL)bd09 NS_SWIFT_NAME(covers(_:bd09:));
 - (void)authenticate:(NSString *)key completion:(void (^)(NSInteger))completion;
 + (NSString *)indoorAvailability;
++ (NSString *)sdkVersion NS_SWIFT_NAME(sdkVersion());
++ (BOOL)covers:(CLLocationCoordinate2D)coordinate system:(NSString *)system NS_SWIFT_NAME(covers(_:system:));
++ (CLLocationCoordinate2D)convert:(CLLocationCoordinate2D)coordinate from:(NSString *)source to:(NSString *)target
+      NS_SWIFT_NAME(convert(_:from:to:));
+- (BOOL)requestNetworkState:(void (^)(NSInteger state, NSError * _Nullable error, NSDate *received))observer
+      NS_SWIFT_NAME(requestNetworkState(_:));
+- (void)cancelNetworkObservation;
+@property(nonatomic, readonly) BOOL backgroundEnabled;
+- (BOOL)enableBackground:(BOOL)enabled;
+- (void)requestTemporaryAccuracy:(NSString *)purpose completion:(void (^)(NSError * _Nullable error))completion
+      NS_SWIFT_NAME(requestTemporaryAccuracy(_:completion:));
 @property(nonatomic, readonly) NSDictionary<NSString *, NSString *> *effectiveSettings;
 - (BOOL)start:(BOOL)bd09 single:(BOOL)single options:(NSDictionary<NSString *, NSString *> *)options
       receive:(void (^)(CLLocation * _Nullable, NSError * _Nullable, NSDate *, BOOL, NSDictionary<NSString *, id> *))receive

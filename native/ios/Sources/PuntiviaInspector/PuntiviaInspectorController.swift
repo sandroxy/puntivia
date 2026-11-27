@@ -9,6 +9,7 @@ import UIKit
     public let changeConsent: (Bool) -> Void
     public let preferredSystem: () -> CoordinateSystem
     public let selectSystem: (CoordinateSystem) -> Void
+    public let temporaryPrecisionPurposeKey: String?
     public let requestIndoorAuthorization: (() -> Void)?
     public let preferredOverseas: (() -> Bool)?
     public let selectOverseas: ((Bool) -> Void)?
@@ -23,8 +24,9 @@ import UIKit
         selectSystem: @escaping (CoordinateSystem) -> Void, consumeColdLaunch: @escaping () -> Bool,
         coldLaunchScheduled: @escaping () -> Bool, scheduleColdLaunch: @escaping (Bool) -> Void,
         preferredOverseas: (() -> Bool)? = nil, selectOverseas: ((Bool) -> Void)? = nil,
-        requestIndoorAuthorization: (() -> Void)? = nil
+        requestIndoorAuthorization: (() -> Void)? = nil, temporaryPrecisionPurposeKey: String? = nil
     ) {
+        self.temporaryPrecisionPurposeKey = temporaryPrecisionPurposeKey
         self.offerConsentOnLaunch = offerConsentOnLaunch
         self.requestConsent = requestConsent
         self.changeConsent = changeConsent
@@ -202,6 +204,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
 
     public func disconnect() {
         sleepUI()
+        navigation.viewControllers.compactMap { $0 as? InspectorToolsScreen }.forEach { $0.locationTools.leave() }
         mapScreen.closeMap()
         diagnostics?.close()
         consent?.close()
@@ -270,6 +273,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         guard foreground else { return }
         if !authorized || services == false {
             mapScreen.loseAccess()
+            navigation.viewControllers.compactMap { $0 as? InspectorToolsScreen }.forEach { $0.locationTools.clear() }
             stopToolRequests()
         }
         if selectedIndex == 0 {

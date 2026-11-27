@@ -1,0 +1,146 @@
+import CoreLocation
+import PuntiviaLocation
+import SwiftUI
+
+@MainActor final class InspectorLocationServices: ObservableObject {
+    unowned let screen: InspectorToolsScreen
+    private var runtime: PuntiviaLocation { screen.owner.runtime }
+    var t: InspectorText { screen.t }
+    @Published var events = [String]()
+    @Published private(set) var sample: LocationFix?
+    @Published private(set) var input: GeoPoint?
+    @Published var watch: Subscription?
+    @Published var background: Subscription?
+    @Published var monitor: GeofenceMonitor?
+    @Published var label = ""
+    @Published var coordinates = ""
+    @Published var radius = ""
+    @Published var polygon = false
+    private var network: Subscription?
+    private var revision = 0
+    init(screen: InspectorToolsScreen) { self.screen = screen }
+
+    var fix: LocationFix? { runtime.hasConsent ? sample ?? screen.owner.mapScreen.fix : nil }
+    var point: GeoPoint? { input ?? fix?.coordinate }
+    func perform(_ action: () throws -> Void) {
+        guard runtime.hasConsent else { screen.owner.accessAction(); return }
+        do { try action() }
+        catch let problem as LocationProblem { record(t.problem(problem)) }
+        catch { record(error.localizedDescription) }
+    }
+    func record(_ value: String, at date: Date = Date()) {
+        events.insert(t.clock(date) + "   " + value, at: 0)
+        if events.count > 12 { events.removeLast() }
+    }
+    func toggleWatch() throws {
+        if watch != nil { stopServices(); return }
+        guard screen.owner.ready else { screen.owner.accessAction(); return }
+        revision += 1
+        let generation = revision
+        watch = try runtime.watch(firstFixTimeoutMs: 90000) { [weak self] result in
+            guard let self, self.revision == generation else { return }
+            switch result {
+            case .success(let value):
+                self.sample = value
+                if self.background != nil || self.events.isEmpty {
+                    let lifecycle = UIApplication.shared.applicationState == .background ? "background" : "foreground"
+                    self.record(lifecycle + " · " + value.details.source.rawValue + " · " + self.t.accuracy(value))
+                }
+            case .failure(let error): self.stopServices(); self.record(self.t.problem(error))
+            }
+        }
+    }
+    func query(_ key: String) throws {
+        let ops = runtime.operations
+        switch key {
+        case "version_read": record(try ops.sdkVersion())
+        case "hotspot_query":
+            network?.close()
+            network = try ops.observeNetwork { [weak self] result in
+                guard let self else { return }
+                switch result {
+                case .success(let value): self.record(self.t(key) + " · " + String(value.providerState), at: value.receivedAt)
+                case .failure(let problem): self.record(self.t.problem(problem))
+                }
+            }
+        case "risk_query": record(t(key) + " · " + (fix?.details.supplement.providerFields["mockProbability"] ?? t("field_absent")))
+        default:
+            guard let point else { throw LocationProblem("missingInput", stage: "coordinate") }
+            let value: String
+            switch key {
+            case "coverage_query": value = try ops.covers(point) ? t("coverage_yes") : t("coverage_no")
+            case "convert_query": value = t.point(try ops.convert(point, to: .bd09ll))
+            default:
+                let metres = try ops.project(point)
+                value = String(format: "BD-09MC %.1f, %.1f m", metres.easting, metres.northing)
+            }
+            record(t.point(point) + " → " + value)
+        }
+    }
+    func select(_ key: String) throws {
+        switch key {
+        case "sample_scope": input = nil
+        case "tokyo_input": input = try GeoPoint(latitude: 35.68124, longitude: 139.76712, coordinateSystem: .wgs84)
+        default: input = try GeoPoint(latitude: 39.90882, longitude: 116.39747, coordinateSystem: .gcj02)
+        }
+        if let point { record(t.point(point)) }
+    }
+    func toggleBackground() throws {
+        if let background { background.close(); self.background = nil; record(t("stop_background")); return }
+        guard watch != nil else { throw LocationProblem("noActiveWatch", stage: "background") }
+        background = try runtime.operations.startBackground()
+        record(t("open_background"))
+    }
+    func precision() {
+        guard let key = screen.owner.policy?.temporaryPrecisionPurposeKey else { record(t("services_unavailable")); return }
+        let generation = revision
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            do {
+                let status = try await self.runtime.operations.requestTemporaryPrecision(purposeKey: key)
+                if self.revision == generation { self.record(self.t(status == .fullAccuracy ? "precise" : "approx")) }
+            } catch let error as LocationProblem { if self.revision == generation { self.record(self.t.problem(error)) } }
+            catch { if self.revision == generation { self.record(error.localizedDescription) } }
+        }
+    }
+    func toggleMonitor() throws {
+        if let monitor { monitor.close(); self.monitor = nil; record(t("close_monitor")); return }
+        monitor = try runtime.openGeofences(authenticationTimeoutMs: 15000) { [weak self] event in
+            guard let self else { return }
+            self.record([event.stage.rawValue, event.label, event.fenceID ?? event.requestID,
+                         event.providerStatus.map(String.init), event.problem.map(self.t.problem)].compactMap { $0 }.joined(separator: " · "), at: event.receivedAt)
+        }
+    }
+    func create() throws {
+        guard let monitor else { throw LocationProblem("closed", stage: "geofence") }
+        let points = try coordinates.components(separatedBy: .newlines).filter { !$0.isEmpty }.map { line -> GeoPoint in
+            let parts = line.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+            guard parts.count == 2, let latitude = Double(parts[0]), let longitude = Double(parts[1]) else {
+                throw LocationProblem("invalidCoordinate", stage: "geofence")
+            }
+            return try GeoPoint(latitude: latitude, longitude: longitude, coordinateSystem: runtime.coordinateSystem)
+        }
+        let id: String
+        if polygon { id = try monitor.polygon(label: label, vertices: points) }
+        else {
+            guard let center = points.first, points.count == 1, let metres = Double(radius) else { throw LocationProblem("invalidGeometry", stage: "geofence") }
+            id = try monitor.circle(label: label, center: center, radiusMeters: metres)
+        }
+        record(t("request_pending") + " · " + id)
+    }
+    func seedGeometry() {
+        if let point = fix?.coordinate { coordinates = String(format: "%.6f, %.6f", locale: Locale(identifier: "en_US_POSIX"), point.latitude, point.longitude) }
+    }
+    func startTransitions() throws { try monitor?.setActions([.enter, .exit, .stay]); record(t("actions_fences")) }
+    func remove(_ id: String) throws { if try monitor?.remove(id) == true { record(t("remove_fence") + " · " + id) } }
+
+    private func stopServices() {
+        revision += 1
+        background?.close(); background = nil
+        network?.close(); network = nil
+        watch?.close(); watch = nil
+    }
+    func releaseForeground() { if background == nil { stopServices() } }
+    func leave() { stopServices(); monitor?.close(); monitor = nil; events.removeAll(); input = nil }
+    func clear() { leave(); sample = nil; coordinates = ""; label = ""; radius = "" }
+}

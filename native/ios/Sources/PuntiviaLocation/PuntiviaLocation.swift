@@ -37,7 +37,8 @@ import Foundation
 
     private var withdrawals = [UUID: () -> Void]()
     private let requests = FixRequests()
-    private var driver: PVLocationDriver?
+    private(set) var driver: PVLocationDriver?
+    public private(set) lazy var operations = LocationOperations(self)
     private var attempt = 0
     public var singleSettings = BaiduLocationSettings.initial
     public var watchSettings = BaiduLocationSettings.initial
@@ -49,7 +50,7 @@ import Foundation
     public private(set) var lastAccepted: ProviderObservation?
     public var indoorAvailability: String { hasConsent ? PVLocationDriver.indoorAvailability() : "consentRequired" }
     public private(set) var indoorRequested = false
-    private var isSingle = false
+    private(set) var isSingle = false
     private var activeSettings = BaiduLocationSettings.initial
     private var singleRetry: DispatchWorkItem?
     private var forgetObservations: DispatchWorkItem?
@@ -286,6 +287,7 @@ import Foundation
                         let name = fields["buildingName"] as? String
                         let indoor = [floor, building, name].contains { $0?.isEmpty == false }
                         var details = LocationDetails(source: system ? .system : .unknown, environment: indoor ? .indoor : .unknown, floor: floor)
+                        details.supplement = LocationSupplement(fields)
                         details.buildingID = building; details.buildingName = name
                         details.address = fields["address"] as? String; details.locationDescription = fields["description"] as? String
                         details.nearbyPlaces = fields["places"] as? [String] ?? []
@@ -387,6 +389,7 @@ import Foundation
 
     private func stopProvider() {
         guard let current = driver else { return }
+        operations.providerStopped()
         driver = nil
         singleRetry?.cancel()
         singleRetry = nil

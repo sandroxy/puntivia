@@ -64,11 +64,15 @@ public final class LocationDetails {
     private String address, description, poiRegion;
     private java.util.List<String> nearbyPlaces = java.util.Collections.emptyList();
 
+    private LocationSupplement supplement;
+    public LocationSupplement supplement() { return supplement; }
+
     static LocationDetails from(BDLocation sample) {
         LocationDetails details = new LocationDetails(sample.getLocType(), sample.getNetworkLocationType(), sample.getUserIndoorState(),
                 sample.getFloor(), sample.getSatelliteNumber(), sample.getGnssAccuracyStatus(),
                 sample.hasAltitude() ? sample.getAltitude() : null, sample.hasSpeed() ? (double) sample.getSpeed() : null,
                 (double) sample.getDirection());
+        details.supplement = new LocationSupplement(sample);
         details.buildingId = sample.getBuildingID();
         details.buildingName = sample.getBuildingName();
         details.address = sample.getAddrStr();

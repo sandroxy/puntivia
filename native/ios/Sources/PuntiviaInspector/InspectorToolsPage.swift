@@ -73,6 +73,7 @@ import SwiftUI
         case .requests: requests
         case .systems: systems
         case .health: health
+        case .attached, .queries, .fences, .services: InspectorLocationPage(screen: screen, state: screen.locationTools)
         default: InspectorConfigurationPage(screen: screen, editor: owner.configurationEditor)
         }
       }.padding(.horizontal, 21).padding(.top, 7).padding(.bottom, 98)
@@ -115,6 +116,15 @@ import SwiftUI
           ? t("last505") + " · " + t("attempts")
           : t(screen.observed.isEmpty ? "none" : "see_history"), art: "diagnostic")
     }.padding(.top, 9)
+    InspectorToolComponents.section(t("location_capabilities"))
+    VStack(spacing: 0) {
+      ForEach([InspectorToolsScreen.Page.attached, .queries, .fences, .services], id: \.self) { page in
+        if page != .attached { InspectorToolComponents.rule }
+        control(page.rawValue, action: { screen.open(page) }) {
+          InspectorToolComponents.row(t(page.rawValue), icon: "chevron")
+        }
+      }
+    }.toolPanel()
     if owner.policy == nil || owner.coldTools {
       note(t(owner.policy == nil ? "about" : "cold_note"))
     }

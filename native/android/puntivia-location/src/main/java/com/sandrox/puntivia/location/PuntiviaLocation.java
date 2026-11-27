@@ -29,6 +29,7 @@ public final class PuntiviaLocation {
     private static PuntiviaLocation shared;
     private final Context context;
     private final DeviceHeading heading;
+    public final LocationOperations operations;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final java.util.Map<Object, java.util.function.Consumer<Boolean>> consentObservers = new java.util.LinkedHashMap<>();
     private final Set<Runnable> revocations = new LinkedHashSet<>();
@@ -160,6 +161,7 @@ public final class PuntiviaLocation {
         this.allowsOverseas = allowsOverseas;
         this.context = context.getApplicationContext();
         heading = new DeviceHeading(this.context);
+        operations = new LocationOperations(this);
         this.coordinateSystem = Objects.requireNonNull(coordinateSystem);
     }
 
@@ -222,6 +224,7 @@ public final class PuntiviaLocation {
         }
         consent = false;
         heading.revoke();
+        operations.revoke();
         lastConfiguration = null;
         configurations.clear();
         callbacks = accepted = 0;
@@ -244,6 +247,12 @@ public final class PuntiviaLocation {
 
     public void requireConsent() {
         if (!consent) throw new LocationProblem("consentRequired", "privacy", "Location SDK consent is required");
+    }
+
+    void requireCoordinateTools() {
+        requireMain();
+        requireConsent();
+        requireNativeLibrary();
     }
 
     private void requireNativeLibrary() {
@@ -291,6 +300,11 @@ public final class PuntiviaLocation {
         } catch (PackageManager.NameNotFoundException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** Creates a separate monitor; closing it releases only this monitor's registrations. */
+    public GeofenceMonitor openGeofences(java.util.function.Consumer<GeofenceMonitor.Event> listener) {
+        return new GeofenceMonitor(this, context, listener);
     }
 
     public LocationAccess accessState() { requireMain(); return LocationAccess.read(context); }
@@ -412,6 +426,10 @@ public final class PuntiviaLocation {
             configurations.addLast(lastConfiguration);
             for (RequestHandle handle : handles) handle.configuration = lastConfiguration;
             receiver = new BDAbstractLocationListener() {
+                @Override public void onConnectHotSpotMessage(String identifier, int state) {
+                    long received = System.currentTimeMillis();
+                    main.post(() -> { if (attempt == generation && consent && provider != null) operations.hotspot(state, received); });
+                }
                 @Override public void onLocDiagnosticMessage(int type, int diagnostic, String message) {
                     long recorded = System.currentTimeMillis();
                     long elapsed = SystemClock.elapsedRealtime() - startedAt;
@@ -460,17 +478,35 @@ public final class PuntiviaLocation {
             lastSuccessElapsed = SystemClock.elapsedRealtime();
         }
     }
+    LocationClient activeClient() {
+        requireMain();
+        requireConsent();
+        if (provider == null) throw new LocationProblem("noActiveClient", "provider", "Start a native location request first");
+        return provider;
+    }
+    LocationClient activeWatchClient() {
+        LocationClient client = activeClient();
+        if (providerSingle) throw new LocationProblem("noActiveWatch", "background", "Start a continuous request first");
+        return client;
+    }
+    void onMain(Runnable action) { main.post(action); }
+
+    LocationFix decode(BDLocation location, long receivedAt) {
+        Integer raw = location == null ? null : location.getLocType();
+        BaiduLocationResult.requireSuccess(raw);
+        CoordinateSystem expected = allowsOverseas
+                ? mapPoint(location.getLatitude(), location.getLongitude()).coordinateSystem : coordinateSystem;
+        return BaiduLocationResult.decode(expected, raw, location.getLocationWhere(), location.getCoorType(),
+                location.getLatitude(), location.getLongitude(), location.hasRadius(), location.getRadius(),
+                location.getTimeStamp(), receivedAt, LocationDetails.from(location));
+    }
+
     private void receive(BDLocation location, long receivedAt) {
         Integer raw = location == null ? null : location.getLocType();
         trace("providerCallback", raw);
         LocationFix fix;
         try {
-            BaiduLocationResult.requireSuccess(raw);
-            CoordinateSystem expected = allowsOverseas
-                    ? mapPoint(location.getLatitude(), location.getLongitude()).coordinateSystem : coordinateSystem;
-            fix = BaiduLocationResult.decode(expected, raw, location.getLocationWhere(), location.getCoorType(),
-                    location.getLatitude(), location.getLongitude(), location.hasRadius(), location.getRadius(),
-                    location.getTimeStamp(), receivedAt, LocationDetails.from(location));
+            fix = decode(location, receivedAt);
         } catch (IllegalArgumentException invalid) {
             observed(location, receivedAt, "invalidFix");
             trace("invalidFix", raw, true);
@@ -522,6 +558,7 @@ public final class PuntiviaLocation {
         main.removeCallbacks(recoveryTick);
         main.removeCallbacks(retrySingle);
         heading.stop();
+        operations.stop();
         LocationClient previous = provider;
         BDAbstractLocationListener listener = receiver;
         provider = null;

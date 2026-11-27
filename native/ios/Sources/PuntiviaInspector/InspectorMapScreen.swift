@@ -13,7 +13,8 @@ import UIKit
     private let recenter = UIButton(type: .system), north = UIButton(type: .system)
     private let deviceAddress = InspectorAddress(), pickedAddress = InspectorAddress()
     private var map: PuntiviaMap?, subscription: Subscription?, timer: Timer?
-    private var fix: LocationFix?, selected: GeoPoint?, problem: LocationProblem?, mapError: LocationProblem?
+    private(set) var fix: LocationFix?
+    private var selected: GeoPoint?, problem: LocationProblem?, mapError: LocationProblem?
     private var expanded: Bool { sheet.expanded }
     private var live = false, fresh = false, appeared = false, explicitWatch = false
     private var centerOnNextFix = true

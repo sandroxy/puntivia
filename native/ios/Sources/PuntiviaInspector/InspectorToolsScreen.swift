@@ -9,12 +9,14 @@ final class ToolUpdates: ObservableObject {}
   enum Page: String {
     case home = "tools"
     case requests, systems, health, settings, catalog, snapshot, callbacks
+    case attached = "attached_result", queries = "position_query", fences = "fence_monitor", services = "provider_services"
     case field = "edit_setting"
   }
   unowned let owner: PuntiviaInspectorController
   let page: Page
   let backToMap: Bool
   let updates = ToolUpdates()
+  lazy var locationTools = InspectorLocationServices(screen: self)
   private(set) var single: Subscription?, continuous: Subscription?
   private var geocoder: PuntiviaGeocoder?, addressRequest: Subscription?
   private(set) var referenceAddress: String?
@@ -51,7 +53,7 @@ final class ToolUpdates: ObservableObject {}
   override func viewWillDisappear(_ animated: Bool) {
     super.viewWillDisappear(animated)
     stopSearch()
-    if isMovingFromParent || isBeingDismissed || owner.selectedIndex != 1 { stopOwned() }
+    if isMovingFromParent || isBeingDismissed || owner.selectedIndex != 1 { locationTools.leave(); stopOwned() }
   }
   func open(_ page: Page) {
     if page == .settings {
@@ -95,6 +97,7 @@ final class ToolUpdates: ObservableObject {}
     }
   }
   func stopOwned() {
+    locationTools.releaseForeground()
     if single != nil || continuous != nil { status = "cancelled" }
     single?.close()
     continuous?.close()
@@ -108,6 +111,7 @@ final class ToolUpdates: ObservableObject {}
     geocoder = nil
   }
   func clearPrivate() {
+    locationTools.clear()
     stopSearch()
     referenceAddress = nil
     stopOwned()

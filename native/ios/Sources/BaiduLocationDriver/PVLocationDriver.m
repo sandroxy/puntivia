@@ -1,12 +1,15 @@
 #import "PVLocationDriver.h"
 #import "PVLocationOptions.h"
+#import "PVLocationAuthentication.h"
+#import "PVLocationSupplement.h"
 #import <CoreBluetooth/CoreBluetooth.h>
 #import <BMKLocationKit/BMKLocationComponent.h>
 
-@interface PVLocationDriver () <BMKLocationAuthDelegate, BMKLocationManagerDelegate>
+@interface PVLocationDriver () <BMKLocationManagerDelegate>
 @property(nonatomic, strong) BMKLocationManager *manager;
+@property(nonatomic, copy) void (^networkReply)(NSInteger, NSError *, NSDate *);
 @property(nonatomic, copy) void (^headingReply)(NSNumber *);
-@property(nonatomic, copy) void (^authReply)(NSInteger);
+@property(nonatomic, copy) void (^cancelAuthentication)(void);
 @property(nonatomic, copy) void (^fixReply)(CLLocation *, NSError *, NSDate *, BOOL, NSDictionary<NSString *, id> *);
 @property(nonatomic, readwrite) NSDictionary<NSString *, NSString *> *effectiveSettings;
 @property(nonatomic) NSNumber *headingCalibration;
@@ -37,19 +40,51 @@
         withCoorType:bd09 ? BMKLocationCoordinateTypeBMK09LL : BMKLocationCoordinateTypeGCJ02];
 }
 
-- (void)authenticate:(NSString *)key completion:(void (^)(NSInteger))completion {
-    self.authReply = completion;
-    [[BMKLocationAuth sharedInstance] checkPermisionWithKey:key authDelegate:self];
+static BMKLocationCoordinateType PVCoordinateType(NSString *identifier) {
+    if ([identifier isEqual:@"gcj02"]) return BMKLocationCoordinateTypeGCJ02;
+    if ([identifier isEqual:@"wgs84"]) return BMKLocationCoordinateTypeWGS84;
+    if ([identifier isEqual:@"bd09mc"]) return BMKLocationCoordinateTypeBMK09MC;
+    return BMKLocationCoordinateTypeBMK09LL;
 }
 
-- (void)onCheckPermissionState:(BMKLocationAuthErrorCode)status {
++ (NSString *)sdkVersion { return BMKLocationKitVersion(); }
+
++ (BOOL)covers:(CLLocationCoordinate2D)coordinate system:(NSString *)system {
+    return [BMKLocationManager BMKLocationDataAvailableForCoordinate:coordinate withCoorType:PVCoordinateType(system)];
+}
++ (CLLocationCoordinate2D)convert:(CLLocationCoordinate2D)coordinate from:(NSString *)source to:(NSString *)target {
+    return [BMKLocationManager BMKLocationCoordinateConvert:coordinate SrcType:PVCoordinateType(source) DesType:PVCoordinateType(target)];
+}
+
+- (BOOL)requestNetworkState:(void (^)(NSInteger, NSError *, NSDate *))observer {
+    if (!self.manager) return NO;
+    self.networkReply = observer;
+    [self.manager requestNetworkState];
+    return YES;
+}
+- (BOOL)backgroundEnabled { return self.manager.allowsBackgroundLocationUpdates; }
+- (BOOL)enableBackground:(BOOL)enabled {
+    if (!self.manager) return NO;
+    self.manager.allowsBackgroundLocationUpdates = enabled;
+    return self.manager.allowsBackgroundLocationUpdates == enabled;
+}
+- (void)cancelNetworkObservation { self.networkReply = nil; }
+- (void)BMKLocationManager:(BMKLocationManager *)manager didUpdateNetworkState:(BMKLocationNetworkState)state orError:(NSError *)error {
+    NSDate *received = [NSDate date];
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (self.authReply) {
-            void (^reply)(NSInteger) = self.authReply;
-            self.authReply = nil;
-            reply(status);
-        }
+        if (self.manager == manager && self.networkReply) self.networkReply(state, error, received);
     });
+}
+- (void)requestTemporaryAccuracy:(NSString *)purpose completion:(void (^)(NSError *))completion {
+    BMKLocationManager *manager = self.manager ?: [[BMKLocationManager alloc] init];
+    [manager requestTemporaryFullAccuracyAuthorizationWithPurposeKey:purpose completion:^(NSError *error) {
+        dispatch_async(dispatch_get_main_queue(), ^{ (void)manager; completion(error); });
+    }];
+}
+
+- (void)authenticate:(NSString *)key completion:(void (^)(NSInteger))completion {
+    if (self.cancelAuthentication) self.cancelAuthentication();
+    self.cancelAuthentication = PVAuthenticateLocation(key, completion);
 }
 
 + (NSString *)indoorAvailability {
@@ -106,6 +141,7 @@
     details[@"floor"] = floor;
     details[@"buildingID"] = location.buildingID;
     details[@"buildingName"] = location.buildingName;
+    [details addEntriesFromDictionary:PVLocationSupplement(location)];
     details[@"address"] = location.rgcData.address;
     details[@"description"] = location.rgcData.locationDescribe;
     details[@"places"] = [location.rgcData.poiList valueForKey:@"name"];
@@ -151,11 +187,13 @@
 }
 
 - (void)stop {
+    self.networkReply = nil;
     self.headingReply = nil;
     if (self.requestedIndoor) [self.manager stopIndoorLocation];
     self.requestedIndoor = NO;
     [self.manager stopUpdatingHeading];
-    self.authReply = nil;
+    if (self.cancelAuthentication) self.cancelAuthentication();
+    self.cancelAuthentication = nil;
     self.fixReply = nil;
     self.manager.delegate = nil;
     [self.manager stopUpdatingLocation];
