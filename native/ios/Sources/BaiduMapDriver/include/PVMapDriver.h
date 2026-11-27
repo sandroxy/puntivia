@@ -24,6 +24,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)move:(CLLocationCoordinate2D)coordinate zoom:(nullable NSNumber *)zoom anchor:(nullable NSValue *)anchor animated:(BOOL)animated;
 - (CGPoint)screenPosition:(CLLocationCoordinate2D)coordinate;
 - (void)setDeviceHeading:(nullable NSNumber *)heading;
+- (void)positionControlsAbove:(CGFloat)bottom;
 - (void)setSatellite:(BOOL)satellite;
 - (void)targetArea:(CLLocationCoordinate2D)coordinate radius:(double)radius;
 - (void)clearTargetArea;

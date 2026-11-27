@@ -31,46 +31,105 @@ final class InspectorFormat {
                 ? s(pv_unknown)
                 : String.format(Locale.getDefault(), "± %.0f m", fix.horizontalAccuracyMeters);
     }
-    String sample(LocationFix fix) {
-        if (fix == null)
-            return s(pv_no_fix);
+    java.util.List<android.util.Pair<Integer, String>> observations(LocationFix fix, Double heading) {
         LocationDetails d = fix.details;
         int source;
         switch (d.source) {
-            case GNSS: source = pv_gnss; break;
-            case WIFI: source = pv_wifi; break;
-            case CELLULAR: source = pv_cellular; break;
-            case NETWORK: source = pv_network; break;
-            case OFFLINE: source = pv_offline; break;
-            case CACHE: source = pv_cache; break;
-            default: source = pv_unknown;
+            case GNSS:
+                source = pv_gnss;
+                break;
+            case WIFI:
+                source = pv_wifi;
+                break;
+            case CELLULAR:
+                source = pv_cellular;
+                break;
+            case NETWORK:
+                source = pv_network;
+                break;
+            case OFFLINE:
+                source = pv_offline;
+                break;
+            case CACHE:
+                source = pv_cache;
+                break;
+            default:
+                source = pv_unknown;
         }
         String environment = s(d.environment == LocationDetails.Environment.INDOOR ? pv_indoor
-                : d.environment == LocationDetails.Environment.OUTDOOR ? pv_outdoor : pv_undetermined);
-        StringBuilder observations = new StringBuilder(row(pv_source, s(source)))
-                .append("\n").append(row(pv_environment, environment));
-        if (d.altitudeMeters != null)
-            observations.append("\n").append(
-                    row(pv_altitude, String.format(Locale.getDefault(), "%.1f m", d.altitudeMeters)));
-        if (d.speedMetersPerSecond != null)
-            observations.append("\n").append(
-                    row(pv_speed, String.format(Locale.getDefault(), "%.1f m/s", d.speedMetersPerSecond)));
-        if (d.courseDegrees != null)
-            observations.append("\n").append(
-                    row(pv_course, String.format(Locale.getDefault(), "%.0f°", d.courseDegrees)));
-        if (d.floor != null) observations.append("\n").append(row(pv_floor, d.floor));
-        if (d.satellites != null) observations.append("\n").append(row(pv_satellites, String.valueOf(d.satellites)));
+                        : d.environment == LocationDetails.Environment.OUTDOOR     ? pv_outdoor
+                                                                                   : pv_undetermined);
+        java.util.List<android.util.Pair<Integer, String>> fields = new java.util.ArrayList<>();
+        fields.add(android.util.Pair.create(pv_source, s(source)));
+        fields.add(android.util.Pair.create(pv_environment, environment));
+        if (d.satellites != null)
+            fields.add(android.util.Pair.create(pv_satellites, d.satellites.toString()));
         if (d.satelliteSignal != LocationDetails.Signal.UNKNOWN) {
             int quality = d.satelliteSignal == LocationDetails.Signal.GOOD ? pv_good
-                    : d.satelliteSignal == LocationDetails.Signal.MODERATE ? pv_moderate : pv_weak;
-            observations.append("\n").append(row(pv_signal, s(quality)));
+                    : d.satelliteSignal == LocationDetails.Signal.MODERATE ? pv_moderate
+                                                                           : pv_weak;
+            fields.add(android.util.Pair.create(pv_signal, s(quality)));
         }
-        return point(fix.coordinate) + "\n" + row(pv_accuracy, accuracy(fix)) + "\n" + observations + "\n"
-                + row(pv_sampled, fix.sampledAtMs == null ? s(pv_unknown) : clock(fix.sampledAtMs)) + "\n"
-                + row(pv_received, clock(fix.receivedAtMs));
+        fields.add(android.util.Pair.create(
+                pv_sampled, fix.sampledAtMs == null ? s(pv_unknown) : clock(fix.sampledAtMs)));
+        fields.add(android.util.Pair.create(pv_received, clock(fix.receivedAtMs)));
+        if (heading != null)
+            fields.add(android.util.Pair.create(
+                    pv_device_heading, String.format(Locale.getDefault(), "%.0f°", heading)));
+        if (d.altitudeMeters != null)
+            fields.add(android.util.Pair.create(
+                    pv_altitude, String.format(Locale.getDefault(), "%.1f m", d.altitudeMeters)));
+        if (d.speedMetersPerSecond != null)
+            fields.add(android.util.Pair.create(
+                    pv_speed, String.format(Locale.getDefault(), "%.1f m/s", d.speedMetersPerSecond)));
+        if (d.courseDegrees != null)
+            fields.add(android.util.Pair.create(
+                    pv_course, String.format(Locale.getDefault(), "%.0f°", d.courseDegrees)));
+        if (d.floor != null)
+            fields.add(android.util.Pair.create(pv_floor, d.floor));
+        return fields;
+    }
+    String sample(LocationFix fix) {
+        if (fix == null)
+            return s(pv_no_fix);
+        StringBuilder text =
+                new StringBuilder(point(fix.coordinate)).append("\n").append(row(pv_accuracy, accuracy(fix)));
+        for (android.util.Pair<Integer, String> field : observations(fix, null))
+            text.append("\n").append(row(field.first, field.second));
+        return text.toString();
     }
     String problem(LocationProblem error) {
         return error.stage + " · " + error.code + (error.nativeCode == null ? "" : " · " + error.nativeCode);
+    }
+    String eventName(String stage) {
+        switch (stage) {
+            case "initializing":
+                return s(pv_attempt_init);
+            case "coordinateRejected":
+                return s(pv_attempt_rejected);
+            case "providerUnavailable":
+                return s(pv_attempt_unavailable);
+            case "providerStarted":
+                return s(pv_provider_started);
+            case "providerStopped":
+                return s(pv_provider_stopped);
+            case "sampleOutOfOrder":
+                return s(pv_sample_order);
+            case "sampleTimeRepeated":
+                return s(pv_sample_repeat);
+            case "networkCacheReplay":
+                return s(pv_sample_cache);
+            case "authenticating":
+                return s(pv_auth_check);
+            case "authenticationFailed":
+                return s(pv_auth_failed);
+            case "firstFixTimeout":
+                return s(pv_first_timeout);
+            case "fixAccepted":
+                return s(pv_first_accepted);
+            default:
+                return stage;
+        }
     }
     String event(DiagnosticEvent e) {
         return clock(e.recordedAtMs) + "   " + (e.attempt == 0 ? "map" : "#" + e.attempt) + "  +" + e.elapsedMs

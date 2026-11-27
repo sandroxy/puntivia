@@ -52,6 +52,9 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     private var askedConsent = false, presentingConsent = false, askedAuthorization = false
     private var diagnostics: Subscription?, consent: Subscription?
     private let dock = UIStackView()
+    private let dockSelection = UIView()
+    private var lastPanel: Int?
+    private(set) var coldTools = false
     private(set) lazy var mapScreen = InspectorMapScreen(owner: self)
     private lazy var toolsScreen = InspectorToolsScreen(owner: self, page: .home)
     private lazy var navigation = UINavigationController(rootViewController: toolsScreen)
@@ -77,9 +80,10 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
             title: copy("map"), image: UIImage(systemName: "map"), selectedImage: UIImage(systemName: "map.fill"))
         navigation.tabBarItem = UITabBarItem(
             title: copy("tools"), image: UIImage(systemName: "slider.horizontal.3"), tag: 1)
-        navigation.navigationBar.prefersLargeTitles = true
+        navigation.setNavigationBarHidden(true, animated: false)
         viewControllers = [mapScreen, navigation]
-        selectedIndex = policy.map { $0.consumeColdLaunch() ? 1 : 0 } ?? 1
+        coldTools = policy?.consumeColdLaunch() ?? false
+        selectedIndex = policy == nil || coldTools ? 1 : 0
         if #available(iOS 18.0, *) { mode = .tabBar }
         if #available(iOS 26.0, *) { tabBarMinimizeBehavior = .never }
         if #available(iOS 18.0, *) { setTabBarHidden(true, animated: false) } else { tabBar.isHidden = true }
@@ -89,6 +93,11 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         dock.layoutMargins = .init(top: 5, left: 5, bottom: 5, right: 5)
         dock.backgroundColor = .pvDock
         dock.layer.cornerRadius = 27.5
+        dock.layer.borderWidth = 1
+        dock.layer.borderColor = UIColor.white.withAlphaComponent(0.17).cgColor
+        dock.layer.shadowColor = UIColor(red: 0.08, green: 0.16, blue: 0.12, alpha: 1).cgColor
+        dock.layer.shadowRadius = 6
+        dock.layer.shadowOffset = CGSize(width: 0, height: 2)
         dock.translatesAutoresizingMaskIntoConstraints = false
         dock.accessibilityIdentifier = "puntivia.dock"
         for (index, id) in ["map", "tools"].enumerated() {
@@ -98,11 +107,16 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
             tab.addTarget(self, action: #selector(selectPanel(_:)), for: .touchUpInside)
             dock.addArrangedSubview(tab)
         }
+        dockSelection.backgroundColor = .pvSelected
+        dockSelection.layer.cornerRadius = 22.5
+        dockSelection.isUserInteractionEnabled = false
+        dockSelection.isAccessibilityElement = false
+        dock.insertSubview(dockSelection, at: 0)
         view.addSubview(dock)
         NSLayoutConstraint.activate([
             dock.widthAnchor.constraint(equalToConstant: 228), dock.heightAnchor.constraint(equalToConstant: 55),
             dock.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
-            dock.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -10),
+            dock.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -2),
         ])
         updateDock()
         permission.delegate = self
@@ -125,22 +139,39 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         refresh()
     }
     private func updateDock() {
+        guard lastPanel != selectedIndex else { return }
+        let animate = lastPanel != nil && dock.window != nil && !UIAccessibility.isReduceMotionEnabled
+        lastPanel = selectedIndex
+        positionSelection(animated: animate)
         for case let tab as UIButton in dock.arrangedSubviews {
             let active = selectedIndex == tab.tag
-            var config = UIButton.Configuration.filled()
+            var config = UIButton.Configuration.plain()
             config.cornerStyle = .capsule
             config.title = copy(tab.tag == 0 ? "map" : "tools")
-            config.image = UIImage(systemName: tab.tag == 0 ? "map" : "slider.horizontal.3")
+            config.image = InspectorStyle.icon(tab.tag == 0 ? "map" : "tools", size: 18)
+            config.titleTextAttributesTransformer = .init { a in var v = a; v.font = InspectorStyle.text(14, .semibold); return v }
             config.preferredSymbolConfigurationForImage = .init(pointSize: 15)
-            config.imagePadding = 5
-            config.baseBackgroundColor = active ? .pvSelected : .pvDock
-            config.baseForegroundColor = active ? UIColor(red: 0.14, green: 0.24, blue: 0.19, alpha: 1) : .pvDockText
+            config.imagePadding = 7
+            config.baseForegroundColor = active ? .pvSelectedInk : .pvDockText
             tab.configuration = config
             tab.accessibilityTraits = active ? [.button, .selected] : .button
         }
     }
+    private func positionSelection(animated: Bool) {
+        guard dock.arrangedSubviews.indices.contains(selectedIndex) else { return }
+        let frame = dock.arrangedSubviews[selectedIndex].frame
+        guard !frame.isEmpty, frame != dockSelection.frame else { return }
+        let place = { self.dockSelection.frame = frame }
+        if animated {
+            UIView.animate(withDuration: 0.22, delay: 0, options: [.beginFromCurrentState, .curveEaseInOut], animations: place)
+        } else { place() }
+    }
     public override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        dock.layer.shadowOpacity = UIAccessibility.isReduceTransparencyEnabled ? 0 : 0.19
+        dock.layer.shadowPath = UIBezierPath(roundedRect: dock.bounds, cornerRadius: 27.5).cgPath
+        dock.layoutIfNeeded()
+        positionSelection(animated: false)
         view.bringSubviewToFront(dock)
     }
     public override func viewDidAppear(_ animated: Bool) {
@@ -284,6 +315,16 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         } else if !authorized || services == false {
             settings()
         }
+    }
+    func leaveInspector() {
+        if let navigationController, navigationController.topViewController === self {
+            navigationController.popViewController(animated: true)
+        } else { dismiss(animated: true) }
+    }
+    func showSystems() {
+        selectedIndex = 1
+        navigation.setViewControllers([toolsScreen, InspectorToolsScreen(owner: self, page: .systems, backToMap: true)], animated: false)
+        refresh()
     }
     func settings() {
         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }

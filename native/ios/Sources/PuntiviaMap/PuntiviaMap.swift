@@ -130,6 +130,10 @@ import UIKit
         if !closed { driver.setEnglishLabels(language == .english) }
     }
 
+    /// Reserves space for the provider's scale and attribution without moving the camera.
+    public func positionControls(above bottomInset: CGFloat) {
+        if !closed { driver.positionControls(above: max(0, bottomInset)) }
+    }
     public func setDarkAppearance(_ dark: Bool) { if !closed { driver.setDarkAppearance(dark) } }
 
     /// Resolves a supplied map point in the session's coordinate system. Closing cancels its reply.

@@ -20,16 +20,26 @@ import static com.sandrox.puntivia.inspector.R.string.*;
 
 final class InspectorViews {
     final Context context;
+    final boolean dark;
+    final int pane, sub, wash, success, bad;
     final int ink, muted, accent, tint, canvas, surface, outline, dock, dockText, selectedColor;
     final FrameLayout root, body, mapPage, mapSlot;
     final LinearLayout tabs, tools, card, header, toolbar;
     final ScrollView toolScroll, floating;
-    final TextView title, subtitle, details, selection, primary, copy, readout, mode, chip, recenterLabel;
+    final TextView title, subtitle, primary, readout, mode, chip, recenterLabel;
+    final InspectorMapReadings readings;
+    final View liveDot;
+    final ImageView modeIcon, targetIcon;
+    final LinearLayout blank;
+    final TextView blankTitle, blankNote;
     final ImageView arrow, needle;
     final LinearLayout accuracyMetric;
     final View disclosure, recenter, north;
-    final TextView deviceAddress, pickedAddress, copyPick;
+    final View chipControl;
     final View[] tab = new View[2];
+    private final FrameLayout dockSurface;
+    private final View selectionLens;
+    private int activeTab = -1;
     final Typeface serif, italic;
     final SheetDetents sheet;
     private final FrameLayout.LayoutParams cardParams, targetParams, toolbarParams, compassParams, dockParams;
@@ -37,8 +47,13 @@ final class InspectorViews {
 
     InspectorViews(Context context) {
         this.context = context;
-        boolean dark = (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) ==
-                       Configuration.UI_MODE_NIGHT_YES;
+        dark = (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+        bad = dark ? 0xffff9c83 : 0xffa6382c;
+        pane = dark ? 0xff23312b : 0xfffaf9f2;
+        wash = dark ? 0xff2c3c32 : 0xffe8eadf;
+        sub = dark ? 0xffc2cfbe : 0xff43594e;
+        success = dark ? 0xffb4cc9c : 0xff32634e;
         ink = dark ? 0xffeff0df : 0xff1a3028;
         muted = dark ? 0xffa6b7a8 : 0xff59695e;
         accent = dark ? 0xffff9d6c : 0xffad3e1c;
@@ -60,33 +75,60 @@ final class InspectorViews {
         mapPage.addView(mapSlot, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
         body.addView(mapPage, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
 
+        blank = column();
+        blank.setGravity(Gravity.CENTER);
+        ImageView mark = icon(R.drawable.pv_art_brand, accent);
+        blank.addView(mark, square(52));
+        blankTitle = text(21, ink, true);
+        blankTitle.setPadding(0, dp(12), 0, dp(6));
+        blank.addView(blankTitle);
+        blankNote = text(13, muted, false);
+        blankNote.setGravity(Gravity.CENTER);
+        blank.addView(blankNote);
+        FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(dp(250), WRAP_CONTENT, Gravity.CENTER);
+        mapPage.addView(blank, bp);
+        blank.setTranslationY(-dp(78));
+        View fade = new View(context);
+        fade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[] {canvas, (canvas & 0xffffff) | 0xb3000000, canvas & 0xffffff}));
+        mapPage.addView(fade, new FrameLayout.LayoutParams(MATCH_PARENT, dp(136), Gravity.TOP));
+        View foot = new View(context);
+        foot.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[] {canvas & 0xffffff, (canvas & 0xffffff) | 0xba000000}));
+        mapPage.addView(foot, new FrameLayout.LayoutParams(MATCH_PARENT, dp(118), Gravity.BOTTOM));
         deviceMarker = marker("deviceMarker", pv_device_point);
         selectedMarker = marker("selectedMarker", pv_selection);
         toolbar = row();
         toolbar.setTag("puntivia.toolbar");
-        toolbar.setPadding(dp(16), 0, dp(16), 0);
-        toolbar.setBackground(
-                new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {canvas, canvas & 0x00ffffff}));
-        addBrand(toolbar);
+        toolbar.setPadding(dp(19), 0, dp(18), 0);
+
+        addBrand(toolbar, 29);
         toolbar.addView(new View(context), new LinearLayout.LayoutParams(0, 1, 1));
-        chip = text(12, ink, true);
-        chip.setGravity(Gravity.CENTER);
-        chip.setPadding(dp(13), 0, dp(13), 0);
-        chip.setBackground(shape(surface, 24, true));
-        toolbar.addView(chip, new LinearLayout.LayoutParams(WRAP_CONTENT, dp(44)));
-        toolbarParams = new FrameLayout.LayoutParams(MATCH_PARENT, dp(55), Gravity.TOP);
+        LinearLayout crs = row();
+        crs.setPadding(dp(11), 0, dp(11), 0);
+        crs.setBackground(shape(pane, 16, true));
+        crs.setFocusable(true);
+        crs.addView(icon(R.drawable.pv_layer, sub), square(15));
+        chip = text(11, ink, true);
+        chip.setPadding(dp(7), 0, 0, 0);
+        crs.addView(chip);
+        chipControl = crs;
+        toolbar.addView(crs, new LinearLayout.LayoutParams(WRAP_CONTENT, dp(48)));
+        toolbarParams = new FrameLayout.LayoutParams(MATCH_PARENT, dp(48), Gravity.TOP);
         mapPage.addView(toolbar, toolbarParams);
 
         LinearLayout compass = column();
         compass.setGravity(Gravity.CENTER);
-        makeAction(compass, "north", 25, surface);
-        TextView northLabel = text(10, ink, true);
-        northLabel.setText(pv_north_symbol);
+        makeAction(compass, "north", 25, canvas);
+        compass.setBackground(shape(canvas, 25, true));
+        TextView northLabel = text(8, ink, true);
+        northLabel.setText("N");
+        northLabel.setGravity(Gravity.CENTER);
         compass.addView(northLabel);
         needle = new ImageView(context);
         needle.setImageResource(R.drawable.pv_north);
-        compass.addView(needle, square(22));
-        compass.setElevation(dp(2));
+        compass.addView(needle, new LinearLayout.LayoutParams(dp(13), dp(23)));
+        compass.setElevation(dp(1));
         compassParams = new FrameLayout.LayoutParams(dp(49), dp(49), Gravity.TOP | Gravity.END);
         compassParams.rightMargin = dp(16);
         mapPage.addView(compass, compassParams);
@@ -94,88 +136,86 @@ final class InspectorViews {
 
         card = column();
         card.setTag("puntivia.sheet");
-        card.setPadding(dp(19), dp(3), dp(19), dp(9));
-        card.setBackground(shape(surface, 21, true));
-        card.setElevation(dp(5));
+        card.setPadding(dp(19), dp(6), dp(19), dp(12));
+        card.setBackground(shape(pane, 21, true));
+        card.setElevation(dp(3));
         card.setClipToOutline(true);
-        cardParams =
-                new FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        cardParams = new FrameLayout.LayoutParams(
+                MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         mapPage.addView(card, cardParams);
         header = column();
-        header.setMinimumHeight(dp(112));
+        header.setMinimumHeight(dp(106));
         View handle = new View(context);
         handle.setBackground(shape(outline, 4, false));
-        LinearLayout.LayoutParams grip = new LinearLayout.LayoutParams(dp(30), dp(3));
+        LinearLayout.LayoutParams grip = new LinearLayout.LayoutParams(dp(28), dp(3));
         grip.gravity = Gravity.CENTER_HORIZONTAL;
         header.addView(handle, grip);
         LinearLayout meta = row();
-        meta.setPadding(0, dp(4), 0, 0);
-        mode = text(12, muted, true);
+        meta.setPadding(0, dp(9), 0, 0);
+        modeIcon = icon(R.drawable.pv_pulse, muted);
+        meta.addView(modeIcon, square(14));
+        mode = text(11, muted, true);
+        mode.setPadding(dp(6), 0, 0, 0);
         meta.addView(mode, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
-        disclosureHint = text(12, muted, true);
+        disclosureHint = text(11, muted, true);
         meta.addView(disclosureHint);
         arrow = icon(R.drawable.pv_down, muted);
-        meta.addView(arrow, square(16));
+        meta.addView(arrow, square(12));
         header.addView(meta);
         LinearLayout summary = row(), words = column();
+        summary.setGravity(Gravity.BOTTOM);
+        summary.setPadding(0, dp(10), 0, 0);
         title = text(24, ink, true);
+        title.setLetterSpacing(-.035f);
         title.setTag("puntivia.status");
-        subtitle = text(13, muted, false);
+        subtitle = text(12, muted, false);
         subtitle.setMaxLines(2);
         subtitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
         words.addView(title);
-        words.addView(subtitle);
+        LinearLayout ageRow = row();
+        ageRow.setPadding(0, dp(6), dp(4), 0);
+        liveDot = new View(context);
+        ageRow.addView(liveDot, square(6));
+        ageRow.addView(subtitle);
+        words.addView(ageRow);
         summary.addView(words, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
-        readout = text(47, ink, false);
+        readout = text(49, ink, false);
         readout.setTypeface(serif);
+        readout.setGravity(Gravity.END);
         accuracyMetric = column();
         accuracyMetric.setGravity(Gravity.END);
         accuracyMetric.addView(readout);
         TextView unit = text(11, muted, false);
         unit.setText(pv_accuracy);
+        unit.setGravity(Gravity.END);
         accuracyMetric.addView(unit);
         summary.addView(accuracyMetric);
         header.addView(summary, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, 1));
-        makeAction(header, "details", 12, surface);
+        makeAction(header, "details", 12, pane);
         disclosure = header;
         card.addView(header);
         primary = button(pv_enable, "primary", null);
+        primary.setBackground(shape(wash, 8, true));
+        primary.setTextColor(ink);
         card.addView(primary);
         floating = new ScrollView(context);
         floating.setVisibility(View.GONE);
-        LinearLayout content = column();
-        View rule = new View(context);
-        rule.setBackgroundColor(outline);
-        content.addView(rule, new LinearLayout.LayoutParams(MATCH_PARENT, dp(1)));
-        details = text(14, ink, false);
-        selection = text(16, ink, false);
-        details.setTag("puntivia.sample");
-        selection.setTag("puntivia.selection");
-        for (TextView value : new TextView[] {details, selection}) {
-            value.setTypeface(Typeface.MONOSPACE);
-            value.setTextIsSelectable(true);
-            value.setPadding(0, dp(12), 0, dp(6));
-            content.addView(value);
-        }
-        deviceAddress = addressLine("deviceAddress");
-        pickedAddress = addressLine("pickedAddress");
-        content.addView(deviceAddress);
-        content.addView(pickedAddress);
-        copy = button(pv_copy, "copy", null);
-        copyPick = button(pv_copy_pick, "copyPick", null);
-        content.addView(copy);
-        content.addView(copyPick);
-        floating.addView(content);
+        readings = new InspectorMapReadings(this);
+        floating.setFillViewport(true);
+        floating.setVerticalScrollBarEnabled(false);
+        floating.addView(readings.content);
         card.addView(floating, new LinearLayout.LayoutParams(MATCH_PARENT, 0));
 
         LinearLayout target = row();
         target.setGravity(Gravity.CENTER);
         target.setPadding(dp(13), 0, dp(13), 0);
-        target.addView(icon(R.drawable.pv_target, accent), square(22));
-        recenterLabel = text(14, accent, true);
+        targetIcon = icon(R.drawable.pv_target, accent);
+        target.addView(targetIcon, square(22));
+        recenterLabel = text(13, accent, true);
         recenterLabel.setPadding(dp(6), 0, 0, 0);
         target.addView(recenterLabel);
-        makeAction(target, "recenter", 24, surface);
+        makeAction(target, "recenter", 24, pane);
+        target.setBackground(shape(pane, 24, true));
         target.setElevation(dp(3));
         targetParams = new FrameLayout.LayoutParams(WRAP_CONTENT, dp(48), Gravity.BOTTOM | Gravity.END);
         targetParams.rightMargin = dp(16);
@@ -189,11 +229,18 @@ final class InspectorViews {
         toolScroll.addView(tools);
         body.addView(toolScroll, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
         tabs = row();
-        tabs.setPadding(dp(5), dp(5), dp(5), dp(5));
-        tabs.setBackground(shape(dock, 30, true));
-        tabs.setElevation(dp(5));
+        dockSurface = new FrameLayout(context);
+        dockSurface.setTag("puntivia.dock");
+        dockSurface.setPadding(dp(5), dp(5), dp(5), dp(5));
+        dockSurface.setBackground(shape(dock, 30, true));
+        dockSurface.setElevation(dp(5));
+        selectionLens = new View(context);
+        selectionLens.setBackground(shape(selectedColor, 25, false));
+        selectionLens.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        dockSurface.addView(selectionLens, new FrameLayout.LayoutParams(dp(109), MATCH_PARENT));
+        dockSurface.addView(tabs, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
         dockParams = new FrameLayout.LayoutParams(dp(228), dp(60), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        root.addView(tabs, dockParams);
+        root.addView(dockSurface, dockParams);
         addTab(0, pv_map, R.drawable.pv_map);
         addTab(1, pv_tools, R.drawable.pv_tools);
         card.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> positionControl());
@@ -230,19 +277,19 @@ final class InspectorViews {
     private final TextView disclosureHint;
     void insets(int left, int top, int right, int bottom) {
         root.setPadding(left, 0, right, 0);
-        toolbarParams.topMargin = top;
+        toolbarParams.topMargin = top + dp(8);
         toolbar.setLayoutParams(toolbarParams);
-        compassParams.topMargin = top + dp(62);
+        compassParams.topMargin = toolbarParams.topMargin + dp(77);
         north.setLayoutParams(compassParams);
-        cardParams.bottomMargin = bottom + dp(83);
+        cardParams.bottomMargin = Math.max(dp(21), bottom) + dp(79);
         card.setLayoutParams(cardParams);
-        dockParams.bottomMargin = bottom + dp(10);
-        tabs.setLayoutParams(dockParams);
-        tools.setPadding(dp(18), top + dp(18), dp(18), bottom + dp(90));
+        dockParams.bottomMargin = Math.max(dp(21), bottom);
+        dockSurface.setLayoutParams(dockParams);
+        tools.setPadding(dp(21), top + dp(10), dp(21), bottom + dp(96));
         positionControl();
     }
     private void positionControl() {
-        int margin = cardParams.bottomMargin + card.getHeight() + dp(8);
+        int margin = cardParams.bottomMargin + card.getHeight() + dp(10);
         if (targetParams.bottomMargin != margin) {
             targetParams.bottomMargin = margin;
             recenter.setLayoutParams(targetParams);
@@ -250,29 +297,24 @@ final class InspectorViews {
     }
     void disclosure(boolean expanded) {
         disclosureHint.setText(expanded ? pv_collapse_short : pv_expand_short);
-        arrow.setImageResource(expanded ? R.drawable.pv_up : R.drawable.pv_down);
+        arrow.setImageResource(expanded ? R.drawable.pv_down : R.drawable.pv_up);
     }
     android.graphics.Point focusAnchor() {
         int top = toolbar.getBottom();
-        int settledTop = mapPage.getHeight() - cardParams.bottomMargin - card.getHeight() + floating.getHeight() -
-                         sheet.finalHeight();
+        int settledTop = mapPage.getHeight() - cardParams.bottomMargin - card.getHeight() + floating.getHeight()
+                - sheet.finalHeight();
         return new android.graphics.Point(mapSlot.getWidth() / 2, Math.max(0, (top + settledTop) / 2));
     }
-    void addBrand(LinearLayout parent) {
-        parent.addView(icon(R.drawable.pv_art_brand, accent), square(22));
-        TextView brand = text(29, ink, false);
+    void addBrand(LinearLayout parent, int size) {
+        parent.addView(icon(R.drawable.pv_art_brand, accent), square(size == 29 ? 25 : 22));
+        TextView brand = text(size, ink, false);
         brand.setTypeface(italic);
-        brand.setText("Puntivia");
+        brand.setLetterSpacing(-0.035f);
+        brand.setText(pv_brand_name);
         brand.setPadding(dp(6), 0, 0, 0);
         parent.addView(brand);
     }
 
-    private TextView addressLine(String id) {
-        TextView v = text(14, muted, false);
-        v.setTag("puntivia." + id);
-        v.setPadding(0, dp(4), 0, dp(6));
-        return v;
-    }
     String s(int id) {
         return context.getString(id);
     }
@@ -300,12 +342,34 @@ final class InspectorViews {
             d.setStroke(dp(1), outline);
         return d;
     }
+    CharSequence measurement(String digits, String unit, int unitSize) {
+        android.text.SpannableString value = new android.text.SpannableString(digits + " " + unit);
+        value.setSpan(new android.text.style.MetricAffectingSpan() {
+            private void apply(android.text.TextPaint paint) {
+                paint.setTypeface(italic);
+                paint.setTextSize(
+                        android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,
+                                unitSize, context.getResources().getDisplayMetrics()));
+            }
+            public void updateMeasureState(android.text.TextPaint paint) {
+                apply(paint);
+            }
+            public void updateDrawState(android.text.TextPaint paint) {
+                apply(paint);
+            }
+        }, digits.length(), value.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return value;
+    }
     TextView text(int size, int color, boolean strong) {
         TextView label = new TextView(context);
         label.setTextSize(size);
+        label.setIncludeFontPadding(false);
         label.setTextColor(color);
-        if (strong)
-            label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        if (strong) {
+            if (android.os.Build.VERSION.SDK_INT >= 28)
+                label.setTypeface(Typeface.create(Typeface.DEFAULT, size >= 23 ? 660 : 600, false));
+            else label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        }
         return label;
     }
     ImageView icon(int resource, int color) {
@@ -317,7 +381,8 @@ final class InspectorViews {
     }
     void makeAction(View v, String id, int radius, int color) {
         v.setTag("puntivia." + id);
-        v.setBackground(new RippleDrawable(ColorStateList.valueOf(0x2682a899), shape(color, radius, false), null));
+        v.setBackground(
+                new RippleDrawable(ColorStateList.valueOf(0x2682a899), shape(color, radius, false), null));
         v.setFocusable(true);
         v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
@@ -336,108 +401,46 @@ final class InspectorViews {
         LinearLayout item = row();
         item.setGravity(Gravity.CENTER);
         item.setMinimumHeight(dp(48));
-        item.addView(icon(image, dockText), square(19));
-        TextView caption = text(12, ink, true);
-        caption.setPadding(dp(5), 0, 0, 0);
+        item.addView(icon(image, dockText), square(18));
+        TextView caption = text(14, ink, true);
+        caption.setPadding(dp(7), 0, 0, 0);
         caption.setText(label);
         caption.setGravity(Gravity.CENTER);
         item.addView(caption);
         item.setContentDescription(s(label));
         tab[i] = item;
-        tabs.addView(item, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
+        makeAction(item, i == 0 ? "map" : "tools", 25, android.graphics.Color.TRANSPARENT);
+        tabs.addView(item, new LinearLayout.LayoutParams(0, MATCH_PARENT, 1));
+        item.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (activeTab == i && (l != ol || r != or)) placeLens(item, false);
+        });
+    }
+    private void placeLens(View item, boolean animate) {
+        if (item.getWidth() == 0) return;
+        if (selectionLens.getLayoutParams().width != item.getWidth()) {
+            android.view.ViewGroup.LayoutParams size = selectionLens.getLayoutParams();
+            size.width = item.getWidth();
+            selectionLens.setLayoutParams(size);
+        }
+        selectionLens.animate().cancel();
+        if (animate && (android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled()))
+            selectionLens.animate().translationX(item.getLeft()).setDuration(220).start();
+        else selectionLens.setTranslationX(item.getLeft());
     }
     void select(boolean map) {
         mapPage.setVisibility(map ? View.VISIBLE : View.GONE);
         toolScroll.setVisibility(map ? View.GONE : View.VISIBLE);
+        int next = map ? 0 : 1;
+        if (next == activeTab) return;
+        placeLens(tab[next], activeTab >= 0 && dockSurface.isLaidOut());
+        activeTab = next;
         for (int i = 0; i < 2; i++) {
-            boolean selected = (i == 0) == map;
-            makeAction(tab[i], i == 0 ? "map" : "tools", 19, selected ? selectedColor : dock);
+            boolean selected = i == next;
             int color = selected ? 0xff263e2e : dockText;
-            LinearLayout item = (LinearLayout)tab[i];
-            ((ImageView)item.getChildAt(0)).setColorFilter(color);
-            ((TextView)item.getChildAt(1)).setTextColor(color);
+            LinearLayout item = (LinearLayout) tab[i];
+            ((ImageView) item.getChildAt(0)).setColorFilter(color);
+            ((TextView) item.getChildAt(1)).setTextColor(color);
             item.setSelected(selected);
         }
-    }
-    void toolHeader(int titleId, Runnable back) {
-        tools.removeAllViews();
-        toolScroll.scrollTo(0, 0);
-        if (back == null) {
-            LinearLayout brand = row();
-            addBrand(brand);
-            tools.addView(brand);
-        }
-        if (back != null)
-            tools.addView(button(pv_back, "back", back), new LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT));
-        TextView label = text(30, ink, true);
-        label.setText(titleId == pv_tools ? pv_tools_title : titleId);
-        label.setPadding(dp(2), dp(13), 0, dp(13));
-        tools.addView(label);
-    }
-    LinearLayout section() {
-        LinearLayout group = column();
-        group.setBackground(shape(surface, 20, true));
-        group.setPadding(dp(16), dp(12), dp(16), dp(12));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
-        lp.bottomMargin = dp(12);
-        tools.addView(group, lp);
-        return group;
-    }
-    TextView hero(Runnable action) {
-        LinearLayout group = section();
-        group.setPadding(dp(20), dp(18), dp(20), dp(18));
-        LinearLayout row = row(), words = column();
-        TextView title = text(18, 0xffeff2e2, true);
-        title.setText(pv_requests);
-        TextView label = text(13, 0xffd3ddd1, false);
-        label.setText(pv_latest_first);
-        TextView value = text(55, 0xffeff2e2, false);
-        value.setTypeface(serif);
-        words.addView(title);
-        words.addView(value);
-        words.addView(label);
-        row.addView(words, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
-        ImageView chart = new ImageView(context);
-        chart.setImageResource(R.drawable.pv_art_chart);
-        chart.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        row.addView(chart, square(90));
-        group.addView(row);
-        makeAction(group, "requests", 20, 0xff254335);
-        group.setOnClickListener(v -> action.run());
-        return value;
-    }
-    void link(int title, int summary, int symbol, String id, Runnable action) {
-        LinearLayout group = section(), line = row(), words = column();
-        ImageView icon = icon(symbol, accent);
-        icon.setBackground(shape(tint, 13, false));
-        icon.setPadding(dp(9), dp(9), dp(9), dp(9));
-        line.addView(icon, square(43));
-        words.setPadding(dp(12), 0, dp(6), 0);
-        TextView name = text(17, ink, true), hint = text(13, muted, false);
-        name.setText(title);
-        hint.setText(summary);
-        words.addView(name);
-        words.addView(hint);
-        line.addView(words, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
-        line.addView(icon(R.drawable.pv_chevron, muted), square(20));
-        group.addView(line);
-        makeAction(group, id, 20, surface);
-        group.setContentDescription(s(title) + ". " + s(summary));
-        group.setOnClickListener(v -> action.run());
-    }
-    TextView info(LinearLayout group, String id) {
-        TextView v = text(15, ink, false);
-        v.setTag("puntivia." + id);
-        v.setTextIsSelectable(true);
-        v.setPadding(0, dp(4), 0, dp(8));
-        group.addView(v);
-        return v;
-    }
-    TextView action(LinearLayout group, int title, String id, Runnable callback) {
-        TextView v = button(title, id, callback);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
-        lp.topMargin = dp(5);
-        group.addView(v, lp);
-        return v;
     }
 }

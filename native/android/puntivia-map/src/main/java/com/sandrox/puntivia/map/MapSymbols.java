@@ -17,18 +17,18 @@ final class MapSymbols {
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         Path pin = new Path();
         pin.moveTo(13, 34);
-        pin.cubicTo(11, 30, 3, 20, 3, 13);
-        pin.cubicTo(3, -1, 23, -1, 23, 13);
-        pin.cubicTo(23, 20, 15, 30, 13, 34);
+        pin.cubicTo(13, 34, 22, 22, 22, 15);
+        pin.arcTo(new android.graphics.RectF(4, 6, 22, 24), 0, -180);
+        pin.cubicTo(4, 22, 13, 34, 13, 34);
         pin.close();
         paint.setColor(0xfffcfbf5);
         canvas.drawPath(pin, paint);
-        paint.setColor(0xff233e31);
+        paint.setColor(0xff1a3028);
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(2.4f);
+        paint.setStrokeWidth(2f);
         canvas.drawPath(pin, paint);
         paint.setStyle(Paint.Style.FILL);
-        canvas.drawCircle(13, 13, 3, paint);
+        canvas.drawCircle(13, 15, 3, paint);
         return BitmapDescriptorFactory.fromBitmap(image);
     }
     static BitmapDescriptor heading(Context context) {

@@ -1,5 +1,5 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="22dp" android:height="22dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#D55347" android:pathData="M12,1 L17,12 L12,10.8 L7,12 Z"/>
-    <path android:fillColor="#829894" android:pathData="M7,12 L12,13.2 L17,12 L12,23 Z"/>
+    android:width="16dp" android:height="30dp" android:viewportWidth="16" android:viewportHeight="30">
+    <path android:fillColor="@color/pv_compass_north" android:pathData="M8,1 L13,17 L8,14 L3,17 Z"/>
+    <path android:fillColor="@color/pv_compass_south" android:strokeColor="@color/pv_compass_outline" android:strokeWidth="0.8" android:pathData="M8,29 L3,17 L8,14 L13,17 Z"/>
 </vector>

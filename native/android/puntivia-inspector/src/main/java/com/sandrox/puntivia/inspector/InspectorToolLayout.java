@@ -1,0 +1,303 @@
+package com.sandrox.puntivia.inspector;
+
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.*;
+import static android.view.ViewGroup.LayoutParams.*;
+import static com.sandrox.puntivia.inspector.R.string.*;
+
+/** Native tool-page components share the same gutters, type scale and surface borders. */
+final class InspectorToolLayout {
+    final InspectorViews u;
+    final LinearLayout page;
+    InspectorToolLayout(InspectorViews ui) {
+        u = ui;
+        page = ui.tools;
+    }
+    TextView text(String text, float size, int color, boolean strong) {
+        TextView v = u.text((int) size, color, strong);
+        v.setTextSize(size);
+        v.setText(text);
+        return v;
+    }
+    LinearLayout.LayoutParams lp(int w, int h) {
+        return new LinearLayout.LayoutParams(w < 0 ? w : u.dp(w), h < 0 ? h : u.dp(h));
+    }
+    void pad(View v, int x, int y) {
+        v.setPadding(u.dp(x), u.dp(y), u.dp(x), u.dp(y));
+    }
+    void gap(LinearLayout parent, int h) {
+        parent.addView(new View(u.context), lp(1, h));
+    }
+    void line(LinearLayout parent) {
+        View v = new View(u.context);
+        v.setBackgroundColor(u.outline);
+        parent.addView(v, lp(MATCH_PARENT, 1));
+    }
+    void flexible(LinearLayout row, View v) {
+        row.addView(v, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
+    }
+    void tap(View view, String id, Runnable action) {
+        view.setTag("puntivia." + id);
+        view.setFocusable(true);
+        view.setClickable(true);
+        view.setOnClickListener(v -> action.run());
+        android.util.TypedValue ripple = new android.util.TypedValue();
+        if (u.context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true))
+            view.setForeground(u.context.getDrawable(ripple.resourceId));
+    }
+    void heading(int title, String session, Runnable back, int backLabel) {
+        page.removeAllViews();
+        u.toolScroll.scrollTo(0, 0);
+        LinearLayout bar = u.row();
+        bar.setMinimumHeight(u.dp(back == null ? 39 : 48));
+        if (back == null)
+            u.addBrand(bar, 26);
+        else {
+            LinearLayout b = u.row();
+            b.setMinimumHeight(u.dp(48));
+            b.addView(u.icon(R.drawable.pv_back, u.sub), u.square(17));
+            TextView t = text(u.s(backLabel), 13, u.sub, false);
+            t.setPadding(u.dp(4), 0, 0, 0);
+            b.addView(t);
+            tap(b, "back", back);
+            bar.addView(b);
+        }
+        bar.addView(new View(u.context), new LinearLayout.LayoutParams(0, 1, 1));
+        TextView tag = text(session, 10.5f, u.sub, true);
+        pad(tag, 8, 6);
+        tag.setBackground(u.shape(u.canvas, 18, true));
+        bar.addView(tag);
+        page.addView(bar);
+        gap(page, 18);
+        boolean chinese = u.context.getResources().getConfiguration().getLocales().get(0).getLanguage().equals("zh");
+        TextView heading = text(u.s(title), chinese ? 32 : 29, u.ink, true);
+        heading.setLetterSpacing(-.045f);
+        page.addView(heading);
+        gap(page, 18);
+    }
+    void section(int title) {
+        gap(page, 19);
+        page.addView(text(u.s(title), 12, u.sub, true));
+        gap(page, 8);
+    }
+    LinearLayout panel() {
+        LinearLayout group = u.column();
+        group.setBackground(u.shape(u.surface, 15, true));
+        group.setClipToOutline(true);
+        page.addView(group);
+        return group;
+    }
+    TextView note(String message) {
+        gap(page, 9);
+        TextView v = text(message, 12, u.muted, false);
+        page.addView(v);
+        return v;
+    }
+    static final class Row {
+        final LinearLayout view;
+        final TextView name, hint, value;
+        final ImageView icon;
+        Row(LinearLayout view, TextView name, TextView hint, TextView value, ImageView icon) {
+            this.view = view;
+            this.name = name;
+            this.hint = hint;
+            this.value = value;
+            this.icon = icon;
+        }
+        void value(String s) {
+            value.setText(s);
+            value.setVisibility(s.isEmpty() ? View.GONE : View.VISIBLE);
+        }
+        void hint(String s) {
+            hint.setText(s);
+            hint.setVisibility(s.isEmpty() ? View.GONE : View.VISIBLE);
+        }
+    }
+    Row row(LinearLayout box, String id, String title, String hint, int symbol, Runnable action) {
+        if (box.getChildCount() > 0)
+            line(box);
+        LinearLayout r = u.row(), words = u.column();
+        r.setMinimumHeight(u.dp(48));
+        pad(r, 13, 10);
+        TextView name = text(title, 14, u.ink, true), sub = text("", 11, u.muted, false),
+                 value = text("", 12, u.sub, false);
+        words.addView(name);
+        words.addView(sub);
+        flexible(r, words);
+        value.setGravity(Gravity.END);
+        r.addView(value);
+        ImageView icon = u.icon(symbol == 0 ? R.drawable.pv_chevron : symbol, u.sub);
+        if (symbol != 0)
+            r.addView(icon, u.square(16));
+        Row row = new Row(r, name, sub, value, icon);
+        row.hint(hint);
+        row.value("");
+        if (action != null)
+            tap(r, id, action);
+        else
+            r.setTag("puntivia." + id);
+        box.addView(r);
+        return row;
+    }
+    TextView shortcut(int title, int hint, int art, String id, Runnable action) {
+        gap(page, id.equals("systems") ? 12 : 9);
+        LinearLayout row = u.row();
+        row.setMinimumHeight(u.dp(108));
+        pad(row, 13, 13);
+        row.setBackground(u.shape(u.surface, 15, true));
+        row.setClipToOutline(true);
+        ImageView pic = new ImageView(u.context);
+        pic.setImageResource(art);
+        pic.setBackground(u.shape(u.wash, 10, false));
+        pad(pic, 7, 7);
+        row.addView(pic, u.square(58));
+        LinearLayout words = u.column();
+        words.setPadding(u.dp(14), 0, u.dp(6), 0);
+        words.addView(text(u.s(title), 17, u.ink, true));
+        gap(words, 3);
+        words.addView(text(u.s(hint), 11.5f, u.muted, false));
+        gap(words, 6);
+        TextView fact = text("", 10.5f, u.sub, true);
+        words.addView(fact);
+        flexible(row, words);
+        row.addView(u.icon(R.drawable.pv_chevron, u.muted), u.square(16));
+        tap(row, id, action);
+        page.addView(row);
+        return fact;
+    }
+    final class Hero {
+        final FrameLayout view;
+        final TextView value, unit, caption;
+        Hero(boolean home, String system, Runnable action) {
+            view = new FrameLayout(u.context);
+            view.setMinimumHeight(u.dp(home ? 154 : 121));
+            view.setBackground(u.shape(u.dark ? 0xff293e30 : 0xff254435, 17, false));
+            ((android.graphics.drawable.GradientDrawable) view.getBackground())
+                    .setStroke(u.dp(1), u.dark ? 0xff52624c : 0xff405648);
+            ImageView chart = new ImageView(u.context);
+            chart.setImageResource(R.drawable.pv_art_chart);
+            FrameLayout.LayoutParams art = new FrameLayout.LayoutParams(
+                    u.dp(home ? 145 : 126), u.dp(home ? 96 : 83), Gravity.END | Gravity.BOTTOM);
+            art.rightMargin = u.dp(home ? 19 : 9);
+            art.bottomMargin = u.dp(home ? 8 : 5);
+            view.addView(chart, art);
+            LinearLayout body = u.column();
+            pad(body, home ? 19 : 17, home ? 17 : 13);
+            LinearLayout top = u.row();
+            flexible(top, text(u.s(home ? pv_requests : pv_current_test), home ? 18 : 12, 0xffe0e8d8, true));
+            if (home) {
+                ImageView arrow = u.icon(R.drawable.pv_chevron, 0xffcad6c3);
+                pad(arrow, 6, 6);
+                arrow.setBackground(u.shape(0x00254435, 14, false));
+                ((android.graphics.drawable.GradientDrawable) arrow.getBackground())
+                        .setStroke(u.dp(1), 0x66a9bf9d);
+                top.addView(arrow, u.square(28));
+            } else
+                top.addView(text(system, 10, 0xffc3d0bc, false));
+            body.addView(top);
+            gap(body, home ? 10 : 7);
+            LinearLayout metric = u.row();
+            metric.setBaselineAligned(true);
+            metric.setGravity(Gravity.BOTTOM);
+            value = text("—", home ? 57 : 46, 0xfff1f0dc, false);
+            value.setTypeface(u.serif);
+            unit = text("s", 21, 0xffd3dfc4, false);
+            unit.setTypeface(u.italic);
+            unit.setPadding(u.dp(4), 0, 0, 0);
+            metric.addView(value);
+            metric.addView(unit);
+            body.addView(metric);
+            gap(body, 5);
+            caption = text("", home ? 12 : 11, 0xffc4d3bf, false);
+            body.addView(caption);
+            view.addView(body);
+            if (home)
+                tap(view, "requests", action);
+            else
+                view.setTag("puntivia.information");
+            page.addView(view);
+        }
+        void set(String seconds, String captionText) {
+            value.setText(seconds);
+            unit.setVisibility("—".equals(seconds) ? View.GONE : View.VISIBLE);
+            caption.setText(captionText);
+        }
+    }
+    TextView[] segments(String[] names, String[] ids, java.util.function.IntConsumer change) {
+        LinearLayout row = u.row();
+        row.setBackground(u.shape(u.wash, 13, true));
+        pad(row, 3, 3);
+        page.addView(row);
+        TextView[] buttons = new TextView[names.length];
+        for (int i = 0; i < names.length; i++) {
+            final int at = i;
+            TextView b = text(names[i], 12, u.muted, true);
+            b.setGravity(Gravity.CENTER);
+            b.setMinimumHeight(u.dp(48));
+            tap(b, ids[i], () -> change.accept(at));
+            flexible(row, b);
+            buttons[i] = b;
+        }
+        return buttons;
+    }
+    void selected(TextView[] items, int index) {
+        for (int i = 0; i < items.length; i++) {
+            items[i].setSelected(i == index);
+            items[i].setTextColor(i == index ? u.ink : u.muted);
+            items[i].setBackground(u.shape(i == index ? u.surface : 0, 9, false));
+        }
+    }
+    TextView button(LinearLayout parent, int title, String id, int icon, Runnable action, boolean split) {
+        LinearLayout button = u.row();
+        button.setGravity(Gravity.CENTER);
+        button.setMinimumHeight(u.dp(48));
+        pad(button, 8, 7);
+        button.setBackground(u.shape(u.wash, 13, true));
+        if (icon != 0) button.addView(u.icon(icon, u.ink), u.square(17));
+        TextView b = text(u.s(title), 14, u.ink, true);
+        b.setPadding(icon == 0 ? 0 : u.dp(5), 0, 0, 0);
+        button.addView(b);
+        tap(button, id, action);
+        if (split) flexible(parent, button);
+        else parent.addView(button);
+        return b;
+    }
+    void systemPanel(String system) {
+        LinearLayout panel = panel();
+        pad(panel, 17, 15);
+        LinearLayout row = u.row(), words = u.column();
+        words.addView(text(u.s(pv_session), 12, u.muted, false));
+        TextView crs = text(system, 37, u.ink, false);
+        crs.setTypeface(u.serif);
+        words.addView(crs);
+        flexible(row, words);
+        ImageView art = new ImageView(u.context);
+        art.setImageResource(R.drawable.pv_art_systems);
+        row.addView(art, u.square(47));
+        panel.addView(row);
+        View ruler = new View(u.context) {
+            final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override
+            protected void onDraw(Canvas c) {
+                int h = getHeight();
+                paint.setStrokeWidth(u.dp(1));
+                for (int i = 0; i < 36; i++) {
+                    float x = i * (getWidth() - 1) / 35f;
+                    boolean end = i == 0 || i == 35, major = i % 5 == 0;
+                    paint.setColor(end ? u.accent : major ? u.muted : u.outline);
+                    c.drawLine(x, h, x, h - u.dp(end ? 17 : major ? 12 : 6), paint);
+                }
+                paint.setColor(u.outline);
+                c.drawLine(0, h - 1, getWidth(), h - 1, paint);
+            }
+        };
+        gap(panel, 7);
+        panel.addView(ruler, lp(MATCH_PARENT, 27));
+        gap(panel, 7);
+        panel.addView(text(u.s(pv_crs_hint), 12, u.muted, false));
+    }
+}

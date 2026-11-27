@@ -33,25 +33,34 @@ struct InspectorText {
     func accuracy(_ fix: LocationFix) -> String {
         fix.horizontalAccuracyMeters.map { String(format: "± %.0f m", locale: locale, $0) } ?? self("unknown")
     }
+    func observations(_ fix: LocationFix, heading: Double?) -> [(String, String)] {
+        var values = [("source", self(fix.details.source == .system ? "system_source" : "unknown")),
+                      ("environment", self(fix.details.environment == .indoor ? "indoor" : "undetermined")),
+                      ("sampled", fix.sampledAtMs.map(time) ?? self("unknown")), ("received", time(fix.receivedAtMs))]
+        if let heading { values.append(("device_heading", String(format: "%.0f°", heading))) }
+        if let v = fix.details.altitudeMeters { values.append(("altitude", String(format: "%.1f m", v))) }
+        if let v = fix.details.speedMetersPerSecond { values.append(("speed", String(format: "%.1f m/s", v))) }
+        if let v = fix.details.courseDegrees { values.append(("course", String(format: "%.0f°", v))) }
+        if let floor = fix.details.floor { values.append(("floor", floor)) }
+        return values
+    }
     func sample(_ fix: LocationFix?) -> String {
         guard let fix else { return self("no_fix") }
-        var lines = [point(fix.coordinate), row("accuracy", accuracy(fix)),
-                     row("source", self(fix.details.source == .system ? "system_source" : "unknown")),
-                     row("environment", self(fix.details.environment == .indoor ? "indoor" : "undetermined"))]
-        if let value = fix.details.altitudeMeters { lines.append(row("altitude", String(format: "%.1f m", value))) }
-        if let value = fix.details.speedMetersPerSecond {
-            lines.append(row("speed", String(format: "%.1f m/s", value)))
-        }
-        if let value = fix.details.courseDegrees { lines.append(row("course", String(format: "%.0f°", value))) }
-        if let floor = fix.details.floor { lines.append(row("floor", floor)) }
-        return (lines + [
-            row("sampled", fix.sampledAtMs.map(time) ?? self("unknown")),
-            row("received", time(fix.receivedAtMs)),
-        ]).joined(separator: "\n")
+        return ([point(fix.coordinate), row("accuracy", accuracy(fix))] + observations(fix, heading: nil).map(row)).joined(separator: "\n")
     }
     func problem(_ p: LocationProblem) -> String {
         ([p.stage, p.code] + [p.nativeDomain, p.nativeCode.map(String.init)].compactMap { $0 }).joined(
             separator: " · ")
+    }
+    func eventName(_ stage: String) -> String {
+        let names = ["initializing": "attempt_init", "coordinateRejected": "attempt_rejected",
+                     "providerUnavailable": "attempt_unavailable", "fixAccepted": "first_accepted",
+                     "providerStarted": "provider_started",
+                     "providerStopped": "provider_stopped",
+                     "authenticating": "auth_check",
+                     "authenticationFailed": "auth_failed",
+                     "firstFixTimeout": "first_timeout"]
+        return names[stage].map { self($0) } ?? stage
     }
     func event(_ e: DiagnosticEvent) -> String {
         let source = e.attempt == 0 ? "map" : "#\(e.attempt)"
@@ -77,5 +86,11 @@ struct InspectorText {
             lines.append(row("first_fix", event(first)))
         }
         return (lines + [self("history")] + entries.suffix(10).reversed().map(event)).joined(separator: "\n")
+    }
+}
+
+extension CoordinateSystem {
+    var displayName: String {
+        switch self { case .gcj02: return "GCJ-02"; case .bd09ll: return "BD-09LL"; case .wgs84: return "WGS-84" }
     }
 }

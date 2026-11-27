@@ -9,6 +9,8 @@
 @property(nonatomic, strong) BMKCircle *accuracyCircle;
 @property(nonatomic) BOOL hasChosenViewport;
 @property(nonatomic) BOOL ready;
+@property(nonatomic) BOOL satellite;
+@property(nonatomic) BOOL darkAppearance;
 @property(nonatomic, strong) NSNumber *bearing;
 @property(nonatomic, weak) UIImageView *tip;
 @property(nonatomic, strong) BMKCircle *targetCircle;
@@ -101,7 +103,37 @@ static PVMapEngine *engine;
 
 - (void)setEnglishLabels:(BOOL)english { self.surface.languageType = english ? kBMKMapLanguageTypeEnglish : kBMKMapLanguageTypeChinese; }
 
-- (void)setDarkAppearance:(BOOL)dark { self.surface.mapThemeMode = dark ? BMKMapThemeModeBasicDark : BMKMapThemeModeBasic; }
+- (void)positionControlsAbove:(CGFloat)bottom {
+    UIEdgeInsets insets = UIEdgeInsetsMake(0, 14, bottom, 0);
+    if (!UIEdgeInsetsEqualToEdgeInsets(self.surface.mapPadding, insets)) {
+        self.surface.updateTargetScreenPtWhenMapPaddingChanged = NO;
+        self.surface.mapPadding = insets;
+    }
+    self.surface.showMapScaleBar = YES;
+    // The SDK positions its logo and scale independently. Reserve one line for the native attribution.
+    CGFloat height = CGRectGetHeight(self.surface.bounds);
+    if (height > 0) {
+        CGSize scale = self.surface.mapScaleBarSize;
+        CGPoint origin = CGPointMake(16, MAX(0, height - bottom - 31 - MAX(scale.height, 18)));
+        if (!CGPointEqualToPoint(self.surface.mapScaleBarPosition, origin)) self.surface.mapScaleBarPosition = origin;
+    }
+}
+
+- (void)setDarkAppearance:(BOOL)dark {
+    _darkAppearance = dark;
+    [self applyBasemap];
+}
+
+// Both properties belong to the same renderer. Apply the host's choices once the map is initialized.
+- (void)applyBasemap {
+    if (!self.ready) return;
+    BMKMapType type = self.satellite ? BMKMapTypeSatellite : BMKMapTypeStandard;
+    BMKMapThemeMode theme = self.satellite
+        ? (self.darkAppearance ? BMKMapThemeModeSatelliteDark : BMKMapThemeModeSatellite)
+        : (self.darkAppearance ? BMKMapThemeModeBasicDark : BMKMapThemeModeBasic);
+    if (self.surface.mapType != type) self.surface.mapType = type;
+    if (self.surface.mapThemeMode != theme) self.surface.mapThemeMode = theme;
+}
 
 - (void)move:(CLLocationCoordinate2D)coordinate zoom:(NSNumber *)zoom anchor:(NSValue *)anchor animated:(BOOL)animated {
     self.hasChosenViewport = YES;
@@ -121,7 +153,10 @@ static PVMapEngine *engine;
     if (heading) self.tip.transform = CGAffineTransformMakeRotation((heading.doubleValue + [self northAngle]) * M_PI / 180);
 }
 
-- (void)setSatellite:(BOOL)satellite { self.surface.mapType = satellite ? BMKMapTypeSatellite : BMKMapTypeStandard; }
+- (void)setSatellite:(BOOL)satellite {
+    _satellite = satellite;
+    [self applyBasemap];
+}
 
 - (void)targetArea:(CLLocationCoordinate2D)coordinate radius:(double)radius {
     [self clearTargetArea];
@@ -135,6 +170,7 @@ static PVMapEngine *engine;
 - (void)mapViewDidFinishLoading:(BMKMapView *)mapView {
     if (self.ready) return;
     self.ready = YES;
+    [self applyBasemap];
     if (self.loaded) self.loaded();
 }
 - (void)mapview:(BMKMapView *)mapView onLongClick:(CLLocationCoordinate2D)coordinate {
@@ -229,15 +265,15 @@ static PVMapEngine *engine;
     BMKAnnotationView *pin = [[BMKAnnotationView alloc] initWithAnnotation:annotation reuseIdentifier:@"puntivia-point"];
     pin.image = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(26, 36)] imageWithActions:^(UIGraphicsImageRendererContext *context) {
         UIBezierPath *path = [UIBezierPath bezierPath];
-        [path moveToPoint:CGPointMake(13, 35)];
-        [path addCurveToPoint:CGPointMake(3,13) controlPoint1:CGPointMake(11,30) controlPoint2:CGPointMake(3,20)];
-        [path addCurveToPoint:CGPointMake(23,13) controlPoint1:CGPointMake(3,-1) controlPoint2:CGPointMake(23,-1)];
-        [path addCurveToPoint:CGPointMake(13,35) controlPoint1:CGPointMake(23,20) controlPoint2:CGPointMake(15,30)];
+        [path moveToPoint:CGPointMake(13, 34)];
+        [path addCurveToPoint:CGPointMake(22,15) controlPoint1:CGPointMake(13,34) controlPoint2:CGPointMake(22,22)];
+        [path addArcWithCenter:CGPointMake(13,15) radius:9 startAngle:0 endAngle:-M_PI clockwise:NO];
+        [path addCurveToPoint:CGPointMake(13,34) controlPoint1:CGPointMake(4,22) controlPoint2:CGPointMake(13,34)];
         [path closePath];
-        [UIColor.whiteColor setFill]; [path fill];
-        UIColor *ink = [UIColor colorWithRed:0.14 green:0.24 blue:0.19 alpha:1];
-        [ink setStroke]; path.lineWidth = 2.4; [path stroke];
-        [ink setFill]; [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(10,10,6,6)] fill];
+        [[UIColor colorWithRed:0.988 green:0.984 blue:0.961 alpha:1] setFill]; [path fill];
+        UIColor *ink = [UIColor colorWithRed:0.102 green:0.188 blue:0.157 alpha:1];
+        [ink setStroke]; path.lineWidth = 2; [path stroke];
+        [ink setFill]; [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(10,12,6,6)] fill];
     }];
     pin.centerOffset = CGPointMake(0,-17);
     return pin;

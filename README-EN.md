@@ -18,6 +18,8 @@ Hosts can open the inspector from settings, a diagnostics panel or any native en
 
 A standalone map host supplies privacy decisions, authorization and next-launch preferences through `standaloneMap()` on Android or `InspectorMapHost` on iOS. The foreground map starts positioning after consent and authorization. Leaving the page releases its subscription.
 
+The coordinate badge opens the current session’s coordinate settings and returns to the map. Tools includes location requests, coordinate and map checks, and access and diagnostics. Expand an attempt to inspect its stages, native codes and elapsed times.
+
 The first fresh fix, each selection and each recenter action place the device dot’s center or the pin’s tip halfway between the toolbar and the settled sheet. Browsing before the first fix preserves the viewport. Expanding or scrolling the sheet, receiving an address and subsequent fixes leave the viewport in place.
 
 One point owns the summary, address and copy action. Selecting a point keeps the device layer updating. Back to device clears the pin and centers the latest fresh fix. With an unavailable or stale fix, End selection clears the pin in place. Tap the compass to restore north. Details show available device bearing, course, environment and satellite observations. Tools reports the measured first-fix time from the most recent successful attempt.

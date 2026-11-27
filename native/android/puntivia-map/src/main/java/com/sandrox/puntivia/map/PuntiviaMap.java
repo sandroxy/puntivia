@@ -145,6 +145,18 @@ public final class PuntiviaMap implements Subscription {
                 : com.baidu.mapapi.map.BMThemeMode.MapThemeModeDefault);
     }
 
+    /** Insets the supplier logo and scale above an overlay, in map-view pixels. */
+    public void positionControlsAbove(int bottomPixels) {
+        PuntiviaLocation.requireMain();
+        if (!closed && bottomPixels >= 0 && bottomPixels != controlInset) {
+            controlInset = bottomPixels;
+            surface.setPadding(dp(14), 0, 0, bottomPixels);
+            // MapView stores these insets without scheduling a layout for its scale or logo.
+            surface.requestLayout();
+        }
+    }
+    private int controlInset = -1;
+
     public void setZoomControlsVisible(boolean visible) {
         PuntiviaLocation.requireMain();
         if (!closed) surface.showZoomControls(visible);

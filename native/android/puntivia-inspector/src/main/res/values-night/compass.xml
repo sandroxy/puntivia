@@ -1,0 +1,5 @@
+<resources>
+    <color name="pv_compass_north">#FF9D6C</color>
+    <color name="pv_compass_south">#17231F</color>
+    <color name="pv_compass_outline">#C2CFBE</color>
+</resources>
