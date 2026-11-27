@@ -7,6 +7,7 @@
 
 @interface PVLocationDriver () <BMKLocationManagerDelegate>
 @property(nonatomic, strong) BMKLocationManager *manager;
+@property(nonatomic, strong) NSObject *backgroundActivity;
 @property(nonatomic, copy) void (^networkReply)(NSInteger, NSError *, NSDate *);
 @property(nonatomic, copy) void (^headingReply)(NSNumber *);
 @property(nonatomic, copy) void (^cancelAuthentication)(void);
@@ -61,6 +62,15 @@ static BMKLocationCoordinateType PVCoordinateType(NSString *identifier) {
     self.networkReply = observer;
     [self.manager requestNetworkState];
     return YES;
+}
+- (void)beginBackgroundActivity {
+    if (@available(iOS 17.0, *)) {
+        if (!self.backgroundActivity) self.backgroundActivity = [CLBackgroundActivitySession backgroundActivitySession];
+    }
+}
+- (void)endBackgroundActivity {
+    if (@available(iOS 17.0, *)) [(CLBackgroundActivitySession *)self.backgroundActivity invalidate];
+    self.backgroundActivity = nil;
 }
 - (BOOL)backgroundEnabled { return self.manager.allowsBackgroundLocationUpdates; }
 - (BOOL)enableBackground:(BOOL)enabled {
@@ -187,6 +197,7 @@ static BMKLocationCoordinateType PVCoordinateType(NSString *identifier) {
 }
 
 - (void)stop {
+    [self endBackgroundActivity];
     self.networkReply = nil;
     self.headingReply = nil;
     if (self.requestedIndoor) [self.manager stopIndoorLocation];

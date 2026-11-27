@@ -23,6 +23,8 @@ typedef NS_ENUM(NSInteger, PVErrorDisposition) {
 - (void)cancelNetworkObservation;
 @property(nonatomic, readonly) BOOL backgroundEnabled;
 - (BOOL)enableBackground:(BOOL)enabled;
+- (void)beginBackgroundActivity;
+- (void)endBackgroundActivity;
 - (void)requestTemporaryAccuracy:(NSString *)purpose completion:(void (^)(NSError * _Nullable error))completion
       NS_SWIFT_NAME(requestTemporaryAccuracy(_:completion:));
 @property(nonatomic, readonly) NSDictionary<NSString *, NSString *> *effectiveSettings;

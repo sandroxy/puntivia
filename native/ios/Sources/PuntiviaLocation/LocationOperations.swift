@@ -1,6 +1,7 @@
 import BaiduLocationDriver
 import CoreLocation
 import Foundation
+import UIKit
 
 @MainActor public final class LocationOperations {
     public struct NetworkObservation {
@@ -98,6 +99,7 @@ import Foundation
     /// Enables an existing continuous request in the background. Closing restores its original manager setting.
     public func startBackground() throws -> Subscription {
         try runtime.requireConsent()
+        guard UIApplication.shared.applicationState == .active else { throw LocationProblem("foregroundRequired", stage: "background") }
         guard background == nil else { throw LocationProblem("alreadyActive", stage: "background") }
         guard (Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String] ?? []).contains("location") else {
             throw LocationProblem("missingBackgroundMode", stage: "background")
@@ -105,11 +107,13 @@ import Foundation
         guard !runtime.isSingle, let driver = runtime.driver else { throw LocationProblem("noActiveWatch", stage: "background") }
         let previous = driver.backgroundEnabled
         guard driver.enableBackground(true) else { throw LocationProblem("noActiveClient", stage: "background") }
+        driver.beginBackgroundActivity()
         let id = UUID()
         background = id
         return Subscription { [weak self, weak driver] in
             guard self?.background == id else { return }
             self?.background = nil
+            driver?.endBackgroundActivity()
             _ = driver?.enableBackground(previous)
         }
     }
