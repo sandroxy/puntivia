@@ -346,7 +346,7 @@ public final class PuntiviaLocation {
             requests.failAll(problem);
             return;
         }
-        String rejection = sampleOrder.record(raw, fix.sampledAtMs, location.getTime());
+        String rejection = sampleOrder.record(raw, fix.sampledAtMs, location.getTime(), location.getDelayTime());
         if (rejection != null) {
             trace(rejection, raw);
             return;

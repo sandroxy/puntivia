@@ -21,7 +21,11 @@ final class BaiduSampleOrder {
     }
 
     /** Records the fix if accepted, otherwise returns the diagnostic stage for the raw callback. */
-    String record(int rawCode, Long sampledAtMs, String providerTime) {
+    String record(int rawCode, Long sampledAtMs, String providerTime, long delaySeconds) {
+        // The SDK can re-stamp a stored network estimate on delivery. A positive delay identifies
+        // that replay even when both its delivery timestamp and its location ID have changed.
+        if (rawCode == BDLocation.TypeNetWorkLocation && delaySeconds > 0) return "networkCacheReplay";
+
         boolean hasEpoch = sampledAtMs != null && sampledAtMs > 0;
         if (hasEpoch && sampledAtMs <= lastEpochMs) {
             return sampledAtMs == lastEpochMs ? "sampleTimeRepeated" : "sampleOutOfOrder";
