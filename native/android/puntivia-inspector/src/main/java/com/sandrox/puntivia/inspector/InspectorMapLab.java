@@ -30,7 +30,10 @@ final class InspectorMapLab {
     private String message = "";
     private final EnumMap<Page, String> messages = new EnumMap<>(Page.class);
     private java.util.List<PoiInfo> places = Collections.emptyList();
-    private LinearLayout results;
+    private LinearLayout results, queryEvidence;
+    private final EnumMap<Page, Integer> queryPhase = new EnumMap<>(Page.class);
+    private final EnumMap<Page, String> queryTechnical = new EnumMap<>(Page.class);
+    private final Set<Page> expandedEvidence = EnumSet.noneOf(Page.class);
     private boolean indoorRequested;
     private final InspectorDrawing drawings;
     private List<? extends RouteLine<?>> routeLines = Collections.emptyList();
@@ -81,11 +84,21 @@ final class InspectorMapLab {
     private void invoke(Runnable action) {
         if (!host.runtime.hasConsent()) { host.accessAction(); return; }
         try { action.run(); }
-        catch (LocationProblem error) { status(host.fmt.problem(error)); }
+        catch (LocationProblem error) {
+            if (tools.page == Page.MAP_SEARCH || tools.page == Page.ROUTES) {
+                queryPhase.put(tools.page, 3); queryTechnical.put(tools.page, host.fmt.problem(error)); status(s(pv_query_failed));
+                if (results != null) { results.removeAllViews(); emptyResults(tools.page); } renderEvidence();
+            } else status(host.fmt.problem(error));
+        }
         catch (IllegalArgumentException error) { status(error.getMessage()); }
     }
     private Page family(Page page) {
         return page == Page.ROUTE_DETAIL || page == Page.NAV_CONDITIONS ? Page.ROUTES : page == Page.DRAW ? Page.MAP_LAB : page;
+    }
+    private boolean showOutcome(String value) {
+        boolean resultPage = tools.page == Page.MAP_SEARCH || tools.page == Page.ROUTES;
+        boolean repeated = resultPage && (value.equals(s(pv_query_loading)) || value.equals(s(pv_query_failed)) || value.equals(s(pv_query_cancelled)));
+        return !value.isEmpty() && tools.page != Page.ROUTE_DETAIL && !repeated;
     }
     void status(String value) { status(tools.page, value); }
     void exampleStatus(String value) { status(Page.MAP_EXAMPLES, value); }
@@ -93,12 +106,13 @@ final class InspectorMapLab {
         messages.put(family(page), value);
         if (family(tools.page) != family(page)) return;
         message = value;
-        if (state != null) { state.setText(value); state.setVisibility(value.isEmpty() ? View.GONE : View.VISIBLE); }
+        if (state != null) { state.setText(value); state.setVisibility(showOutcome(value) ? View.VISIBLE : View.GONE); }
     }
     void show() {
+        queryEvidence = null;
         message = messages.getOrDefault(family(tools.page), "");
         state = layout.note(message);
-        state.setTag("puntivia.mapOutcome"); state.setVisibility(message.isEmpty() ? View.GONE : View.VISIBLE);
+        state.setTag("puntivia.mapOutcome"); state.setVisibility(showOutcome(message) ? View.VISIBLE : View.GONE);
         if (!host.runtime.hasConsent()) { action(layout.panel(), pv_grant, host::accessAction); return; }
         invoke(() -> {
             if (tools.page == Page.NAV_CONDITIONS) {
@@ -117,7 +131,7 @@ final class InspectorMapLab {
                 return;
             }
             if (tools.page == Page.ROUTE_DETAIL) {
-                layout.note(routeSummary);
+                layout.row(layout.panel(), "selectedRouteSummary", s(pv_map_select_route) + " " + chosenRoute, routeSummary, 0, null);
                 action(layout.panel(), pv_show_on_map, this::showRoute);
                 action(layout.panel(), pv_nav_conditions, () -> tools.open(Page.NAV_CONDITIONS));
                 return;
@@ -135,6 +149,27 @@ final class InspectorMapLab {
             else
                 routePage();
         });
+        if (tools.page == Page.MAP_SEARCH || family(tools.page) == Page.ROUTES) {
+            layout.gap(layout.page, 12); queryEvidence = layout.panel(); renderEvidence();
+        }
+    }
+    private void renderEvidence() {
+        if (queryEvidence == null) return;
+        Page page = family(tools.page); String raw = queryTechnical.getOrDefault(page, "");
+        queryEvidence.removeAllViews(); queryEvidence.setVisibility(raw.isEmpty() ? View.GONE : View.VISIBLE);
+        if (raw.isEmpty()) return;
+        layout.row(queryEvidence, "queryTechnical", s(pv_history_technical), "", expandedEvidence.contains(page) ? R.drawable.pv_up : R.drawable.pv_down, () -> {
+            if (!expandedEvidence.add(page)) expandedEvidence.remove(page); renderEvidence();
+        });
+        if (expandedEvidence.contains(page)) layout.row(queryEvidence, "queryRaw", raw, "", 0, null);
+    }
+    private void emptyResults(Page page) {
+        if (results == null || tools.page != page) return;
+        int phase = queryPhase.getOrDefault(page, 0);
+        int label = phase == 1 ? pv_query_loading : phase == 3 ? pv_query_failed : phase == 4 ? pv_query_cancelled
+                : phase == 0 ? page == Page.ROUTES ? pv_routes_empty_hint : pv_search_empty_hint : pv_not_registered;
+        TextView hint = layout.text(s(label), 13, layout.u.sub, false); hint.setTag("puntivia.queryEmpty");
+        int padding = layout.u.dp(13); hint.setPadding(padding, padding, padding, padding); results.addView(hint);
     }
     GeoPoint example(double latitude, double longitude) {
         GeoPoint point = new GeoPoint(latitude, longitude, CoordinateSystem.GCJ02);
@@ -222,14 +257,15 @@ final class InspectorMapLab {
         layout.section(pv_place_results); results = layout.panel(); renderPlaces();
     }
     private void renderPlaces() {
-        if (results == null) return;
+        if (results == null || tools.page != Page.MAP_SEARCH) return;
         results.removeAllViews();
+        if (places.isEmpty()) { emptyResults(Page.MAP_SEARCH); return; }
         for (PoiInfo item : places) {
             if (item == null) continue;
             layout.row(results, "place" + (results.getChildCount() + 1) / 2, item.name, item.address,
                 R.drawable.pv_pin, () -> invoke(() -> {
-                    if (item.location != null) host.showWorkspacePoint(search.coordinateOf(item.location));
-                    status(s(pv_place_results) + " · " + item.name + (item.uid == null ? "" : " · " + item.uid));
+                    if (item.location != null) host.showWorkspacePoint(search.coordinateOf(item.location), item.name, item.uid, item.address);
+                    status(s(pv_place_results) + " · " + item.name);
                 }));
         }
     }
@@ -241,7 +277,7 @@ final class InspectorMapLab {
         }
         endpoint(fields, true);
         endpoint(fields, false);
-        layout.section(pv_route_mode);
+        layout.gap(layout.page, 14);
         String[] modes = new String[ROUTE_MODES.length], ids = new String[ROUTE_MODES.length];
         for (int i = 0; i < modes.length; i++) { modes[i] = s(ROUTE_MODES[i]); ids[i] = id(ROUTE_MODES[i]); }
         layout.choice(pv_route_mode, "routeMode", modes, ids, routeMode, index -> { routeMode = index; tools.replace(Page.ROUTES); });
@@ -254,7 +290,10 @@ final class InspectorMapLab {
         int title = start ? pv_input_start : pv_input_end;
         String tag = start ? "routeOrigin" : "routeDestination";
         String value = start ? routeFrom : routeTo;
-        layout.row(group, tag, s(title), value + " · " + ((start ? originSource : destinationSource) == 0 ? host.runtime.coordinateSystem : (start ? capturedOrigin : capturedDestination).coordinateSystem), R.drawable.pv_down, () -> {
+        int source = start ? originSource : destinationSource;
+        String sourceName = s(source == 0 ? pv_manual_coordinate : source == 1 ? pv_use_current_position : pv_use_selected_position);
+        String system = (source == 0 ? host.runtime.coordinateSystem : (start ? capturedOrigin : capturedDestination).coordinateSystem).identifier.toUpperCase(Locale.ROOT);
+        layout.row(group, tag, s(title), sourceName + " · " + system + "\n" + value, R.drawable.pv_down, () -> {
             layout.menu(s(title), new String[]{s(pv_manual_coordinate), s(pv_use_current_position), s(pv_use_selected_position)},
                 new String[]{"endpoint.manual", "endpoint.current", "endpoint.selected"}, start ? originSource : destinationSource, index -> invoke(() -> {
                     if (index == 0) {
@@ -304,11 +343,14 @@ final class InspectorMapLab {
     }
     private void alternatives(List<? extends RouteLine<?>> lines) {
         routeLines = lines == null ? Collections.emptyList() : lines;
+        if (results == null || tools.page != Page.ROUTES) return;
+        results.removeAllViews();
+        if (routeLines.isEmpty()) { emptyResults(Page.ROUTES); return; }
         for (int i = 0; i < routeLines.size(); i++) {
             RouteLine<?> line = routeLines.get(i);
             int index = i + 1;
             layout.row(results, "route" + index, s(pv_map_select_route) + " " + index,
-                    (chosenRoute == index ? "✓  " : "") + line.getDistance() + " m · " + line.getDuration() + " s",
+                    (chosenRoute == index ? "✓  " : "") + host.fmt.distance(line.getDistance()) + " · " + host.fmt.duration(line.getDuration()),
                     R.drawable.pv_map, () -> invoke(() -> {
                         List<GeoPoint> path = new ArrayList<>();
                         for (RouteStep step : previewSteps(line)) {
@@ -324,8 +366,7 @@ final class InspectorMapLab {
                         }
                         routePath = path;
                         chosenRoute = index;
-                        routeSummary = s(pv_preview_route) + " " + index + " · " + line.getDistance() + " m · "
-                                + line.getDuration() + " s";
+                        routeSummary = host.fmt.distance(line.getDistance()) + " · " + host.fmt.duration(line.getDuration());
                         tools.open(Page.ROUTE_DETAIL);
                         status(routeSummary); showRoute();
                     }));
@@ -354,14 +395,22 @@ final class InspectorMapLab {
     }
     private <T extends SearchResult> void submit(PuntiviaSearch.Query<T> query, Consumer<T> received) {
         if (request != null) request.close();
-        results.removeAllViews();
-        status(s(pv_request_pending));
+        Page page = tools.page;
+        queryPhase.put(page, 1); queryTechnical.remove(page); expandedEvidence.remove(page);
+        results.removeAllViews(); emptyResults(page); status(page, s(pv_query_loading)); renderEvidence();
         request = search.submit(query, 30000, new PuntiviaSearch.Listener<T>() {
             public void onResult(T result) {
+                request = null;
+                queryPhase.put(page, result.error == SearchResult.ERRORNO.NO_ERROR ? 2 : 3);
                 invoke(() -> received.accept(result));
-                status(query.operation + " · " + result.error + " · " + ((results.getChildCount() + 1) / 2));
+                int count = page == Page.MAP_SEARCH ? places.size() : routeLines.size();
+                status(page, result.error == SearchResult.ERRORNO.NO_ERROR ? layout.u.context.getString(pv_query_count, count) : s(pv_query_failed));
+                queryTechnical.put(page, query.operation + " · " + result.error + " · " + count); renderEvidence();
             }
-            public void onError(LocationProblem error) { status(host.fmt.problem(error)); }
+            public void onError(LocationProblem error) {
+                request = null; queryPhase.put(page, 3); queryTechnical.put(page, host.fmt.problem(error)); status(page, s(pv_query_failed));
+                if (tools.page == page) { results.removeAllViews(); emptyResults(page); renderEvidence(); }
+            }
         });
     }
     private void offlinePage() {
@@ -413,16 +462,18 @@ final class InspectorMapLab {
     private void showRoute() {
         if (routePath.size() < 2) return;
         map.objects.line("puntivia.route", routePath, host.ui.accent, 4, 5);
-        host.fitWorkspace(routePath);
+        host.fitWorkspace(routePath, s(pv_map_select_route) + " " + chosenRoute, routeSummary);
     }
     void leaving(Page from, Page to) {
         if (from == Page.DRAW && from != to) { drawings.leave(map); host.endDrawing(drawings); }
-        if ((from == Page.MAP_SEARCH || from == Page.ROUTES) && from != to && request != null) { request.close(); request = null; }
+        if ((from == Page.MAP_SEARCH || from == Page.ROUTES) && from != to && request != null) {
+            request.close(); request = null; queryPhase.put(from, 4); status(from, s(pv_query_cancelled));
+        }
     }
     void pause() { /* The main map owns its surface lifecycle. */ }
     void resume() { /* Tab changes preserve task results and draft inputs. */ }
     void close() {
-        messages.clear(); message = "";
+        messages.clear(); message = ""; queryPhase.clear(); queryTechnical.clear(); expandedEvidence.clear();
         routePath = Collections.emptyList();
         routeLines = Collections.emptyList(); places = Collections.emptyList();
         chosenRoute = -1;

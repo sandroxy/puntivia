@@ -24,6 +24,7 @@ final class InspectorHistoryPage {
     private final InspectorToolLayout layout;
     private final Set<String> expanded = new HashSet<>();
     private InspectorHistoryDatabase.Record selected;
+    private com.sandrox.puntivia.location.LocationProblem mapError;
     private InspectorHistoryDatabase.Page rendered;
     private LinearLayout records;
     private TextView count, summary, clear;
@@ -84,9 +85,9 @@ final class InspectorHistoryPage {
         } else {
             LinearLayout list = layout.u.column(); list.setBackground(layout.u.shape(layout.u.surface, 15, true)); records.addView(list);
             for (InspectorHistoryDatabase.Record record : history.page.records) {
-                InspectorToolLayout.Row row = layout.row(list, "historyRecord." + record.id, host.fmt.eventName(record.outcome),
+                InspectorToolLayout.Row row = layout.row(list, "historyRecord." + record.id, host.fmt.historyOutcome(record.outcome),
                         time(record.receivedAtMs, false), R.drawable.pv_chevron, () -> {
-                            selected = record; expanded.clear(); tools.open(InspectorTools.Page.HISTORY_RECORD);
+                            selected = record; mapError = null; expanded.clear(); tools.open(InspectorTools.Page.HISTORY_RECORD);
                         });
                 String accuracy = record.fields.get("accuracyMeters");
                 row.value(accuracy == null ? "—" : String.format(locale(), "±%.1f m", Double.parseDouble(accuracy)));
@@ -114,19 +115,27 @@ final class InspectorHistoryPage {
     private void fact(LinearLayout group, int name, String value) { layout.row(group, "historyFact." + name, s(name), "", 0, null).value(value); }
     private void detail() {
         if (!host.runtime.hasConsent() || selected == null) { layout.note(s(pv_history_consent)); return; }
-        TextView result = layout.text(host.fmt.eventName(selected.outcome), 23, layout.u.ink, true);
+        TextView result = layout.text(host.fmt.historyOutcome(selected.outcome), 23, layout.u.ink, true);
         result.setTag("puntivia.historyDetail"); layout.page.addView(result);
+        if (mapError != null) {
+            layout.note(s(pv_history_map_unavailable));
+            layout.row(layout.panel(), "historyMapError", s(pv_history_technical), host.fmt.problem(mapError), 0, null);
+        }
         Map<String,String> fields = selected.fields;
         layout.section(pv_history_position);
         LinearLayout position = layout.panel();
         String point = fields.containsKey("latitude") ? fields.get("latitude") + ", " + fields.get("longitude") + " · " + fields.get("coordinateSystem") : null;
         String displayPoint = point == null ? null : String.format(Locale.US, "%.6f, %.6f · %s", Double.parseDouble(fields.get("latitude")), Double.parseDouble(fields.get("longitude")), fields.get("coordinateSystem").toUpperCase(Locale.ROOT));
         layout.row(position, "historyPosition", displayPoint == null ? s(pv_history_no_coordinate) : displayPoint, "", 0, null);
+        if (point != null) layout.row(position, "historyShowMap", s(pv_show_on_map), "", R.drawable.pv_map, () -> {
+            try { host.showHistory(selected); mapError = null; }
+            catch (com.sandrox.puntivia.location.LocationProblem error) { mapError = error; tools.replace(InspectorTools.Page.HISTORY_RECORD); }
+        });
         if (point != null) layout.row(position, "historyCopy", s(pv_history_copy), "", R.drawable.pv_copy,
                 () -> host.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText(s(pv_history_position), point)));
         fact(position, pv_history_accuracy, fields.containsKey("accuracyMeters") ? fields.get("accuracyMeters") + " m" : s(pv_field_absent));
         String permission = fields.get("permission");
-        fact(position, pv_history_permission, s("PRECISE".equals(permission) ? pv_precise : "APPROXIMATE".equals(permission) ? pv_approx : pv_denied));
+        fact(position, pv_history_permission, s("PRECISE".equals(permission) ? pv_precise : "APPROXIMATE".equals(permission) ? pv_approx : "DENIED".equals(permission) ? pv_denied : pv_field_absent));
         layout.section(pv_history_times);
         LinearLayout timing = layout.panel();
         fact(timing, pv_history_sampled, fields.containsKey("sampledAtMs") ? time(Long.parseLong(fields.get("sampledAtMs")), true) : s(pv_field_absent));

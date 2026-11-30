@@ -49,7 +49,7 @@ import SwiftUI
             VStack(spacing: 0) {
                 ForEach(history.page.records) { record in
                     Button { screen.openHistory(record) } label: {
-                        UI.row(t.eventName(record.outcome), value: accuracy(record),
+                        UI.row(t.historyOutcome(record.outcome), value: accuracy(record),
                             hint: clock(record.receivedAtMs), icon: "chevron")
                     }.accessibilityIdentifier("puntivia.historyRecord." + record.id)
                     if record.id != history.page.records.last?.id { UI.rule }
@@ -80,6 +80,7 @@ import SwiftUI
     typealias UI = InspectorToolComponents
     unowned let screen: InspectorToolsScreen
     let record: InspectorHistoryRecord
+    @State private var mapProblem: LocationProblem?
     private var t: InspectorText { screen.t }
     private var point: String? {
         guard let lat = record.fields["latitude"], let lon = record.fields["longitude"], let system = record.fields["coordinateSystem"] else { return nil }
@@ -94,10 +95,24 @@ import SwiftUI
         VStack(alignment: .leading, spacing: 0) {
             if !screen.owner.runtime.hasConsent { UI.row(t("history_consent")) }
             else {
-                Text(t.eventName(record.outcome)).font(UI.font(23, .semibold)).padding(.bottom, 12).accessibilityIdentifier("puntivia.historyDetail")
+                Text(t.historyOutcome(record.outcome)).font(UI.font(23, .semibold)).padding(.bottom, 12).accessibilityIdentifier("puntivia.historyDetail")
+                if let mapProblem {
+                    Text(t("history_map_unavailable")).font(UI.font(13)).foregroundColor(UI.color(.pvBad)).padding(.bottom, 10)
+                    DisclosureGroup(t("history_technical")) { Text(t.problem(mapProblem)).font(UI.font(12)) }
+                        .accessibilityIdentifier("puntivia.historyMapError").padding(.bottom, 10)
+                }
                 UI.section(t("history_position"))
                 VStack(spacing: 0) {
-                    UI.row(displayPoint ?? t("history_no_coordinate"))
+                    UI.row(displayPoint ?? t("history_no_coordinate")).accessibilityElement(children: .combine).accessibilityIdentifier("puntivia.historyPosition")
+                    if (try? record.coordinate()) != nil {
+                        UI.rule
+                        Button {
+                            do { try screen.owner.mapScreen.showHistory(record); mapProblem = nil }
+                            catch let error as LocationProblem { mapProblem = error }
+                            catch { mapProblem = LocationProblem("historyDisplayFailed", stage: "history") }
+                        } label: { UI.row(t("show_on_map"), icon: "map") }
+                            .accessibilityIdentifier("puntivia.historyShowMap")
+                    }
                     if let point {
                         UI.rule
                         Button { UIPasteboard.general.string = point } label: { UI.row(t("history_copy"), icon: "copy") }
@@ -127,7 +142,8 @@ import SwiftUI
         switch record.fields["permission"]?.lowercased() {
         case "precise": return t("precise")
         case "approximate", "reduced": return t("approx")
-        default: return t("denied")
+        case "denied": return t("denied")
+        default: return t("field_absent")
         }
     }
     private func time(_ ms: Int64?) -> String {

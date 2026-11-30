@@ -136,7 +136,7 @@
 "map_attempt" = "地图";
 "location_attempt" = "定位请求";
 "first_accepted" = "接收定位样本";
-"fresh_ago" = "%d 秒前采样";
+"fresh_ago" = "%@前采样";
 "permission_state" = "定位状态";
 "map_blank" = "地图待启用";
 "map_open_select" = "打开地图选点";
@@ -151,7 +151,7 @@
 "auth_check" = "开始鉴权";
 "auth_failed" = "鉴权失败";
 "first_timeout" = "等待首点超时";
-"received_ago" = "%ld 秒前收到，采样时间未知";
+"received_ago" = "%@前收到，采样时间未知";
 "device_fix" = "距离所用设备点";
 "device_time" = "设备点时间";
 "radius_positive" = "请输入正整数，单位为米";
@@ -312,7 +312,7 @@
 "risk_query" = "查看本次样本风险观测";
 "map_lab" = "地图对象";
 "map_search" = "地点检索";
-"route_preview" = "路线规划与预览";
+"route_preview" = "路线规划";
 "offline_maps" = "离线底图";
 "maps_section" = "地图能力";
 "map_objects" = "地图对象";
@@ -367,7 +367,7 @@
 "map_heat" = "热力图";
 "map_cluster" = "点聚合";
 "map_trace" = "动态轨迹";
-"map_select_route" = "预览备选路线";
+"map_select_route" = "路线";
 "sdk_ready" = "底图已就绪";
 "map_utilities" = "空间工具";
 "map_measure" = "测量参考几何";
@@ -598,7 +598,7 @@
 "hint_service" = "启动、停止和授权变化";
 "hint_indoor" = "包型、建筑覆盖、实际模式与设备楼层";
 "hint_component" = "运行版本、所需组件和设备证据";
-"hint_places" = "随定位返回、按坐标逆查、点选与关键词";
+"hint_places" = "按关键词和城市查找地点";
 "hint_routes" = "算路、比较及预览路线";
 "only_single_path" = "仅适用于独立单次定位";
 
@@ -699,3 +699,26 @@
 
 "preparing_service" = "正在准备定位会话…";
 "cancel_preparation" = "取消准备";
+
+"map_observations" = "更多观测信息";
+"map_update_failed" = "暂时无法更新，请重试；原始错误见详情。";
+"map_native_error" = "原始错误";
+"device_accuracy" = "设备位置精度";
+"place_identifier" = "地点标识";
+"history_original_coordinate" = "原始记录坐标";
+"history_native_outcome" = "原始处理原因";
+"history_record_id" = "记录标识";
+"history_invalid_coordinate" = "坐标无效，未采用";
+"history_cached" = "缓存回包，未采用";
+"history_duplicate" = "采样时间重复，未采用";
+"history_out_of_order" = "采样时间倒序，未采用";
+"history_map_unavailable" = "此记录暂时无法在当前地图显示。原始坐标和记录仍可查看、复制；若原因为坐标转换不受支持，可在定位配置选择记录的坐标系后重新启动应用。";
+"query_loading" = "正在查询…";
+"query_failed" = "查询未成功，可调整条件后重试；原始响应见技术详情。";
+"query_cancelled" = "查询已取消，可重新提交。";
+"query_count" = "找到 %d 个结果";
+"search_empty_hint" = "填写关键词和城市，再点右上角搜索。";
+"routes_empty_hint" = "选择起点、终点和出行方式，再点右上角规划。";
+"duration_seconds" = "%d 秒";
+"duration_minutes" = "%d 分钟";
+"duration_hours" = "%1$d 小时 %2$d 分钟";

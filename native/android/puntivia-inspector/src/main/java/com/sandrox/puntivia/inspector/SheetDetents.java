@@ -35,10 +35,17 @@ final class SheetDetents {
         if (expanded)
             settle(false, false);
     }
-    int finalHeight() { return expanded ? maxHeight() : 0; }
-    private int maxHeight() { return Math.max(ui.dp(52), Math.min(ui.dp(210), (int)(ui.mapPage.getHeight() * .30f))); }
+    int finalHeight() {
+        if (!expanded) return 0;
+        int width = ui.floating.getWidth();
+        if (width <= 0) return maxHeight();
+        ui.readings.content.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        return Math.min(maxHeight(), ui.readings.content.getMeasuredHeight());
+    }
+    private int maxHeight() { return Math.min(ui.mapDetailBudget(), Math.max(ui.dp(52), Math.min(ui.dp(280), (int)(ui.mapPage.getHeight() * .36f)))); }
     void resized() {
-        if (content != null && !dragging)
+        if (content != null && !dragging && animation == null)
             height(finalHeight());
     }
     private void height(int value) {
@@ -74,6 +81,9 @@ final class SheetDetents {
             height(value);
             if (value == to)
                 content.accept(next);
+        });
+        animation.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator animator) { animation = null; }
         });
         animation.start();
     }

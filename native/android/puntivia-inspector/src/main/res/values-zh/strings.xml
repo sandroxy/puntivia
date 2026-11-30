@@ -148,7 +148,7 @@
     <string name="pv_map_attempt">地图</string>
     <string name="pv_location_attempt">定位请求</string>
     <string name="pv_first_accepted">接收定位样本</string>
-    <string name="pv_fresh_ago">%d 秒前采样</string>
+    <string name="pv_fresh_ago">%1$s前采样</string>
     <string name="pv_permission_state">定位状态</string>
     <string name="pv_map_blank">地图待启用</string>
     <string name="pv_map_open_select">打开地图选点</string>
@@ -166,7 +166,7 @@
     <string name="pv_auth_check">开始鉴权</string>
     <string name="pv_auth_failed">鉴权失败</string>
     <string name="pv_first_timeout">等待首点超时</string>
-    <string name="pv_received_ago">%d 秒前收到，采样时间未知</string>
+    <string name="pv_received_ago">%1$s前收到，采样时间未知</string>
     <string name="pv_device_fix">距离所用设备点</string>
     <string name="pv_device_time">设备点时间</string>
     <string name="pv_radius_positive">请输入正整数，单位为米</string>
@@ -319,7 +319,7 @@
     <string name="pv_risk_query">查看本次样本风险观测</string>
     <string name="pv_map_lab">地图对象</string>
     <string name="pv_map_search">地点检索</string>
-    <string name="pv_route_preview">路线规划与预览</string>
+    <string name="pv_route_preview">路线规划</string>
     <string name="pv_offline_maps">离线底图</string>
     <string name="pv_maps_section">地图能力</string>
     <string name="pv_map_objects">地图对象</string>
@@ -374,7 +374,7 @@
     <string name="pv_map_heat">热力图</string>
     <string name="pv_map_cluster">点聚合</string>
     <string name="pv_map_trace">动态轨迹</string>
-    <string name="pv_map_select_route">预览备选路线</string>
+    <string name="pv_map_select_route">路线</string>
     <string name="pv_sdk_ready">底图已就绪</string>
     <string name="pv_map_utilities">空间工具</string>
     <string name="pv_map_measure">测量参考几何</string>

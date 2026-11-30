@@ -21,13 +21,15 @@ import UIKit
     private let drawingPanel = UIStackView(), drawingTitle = UILabel(), drawingNote = UILabel()
     private let drawingSave = UIButton(type: .system), drawingCancel = UIButton(type: .system)
     private let drawingAdd = UIButton(type: .system), drawingUndo = UIButton(type: .system)
-    private var recenterToSheet: NSLayoutConstraint!, recenterToDrawing: NSLayoutConstraint!
+    private var recenterToSheet: NSLayoutConstraint!, recenterBesideSheet: NSLayoutConstraint!, recenterToDrawing: NSLayoutConstraint!
     private var workspaceFocus: ((PuntiviaMap) throws -> Void)?
-    private(set) var selectedPlace: BasemapPlace?
+    private var context = InspectorMapContext.device
+    var selectedPlace: BasemapPlace? { context.place }
     var inspectedAddress: PlaceAddress? { selected == nil ? deviceAddress.result : pickedAddress.result }
     private(set) var fix: LocationFix?
     var selectedCoordinate: GeoPoint? { owner.runtime.hasConsent ? selected : nil }
-    private var selected: GeoPoint?, problem: LocationProblem?, mapError: LocationProblem?
+    private var selected: GeoPoint? { context.point }
+    private var problem: LocationProblem?, mapError: LocationProblem?
     private var expanded: Bool { sheet.expanded }
     private var fresh = false, appeared = false, explicitWatch = false
     private lazy var requests = InspectorMapRequests(runtime: owner.runtime, policy: owner.requestPolicy) { [weak self] event in
@@ -152,6 +154,7 @@ import UIKit
         sheet.translatesAutoresizingMaskIntoConstraints = false
         sheet.onDetent = { [weak self] in self?.render() }
         sheet.details.addArrangedSubview(readings.content)
+        readings.onLayout = { [weak self] in self?.sheet.contentChanged() }
         readings.radius.addAction(UIAction { [weak self] _ in
             if let self { self.editRadius(from: self) {} }
         }, for: .touchUpInside)
@@ -181,7 +184,7 @@ import UIKit
         }
         let safe = view.safeAreaLayoutGuide
         let width = sheet.widthAnchor.constraint(equalTo: safe.widthAnchor, constant: -32)
-        width.priority = .defaultHigh
+        width.priority = UILayoutPriority(999)
         NSLayoutConstraint.activate([
             slot.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             slot.trailingAnchor.constraint(equalTo: view.trailingAnchor),
@@ -209,12 +212,14 @@ import UIKit
             drawingPanel.bottomAnchor.constraint(equalTo: sheet.bottomAnchor),
         ])
         recenterToSheet = recenter.bottomAnchor.constraint(equalTo: sheet.topAnchor, constant: -10)
+        recenterBesideSheet = recenter.bottomAnchor.constraint(equalTo: sheet.bottomAnchor)
         recenterToDrawing = recenter.bottomAnchor.constraint(equalTo: drawingPanel.topAnchor, constant: -10)
         recenterToSheet.isActive = true
         render()
     }
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        positionRecenter(editing: !drawingPanel.isHidden)
         sheet.resize(available: view.safeAreaLayoutGuide.layoutFrame.height)
         drawingCrosshair.center = slot.convert(drawingAnchor, to: view)
         let paper = UIColor.pvCanvas.resolvedColor(with: traitCollection)
@@ -224,6 +229,13 @@ import UIKit
         north.layer.borderColor = UIColor.pvLine.resolvedColor(with: traitCollection).cgColor
         positionMapControls()
         scheduleFocus()
+    }
+    private func positionRecenter(editing: Bool) {
+        let landscape = view.bounds.width > view.bounds.height
+        let constraints = [recenterToSheet!, recenterBesideSheet!, recenterToDrawing!]
+        let selected = editing ? recenterToDrawing! : landscape ? recenterBesideSheet! : recenterToSheet!
+        for constraint in constraints where constraint !== selected { constraint.isActive = false }
+        selected.isActive = true
     }
     private func positionMapControls() {
         guard let map else { return }
@@ -328,8 +340,7 @@ import UIKit
         suspend()
         closeMap()
         fix = nil
-        selected = nil
-        selectedPlace = nil
+        context = .device
         problem = nil
         mapError = nil
         mapFailed = false
@@ -352,7 +363,7 @@ import UIKit
         if drawing !== workspace { drawing?.hideDraft() }
         workspaceFocus = nil
         drawing = workspace; centerOnNextFix = false; pendingFocus = nil
-        selected = nil; selectedPlace = nil; map?.clearPoint()
+        context = .device; map?.clearPoint()
         owner.projectMap(); refreshWorkspace(); becomeFirstResponder()
     }
     func endDrawing(_ workspace: InspectorMapLab) {
@@ -371,11 +382,17 @@ import UIKit
         centerOnNextFix = false; pendingFocus = nil; workspaceFocus = action
         owner.projectMap(); applyWorkspaceFocus()
     }
-    func showWorkspacePoint(_ point: GeoPoint) {
-        showWorkspace { [weak self] _ in self?.pick(point) }
+    func showWorkspacePoint(_ point: GeoPoint, name: String? = nil, identifier: String? = nil, address: String? = nil) {
+        let selected = InspectorMapContext.point(point, name: name, identifier: identifier, address: address, place: nil)
+        showWorkspace { [weak self] _ in self?.pick(point, context: selected) }
     }
-    func fitWorkspace(_ points: [GeoPoint]) {
-        selected = nil; selectedPlace = nil; pickedAddress.clear(); map?.clearPoint(); updateArea()
+    func showHistory(_ record: InspectorHistoryRecord) throws {
+        let points = try record.mapCoordinate(in: owner.runtime)
+        let history = InspectorMapContext.history(record, original: points.original, display: points.display)
+        showWorkspace { [weak self] _ in self?.pick(points.display, context: history) }
+    }
+    func fitWorkspace(_ points: [GeoPoint], title: String, summary: String) {
+        context = .route(title: title, summary: summary); pickedAddress.clear(); map?.clearPoint(); updateArea()
         showWorkspace { [weak self] map in
             guard let self else { return }
             self.view.layoutIfNeeded()
@@ -456,15 +473,14 @@ import UIKit
         }
     }
 
-    private func pick(_ point: GeoPoint, place: BasemapPlace? = nil) {
+    private func pick(_ point: GeoPoint, place: BasemapPlace? = nil, context supplied: InspectorMapContext? = nil) {
         if let drawing { drawing.vertex(point); return }
         guard let map else { return }
         do {
             try map.setPoint(point, center: false)
             centerOnNextFix = false
-            pickedAddress.clear()
-            selected = point
-            selectedPlace = place
+            pickedAddress.clear(); readings.resetDisclosures()
+            context = supplied ?? .point(point, name: place?.name, identifier: place?.id, address: nil, place: place)
             sheet.scroll.setContentOffset(.zero, animated: false)
             updateArea()
             render()
@@ -521,7 +537,7 @@ import UIKit
         }
     }
     private func updateArea() {
-        if referenceArea, let selected, let referenceRadiusMeters {
+        if referenceArea, context.record == nil, let selected, let referenceRadiusMeters {
             try? map?.setTargetArea(center: selected, radiusMeters: Double(referenceRadiusMeters))
         } else {
             map?.clearTargetArea()
@@ -645,11 +661,10 @@ import UIKit
     }
     private var usableFix: Bool { owner.ready && fresh && fix.map { owner.requestPolicy.acceptsAge(seconds: age(of: $0)) } == true }
     @objc private func center() {
-        if selected != nil {
+        if selected != nil || context.routeSummary != nil {
             map?.clearPoint()
             pickedAddress.clear()
-            selected = nil
-            selectedPlace = nil
+            context = .device
             updateArea()
             centerOnNextFix = false
             pendingFocus = nil
@@ -683,7 +698,7 @@ import UIKit
         (toolbar.arrangedSubviews.first as? UIStackView)?.arrangedSubviews.last?.isHidden = editing
         drawingPanel.isHidden = !editing; drawingSave.isHidden = !editing; drawingCancel.isHidden = !editing
         sheet.isHidden = editing; north.isHidden = editing
-        recenterToSheet?.isActive = !editing; recenterToDrawing?.isActive = editing
+        positionRecenter(editing: editing)
         if let drawing, editing {
             drawingTitle.text = drawing.objectName.isEmpty ? t("new_object") : drawing.objectName
             drawingNote.text = t(drawing.kind.label) + " · " + t("choose_vertices") + " " + String(drawing.vertices.count)
@@ -720,78 +735,81 @@ import UIKit
             state = live ? "searching" : "idle"
         }
         let picked = allowed && selected != nil
-        let shown = picked ? selected : fix?.coordinate
+        let history = allowed ? context.record : nil
+        let route = allowed ? context.routeSummary : nil
+        let shown = picked ? selected : route == nil ? fix?.coordinate : nil
+        let address = picked ? pickedAddress : deviceAddress
+        if let shown, history == nil, appeared, let map, allowed && (picked || owner.ready) {
+            address.update(map: map, point: shown, device: !picked) { [weak self] in self?.render() }
+        }
         blank.isHidden = map != nil
         blankTitle.text = t(allowed ? "map_error" : "map_blank"); blankNote.text = t(allowed ? "no_fix" : "map_notice")
-        sheet.modeImage.image = InspectorStyle.icon(picked ? "pin" : "pulse", size: 14)
-        sheet.dot.isHidden = picked; sheet.dot.backgroundColor = usableFix ? .pvSuccess : .pvMuted
-        sheet.mode.text = t(picked ? "manual_selection" : allowed && owner.authorized && owner.services != false ? "live_location" : "permission_state")
-        if !picked, allowed, let fix {
-            sheet.mode.text = t(fix.details.source == .system ? "system_source" : "unknown")
+        sheet.modeImage.image = InspectorStyle.icon(picked ? "pin" : route == nil ? "pulse" : "map", size: 14)
+        sheet.dot.isHidden = picked || route != nil; sheet.dot.backgroundColor = usableFix ? .pvSuccess : .pvMuted
+        sheet.mode.text = t(history != nil ? "history_position" : route != nil ? "route_preview" : picked ? "manual_selection" : allowed && owner.authorized && owner.services != false ? "live_location" : "permission_state")
+        let addressTitle = address.result.flatMap { result -> String? in
+            if let street = result.street { return street + (result.streetNumber ?? "") }
+            return result.district ?? result.formatted
         }
-        sheet.title.text = t(
-            picked
-                ? "selection"
-                : fix != nil && allowed && (owner.services == false || !owner.authorized) ? "previous" : state)
-        var subtitle = fix == nil ? t("no_fix") : String(format: t(fix?.sampledAtMs == nil ? "received_ago" : "fresh_ago"), Int(age))
-        if picked, let selected {
-            if appeared, let map {
-                pickedAddress.update(map: map, point: selected, device: false) { [weak self] in self?.render() }
-            }
-            subtitle = selectedPlace?.name.map { $0 + (selectedPlace?.id.map { " · " + $0 } ?? "") } ?? pickedAddress.address ?? (pickedAddress.failed ? t.point(selected) : t("address_loading"))
+        var title = t(fix != nil && allowed && (owner.services == false || !owner.authorized) ? "previous" : state)
+        var subtitle = fix == nil ? t("no_fix") : t(state) + " · " + String(format: t(fix?.sampledAtMs == nil ? "received_ago" : "fresh_ago"), t.duration(Int(age)))
+        if let history {
+            title = t.historyOutcome(history.outcome); subtitle = t.historyTime(history.fields["sampledAtMs"].flatMap(Int64.init) ?? history.receivedAtMs)
+        } else if let route {
+            title = context.routeTitle ?? t("route_preview"); subtitle = route
+        } else if picked {
+            title = context.name ?? addressTitle ?? t("selection")
+            subtitle = context.address ?? address.result?.description ?? t("manual_selection")
         } else if (!allowed || !owner.authorized) && !owner.providesAccessControls {
             subtitle = t("permission_hint")
-        } else if !allowed {
-            subtitle = t("map_notice")
-        } else if let error = mapError ?? problem {
-            subtitle = t.problem(error)
-        } else if owner.authorized && !owner.precise {
-            subtitle += " · " + t("approx")
+        } else if !allowed { subtitle = t("map_notice")
+        } else if mapError != nil || problem != nil { subtitle = t("map_update_failed")
+        } else {
+            if owner.ready { title = addressTitle ?? title }
+            if owner.authorized && !owner.precise { subtitle += " · " + t("approx") }
         }
-        if picked, referenceArea, let selected {
-            if let fix, let distance = try? selected.distance(to: fix.coordinate) {
-                subtitle = String(format: "%.0f m · %@", distance, t(usableFix ? "current" : "previous"))
-            } else {
-                subtitle = t("reference_pending")
-            }
-        }
-        sheet.allowsDetails(allowed && shown != nil)
-        sheet.subtitle.text = subtitle
+        sheet.title.text = title; sheet.subtitle.text = subtitle
+        sheet.allowsDetails(allowed && (shown != nil || mapError != nil || problem != nil))
         sheet.hint.text = t(expanded ? "collapse_short" : "expand_short")
         sheet.disclosureImage.image = InspectorStyle.icon(expanded ? "down" : "up", size: 12)
         sheet.unit.text = t("accuracy")
-        sheet.metric.isHidden =
-            picked || !owner.authorized || owner.services == false || fix?.horizontalAccuracyMeters == nil
-        if let accuracy = fix?.horizontalAccuracyMeters {
-            let value = NSMutableAttributedString(string: String(format: "%.0f", locale: t.locale, accuracy), attributes: [.font: InspectorStyle.serif(49), .kern: -1.6])
-            value.append(NSAttributedString(string: " m", attributes: [.font: InspectorStyle.serif(22, italic: true)]))
+        let accuracy = history?.fields["accuracyMeters"].flatMap(Double.init) ?? (picked || route != nil ? nil : fix?.horizontalAccuracyMeters)
+        sheet.metric.isHidden = accuracy == nil || (!picked && (!owner.authorized || owner.services == false))
+        if let accuracy {
+            let value = NSMutableAttributedString(string: String(format: "%.0f", locale: t.locale, accuracy), attributes: [.font: InspectorStyle.serif(30)])
+            value.append(NSAttributedString(string: " m", attributes: [.font: InspectorStyle.serif(15, italic: true)]))
             sheet.readout.attributedText = value
         }
         sheet.header.accessibilityLabel = t(expanded ? "collapse" : "expand")
-        sheet.header.accessibilityValue = [sheet.title.text ?? "", subtitle].joined(separator: ". ")
-        var fields: [(String, String)] = []
-        if picked, let selected {
-            readings.radius.setTitle(t("target_range") + "   \(radiusLabel)  ›", for: .normal)
+        sheet.header.accessibilityValue = [title, subtitle, shown.map(t.point) ?? ""].joined(separator: ". ")
+        var fields: [(String, String)] = [], technical: [(String, String)] = []
+        if let history {
+            fields = [("history_result", t.historyOutcome(history.outcome)),
+                      ("history_sampled", history.fields["sampledAtMs"].flatMap(Int64.init).map(t.historyTime) ?? t("field_absent")),
+                      ("history_received", t.historyTime(history.receivedAtMs)),
+                      ("history_accuracy", history.fields["accuracyMeters"].map { $0 + " m" } ?? t("field_absent"))]
+            if let original = context.original { technical.append(("history_original_coordinate", t.point(original))) }
+            technical += [("history_native_outcome", history.outcome), ("history_record_id", history.id)]
+        } else if picked, let selected {
+            readings.radius.setTitle(t("target_range") + "  \(radiusLabel)", for: .normal)
             readings.range.setTitle(t(referenceArea ? "area_clear" : "area_action"), for: .normal)
             if referenceArea, let fix, let meters = try? selected.distance(to: fix.coordinate) {
-                fields += [("target_distance", String(format: "%.0f m", meters)),
-                           ("device_fix", t(usableFix ? "current" : "previous")),
-                           ("device_time", String(format: t(fix.sampledAtMs == nil ? "received_ago" : "fresh_ago"), Int(age))),
-                           ("source", t(fix.details.source == .system ? "system_source" : "unknown")),
-                           ("accuracy", t.accuracy(fix))]
-            } else if referenceArea {
-                fields.append(("target_distance", t("no_fix")))
-            }
-        } else if !picked, let fix { fields += t.observations(fix, heading: usableFix ? bearing : nil) }
+                fields = [("target_distance", String(format: "%.0f m", meters)), ("device_fix", t(usableFix ? "current" : "previous")),
+                          ("device_time", String(format: t(fix.sampledAtMs == nil ? "received_ago" : "fresh_ago"), t.duration(Int(age)))),
+                          ("device_accuracy", t.accuracy(fix))]
+                technical.append(("source", t(fix.details.source == .system ? "system_source" : "unknown")))
+            } else if referenceArea { fields.append(("target_distance", t("reference_pending"))) }
+            if let id = context.identifier { technical.append(("place_identifier", id)) }
+        } else if let fix, route == nil {
+            fields = t.observations(fix, heading: usableFix ? bearing : nil)
+        }
+        if let error = mapError ?? problem { technical.append(("map_native_error", t.problem(error))) }
         let spoken = picked ? ([shown.map(t.point) ?? ""] + fields.map(t.row)).joined(separator: "\n") : t.sample(fix)
-        if !picked { fields.removeAll { $0.0 == "source" } }
         readings.radius.isHidden = !referenceArea
-        readings.render(point: allowed ? shown : nil, picked: picked, label: spoken, fields: allowed ? fields : [], text: t)
-        let address = picked ? pickedAddress : deviceAddress
-        if let shown, expanded, appeared, let map, allowed && (picked || owner.ready) {
-            address.update(map: map, point: shown, device: !picked) { [weak self] in self?.render() }
-            readings.setAddress(address.address ?? t(address.failed ? "address_missing" : "address_loading"), retry: address.failed, text: t)
-        } else { readings.setAddress(nil, retry: false, text: t) }
+        readings.render(point: allowed ? shown : nil, picked: picked, label: spoken, fields: allowed ? fields : [], technical: technical, text: t)
+        readings.showRange(picked && history == nil); readings.radius.isHidden = history != nil || !referenceArea
+        readings.setAddress(history == nil && shown != nil ? context.address ?? address.address ?? t(address.failed ? "address_missing" : "address_loading") : nil, retry: address.failed, text: t)
+        sheet.contentChanged()
         let refreshing = requests.phase == .refreshing
         let label = t(refreshing ? "refreshing_location" : usableFix ? "return_device" : "end_selection")
         InspectorStyle.capsule(recenter, title: refreshing || picked ? label : nil, symbol: picked && !usableFix ? "pin" : "target")

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pv_map_observations">更多观测信息</string>
+    <string name="pv_map_update_failed">暂时无法更新，请重试；原始错误见详情。</string>
+    <string name="pv_map_native_error">原始错误</string>
+    <string name="pv_device_accuracy">设备位置精度</string>
+    <string name="pv_place_identifier">地点标识</string>
+    <string name="pv_history_original_coordinate">原始记录坐标</string>
+    <string name="pv_history_native_outcome">原始处理原因</string>
+    <string name="pv_history_record_id">记录标识</string>
+    <string name="pv_history_invalid_coordinate">坐标无效，未采用</string>
+    <string name="pv_history_cached">缓存回包，未采用</string>
+    <string name="pv_history_duplicate">采样时间重复，未采用</string>
+    <string name="pv_history_out_of_order">采样时间倒序，未采用</string>
+    <string name="pv_history_map_unavailable">此记录暂时无法在当前地图显示。原始坐标和记录仍可查看、复制；若原因为坐标转换不受支持，可在定位配置选择记录的坐标系后重新启动应用。</string>
+    <string name="pv_query_loading">正在查询…</string>
+    <string name="pv_query_failed">查询未成功，可调整条件后重试；原始响应见技术详情。</string>
+    <string name="pv_query_cancelled">查询已取消，可重新提交。</string>
+    <string name="pv_query_count">找到 %d 个结果</string>
+    <string name="pv_search_empty_hint">填写关键词和城市，再点右上角搜索。</string>
+    <string name="pv_routes_empty_hint">选择起点、终点和出行方式，再点右上角规划。</string>
+    <string name="pv_duration_seconds">%d 秒</string>
+    <string name="pv_duration_minutes">%d 分钟</string>
+    <string name="pv_duration_hours">%1$d 小时 %2$d 分钟</string>
+</resources>

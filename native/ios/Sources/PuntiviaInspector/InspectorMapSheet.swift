@@ -6,15 +6,26 @@ import UIKit
   let mode = UILabel(), hint = UILabel(), title = UILabel(), subtitle = UILabel(),
     readout = UILabel()
   let metric = UIStackView(), unit = UILabel()
+  private let values = UIStackView()
   let modeImage = UIImageView(), disclosureImage = UIImageView(), dot = UIView()
   let primary = UIButton(type: .system)
   var onDetent: (() -> Void)?
   private(set) var expanded = false
   private var viewport: NSLayoutConstraint!
   private var maximum: CGFloat = 210
+  private var measuredWidth: CGFloat = -1
   private var startHeight: CGFloat = 0
+  private var dragging = false
   private var animator: UIViewPropertyAnimator?
-  var finalExtra: CGFloat { expanded ? maximum : 0 }
+  var finalExtra: CGFloat {
+    guard expanded else { return 0 }
+    let width = scroll.bounds.width
+    guard width > 0 else { return maximum }
+    let natural = details.systemLayoutSizeFitting(CGSize(width: width, height: 0),
+      withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel).height + 8
+    let scale = max(1, traitCollection.displayScale)
+    return min(maximum, max(1, ceil(natural * scale) / scale))
+  }
   var settledTop: CGFloat { frame.minY + scroll.bounds.height - finalExtra }
 
   init() {
@@ -61,13 +72,17 @@ import UIKit
     let words = UIStackView(arrangedSubviews: [title, freshness])
     words.axis = .vertical
     words.spacing = 7
-    title.font = InspectorStyle.text(24, .semibold)
+    title.font = InspectorStyle.text(18, .semibold)
     title.textColor = .pvInk
     title.numberOfLines = 2
+    title.lineBreakMode = .byWordWrapping
+    title.setContentCompressionResistancePriority(.required, for: .vertical)
     subtitle.font = InspectorStyle.text(12)
     subtitle.textColor = .pvMuted
-    subtitle.numberOfLines = 2
-    readout.font = InspectorStyle.serif(49)
+    subtitle.numberOfLines = 0
+    subtitle.lineBreakMode = .byWordWrapping
+    subtitle.setContentCompressionResistancePriority(.required, for: .vertical)
+    readout.font = InspectorStyle.serif(30)
     readout.textColor = .pvInk
     readout.adjustsFontSizeToFitWidth = true
     readout.minimumScaleFactor = 0.7
@@ -76,9 +91,11 @@ import UIKit
     metric.addArrangedSubview(readout)
     unit.textColor = .pvMuted
     unit.font = InspectorStyle.text(10.5)
+    unit.numberOfLines = 0
     metric.addArrangedSubview(unit)
-    let values = UIStackView(arrangedSubviews: [words, metric])
-    values.alignment = .bottom
+    values.addArrangedSubview(words)
+    values.addArrangedSubview(metric)
+    adaptSummary()
     values.spacing = 10
     readout.setContentHuggingPriority(.required, for: .horizontal)
     for sub in [grip, meta, values] {
@@ -97,7 +114,7 @@ import UIKit
       container.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -19),
       container.topAnchor.constraint(equalTo: topAnchor, constant: 6),
       container.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -14),
-      header.heightAnchor.constraint(greaterThanOrEqualToConstant: 106),
+      header.heightAnchor.constraint(greaterThanOrEqualToConstant: 86),
       grip.topAnchor.constraint(equalTo: header.topAnchor),
       grip.centerXAnchor.constraint(equalTo: header.centerXAnchor),
       grip.widthAnchor.constraint(equalToConstant: 28),
@@ -105,7 +122,7 @@ import UIKit
       meta.topAnchor.constraint(equalTo: grip.bottomAnchor, constant: 9),
       meta.leadingAnchor.constraint(equalTo: header.leadingAnchor),
       meta.trailingAnchor.constraint(equalTo: header.trailingAnchor),
-      values.topAnchor.constraint(greaterThanOrEqualTo: meta.bottomAnchor, constant: 8),
+      values.topAnchor.constraint(equalTo: meta.bottomAnchor, constant: 8),
       values.leadingAnchor.constraint(equalTo: header.leadingAnchor),
       values.trailingAnchor.constraint(equalTo: header.trailingAnchor),
       values.bottomAnchor.constraint(equalTo: header.bottomAnchor, constant: -2), viewport,
@@ -116,11 +133,7 @@ import UIKit
         equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -4),
       details.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
     ])
-    let fill = details.heightAnchor.constraint(
-      greaterThanOrEqualTo: scroll.frameLayoutGuide.heightAnchor, constant: -8)
-    fill.priority = .defaultHigh
-    fill.isActive = true
-    scroll.showsVerticalScrollIndicator = false
+    scroll.showsVerticalScrollIndicator = true
     scroll.accessibilityElementsHidden = true
     [title, mode, hint, subtitle, readout].forEach { $0.adjustsFontForContentSizeCategory = true }
   }
@@ -128,12 +141,35 @@ import UIKit
   override func traitCollectionDidChange(_ previous: UITraitCollection?) {
     super.traitCollectionDidChange(previous)
     layer.borderColor = UIColor.pvLine.resolvedColor(with: traitCollection).cgColor
+    if previous?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory {
+      adaptSummary()
+      contentChanged()
+    }
+  }
+  private func adaptSummary() {
+    let large = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+    values.axis = large ? .vertical : .horizontal
+    values.alignment = large ? .fill : .center
+    metric.axis = large ? .horizontal : .vertical
+    metric.alignment = large ? .firstBaseline : .trailing
+    metric.spacing = large ? 6 : 0
   }
   func resize(available: CGFloat) {
-    let newMax = min(210, max(50, available * 0.27))
-    guard maximum != newMax else { return }
-    maximum = newMax
-    if expanded { viewport.constant = maximum }
+    // Measure the summary independently of the changing detail viewport to avoid layout feedback.
+    let summary = max(86, header.bounds.height) + 20 + (primary.isHidden ? 0 : primary.bounds.height)
+    let compact = (superview?.bounds.width ?? 0) > (superview?.bounds.height ?? 0)
+    let budget = available - 112 - 52 - (compact ? 12 : 70) - summary
+    let scale = max(1, traitCollection.displayScale)
+    let next = floor(min(max(32, budget), min(280, max(50, available * 0.36))) * scale) / scale
+    guard next != maximum || measuredWidth != scroll.bounds.width else { return }
+    maximum = next
+    contentChanged()
+  }
+  func contentChanged() {
+    measuredWidth = scroll.bounds.width
+    guard expanded, !dragging else { return }
+    let height = finalExtra
+    if abs(viewport.constant - height) >= 0.5 / max(1, traitCollection.displayScale) { viewport.constant = height }
   }
   func allowsDetails(_ allowed: Bool) {
     header.isUserInteractionEnabled = allowed
@@ -161,6 +197,7 @@ import UIKit
   @objc private func pan(_ gesture: UIPanGestureRecognizer) {
     switch gesture.state {
     case .began:
+      dragging = true
       let height = scroll.layer.presentation()?.bounds.height ?? scroll.bounds.height
       animator?.stopAnimation(true)
       startHeight = height
@@ -168,6 +205,7 @@ import UIKit
       viewport.constant = min(maximum, max(0, startHeight - gesture.translation(in: superview).y))
       superview?.layoutIfNeeded()
     case .ended, .cancelled:
+      dragging = false
       let dy = gesture.translation(in: superview).y
       let speed = gesture.velocity(in: superview).y
       let next =

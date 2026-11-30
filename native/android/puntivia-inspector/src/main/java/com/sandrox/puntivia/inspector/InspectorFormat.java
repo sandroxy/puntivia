@@ -20,7 +20,7 @@ final class InspectorFormat {
         return s(label) + "   " + value;
     }
     String clock(long ms) {
-        return DateFormat.getTimeInstance(DateFormat.MEDIUM).format(new Date(ms));
+        return DateFormat.getTimeInstance(DateFormat.MEDIUM, context.getResources().getConfiguration().getLocales().get(0)).format(new Date(ms));
     }
     String point(GeoPoint p) {
         return String.format(
@@ -58,8 +58,34 @@ final class InspectorFormat {
         }
         return s(source);
     }
+    String distance(double meters) {
+        return String.format(context.getResources().getConfiguration().getLocales().get(0), meters >= 1000 ? "%.1f km" : "%.0f m", meters >= 1000 ? meters / 1000 : meters);
+    }
+    String duration(int seconds) {
+        if (seconds < 60) return context.getString(pv_duration_seconds, seconds);
+        int minutes = (int)Math.ceil(seconds / 60.0);
+        return minutes < 60 ? context.getString(pv_duration_minutes, minutes) : context.getString(pv_duration_hours, minutes / 60, minutes % 60);
+    }
+    String historyTime(long time) {
+        return java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.MEDIUM,
+                context.getResources().getConfiguration().getLocales().get(0)).format(new java.util.Date(time));
+    }
+    String historyOutcome(String outcome) {
+        switch (outcome) {
+        case "fixAccepted": return s(pv_history_accepted);
+        case "coordinateRejected": return s(pv_history_invalid_coordinate);
+        case "networkCacheReplay": return s(pv_history_cached);
+        case "sampleTimeRepeated": return s(pv_history_duplicate);
+        case "sampleOutOfOrder": return s(pv_history_out_of_order);
+        default: return s(pv_history_error);
+        }
+    }
     String age(LocationFix fix, long seconds) {
-        return context.getString(fix.sampledAtMs == null ? pv_received_ago : pv_fresh_ago, seconds);
+        int minutes = (int)Math.min(Integer.MAX_VALUE, seconds / 60);
+        String elapsed = seconds < 60 ? context.getString(pv_duration_seconds, seconds)
+                : minutes < 60 ? context.getString(pv_duration_minutes, minutes)
+                : context.getString(pv_duration_hours, minutes / 60, minutes % 60);
+        return context.getString(fix.sampledAtMs == null ? pv_received_ago : pv_fresh_ago, elapsed);
     }
     java.util.List<android.util.Pair<Integer, String>> observations(LocationFix fix, Double heading) {
         LocationDetails d = fix.details;

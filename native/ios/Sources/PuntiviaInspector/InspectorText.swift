@@ -36,6 +36,24 @@ struct InspectorText {
         return formatter.string(from: date)
     }
     func time(_ ms: Int64) -> String { clock(Date(timeIntervalSince1970: Double(ms) / 1000)) }
+    func distance(_ meters: Double) -> String {
+        String(format: meters >= 1000 ? "%.1f km" : "%.0f m", locale: locale, meters >= 1000 ? meters / 1000 : meters)
+    }
+    func duration(_ seconds: Int) -> String {
+        let format = DateComponentsFormatter(); format.unitsStyle = .abbreviated
+        format.allowedUnits = seconds < 60 ? [.second] : seconds < 3600 ? [.minute] : [.hour, .minute]
+        var calendar = Calendar.current; calendar.locale = locale; format.calendar = calendar
+        return format.string(from: TimeInterval(seconds)) ?? "\(seconds) s"
+    }
+    func historyTime(_ ms: Int64) -> String {
+        Date(timeIntervalSince1970: Double(ms) / 1000).formatted(Date.FormatStyle(date: .numeric, time: .standard).locale(locale))
+    }
+    func historyOutcome(_ outcome: String) -> String {
+        let names = ["fixAccepted": "history_accepted", "coordinateRejected": "history_invalid_coordinate",
+                     "networkCacheReplay": "history_cached", "sampleTimeRepeated": "history_duplicate",
+                     "sampleOutOfOrder": "history_out_of_order"]
+        return self(names[outcome] ?? "history_error")
+    }
     func accuracy(_ fix: LocationFix) -> String {
         fix.horizontalAccuracyMeters.map { String(format: "± %.0f m", locale: locale, $0) } ?? self("unknown")
     }

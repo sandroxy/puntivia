@@ -211,7 +211,7 @@
     <string name="pv_hint_service">启动、停止和授权变化</string>
     <string name="pv_hint_indoor">包型、建筑覆盖、实际模式与设备楼层</string>
     <string name="pv_hint_component">运行版本、所需组件和设备证据</string>
-    <string name="pv_hint_places">随定位返回、按坐标逆查、点选与关键词</string>
+    <string name="pv_hint_places">按关键词和城市查找地点</string>
     <string name="pv_hint_routes">算路、比较及预览路线</string>
     <string name="pv_only_single_path">仅适用于独立单次定位</string>
 </resources>

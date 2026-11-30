@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pv_map_observations">More observations</string>
+    <string name="pv_map_update_failed">Unable to update. Retry, or open details for the original error.</string>
+    <string name="pv_map_native_error">Original error</string>
+    <string name="pv_device_accuracy">Device accuracy</string>
+    <string name="pv_place_identifier">Place identifier</string>
+    <string name="pv_history_original_coordinate">Original recorded coordinate</string>
+    <string name="pv_history_native_outcome">Original processing reason</string>
+    <string name="pv_history_record_id">Record identifier</string>
+    <string name="pv_history_invalid_coordinate">Invalid coordinate · discarded</string>
+    <string name="pv_history_cached">Cached response · discarded</string>
+    <string name="pv_history_duplicate">Repeated sample time · discarded</string>
+    <string name="pv_history_out_of_order">Out-of-order sample · discarded</string>
+    <string name="pv_history_map_unavailable">This record cannot be shown on the current map. Its original coordinates remain available to read and copy. If conversion is unsupported, choose the recorded coordinate system in Location configuration and restart the app.</string>
+    <string name="pv_query_loading">Searching…</string>
+    <string name="pv_query_failed">The request did not succeed. Adjust the inputs and retry; the original response is in Technical details.</string>
+    <string name="pv_query_cancelled">Request cancelled. Submit again to retry.</string>
+    <string name="pv_query_count">Found %d results</string>
+    <string name="pv_search_empty_hint">Enter a keyword and city, then tap Search at the top right.</string>
+    <string name="pv_routes_empty_hint">Choose the endpoints and travel mode, then tap Plan at the top right.</string>
+    <string name="pv_duration_seconds">%d sec</string>
+    <string name="pv_duration_minutes">%d min</string>
+    <string name="pv_duration_hours">%1$d hr %2$d min</string>
+</resources>

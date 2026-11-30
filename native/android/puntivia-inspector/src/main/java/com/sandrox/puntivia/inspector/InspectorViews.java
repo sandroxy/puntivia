@@ -134,7 +134,7 @@ final class InspectorViews {
                 MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         mapPage.addView(card, cardParams);
         header = column();
-        header.setMinimumHeight(dp(106));
+        header.setMinimumHeight(dp(86));
         View handle = new View(context);
         handle.setBackground(shape(outline, 4, false));
         LinearLayout.LayoutParams grip = new LinearLayout.LayoutParams(dp(28), dp(3));
@@ -153,23 +153,22 @@ final class InspectorViews {
         meta.addView(arrow, square(12));
         header.addView(meta);
         LinearLayout summary = row(), words = column();
-        summary.setGravity(Gravity.BOTTOM);
+        summary.setGravity(Gravity.CENTER_VERTICAL);
         summary.setPadding(0, dp(10), 0, 0);
-        title = text(24, ink, true);
+        title = text(18, ink, true);
+        title.setMaxLines(2); title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         title.setLetterSpacing(-.035f);
         title.setTag("puntivia.status");
         subtitle = text(12, muted, false);
-        subtitle.setMaxLines(2);
-        subtitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
         words.addView(title);
         LinearLayout ageRow = row();
         ageRow.setPadding(0, dp(6), dp(4), 0);
         liveDot = new View(context);
         ageRow.addView(liveDot, square(6));
-        ageRow.addView(subtitle);
+        ageRow.addView(subtitle, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
         words.addView(ageRow);
         summary.addView(words, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
-        readout = text(49, ink, false);
+        readout = text(30, ink, false);
         readout.setTypeface(serif);
         readout.setGravity(Gravity.END);
         accuracyMetric = column();
@@ -179,8 +178,18 @@ final class InspectorViews {
         unit.setText(pv_accuracy);
         unit.setGravity(Gravity.END);
         accuracyMetric.addView(unit);
+        if (context.getResources().getConfiguration().fontScale >= 1.3f) {
+            summary.setOrientation(LinearLayout.VERTICAL);
+            words.setLayoutParams(new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
+            accuracyMetric.setOrientation(LinearLayout.HORIZONTAL);
+            accuracyMetric.setGravity(Gravity.CENTER_VERTICAL);
+            readout.setLayoutParams(new LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT));
+            unit.setLayoutParams(new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
+            unit.setGravity(Gravity.START);
+            unit.setPadding(dp(6), 0, 0, 0);
+        }
         summary.addView(accuracyMetric);
-        header.addView(summary, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, 1));
+        header.addView(summary, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
         makeAction(header, "details", 12, pane);
         disclosure = header;
         card.addView(header);
@@ -191,8 +200,8 @@ final class InspectorViews {
         floating = new ScrollView(context);
         floating.setVisibility(View.GONE);
         readings = new InspectorMapReadings(this);
-        floating.setFillViewport(true);
-        floating.setVerticalScrollBarEnabled(false);
+        floating.setFillViewport(false);
+        floating.setVerticalScrollBarEnabled(true);
         floating.addView(readings.content);
         card.addView(floating, new LinearLayout.LayoutParams(MATCH_PARENT, 0));
 
@@ -265,7 +274,7 @@ final class InspectorViews {
                 dockSurface.setLayoutParams(dockParams);
             }
         });
-        card.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> positionControl());
+        card.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { positionControl(); sheet.resized(); });
         mapPage.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             int width = Math.min(dp(490), Math.max(1, r - l - dp(32)));
             if (cardParams.width != width) {
@@ -325,6 +334,12 @@ final class InspectorViews {
         updateReadingInsets();
     }
     int mapFooterBottom() { return navigationBottom + dp(4); }
+    int mapDetailBudget() {
+        int summary = Math.max(header.getHeight(), header.getMinimumHeight()) + card.getPaddingTop() + card.getPaddingBottom();
+        if (primary.getVisibility() == View.VISIBLE) summary += primary.getHeight();
+        int controls = mapPage.getWidth() > mapPage.getHeight() ? dp(12) : dp(70);
+        return Math.max(dp(32), mapPage.getHeight() - cardParams.bottomMargin - toolbar.getBottom() - controls - summary);
+    }
     private void updateReadingInsets() {
         int dock = dockSurface.isShown() || dockSurface.getVisibility() == View.VISIBLE
                 ? dockParams.bottomMargin + Math.max(dockSurface.getMeasuredHeight(), dockParams.height)
@@ -339,6 +354,7 @@ final class InspectorViews {
             drawingCrosshair.setX(anchor.x - dp(14)); drawingCrosshair.setY(anchor.y - dp(14));
         }
         int margin = cardParams.bottomMargin + (drawingPanel != null && drawingPanel.getVisibility() == View.VISIBLE ? drawingPanel.getHeight() : card.getHeight()) + dp(10);
+        if (mapPage.getWidth() > mapPage.getHeight()) margin = cardParams.bottomMargin;
         if (targetParams.bottomMargin != margin) {
             targetParams.bottomMargin = margin;
             recenter.setLayoutParams(targetParams);
@@ -466,6 +482,9 @@ final class InspectorViews {
         item.setMinimumHeight(dp(48));
         item.addView(icon(image, dockText), square(18));
         TextView caption = text(12, ink, true);
+        caption.setSingleLine(true);
+        caption.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP,
+                Math.min(16, 12 * context.getResources().getConfiguration().fontScale));
         caption.setPadding(0, dp(3), 0, 0);
         caption.setText(label);
         caption.setGravity(Gravity.CENTER);

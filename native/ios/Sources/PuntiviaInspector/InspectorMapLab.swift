@@ -24,6 +24,9 @@ import UIKit
     var runtime: PuntiviaLocation { owner.runtime }
     @Published private(set) var map: PuntiviaMap?
     @Published private(set) var ready = false
+    enum QueryPhase { case idle, loading, loaded, failed }
+    @Published var queryPhase = QueryPhase.idle
+    @Published var queryTechnical = ""
     @Published var message = ""
     @Published private(set) var rows = [Row]()
     @Published private(set) var floor: PuntiviaMap.IndoorFloor?
@@ -56,7 +59,10 @@ import UIKit
     func perform(_ action: () throws -> Void) {
         guard runtime.hasConsent else { owner.accessAction(); return }
         do { try action() }
-        catch let e as LocationProblem { message = t.problem(e) }
+        catch let e as LocationProblem {
+            if [.routes, .mapSearch].contains(page) { queryPhase = .failed; queryTechnical = t.problem(e); message = t("query_failed") }
+            else { message = t.problem(e) }
+        }
         catch { message = error.localizedDescription }
     }
     func open(on screen: InspectorToolsScreen) {
@@ -129,7 +135,7 @@ import UIKit
         guard routePath.count >= 2 else { return }
         perform {
             try map?.putObject("puntivia.route", .line(routePath, color: .pvSuccess, width: 4), order: 5)
-            owner.mapScreen.fitWorkspace(routePath)
+            owner.mapScreen.fitWorkspace(routePath, title: t("map_select_route") + " \(chosenRoute ?? 1)", summary: routeSummary)
         }
     }
     func surfaceClosed() { examples?.close(); examples = nil; map = nil; ready = false }
@@ -172,7 +178,10 @@ import UIKit
     func cancelDrawing() { hideDraft(); owner.mapScreen.endDrawing(self); page = .mapLab; screen?.back() }
     func leave(_ page: InspectorToolsScreen.Page) {
         if page == .draw { hideDraft(); owner.mapScreen.endDrawing(self) }
-        if [.mapSearch, .routes].contains(page) { request?.close(); request = nil }
+        if [.mapSearch, .routes].contains(page) {
+            request?.close(); request = nil
+            if queryPhase == .loading { queryPhase = .idle; queryTechnical = ""; message = "" }
+        }
         if self.page == page { screen = nil }
     }
     func example(_ latitude: Double, _ longitude: Double) throws -> GeoPoint {
@@ -232,8 +241,8 @@ import UIKit
                     guard let self, let search = self.search else { return }
                     self.perform {
                         let point = try search.coordinate(of: item.pt)
-                        self.owner.mapScreen.showWorkspacePoint(point)
-                        self.message = [self.t("place_results"), item.name, item.uid, self.t.point(point)].compactMap { $0 }.joined(separator: " · ")
+                        self.owner.mapScreen.showWorkspacePoint(point, name: item.name, identifier: item.uid, address: item.address)
+                        self.message = [self.t("place_results"), item.name].compactMap { $0 }.joined(separator: " · ")
                     }
                 }
             }
@@ -266,10 +275,10 @@ import UIKit
     }
     private func alternatives(_ lines: [BMKRouteLine]) -> [Row] {
         lines.enumerated().map { index, line in
-            var detail = "\(line.distance) m"
+            var detail = t.distance(Double(line.distance))
             if let d = line.duration as BMKTime? {
                 let seconds = ((Int(d.dates) * 24 + Int(d.hours)) * 60 + Int(d.minutes)) * 60 + Int(d.seconds)
-                detail += " · \(seconds) s"
+                detail += " · " + t.duration(seconds)
             }
             return Row(id: "route\(index + 1)", title: t("map_select_route") + " \(index + 1)", detail: detail) { [weak self] in
                 guard let self else { return }
@@ -298,7 +307,13 @@ import UIKit
         guard path.count >= 2 else { throw LocationProblem("missingGeometry", stage: "route") }
         routePath = path
         chosenRoute = index
-        routeSummary = t("preview_route") + " \(index) · \(line.distance) m"
+        let seconds: Int?
+        if let time = line.duration as BMKTime? {
+            let days = Int(time.dates), hours = Int(time.hours)
+            let minutes = Int(time.minutes), remainder = Int(time.seconds)
+            seconds = days * 86400 + hours * 3600 + minutes * 60 + remainder
+        } else { seconds = nil }
+        routeSummary = t.distance(Double(line.distance)) + (seconds.map { " · " + t.duration($0) } ?? "")
         message = routeSummary
         screen?.openWorkspace(.routeDetail)
         fitVisibleRoute()
@@ -306,14 +321,17 @@ import UIKit
     private func submit<T>(_ query: MapQuery<T>, rows makeRows: @escaping (T) -> [Row]) throws {
         guard let search else { return }
         request?.close()
-        rows = []; message = t("request_pending")
+        rows = []; queryPhase = .loading; queryTechnical = ""; message = t("query_loading")
         request = try search.submit(query, timeoutMs: 30000) { [weak self] result in
             guard let self else { return }
             switch result {
-            case .failure(let e): self.message = self.t.problem(e)
+            case .failure(let e):
+                self.queryPhase = .failed; self.message = self.t("query_failed"); self.queryTechnical = self.t.problem(e)
             case .success(let r):
                 self.rows = r.value.map(makeRows) ?? []
-                self.message = "\(query.operation) · \(r.providerCode) · \(self.rows.count)"
+                self.queryPhase = r.providerCode == 0 ? .loaded : .failed
+                self.message = r.providerCode == 0 ? String(format: self.t("query_count"), self.rows.count) : self.t("query_failed")
+                self.queryTechnical = "\(query.operation) · \(r.providerCode) · \(self.rows.count)"
             }
         }
     }
@@ -347,6 +365,7 @@ import UIKit
         owner.mapScreen.releaseWorkspace(self)
         map = nil
         rows = []; floor = nil; ready = false; message = ""; selectedCity = nil
+        queryPhase = .idle; queryTechnical = ""
         objectID = nil; objectName = ""; vertices = []; kind = .point
         routePath = []; routeSummary = ""; chosenRoute = nil
         term = "公园"; city = "北京"; origin = ""; destination = ""

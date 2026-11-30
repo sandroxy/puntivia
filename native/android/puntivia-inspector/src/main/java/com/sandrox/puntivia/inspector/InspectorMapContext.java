@@ -1,0 +1,45 @@
+package com.sandrox.puntivia.inspector;
+
+import com.sandrox.puntivia.location.*;
+import com.sandrox.puntivia.map.PuntiviaMap;
+
+/** One card context; recorded coordinates and accuracy remain independent of live device observations. */
+final class InspectorMapContext {
+    enum Kind { DEVICE, POINT, HISTORY, ROUTE }
+    final Kind kind;
+    final GeoPoint point, original;
+    final String name, identifier, address, summary;
+    final PuntiviaMap.BasemapPlace place;
+    final InspectorHistoryDatabase.Record record;
+    private InspectorMapContext(Kind kind, GeoPoint point, GeoPoint original, String name, String identifier,
+            String address, String summary, PuntiviaMap.BasemapPlace place, InspectorHistoryDatabase.Record record) {
+        this.kind = kind; this.point = point; this.original = original; this.name = name; this.identifier = identifier;
+        this.address = address; this.summary = summary; this.place = place; this.record = record;
+    }
+    static InspectorMapContext device() { return new InspectorMapContext(Kind.DEVICE, null, null, null, null, null, null, null, null); }
+    static InspectorMapContext point(GeoPoint point, String name, String identifier, String address, PuntiviaMap.BasemapPlace place) {
+        return new InspectorMapContext(Kind.POINT, point, null, name, identifier, address, null, place, null);
+    }
+    static InspectorMapContext route(String title, String summary) {
+        return new InspectorMapContext(Kind.ROUTE, null, null, title, null, null, summary, null, null);
+    }
+    static GeoPoint coordinate(InspectorHistoryDatabase.Record record) {
+        String system = record.fields.get("coordinateSystem"), latitude = record.fields.get("latitude"), longitude = record.fields.get("longitude");
+        if (latitude == null || longitude == null || system == null) throw new LocationProblem("missingCoordinate", "history", "This record has no coordinate");
+        CoordinateSystem crs = null;
+        for (CoordinateSystem value : CoordinateSystem.values()) if (value.identifier.equals(system)) crs = value;
+        if (crs == null) throw new LocationProblem("invalidCoordinateSystem", "history", "Unknown recorded coordinate system");
+        try { return new GeoPoint(Double.parseDouble(latitude), Double.parseDouble(longitude), crs); }
+        catch (NumberFormatException e) { throw new LocationProblem("invalidCoordinate", "history", "Invalid recorded coordinate"); }
+    }
+    static InspectorMapContext history(InspectorHistoryDatabase.Record record, PuntiviaLocation runtime) {
+        GeoPoint original = coordinate(record), display = original;
+        try { runtime.requireSupportedPoint(original); }
+        catch (LocationProblem error) {
+            if (!"coordinateSystemMismatch".equals(error.code) || original.coordinateSystem == runtime.coordinateSystem || !runtime.operations.covers(original)) throw error;
+            display = runtime.operations.convert(original, runtime.coordinateSystem);
+            runtime.requireSupportedPoint(display);
+        }
+        return new InspectorMapContext(Kind.HISTORY, display, original, null, null, null, null, null, record);
+    }
+}

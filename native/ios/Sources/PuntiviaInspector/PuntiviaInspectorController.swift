@@ -47,6 +47,7 @@ import UIKit
 public final class PuntiviaInspectorController: UITabBarController, UITabBarControllerDelegate,
     CLLocationManagerDelegate
 {
+    public override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .allButUpsideDown }
     let configurationEditor = InspectorConfigurationEditor()
     let viewportPolicy = InspectorViewportPolicy()
     let requestPolicy = InspectorRequestPolicy()
@@ -193,12 +194,23 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
             config.cornerStyle = .capsule
             config.title = copy(tabNames[tab.tag])
             config.image = InspectorStyle.icon(tabIcons[tab.tag], size: 18)
-            config.titleTextAttributesTransformer = .init { a in var v = a; v.font = InspectorStyle.text(12, .semibold); return v }
+            config.titleTextAttributesTransformer = .init { attributes in
+                var value = attributes
+                // Keep persistent navigation on one line; page content continues scaling freely.
+                value.font = UIFontMetrics(forTextStyle: .caption1).scaledFont(
+                    for: .systemFont(ofSize: 12, weight: .semibold), maximumPointSize: 16)
+                return value
+            }
+            config.titleLineBreakMode = .byClipping
+            config.contentInsets = .init(top: 4, leading: 3, bottom: 4, trailing: 3)
             config.preferredSymbolConfigurationForImage = .init(pointSize: 15)
             config.imagePlacement = .top
             config.imagePadding = 3
             config.baseForegroundColor = active ? .pvSelectedInk : .pvDockText
             tab.configuration = config
+            tab.titleLabel?.numberOfLines = 1
+            tab.titleLabel?.adjustsFontSizeToFitWidth = true
+            tab.titleLabel?.minimumScaleFactor = 0.75
             tab.accessibilityTraits = active ? [.button, .selected] : .button
         }
     }

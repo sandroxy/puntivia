@@ -115,7 +115,8 @@ import SwiftUI
                 TextField(t("fence_name"), text: $state.label).accessibilityIdentifier("puntivia.fenceName")
                 Text(t(state.polygon ? "vertices" : "edit_coordinates")).font(InspectorToolComponents.font(12))
                 TextEditor(text: $state.coordinates).frame(minHeight: state.polygon ? 75 : 44).accessibilityIdentifier("puntivia.fenceCoordinates")
-                Button(t("sample_scope")) { state.seedGeometry() }.accessibilityIdentifier("puntivia.fenceUseSample")
+                Button { state.seedGeometry() } label: { InspectorToolComponents.action(t("sample_scope"), icon: "target") }
+                    .accessibilityIdentifier("puntivia.fenceUseSample")
                 if !state.polygon {
                     TextField(t("radius_metres"), text: $state.radius).keyboardType(.decimalPad).accessibilityIdentifier("puntivia.fenceRadius")
                 }

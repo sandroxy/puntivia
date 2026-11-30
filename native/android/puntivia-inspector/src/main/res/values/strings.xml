@@ -148,7 +148,7 @@
     <string name="pv_map_attempt">Map</string>
     <string name="pv_location_attempt">Location request</string>
     <string name="pv_first_accepted">Location fix accepted</string>
-    <string name="pv_fresh_ago">Sampled %d s ago</string>
+    <string name="pv_fresh_ago">Sampled %1$s ago</string>
     <string name="pv_permission_state">Location status</string>
     <string name="pv_map_blank">Enable the map</string>
     <string name="pv_map_open_select">Open map to select a point</string>
@@ -167,7 +167,7 @@
     <string name="pv_auth_failed">Authentication failed</string>
     <string name="pv_first_timeout">First fix timed out</string>
     <string name="pv_brand_name" translatable="false">Puntivia</string>
-    <string name="pv_received_ago">Received %d s ago · sample time unknown</string>
+    <string name="pv_received_ago">Received %1$s ago · sample time unknown</string>
     <string name="pv_device_fix">Device fix used</string>
     <string name="pv_device_time">Device fix time</string>
     <string name="pv_radius_positive">Enter a positive whole number in meters</string>
@@ -320,7 +320,7 @@
     <string name="pv_risk_query">Read risk from this sample</string>
     <string name="pv_map_lab">Map objects</string>
     <string name="pv_map_search">Place search</string>
-    <string name="pv_route_preview">Route planning and preview</string>
+    <string name="pv_route_preview">Route planning</string>
     <string name="pv_offline_maps">Offline basemaps</string>
     <string name="pv_maps_section">Map tools</string>
     <string name="pv_map_objects">Map objects</string>
@@ -375,7 +375,7 @@
     <string name="pv_map_heat">Heatmap</string>
     <string name="pv_map_cluster">Point clustering</string>
     <string name="pv_map_trace">Trajectory</string>
-    <string name="pv_map_select_route">Preview alternative</string>
+    <string name="pv_map_select_route">Route</string>
     <string name="pv_sdk_ready">Basemap ready</string>
     <string name="pv_map_utilities">Spatial tools</string>
     <string name="pv_map_measure">Measure reference geometry</string>

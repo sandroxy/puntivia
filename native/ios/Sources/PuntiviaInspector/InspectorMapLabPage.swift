@@ -28,7 +28,7 @@ import SwiftUI
         } else if !screen.owner.runtime.hasConsent {
             Button(t("grant")) { screen.owner.accessAction() }.accessibilityIdentifier("puntivia.grant")
         } else {
-            if !state.message.isEmpty { Text(state.message).font(InspectorToolComponents.font(12))
+            if !state.message.isEmpty && screen.page != .routeDetail && (!([.mapSearch, .routes].contains(screen.page)) || ![t("query_loading"), t("query_failed")].contains(state.message)) { Text(state.message).font(InspectorToolComponents.font(12))
                 .foregroundColor(InspectorToolComponents.color(.pvSub)).fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("puntivia.mapOutcome").padding(.bottom, 8) }
             switch screen.page {
@@ -43,6 +43,12 @@ import SwiftUI
             case .mapSearch: placeSearch
             case .routes: routes
             default: offline
+            }
+            if [.mapSearch, .routes, .routeDetail].contains(screen.page), !state.queryTechnical.isEmpty {
+                DisclosureGroup(t("history_technical")) {
+                    Text(state.queryTechnical).font(InspectorToolComponents.font(12)).frame(maxWidth: .infinity, alignment: .leading)
+                }.font(InspectorToolComponents.font(13, .semibold)).padding(13).toolPanel().padding(.top, 12)
+                    .accessibilityIdentifier("puntivia.queryTechnical")
             }
         }
     }
@@ -130,9 +136,8 @@ import SwiftUI
     @ViewBuilder private var routes: some View {
         routeEndpoint(start: true)
         routeEndpoint(start: false).padding(.top, 10)
-        InspectorToolComponents.section(t("route_mode"))
         InspectorChoiceField(t: t, title: t("route_mode"), id: "routeMode", names: InspectorMapLab.routeModes.map(t.callAsFunction),
-                            ids: InspectorMapLab.routeModes, index: state.routeMode) { state.routeMode = $0 }
+                            ids: InspectorMapLab.routeModes, index: state.routeMode) { state.routeMode = $0 }.padding(.top, 14)
         if state.routeMode == 3 { field("search_region", $state.city).toolPanel().padding(.top, 10) }
         results("view_routes")
     }
@@ -141,11 +146,13 @@ import SwiftUI
             InspectorChoiceField(t: t, title: t(start ? "input_start" : "input_end"), id: start ? "routeOrigin" : "routeDestination",
                 names: [t("manual_coordinate"), t("use_current_position"), t("use_selected_position")],
                 ids: ["endpoint.manual", "endpoint.current", "endpoint.selected"], index: start ? state.originSource : state.destinationSource,
-                hint: (start ? state.origin : state.destination) + " · " + state.endpointSystem(start: start)) { index in
+                hint: (start ? state.originSource : state.destinationSource) == 0 ? nil : (start ? state.origin : state.destination) + " · " + state.endpointSystem(start: start)) { index in
                 state.perform { try state.useEndpoint(start: start, source: index) }
             }
             if (start ? state.originSource : state.destinationSource) == 0 {
-                field(start ? "input_start" : "input_end", start ? $state.origin : $state.destination)
+                InspectorToolComponents.rule
+                field("edit_coordinates", start ? $state.origin : $state.destination)
+                Text(state.endpointSystem(start: start)).font(InspectorToolComponents.font(11)).foregroundColor(InspectorToolComponents.color(.pvSub)).padding(.bottom, 10)
             }
         }.toolPanel()
     }
@@ -183,7 +190,8 @@ import SwiftUI
     @ViewBuilder private func results(_ label: String) -> some View {
         InspectorToolComponents.section(t(label))
         if state.rows.isEmpty {
-            InspectorToolComponents.row(t("not_registered")).toolPanel()
+            Text(t(state.queryPhase == .loading ? "query_loading" : state.queryPhase == .failed ? "query_failed" : state.queryPhase == .idle && screen.page == .routes ? "routes_empty_hint" : state.queryPhase == .idle && screen.page == .mapSearch ? "search_empty_hint" : "not_registered")).font(InspectorToolComponents.font(13)).foregroundColor(InspectorToolComponents.color(.pvSub))
+                .frame(maxWidth: .infinity, alignment: .leading).padding(13).toolPanel()
         } else {
             VStack(spacing: 0) {
                 ForEach(state.rows) { row in

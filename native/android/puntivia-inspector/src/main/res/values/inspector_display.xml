@@ -211,7 +211,7 @@
     <string name="pv_hint_service">Start, stop and authorization changes</string>
     <string name="pv_hint_indoor">Package, coverage, mode and measured floor</string>
     <string name="pv_hint_component">Runtime, dependencies and device evidence</string>
-    <string name="pv_hint_places">Attached, reverse, tapped and keyword results</string>
+    <string name="pv_hint_places">Find places by keyword and city</string>
     <string name="pv_hint_routes">Calculate, compare and preview routes</string>
     <string name="pv_only_single_path">Only applies to an independent single fix</string>
 </resources>

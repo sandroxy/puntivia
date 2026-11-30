@@ -152,15 +152,14 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     private final InspectorAddress deviceAddress = new InspectorAddress(),
                                    pickedAddress = new InspectorAddress();
     private LocationFix fix;
-    private PuntiviaMap.BasemapPlace selectedPlace;
     PuntiviaMap.BasemapPlace inspectedPlace() {
-        return selectedPlace;
+        return context.place;
     }
     com.sandrox.puntivia.map.PlaceAddress inspectedAddress() {
-        return selected == null ? deviceAddress.result : pickedAddress.result;
+        return context.point == null ? deviceAddress.result : pickedAddress.result;
     }
     LocationFix displayedFix() { return fix; }
-    private GeoPoint selected;
+    private InspectorMapContext context = InspectorMapContext.device();
     private boolean pendingReference, overseasReference;
     private LocationProblem locationError, mapError;
     @Override
@@ -259,20 +258,21 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             updateCompass();
         });
 
+        ui.readings.onLayout = () -> ui.sheet.resized();
         ui.readings.nearby.setOnClickListener(v -> {
-            GeoPoint point = selected != null ? selected : fix == null ? null : fix.coordinate;
+            GeoPoint point = context.point != null ? context.point : fix == null ? null : fix.coordinate;
             if (point != null)
-                sections[0].openNearby(point, selected == null ? deviceAddress.result : pickedAddress.result);
+                sections[0].openNearby(point, context.point == null ? deviceAddress.result : pickedAddress.result);
         });
         ui.readings.radius.setOnClickListener(v -> editRadius(this::render));
         ui.readings.range.setOnClickListener(v -> { toggleArea(); render(); });
         ui.readings.copy.setOnClickListener(v -> {
-            GeoPoint point = selected != null ? selected : fix != null ? fix.coordinate : null;
+            GeoPoint point = context.point != null ? context.point : fix != null ? fix.coordinate : null;
             if (point != null)
                 copyCoordinates(point);
         });
         ui.readings.address.setOnClickListener(v -> {
-            InspectorAddress address = selected == null ? deviceAddress : pickedAddress;
+            InspectorAddress address = context.point == null ? deviceAddress : pickedAddress;
             if (address.failed) {
                 address.clear();
                 render();
@@ -497,8 +497,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         stopMapWatch();
         for (InspectorTools section : sections) section.clear();
         fix = null;
-        selected = null;
-        selectedPlace = null;
+        context = InspectorMapContext.device();
         pendingReference = false;
         locationError = null;
         mapError = null;
@@ -530,7 +529,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     void beginDrawing(InspectorDrawing editor) {
         if (drawing != editor && drawing != null) drawing.hideDraft(map);
         drawing = editor; workspaceFocus = null; centerOnNextFix = false; pendingFocus = null;
-        selected = null; selectedPlace = null; if (map != null) map.clearPoint();
+        context = InspectorMapContext.device(); if (map != null) map.clearPoint();
         projectMap(); refreshDrawing(); if (map != null) map.view().requestFocus();
     }
     void endDrawing(InspectorDrawing editor) { if (drawing == editor) { drawing = null; refreshDrawing(); } }
@@ -550,10 +549,17 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         drawing = null; refreshDrawing(); centerOnNextFix = false; pendingFocus = null;
         workspaceFocus = focus; projectMap(); applyWorkspaceFocus();
     }
-    GeoPoint selectedCoordinate() { return runtime.hasConsent() ? selected : null; }
-    void showWorkspacePoint(GeoPoint point) { showWorkspace(() -> select(point)); }
-    void fitWorkspace(java.util.List<GeoPoint> points) {
-        selected = null; selectedPlace = null; pickedAddress.clear();
+    GeoPoint selectedCoordinate() { return runtime.hasConsent() ? context.point : null; }
+    void showWorkspacePoint(GeoPoint point, String name, String identifier, String address) {
+        InspectorMapContext next = InspectorMapContext.point(point, name, identifier, address, null);
+        showWorkspace(() -> select(next));
+    }
+    void showHistory(InspectorHistoryDatabase.Record record) {
+        InspectorMapContext next = InspectorMapContext.history(record, runtime);
+        showWorkspace(() -> select(next));
+    }
+    void fitWorkspace(java.util.List<GeoPoint> points, String title, String summary) {
+        context = InspectorMapContext.route(title, summary); pickedAddress.clear();
         if (map != null) map.clearPoint(); updateArea();
         showWorkspace(() -> {
             map.fit(points, 24);
@@ -708,21 +714,24 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     private void updateArea() {
         if (map == null)
             return;
-        if (referenceArea && selected != null && referenceRadiusMeters != null)
-            map.setTargetArea(selected, referenceRadiusMeters);
+        if (referenceArea && context.kind == InspectorMapContext.Kind.POINT && referenceRadiusMeters != null)
+            map.setTargetArea(context.point, referenceRadiusMeters);
         else
             map.clearTargetArea();
     }
     private void select(GeoPoint point) { select(point, null); }
     private void select(GeoPoint point, PuntiviaMap.BasemapPlace place) {
+        select(InspectorMapContext.point(point, place == null ? null : place.name, place == null ? null : place.id, null, place));
+    }
+    private void select(InspectorMapContext next) {
+        GeoPoint point = next.point;
         if (map == null)
             return;
         centerOnNextFix = false;
         try {
             map.setPoint(point, false);
-            pickedAddress.clear();
-            selected = point;
-            selectedPlace = place;
+            pickedAddress.clear(); ui.readings.resetDisclosures();
+            context = next;
             updateArea();
             pendingFocus = point;
             scheduleFocus();
@@ -815,11 +824,10 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
 
     private void recenter() {
-        if (selected != null) {
+        if (context.kind != InspectorMapContext.Kind.DEVICE) {
             if (map != null)
                 map.clearPoint();
-            selected = null;
-            selectedPlace = null;
+            context = InspectorMapContext.device();
             updateArea();
             pickedAddress.clear();
             pendingFocus = null;
@@ -866,7 +874,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         ui.mapSlot.setContentDescription(center == null ? ui.s(pv_map) : fmt.row(pv_map, fmt.point(center)));
         ui.placeMarker(ui.deviceMarker,
                 projected(map != null && ready() && fix != null ? fix.coordinate : null), false);
-        ui.placeMarker(ui.selectedMarker, projected(selected), true);
+        ui.placeMarker(ui.selectedMarker, projected(context.point), true);
         ui.needle.setRotation(angle);
         ui.north.setContentDescription(ui.s(pv_north_reset) + " · " + Math.round(angle) + "°");
         ui.north.setVisibility(map == null || drawing != null ? View.GONE : View.VISIBLE);
@@ -920,96 +928,80 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                 : mapRequests.running() ? pv_searching
                                         : pv_idle;
         boolean missingKey = allowed && mapError != null && "missingKey".equals(mapError.code);
-        boolean picked = selected != null && allowed;
-        GeoPoint shown = picked ? selected : fix == null ? null : fix.coordinate;
-        String crs = shown == null ? runtime.coordinateSystem.identifier : shown.coordinateSystem.identifier;
-        ui.title.setText(picked                                               ? pv_selection
-                        : fix != null && allowed && (!service || !permission) ? pv_previous
-                        : missingKey                                          ? pv_map_error
-                                                                              : state);
-        ui.blank.setVisibility(map == null ? View.VISIBLE : View.GONE);
-        ui.blankTitle.setText(allowed ? pv_map_error : pv_map_blank);
-        ui.blankNote.setText(allowed ? pv_no_fix : pv_map_notice);
-        ui.mode.setText(picked                             ? pv_manual_selection
-                        : allowed && service && permission ? pv_live_location
-                                                           : pv_permission_state);
-        if (!picked && allowed && fix != null)
-            ui.mode.setText(fmt.source(fix.details));
-        ui.modeIcon.setImageResource(picked ? R.drawable.pv_pin : R.drawable.pv_pulse);
-        ui.liveDot.setVisibility(picked ? View.GONE : View.VISIBLE);
-        ui.liveDot.setBackground(ui.shape(usableFix() ? ui.success : ui.muted, 3, false));
-        ui.subtitle.setPadding(picked ? 0 : ui.dp(6), 0, 0, 0);
-        String subtitle = picked ? fmt.point(selected)
-                : fix == null    ? ui.s(pv_no_fix)
-                                 : fmt.age(fix, age);
-        if (picked && foreground && map != null && mapVisible) {
-            pickedAddress.update(map, selected, false, this::render);
-            subtitle = selectedPlace != null && selectedPlace.name != null ? selectedPlace.name
-                    + (selectedPlace.id == null ? "" : " · " + selectedPlace.id)
-                    : pickedAddress.address != null ? pickedAddress.address
-                    : pickedAddress.failed           ? fmt.point(selected)
-                                                     : ui.s(pv_address_loading);
-        } else if ((!allowed || !permission) && !providesAccessControls())
-            subtitle = ui.s(pv_permission_hint);
-        else if (!allowed)
-            subtitle = ui.s(pv_map_notice);
-        else if (mapError != null)
-            subtitle = fmt.problem(mapError);
-        else if (locationError != null)
-            subtitle = fmt.problem(locationError);
-        else if (permission && !precise())
-            subtitle += " · " + ui.s(pv_approx);
-        if (picked && referenceArea) {
-            subtitle = fix != null && selected.coordinateSystem == fix.coordinate.coordinateSystem
-                    ? Math.round(selected.distanceTo(fix.coordinate)) + " m · "
-                            + ui.s(usableFix() ? pv_current : pv_previous)
-                    : ui.s(pv_reference_pending);
+        boolean picked = context.point != null && allowed;
+        InspectorHistoryDatabase.Record record = allowed ? context.record : null;
+        boolean route = allowed && context.kind == InspectorMapContext.Kind.ROUTE;
+        GeoPoint shown = picked ? context.point : route || fix == null ? null : fix.coordinate;
+        InspectorAddress address = picked ? pickedAddress : deviceAddress;
+        if (shown != null && record == null && foreground && mapVisible && map != null && allowed && (picked || ready()))
+            address.update(map, shown, !picked, this::render);
+        String addressTitle = address.result == null ? null : address.result.street != null
+                ? address.result.street + (address.result.streetNumber == null ? "" : address.result.streetNumber)
+                : address.result.district != null ? address.result.district : address.result.formatted;
+        String title = ui.s(fix != null && allowed && (!service || !permission) ? pv_previous : missingKey ? pv_map_error : state);
+        String subtitle = fix == null ? ui.s(pv_no_fix) : ui.s(state) + " · " + fmt.age(fix, age);
+        if (record != null) {
+            title = fmt.historyOutcome(record.outcome);
+            subtitle = fmt.historyTime(record.fields.containsKey("sampledAtMs") ? Long.parseLong(record.fields.get("sampledAtMs")) : record.receivedAtMs);
+        } else if (route) { title = context.name; subtitle = context.summary;
+        } else if (picked) {
+            title = context.name != null ? context.name : addressTitle != null ? addressTitle : ui.s(pv_selection);
+            subtitle = context.address != null ? context.address : address.result != null && address.result.description != null ? address.result.description : ui.s(pv_manual_selection);
+        } else if ((!allowed || !permission) && !providesAccessControls()) subtitle = ui.s(pv_permission_hint);
+        else if (!allowed) subtitle = ui.s(pv_map_notice);
+        else if (mapError != null || locationError != null) subtitle = ui.s(pv_map_update_failed);
+        else {
+            if (ready() && addressTitle != null) title = addressTitle;
+            if (permission && !precise()) subtitle += " · " + ui.s(pv_approx);
         }
-        ui.subtitle.setText(subtitle);
-        boolean details = allowed && shown != null;
-        ui.header.setEnabled(details);
-        ui.arrow.setVisibility(details ? View.VISIBLE : View.GONE);
-        ui.accuracyMetric.setVisibility(
-                !picked && fix != null && fix.horizontalAccuracyMeters != null && permission && service
-                        ? View.VISIBLE
-                        : View.GONE);
-        if (fix != null && fix.horizontalAccuracyMeters != null)
-            ui.readout.setText(ui.measurement(
-                    String.format(java.util.Locale.getDefault(), "%.0f", fix.horizontalAccuracyMeters), "m",
-                    22));
-        ui.disclosure.setContentDescription(
-                ui.s(expanded ? pv_collapse : pv_expand) + ". " + ui.title.getText() + ". " + subtitle);
-        ui.disclosure(expanded);
-        ui.disclosureHint.setVisibility(details ? View.VISIBLE : View.GONE);
-        if (!details)
-            ui.sheet.collapseEmpty();
-        java.util.List<android.util.Pair<Integer, String>> fields = new java.util.ArrayList<>();
-        String spoken = picked ? fmt.point(selected) : fmt.sample(fix);
-        if (picked) {
+        ui.title.setText(title); ui.subtitle.setText(subtitle);
+        ui.blank.setVisibility(map == null ? View.VISIBLE : View.GONE);
+        ui.blankTitle.setText(allowed ? pv_map_error : pv_map_blank); ui.blankNote.setText(allowed ? pv_no_fix : pv_map_notice);
+        ui.mode.setText(record != null ? pv_history_position : route ? pv_route_preview : picked ? pv_manual_selection
+                : allowed && service && permission ? pv_live_location : pv_permission_state);
+        ui.modeIcon.setImageResource(picked ? R.drawable.pv_pin : route ? R.drawable.pv_map : R.drawable.pv_pulse);
+        ui.liveDot.setVisibility(picked || route ? View.GONE : View.VISIBLE);
+        ui.liveDot.setBackground(ui.shape(usableFix() ? ui.success : ui.muted, 3, false));
+        ui.subtitle.setPadding(picked || route ? 0 : ui.dp(6), 0, 0, 0);
+        boolean details = allowed && (shown != null || mapError != null || locationError != null);
+        ui.header.setEnabled(details); ui.arrow.setVisibility(details ? View.VISIBLE : View.GONE);
+        Double accuracy = record != null ? record.fields.containsKey("accuracyMeters") ? Double.valueOf(record.fields.get("accuracyMeters")) : null
+                : picked || route || fix == null ? null : fix.horizontalAccuracyMeters;
+        ui.accuracyMetric.setVisibility(accuracy != null && (picked || permission && service) ? View.VISIBLE : View.GONE);
+        if (accuracy != null) ui.readout.setText(ui.measurement(String.format(java.util.Locale.getDefault(), "%.0f", accuracy), "m", 15));
+        ui.disclosure.setContentDescription(ui.s(expanded ? pv_collapse : pv_expand) + ". " + title + ". " + subtitle + (shown == null ? "" : ". " + fmt.point(shown)));
+        ui.disclosure(expanded); ui.disclosureHint.setVisibility(details ? View.VISIBLE : View.GONE);
+        if (!details) ui.sheet.collapseEmpty();
+        java.util.List<android.util.Pair<Integer,String>> fields = new java.util.ArrayList<>(), technical = new java.util.ArrayList<>();
+        if (record != null) {
+            fields.add(android.util.Pair.create(pv_history_result, fmt.historyOutcome(record.outcome)));
+            fields.add(android.util.Pair.create(pv_history_sampled, record.fields.containsKey("sampledAtMs") ? fmt.historyTime(Long.parseLong(record.fields.get("sampledAtMs"))) : ui.s(pv_field_absent)));
+            fields.add(android.util.Pair.create(pv_history_received, fmt.historyTime(record.receivedAtMs)));
+            fields.add(android.util.Pair.create(pv_history_accuracy, record.fields.containsKey("accuracyMeters") ? record.fields.get("accuracyMeters") + " m" : ui.s(pv_field_absent)));
+            technical.add(android.util.Pair.create(pv_history_original_coordinate, fmt.point(context.original)));
+            technical.add(android.util.Pair.create(pv_history_native_outcome, record.outcome));
+            technical.add(android.util.Pair.create(pv_history_record_id, record.id));
+        } else if (picked) {
             ui.readings.range.setText(referenceArea ? pv_area_clear : pv_area_action);
-            ui.readings.radius.setText(ui.s(pv_target_range) + "   " + radiusLabel() + "  ›");
-            if (referenceArea && fix != null && selected.coordinateSystem == fix.coordinate.coordinateSystem) {
-                fields.add(android.util.Pair.create(pv_target_distance, String.format(
-                        java.util.Locale.getDefault(), "%.0f m", selected.distanceTo(fix.coordinate))));
+            ui.readings.radius.setText(ui.s(pv_target_range) + "  " + radiusLabel());
+            if (referenceArea && fix != null && context.point.coordinateSystem == fix.coordinate.coordinateSystem) {
+                fields.add(android.util.Pair.create(pv_target_distance, String.format(java.util.Locale.getDefault(), "%.0f m", context.point.distanceTo(fix.coordinate))));
                 fields.add(android.util.Pair.create(pv_device_fix, ui.s(usableFix() ? pv_current : pv_previous)));
                 fields.add(android.util.Pair.create(pv_device_time, fmt.age(fix, age)));
-                fields.add(android.util.Pair.create(pv_source, fmt.source(fix.details)));
-                fields.add(android.util.Pair.create(pv_accuracy, fmt.accuracy(fix)));
-            } else if (referenceArea)
-                fields.add(android.util.Pair.create(pv_target_distance, ui.s(pv_no_fix)));
-            spoken += "\n" + fmt.row(pv_target_range, radiusLabel());
-            for (android.util.Pair<Integer, String> field : fields) spoken += "\n" + fmt.row(field.first, field.second);
-        } else if (!picked && allowed && fix != null)
-            fields.addAll(fmt.observations(fix, usableFix() ? bearing : null));
-        if (!picked)
-            fields.removeIf(field -> field.first == pv_source);
+                fields.add(android.util.Pair.create(pv_device_accuracy, fmt.accuracy(fix)));
+                technical.add(android.util.Pair.create(pv_source, fmt.source(fix.details)));
+            } else if (referenceArea) fields.add(android.util.Pair.create(pv_target_distance, ui.s(pv_reference_pending)));
+            if (context.identifier != null) technical.add(android.util.Pair.create(pv_place_identifier, context.identifier));
+        } else if (fix != null && !route) fields.addAll(fmt.observations(fix, usableFix() ? bearing : null));
+        if (mapError != null || locationError != null) technical.add(android.util.Pair.create(pv_map_native_error, fmt.problem(mapError != null ? mapError : locationError)));
+        String spoken = picked ? fmt.point(context.point) : fmt.sample(fix);
+        if (picked) for (android.util.Pair<Integer,String> field : fields) spoken += "\n" + fmt.row(field.first, field.second);
+        ui.readings.update(allowed ? shown : null, picked, spoken, fields, technical);
+        ui.readings.rangeActions.setVisibility(picked && record == null ? View.VISIBLE : View.GONE);
         ui.readings.radius.setVisibility(referenceArea ? View.VISIBLE : View.GONE);
-        ui.readings.update(allowed ? shown : null, picked, spoken, fields);
-        showAddress(ui.readings.address, picked ? pickedAddress : deviceAddress,
-                picked ? selected
-                        : permission && service && fix != null ? fix.coordinate
-                                                               : null,
-                !picked);
+        showAddress(ui.readings.address, address, record == null ? shown : null, !picked);
+        if (context.address != null && picked && record == null) ui.readings.address.setText(context.address);
+        ui.sheet.resized();
         int returnText = picked && !usableFix() ? pv_end_selection : pv_return_device;
         boolean refreshing = mapRequests.phase() == InspectorMapRequests.Phase.REFRESHING;
         ui.recenterLabel.setText(refreshing ? pv_refreshing_location : returnText);

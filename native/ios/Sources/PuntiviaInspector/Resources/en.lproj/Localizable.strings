@@ -136,7 +136,7 @@
 "map_attempt" = "Map";
 "location_attempt" = "Location request";
 "first_accepted" = "Location fix accepted";
-"fresh_ago" = "Sampled %d s ago";
+"fresh_ago" = "Sampled %@ ago";
 "permission_state" = "Location status";
 "map_blank" = "Enable the map";
 "map_open_select" = "Open map to select a point";
@@ -151,7 +151,7 @@
 "auth_check" = "Authentication started";
 "auth_failed" = "Authentication failed";
 "first_timeout" = "First fix timed out";
-"received_ago" = "Received %ld s ago · sample time unknown";
+"received_ago" = "Received %@ ago · sample time unknown";
 "device_fix" = "Device fix used";
 "device_time" = "Device fix time";
 "radius_positive" = "Enter a positive whole number in meters";
@@ -312,7 +312,7 @@
 "risk_query" = "Read risk from this sample";
 "map_lab" = "Map objects";
 "map_search" = "Place search";
-"route_preview" = "Route planning and preview";
+"route_preview" = "Route planning";
 "offline_maps" = "Offline basemaps";
 "maps_section" = "Map tools";
 "map_objects" = "Map objects";
@@ -367,7 +367,7 @@
 "map_heat" = "Heatmap";
 "map_cluster" = "Point clustering";
 "map_trace" = "Trajectory";
-"map_select_route" = "Preview alternative";
+"map_select_route" = "Route";
 "sdk_ready" = "Basemap ready";
 "map_utilities" = "Spatial tools";
 "map_measure" = "Measure reference geometry";
@@ -598,7 +598,7 @@
 "hint_service" = "Start, stop and authorization changes";
 "hint_indoor" = "Package, coverage, mode and measured floor";
 "hint_component" = "Runtime, dependencies and device evidence";
-"hint_places" = "Attached, reverse, tapped and keyword results";
+"hint_places" = "Find places by keyword and city";
 "hint_routes" = "Calculate, compare and preview routes";
 "only_single_path" = "Only applies to an independent single fix";
 
@@ -699,3 +699,26 @@
 
 "preparing_service" = "Preparing the location session…";
 "cancel_preparation" = "Cancel preparation";
+
+"map_observations" = "More observations";
+"map_update_failed" = "Unable to update. Retry, or open details for the original error.";
+"map_native_error" = "Original error";
+"device_accuracy" = "Device accuracy";
+"place_identifier" = "Place identifier";
+"history_original_coordinate" = "Original recorded coordinate";
+"history_native_outcome" = "Original processing reason";
+"history_record_id" = "Record identifier";
+"history_invalid_coordinate" = "Invalid coordinate · discarded";
+"history_cached" = "Cached response · discarded";
+"history_duplicate" = "Repeated sample time · discarded";
+"history_out_of_order" = "Out-of-order sample · discarded";
+"history_map_unavailable" = "This record cannot be shown on the current map. Its original coordinates remain available to read and copy. If conversion is unsupported, choose the recorded coordinate system in Location configuration and restart the app.";
+"query_loading" = "Searching…";
+"query_failed" = "The request did not succeed. Adjust the inputs and retry; the original response is in Technical details.";
+"query_cancelled" = "Request cancelled. Submit again to retry.";
+"query_count" = "Found %d results";
+"search_empty_hint" = "Enter a keyword and city, then tap Search at the top right.";
+"routes_empty_hint" = "Choose the endpoints and travel mode, then tap Plan at the top right.";
+"duration_seconds" = "%d sec";
+"duration_minutes" = "%d min";
+"duration_hours" = "%1$d hr %2$d min";
