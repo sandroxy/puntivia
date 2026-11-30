@@ -22,6 +22,7 @@ import SwiftUI
     @State private var silence = ""
     @State private var customSilence = false
     @State private var error = ""
+    @State private var satellite = false
     @State private var initialized = false
     private var t: InspectorText { screen.t }
     private var map: InspectorMapScreen { screen.owner.mapScreen }
@@ -47,6 +48,7 @@ import SwiftUI
         centerSpecified = policy.center != nil
         zoomSpecified = policy.zoom != nil
         ringEnabled = map.showsReferenceArea
+        satellite = map.showsSatellite
         latitude = policy.center.map { String($0.latitude) } ?? ""
         longitude = policy.center.map { String($0.longitude) } ?? ""
         zoom = policy.zoom.map { String($0) } ?? ""
@@ -56,6 +58,15 @@ import SwiftUI
         silence = timingPolicy.staleAfterMs.map { String(Double($0) / 1000) } ?? ""
     }
     @ViewBuilder private var viewport: some View {
+        UI.section(t("immediate_map_settings"))
+        InspectorChoiceField(t: t, title: t("basemap_choice"), id: "basemap", names: [t("base_standard"), t("base_satellite")],
+            ids: ["basemap.standard", "basemap.satellite"], index: satellite ? 1 : 0) { index in
+                if map.showsSatellite != (index == 1) { map.toggleSatellite() }
+                satellite = map.showsSatellite
+            }
+        Button { screen.open(.mapLayers) } label: { UI.row(t("map_layers"), icon: "chevron") }
+            .accessibilityIdentifier("puntivia.map_layers").toolPanel().padding(.top, 10)
+
         UI.section(t("applied_map"))
         VStack(spacing: 0) {
             UI.row(t("initial_center"), value: policy.center.map(t.point) ?? t("center_unspecified"))

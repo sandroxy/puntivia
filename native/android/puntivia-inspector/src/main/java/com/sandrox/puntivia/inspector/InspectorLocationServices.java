@@ -25,7 +25,7 @@ final class InspectorLocationServices {
     private int generation;
     private TextView output;
     private LinearLayout registered;
-    private InspectorToolLayout.Row watchRow, backgroundRow;
+    private InspectorToolLayout.Row backgroundRow;
     private String fenceRequest, fenceId;
     private int shape;
     private android.widget.EditText[] fenceInputs;
@@ -40,7 +40,7 @@ final class InspectorLocationServices {
     boolean handles(InspectorTools.Page page) {
         return page == InspectorTools.Page.ATTACHED || page == InspectorTools.Page.QUERIES || fenceFlow(page)
                 || page == InspectorTools.Page.INDOOR || page == InspectorTools.Page.WEAK
-                || page == InspectorTools.Page.COMPONENTS || page == InspectorTools.Page.SERVICES;
+                || page == InspectorTools.Page.COMPONENTS || page == InspectorTools.Page.SERVICES || page == InspectorTools.Page.HOST_SERVICES;
     }
     int title(InspectorTools.Page page) {
         switch (page) {
@@ -57,68 +57,12 @@ final class InspectorLocationServices {
                 return pv_offline_location;
             case COMPONENTS:
                 return pv_runtime_components;
+            case HOST_SERVICES: return pv_host_services;
             default: return pv_provider_services;
         }
     }
     private String s(int id) {
         return host.ui.s(id);
-    }
-    void menu() {
-        ProviderObservation raw = host.runtime.lastCallback();
-        layout.section(pv_recent_observation);
-        LinearLayout summary = layout.panel();
-        summary.setBackground(host.ui.shape(host.ui.dock, 15, false));
-        layout.pad(summary, 16, 14);
-        summary.addView(layout.text(s(pv_recent_observation), 12, host.ui.dockText, false));
-        LinearLayout value = host.ui.row();
-        layout.flexible(value,
-                layout.text(raw == null ? s(pv_wait_for_sample) : host.fmt.eventName(raw.outcome), 21, host.ui.dockText,
-                        true));
-        if (raw != null && raw.accuracyMeters != null)
-            value.addView(layout.text(Math.round(raw.accuracyMeters) + " m", 25, host.ui.dockText, false));
-        summary.addView(value);
-        summary.addView(layout.text(
-                raw == null ? s(pv_no_observation) : host.fmt.clock(raw.receivedAtMs), 12, host.ui.dockText, false));
-        layout.section(pv_location_checks);
-        LinearLayout queries = layout.panel();
-        layout.row(queries, "locationCallback", s(pv_provider_result), s(pv_hint_callback_android),
-                R.drawable.pv_chevron, tools::openCallbacks);
-        links(queries, InspectorTools.Page.ATTACHED, InspectorTools.Page.QUERIES);
-        layout.section(pv_service_checks);
-        links(layout.panel(), InspectorTools.Page.FENCES, InspectorTools.Page.SERVICES, InspectorTools.Page.INDOOR,
-                InspectorTools.Page.WEAK, InspectorTools.Page.COMPONENTS);
-        layout.section(pv_config_observations);
-        layout.row(layout.panel(), "settings", s(pv_settings_title), "", R.drawable.pv_chevron, tools::openSettings);
-    }
-    private void links(LinearLayout group, InspectorTools.Page... pages) {
-        for (InspectorTools.Page page : pages) {
-            int title = title(page);
-            int hint;
-            switch (page) {
-                case ATTACHED:
-                    hint = pv_hint_attached;
-                    break;
-                case QUERIES:
-                    hint = pv_hint_query;
-                    break;
-                case FENCES:
-                    hint = pv_hint_fence;
-                    break;
-                case SERVICES:
-                    hint = pv_hint_service;
-                    break;
-                case INDOOR:
-                    hint = pv_hint_indoor;
-                    break;
-                case COMPONENTS:
-                    hint = pv_hint_component;
-                    break;
-                default:
-                    hint = 0;
-            }
-            layout.row(group, host.getResources().getResourceEntryName(title).substring(3), s(title),
-                    hint == 0 ? "" : s(hint), R.drawable.pv_chevron, () -> tools.open(page));
-        }
     }
     private void action(LinearLayout group, int name, Runnable command) {
         layout.row(group, host.getResources().getResourceEntryName(name).substring(3), s(name), "", R.drawable.pv_chevron, () -> invoke(command));
@@ -137,16 +81,15 @@ final class InspectorLocationServices {
     private void updateValues() {
         if (!isOpen) return;
         if (output != null) output.setText(events.isEmpty() ? s(pv_none) : android.text.TextUtils.join("\n", events));
-        if (watchRow != null) watchRow.name.setText(watch == null ? pv_active_client : pv_stop_client);
         if (backgroundRow != null) backgroundRow.name.setText(background == null ? pv_open_background : pv_stop_background);
         if (tools.page == InspectorTools.Page.FENCES) updateFences();
     }
     void render() {
         isOpen = true;
-        watchRow = backgroundRow = null;
+        backgroundRow = null;
         output = null; registered = null;
         LocationFix displayed = host.displayedFix();
-        if (sample == null && host.runtime.hasConsent()) sample = displayed;
+        if (watch == null && host.runtime.hasConsent()) sample = displayed;
         if (tools.page == InspectorTools.Page.ATTACHED) { attached(); return; }
         if (tools.page == InspectorTools.Page.FENCE_CREATE) {
             createFence(shape);
@@ -160,20 +103,20 @@ final class InspectorLocationServices {
         } else if (tools.page == InspectorTools.Page.FENCES) {
             fencePage();
         } else {
-            LinearLayout controls = layout.panel();
-            watchRow = layout.row(controls, "active_client", s(pv_active_client), s(pv_operating_hint), R.drawable.pv_pulse, () -> invoke(this::toggleWatch));
-            if (tools.page == InspectorTools.Page.QUERIES) queries(); else services();
+            if (tools.page == InspectorTools.Page.QUERIES) queries();
+            else if (tools.page == InspectorTools.Page.HOST_SERVICES) hostServices();
+            else services();
         }
         layout.section(pv_events_service);
         output = layout.note("");
         output.setTag("puntivia.serviceEvents");
         updateValues();
     }
-    private void toggleWatch() {
-        if (watch != null) { stopServices(); updateValues(); return; }
-        if (!host.ready()) { host.accessAction(); return; }
+    private boolean ensureWatch() {
+        if (watch != null) return true;
+        if (!host.ready()) { host.accessAction(); return false; }
         int session = ++generation;
-        watch = host.runtime.watch(90000, new PuntiviaLocation.Listener() {
+        watch = host.runtime.watch(host.requestPolicy.firstFixTimeoutMs, new PuntiviaLocation.Listener() {
             public void onFix(LocationFix fix) {
                 if (session != generation) return;
                 sample = fix;
@@ -186,12 +129,12 @@ final class InspectorLocationServices {
             }
         });
         updateValues();
+        return watch != null;
     }
     private void attached() {
         LinearLayout group = layout.panel();
-        watchRow = layout.row(group, "active_client", s(watch == null ? pv_active_client : pv_stop_client), "", R.drawable.pv_locate, () -> invoke(this::toggleWatch));
         LocationFix fix = sample;
-        layout.row(group, "attachedSample", s(pv_sample_input), fix == null ? s(pv_no_fix) :
+        layout.row(group, "attachedSample", s(pv_latest_map_sample), fix == null ? s(pv_no_fix) :
                 host.fmt.point(fix.coordinate) + " · " + host.fmt.clock(fix.receivedAtMs), 0, null);
         layout.note(s(pv_sample_attached_hint));
         if (fix == null) return;
@@ -238,6 +181,7 @@ final class InspectorLocationServices {
         }));
     }
     private void queries() {
+        layout.note(s(pv_operation_client_hint));
         LocationOperations ops = host.runtime.operations;
         layout.section(pv_query_input);
         LinearLayout group = layout.panel();
@@ -253,6 +197,7 @@ final class InspectorLocationServices {
             record(host.fmt.point(point()) + " → BD-09MC " + Math.round(metres.easting) + ", " + Math.round(metres.northing) + " m");
         });
         action(group, pv_hotspot_query, () -> {
+            if (!ensureWatch()) return;
             if (hotspot == null) hotspot = ops.observeHotspot(value -> record(s(pv_hotspot_query) + " · " + value.providerState));
             record(s(pv_request_pending) + " · " + ops.requestHotspot());
         });
@@ -262,39 +207,38 @@ final class InspectorLocationServices {
         });
     }
     private void services() {
-        LocationOperations ops = host.runtime.operations;
-        layout.section(pv_provider_services);
-        LinearLayout group = layout.panel();
-        backgroundRow = layout.row(group, "backgroundService", s(pv_open_background), "", R.drawable.pv_pulse, () -> invoke(() -> {
-            if (background != null) { background.close(); background = null; record(s(pv_stop_background)); return; }
-            if (watch == null) throw new LocationProblem("noActiveWatch", "background", s(pv_operating_hint));
+        layout.note(s(pv_background_task_hint));
+        backgroundRow = layout.row(layout.panel(), "backgroundService", s(pv_open_background), "", R.drawable.pv_pulse, () -> invoke(() -> {
+            if (background != null) { stopServices(); record(s(pv_stop_background)); return; }
             Notification notification = host.locationServiceNotification();
             if (notification == null) { record(s(pv_services_unavailable)); return; }
-            background = ops.startBackground(2268, notification);
-            record(s(pv_open_background));
+            if (!ensureWatch()) return;
+            try {
+                background = host.runtime.operations.startBackground(2268, notification);
+                record(s(pv_open_background));
+            } catch (RuntimeException error) { stopServices(); throw error; }
         }));
-        action(group, pv_stored_read, () -> {
-            LocationOperations.StoredPosition last = ops.readLastPosition();
-            record(last == null ? s(pv_none) : host.fmt.point(last.coordinate) + " · " + s(pv_stored_read) + " " +
-                    host.fmt.clock(last.readAtMs) + " · " + s(pv_sampled) + " " + (last.sampledAtMs == null ? s(pv_field_absent) : host.fmt.clock(last.sampledAtMs)));
-        });
-        action(group, pv_request_offline, () -> record(s(pv_request_offline) + " · " + ops.requestOffline()));
-        action(group, pv_version_read, () -> record(ops.sdkVersion()));
+    }
+    private void hostServices() {
+        LocationOperations ops = host.runtime.operations;
+        LinearLayout group = layout.panel();
         action(group, pv_wifi_settings, () -> host.startActivity(LocationOperations.wifiSettings()));
         action(group, pv_alert_location, () -> {
             if (reminder != null) { reminder.close(); reminder = null; record(s(pv_stop)); return; }
             layout.form(title(tools.page), new int[]{pv_edit_coordinates, pv_radius_metres}, new String[]{coordinateText(), ""}, values -> {
                 GeoPoint center = parse(values[0], host.runtime.coordinateSystem);
+                if (!ensureWatch()) return;
                 reminder = ops.remind(center, Float.parseFloat(values[1]), distance -> record(s(pv_alert_location) + " · " + Math.round(distance) + " m"));
                 record(s(pv_request_pending));
             });
         });
-        action(group, pv_web_assistant, () -> InspectorWebLocation.show(host, ops, this::record));
+        action(group, pv_web_assistant, () -> { if (ensureWatch()) InspectorWebLocation.show(host, ops, this::record); });
     }
     private void evidence() {
         LinearLayout box = layout.panel();
         if (tools.page == InspectorTools.Page.WEAK) {
             action(box, pv_stored_read, () -> {
+                if (!ensureWatch()) return;
                 LocationOperations.StoredPosition last = host.runtime.operations.readLastPosition();
                 record
                 (last == null ? s(pv_none)
@@ -303,8 +247,10 @@ final class InspectorLocationServices {
                                         + (last.sampledAtMs == null ? s(pv_unknown)
                                                                     : host.fmt.clock(last.sampledAtMs)));
             });
-            action(box, pv_request_offline,
-                    () -> record(s(pv_request_offline) + " · " + host.runtime.operations.requestOffline()));
+            layout.note(s(pv_operation_client_hint));
+            action(box, pv_request_offline, () -> {
+                if (ensureWatch()) record(s(pv_request_offline) + " · " + host.runtime.operations.requestOffline());
+            });
             return;
         }
         layout.row(box, "locationComponent", s(pv_component_build), "", 0, null).value("Location_All 9.7.0");

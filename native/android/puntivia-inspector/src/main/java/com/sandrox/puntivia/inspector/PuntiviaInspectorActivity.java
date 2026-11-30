@@ -550,6 +550,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         drawing = null; refreshDrawing(); centerOnNextFix = false; pendingFocus = null;
         workspaceFocus = focus; projectMap(); applyWorkspaceFocus();
     }
+    GeoPoint selectedCoordinate() { return runtime.hasConsent() ? selected : null; }
     void showWorkspacePoint(GeoPoint point) { showWorkspace(() -> select(point)); }
     void fitWorkspace(java.util.List<GeoPoint> points) {
         selected = null; selectedPlace = null; pickedAddress.clear();

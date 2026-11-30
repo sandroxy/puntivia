@@ -15,7 +15,7 @@
     <string name="pv_reset_display">Restore display defaults</string>
     <string name="pv_reset_host">Restore host preferences</string>
     <string name="pv_tools_home">Tools home</string>
-    <string name="pv_workbench_location">Location capabilities</string>
+    <string name="pv_workbench_location">Advanced tools</string>
     <string name="pv_workbench_map">Map capabilities</string>
     <string name="pv_request_origin">Request origin</string>
     <string name="pv_logical_request">Location request</string>
@@ -79,7 +79,7 @@
     <string name="pv_input_label">Coordinates</string>
     <string name="pv_map_feature">Map capability</string>
     <string name="pv_config_observations">Configuration &amp; observations</string>
-    <string name="pv_new_fix_deadline">First-fix deadline for new requests</string>
+    <string name="pv_new_fix_deadline">First-fix deadline</string>
     <string name="pv_orig_map">Map location</string>
     <string name="pv_orig_caller">Caller</string>
     <string name="pv_waiting_state">Waiting</string>
@@ -179,7 +179,7 @@
     <string name="pv_ring_policy">Reference ring</string>
     <string name="pv_apply_map">Apply map settings</string>
     <string name="pv_reset_map">Restore initial map settings</string>
-    <string name="pv_stale_interval">Silence after an accepted fix</string>
+    <string name="pv_stale_interval">Stale after</string>
     <string name="pv_unset_value">Unspecified</string>
     <string name="pv_seconds_unit">Seconds</string>
     <string name="pv_save_timing">Apply to the next test</string>
@@ -201,8 +201,8 @@
     <string name="pv_source_reverse">Reverse geocoding</string>
     <string name="pv_source_tap">Basemap tap</string>
     <string name="pv_source_search">Keyword search</string>
-    <string name="pv_plan_transit">Public transit</string>
-    <string name="pv_plan_intercity">Intercity transit</string>
+    <string name="pv_plan_transit">Transit</string>
+    <string name="pv_plan_intercity">Intercity</string>
     <string name="pv_hint_callback_android">Compare location codes, sources and timestamps</string>
     <string name="pv_hint_callback_ios">Compare reduced and full accuracy</string>
     <string name="pv_hint_attached">Address, description, nearby places and region</string>

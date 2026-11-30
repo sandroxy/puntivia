@@ -30,6 +30,16 @@ import UIKit
     @Published var selectedCity: City?
     @Published var term = "公园"
     @Published var city = "北京"
+    static let routeModes = ["plan_walk", "plan_cycle", "plan_drive", "plan_transit", "plan_intercity"]
+    @Published var routeMode = 0
+    @Published var originSource = 0
+    @Published var destinationSource = 0
+    private var capturedOrigin: GeoPoint?, capturedDestination: GeoPoint?
+    func endpointSystem(start: Bool) -> String {
+        let captured = start ? capturedOrigin : capturedDestination
+        let source = start ? originSource : destinationSource
+        return (source == 0 ? runtime.coordinateSystem : captured?.coordinateSystem ?? runtime.coordinateSystem).displayName
+    }
     @Published var origin = ""
     @Published var destination = ""
     var drawings: InspectorDrawing { owner.drawings }
@@ -52,6 +62,9 @@ import UIKit
     func open(on screen: InspectorToolsScreen) {
         self.screen = screen; self.page = screen.page
         open()
+        if let map, examples == nil, [.mapLab, .mapExamples, .mapLayers].contains(page) {
+            perform { examples = try InspectorMapExamples(state: self, map: map) }
+        }
     }
     private func open() {
         guard runtime.hasConsent, map == nil, packages == nil else { return }
@@ -65,7 +78,7 @@ import UIKit
             }
             let surface = try owner.mapScreen.toolSurface(for: self)
             map = surface
-            if page == .mapLab { examples = try InspectorMapExamples(state: self, map: surface) }
+            if [.mapLab, .mapExamples, .mapLayers].contains(page) { examples = try InspectorMapExamples(state: self, map: surface) }
             ready = surface.isReady
             if [.routes, .mapSearch].contains(page) { search = try PuntiviaSearch(runtime: runtime) }
             if page == .routeDetail, routePath.count >= 2 { message = routeSummary }
@@ -74,6 +87,20 @@ import UIKit
                 destination = try coordinates(example(39.9150, 116.4095))
             }
         }
+    }
+    func useEndpoint(start: Bool, source: Int) throws {
+        if source != 0 {
+            guard let point = source == 1 ? owner.mapScreen.fix?.coordinate : owner.mapScreen.selectedCoordinate else {
+                message = t("endpoint_missing"); return
+            }
+            let value = coordinates(point)
+            if start { origin = value; capturedOrigin = point } else { destination = value; capturedDestination = point }
+        }
+        if start { originSource = source } else { destinationSource = source }
+    }
+    func setLayer(_ layer: PuntiviaMap.Layer, enabled: Bool) throws {
+        try map?.setLayer(layer, enabled: enabled)
+        objectWillChange.send()
     }
     func changeKind(_ selected: InspectorDrawing.Kind) {
         kind = selected
@@ -155,12 +182,13 @@ import UIKit
     private func coordinates(_ p: GeoPoint) -> String {
         String(format: "%.6f, %.6f", locale: Locale(identifier: "en_US_POSIX"), p.latitude, p.longitude)
     }
-    private func node(_ input: String) throws -> BMKPlanNode {
+    private func node(_ input: String, captured: GeoPoint?) throws -> BMKPlanNode {
         let pieces = input.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
         guard pieces.count == 2, let lat = Double(pieces[0]), let lon = Double(pieces[1]) else {
             throw LocationProblem("invalidCoordinate", stage: "route")
         }
-        let point = try GeoPoint(latitude: lat, longitude: lon, coordinateSystem: runtime.coordinateSystem)
+        let point = try captured ?? GeoPoint(latitude: lat, longitude: lon, coordinateSystem: runtime.coordinateSystem)
+        try runtime.requireSupportedPoint(point)
         let node = BMKPlanNode()
         node.pt = CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
         return node
@@ -183,11 +211,6 @@ import UIKit
         }
         drawings.clear()
         message = t("map_objects") + " · 0"
-    }
-    func toggle(_ layer: PuntiviaMap.Layer) throws {
-        guard let map else { return }
-        try map.setLayer(layer, enabled: !map.layerEnabled(layer))
-        message = t("map_" + layer.rawValue) + " · " + t(try map.layerEnabled(layer) ? "on_label" : "off_label")
     }
     func readFloor() throws {
         floor = try map?.indoorFloor()
@@ -217,7 +240,8 @@ import UIKit
         }
     }
     func route(_ kind: String) throws {
-        let from = try node(origin), to = try node(destination)
+        let from = try node(origin, captured: originSource == 0 ? nil : capturedOrigin)
+        let to = try node(destination, captured: destinationSource == 0 ? nil : capturedDestination)
         chosenRoute = nil
         routeSummary = ""
         routePath = []
@@ -326,5 +350,6 @@ import UIKit
         objectID = nil; objectName = ""; vertices = []; kind = .point
         routePath = []; routeSummary = ""; chosenRoute = nil
         term = "公园"; city = "北京"; origin = ""; destination = ""
+        originSource = 0; destinationSource = 0; capturedOrigin = nil; capturedDestination = nil
     }
 }

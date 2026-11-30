@@ -1,0 +1,47 @@
+package com.sandrox.puntivia.inspector;
+
+import android.widget.LinearLayout;
+import static com.sandrox.puntivia.inspector.InspectorTools.Page;
+import static com.sandrox.puntivia.inspector.R.string.*;
+
+/** Task navigation only; live results belong to Map or History. */
+final class InspectorTaskMenu {
+    private final PuntiviaInspectorActivity host;
+    private final InspectorTools tools;
+    private final InspectorToolLayout layout;
+    InspectorTaskMenu(PuntiviaInspectorActivity host, InspectorTools tools, InspectorToolLayout layout) {
+        this.host = host; this.tools = tools; this.layout = layout;
+    }
+    private void link(LinearLayout group, Page page, int title, String id, int hint) {
+        layout.row(group, id, host.ui.s(title), hint == 0 ? "" : host.ui.s(hint), R.drawable.pv_chevron, () -> tools.open(page));
+    }
+    void home() {
+        layout.section(pv_parameter_configuration);
+        LinearLayout config = layout.panel();
+        link(config, Page.SETTINGS, pv_settings_title, "settings", pv_location_config_hint);
+        link(config, Page.MAP_SETTINGS, pv_map_settings, "mapSettings", pv_map_config_hint);
+        layout.section(pv_map_tasks);
+        LinearLayout tasks = layout.panel();
+        link(tasks, Page.MAP_SEARCH, pv_map_search, "map_search", pv_hint_places);
+        link(tasks, Page.ROUTES, pv_routes_planning, "route_preview", pv_hint_routes);
+        link(tasks, Page.MAP_LAB, pv_map_lab, "map_lab", pv_objects_hint);
+        layout.section(pv_long_tasks);
+        LinearLayout ongoing = layout.panel();
+        link(ongoing, Page.FENCES, pv_fence_monitor, "fence_monitor", 0);
+        link(ongoing, Page.SERVICES, pv_provider_services, "provider_services", 0);
+        link(ongoing, Page.OFFLINE_MAPS, pv_offline_maps, "offline_maps", 0);
+        layout.section(pv_specialized_checks);
+        link(layout.panel(), Page.LOCATION_LAB, pv_workbench_location, "workbench_location", pv_advanced_hint);
+    }
+    void advanced() {
+        layout.section(pv_location_checks);
+        LinearLayout location = layout.panel();
+        link(location, Page.QUERIES, pv_position_query, "position_query", pv_hint_query);
+        link(location, Page.INDOOR, pv_indoor_service, "indoor_service", pv_hint_indoor);
+        link(location, Page.WEAK, pv_offline_location, "offline_location", 0);
+        link(location, Page.HOST_SERVICES, pv_host_services, "host_services", pv_host_services_hint);
+        if (!host.standaloneMap()) link(location, Page.REQUESTS, pv_requests, "requests", pv_embedded_request_hint);
+        layout.section(pv_map_checks);
+        link(layout.panel(), Page.MAP_EXAMPLES, pv_map_examples, "map_examples", pv_examples_hint);
+    }
+}

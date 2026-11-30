@@ -30,7 +30,7 @@
 "copied" = "Coordinates copied";
 "requests" = "Location requests";
 "requests_sub" = "Single fixes, continuous updates and first-fix deadlines";
-"systems" = "Coordinates & map";
+"systems" = "Coordinates & coverage";
 "systems_sub" = "Session coordinates, reference pins and map selections";
 "health" = "Access & diagnostics";
 "health_sub" = "Access state, provider attempts and native errors";
@@ -251,7 +251,7 @@
 "attached_result" = "Attached location details";
 "position_query" = "Location queries";
 "fence_monitor" = "Geofences";
-"provider_services" = "Location services";
+"provider_services" = "Background location";
 "sample_input" = "Sample and coordinate system";
 "attached_address" = "Address components";
 "attached_places" = "Places from this fix";
@@ -310,7 +310,7 @@
 "access_precise_key" = "Host purpose key";
 "provider_condition" = "Availability and field evidence";
 "risk_query" = "Read risk from this sample";
-"map_lab" = "Map layers and objects";
+"map_lab" = "Map objects";
 "map_search" = "Place search";
 "route_preview" = "Route planning and preview";
 "offline_maps" = "Offline basemaps";
@@ -331,9 +331,9 @@
 "search_term" = "Keyword";
 "search_region" = "City or region";
 "run_places" = "Search places";
-"plan_walk" = "Plan a walking route";
-"plan_cycle" = "Plan a cycling route";
-"plan_drive" = "Plan a driving route";
+"plan_walk" = "Walking";
+"plan_cycle" = "Cycling";
+"plan_drive" = "Driving";
 "input_start" = "Origin";
 "input_end" = "Destination";
 "view_routes" = "Route alternatives";
@@ -402,7 +402,7 @@
 "reset_display" = "Restore display defaults";
 "reset_host" = "Restore host preferences";
 "tools_home" = "Tools home";
-"workbench_location" = "Location capabilities";
+"workbench_location" = "Advanced tools";
 "workbench_map" = "Map capabilities";
 "request_origin" = "Request origin";
 "logical_request" = "Location request";
@@ -466,7 +466,7 @@
 "input_label" = "Coordinates";
 "map_feature" = "Map capability";
 "config_observations" = "Configuration & observations";
-"new_fix_deadline" = "First-fix deadline for new requests";
+"new_fix_deadline" = "First-fix deadline";
 "orig_map" = "Map location";
 "orig_caller" = "Caller";
 "waiting_state" = "Waiting";
@@ -566,7 +566,7 @@
 "ring_policy" = "Reference ring";
 "apply_map" = "Apply map settings";
 "reset_map" = "Restore initial map settings";
-"stale_interval" = "Silence after an accepted fix";
+"stale_interval" = "Stale after";
 "unset_value" = "Unspecified";
 "seconds_unit" = "Seconds";
 "save_timing" = "Apply to the next test";
@@ -588,8 +588,8 @@
 "source_reverse" = "Reverse geocoding";
 "source_tap" = "Basemap tap";
 "source_search" = "Keyword search";
-"plan_transit" = "Public transit";
-"plan_intercity" = "Intercity transit";
+"plan_transit" = "Transit";
+"plan_intercity" = "Intercity";
 "hint_callback_android" = "Compare location codes, sources and timestamps";
 "hint_callback_ios" = "Compare reduced and full accuracy";
 "hint_attached" = "Address, description, nearby places and region";
@@ -669,4 +669,33 @@
 "applied_value" = "Applied argument";
 "not_yet_read_back" = "No readback for this request type yet";
 "accuracy_authorization_hint" = "An accuracy target controls how location is requested. It cannot grant precise access; the operating system determines precise or approximate authorization.";
-"restart_pending" = "Saved for the next app process. The current map and location session keep the coordinate system shown above.";
+"restart_pending" = "Saved for next launch. This process keeps the coordinate system shown above.";
+
+"location_config_hint" = "Accuracy, update frequency, timing and coordinates";
+"map_config_hint" = "Basemap, layers, viewport and reference area";
+"objects_hint" = "Draw, edit and inspect on the main map";
+"long_tasks" = "Ongoing tasks & resources";
+"advanced_hint" = "Coordinate operations, diagnostics and SDK examples";
+"map_checks" = "Map checks";
+"examples_hint" = "Use example data for rendering, geometry and favorites. Results appear on the main map.";
+"embedded_request_hint" = "Create a separate diagnostic subscription in the host session";
+"host_services" = "Host integration";
+"host_services_hint" = "Network settings, proximity alerts and Web location";
+"map_examples" = "Map examples & geometry";
+"request_options" = "Requests & coordinates";
+"route_mode" = "Travel mode";
+"plan_route" = "Plan";
+"search_action" = "Search";
+"manual_coordinate" = "Manual coordinates";
+"use_current_position" = "Current position";
+"use_selected_position" = "Selected map point";
+"endpoint_missing" = "This position is unavailable. Obtain a current fix or select a point on the map first.";
+"coverage_mode" = "Coverage";
+"immediate_map_settings" = "Map display · immediate";
+"basemap_choice" = "Basemap";
+"background_task_hint" = "Keep receiving positions, including in the background. Leaving this task page ends the service; switching tabs keeps it running.";
+"operation_client_hint" = "Operations prepare a location session when needed and release it when you leave this page. Results appear below.";
+"latest_map_sample" = "Latest map position";
+
+"preparing_service" = "Preparing the location session…";
+"cancel_preparation" = "Cancel preparation";

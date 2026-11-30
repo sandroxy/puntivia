@@ -31,7 +31,7 @@
     <string name="pv_copied">Coordinates copied</string>
     <string name="pv_requests">Location requests</string>
     <string name="pv_requests_sub">Single fixes, continuous updates and first-fix deadlines</string>
-    <string name="pv_systems">Coordinates &amp; map</string>
+    <string name="pv_systems">Coordinates &amp; coverage</string>
     <string name="pv_systems_sub">Session coordinates, reference pins and map selections</string>
     <string name="pv_health">Access &amp; diagnostics</string>
     <string name="pv_health_sub">Access state, provider attempts and native errors</string>
@@ -259,7 +259,7 @@
     <string name="pv_attached_result">Attached location details</string>
     <string name="pv_position_query">Location queries</string>
     <string name="pv_fence_monitor">Geofences</string>
-    <string name="pv_provider_services">Location services</string>
+    <string name="pv_provider_services">Background location</string>
     <string name="pv_sample_input">Sample and coordinate system</string>
     <string name="pv_attached_address">Address components</string>
     <string name="pv_attached_places">Places from this fix</string>
@@ -318,7 +318,7 @@
     <string name="pv_access_precise_key">Host purpose key</string>
     <string name="pv_provider_condition">Availability and field evidence</string>
     <string name="pv_risk_query">Read risk from this sample</string>
-    <string name="pv_map_lab">Map layers and objects</string>
+    <string name="pv_map_lab">Map objects</string>
     <string name="pv_map_search">Place search</string>
     <string name="pv_route_preview">Route planning and preview</string>
     <string name="pv_offline_maps">Offline basemaps</string>
@@ -339,9 +339,9 @@
     <string name="pv_search_term">Keyword</string>
     <string name="pv_search_region">City or region</string>
     <string name="pv_run_places">Search places</string>
-    <string name="pv_plan_walk">Plan a walking route</string>
-    <string name="pv_plan_cycle">Plan a cycling route</string>
-    <string name="pv_plan_drive">Plan a driving route</string>
+    <string name="pv_plan_walk">Walking</string>
+    <string name="pv_plan_cycle">Cycling</string>
+    <string name="pv_plan_drive">Driving</string>
     <string name="pv_input_start">Origin</string>
     <string name="pv_input_end">Destination</string>
     <string name="pv_view_routes">Route alternatives</string>

@@ -30,7 +30,7 @@
 "copied" = "坐标已复制";
 "requests" = "定位请求";
 "requests_sub" = "单次取点、连续定位与首点时限";
-"systems" = "坐标与地图";
+"systems" = "坐标与覆盖范围";
 "systems_sub" = "会话坐标系、参考点与地图选点";
 "health" = "权限与诊断";
 "health_sub" = "授权状态、请求耗时与原始错误";
@@ -251,7 +251,7 @@
 "attached_result" = "定位附加结果";
 "position_query" = "位置查询";
 "fence_monitor" = "地理围栏";
-"provider_services" = "持续服务";
+"provider_services" = "后台定位";
 "sample_input" = "样本与坐标系";
 "attached_address" = "结构化地址";
 "attached_places" = "定位附带的地点";
@@ -310,7 +310,7 @@
 "access_precise_key" = "宿主用途键";
 "provider_condition" = "组件与现场证据";
 "risk_query" = "查看本次样本风险观测";
-"map_lab" = "图层与地图对象";
+"map_lab" = "地图对象";
 "map_search" = "地点检索";
 "route_preview" = "路线规划与预览";
 "offline_maps" = "离线底图";
@@ -331,9 +331,9 @@
 "search_term" = "关键词";
 "search_region" = "城市或地区";
 "run_places" = "检索地点";
-"plan_walk" = "规划步行路线";
-"plan_cycle" = "规划骑行路线";
-"plan_drive" = "规划驾车路线";
+"plan_walk" = "步行";
+"plan_cycle" = "骑行";
+"plan_drive" = "驾车";
 "input_start" = "起点";
 "input_end" = "终点";
 "view_routes" = "备选路线";
@@ -402,7 +402,7 @@
 "reset_display" = "恢复默认显示";
 "reset_host" = "恢复跟随宿主";
 "tools_home" = "工具首页";
-"workbench_location" = "定位能力";
+"workbench_location" = "进阶工具";
 "workbench_map" = "地图能力";
 "request_origin" = "请求来源";
 "logical_request" = "定位请求";
@@ -466,7 +466,7 @@
 "input_label" = "坐标";
 "map_feature" = "地图能力";
 "config_observations" = "配置与观测";
-"new_fix_deadline" = "新请求的首点等待上限";
+"new_fix_deadline" = "首点等待上限";
 "orig_map" = "地图定位";
 "orig_caller" = "调用方";
 "waiting_state" = "等待中";
@@ -566,7 +566,7 @@
 "ring_policy" = "参考圈";
 "apply_map" = "应用地图配置";
 "reset_map" = "恢复地图初始配置";
-"stale_interval" = "采用点后的静默通知时限";
+"stale_interval" = "停止更新判定";
 "unset_value" = "未指定";
 "seconds_unit" = "秒";
 "save_timing" = "应用到下次测试";
@@ -588,8 +588,8 @@
 "source_reverse" = "按坐标逆查";
 "source_tap" = "底图点击";
 "source_search" = "关键词检索";
-"plan_transit" = "公交路线";
-"plan_intercity" = "跨城公共交通";
+"plan_transit" = "公交";
+"plan_intercity" = "跨城交通";
 "hint_callback_android" = "对照回包类型、定位来源和采样时间";
 "hint_callback_ios" = "对照系统定位的精度授权与采样时间";
 "hint_attached" = "地址、位置描述、周边地点与区域";
@@ -669,4 +669,33 @@
 "applied_value" = "已应用的写入值";
 "not_yet_read_back" = "尚无本类型会话的实际读回";
 "accuracy_authorization_hint" = "精度目标决定如何请求位置，不会改变系统授予的精确或近似位置权限。实际权限以系统授权为准。";
-"restart_pending" = "已保存，重启应用进程后生效；当前地图与定位仍使用上方坐标系。";
+"restart_pending" = "已保存，下次启动生效。当前进程继续使用上方坐标系。";
+
+"location_config_hint" = "精度、更新频率、请求时限与坐标系";
+"map_config_hint" = "底图、图层、视野与参考范围";
+"objects_hint" = "在主地图绘制、编辑和查看对象";
+"long_tasks" = "持续任务与资源";
+"advanced_hint" = "坐标计算、环境诊断和 SDK 样例";
+"map_checks" = "地图验证";
+"examples_hint" = "使用示例数据验证渲染、几何运算和收藏。结果显示在主地图。";
+"embedded_request_hint" = "为宿主会话创建独立诊断订阅";
+"host_services" = "宿主协作";
+"host_services_hint" = "系统网络设置、临近提醒与 Web 定位";
+"map_examples" = "地图样例与运算";
+"request_options" = "请求与坐标";
+"route_mode" = "出行方式";
+"plan_route" = "规划";
+"search_action" = "搜索";
+"manual_coordinate" = "手动坐标";
+"use_current_position" = "当前位置";
+"use_selected_position" = "地图选点";
+"endpoint_missing" = "暂时没有这个位置。请先在地图获取当前位置或选择一个点。";
+"coverage_mode" = "覆盖范围";
+"immediate_map_settings" = "地图显示 · 立即生效";
+"basemap_choice" = "底图";
+"background_task_hint" = "启动后将持续获取位置，包括应用退到后台。离开此任务页面会结束服务；切换底栏不会结束。";
+"operation_client_hint" = "需要定位会话的操作会自动准备，并在离开页面时释放。结果保留在下方。";
+"latest_map_sample" = "最近地图位置";
+
+"preparing_service" = "正在准备定位会话…";
+"cancel_preparation" = "取消准备";

@@ -169,9 +169,8 @@ final class InspectorSettings {
         LinearLayout rows = layout.panel();
         for (Option key : new Option[]{Option.MODE, Option.FIRST_FIX, Option.SCAN_MS, Option.GNSS_NOTIFY, Option.WIFI_CACHE_MS})
             option(rows, key, values);
-        layout.section(pv_history_records);
+        layout.section(pv_request_options);
         LinearLayout records = layout.panel();
-        layout.row(records, "snapshot", s(pv_snapshot), "", R.drawable.pv_chevron, this::snapshot);
         layout.row(records, "timing", s(pv_timing_recovery), "", R.drawable.pv_chevron,
                 () -> tools.open(InspectorTools.Page.TIMING));
         layout.secondary(pv_vendor_profile, "vendorDefaults", () -> reset(true));
@@ -379,10 +378,8 @@ final class InspectorSettings {
         return null;
     }
     private String requestLabel(LocationRequestSnapshot item) {
-        return "#" + item.id + " · "
-                + s(item.origin == LocationRequestSnapshot.Origin.MAP ? pv_orig_map
-                                : item.single                         ? pv_profile_once
-                                                                      : pv_profile_watch);
+        return "#" + item.id + " · " + s(item.origin == LocationRequestSnapshot.Origin.MAP ? pv_orig_map : pv_orig_caller)
+                + " · " + s(item.single ? pv_profile_once : pv_profile_watch);
     }
     private void receipt() {
         LocationRequestSnapshot selected = selectedRequest();

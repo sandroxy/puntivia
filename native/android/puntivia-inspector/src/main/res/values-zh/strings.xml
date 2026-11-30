@@ -31,7 +31,7 @@
     <string name="pv_copied">坐标已复制</string>
     <string name="pv_requests">定位请求</string>
     <string name="pv_requests_sub">单次取点、连续定位与首点时限</string>
-    <string name="pv_systems">坐标与地图</string>
+    <string name="pv_systems">坐标与覆盖范围</string>
     <string name="pv_systems_sub">会话坐标系、参考点与地图选点</string>
     <string name="pv_health">权限与诊断</string>
     <string name="pv_health_sub">授权状态、请求耗时与原始错误</string>
@@ -258,7 +258,7 @@
     <string name="pv_attached_result">定位附加结果</string>
     <string name="pv_position_query">位置查询</string>
     <string name="pv_fence_monitor">地理围栏</string>
-    <string name="pv_provider_services">持续服务</string>
+    <string name="pv_provider_services">后台定位</string>
     <string name="pv_sample_input">样本与坐标系</string>
     <string name="pv_attached_address">结构化地址</string>
     <string name="pv_attached_places">定位附带的地点</string>
@@ -317,7 +317,7 @@
     <string name="pv_access_precise_key">宿主用途键</string>
     <string name="pv_provider_condition">组件与现场证据</string>
     <string name="pv_risk_query">查看本次样本风险观测</string>
-    <string name="pv_map_lab">图层与地图对象</string>
+    <string name="pv_map_lab">地图对象</string>
     <string name="pv_map_search">地点检索</string>
     <string name="pv_route_preview">路线规划与预览</string>
     <string name="pv_offline_maps">离线底图</string>
@@ -338,9 +338,9 @@
     <string name="pv_search_term">关键词</string>
     <string name="pv_search_region">城市或地区</string>
     <string name="pv_run_places">检索地点</string>
-    <string name="pv_plan_walk">规划步行路线</string>
-    <string name="pv_plan_cycle">规划骑行路线</string>
-    <string name="pv_plan_drive">规划驾车路线</string>
+    <string name="pv_plan_walk">步行</string>
+    <string name="pv_plan_cycle">骑行</string>
+    <string name="pv_plan_drive">驾车</string>
     <string name="pv_input_start">起点</string>
     <string name="pv_input_end">终点</string>
     <string name="pv_view_routes">备选路线</string>

@@ -29,7 +29,7 @@ import SwiftUI
       } else {
         InspectorReadingView(screen: screen) {
           switch screen.page {
-          case .home: home
+          case .home, .locationLab: InspectorTaskMenu(screen: screen)
           case .historyDiagnostics: historyHome
           case .historyRecord: if let record = screen.historyRecord { InspectorHistoryDetail(screen: screen, record: record) }
           case .application: application
@@ -37,13 +37,12 @@ import SwiftUI
           case .nearby: nearby
           case .viewport, .timing: InspectorPolicyPage(screen: screen)
           case .preferences: InspectorPreferencesPage(screen: screen)
-          case .locationLab: locationHub
           case .mapDirectory: InspectorMapDirectoryPage(screen: screen)
           case .guide: if let guide = screen.guide { InspectorGuidePage(screen: screen, item: guide) }
           case .requests: requests
           case .systems: systems
         case .health: health
-          case .mapLab, .mapSearch, .routes, .offline, .draw, .routeDetail, .navConditions:
+          case .mapLab, .mapLayers, .mapExamples, .mapSearch, .routes, .offline, .draw, .routeDetail, .navConditions:
             InspectorMapLabPage(screen: screen, state: screen.mapTools)
           case .attached, .queries, .fences, .fenceCreate, .fenceDetail, .indoor, .weak, .components, .services:
             InspectorLocationPage(screen: screen, state: screen.locationTools)
@@ -51,6 +50,7 @@ import SwiftUI
           }
         } action: {
           if screen.page == .draw { InspectorDrawingSave(screen: screen, state: screen.mapTools) }
+          if [.routes, .mapSearch].contains(screen.page) { InspectorMapTaskActions(screen: screen, state: screen.mapTools) }
           if screen.page == .fenceCreate {
             InspectorFenceSubmit(screen: screen, state: screen.locationTools)
           }
@@ -76,33 +76,6 @@ import SwiftUI
     control(id ?? page.rawValue, action: { screen.open(page) }) {
       InspectorToolComponents.row(t(label ?? page.rawValue), hint: hint.map(t.callAsFunction), icon: "chevron")
     }
-  }
-  @ViewBuilder private var home: some View {
-    InspectorToolComponents.section(t("parameter_configuration"))
-    VStack(spacing: 0) {
-      destination(.settings, "settings_title"); InspectorToolComponents.rule
-      destination(.viewport, id: "mapSettings"); InspectorToolComponents.rule
-      destination(.systems); InspectorToolComponents.rule
-      destination(.timing, id: "timing")
-    }.toolPanel()
-    InspectorToolComponents.section(t("map_tasks"))
-    VStack(spacing: 0) {
-      destination(.mapSearch, hint: "hint_places"); InspectorToolComponents.rule
-      destination(.routes, "routes_planning", hint: "hint_routes"); InspectorToolComponents.rule
-      destination(.mapLab); InspectorToolComponents.rule
-      destination(.fences)
-    }.toolPanel()
-    InspectorToolComponents.section(t("resources"))
-    destination(.offline).toolPanel()
-    InspectorToolComponents.section(t("specialized_checks"))
-    VStack(spacing: 0) {
-      destination(.requests); InspectorToolComponents.rule
-      destination(.queries); InspectorToolComponents.rule
-      destination(.services); InspectorToolComponents.rule
-      destination(.indoor); InspectorToolComponents.rule
-      destination(.weak)
-    }.toolPanel()
-    if owner.policy == nil || owner.coldTools { note(t(owner.policy == nil ? "about" : "cold_note")) }
   }
   @ViewBuilder private var historyHome: some View {
     note(t("recent_history_scope")).padding(.bottom, 12)
@@ -152,45 +125,6 @@ import SwiftUI
         note(t("address_loading"))
       }
     }
-  }
-  private func locationRow(_ page: InspectorToolsScreen.Page, _ label: String? = nil) -> some View {
-    let hints: [InspectorToolsScreen.Page: String] = [
-      .callbacks: "hint_callback_ios", .attached: "hint_attached", .queries: "hint_query", .fences: "hint_fence",
-      .services: "hint_service", .indoor: "hint_indoor", .components: "hint_component",
-    ]
-    return control(page.rawValue, action: { screen.open(page) }) {
-      InspectorToolComponents.row(t(label ?? page.rawValue), hint: hints[page].map { t($0) }, icon: "chevron")
-    }
-  }
-  @ViewBuilder private var locationHub: some View {
-    InspectorToolComponents.section(t("recent_observation"))
-    let point = owner.runtime.lastCallback
-    HStack(alignment: .center) {
-      VStack(alignment: .leading, spacing: 5) {
-        Text(t("recent_observation")).font(InspectorToolComponents.font(12))
-        Text(point.map { t.eventName($0.outcome) } ?? t("wait_for_sample")).font(
-          InspectorToolComponents.font(21, .semibold))
-        Text(point.map { t.preciseClock($0.receivedAt) } ?? t("no_observation")).font(InspectorToolComponents.font(12))
-      }
-      Spacer()
-      if let accuracy = point?.accuracyMeters {
-        Text(String(format: "%.0f m", accuracy)).font(InspectorToolComponents.serif(27))
-      }
-    }.padding(16).foregroundColor(InspectorToolComponents.color(.pvDockText)).toolPanel(.pvDock)
-
-    InspectorToolComponents.section(t("location_checks"))
-    VStack(spacing: 0) {
-      locationRow(.callbacks, "provider_result"); InspectorToolComponents.rule; locationRow(.attached)
-      InspectorToolComponents.rule; locationRow(.queries)
-    }.toolPanel()
-    InspectorToolComponents.section(t("service_checks"))
-    VStack(spacing: 0) {
-      locationRow(.fences); InspectorToolComponents.rule; locationRow(.services); InspectorToolComponents.rule
-      locationRow(.indoor); InspectorToolComponents.rule; locationRow(.weak); InspectorToolComponents.rule;
-      locationRow(.components)
-    }.toolPanel()
-    InspectorToolComponents.section(t("config_observations"))
-    locationRow(.settings, "settings_title").toolPanel()
   }
   @ViewBuilder private var requests: some View {
     HStack {
@@ -278,33 +212,8 @@ import SwiftUI
         }
       }
     }.toolPanel()
-    InspectorToolComponents.section(t("map_options"))
+    InspectorToolComponents.section(t("coverage_mode"))
     VStack(spacing: 0) {
-      control(
-        "basemap",
-        action: {
-          owner.mapScreen.toggleSatellite()
-          screen.refreshValues()
-        }
-      ) {
-        InspectorToolComponents.row(
-          t(owner.mapScreen.showsSatellite ? "base_standard" : "base_satellite"), icon: "layer")
-      }
-      InspectorToolComponents.rule
-      control(
-        "area",
-        action: {
-          owner.mapScreen.toggleArea(from: screen) { screen.refreshValues() }
-        }
-      ) {
-        InspectorToolComponents.row(
-          t(owner.mapScreen.showsReferenceArea ? "area_clear" : "area_action"), icon: "target")
-      }
-      InspectorToolComponents.rule
-      control("radius", action: screen.editRadius) {
-        InspectorToolComponents.row(t("target_range"), value: owner.mapScreen.radiusLabel)
-      }
-      InspectorToolComponents.rule
       InspectorToolComponents.row(t("overseas"), value: t(owner.runtime.allowsOverseas ? "on" : "service_off"))
       if let read = owner.policy?.preferredOverseas, let set = owner.policy?.selectOverseas {
         InspectorToolComponents.rule
@@ -346,6 +255,7 @@ import SwiftUI
           InspectorToolComponents.action(t(owner.runtime.hasConsent ? "withdraw" : "grant"))
         }
       }.padding(.top, 12)
+      InspectorTemporaryPrecision(screen: screen, state: screen.locationTools).padding(.top, 10)
       InspectorToolComponents.section(t("cold_test"))
       Toggle(
         isOn: .init(

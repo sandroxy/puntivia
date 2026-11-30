@@ -61,6 +61,14 @@ final class InspectorPolicies {
         return field;
     }
     void viewport() {
+        layout.section(pv_immediate_map_settings);
+        layout.choice(pv_basemap_choice, "basemap", new String[]{s(pv_base_standard), s(pv_base_satellite)},
+            new String[]{"basemap.standard", "basemap.satellite"}, host.satellite ? 1 : 0, index -> {
+                if (host.satellite != (index == 1)) host.toggleBasemap();
+            });
+        layout.row(layout.panel(), "map_layers", s(pv_map_layers), "", R.drawable.pv_chevron,
+            () -> tools.open(InspectorTools.Page.MAP_LAYERS));
+
         layout.section(pv_applied_map);
         LinearLayout prior = layout.panel();
         fact(prior, pv_initial_center, center == null ? s(pv_center_unspecified) : host.fmt.point(center));

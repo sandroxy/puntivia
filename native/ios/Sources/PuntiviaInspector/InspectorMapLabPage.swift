@@ -37,14 +37,16 @@ import SwiftUI
                 InspectorToolComponents.row(t("selected_route"), hint: state.routeSummary).toolPanel()
                 action("show_on_map") { state.fitVisibleRoute() }
                 action("nav_conditions") { screen.openWorkspace(.navConditions) }
-            case .mapLab: layers
+            case .mapLab: objects
+            case .mapLayers: layers
+            case .mapExamples: examples
             case .mapSearch: placeSearch
             case .routes: routes
             default: offline
             }
         }
     }
-    @ViewBuilder private var layers: some View {
+    @ViewBuilder private var objects: some View {
         InspectorToolComponents.section(t("map_objects"))
         VStack(spacing: 0) {
             Button {
@@ -71,12 +73,14 @@ import SwiftUI
                 .accessibilityIdentifier("puntivia.restoreObject")
             }
         }.toolPanel().padding(.bottom, 12)
+        action("clear_objects") { try state.clearObjects() }.toolPanel()
+    }
+    @ViewBuilder private var examples: some View {
+        Text(t("examples_hint")).font(InspectorToolComponents.font(12)).foregroundColor(InspectorToolComponents.color(.pvSub)).padding(.bottom, 10)
         VStack(spacing: 0) {
             action("draw_sample") { try state.draw(update: false) }
             InspectorToolComponents.rule
             action("replace_sample") { try state.draw(update: true) }
-            InspectorToolComponents.rule
-            action("clear_objects") { try state.clearObjects() }
         }.toolPanel()
         InspectorToolComponents.section(t("map_assets"))
         VStack(spacing: 0) {
@@ -92,14 +96,16 @@ import SwiftUI
                 if key != "map_delete_saved" { InspectorToolComponents.rule }
             }
         }.toolPanel()
+    }
+    @ViewBuilder private var layers: some View {
         InspectorToolComponents.section(t("map_layers"))
         VStack(spacing: 0) {
             ForEach(PuntiviaMap.Layer.allCases, id: \.rawValue) { layer in
-                Button { state.perform { try state.toggle(layer) } } label: {
-                    let enabled = try? state.map?.layerEnabled(layer)
-                    InspectorToolComponents.row(t("map_" + layer.rawValue),
-                        value: t(enabled.map { $0 ? "on_label" : "off_label" } ?? "value_unknown"))
-                }.accessibilityIdentifier("puntivia.map_" + layer.rawValue)
+                let enabled = try? state.map?.layerEnabled(layer)
+                InspectorChoiceField(t: t, title: t("map_" + layer.rawValue), id: "map_" + layer.rawValue,
+                    names: [t("off_label"), t("on_label")], ids: ["layer.off", "layer.on"], index: enabled.map { $0 ? 1 : 0 } ?? -1) { index in
+                    state.perform { try state.setLayer(layer, enabled: index == 1) }
+                }
                 InspectorToolComponents.rule
             }
             action("check_floor") { try state.readFloor() }
@@ -118,21 +124,30 @@ import SwiftUI
             field("search_term", $state.term)
             InspectorToolComponents.rule
             field("search_region", $state.city)
-            action("run_places") { try state.places() }
         }.toolPanel().padding(.top, 12)
         results("place_results")
     }
     @ViewBuilder private var routes: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            field("input_start", $state.origin)
-            InspectorToolComponents.rule
-            field("input_end", $state.destination)
-            ForEach(["plan_walk", "plan_cycle", "plan_drive", "plan_transit", "plan_intercity"], id: \.self) { kind in
-                InspectorToolComponents.rule
-                action(kind) { try state.route(kind) }
-            }
-        }.toolPanel().padding(.top, 12)
+        routeEndpoint(start: true)
+        routeEndpoint(start: false).padding(.top, 10)
+        InspectorToolComponents.section(t("route_mode"))
+        InspectorChoiceField(t: t, title: t("route_mode"), id: "routeMode", names: InspectorMapLab.routeModes.map(t.callAsFunction),
+                            ids: InspectorMapLab.routeModes, index: state.routeMode) { state.routeMode = $0 }
+        if state.routeMode == 3 { field("search_region", $state.city).toolPanel().padding(.top, 10) }
         results("view_routes")
+    }
+    private func routeEndpoint(start: Bool) -> some View {
+        VStack(spacing: 0) {
+            InspectorChoiceField(t: t, title: t(start ? "input_start" : "input_end"), id: start ? "routeOrigin" : "routeDestination",
+                names: [t("manual_coordinate"), t("use_current_position"), t("use_selected_position")],
+                ids: ["endpoint.manual", "endpoint.current", "endpoint.selected"], index: start ? state.originSource : state.destinationSource,
+                hint: (start ? state.origin : state.destination) + " · " + state.endpointSystem(start: start)) { index in
+                state.perform { try state.useEndpoint(start: start, source: index) }
+            }
+            if (start ? state.originSource : state.destinationSource) == 0 {
+                field(start ? "input_start" : "input_end", start ? $state.origin : $state.destination)
+            }
+        }.toolPanel()
     }
     @ViewBuilder private var offline: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -184,5 +199,21 @@ import SwiftUI
                 }
             }.toolPanel()
         }
+    }
+}
+
+@MainActor struct InspectorMapTaskActions: View {
+    unowned let screen: InspectorToolsScreen
+    @ObservedObject var state: InspectorMapLab
+    var body: some View {
+        InspectorNavigationActions(t: screen.t, primary: .init(
+            id: screen.page == .routes ? "planRoute" : "run_places",
+            title: screen.t(screen.page == .routes ? "plan_route" : "search_action")
+        ) {
+            state.perform {
+                if screen.page == .routes { try state.route(InspectorMapLab.routeModes[state.routeMode]) }
+                else { try state.places() }
+            }
+        })
     }
 }

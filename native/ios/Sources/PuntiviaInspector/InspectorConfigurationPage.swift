@@ -150,18 +150,14 @@ import PuntiviaLocation
             VStack(spacing: 0) {
                 rows([.desiredAccuracy, .distanceFilter, .activityType, .locationTimeout])
             }.toolPanel()
-            UI.section(t("history_records"))
+            UI.section(t("request_options"))
             VStack(spacing: 0) {
-                button(t("snapshot"), id: "snapshot", hint: runtime.requestHistory.first.map(requestLabel)) {
-                    screen.open(.snapshot)
-                }
-                UI.rule
                 button(t("timing_recovery"), id: "timing") { screen.open(.timing) }
+                UI.rule
+                button(t("systems"), id: "configSystem", hint: runtime.coordinateSystem.displayName) { screen.open(.systems) }
             }.toolPanel()
             note(t(editor.draft.usesVendorDefaults ? "vendor_profile" : "initial_profile") + " · " + t("pending_profile"))
             if !owner.allowsConfigurationTests { note(t("settings_locked")) }
-            UI.section(t("coords_option"))
-            button(runtime.coordinateSystem.rawValue, id: "configSystem", hint: t("coord_process")) { screen.open(.systems) }.toolPanel()
         }
     }
     @ViewBuilder private var differences: some View {
@@ -303,7 +299,7 @@ import PuntiviaLocation
         runtime.requestHistory.first { $0.id == screen.selectedRequestID }
     }
     private func requestLabel(_ item: LocationRequestSnapshot) -> String {
-        "#\(item.id) · " + t(item.origin == .map ? "orig_map" : item.single ? "profile_once" : "profile_watch")
+        "#\(item.id) · " + t(item.origin == .map ? "orig_map" : "orig_caller") + " · " + t(item.single ? "profile_once" : "profile_watch")
     }
     @ViewBuilder private var requestReceipt: some View {
         let history = runtime.requestHistory

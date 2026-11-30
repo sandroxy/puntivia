@@ -17,6 +17,7 @@ final class ToolUpdates: ObservableObject {}
     case guide = "map_feature", preferences, locationLab = "workbench_location", mapDirectory = "workbench_map"
     case requests, systems, health, settings, catalog, snapshot, callbacks
     case attached = "attached_result", queries = "position_query", fences = "fence_monitor", services = "provider_services"
+    case mapLayers = "map_layers", mapExamples = "map_examples"
     case mapLab = "map_lab", mapSearch = "map_search", routes = "route_preview", offline = "offline_maps"
     case field = "edit_setting"
   }
@@ -84,7 +85,7 @@ final class ToolUpdates: ObservableObject {}
   override func viewWillAppear(_ animated: Bool) {
     super.viewWillAppear(animated)
     if page == .history { owner.history.reload() }
-    if [.mapLab, .mapSearch, .routes, .offline, .draw, .routeDetail].contains(page) { mapTools.open(on: self) }
+    if [.mapLab, .mapLayers, .mapExamples, .mapSearch, .routes, .offline, .draw, .routeDetail].contains(page) { mapTools.open(on: self) }
     refreshValues()
   }
   override func viewWillDisappear(_ animated: Bool) {
@@ -124,7 +125,7 @@ final class ToolUpdates: ObservableObject {}
     navigationController?.pushViewController(next, animated: true)
   }
   func open(_ page: Page) {
-    if [.mapLab, .mapSearch, .routes, .offline].contains(page) { owner.openMapTool(page); return }
+    if [.mapLab, .mapLayers, .mapExamples, .mapSearch, .routes, .offline].contains(page) { owner.openMapTool(page); return }
     if page == .settings {
       let editor = owner.configurationEditor
       editor.select(editor.single, runtime: owner.runtime)

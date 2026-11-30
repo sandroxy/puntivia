@@ -23,9 +23,6 @@ import SwiftUI
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if [.attached, .queries, .services].contains(screen.page) {
-                action(state.watch == nil ? "active_client" : "stop_client", id: "active_client") { try state.toggleWatch() }.toolPanel()
-            }
             switch screen.page {
             case .attached: attached
             case .queries: queries
@@ -44,7 +41,7 @@ import SwiftUI
         }
     }
     @ViewBuilder private var attached: some View {
-        InspectorToolComponents.section(t("sample_input"))
+        InspectorToolComponents.section(t("latest_map_sample"))
         if let fix = state.fix {
             let extra = fix.details.supplement
             InspectorToolComponents.row(t.point(fix.coordinate), hint: t.clock(Date(timeIntervalSince1970: Double(fix.receivedAtMs)/1000)))
@@ -66,6 +63,7 @@ import SwiftUI
         } else { InspectorToolComponents.row(t("no_fix")).toolPanel() }
     }
     @ViewBuilder private var queries: some View {
+        Text(t("operation_client_hint")).font(InspectorToolComponents.font(12)).foregroundColor(InspectorToolComponents.color(.pvSub))
         InspectorToolComponents.section(t("query_input"))
         let sources = ["sample_scope", "beijing_input", "tokyo_input"]
         InspectorChoiceField(t: t, title: t("query_input"), id: "query_input",
@@ -79,11 +77,9 @@ import SwiftUI
         }.toolPanel().padding(.top, 10)
     }
     @ViewBuilder private var services: some View {
-        InspectorToolComponents.section(t("provider_services"))
+        Text(t("background_task_hint")).font(InspectorToolComponents.font(13)).foregroundColor(InspectorToolComponents.color(.pvSub)).padding(.bottom, 12)
         VStack(spacing: 0) {
-            action(state.background == nil ? "open_background" : "stop_background", id: "backgroundService") { try state.toggleBackground() }
-            action("version_read") { try state.query("version_read") }
-            action("precision_temporary") { state.precision() }
+            action(state.preparingBackground ? "cancel_preparation" : state.background == nil ? "open_background" : "stop_background", id: "backgroundService") { try state.toggleBackground() }
         }.toolPanel()
     }
     @ViewBuilder private var fences: some View {
@@ -189,5 +185,20 @@ import SwiftUI
             UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
             state.perform { try state.create() }
         })
+    }
+}
+
+@MainActor struct InspectorTemporaryPrecision: View {
+    unowned let screen: InspectorToolsScreen
+    @ObservedObject var state: InspectorLocationServices
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button { state.precision() } label: {
+                InspectorToolComponents.row(screen.t("precision_temporary"), icon: "chevron")
+            }.accessibilityIdentifier("puntivia.precision_temporary").toolPanel()
+            if let result = state.events.first {
+                Text(result).font(InspectorToolComponents.font(12)).foregroundColor(InspectorToolComponents.color(.pvSub))
+            }
+        }
     }
 }

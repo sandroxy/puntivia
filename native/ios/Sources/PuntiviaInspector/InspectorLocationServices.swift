@@ -11,6 +11,9 @@ import SwiftUI
     @Published private(set) var input: GeoPoint?
     @Published var watch: Subscription?
     @Published var background: Subscription?
+    @Published private(set) var preparingBackground = false
+    private var readiness: Subscription?
+    private var pendingOperation: (() throws -> Void)?
     @Published var monitor: GeofenceMonitor?
     @Published var label = ""
     @Published var coordinates = ""
@@ -32,12 +35,12 @@ import SwiftUI
         events.insert(t.clock(date) + "   " + value, at: 0)
         if events.count > 12 { events.removeLast() }
     }
-    func toggleWatch() throws {
-        if watch != nil { stopServices(); return }
-        guard screen.owner.ready else { screen.owner.accessAction(); return }
+    @discardableResult private func ensureWatch() throws -> Bool {
+        if watch != nil { return true }
+        guard screen.owner.ready else { screen.owner.accessAction(); return false }
         revision += 1
         let generation = revision
-        watch = try runtime.watch(firstFixTimeoutMs: 90000) { [weak self] result in
+        watch = try runtime.watch(firstFixTimeoutMs: screen.owner.requestPolicy.firstFixTimeoutMs) { [weak self] result in
             guard let self, self.revision == generation else { return }
             switch result {
             case .success(let value):
@@ -49,18 +52,41 @@ import SwiftUI
             case .failure(let error): self.stopServices(); self.record(self.t.problem(error))
             }
         }
+        return watch != nil
+    }
+    // Creating a subscription precedes the asynchronous permission/authentication and manager setup.
+    // Use the captured configuration as readiness evidence; cancellation invalidates the pending operation.
+    private func withActiveWatch(_ operation: @escaping () throws -> Void) throws {
+        guard try ensureWatch() else { return }
+        if runtime.lastConfiguration != nil { try operation(); return }
+        readiness?.close()
+        pendingOperation = operation
+        let generation = revision
+        readiness = runtime.observeDiagnostics { [weak self] in self?.runPending(generation: generation) }
+        record(t("preparing_service"))
+        runPending(generation: generation)
+    }
+    private func runPending(generation: Int) {
+        guard generation == revision, watch != nil, runtime.lastConfiguration != nil, let operation = pendingOperation else { return }
+        pendingOperation = nil; readiness?.close(); readiness = nil
+        do { try operation() }
+        catch let error as LocationProblem { stopServices(); record(t.problem(error)) }
+        catch { stopServices(); record(error.localizedDescription) }
     }
     func query(_ key: String) throws {
         let ops = runtime.operations
         switch key {
         case "version_read": record(try ops.sdkVersion())
         case "hotspot_query":
-            network?.close()
-            network = try ops.observeNetwork { [weak self] result in
+            try withActiveWatch { [weak self] in
                 guard let self else { return }
-                switch result {
-                case .success(let value): self.record(self.t(key) + " · " + String(value.providerState), at: value.receivedAt)
-                case .failure(let problem): self.record(self.t.problem(problem))
+                self.network?.close()
+                self.network = try ops.observeNetwork { [weak self] result in
+                    guard let self else { return }
+                    switch result {
+                    case .success(let value): self.record(self.t(key) + " · " + String(value.providerState), at: value.receivedAt)
+                    case .failure(let problem): self.record(self.t.problem(problem))
+                    }
                 }
             }
         case "risk_query": record(t(key) + " · " + (fix?.details.supplement.providerFields["mockProbability"] ?? t("field_absent")))
@@ -86,10 +112,17 @@ import SwiftUI
         if let point { record(t.point(point)) }
     }
     func toggleBackground() throws {
-        if let background { background.close(); self.background = nil; record(t("stop_background")); return }
-        guard watch != nil else { throw LocationProblem("noActiveWatch", stage: "background") }
-        background = try runtime.operations.startBackground()
-        record(t("open_background"))
+        if background != nil || preparingBackground { stopServices(); record(t("stop_background")); return }
+        do {
+            preparingBackground = true
+            try withActiveWatch { [weak self] in
+                guard let self else { return }
+                self.background = try self.runtime.operations.startBackground()
+                self.preparingBackground = false
+                self.record(self.t("open_background"))
+            }
+            if watch == nil { preparingBackground = false }
+        } catch { stopServices(); throw error }
     }
     func precision() {
         guard let key = screen.owner.policy?.temporaryPrecisionPurposeKey else { record(t("services_unavailable")); return }
@@ -146,6 +179,7 @@ import SwiftUI
 
     private func stopServices() {
         revision += 1
+        pendingOperation = nil; readiness?.close(); readiness = nil; preparingBackground = false
         background?.close(); background = nil
         network?.close(); network = nil
         watch?.close(); watch = nil

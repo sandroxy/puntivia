@@ -409,7 +409,8 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     }
     func mapTools(for page: InspectorToolsScreen.Page) -> InspectorMapLab {
         let family = [.routes, .routeDetail, .navConditions].contains(page) ? "routes"
-            : page == .mapSearch ? "places" : page == .offline ? "offline" : "objects"
+            : page == .mapSearch ? "places" : page == .offline ? "offline"
+            : page == .mapLayers ? "layers" : page == .mapExamples ? "examples" : "objects"
         if let workspace = mapWorkspaces[family] { return workspace }
         let workspace = InspectorMapLab(owner: self); mapWorkspaces[family] = workspace; return workspace
     }

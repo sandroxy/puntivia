@@ -26,6 +26,7 @@ import UIKit
     private(set) var selectedPlace: BasemapPlace?
     var inspectedAddress: PlaceAddress? { selected == nil ? deviceAddress.result : pickedAddress.result }
     private(set) var fix: LocationFix?
+    var selectedCoordinate: GeoPoint? { owner.runtime.hasConsent ? selected : nil }
     private var selected: GeoPoint?, problem: LocationProblem?, mapError: LocationProblem?
     private var expanded: Bool { sheet.expanded }
     private var fresh = false, appeared = false, explicitWatch = false

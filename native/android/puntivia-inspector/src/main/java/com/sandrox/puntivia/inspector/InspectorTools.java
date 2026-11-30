@@ -32,7 +32,7 @@ final class InspectorTools {
         REQUESTS,
         SYSTEMS,
         HEALTH,
-        MAP_LAB,
+        MAP_LAB, MAP_LAYERS, MAP_EXAMPLES, HOST_SERVICES,
         MAP_SEARCH,
         ROUTES,
         OFFLINE_MAPS,
@@ -214,7 +214,7 @@ final class InspectorTools {
         navigate(next, false);
     }
     void open(Page selected) {
-        if (tabIndex != 1 && (selected == Page.MAP_LAB || selected == Page.MAP_SEARCH || selected == Page.ROUTES || selected == Page.OFFLINE_MAPS)) {
+        if (tabIndex != 1 && (selected == Page.MAP_LAB || selected == Page.MAP_LAYERS || selected == Page.MAP_EXAMPLES || selected == Page.MAP_SEARCH || selected == Page.ROUTES || selected == Page.OFFLINE_MAPS)) {
             host.openMapTool(selected); return;
         }
         navigate(selected, true);
@@ -303,7 +303,7 @@ final class InspectorTools {
                 new InspectorPreferences(host, layout).show();
                 break;
             case LOCATION_LAB:
-                services.menu();
+                new InspectorTaskMenu(host, this, layout).advanced();
                 break;
             case MAP_DIRECTORY:
                 directory.show();
@@ -332,7 +332,7 @@ final class InspectorTools {
             case DRAW:
             case ROUTE_DETAIL:
             case NAV_CONDITIONS:
-            case MAP_LAB:
+            case MAP_LAB: case MAP_LAYERS: case MAP_EXAMPLES:
             case MAP_SEARCH:
             case ROUTES:
             case OFFLINE_MAPS:
@@ -343,7 +343,7 @@ final class InspectorTools {
             case INDOOR:
             case WEAK:
             case COMPONENTS:
-            case ATTACHED: case QUERIES: case FENCES: case SERVICES: services.render(); break;
+            case ATTACHED: case QUERIES: case FENCES: case SERVICES: case HOST_SERVICES: services.render(); break;
             default: settings.show(); break;
         }
         if (pendingInputs != null) { visitInputs(layout.surface, true); pendingInputs = null; }
@@ -378,29 +378,7 @@ final class InspectorTools {
             else open(target);
         });
     }
-    private void homePage() {
-        layout.section(pv_parameter_configuration);
-        LinearLayout config = layout.panel();
-        destination(config, Page.SETTINGS, pv_settings_title, "settings", 0);
-        destination(config, Page.MAP_SETTINGS, pv_map_settings, "mapSettings", 0);
-        destination(config, Page.SYSTEMS, pv_systems, "systems", 0);
-        destination(config, Page.TIMING, pv_timing_recovery, "timing", 0);
-        layout.section(pv_map_tasks);
-        LinearLayout tasks = layout.panel();
-        destination(tasks, Page.MAP_SEARCH, pv_map_search, "map_search", 0);
-        destination(tasks, Page.ROUTES, pv_routes_planning, "route_preview", 0);
-        destination(tasks, Page.MAP_LAB, pv_map_lab, "map_lab", 0);
-        destination(tasks, Page.FENCES, pv_fence_monitor, "fence_monitor", 0);
-        layout.section(pv_resources);
-        destination(layout.panel(), Page.OFFLINE_MAPS, pv_offline_maps, "offline_maps", 0);
-        layout.section(pv_specialized_checks);
-        LinearLayout checks = layout.panel();
-        destination(checks, Page.REQUESTS, pv_requests, "requests", 0);
-        destination(checks, Page.QUERIES, pv_position_query, "position_query", 0);
-        destination(checks, Page.SERVICES, pv_provider_services, "provider_services", 0);
-        destination(checks, Page.INDOOR, pv_indoor_service, "indoor_service", 0);
-        destination(checks, Page.WEAK, pv_offline_location, "offline_location", 0);
-    }
+    private void homePage() { new InspectorTaskMenu(host, this, layout).home(); }
     int title(Page page) {
         return page == Page.HISTORY          ? pv_history
                 : page == Page.HISTORY_DIAGNOSTICS ? pv_history_diagnostics
@@ -483,18 +461,8 @@ final class InspectorTools {
         if (host.runtime.allowsOverseas)
             layout.row(points, "tokyo", s(pv_tokyo), "35.68124, 139.76712 · WGS-84", R.drawable.pv_chevron,
                     () -> host.showReference(true));
-        layout.section(pv_map_options);
+        layout.section(pv_coverage_mode);
         LinearLayout map = layout.panel();
-        base = layout.row(map, "basemap", "", "", R.drawable.pv_layer, () -> {
-            host.toggleBasemap();
-            update();
-        });
-        area = layout.row(map, "area", "", "", R.drawable.pv_target, () -> {
-            host.toggleArea();
-            update();
-        });
-        InspectorToolLayout.Row radius = layout.row(map, "radius", s(pv_target_range), "", R.drawable.pv_chevron, this::editRadius);
-        radius.value(host.radiusLabel());
         layout.row(map, "overseas", s(pv_overseas), "", 0, null)
                 .value(s(host.runtime.allowsOverseas ? pv_on : pv_service_off));
         if (host.preferredOverseas() != null)
@@ -617,8 +585,6 @@ final class InspectorTools {
             if (restartNotice != null) restartNotice.setText(host.preferredSystem() == host.runtime.coordinateSystem ? pv_next_hint : pv_restart_pending);
             if (choices != null)
                 choices.select(host.preferredSystem() == CoordinateSystem.GCJ02 ? 0 : 1);
-            base.name.setText(host.satellite ? pv_base_standard : pv_base_satellite);
-            area.name.setText(host.referenceArea ? pv_area_clear : pv_area_action);
             if (overseas != null)
                 overseas.value(s(Boolean.TRUE.equals(host.preferredOverseas()) ? pv_on : pv_service_off));
             address.hint(addressRequest != null        ? s(pv_address_loading)

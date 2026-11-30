@@ -32,19 +32,19 @@ final class InspectorMapExamples {
         page.drawingAction(render, pv_map_heat_toggle, () -> {
             clear();
             map.rendering.heatmap(new HeatMap.Builder().data(coordinates()).build());
-            focus(); page.status(host.ui.s(pv_map_heat) + " · " + points.size());
+            focus(); page.exampleStatus(host.ui.s(pv_map_heat) + " · " + points.size());
         });
         page.drawingAction(render, pv_map_run_trace, this::showTrace);
-        page.drawingAction(render, pv_map_hide_render, () -> { clear(); page.status(host.ui.s(pv_map_hide_render)); });
+        page.drawingAction(render, pv_map_hide_render, () -> { clear(); page.exampleStatus(host.ui.s(pv_map_hide_render)); });
         layout.section(pv_map_utilities);
         LinearLayout tools = layout.panel();
         page.action(tools, pv_map_measure, this::measure);
-        page.action(tools, pv_map_favorites, () -> page.status(host.ui.s(pv_map_favorites) + " · " + utilities().favorites().size()));
+        page.action(tools, pv_map_favorites, () -> page.exampleStatus(host.ui.s(pv_map_favorites) + " · " + utilities().favorites().size()));
         page.action(tools, pv_map_store_point, this::save);
         page.action(tools, pv_map_delete_saved, () -> {
             boolean removed = favoriteId != null && utilities().removeFavorite(favoriteId);
             if (removed) favoriteId = null;
-            page.status(host.ui.s(pv_map_delete_saved) + " · " + removed);
+            page.exampleStatus(host.ui.s(pv_map_delete_saved) + " · " + removed);
         });
     }
     private MapUtilities utilities() {
@@ -70,7 +70,7 @@ final class InspectorMapExamples {
             map.objects.text(id, group.center, String.valueOf(group.members.size()), host.ui.accent, 18, 6);
             clusterIds.add(id);
         }
-        page.status(host.ui.s(pv_map_data_points) + " · " + points.size() + "\n" + host.ui.s(pv_map_groups_count) + " · " + clusters.size());
+        page.exampleStatus(host.ui.s(pv_map_data_points) + " · " + points.size() + "\n" + host.ui.s(pv_map_groups_count) + " · " + clusters.size());
     }
     private void showTrace() {
         clear(); int attempt = generation;
@@ -79,10 +79,10 @@ final class InspectorMapExamples {
             public void onTraceAnimationUpdate(float progress) {}
             public void onTraceUpdatePosition(LatLng point) {}
             public void onTraceAnimationFinish() {
-                host.runOnUiThread(() -> { if (active && generation == attempt) page.status(host.ui.s(pv_map_finish_trace)); });
+                host.runOnUiThread(() -> { if (active && generation == attempt) page.exampleStatus(host.ui.s(pv_map_finish_trace)); });
             }
         });
-        focus(); page.status(host.ui.s(pv_map_trace) + " · " + points.size());
+        focus(); page.exampleStatus(host.ui.s(pv_map_trace) + " · " + points.size());
     }
     private void clear() {
         generation++; clustering = false; gridZoom = -1;
@@ -93,17 +93,17 @@ final class InspectorMapExamples {
         MapUtilities tools = utilities();
         GeoPoint a = page.example(39.90, 116.39), b = page.example(39.91, 116.39), c = page.example(39.90, 116.40);
         List<GeoPoint> triangle = Arrays.asList(a, b, c);
-        page.status(host.ui.s(pv_distance_m) + " · " + Math.round(tools.distanceMeters(a,b))
+        page.exampleStatus(host.ui.s(pv_distance_m) + " · " + Math.round(tools.distanceMeters(a,b))
                 + "\n" + host.ui.s(pv_map_area_m2) + " · " + Math.round(tools.areaSquareMeters(triangle))
                 + "\n" + host.ui.s(pv_map_contains) + " · " + tools.contains(triangle, page.example(39.902,116.392)));
     }
     private void save() {
-        if (favoriteId != null && utilities().favorite(favoriteId) != null) { page.status(favoriteId); return; }
+        if (favoriteId != null && utilities().favorite(favoriteId) != null) { page.exampleStatus(favoriteId); return; }
         String name = "Puntivia " + UUID.randomUUID().toString().substring(0, 8);
         GeoPoint p = points.get("p0");
         int result = utilities().addFavorite(new FavoritePoiInfo().poiName(name).pt(new LatLng(p.latitude, p.longitude)));
         for (FavoritePoiInfo item : utilities().favorites()) if (name.equals(item.getPoiName())) favoriteId = item.getID();
-        page.status(host.ui.s(pv_map_store_point) + " · " + result + (favoriteId == null ? "" : " · " + favoriteId));
+        page.exampleStatus(host.ui.s(pv_map_store_point) + " · " + result + (favoriteId == null ? "" : " · " + favoriteId));
     }
     void close() {
         active = false; generation++;
