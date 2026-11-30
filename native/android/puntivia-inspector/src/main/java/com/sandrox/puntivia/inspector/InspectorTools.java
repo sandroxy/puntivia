@@ -13,7 +13,7 @@ import static com.sandrox.puntivia.inspector.R.string.*;
 
 final class InspectorTools {
     enum Page {
-        HOME,
+        HOME, HISTORY, APPLICATION, ACCESS,
         PREFERENCES,
         LOCATION_LAB,
         MAP_DIRECTORY,
@@ -46,7 +46,10 @@ final class InspectorTools {
         SNAPSHOT,
         CALLBACKS
     }
-    Page page = Page.HOME;
+    Page page;
+    private final Page rootPage;
+    private final int tabIndex;
+    private Map<String, String> pendingInputs;
     private final PuntiviaInspectorActivity host;
     private final InspectorToolLayout layout;
     private InspectorViews ui;
@@ -56,11 +59,10 @@ final class InspectorTools {
     private final InspectorMapDirectory directory;
     final InspectorLocationServices services;
     final InspectorMapLab maps;
-    private InspectorToolLayout.Hero hero;
     private InspectorToolLayout.Row singleRow, watchRow, base, area, overseas, address, sampleAccuracy,
             sampleSystem, cold;
     private InspectorToolLayout.Row[] access;
-    private TextView fact, consentButton, requestStatus;
+    private TextView consentButton, requestStatus;
     private TextView[] choices;
     private LinearLayout timeline, samplePanel;
     private View sampleTitle;
@@ -90,10 +92,13 @@ final class InspectorTools {
     private LocationFix sample;
     private LocationProblem problem;
 
-    InspectorTools(PuntiviaInspectorActivity host) {
+    InspectorTools(PuntiviaInspectorActivity host, Page rootPage, int tabIndex) {
         this.host = host;
+        this.rootPage = rootPage;
+        this.tabIndex = tabIndex;
+        page = rootPage;
         ui = host.ui;
-        layout = new InspectorToolLayout(ui);
+        layout = new InspectorToolLayout(ui, ui.toolPages[tabIndex - 1]);
         maps = new InspectorMapLab(host, this, layout);
         services = new InspectorLocationServices(host, this, layout);
         settings = new InspectorSettings(host, this, layout);
@@ -108,7 +113,7 @@ final class InspectorTools {
     }
     void bind(InspectorViews views) {
         ui = views;
-        layout.bind(views);
+        layout.bind(views, views.toolPages[tabIndex - 1]);
     }
     private String s(int key) {
         return ui.s(key);
@@ -118,7 +123,7 @@ final class InspectorTools {
                 : system == CoordinateSystem.GCJ02 ? "GCJ-02"
                                                    : "WGS-84";
     }
-    private boolean backToMap, healthFromCallbacks;
+    private boolean backToMap;
     void openNearby(GeoPoint point, com.sandrox.puntivia.map.PlaceAddress value) {
         lookupPoint = point;
         lookupResult = value;
@@ -202,7 +207,7 @@ final class InspectorTools {
         path.clear();
         positions.clear();
         backToMap = false;
-        navigate(Page.HOME, false);
+        navigate(rootPage, false);
     }
     void replace(Page next) {
         navigate(next, false);
@@ -218,7 +223,7 @@ final class InspectorTools {
             push = false;
         }
         if (selected != page) {
-            positions.put(page, ui.toolScroll.getScrollY());
+            positions.put(page, layout.surface.scroll.getScrollY());
             if (push) {
                 path.addLast(page);
                 positions.remove(selected);
@@ -240,7 +245,7 @@ final class InspectorTools {
             }
         }
         page = selected;
-        boolean home = page == Page.HOME, embedded = !host.standaloneMap();
+        boolean home = path.isEmpty(), embedded = !host.standaloneMap();
         String title = page == Page.FIELD ? settings.fieldLabel()
                 : page == Page.GUIDE      ? directory.title()
                                           : s(title(page));
@@ -250,10 +255,7 @@ final class InspectorTools {
                         : host.coldTools ? s(pv_cold_session)
                                          : "",
                 home ? (embedded ? host::finish : null) : this::back, parent, home,
-                home ? ()
-                               -> open(Page.PREFERENCES)
-                : path.size() > 1 ? this::home
-                                  : null);
+                null);
         choices = null;
         timeline = null;
         attemptCards.clear();
@@ -264,28 +266,30 @@ final class InspectorTools {
         overseas = null;
         switch (page) {
             case HOME:
-                hero = layout.new Hero(true, crs(host.runtime.coordinateSystem), () -> open(Page.REQUESTS));
-                layout.section(pv_config_observations);
-                LinearLayout config = layout.panel();
-                layout.row(config, "settings", s(pv_settings_title), "Android · AAR 9.7.0", R.drawable.pv_chevron, () -> settings.enter(Page.SETTINGS));
-                layout.row(config, "callbacks", s(pv_callbacks), "", R.drawable.pv_chevron, () -> settings.enter(Page.CALLBACKS));
-                layout.row(config, "mapSettings", s(pv_map_settings), "", R.drawable.pv_chevron,
-                        () -> open(Page.MAP_SETTINGS));
-                layout.row(config, "timing", s(pv_timing_recovery), "", R.drawable.pv_chevron, () -> open(Page.TIMING));
-                layout.section(pv_capabilities);
-                LinearLayout labs = layout.panel();
-                layout.row(labs, "locationLab", s(pv_workbench_location), s(pv_location_work_hint),
-                        R.drawable.pv_chevron, () -> open(Page.LOCATION_LAB));
-                layout.row(labs, "mapDirectory", s(pv_workbench_map), s(pv_map_work_hint), R.drawable.pv_chevron,
-                        () -> open(Page.MAP_DIRECTORY));
-                layout.section(pv_environment_diagnostics);
-                layout.shortcut(pv_systems, pv_systems_sub, R.drawable.pv_art_systems, "systems",
-                              () -> open(Page.SYSTEMS))
-                        .setText(crs(host.runtime.coordinateSystem));
-                fact = layout.shortcut(pv_health, pv_health_sub, R.drawable.pv_art_diagnostic, "health",
-                        () -> open(Page.HEALTH));
-                if (embedded || host.coldTools)
-                    layout.note(s(embedded ? pv_about : pv_cold_note));
+                homePage();
+                break;
+            case HISTORY:
+                layout.note(s(pv_recent_history_scope));
+                layout.gap(layout.page, 12);
+                LinearLayout records = layout.panel();
+                destination(records, Page.SNAPSHOT, pv_snapshot, "snapshot", pv_request_history_hint);
+                destination(records, Page.CALLBACKS, pv_callbacks, "callbacks", pv_callback_history_hint);
+                destination(records, Page.ATTACHED, pv_attached_result, "attached_result", 0);
+                destination(records, Page.HEALTH, pv_attempt_timeline, "health", 0);
+                break;
+            case APPLICATION:
+                layout.section(pv_application_preferences);
+                destination(layout.panel(), Page.PREFERENCES, pv_preferences, "preferences", 0);
+                layout.section(pv_host_environment);
+                LinearLayout environment = layout.panel();
+                destination(environment, Page.ACCESS, pv_access_tab, "access_tab", 0);
+                destination(environment, Page.COMPONENTS, pv_runtime_components, "runtime_components", 0);
+                layout.section(pv_reference_help);
+                destination(layout.panel(), Page.MAP_DIRECTORY, pv_map_catalog, "mapDirectory", 0);
+                break;
+            case ACCESS:
+                permissions = true;
+                health();
                 break;
             case PREFERENCES:
                 new InspectorPreferences(host, layout).show();
@@ -334,15 +338,66 @@ final class InspectorTools {
             case ATTACHED: case QUERIES: case FENCES: case SERVICES: services.render(); break;
             default: settings.show(); break;
         }
+        if (pendingInputs != null) { visitInputs(layout.surface, true); pendingInputs = null; }
         int offset = positions.getOrDefault(selected, 0);
-        ui.toolScroll.post(() -> {
+        layout.surface.scroll.post(() -> {
             if (page == selected)
-                ui.toolScroll.scrollTo(0, offset);
+                layout.surface.scroll.scrollTo(0, offset);
         });
         update();
     }
+    boolean atRoot() { return path.isEmpty(); }
+    void rememberScroll() {
+        positions.put(page, layout.surface.scroll.getScrollY());
+        pendingInputs = new HashMap<>();
+        visitInputs(layout.surface, false);
+    }
+    private void visitInputs(View view, boolean restore) {
+        if (view instanceof EditText && view.getTag() instanceof String) {
+            String key = (String) view.getTag();
+            if (restore) {
+                if (pendingInputs.containsKey(key)) ((EditText) view).setText(pendingInputs.get(key));
+            } else pendingInputs.put(key, ((EditText) view).getText().toString());
+        }
+        if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) visitInputs(group.getChildAt(i), restore);
+        }
+    }
+    private void destination(LinearLayout group, Page target, int title, String id, int hint) {
+        layout.row(group, id, s(title), hint == 0 ? "" : s(hint), R.drawable.pv_chevron, () -> {
+            if (target == Page.SETTINGS || target == Page.CALLBACKS || target == Page.SNAPSHOT) settings.enter(target);
+            else open(target);
+        });
+    }
+    private void homePage() {
+        layout.section(pv_parameter_configuration);
+        LinearLayout config = layout.panel();
+        destination(config, Page.SETTINGS, pv_settings_title, "settings", 0);
+        destination(config, Page.MAP_SETTINGS, pv_map_settings, "mapSettings", 0);
+        destination(config, Page.SYSTEMS, pv_systems, "systems", 0);
+        destination(config, Page.TIMING, pv_timing_recovery, "timing", 0);
+        layout.section(pv_map_tasks);
+        LinearLayout tasks = layout.panel();
+        destination(tasks, Page.MAP_SEARCH, pv_map_search, "map_search", 0);
+        destination(tasks, Page.ROUTES, pv_routes_planning, "route_preview", 0);
+        destination(tasks, Page.MAP_LAB, pv_map_lab, "map_lab", 0);
+        destination(tasks, Page.FENCES, pv_fence_monitor, "fence_monitor", 0);
+        layout.section(pv_resources);
+        destination(layout.panel(), Page.OFFLINE_MAPS, pv_offline_maps, "offline_maps", 0);
+        layout.section(pv_specialized_checks);
+        LinearLayout checks = layout.panel();
+        destination(checks, Page.REQUESTS, pv_requests, "requests", 0);
+        destination(checks, Page.QUERIES, pv_position_query, "position_query", 0);
+        destination(checks, Page.SERVICES, pv_provider_services, "provider_services", 0);
+        destination(checks, Page.INDOOR, pv_indoor_service, "indoor_service", 0);
+        destination(checks, Page.WEAK, pv_offline_location, "offline_location", 0);
+    }
     int title(Page page) {
-        return page == Page.HOME             ? pv_tools_title
+        return page == Page.HISTORY          ? pv_history
+                : page == Page.APPLICATION   ? pv_application
+                : page == Page.ACCESS        ? pv_access_tab
+                : page == Page.HOME          ? pv_tools
                 : page == Page.PREFERENCES   ? pv_preferences
                 : page == Page.LOCATION_LAB  ? pv_workbench_location
                 : page == Page.NEARBY        ? pv_nearby_places
@@ -391,7 +446,7 @@ final class InspectorTools {
         layout.row(config, "settings", s(pv_settings_title), "", R.drawable.pv_chevron,
                 () -> settings.enter(Page.SETTINGS));
         layout.section(pv_sample_heading);
-        sampleTitle = ui.tools.getChildAt(ui.tools.getChildCount() - 2);
+        sampleTitle = layout.page.getChildAt(layout.page.getChildCount() - 2);
         samplePanel = layout.panel();
         sampleAccuracy = layout.row(samplePanel, "accuracy", s(pv_accuracy), "", 0, null);
         sampleSystem = layout.row(samplePanel, "sampleSystem", s(pv_crs_label), "", 0, null);
@@ -418,8 +473,6 @@ final class InspectorTools {
         if (host.runtime.allowsOverseas)
             layout.row(points, "tokyo", s(pv_tokyo), "35.68124, 139.76712 · WGS-84", R.drawable.pv_chevron,
                     () -> host.showReference(true));
-        layout.gap(ui.tools, 12);
-        layout.button(ui.tools, pv_map_open_select, "openMap", R.drawable.pv_map, host::projectMap, false);
         layout.section(pv_map_options);
         LinearLayout map = layout.panel();
         base = layout.row(map, "basemap", "", "", R.drawable.pv_layer, () -> {
@@ -445,13 +498,6 @@ final class InspectorTools {
         address.hint.setTag("puntivia.referenceAddress");
     }
     private void health() {
-        choices = layout.segments(new String[] {s(pv_attempts), s(pv_access_tab)},
-                new String[] {"attemptsTab", "accessTab"}, i -> {
-                    if (permissions != (i == 1)) {
-                        permissions = i == 1;
-                        open(Page.HEALTH);
-                    }
-                });
         if (permissions) {
             layout.section(pv_current_access);
             LinearLayout group = layout.panel();
@@ -459,9 +505,9 @@ final class InspectorTools {
             String[] ids = {"consent", "access", "service", "key"};
             access = new InspectorToolLayout.Row[4];
             for (int i = 0; i < 4; i++) access[i] = layout.row(group, ids[i], s(keys[i]), "", 0, null);
-            layout.gap(ui.tools, 12);
+            layout.gap(layout.page, 12);
             LinearLayout actions = ui.row();
-            ui.tools.addView(actions);
+            layout.page.addView(actions);
             layout.button(actions, pv_settings, "settings", 0, host::settings, true);
             if (host.standaloneMap()) {
                 actions.addView(new View(ui.context), layout.lp(8, 1));
@@ -480,7 +526,7 @@ final class InspectorTools {
                 layout.note(s(pv_permission_hint));
         } else {
             timeline = ui.column();
-            ui.tools.addView(timeline);
+            layout.page.addView(timeline);
             timeline.setTag("puntivia.diagnostics");
             historySummary();
         }
@@ -541,14 +587,7 @@ final class InspectorTools {
             if (event.failure && Integer.valueOf(505).equals(event.nativeCode))
                 last505 = event;
         }
-        if (page == Page.HOME) {
-            if (hero == null || fact == null)
-                return;
-            hero.set(first == null ? "—" : seconds(first.elapsedMs),
-                    running() && lastTestId != null ? "#" + lastTestId + " · " + s(status) : s(pv_latest_first));
-            fact.setText(last505 != null ? s(pv_last505) + " · " + s(pv_attempts)
-                                         : s(events.isEmpty() ? pv_none : pv_see_history));
-        } else if (page == Page.REQUESTS) {
+        if (page == Page.REQUESTS) {
             String caption = problem != null ? host.fmt.problem(problem) : s(status);
             requestStatus.setText(lastTestId == null ? caption : caption + "   ·   #" + lastTestId);
             requestStatus.setContentDescription(caption + "\n" + host.fmt.sample(sample));
@@ -573,8 +612,7 @@ final class InspectorTools {
             address.hint(addressRequest != null        ? s(pv_address_loading)
                             : referenceAddress == null ? ""
                                                        : referenceAddress);
-        } else if (choices != null) {
-            layout.selected(choices, permissions ? 1 : 0);
+        } else if (page == Page.ACCESS || page == Page.HEALTH) {
             if (access != null) {
                 access[0].value(s(host.runtime.hasConsent() ? pv_granted : pv_pending));
                 access[1].value(s(host.precise()                         ? pv_precise
@@ -832,6 +870,7 @@ final class InspectorTools {
         finish(false);
     }
     void clear() {
+        pendingInputs = null;
         policies.clear();
         directory.clear();
         maps.close();

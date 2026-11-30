@@ -1,0 +1,18 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="pv_application">Settings</string>
+    <string name="pv_parameter_configuration">Configuration</string>
+    <string name="pv_map_tasks">Map tasks</string>
+    <string name="pv_resources">Map resources</string>
+    <string name="pv_specialized_checks">Focused checks</string>
+    <string name="pv_application_preferences">General</string>
+    <string name="pv_host_environment">Access and environment</string>
+    <string name="pv_reference_help">Reference</string>
+    <string name="pv_recent_history_scope">Recent requests and callbacks retained by this process. Up to 8 ended requests are kept for 5 minutes.</string>
+    <string name="pv_request_history_hint">Results, timing and the configuration used by each request</string>
+    <string name="pv_callback_history_hint">Compare native callbacks, accepted results and rejection reasons</string>
+    <string name="pv_more_actions">More actions</string>
+    <string name="pv_save">Save</string>
+    <string name="pv_confirm">Confirm</string>
+    <string name="pv_close">Close</string>
+</resources>

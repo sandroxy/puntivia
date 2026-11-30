@@ -1,0 +1,18 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="pv_application">设置</string>
+    <string name="pv_parameter_configuration">参数配置</string>
+    <string name="pv_map_tasks">地图任务</string>
+    <string name="pv_resources">地图资源</string>
+    <string name="pv_specialized_checks">专项验证</string>
+    <string name="pv_application_preferences">通用</string>
+    <string name="pv_host_environment">权限与运行环境</string>
+    <string name="pv_reference_help">参考资料</string>
+    <string name="pv_recent_history_scope">这里显示当前进程保留的近期请求与回包。结束的请求最多保留 8 条，5 分钟后过期。</string>
+    <string name="pv_request_history_hint">查看请求结果、耗时与当时的配置</string>
+    <string name="pv_callback_history_hint">对照原始回包、采用结果与丢弃原因</string>
+    <string name="pv_more_actions">更多操作</string>
+    <string name="pv_save">保存</string>
+    <string name="pv_confirm">确定</string>
+    <string name="pv_close">关闭</string>
+</resources>

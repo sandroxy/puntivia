@@ -55,7 +55,7 @@
     <string name="pv_missing">Missing</string>
     <string name="pv_on">On</string>
     <string name="pv_none">No attempts recorded</string>
-    <string name="pv_history">Recent attempts</string>
+    <string name="pv_history">History</string>
     <string name="pv_first_error">First failure</string>
     <string name="pv_first_fix">First fix</string>
     <string name="pv_map_error">Map unavailable</string>
@@ -212,7 +212,7 @@
     <string name="pv_arg_required">Required call argument</string>
     <string name="pv_not_published">Undocumented</string>
     <string name="pv_custom_value">Custom value</string>
-    <string name="pv_pending_profile">Draft · applies to a new test request</string>
+    <string name="pv_pending_profile">After Apply, new location sessions use this profile</string>
     <string name="pv_sdk_field">SDK field</string>
     <string name="pv_initial_value">Initial value</string>
     <string name="pv_requested_value">Requested</string>

@@ -24,12 +24,11 @@ final class InspectorViews {
     final int pane, sub, wash, success, bad;
     final int ink, muted, accent, tint, canvas, surface, outline, dock, dockText, selectedColor;
     final FrameLayout root, body, mapPage, mapSlot;
-    final LinearLayout toolPage, navigation, pinned, shelf;
-    private final FrameLayout.LayoutParams shelfBounds;
+    final InspectorToolSurface[] toolPages = new InspectorToolSurface[3];
     private int navigationBottom, keyboardBottom;
-    final LinearLayout tabs, tools, card, header, toolbar;
-    final ScrollView toolScroll, floating;
-    final TextView title, subtitle, primary, readout, mode, chip, recenterLabel;
+    final LinearLayout tabs, card, header, toolbar;
+    final ScrollView floating;
+    final TextView title, subtitle, primary, readout, mode, recenterLabel;
     final InspectorMapReadings readings;
     final View liveDot;
     final ImageView modeIcon, targetIcon;
@@ -38,8 +37,7 @@ final class InspectorViews {
     final ImageView arrow, needle;
     final LinearLayout accuracyMetric;
     final View disclosure, recenter, north;
-    final View chipControl;
-    final View[] tab = new View[2];
+    final View[] tab = new View[4];
     private final FrameLayout dockSurface;
     private final View selectionLens;
     private int activeTab = -1;
@@ -106,21 +104,6 @@ final class InspectorViews {
         toolbar.setPadding(dp(19), 0, dp(18), 0);
 
         addBrand(toolbar, 29);
-        LinearLayout crs = row();
-        crs.setPadding(dp(11), 0, dp(11), 0);
-        crs.setBackground(shape(pane, 16, true));
-        crs.setFocusable(true);
-        crs.addView(icon(R.drawable.pv_back, sub), square(15));
-        chip = text(11, ink, true);
-        chip.setPadding(dp(7), 0, 0, 0);
-        crs.addView(chip);
-        chipControl = crs;
-        crs.setTag("puntivia.mapOrigin");
-        crs.setVisibility(View.GONE);
-        LinearLayout.LayoutParams backBounds = new LinearLayout.LayoutParams(WRAP_CONTENT, dp(44));
-        backBounds.leftMargin = dp(9);
-        toolbar.addView(crs, backBounds);
-
         toolbarParams = new FrameLayout.LayoutParams(MATCH_PARENT, dp(48), Gravity.TOP);
         mapPage.addView(toolbar, toolbarParams);
 
@@ -230,36 +213,10 @@ final class InspectorViews {
         recenter = target;
         sheet = new SheetDetents(this);
 
-        toolScroll = new ScrollView(context);
-        toolScroll.setFillViewport(true);
-        tools = column();
-        toolScroll.addView(tools);
-        toolPage = column();
-        navigation = row();
-        navigation.setMinimumHeight(dp(61));
-        navigation.setPadding(dp(16), dp(2), dp(16), dp(8));
-        toolPage.addView(navigation);
-        View separator = new View(context);
-        separator.setBackgroundColor(outline);
-        toolPage.addView(separator, new LinearLayout.LayoutParams(MATCH_PARENT, dp(1)));
-        pinned = column();
-        pinned.setPadding(dp(20), 0, dp(20), 0);
-        toolPage.addView(pinned);
-        toolPage.setFocusableInTouchMode(true);
-        toolScroll.setTag("puntivia.reading");
-        FrameLayout reading = new FrameLayout(context);
-        toolPage.addView(reading, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
-        reading.addView(toolScroll, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
-        shelf = column();
-        shelfBounds = new FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM);
-        shelfBounds.leftMargin = dp(20);
-        shelfBounds.rightMargin = dp(20);
-        reading.addView(shelf, shelfBounds);
-        shelf.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, oright, ob) -> {
-            if (b - t != ob - ot)
-                updateReadingInsets();
-        });
-        body.addView(toolPage, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
+        for (int i = 0; i < toolPages.length; i++) {
+            toolPages[i] = new InspectorToolSurface(this);
+            body.addView(toolPages[i], new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
+        }
         tabs = row();
         dockSurface = new FrameLayout(context);
         dockSurface.setTag("puntivia.dock");
@@ -271,10 +228,19 @@ final class InspectorViews {
         selectionLens.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         dockSurface.addView(selectionLens, new FrameLayout.LayoutParams(dp(109), MATCH_PARENT));
         dockSurface.addView(tabs, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
-        dockParams = new FrameLayout.LayoutParams(dp(228), dp(60), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        dockParams = new FrameLayout.LayoutParams(dp(360), dp(64), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         root.addView(dockSurface, dockParams);
         addTab(0, pv_map, R.drawable.pv_map);
         addTab(1, pv_tools, R.drawable.pv_tools);
+        addTab(2, pv_history, R.drawable.pv_history);
+        addTab(3, pv_application, R.drawable.pv_settings);
+        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, oright, ob) -> {
+            int width = Math.min(dp(360), r - l - root.getPaddingLeft() - root.getPaddingRight() - dp(32));
+            if (width > 0 && dockParams.width != width) {
+                dockParams.width = width;
+                dockSurface.setLayoutParams(dockParams);
+            }
+        });
         card.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> positionControl());
         mapPage.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             int width = Math.min(dp(490), Math.max(1, r - l - dp(32)));
@@ -322,7 +288,7 @@ final class InspectorViews {
         card.setLayoutParams(cardParams);
         dockParams.bottomMargin = Math.max(dp(21), bottom + dp(4));
         dockSurface.setLayoutParams(dockParams);
-        toolPage.setPadding(0, top, 0, 0);
+        for (InspectorToolSurface page : toolPages) page.setPadding(0, top, 0, 0);
         updateReadingInsets();
         positionControl();
     }
@@ -337,15 +303,9 @@ final class InspectorViews {
                 ? dockParams.bottomMargin + Math.max(dockSurface.getMeasuredHeight(), dockParams.height)
                 : navigationBottom;
         int cover = Math.max(dock, keyboardBottom);
-        if (shelfBounds.bottomMargin != cover + dp(9)) {
-            shelfBounds.bottomMargin = cover + dp(9);
-            shelf.setLayoutParams(shelfBounds);
-        }
-        int action = shelf.getChildCount() == 0 ? 0 : shelf.getMeasuredHeight() + dp(9);
-        int tail = cover + action + dp(12);
-        if (tools.getPaddingBottom() != tail)
-            tools.setPadding(dp(20), dp(12), dp(20), tail);
+        for (InspectorToolSurface page : toolPages) page.readingInset(this, cover);
     }
+
     private void positionControl() {
         int margin = cardParams.bottomMargin + card.getHeight() + dp(10);
         if (targetParams.bottomMargin != margin) {
@@ -456,18 +416,18 @@ final class InspectorViews {
         return v;
     }
     private void addTab(int i, int label, int image) {
-        LinearLayout item = row();
+        LinearLayout item = column();
         item.setGravity(Gravity.CENTER);
         item.setMinimumHeight(dp(48));
         item.addView(icon(image, dockText), square(18));
-        TextView caption = text(14, ink, true);
-        caption.setPadding(dp(7), 0, 0, 0);
+        TextView caption = text(12, ink, true);
+        caption.setPadding(0, dp(3), 0, 0);
         caption.setText(label);
         caption.setGravity(Gravity.CENTER);
         item.addView(caption);
         item.setContentDescription(s(label));
         tab[i] = item;
-        makeAction(item, i == 0 ? "map" : "tools", 25, android.graphics.Color.TRANSPARENT);
+        makeAction(item, new String[]{"map", "tools", "history", "application"}[i], 25, android.graphics.Color.TRANSPARENT);
         tabs.addView(item, new LinearLayout.LayoutParams(0, MATCH_PARENT, 1));
         item.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (activeTab == i && (l != ol || r != or)) placeLens(item, false);
@@ -485,14 +445,13 @@ final class InspectorViews {
             selectionLens.animate().translationX(item.getLeft()).setDuration(220).start();
         else selectionLens.setTranslationX(item.getLeft());
     }
-    void select(boolean map) {
-        mapPage.setVisibility(map ? View.VISIBLE : View.GONE);
-        toolPage.setVisibility(map ? View.GONE : View.VISIBLE);
-        int next = map ? 0 : 1;
+    void select(int next) {
+        mapPage.setVisibility(next == 0 ? View.VISIBLE : View.GONE);
+        for (int i = 0; i < toolPages.length; i++) toolPages[i].setVisibility(next == i + 1 ? View.VISIBLE : View.GONE);
         if (next == activeTab) return;
         placeLens(tab[next], activeTab >= 0 && dockSurface.isLaidOut());
         activeTab = next;
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < tab.length; i++) {
             boolean selected = i == next;
             int color = selected ? 0xff263e2e : dockText;
             LinearLayout item = (LinearLayout) tab[i];

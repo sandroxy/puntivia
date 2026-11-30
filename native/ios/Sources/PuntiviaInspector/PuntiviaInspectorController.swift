@@ -68,6 +68,13 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     lazy var requestScreen = InspectorToolsScreen(owner: self, page: .requests)
     private lazy var toolsScreen = InspectorToolsScreen(owner: self, page: .home)
     private lazy var navigation = UINavigationController(rootViewController: toolsScreen)
+    private lazy var historyNavigation = UINavigationController(rootViewController: InspectorToolsScreen(owner: self, page: .history))
+    private lazy var settingsNavigation = UINavigationController(rootViewController: InspectorToolsScreen(owner: self, page: .application))
+    private let tabNames = ["map", "tools", "history", "application"]
+    private let tabIcons = ["map", "tools", "history", "settings"]
+    private var toolScreens: [InspectorToolsScreen] {
+        [navigation, historyNavigation, settingsNavigation].flatMap { $0.viewControllers.compactMap { $0 as? InspectorToolsScreen } }
+    }
 
     let allowsConfigurationTests: Bool
 
@@ -97,8 +104,10 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
             title: copy("map"), image: UIImage(systemName: "map"), selectedImage: UIImage(systemName: "map.fill"))
         navigation.tabBarItem = UITabBarItem(
             title: copy("tools"), image: UIImage(systemName: "slider.horizontal.3"), tag: 1)
-        navigation.setNavigationBarHidden(true, animated: false)
-        viewControllers = [mapScreen, navigation]
+        historyNavigation.tabBarItem = UITabBarItem(title: copy("history"), image: UIImage(systemName: "clock"), tag: 2)
+        settingsNavigation.tabBarItem = UITabBarItem(title: copy("application"), image: UIImage(systemName: "gearshape"), tag: 3)
+        [navigation, historyNavigation, settingsNavigation].forEach { $0.setNavigationBarHidden(true, animated: false) }
+        viewControllers = [mapScreen, navigation, historyNavigation, settingsNavigation]
         coldTools = policy?.consumeColdLaunch() ?? false
         selectedIndex = policy == nil || coldTools ? 1 : 0
         if #available(iOS 18.0, *) { mode = .tabBar }
@@ -117,7 +126,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         dock.layer.shadowOffset = CGSize(width: 0, height: 2)
         dock.translatesAutoresizingMaskIntoConstraints = false
         dock.accessibilityIdentifier = "puntivia.dock"
-        for (index, id) in ["map", "tools"].enumerated() {
+        for (index, id) in tabNames.enumerated() {
             let tab = UIButton(type: .system)
             tab.tag = index
             tab.accessibilityIdentifier = "puntivia." + id + "Tab"
@@ -131,11 +140,14 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         dock.insertSubview(dockSelection, at: 0)
         view.addSubview(dock)
         NSLayoutConstraint.activate([
-            dock.widthAnchor.constraint(equalToConstant: 228), dock.heightAnchor.constraint(equalToConstant: 55),
+            dock.widthAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.widthAnchor, constant: -32),
+            dock.heightAnchor.constraint(equalToConstant: 64),
             dock.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
             dock.bottomAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -4),
             dock.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor, constant: -23),
         ])
+        let preferredWidth = dock.widthAnchor.constraint(equalToConstant: 360)
+        preferredWidth.priority = .defaultHigh; preferredWidth.isActive = true
         let bottomPreference = dock.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -23)
         bottomPreference.priority = .defaultHigh; bottomPreference.isActive = true
         updateDock()
@@ -155,8 +167,14 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
             self, selector: #selector(sleepUI), name: UIApplication.willResignActiveNotification, object: nil)
     }
     @objc private func selectPanel(_ sender: UIButton) {
-        mapScreen.mapOrigin = nil
-        selectedIndex = sender.tag
+        selectTab(sender.tag)
+    }
+    func selectTab(_ index: Int) {
+        guard index != selectedIndex else { return }
+        view.endEditing(true)
+        (selectedViewController as? UINavigationController)?.viewControllers
+            .compactMap { $0 as? InspectorToolsScreen }.forEach { $0.pauseForTab() }
+        selectedIndex = index
         refresh()
     }
     private func updateDock() {
@@ -168,11 +186,12 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
             let active = selectedIndex == tab.tag
             var config = UIButton.Configuration.plain()
             config.cornerStyle = .capsule
-            config.title = copy(tab.tag == 0 ? "map" : "tools")
-            config.image = InspectorStyle.icon(tab.tag == 0 ? "map" : "tools", size: 18)
-            config.titleTextAttributesTransformer = .init { a in var v = a; v.font = InspectorStyle.text(14, .semibold); return v }
+            config.title = copy(tabNames[tab.tag])
+            config.image = InspectorStyle.icon(tabIcons[tab.tag], size: 18)
+            config.titleTextAttributesTransformer = .init { a in var v = a; v.font = InspectorStyle.text(12, .semibold); return v }
             config.preferredSymbolConfigurationForImage = .init(pointSize: 15)
-            config.imagePadding = 7
+            config.imagePlacement = .top
+            config.imagePadding = 3
             config.baseForegroundColor = active ? .pvSelectedInk : .pvDockText
             tab.configuration = config
             tab.accessibilityTraits = active ? [.button, .selected] : .button
@@ -189,7 +208,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         lastPanel = nil
         updateDock()
         mapScreen.updateDisplay()
-        navigation.viewControllers.compactMap { $0 as? InspectorToolsScreen }.forEach { $0.refreshValues() }
+        toolScreens.forEach { $0.refreshValues() }
     }
     private func positionSelection(animated: Bool) {
         guard dock.arrangedSubviews.indices.contains(selectedIndex) else { return }
@@ -201,7 +220,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         } else { place() }
     }
     func bottomCover(at viewportBottom: CGFloat) -> CGFloat {
-        guard let window = view.window else { return max(23, view.safeAreaInsets.bottom + 4) + 55 }
+        guard let window = view.window else { return max(23, view.safeAreaInsets.bottom + 4) + 64 }
         let top = dock.convert(dock.bounds, to: window).minY
         guard !dock.isHidden, dock.frame.height > 0 else { return view.safeAreaInsets.bottom }
         return max(0, viewportBottom - top)
@@ -235,7 +254,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
 
     public func disconnect() {
         sleepUI()
-        navigation.viewControllers.compactMap { $0 as? InspectorToolsScreen }.forEach { $0.locationTools.leave() }
+        toolScreens.forEach { $0.locationTools.leave() }
         mapScreen.closeMap()
         diagnostics?.close()
         consent?.close()
@@ -244,7 +263,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         NotificationCenter.default.removeObserver(self)
     }
     private var visibleTools: InspectorToolsScreen? {
-        selectedIndex == 1 ? navigation.topViewController as? InspectorToolsScreen : nil
+        (selectedViewController as? UINavigationController)?.topViewController as? InspectorToolsScreen
     }
     var providesAccessControls: Bool { policy != nil || requestAccess != nil }
     var authorized: Bool { [.authorizedAlways, .authorizedWhenInUse].contains(permission.authorizationStatus) }
@@ -290,7 +309,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     }
     func stopToolRequests() {
         requestScreen.stopOwned()
-        navigation.viewControllers.compactMap { $0 as? InspectorToolsScreen }.filter { $0 !== requestScreen }.forEach {
+        toolScreens.filter { $0 !== requestScreen }.forEach {
             $0.stopOwned()
         }
     }
@@ -299,17 +318,16 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         configurationEditor.reset()
         requestScreen.clearPrivate()
         mapScreen.clearPrivate()
-        navigation.viewControllers.compactMap { $0 as? InspectorToolsScreen }.forEach { $0.clearPrivate() }
+        toolScreens.forEach { $0.clearPrivate() }
     }
 
     func refresh() {
         guard isViewLoaded else { return }
         updateDock()
-        if !runtime.hasConsent { clearPrivate() }
         guard foreground else { return }
         if !authorized || services == false {
             mapScreen.loseAccess()
-            navigation.viewControllers.compactMap { $0 as? InspectorToolsScreen }.forEach { $0.locationTools.clear() }
+            toolScreens.forEach { $0.locationTools.clear() }
             stopToolRequests()
         }
         if selectedIndex == 0 {
@@ -325,7 +343,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
             }
             mapScreen.resume()
         } else {
-            mapScreen.hideSurface()
+            mapScreen.suspend()
             visibleTools?.refreshValues()
         }
     }
@@ -347,9 +365,10 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     func accessAction() {
         if runtime.hasConsent, runtime.accessKey == nil {
             if selectedIndex == 0 {
-                selectedIndex = 1
-                navigation.setViewControllers(
-                    [toolsScreen, InspectorToolsScreen(owner: self, page: .health)], animated: false)
+                selectedIndex = 3
+                if let root = settingsNavigation.viewControllers.first {
+                    settingsNavigation.setViewControllers([root, InspectorToolsScreen(owner: self, page: .access)], animated: false)
+                }
                 refresh()
             }
             return
@@ -379,10 +398,8 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         navigation.pushViewController(detail, animated: false); selectedIndex = 1; refresh()
         if result == nil { detail.lookupNearby() }
     }
-    func projectMap(from page: String) {
-        mapScreen.mapOrigin = page
-        selectedIndex = 0
-        refresh()
+    func projectMap() {
+        selectTab(0)
     }
     func settings() {
         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
@@ -390,6 +407,6 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     func showReference(overseas: Bool = false) {
         mapScreen.overseasReference = overseas
         mapScreen.pendingReference = true
-        projectMap(from: "systems")
+        projectMap()
     }
 }

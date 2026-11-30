@@ -5,9 +5,9 @@ import UIKit
 
 final class ToolUpdates: ObservableObject {}
 
-@MainActor final class InspectorToolsScreen: UIViewController {
+@MainActor final class InspectorToolsScreen: UIViewController, UIGestureRecognizerDelegate {
   enum Page: String {
-    case home = "tools"
+    case home = "tools", history, application, access = "access_tab"
     case fenceCreate = "fence_create", fenceDetail = "fence_detail", indoor = "indoor_service", weak =
       "offline_location", components = "runtime_components"
     case nearby = "nearby_places"
@@ -61,6 +61,19 @@ final class ToolUpdates: ObservableObject {}
     content.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     view.addSubview(content.view)
     content.didMove(toParent: self)
+    let dismissKeyboard = UITapGestureRecognizer(target: self, action: #selector(endEditing))
+    dismissKeyboard.cancelsTouchesInView = false
+    dismissKeyboard.delegate = self
+    content.view.addGestureRecognizer(dismissKeyboard)
+  }
+  @objc private func endEditing() { view.endEditing(true) }
+  func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+    var target = touch.view
+    while let current = target {
+      if current is UITextField || current is UITextView { return false }
+      target = current.superview
+    }
+    return true
   }
   override func viewWillAppear(_ animated: Bool) {
     super.viewWillAppear(animated)
@@ -70,6 +83,7 @@ final class ToolUpdates: ObservableObject {}
   override func viewWillDisappear(_ animated: Bool) {
     super.viewWillDisappear(animated)
     if isMovingFromParent || isBeingDismissed {
+      stopOwned()
       mapTools.close(); stopSearch(); if sharedLocationTools == nil { locationTools.leave() }
     }
   }
@@ -152,22 +166,23 @@ final class ToolUpdates: ObservableObject {}
   }
   func applyProfile() {
     guard owner.allowsConfigurationTests else { return }
-    guard owner.ready else { owner.accessAction(); return }
     let editor = owner.configurationEditor
+    editor.sharing = false
     owner.stopToolRequests()
     owner.mapScreen.suspend()
     if owner.runtime.hasActiveRequests { editor.sharing = true; return }
     if editor.single { owner.runtime.singleSettings = editor.draft } else { owner.runtime.watchSettings = editor.draft }
-    open(.requests)
-    owner.requestScreen.run(once: editor.single)
+    refreshValues()
   }
   func back() {
     navigationController?.popViewController(animated: !backToMap)
     if backToMap { showMap() }
   }
-  func showMap() {
-    owner.selectedIndex = 0
-    owner.refresh()
+  func showMap() { owner.selectTab(0) }
+  func pauseForTab() {
+    mapTools.map?.disappear()
+    stopSearch()
+    stopOwned()
   }
   func refreshValues() { if isViewLoaded { updates.objectWillChange.send() } }
   func editRadius() { owner.mapScreen.editRadius(from: self) { [weak self] in self?.refreshValues() } }

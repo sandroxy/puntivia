@@ -422,7 +422,7 @@ final class InspectorLocationServices {
         }
         output = layout.note("");
         output.setTag("puntivia.serviceEvents");
-        layout.button(host.ui.shelf, pv_fence_create, "submitFence", R.drawable.pv_pin,
+        layout.submit(pv_confirm, "submitFence",
                 ()
                         -> invoke(() -> {
                     String[] v = new String[fenceInputs.length];
@@ -443,8 +443,7 @@ final class InspectorLocationServices {
                                 v[0], v[1], v[2], parse(v[3], crs), Float.parseFloat(v[4]), Integer.parseInt(v[5]));
                     record
                     (s(pv_request_pending) + " · " + fenceRequest);
-                }),
-                false);
+                }));
     }
     private void stopServices() {
         ++generation;

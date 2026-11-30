@@ -13,12 +13,14 @@ import static com.sandrox.puntivia.inspector.R.string.*;
 final class InspectorToolLayout {
     InspectorViews u;
     LinearLayout page;
-    InspectorToolLayout(InspectorViews ui) {
-        bind(ui);
+    InspectorToolSurface surface;
+    InspectorToolLayout(InspectorViews ui, InspectorToolSurface surface) {
+        bind(ui, surface);
     }
-    void bind(InspectorViews ui) {
+    void bind(InspectorViews ui, InspectorToolSurface surface) {
         u = ui;
-        page = ui.tools;
+        this.surface = surface;
+        page = surface.content;
     }
     void form(int title, int[] names, String[] initial, java.util.function.Consumer<String[]> confirmed) {
         LinearLayout box = new LinearLayout(u.context);
@@ -75,10 +77,10 @@ final class InspectorToolLayout {
     }
     void heading(String title, String scope, Runnable back, String parent, boolean home, Runnable trailing) {
         page.removeAllViews();
-        u.shelf.removeAllViews();
-        u.pinned.removeAllViews();
-        u.toolScroll.scrollTo(0, 0);
-        LinearLayout bar = u.navigation;
+        surface.toolbarActions.clear();
+        surface.pinned.removeAllViews();
+        surface.scroll.scrollTo(0, 0);
+        LinearLayout bar = surface.navigation;
         bar.removeAllViews();
         if (back != null) {
             ImageView arrow = u.icon(R.drawable.pv_back, u.ink);
@@ -99,23 +101,18 @@ final class InspectorToolLayout {
             identity.addView(text(home ? scope : parent, 11.5f, u.sub, false));
         TextView name = text(title, home ? 26 : 22, u.ink, true);
         name.setLetterSpacing(-.035f);
+        name.setTag("puntivia.pageTitle");
         if (android.os.Build.VERSION.SDK_INT >= 28)
             name.setAccessibilityHeading(true);
         identity.addView(name);
         flexible(bar, identity);
-        if (trailing == null)
-            return;
-        LinearLayout action = u.row();
-        action.setGravity(Gravity.CENTER);
-        action.setMinimumHeight(u.dp(48));
-        if (home)
-            action.addView(u.icon(R.drawable.pv_globe, u.accent), u.square(18));
-        TextView label = text(u.s(home ? pv_preferences : pv_tools_home), 12.5f, home ? u.accent : u.sub, true);
-        label.setPadding(u.dp(5), 0, u.dp(4), 0);
-        label.setMaxWidth(u.dp(104));
-        action.addView(label);
-        tap(action, home ? "preferences" : "toolsHome", trailing);
-        bar.addView(action);
+        bar.addView(surface.actions);
+    }
+    TextView submit(int label, String id, Runnable action) {
+        return surface.toolbarActions.add(label, id, true, action);
+    }
+    void secondary(int label, String id, Runnable action) {
+        surface.toolbarActions.add(label, id, false, action);
     }
     void section(int title) {
         gap(page, 19);

@@ -105,7 +105,9 @@ import SwiftUI
     unowned let screen: InspectorToolsScreen
     @ObservedObject var state: InspectorMapLab
     var body: some View {
-        Button {
+        InspectorNavigationActions(t: screen.t, primary: .init(
+            id: "saveGeometry", title: screen.t("save"), enabled: state.vertices.count >= state.kind.rawValue + 1
+        ) {
             state.perform {
                 guard let parent = state.parent, let map = parent.map else {
                     throw LocationProblem("closed", stage: "drawing")
@@ -114,8 +116,6 @@ import SwiftUI
                     id: state.objectID, name: state.objectName, kind: state.kind, points: state.vertices, map: map)
                 screen.back()
             }
-        } label: {
-            InspectorToolComponents.primary(screen.t("save_geometry"))
-        }.disabled(state.vertices.count < state.kind.rawValue + 1).accessibilityIdentifier("puntivia.saveGeometry")
+        })
     }
 }

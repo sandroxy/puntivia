@@ -144,7 +144,7 @@ final class InspectorMapLab {
                             : PuntiviaMap.LabelLanguage.ENGLISH);
             if (map.view().getParent() instanceof android.view.ViewGroup)
                 ((android.view.ViewGroup) map.view().getParent()).removeView(map.view());
-            host.ui.tools.addView(map.view(),
+            layout.page.addView(map.view(),
                     new LinearLayout.LayoutParams(
                             -1, host.ui.dp(tools.page == Page.DRAW || tools.page == Page.ROUTE_DETAIL ? 270 : 206)));
             map.onResume();

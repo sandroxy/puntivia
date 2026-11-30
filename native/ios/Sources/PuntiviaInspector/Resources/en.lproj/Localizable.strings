@@ -54,7 +54,7 @@
 "missing" = "Missing";
 "on" = "On";
 "none" = "No attempts recorded";
-"history" = "Recent attempts";
+"history" = "History";
 "first_error" = "First failure";
 "first_fix" = "First fix";
 "map_error" = "Map unavailable";
@@ -196,7 +196,7 @@
 "arg_required" = "Required call argument";
 "not_published" = "Undocumented";
 "custom_value" = "Custom value";
-"pending_profile" = "Draft · applies to a new test request";
+"pending_profile" = "After Apply, new location sessions use this profile";
 "sdk_field" = "SDK field";
 "initial_value" = "Initial value";
 "requested_value" = "Requested";
@@ -601,3 +601,19 @@
 "hint_places" = "Attached, reverse, tapped and keyword results";
 "hint_routes" = "Calculate, compare and preview routes";
 "only_single_path" = "Only applies to an independent single fix";
+
+"application" = "Settings";
+"parameter_configuration" = "Configuration";
+"map_tasks" = "Map tasks";
+"resources" = "Map resources";
+"specialized_checks" = "Focused checks";
+"application_preferences" = "General";
+"host_environment" = "Access and environment";
+"reference_help" = "Reference";
+"recent_history_scope" = "Recent requests and callbacks retained by this process. Up to 8 ended requests are kept for 5 minutes.";
+"request_history_hint" = "Results, timing and the configuration used by each request";
+"callback_history_hint" = "Compare native callbacks, accepted results and rejection reasons";
+"more_actions" = "More actions";
+"save" = "Save";
+"confirm" = "Confirm";
+"close" = "Close";

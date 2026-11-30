@@ -122,6 +122,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     InspectorViews ui;
     InspectorFormat fmt;
     InspectorTools tools;
+    private InspectorTools[] sections;
+    private int selectedTab;
     private PuntiviaMap map;
     private Subscription mapWatch, diagnostics, privacyChanges;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -160,7 +162,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         runtime = provideRuntime();
         display = new InspectorDisplay(this);
         coldTools = state == null ? standaloneMap() && consumeColdLaunch() : state.getBoolean("coldTools");
-        mapPage = state == null ? standaloneMap() && !coldTools : state.getBoolean("map");
+        selectedTab = state == null ? (standaloneMap() && !coldTools ? 0 : 1) : state.getInt("selectedTab", 0);
+        mapPage = selectedTab == 0;
         expanded = state != null && state.getBoolean("expanded");
         prompted = runtime.hasConsent() || !offerPrivacyOnLaunch()
                 || (state != null && state.getBoolean("prompted"));
@@ -176,8 +179,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             }
             refresh();
         });
-        ui.select(mapPage);
-        tools.open(InspectorTools.Page.HOME);
+        for (InspectorTools section : sections) section.open(section.page);
+        ui.select(selectedTab);
         accessChanges = runtime.observeAccess(stateNow -> refresh());
     }
 
@@ -187,10 +190,14 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             previous.mapSlot.removeView(map.view());
         ui = new InspectorViews(display.context(), display.accent());
         fmt = new InspectorFormat(ui.context);
-        if (tools == null)
-            tools = new InspectorTools(this);
-        else
-            tools.bind(ui);
+        if (sections == null) {
+            sections = new InspectorTools[]{
+                new InspectorTools(this, InspectorTools.Page.HOME, 1),
+                new InspectorTools(this, InspectorTools.Page.HISTORY, 2),
+                new InspectorTools(this, InspectorTools.Page.APPLICATION, 3)
+            };
+        } else for (InspectorTools section : sections) section.bind(ui);
+        tools = sections[Math.max(0, selectedTab - 1)];
         setContentView(ui.root);
         getWindow().setStatusBarColor(android.graphics.Color.TRANSPARENT);
         getWindow().setNavigationBarColor(android.graphics.Color.TRANSPARENT);
@@ -212,8 +219,6 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                 ui.insets(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
                         insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
             if (Build.VERSION.SDK_INT >= 30 && insets.isVisible(WindowInsets.Type.ime())) {
-                ui.toolPage.setPadding(
-                        0, ui.toolPage.getPaddingTop(), 0, insets.getInsets(WindowInsets.Type.ime()).bottom);
                 ((View) ui.tabs.getParent()).setVisibility(View.GONE);
             } else
                 ((View) ui.tabs.getParent()).setVisibility(View.VISIBLE);
@@ -224,14 +229,15 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         else
             decor.setSystemUiVisibility(decor.getSystemUiVisibility() | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                     | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
-        ui.tab[0].setOnClickListener(v -> showPage(true));
-        ui.tab[1].setOnClickListener(v -> showPage(false));
+        for (int index = 0; index < ui.tab.length; index++) {
+            final int tab = index;
+            ui.tab[index].setOnClickListener(v -> selectTab(tab));
+        }
         ui.sheet.bind(expanded, show -> {
             expanded = show;
             render();
         });
         ui.recenter.setOnClickListener(v -> recenter());
-        ui.chipControl.setOnClickListener(v -> showPage(false));
         ui.north.setOnClickListener(v -> {
             if (map != null)
                 map.resetNorth();
@@ -241,7 +247,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         ui.readings.nearby.setOnClickListener(v -> {
             GeoPoint point = selected != null ? selected : fix == null ? null : fix.coordinate;
             if (point != null)
-                tools.openNearby(point, selected == null ? deviceAddress.result : pickedAddress.result);
+                sections[0].openNearby(point, selected == null ? deviceAddress.result : pickedAddress.result);
         });
         ui.readings.radius.setOnClickListener(v -> editRadius(this::render));
         ui.readings.range.setOnClickListener(v -> { toggleArea(); render(); });
@@ -271,26 +277,30 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                                                                  : PuntiviaMap.LabelLanguage.ENGLISH);
     }
     void refreshDisplay() {
+        for (InspectorTools section : sections) section.rememberScroll();
         bindDisplay();
-        ui.select(mapPage);
-        tools.open(tools.page);
+        for (InspectorTools section : sections) {
+            section.open(section.page);
+            if (mapPage || section != tools) section.maps.pause();
+        }
+        ui.select(selectedTab);
         render();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (tools != null) tools.maps.resume();
+        if (!mapPage && tools != null) tools.maps.resume();
         foreground = true;
         refresh();
     }
     @Override
     protected void onPause() {
         foreground = false;
-        tools.maps.pause();
-        tools.stopSearch();
+        for (InspectorTools section : sections) {
+            section.maps.pause(); section.stopSearch(); section.stopOwned();
+        }
         stopMapWatch();
-        tools.stopOwned();
         pauseMap();
         main.removeCallbacks(tick);
         super.onPause();
@@ -312,8 +322,9 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
     @Override
     protected void onDestroy() {
-        tools.maps.close();
-        tools.services.clear();
+        for (InspectorTools section : sections) {
+            section.maps.close(); section.services.clear();
+        }
         accessChanges.close();
         diagnostics.close();
         privacyChanges.close();
@@ -323,38 +334,54 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
-        out.putBoolean("map", mapPage);
+        out.putInt("selectedTab", selectedTab);
+        out.putBoolean("coldTools", coldTools);
         out.putBoolean("expanded", expanded);
         out.putBoolean("prompted", prompted);
     }
     @Override
     public void onBackPressed() {
-        if (!mapPage && tools.page != InspectorTools.Page.HOME)
+        if (!mapPage && !tools.atRoot())
             tools.back();
         else if (!mapPage && standaloneMap())
             showPage(true);
         else
             super.onBackPressed();
     }
-    private InspectorTools.Page mapOrigin;
-    void projectMap() {
-        mapOrigin = tools.page;
-        showPage(true);
-    }
-    void showPage(boolean toMap) {
-        if (mapPage == toMap)
-            return;
-        if (toMap)
-            tools.maps.pause();
-        else {
-            pauseMap();
-            tools.maps.resume();
+    void projectMap() { selectTab(0); }
+    void showPage(boolean toMap) { selectTab(toMap ? 0 : 1); }
+    private void selectTab(int index) {
+        if (selectedTab == index) return;
+        View focused = getCurrentFocus();
+        if (focused != null) {
+            focused.clearFocus();
+            ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
+                    .hideSoftInputFromWindow(focused.getWindowToken(), 0);
         }
-        if (!toMap)
-            mapOrigin = null;
-        mapPage = toMap;
-        ui.select(toMap);
+        if (mapPage) {
+            stopMapWatch(); pauseMap(); main.removeCallbacks(tick);
+        } else {
+            tools.maps.pause(); tools.stopSearch(); tools.stopOwned();
+        }
+        selectedTab = index;
+        mapPage = index == 0;
+        if (!mapPage) tools = sections[index - 1];
+        ui.select(index);
+        if (!mapPage) tools.maps.resume();
         refresh();
+    }
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if (event.getAction() == MotionEvent.ACTION_DOWN && getCurrentFocus() instanceof EditText) {
+            View focused = getCurrentFocus();
+            android.graphics.Rect bounds = new android.graphics.Rect();
+            focused.getGlobalVisibleRect(bounds);
+            if (!bounds.contains((int) event.getRawX(), (int) event.getRawY())) {
+                focused.clearFocus();
+                ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
+                        .hideSoftInputFromWindow(focused.getWindowToken(), 0);
+            }
+        }
+        return super.dispatchTouchEvent(event);
     }
     protected final void refreshAuthorization() {
         refresh();
@@ -363,13 +390,11 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     void refresh() {
         if (!foreground)
             return;
-        if (!runtime.hasConsent())
-            clearPrivate();
         if (!runtime.hasForegroundPermission() || !runtime.servicesEnabled()) {
-            tools.services.clear();
+            for (InspectorTools section : sections) section.services.clear();
             deviceAddress.clear();
             stopMapWatch();
-            tools.stopOwned();
+            for (InspectorTools section : sections) section.stopOwned();
             if (map != null)
                 map.clearLocation();
         }
@@ -418,8 +443,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     void accessAction() {
         if (runtime.hasConsent() && !runtime.hasAccessKey()) {
             if (mapPage) {
-                showPage(false);
-                tools.open(InspectorTools.Page.HEALTH);
+                selectTab(3);
+                tools.open(InspectorTools.Page.ACCESS);
             }
             return;
         }
@@ -446,7 +471,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         // The runtime closes the old map synchronously when consent is withdrawn.
         closeMap();
         stopMapWatch();
-        tools.clear();
+        for (InspectorTools section : sections) section.clear();
         fix = null;
         selected = null;
         selectedPlace = null;
@@ -841,9 +866,6 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         boolean picked = selected != null && allowed;
         GeoPoint shown = picked ? selected : fix == null ? null : fix.coordinate;
         String crs = shown == null ? runtime.coordinateSystem.identifier : shown.coordinateSystem.identifier;
-        ui.chipControl.setVisibility(mapOrigin == null ? View.GONE : View.VISIBLE);
-        if (mapOrigin != null)
-            ui.chip.setText(ui.s(tools.title(mapOrigin)));
         ui.title.setText(picked                                               ? pv_selection
                         : fix != null && allowed && (!service || !permission) ? pv_previous
                         : missingKey                                          ? pv_map_error

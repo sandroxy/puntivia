@@ -55,7 +55,7 @@
     <string name="pv_missing">未配置</string>
     <string name="pv_on">已开启</string>
     <string name="pv_none">暂无请求记录</string>
-    <string name="pv_history">近期请求</string>
+    <string name="pv_history">历史</string>
     <string name="pv_first_error">首次失败</string>
     <string name="pv_first_fix">首点耗时</string>
     <string name="pv_map_error">地图暂不可用</string>
@@ -211,7 +211,7 @@
     <string name="pv_arg_required">调用必填参数</string>
     <string name="pv_not_published">供应商未公开</string>
     <string name="pv_custom_value">自定义值</string>
-    <string name="pv_pending_profile">草稿 · 新开测试请求后生效</string>
+    <string name="pv_pending_profile">应用后用于新建定位会话</string>
     <string name="pv_sdk_field">SDK 字段</string>
     <string name="pv_initial_value">初始值</string>
     <string name="pv_requested_value">请求值</string>

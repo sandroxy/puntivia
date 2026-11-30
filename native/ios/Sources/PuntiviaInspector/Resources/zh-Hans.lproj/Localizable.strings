@@ -54,7 +54,7 @@
 "missing" = "未配置";
 "on" = "已开启";
 "none" = "暂无请求记录";
-"history" = "近期请求";
+"history" = "历史";
 "first_error" = "首次失败";
 "first_fix" = "首点耗时";
 "map_error" = "地图暂不可用";
@@ -196,7 +196,7 @@
 "arg_required" = "调用必填参数";
 "not_published" = "供应商未公开";
 "custom_value" = "自定义值";
-"pending_profile" = "草稿 · 新开测试请求后生效";
+"pending_profile" = "应用后用于新建定位会话";
 "sdk_field" = "SDK 字段";
 "initial_value" = "初始值";
 "requested_value" = "请求值";
@@ -601,3 +601,19 @@
 "hint_places" = "随定位返回、按坐标逆查、点选与关键词";
 "hint_routes" = "算路、比较及预览路线";
 "only_single_path" = "仅适用于独立单次定位";
+
+"application" = "设置";
+"parameter_configuration" = "参数配置";
+"map_tasks" = "地图任务";
+"resources" = "地图资源";
+"specialized_checks" = "专项验证";
+"application_preferences" = "通用";
+"host_environment" = "权限与运行环境";
+"reference_help" = "参考资料";
+"recent_history_scope" = "这里显示当前进程保留的近期请求与回包。结束的请求最多保留 8 条，5 分钟后过期。";
+"request_history_hint" = "查看请求结果、耗时与当时的配置";
+"callback_history_hint" = "对照原始回包、采用结果与丢弃原因";
+"more_actions" = "更多操作";
+"save" = "保存";
+"confirm" = "确定";
+"close" = "关闭";

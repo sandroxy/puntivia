@@ -21,6 +21,7 @@ import SwiftUI
     @State private var silence = ""
     @State private var customSilence = false
     @State private var error = ""
+    @State private var initialized = false
     private var t: InspectorText { screen.t }
     private var map: InspectorMapScreen { screen.owner.mapScreen }
     private var requests: InspectorToolsScreen { screen.owner.requestScreen }
@@ -29,8 +30,17 @@ import SwiftUI
         policy = screen.owner.viewportPolicy
     }
     var body: some View {
-        Group { if screen.page == .viewport { viewport } else { timing } }
-            .onAppear { load() }
+        InspectorReadingView(screen: screen) {
+            if screen.page == .viewport { viewport } else { timing }
+        } action: {
+            InspectorNavigationActions(t: t, primary: .init(
+                id: screen.page == .viewport ? "saveViewport" : "saveTiming", title: t("apply"),
+                perform: screen.page == .viewport ? apply : applyTiming))
+        }.onAppear {
+            guard !initialized else { return }
+            initialized = true
+            load()
+        }
     }
     private func load() {
         centerSpecified = policy.center != nil
@@ -66,8 +76,6 @@ import SwiftUI
         choice("ring_policy", $ringEnabled, "off_label", "on_label", "ringMode")
         if ringEnabled { field("target_range", $radius, "viewport.3") }
         if !error.isEmpty { Text(error).font(UI.font(13)).foregroundColor(UI.color(.pvBad)) }
-        Button(action: apply) { UI.primary(t("apply_map")) }.padding(.vertical, 10).accessibilityIdentifier(
-            "puntivia.saveViewport")
         VStack(spacing: 0) {
             Button {
                 policy.center = nil
@@ -122,18 +130,15 @@ import SwiftUI
         UI.section(t("recovery"))
         UI.row(t("recovery_observe"), hint: t("recovery_explain")).toolPanel()
         if !error.isEmpty { Text(error).foregroundColor(UI.color(.pvBad)) }
-        Button {
-            guard let first = millis(deadline), !customSilence || millis(silence) != nil else {
-                error = t("apply_error")
-                return
-            }
-            requests.setDeadline(first)
-            requests.staleAfterMs = customSilence ? millis(silence) : nil
-            error = ""
-            screen.open(.requests)
-        } label: {
-            UI.action(t("save_timing"), icon: "pulse")
-        }.padding(.top, 12).accessibilityIdentifier("puntivia.saveTiming")
+    }
+    private func applyTiming() {
+        guard let first = millis(deadline), !customSilence || millis(silence) != nil else {
+            error = t("apply_error")
+            return
+        }
+        requests.setDeadline(first)
+        requests.staleAfterMs = customSilence ? millis(silence) : nil
+        error = ""
     }
     private func millis(_ text: String) -> Int? {
         guard let seconds = Double(text), seconds.isFinite, (0.001...2147483.647).contains(seconds) else { return nil }

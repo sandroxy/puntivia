@@ -31,6 +31,7 @@ import PuntiviaLocation
     private enum WriteMode { case omitted, disabled, value }
     @State private var mode: WriteMode = .omitted
     @State private var invalid = false
+    @State private var initializedField = false
     @State private var group = 0
     @State private var expandedObservations: Set<String> = []
     private var owner: PuntiviaInspectorController { screen.owner }
@@ -76,7 +77,7 @@ import PuntiviaLocation
             InspectorReadingView(screen: screen) {
                 if screen.page == .settings { settings } else { edit }
             } action: {
-                footer
+                navigationActions
             }
         case .catalog: catalog
         case .snapshot: snapshots
@@ -87,43 +88,36 @@ import PuntiviaLocation
     private func profile(_ run: ProviderConfiguration) -> String {
         t(!run.overrides.isEmpty ? "profile_custom" : run.usesVendorDefaults ? "vendor_profile" : "profile_first")
     }
-    private func primary(_ name: String) -> some View {
-        Text(t(name)).font(UI.font(14, .semibold)).frame(maxWidth: .infinity, minHeight: 48)
-            .foregroundColor(Color(white: 0.96)).toolPanel(.pvHero, line: .pvHeroLine, radius: 13)
-    }
     private var active: BaiduLocationSettings { editor.single ? runtime.singleSettings : runtime.watchSettings }
     private var changed: Bool {
         active.usesVendorDefaults != editor.draft.usesVendorDefaults
             || Option.allCases.contains { !active.hasSameOverride($0, as: editor.draft) }
     }
-    @ViewBuilder private var footer: some View {
+    @ViewBuilder private var navigationActions: some View {
         if screen.page == .field && editor.field.applies(single: editor.single) {
-            Button {
-                switch mode {
-                case .omitted:
-                    if let base = try? editor.draft.with(editor.field, nil) {
-                        editor.draft =
-                            base.recordedArguments(single: editor.single)[editor.field.rawValue] == nil
-                            ? base : base.followingSDK(editor.field)
-                        screen.back()
-                    }
-                case .disabled: save("-1")
-                case .value:
-                    guard let value = editor.field.metadata.choices.isEmpty || !input.isEmpty ? input : choice,
-                        !value.isEmpty
-                    else { invalid = true; return }
-                    save(value)
-                }
-            } label: {
-                primary("save_setting")
+            InspectorNavigationActions(t: t, primary: .init(id: "saveSetting", title: t("save"), perform: commitField))
+        } else if screen.page == .settings {
+            InspectorNavigationActions(t: t,
+                primary: .init(id: "applyProfile", title: t("apply"), enabled: owner.allowsConfigurationTests && changed, perform: screen.applyProfile),
+                secondary: [
+                    .init(id: "vendorDefaults", title: t("vendor_profile"), perform: { editor.draft = .vendorDefaults }),
+                    .init(id: "restoreInitial", title: t("initial_reset"), perform: { editor.draft = .initial })
+                ])
+        }
+    }
+    private func commitField() {
+        switch mode {
+        case .omitted:
+            if let base = try? editor.draft.with(editor.field, nil) {
+                editor.draft = base.recordedArguments(single: editor.single)[editor.field.rawValue] == nil
+                    ? base : base.followingSDK(editor.field)
+                screen.back()
             }
-            .accessibilityIdentifier("puntivia.saveSetting")
-        } else if screen.page == .settings && changed && owner.allowsConfigurationTests {
-            Button(action: screen.applyProfile) {
-                primary(
-                    owner.requestScreen.single != nil || owner.requestScreen.continuous != nil
-                        ? "stop_and_apply" : "start_profile")
-            }.accessibilityIdentifier("puntivia.applyProfile")
+        case .disabled: save("-1")
+        case .value:
+            guard let value = editor.field.metadata.choices.isEmpty || !input.isEmpty ? input : choice,
+                  !value.isEmpty else { invalid = true; return }
+            save(value)
         }
     }
     private var settings: some View {
@@ -157,12 +151,6 @@ import PuntiviaLocation
                 }
                 UI.rule
                 button(t("timing_recovery"), id: "timing") { screen.open(.timing) }
-            }.toolPanel()
-            UI.section(t("profile_base"))
-            VStack(spacing: 0) {
-                button(t("vendor_profile"), id: "vendorDefaults") { editor.draft = .vendorDefaults }
-                UI.rule
-                button(t("initial_reset"), id: "restoreInitial") { editor.draft = .initial }
             }.toolPanel()
             note(t(editor.draft.usesVendorDefaults ? "vendor_profile" : "initial_profile") + " · " + t("pending_profile"))
             if !owner.allowsConfigurationTests { note(t("settings_locked")) }
@@ -214,27 +202,18 @@ import PuntiviaLocation
             (group == 0 || category(key) == group) &&
             (query.isEmpty || (label(key) + key.sdkName + key.metadata.english + key.metadata.chinese + key.rawValue).localizedCaseInsensitiveContains(query))
         }
-        return VStack(alignment: .leading, spacing: 0) {
+        return InspectorReadingView(screen: screen) {
             VStack(alignment: .leading, spacing: 6) {
-                TextField(t("setting_search"), text: $query).focused($searching).submitLabel(.search).onSubmit {
-                    searching = false
-                }.textInputAutocapitalization(.never).disableAutocorrection(true).textFieldStyle(.roundedBorder)
-                    .accessibilityIdentifier(
-                        "puntivia.settingsSearch")
+                TextField(t("setting_search"), text: $query).focused($searching).submitLabel(.search)
+                    .onSubmit { searching = false }.textInputAutocapitalization(.never).disableAutocorrection(true)
+                    .textFieldStyle(.roundedBorder).accessibilityIdentifier("puntivia.settingsSearch")
                 Picker(t("filter_group"), selection: $group) {
                     ForEach(groups.indices, id: \.self) { Text(t(groups[$0])).tag($0) }
                 }
-            }.padding(.horizontal, 21).padding(.vertical, 6)
-            InspectorReadingView(screen: screen) {
-                if options.isEmpty {
-                    note(t("empty_results"))
-                } else {
-                    VStack(spacing: 0) { rows(options) }.toolPanel()
-                }
-            } action: {
-                EmptyView()
-            }
-        }
+            }.padding(.bottom, 8)
+            if options.isEmpty { note(t("empty_results")) }
+            else { VStack(spacing: 0) { rows(options) }.toolPanel() }
+        } action: { EmptyView() }
     }
     private func save(_ value: String?) {
         do { editor.draft = try editor.draft.with(editor.field, value); screen.back() }
@@ -312,6 +291,8 @@ import PuntiviaLocation
             }.toolPanel()
             if editor.draft.overrides(key) { button(t("inherit_setting"), id: "inherit") { save(nil) } }
         }.onAppear {
+            guard !initializedField else { return }
+            initializedField = true
             let argument = editor.draft.recordedArguments(single: editor.single)[key.rawValue]
             mode = argument == nil ? .omitted : filter && argument == "-1" ? .disabled : .value
             choice = argument

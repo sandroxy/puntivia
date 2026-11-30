@@ -90,7 +90,7 @@ final class InspectorDrawing {
                 map.objects.remove(id);
                 tools.back();
             });
-        layout.button(layout.u.shelf, pv_save_geometry, "saveGeometry", R.drawable.pv_pin, () -> {
+        layout.submit(pv_save, "saveGeometry", () -> {
             if (vertices.size() < type + 1) {
                 count.setText(layout.u.s(pv_choose_vertices) + " · " + vertices.size() + " / " + (type + 1));
                 return;
@@ -100,7 +100,7 @@ final class InspectorDrawing {
             plot(map, key, type, shape.name, vertices, false);
             objects.put(key, shape);
             tools.back();
-        }, false);
+        });
         map.view().setFocusable(true);
         map.view().setOnKeyListener((v, key, event) -> {
             if (event.getAction() != KeyEvent.ACTION_DOWN)

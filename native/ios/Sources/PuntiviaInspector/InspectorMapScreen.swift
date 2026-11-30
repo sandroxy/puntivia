@@ -4,8 +4,7 @@ import UIKit
 
 @MainActor final class InspectorMapScreen: UIViewController {
     private unowned let owner: PuntiviaInspectorController
-    var mapOrigin: String?
-    private let slot = UIView(), toolbar = UIStackView(), chip = UIButton(type: .system), sheet = InspectorMapSheet()
+    private let slot = UIView(), toolbar = UIStackView(), sheet = InspectorMapSheet()
     private let toolbarFade = CAGradientLayer(), footFade = CAGradientLayer()
     private let blank = UIStackView(), blankTitle = UILabel(), blankNote = UILabel(), needle = UIImageView()
     private let readings = InspectorMapReadings()
@@ -35,7 +34,7 @@ import UIKit
         if target != nil || zoom != nil {
             viewportRequest = (target, zoom); centerOnNextFix = false; pendingFocus = nil
         }
-        owner.projectMap(from: "map_settings"); try applyViewport()
+        owner.projectMap(); try applyViewport()
     }
     private func applyViewport() throws {
         guard let (target, zoom) = viewportRequest, let map, map.isReady, let point = target ?? map.centerPoint else {
@@ -96,15 +95,6 @@ import UIKit
         toolbar.alignment = .center
         toolbar.accessibilityIdentifier = "puntivia.toolbar"
         toolbar.addArrangedSubview(InspectorStyle.brand())
-        InspectorStyle.capsule(chip, symbol: "back")
-        chip.configuration?.image = InspectorStyle.icon("back", size: 15)
-        chip.configuration?.baseForegroundColor = .pvInk
-        chip.configuration?.contentInsets = .init(top: 0, leading: 11, bottom: 0, trailing: 11)
-        chip.configuration?.titleTextAttributesTransformer = .init { input in var v = input; v.font = InspectorStyle.text(11, .semibold); return v }
-        chip.accessibilityIdentifier = "puntivia.mapOrigin"
-        chip.addTarget(self, action: #selector(returnToTool), for: .touchUpInside)
-        toolbar.spacing = 8
-        toolbar.addArrangedSubview(chip)
         toolbar.addArrangedSubview(UIView())
         view.addSubview(sheet)
         sheet.accessibilityIdentifier = "puntivia.sheet"
@@ -153,7 +143,6 @@ import UIKit
             toolbar.topAnchor.constraint(equalTo: safe.topAnchor, constant: 4), toolbar.heightAnchor.constraint(equalToConstant: 44),
             toolbar.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: 19),
             toolbar.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -18),
-            chip.heightAnchor.constraint(equalToConstant: 44),
             sheet.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
             sheet.widthAnchor.constraint(lessThanOrEqualTo: safe.widthAnchor, constant: -32),
             sheet.widthAnchor.constraint(lessThanOrEqualToConstant: 490), width,
@@ -166,7 +155,6 @@ import UIKit
             north.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
             north.widthAnchor.constraint(equalToConstant: 49), north.heightAnchor.constraint(equalToConstant: 49),
         ])
-        chip.isHidden = true
         render()
     }
     override func viewDidLayoutSubviews() {
@@ -194,7 +182,6 @@ import UIKit
         touchHeight.priority = UILayoutPriority(999)
         touchHeight.isActive = true
     }
-    @objc private func returnToTool() { mapOrigin = nil; owner.selectedIndex = 1; owner.refresh() }
     @objc private func copyDisplayedPoint() { if selected == nil { copyPoint() } else { copySelection() } }
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
@@ -579,8 +566,6 @@ import UIKit
         }
         let picked = allowed && selected != nil
         let shown = picked ? selected : fix?.coordinate
-        chip.configuration?.title = mapOrigin.map { t($0) }
-        chip.isHidden = mapOrigin == nil
         blank.isHidden = map != nil
         blankTitle.text = t(allowed ? "map_error" : "map_blank"); blankNote.text = t(allowed ? "no_fix" : "map_notice")
         sheet.modeImage.image = InspectorStyle.icon(picked ? "pin" : "pulse", size: 14)

@@ -186,12 +186,11 @@ import SwiftUI
     unowned let screen: InspectorToolsScreen
     @ObservedObject var state: InspectorLocationServices
     var body: some View {
-        Button {
+        InspectorNavigationActions(t: screen.t, primary: .init(
+            id: "submitFence", title: screen.t("confirm"), enabled: state.monitor?.isReady == true
+        ) {
             UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
             state.perform { try state.create() }
-        } label: {
-            InspectorToolComponents.primary(screen.t("fence_create"))
-        }
-        .disabled(state.monitor?.isReady != true).accessibilityIdentifier("puntivia.submitFence")
+        })
     }
 }

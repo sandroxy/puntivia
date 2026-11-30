@@ -89,7 +89,7 @@ final class InspectorPolicies {
                 choice(pv_ring_policy, pv_off_label, pv_on_label, customRadius, "ringMode", v -> customRadius = v);
         EditText radius = number(ring, pv_target_range, fields[3], "viewport.3");
         TextView error = layout.note("");
-        layout.primary(layout.page, pv_apply_map, "saveViewport", () -> {
+        layout.submit(pv_apply, "saveViewport", () -> {
             try {
                 String[] next = {text(lat), text(lon), text(level), text(radius)};
                 GeoPoint target = customCenter ? new GeoPoint(Double.parseDouble(next[0]), Double.parseDouble(next[1]),
@@ -150,14 +150,14 @@ final class InspectorPolicies {
             layout.note(s(pv_read_only_host));
         layout.note(s(pv_recovery_explain));
         TextView error = layout.note("");
-        layout.button(layout.page, pv_save_timing, "saveTiming", R.drawable.pv_pulse, () -> {
+        layout.submit(pv_apply, "saveTiming", () -> {
             try {
                 tools.setTiming(millis(first), custom[0] ? millis(silence) : null);
-                tools.open(InspectorTools.Page.REQUESTS);
+                error.setText("");
             } catch (IllegalArgumentException | ArithmeticException ex) {
                 error.setText(pv_apply_error);
             }
-        }, false);
+        });
     }
     private String seconds(long ms) {
         return java.math.BigDecimal.valueOf(ms, 3).stripTrailingZeros().toPlainString();

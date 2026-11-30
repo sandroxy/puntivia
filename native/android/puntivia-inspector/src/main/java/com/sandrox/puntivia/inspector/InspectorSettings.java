@@ -22,7 +22,8 @@ final class InspectorSettings {
     private BaiduLocationSettings draft, singleDraft, watchDraft;
     private String applyProblem;
     private Option field;
-    private String selectedChoice;
+    private String selectedChoice, fieldInput;
+    private Boolean fieldWrite;
     String fieldLabel() { return label(field); }
     private int category;
     private String search = "";
@@ -169,33 +170,27 @@ final class InspectorSettings {
         layout.row(records, "snapshot", s(pv_snapshot), "", R.drawable.pv_chevron, this::snapshot);
         layout.row(records, "timing", s(pv_timing_recovery), "", R.drawable.pv_chevron,
                 () -> tools.open(InspectorTools.Page.TIMING));
-        layout.section(pv_profile_base);
-        LinearLayout base = layout.panel();
-        layout.row(base, "vendorDefaults", s(pv_vendor_profile), "", R.drawable.pv_chevron, () -> reset(true));
-        layout.row(base, "restoreInitial", s(pv_initial_reset), "", R.drawable.pv_chevron, () -> reset(false));
+        layout.secondary(pv_vendor_profile, "vendorDefaults", () -> reset(true));
+        layout.secondary(pv_initial_reset, "restoreInitial", () -> reset(false));
         layout.note(s(draft.usesVendorDefaults ? pv_vendor_profile : pv_initial_profile) + " · " + s(pv_pending_profile));
         boolean changed = !differences.isEmpty() || draft.usesVendorDefaults != active.usesVendorDefaults;
-        if (host.allowsConfigurationTests() && changed)
-            layout.button(host.ui.shelf, tools.running() ? pv_stop_and_apply : pv_start_profile, "applyProfile",
-                    R.drawable.pv_pulse, () -> {
-                        if (!host.ready()) {
-                            host.accessAction();
-                            return;
-                        }
-                        host.stopMapWatch();
-                        tools.stopOwned();
-                        if (host.runtime.hasActiveRequests()) {
-                            applyProblem = chinese()
-                                    ? "其他订阅仍在使用当前会话。草稿已保留。"
-                                    : "Another subscriber is using this session. Your draft is retained.";
-                            tools.open(InspectorTools.Page.SETTINGS);
-                            return;
-                        }
-                        host.runtime.setSettings(single, draft);
-                        tools.open(InspectorTools.Page.REQUESTS);
-                        tools.run(single);
-                    }, false);
-        else if (!host.allowsConfigurationTests())
+        TextView apply = layout.submit(pv_apply, "applyProfile", () -> {
+            if (!host.allowsConfigurationTests()) return;
+            applyProblem = null;
+            host.stopMapWatch();
+            tools.stopOwned();
+            if (host.runtime.hasActiveRequests()) {
+                applyProblem = chinese()
+                        ? "其他订阅仍在使用当前会话。草稿已保留。"
+                        : "Another subscriber is using this session. Your draft is retained.";
+                tools.open(InspectorTools.Page.SETTINGS);
+                return;
+            }
+            host.runtime.setSettings(single, draft);
+            tools.open(InspectorTools.Page.SETTINGS);
+        });
+        apply.setEnabled(host.allowsConfigurationTests() && changed);
+        if (!host.allowsConfigurationTests())
             layout.note(s(pv_settings_locked));
         layout.section(pv_coords_option);
         layout.row(layout.panel(), "configSystem", host.runtime.coordinateSystem.identifier, s(pv_coord_process),
@@ -209,6 +204,7 @@ final class InspectorSettings {
         layout.row(parent, "option." + key.name(), label(key), "", R.drawable.pv_chevron,
                       () -> {
                           field = key;
+                          fieldInput = null; fieldWrite = null;
                           selectedChoice = draft.arguments(single).get(key);
                           tools.open(InspectorTools.Page.FIELD);
                       })
@@ -237,14 +233,14 @@ final class InspectorSettings {
             return true;
         });
         input.setTag("puntivia.settingsSearch");
-        host.ui.pinned.addView(input);
+        layout.surface.pinned.addView(input);
         Spinner filter = new Spinner(host.ui.context);
         List<String> titles = new ArrayList<>(); titles.add(s(pv_all_groups));
         for (int id : GROUPS) titles.add(s(id));
         filter.setAdapter(new ArrayAdapter<>(host, android.R.layout.simple_spinner_dropdown_item, titles));
         filter.setSelection(category);
         filter.setContentDescription(s(pv_filter_group));
-        host.ui.pinned.addView(filter);
+        layout.surface.pinned.addView(filter);
         results = layout.panel();
         renderResults();
         filter.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
@@ -275,12 +271,12 @@ final class InspectorSettings {
         Map<Option,String> values = preview();
         layout.page.addView(layout.text(key.sdkName(), 12, host.ui.sub, false));
         layout.section(pv_setting_intent);
-        boolean[] write = {draft.arguments(single).containsKey(key)};
+        boolean[] write = {fieldWrite != null ? fieldWrite : draft.arguments(single).containsKey(key)};
         LinearLayout[] editor = new LinearLayout[1];
         TextView[][] modes = new TextView[1][];
         modes[0] = layout.segments(new String[] {s(pv_omit_write), s(pv_explicit_write)},
                 new String[] {"intentOmit", "intentWrite"}, index -> {
-                    write[0] = index == 1;
+                    write[0] = index == 1; fieldWrite = write[0];
                     editor[0].setVisibility(write[0] ? View.VISIBLE : View.GONE);
                     layout.selected(modes[0], index);
                 });
@@ -325,6 +321,12 @@ final class InspectorSettings {
                                                 .stripTrailingZeros()
                                                 .toPlainString()
                                       : values.get(key));
+            if (fieldInput != null) input.setText(fieldInput);
+            input.addTextChangedListener(new TextWatcher() {
+                public void beforeTextChanged(CharSequence value, int start, int count, int after) {}
+                public void onTextChanged(CharSequence value, int start, int before, int count) { fieldInput = value.toString(); }
+                public void afterTextChanged(Editable value) {}
+            });
             panel.addView(input); input.selectAll();
             if (number) {
                 String[] range = key.domain.split(":");
@@ -350,7 +352,7 @@ final class InspectorSettings {
             if (run.single == single)
                 latest = run;
         fact(facts, pv_latest_readback, latest == null ? s(pv_unknown) : display(key, latest.values.get(key)));
-        layout.primary(host.ui.shelf, pv_save_setting, "saveSetting", () -> {
+        layout.submit(pv_save, "saveSetting", () -> {
             if (write[0]) {
                 commit.run();
                 return;
