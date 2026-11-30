@@ -1,2 +1,5 @@
 android { namespace = "com.sandrox.puntivia.inspector" }
-dependencies { api project(":puntivia-map") }
+dependencies {
+    api project(":puntivia-map")
+    testImplementation "junit:junit:4.13.2"
+}

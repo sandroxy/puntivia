@@ -143,7 +143,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
             dock.widthAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.widthAnchor, constant: -32),
             dock.heightAnchor.constraint(equalToConstant: 64),
             dock.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
-            dock.bottomAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -4),
+            dock.bottomAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -36),
             dock.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor, constant: -23),
         ])
         let preferredWidth = dock.widthAnchor.constraint(equalToConstant: 360)
@@ -220,7 +220,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         } else { place() }
     }
     func bottomCover(at viewportBottom: CGFloat) -> CGFloat {
-        guard let window = view.window else { return max(23, view.safeAreaInsets.bottom + 4) + 64 }
+        guard let window = view.window else { return max(23, view.safeAreaInsets.bottom + 36) + 64 }
         let top = dock.convert(dock.bounds, to: window).minY
         guard !dock.isHidden, dock.frame.height > 0 else { return view.safeAreaInsets.bottom }
         return max(0, viewportBottom - top)

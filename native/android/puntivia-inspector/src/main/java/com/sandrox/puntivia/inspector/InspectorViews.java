@@ -93,10 +93,6 @@ final class InspectorViews {
         fade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[] {canvas, (canvas & 0xffffff) | 0xb3000000, canvas & 0xffffff}));
         mapPage.addView(fade, new FrameLayout.LayoutParams(MATCH_PARENT, dp(136), Gravity.TOP));
-        View foot = new View(context);
-        foot.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[] {canvas & 0xffffff, (canvas & 0xffffff) | 0xba000000}));
-        mapPage.addView(foot, new FrameLayout.LayoutParams(MATCH_PARENT, dp(118), Gravity.BOTTOM));
         deviceMarker = marker("deviceMarker", pv_device_point);
         selectedMarker = marker("selectedMarker", pv_selection);
         toolbar = row();
@@ -284,9 +280,9 @@ final class InspectorViews {
         compassParams.topMargin = toolbarParams.topMargin;
         north.setLayoutParams(compassParams);
         navigationBottom = bottom;
-        cardParams.bottomMargin = Math.max(dp(21), bottom + dp(4)) + dp(79);
+        cardParams.bottomMargin = Math.max(dp(21), bottom + dp(36)) + dp(79);
         card.setLayoutParams(cardParams);
-        dockParams.bottomMargin = Math.max(dp(21), bottom + dp(4));
+        dockParams.bottomMargin = Math.max(dp(21), bottom + dp(36));
         dockSurface.setLayoutParams(dockParams);
         for (InspectorToolSurface page : toolPages) page.setPadding(0, top, 0, 0);
         updateReadingInsets();
@@ -298,6 +294,7 @@ final class InspectorViews {
         keyboardBottom = pixels;
         updateReadingInsets();
     }
+    int mapFooterBottom() { return navigationBottom + dp(4); }
     private void updateReadingInsets() {
         int dock = dockSurface.isShown() || dockSurface.getVisibility() == View.VISIBLE
                 ? dockParams.bottomMargin + Math.max(dockSurface.getMeasuredHeight(), dockParams.height)

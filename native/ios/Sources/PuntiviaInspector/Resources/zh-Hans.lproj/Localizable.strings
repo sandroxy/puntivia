@@ -614,6 +614,7 @@
 "request_history_hint" = "查看请求结果、耗时与当时的配置";
 "callback_history_hint" = "对照原始回包、采用结果与丢弃原因";
 "more_actions" = "更多操作";
+"refreshing_location" = "正在刷新位置…";
 "save" = "保存";
 "confirm" = "确定";
 "close" = "关闭";

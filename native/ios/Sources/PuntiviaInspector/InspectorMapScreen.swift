@@ -1,3 +1,4 @@
+import BaiduMapAPI_Map
 import PuntiviaLocation
 import PuntiviaMap
 import UIKit
@@ -5,24 +6,29 @@ import UIKit
 @MainActor final class InspectorMapScreen: UIViewController {
     private unowned let owner: PuntiviaInspectorController
     private let slot = UIView(), toolbar = UIStackView(), sheet = InspectorMapSheet()
-    private let toolbarFade = CAGradientLayer(), footFade = CAGradientLayer()
+    private let toolbarFade = CAGradientLayer()
     private let blank = UIStackView(), blankTitle = UILabel(), blankNote = UILabel(), needle = UIImageView()
     private let readings = InspectorMapReadings()
     private let deviceMarker = UIView(), selectedMarker = UIView()
     private var headingWatch: Subscription?, bearing: Double?
     private let recenter = UIButton(type: .system), north = UIButton(type: .system)
     private let deviceAddress = InspectorAddress(), pickedAddress = InspectorAddress()
-    private var map: PuntiviaMap?, subscription: Subscription?, timer: Timer?
+    private var map: PuntiviaMap?, timer: Timer?
     private(set) var selectedPlace: BasemapPlace?
     var inspectedAddress: PlaceAddress? { selected == nil ? deviceAddress.result : pickedAddress.result }
     private(set) var fix: LocationFix?
     private var selected: GeoPoint?, problem: LocationProblem?, mapError: LocationProblem?
     private var expanded: Bool { sheet.expanded }
-    private var live = false, fresh = false, appeared = false, explicitWatch = false
+    private var fresh = false, appeared = false, explicitWatch = false
+    private lazy var requests = InspectorMapRequests(runtime: owner.runtime) { [weak self] event in
+        self?.receive(event)
+    }
+    private var live: Bool { requests.running }
     private var centerOnNextFix = true
     private var pendingFocus: GeoPoint?
     private var presentedOnMap = false, focusScheduled = false
     private var viewportRequest: (GeoPoint?, Double?)?
+    private var footerHeight: CGFloat = -1, footerBottom: CGFloat = -1
     var viewportReadback: String {
         guard let map, map.isReady, let point = map.centerPoint, let zoom = map.zoomLevel else { return t("unknown") }
         return t.point(point) + String(format: " · %.1f", zoom)
@@ -87,7 +93,6 @@ import UIKit
         gradient.accessibilityElementsHidden = true
         gradient.translatesAutoresizingMaskIntoConstraints = false
         gradient.layer.addSublayer(toolbarFade)
-        gradient.layer.addSublayer(footFade)
         view.addSubview(gradient)
         view.addSubview(toolbar)
         toolbar.translatesAutoresizingMaskIntoConstraints = false
@@ -146,7 +151,7 @@ import UIKit
             sheet.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
             sheet.widthAnchor.constraint(lessThanOrEqualTo: safe.widthAnchor, constant: -32),
             sheet.widthAnchor.constraint(lessThanOrEqualToConstant: 490), width,
-            sheet.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -80),
+            sheet.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -112),
             recenter.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -16),
             recenter.bottomAnchor.constraint(equalTo: sheet.topAnchor, constant: -10),
             recenter.heightAnchor.constraint(equalToConstant: 48),
@@ -164,11 +169,19 @@ import UIKit
         toolbarFade.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: toolbar.frame.maxY + 45)
         toolbarFade.colors = [paper.cgColor, paper.withAlphaComponent(0.70).cgColor, paper.withAlphaComponent(0).cgColor]
         toolbarFade.locations = [0,0.48,1]
-        footFade.frame = CGRect(x: 0, y: view.bounds.height - 118, width: view.bounds.width, height: 118)
-        footFade.colors = [paper.withAlphaComponent(0).cgColor, paper.withAlphaComponent(0.73).cgColor]
         north.layer.borderColor = UIColor.pvLine.resolvedColor(with: traitCollection).cgColor
-        map?.positionControls(above: max(0, view.bounds.height - sheet.frame.minY + 10))
+        positionMapControls()
         scheduleFocus()
+    }
+    private func positionMapControls() {
+        guard let map else { return }
+        let bottom = view.safeAreaInsets.bottom + 4
+        guard footerHeight != view.bounds.height || footerBottom != bottom else { return }
+        footerHeight = view.bounds.height; footerBottom = bottom
+        // The SDK applies its own safe-area offset to the logo; the scale uses an explicit position.
+        map.positionControls(above: 4)
+        try? map.setLogoPosition(BMKLogoPositionRightBottom)
+        try? map.setScale(visible: true, position: CGPoint(x: 16, y: max(0, view.bounds.height - bottom - 18)))
     }
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
@@ -192,7 +205,7 @@ import UIKit
         loadViewIfNeeded()
         if owner.runtime.hasConsent {
             ensureMap()
-            if owner.ready, owner.policy != nil || explicitWatch, !live, problem == nil { start() }
+            if owner.ready, owner.policy != nil || explicitWatch { requests.resume() }
         }
         if timer == nil {
             timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
@@ -205,9 +218,7 @@ import UIKit
         stopHeading()
         deviceAddress.clear()
         pickedAddress.clear()
-        subscription?.close()
-        subscription = nil
-        live = false
+        requests.stop()
         fresh = false
         pendingFocus = nil
         hideSurface()
@@ -224,9 +235,7 @@ import UIKit
         stopHeading()
         deviceAddress.clear()
         if let error = problem, ["permissionDenied", "servicesDisabled"].contains(error.code) { problem = nil }
-        subscription?.close()
-        subscription = nil
-        live = false
+        requests.stop()
         fresh = false
         map?.clearLocation()
     }
@@ -235,6 +244,7 @@ import UIKit
         appeared = false
         map?.close()
         map = nil
+        footerHeight = -1
         centerOnNextFix = true
 
         pendingFocus = nil
@@ -279,6 +289,7 @@ import UIKit
                 surface.view.frame = slot.bounds
                 surface.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
                 slot.addSubview(surface.view)
+                positionMapControls()
             } catch let error as LocationProblem {
                 mapError = error
                 mapFailed = true
@@ -409,43 +420,30 @@ import UIKit
         bearing = nil
         try? map?.setDeviceHeading(nil)
     }
-    private func start() {
-        live = true
-        do {
-            subscription = try owner.runtime.watch(
-                firstFixTimeoutMs: 90000, staleAfterMs: 30000, origin: .map,
-                freshness: { [weak self] health in
-                    if health == .stale { self?.fresh = false; try? self?.map?.setDeviceHeading(nil); self?.render() }
-                }
-            ) { [weak self] result in
-                guard let self, self.live else { return }
-                switch result {
-                case .success(let sample):
-                    self.fix = sample
-                    self.fresh = true
-                    self.problem = nil
-                    do {
-                        try self.displayFix(sample)
-                    } catch let e as LocationProblem { self.mapError = e } catch {}
-                case .failure(let error):
-                    self.stopHeading()
-                    self.problem = error
-                    self.live = false
-                    self.fresh = false
-                }
-                self.render()
+    private func receive(_ event: InspectorMapRequests.Event) {
+        switch event {
+        case .result(let result, _):
+            switch result {
+            case .success(let sample):
+                fix = sample; fresh = true; problem = nil
+                do { try displayFix(sample) } catch let error as LocationProblem { mapError = error } catch {}
+            case .failure(let error): problem = error
             }
-            if live {
-                headingWatch = try owner.runtime.observeDeviceHeading { [weak self] degrees in
+        case .stale:
+            fresh = false
+            try? map?.setDeviceHeading(nil)
+        case .state:
+            if !requests.running {
+                stopHeading(); fresh = false
+            } else if requests.phase == .watching, headingWatch == nil, owner.ready {
+                headingWatch = try? owner.runtime.observeDeviceHeading { [weak self] degrees in
                     guard let self else { return }
                     self.bearing = degrees
                     try? self.map?.setDeviceHeading(self.fresh ? degrees : nil)
                 }
             }
-        } catch let error as LocationProblem {
-            problem = error
-            live = false
-        } catch { live = false }
+        }
+        render()
     }
     @objc private func copySelection() {
         guard let selected else { return }
@@ -527,10 +525,7 @@ import UIKit
             owner.accessAction()
             return
         }
-        if fresh, let fix, age(of: fix) < 30 {
-            do { try displayFix(fix) } catch let error as LocationProblem { mapError = error } catch {}
-        }
-        owner.refresh()
+        requests.refresh()
     }
     private func age(of sample: LocationFix) -> Int64 {
         max(0, (Int64(Date().timeIntervalSince1970 * 1000) - (sample.sampledAtMs ?? sample.receivedAtMs)) / 1000)
@@ -637,10 +632,12 @@ import UIKit
             address.update(map: map, point: shown, device: !picked) { [weak self] in self?.render() }
             readings.setAddress(address.address ?? t(address.failed ? "address_missing" : "address_loading"), retry: address.failed, text: t)
         } else { readings.setAddress(nil, retry: false, text: t) }
-        let label = t(usableFix ? "return_device" : "end_selection")
-        InspectorStyle.capsule(recenter, title: picked ? label : nil, symbol: picked && !usableFix ? "pin" : "target")
+        let refreshing = requests.phase == .refreshing
+        let label = t(refreshing ? "refreshing_location" : usableFix ? "return_device" : "end_selection")
+        InspectorStyle.capsule(recenter, title: refreshing || picked ? label : nil, symbol: picked && !usableFix ? "pin" : "target")
         recenter.configuration?.baseForegroundColor = owner.display.accent
-        recenter.accessibilityLabel = picked ? label : t("recenter")
+        recenter.isEnabled = !refreshing
+        recenter.accessibilityLabel = refreshing || picked ? label : t("recenter")
         let cta: String? =
             !allowed
             ? "grant"

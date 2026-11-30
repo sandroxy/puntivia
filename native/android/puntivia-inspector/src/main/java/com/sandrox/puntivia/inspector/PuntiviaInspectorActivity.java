@@ -125,7 +125,9 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     private InspectorTools[] sections;
     private int selectedTab;
     private PuntiviaMap map;
-    private Subscription mapWatch, diagnostics, privacyChanges;
+    private Subscription diagnostics, privacyChanges;
+    private InspectorMapRequests mapRequests;
+    private int footerHeight = -1, footerBottom = -1;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable tick = new Runnable() {
         public void run() {
@@ -136,7 +138,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         }
     };
     boolean coldTools;
-    private boolean foreground, mapPage, prompted, expanded, explicitWatch, active, fresh, failedMap;
+    private boolean foreground, mapPage, prompted, expanded, explicitWatch, fresh, failedMap;
     private boolean centerOnNextFix = true;
     private GeoPoint pendingFocus;
     private boolean focusScheduled;
@@ -160,6 +162,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         runtime = provideRuntime();
+        mapRequests = createMapRequests();
         display = new InspectorDisplay(this);
         coldTools = state == null ? standaloneMap() && consumeColdLaunch() : state.getBoolean("coldTools");
         selectedTab = state == null ? (standaloneMap() && !coldTools ? 0 : 1) : state.getInt("selectedTab", 0);
@@ -412,8 +415,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                 if (standaloneMap() && runtime.hasAccessKey() && !runtime.hasForegroundPermission()
                         && !requestedAuthorization())
                     requestHostAuthorization();
-                if ((standaloneMap() || explicitWatch) && ready() && !active && locationError == null)
-                    startMapWatch();
+                if ((standaloneMap() || explicitWatch) && ready()) mapRequests.resume();
             }
             render();
         } else
@@ -488,6 +490,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (map != null)
             map.close();
         map = null;
+        footerHeight = -1;
         centerOnNextFix = true;
 
         pendingFocus = null;
@@ -654,64 +657,37 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         projectMap();
     }
     void stopMapWatch() {
-        if (headingWatch != null)
-            headingWatch.close();
-        headingWatch = null;
-        bearing = null;
-        if (map != null && runtime.hasConsent())
-            map.setDeviceHeading(null);
-        active = false;
-        fresh = false;
-        if (mapWatch != null)
-            mapWatch.close();
-        mapWatch = null;
+        mapRequests.stop();
     }
-    private void startMapWatch() {
-        active = true;
-        try {
-            Subscription request = runtime.watch(90000, 30000, com.sandrox.puntivia.location.LocationRequestSnapshot.Origin.MAP,
-                    state
-                    -> {
-                        if (state == PuntiviaLocation.Freshness.STALE) {
-                            fresh = false;
-                            if (map != null)
-                                map.setDeviceHeading(null);
-                            render();
-                        }
-                    },
-                    new PuntiviaLocation.Listener() {
-                        public void onFix(LocationFix sample) {
-                            if (!active)
-                                return;
-                            fix = sample;
-                            fresh = true;
-                            locationError = null;
-                            try {
-                                displayFix(sample);
-                            } catch (LocationProblem e) {
-                                mapError = e;
-                            }
-                            render();
-                        }
-                        public void onError(LocationProblem e) {
-                            stopMapWatch();
-                            locationError = e;
-                            render();
-                        }
+    private void stopMapHeading() {
+        if (headingWatch != null) headingWatch.close();
+        headingWatch = null; bearing = null;
+        if (map != null && runtime.hasConsent()) map.setDeviceHeading(null);
+    }
+    private InspectorMapRequests createMapRequests() {
+        return new InspectorMapRequests(runtime, new InspectorMapRequests.Listener() {
+            public void onFix(LocationFix sample, boolean refreshed) {
+                fix = sample; fresh = true; locationError = null;
+                try { displayFix(sample); } catch (LocationProblem problem) { mapError = problem; }
+                render();
+            }
+            public void onError(LocationProblem problem, boolean refreshed) { locationError = problem; render(); }
+            public void onStale() {
+                fresh = false;
+                if (map != null && runtime.hasConsent()) map.setDeviceHeading(null);
+                render();
+            }
+            public void onState() {
+                if (!mapRequests.running()) { stopMapHeading(); fresh = false; }
+                else if (mapRequests.phase() == InspectorMapRequests.Phase.WATCHING && headingWatch == null && ready()) {
+                    headingWatch = runtime.observeDeviceHeading(value -> {
+                        bearing = value;
+                        if (map != null && runtime.hasConsent()) map.setDeviceHeading(fresh ? value : null);
                     });
-            if (active) {
-                mapWatch = request;
-                headingWatch = runtime.observeDeviceHeading(value -> {
-                    bearing = value;
-                    if (map != null && runtime.hasConsent())
-                        map.setDeviceHeading(fresh ? value : null);
-                });
-            } else
-                request.close();
-        } catch (LocationProblem e) {
-            active = false;
-            locationError = e;
-        }
+                }
+                render();
+            }
+        });
     }
     private void displayFix(LocationFix sample) {
         if (map == null)
@@ -779,14 +755,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             accessAction();
             return;
         }
-        if (fix != null && fresh && sampleAge(fix) < 30) {
-            try {
-                displayFix(fix);
-            } catch (LocationProblem e) {
-                mapError = e;
-            }
-        }
-        refresh();
+        mapRequests.refresh();
     }
     private void primary() {
         if (runtime.hasConsent() && !runtime.hasAccessKey()) {
@@ -832,8 +801,14 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         }
     }
     private void positionMapControls() {
-        if (map != null && ui.card.getTop() > 0)
-            map.positionControlsAbove(ui.mapPage.getHeight() - ui.card.getTop() + ui.dp(10));
+        if (map == null || ui.mapPage.getHeight() <= 0) return;
+        int bottom = ui.mapFooterBottom();
+        if (footerHeight == ui.mapPage.getHeight() && footerBottom == bottom) return;
+        footerHeight = ui.mapPage.getHeight(); footerBottom = bottom;
+        map.positionControlsAbove(bottom);
+        map.layers.logo(com.baidu.mapapi.map.LogoPosition.logoPostionRightBottom);
+        map.layers.scalePosition(new android.graphics.Point(ui.dp(16),
+                Math.max(0, ui.mapPage.getHeight() - bottom - ui.dp(20))));
     }
     private void showAddress(
             android.widget.TextView label, InspectorAddress state, GeoPoint point, boolean device) {
@@ -860,7 +835,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                 : !permission           ? pv_denied
                 : locationError != null ? pv_failure
                 : fix != null           ? (fresh && age < 30 ? pv_current : pv_previous)
-                : active                ? pv_searching
+                : mapRequests.running() ? pv_searching
                                         : pv_idle;
         boolean missingKey = allowed && mapError != null && "missingKey".equals(mapError.code);
         boolean picked = selected != null && allowed;
@@ -954,10 +929,12 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                                                                : null,
                 !picked);
         int returnText = picked && !usableFix() ? pv_end_selection : pv_return_device;
-        ui.recenterLabel.setText(returnText);
+        boolean refreshing = mapRequests.phase() == InspectorMapRequests.Phase.REFRESHING;
+        ui.recenterLabel.setText(refreshing ? pv_refreshing_location : returnText);
         ui.targetIcon.setImageResource(picked && !usableFix() ? R.drawable.pv_pin : R.drawable.pv_target);
-        ui.recenterLabel.setVisibility(picked ? View.VISIBLE : View.GONE);
-        ui.recenter.setContentDescription(ui.s(picked ? returnText : pv_recenter));
+        ui.recenterLabel.setVisibility(refreshing || picked ? View.VISIBLE : View.GONE);
+        ui.recenter.setEnabled(!refreshing);
+        ui.recenter.setContentDescription(ui.s(refreshing ? pv_refreshing_location : picked ? returnText : pv_recenter));
         updateCompass();
         int action = !allowed                               ? pv_grant
                 : !service                                  ? pv_system_settings

@@ -614,6 +614,7 @@
 "request_history_hint" = "Results, timing and the configuration used by each request";
 "callback_history_hint" = "Compare native callbacks, accepted results and rejection reasons";
 "more_actions" = "More actions";
+"refreshing_location" = "Refreshing location…";
 "save" = "Save";
 "confirm" = "Confirm";
 "close" = "Close";

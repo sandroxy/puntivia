@@ -1,5 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
+    <string name="pv_refreshing_location">Refreshing location…</string>
     <string name="pv_application">Settings</string>
     <string name="pv_parameter_configuration">Configuration</string>
     <string name="pv_map_tasks">Map tasks</string>
