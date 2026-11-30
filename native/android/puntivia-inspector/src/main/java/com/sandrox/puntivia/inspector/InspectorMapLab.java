@@ -1,6 +1,7 @@
 package com.sandrox.puntivia.inspector;
 
 import android.app.AlertDialog;
+import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import com.baidu.mapapi.map.offline.MKOLSearchRecord;
@@ -21,6 +22,7 @@ final class InspectorMapLab {
     private final InspectorTools tools;
     private final InspectorToolLayout layout;
     private PuntiviaMap map;
+    private final List<View> awaitingMap = new ArrayList<>();
     private PuntiviaSearch search;
     private OfflineMaps offline;
     private InspectorMapExamples examples;
@@ -67,6 +69,14 @@ final class InspectorMapLab {
     void action(LinearLayout group, int key, Runnable command) {
         layout.row(group, id(key), s(key), "", R.drawable.pv_chevron, () -> invoke(command));
     }
+    void drawingAction(LinearLayout group, int key, Runnable command) {
+        InspectorToolLayout.Row row = layout.row(group, id(key), s(key), "", R.drawable.pv_chevron, () -> invoke(command));
+        if (!map.isReady()) {
+            row.view.setEnabled(false);
+            awaitingMap.add(row.view);
+        }
+    }
+
     private void invoke(Runnable action) {
         if (!host.runtime.hasConsent()) { host.accessAction(); return; }
         try { action.run(); }
@@ -75,6 +85,7 @@ final class InspectorMapLab {
     }
     void status(String value) { if (state != null) state.setText(value); }
     void show() {
+        awaitingMap.clear();
         state = layout.note("");
         state.setTag("puntivia.mapOutcome");
         if (!host.runtime.hasConsent()) { action(layout.panel(), pv_grant, host::accessAction); return; }
@@ -94,6 +105,8 @@ final class InspectorMapLab {
             if (map == null)
                 map = new PuntiviaMap(host, host.runtime, new PuntiviaMap.Listener() {
                     public void onReady() {
+                        for (View row : awaitingMap) row.setEnabled(true);
+                        awaitingMap.clear();
                         if (readiness != null)
                             readiness.setText(pv_sdk_ready);
                     }
@@ -193,9 +206,9 @@ final class InspectorMapLab {
         layout.section(pv_map_objects);
         drawings.list(map);
         LinearLayout shapes = layout.panel();
-        action(shapes, pv_draw_sample, () -> draw(false));
-        action(shapes, pv_replace_sample, () -> draw(true));
-        action(shapes, pv_clear_objects, () -> {
+        drawingAction(shapes, pv_draw_sample, () -> draw(false));
+        drawingAction(shapes, pv_replace_sample, () -> draw(true));
+        drawingAction(shapes, pv_clear_objects, () -> {
             map.objects.clear();
             drawings.clear();
             tools.open(tools.page);
@@ -431,6 +444,7 @@ final class InspectorMapLab {
     void pause() { if (map != null) map.onPause(); }
     void resume() { if (map != null) map.onResume(); }
     void close() {
+        awaitingMap.clear();
         routePath = Collections.emptyList();
         routeLines = Collections.emptyList();
         chosenRoute = -1;

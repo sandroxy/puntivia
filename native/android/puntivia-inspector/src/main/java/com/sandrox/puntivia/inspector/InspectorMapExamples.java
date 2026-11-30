@@ -28,14 +28,14 @@ final class InspectorMapExamples {
     void menu() {
         layout.section(pv_map_assets);
         LinearLayout render = layout.panel();
-        page.action(render, pv_map_check_grid, () -> { clear(); clustering = true; focus(); updateGrid(); });
-        page.action(render, pv_map_heat_toggle, () -> {
+        page.drawingAction(render, pv_map_check_grid, () -> { clear(); clustering = true; focus(); updateGrid(); });
+        page.drawingAction(render, pv_map_heat_toggle, () -> {
             clear();
             map.rendering.heatmap(new HeatMap.Builder().data(coordinates()).build());
             focus(); page.status(host.ui.s(pv_map_heat) + " · " + points.size());
         });
-        page.action(render, pv_map_run_trace, this::showTrace);
-        page.action(render, pv_map_hide_render, () -> { clear(); page.status(host.ui.s(pv_map_hide_render)); });
+        page.drawingAction(render, pv_map_run_trace, this::showTrace);
+        page.drawingAction(render, pv_map_hide_render, () -> { clear(); page.status(host.ui.s(pv_map_hide_render)); });
         layout.section(pv_map_utilities);
         LinearLayout tools = layout.panel();
         page.action(tools, pv_map_measure, this::measure);
