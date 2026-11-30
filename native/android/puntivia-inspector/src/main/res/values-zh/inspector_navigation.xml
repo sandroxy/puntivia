@@ -16,4 +16,8 @@
     <string name="pv_save">保存</string>
     <string name="pv_confirm">确定</string>
     <string name="pv_close">关闭</string>
+    <string name="pv_configuration_scope">配置用途</string>
+    <string name="pv_scope_profiles">单次与持续定位的配置独立保存。</string>
+    <string name="pv_draft_only">先保存到草稿，再在配置页应用。</string>
+    <string name="pv_applies_immediately">选择后立即生效</string>
 </resources>

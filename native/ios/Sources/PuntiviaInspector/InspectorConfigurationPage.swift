@@ -123,7 +123,7 @@ import PuntiviaLocation
     private var settings: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("iOS · BMKLocationKit 2.1.4").font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.bottom, 16)
-            UI.segments([t("profile_once"), t("profile_watch")], index: editor.single ? 0 : 1, ids: ["configOnce", "configWatch"]) { index in
+            InspectorChoiceField(t: t, title: t("configuration_scope"), id: "configurationScope", names: [t("profile_once"), t("profile_watch")], ids: ["configOnce", "configWatch"], index: editor.single ? 0 : 1, hint: t("scope_profiles")) { index in
                 editor.select(index == 0, runtime: runtime)
             }
             HStack {
@@ -207,9 +207,8 @@ import PuntiviaLocation
                 TextField(t("setting_search"), text: $query).focused($searching).submitLabel(.search)
                     .onSubmit { searching = false }.textInputAutocapitalization(.never).disableAutocorrection(true)
                     .textFieldStyle(.roundedBorder).accessibilityIdentifier("puntivia.settingsSearch")
-                Picker(t("filter_group"), selection: $group) {
-                    ForEach(groups.indices, id: \.self) { Text(t(groups[$0])).tag($0) }
-                }
+                InspectorChoiceField(t: t, title: t("filter_group"), id: "filterGroup",
+                    names: groups.map { t($0) }, ids: groups.map { "group." + $0 }, index: group) { group = $0 }
             }.padding(.bottom, 8)
             if options.isEmpty { note(t("empty_results")) }
             else { VStack(spacing: 0) { rows(options) }.toolPanel() }
@@ -228,35 +227,26 @@ import PuntiviaLocation
             if applicable {
                 UI.section(t("setting_intent"))
                 let modes: [WriteMode] = filter ? [.omitted, .disabled, .value] : [.omitted, .value]
-                UI.segments(
+                InspectorChoiceField(t: t, title: t("setting_intent"), id: "settingIntent", names:
                     modes.map {
                         t($0 == .omitted ? "omit_write" : $0 == .disabled ? "disable_filter" : "explicit_write")
                     },
-                    index: modes.firstIndex(of: mode) ?? 0,
-                    ids: modes.map { $0 == .omitted ? "intentOmit" : $0 == .disabled ? "intentOff" : "intentWrite" }
+                    ids: modes.map { $0 == .omitted ? "intentOmit" : $0 == .disabled ? "intentOff" : "intentWrite" },
+                    index: modes.firstIndex(of: mode) ?? 0, hint: t("draft_only")
                 ) { index in
                     mode = modes[index]; invalid = false
                 }.padding(.bottom, 8)
             }
             if applicable && mode == .value && !meta.choices.isEmpty {
-                VStack(spacing: 0) {
-                    ForEach(meta.choices, id: \.self) { choice in
-                        if choice != meta.choices.first { UI.rule }
-                        Button {
-                            self.choice = choice
-                            input = ""
-                        } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: self.choice == choice ? "circle.inset.filled" : "circle")
-                                    .foregroundColor(UI.color(self.choice == choice ? .pvAccent : .pvMuted))
-                                Text(value(key, choice)).font(UI.font(14, .medium)); Spacer()
-                            }.padding(.horizontal, 15).frame(minHeight: 48).contentShape(Rectangle())
-                        }.accessibilityIdentifier("puntivia.choice." + choice)
-                            .accessibilityAddTraits(self.choice == choice ? .isSelected : [])
-                            .disabled(choice == "true" && ((key == .indoor && runtime.indoorAvailability != "available") ||
-                                (key == .backgroundUpdates && !(Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String] ?? []).contains("location"))))
+                InspectorChoiceField(t: t, title: label(key), id: "settingChoice",
+                    names: meta.choices.map { value(key, $0) }, ids: meta.choices.map { "choice." + $0 },
+                    index: meta.choices.firstIndex(of: choice ?? "") ?? -1, hint: t("draft_only"),
+                    enabled: meta.choices.map { value in
+                        value != "true" || !((key == .indoor && runtime.indoorAvailability != "available") ||
+                            (key == .backgroundUpdates && !(Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String] ?? []).contains("location")))
+                    }) {
+                        choice = meta.choices[$0]; input = ""
                     }
-                }.toolPanel()
             }
             if applicable && mode == .value && (meta.choices.isEmpty || key == .desiredAccuracy) {
                 Group {
@@ -308,21 +298,12 @@ import PuntiviaLocation
         "#\(item.id) · " + t(item.origin == .map ? "orig_map" : item.single ? "profile_once" : "profile_watch")
     }
     @ViewBuilder private var requestReceipt: some View {
-        HStack {
-            Text(t("select_request")).font(UI.font(12, .semibold)); Spacer()
-            Menu {
-                ForEach(runtime.requestHistory, id: \.id) { item in
-                    Button(requestLabel(item)) {
-                        screen.selectedRequestID = item.id; screen.refreshValues()
-                    }
-                }
-            } label: {
-                HStack {
-                    Text(selectedRequest.map(requestLabel) ?? "—"); UI.icon("down", 12)
-                }
-                .padding(.horizontal, 16).frame(minHeight: 44).font(UI.font(13, .semibold)).toolPanel(radius: 12)
-            }.accessibilityIdentifier("puntivia.runPicker")
-        }
+        let history = runtime.requestHistory
+        InspectorChoiceField(t: t, title: t("select_request"), id: "runPicker",
+            names: history.map(requestLabel), ids: history.map { "requestChoice.\($0.id)" },
+            index: history.firstIndex { $0.id == screen.selectedRequestID } ?? -1) {
+                screen.selectedRequestID = history[$0].id; screen.refreshValues()
+            }
         if let item = selectedRequest {
             VStack(alignment: .leading, spacing: 6) {
                 timeRow("request_state", t(String(describing: item.state) + "_state"))

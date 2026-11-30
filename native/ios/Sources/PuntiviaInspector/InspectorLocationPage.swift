@@ -67,13 +67,11 @@ import SwiftUI
     }
     @ViewBuilder private var queries: some View {
         InspectorToolComponents.section(t("query_input"))
-        Menu {
-            ForEach(["sample_scope", "beijing_input", "tokyo_input"], id: \.self) { input in
-                Button(t(input)) { state.perform { try state.select(input) } }.accessibilityIdentifier("puntivia." + input)
-            }
-        } label: {
-            InspectorToolComponents.row(t("query_input"), hint: state.point.map(t.point), icon: "chevron")
-        }.accessibilityIdentifier("puntivia.query_input").toolPanel()
+        let sources = ["sample_scope", "beijing_input", "tokyo_input"]
+        InspectorChoiceField(t: t, title: t("query_input"), id: "query_input",
+            names: sources.map { t($0) }, ids: sources,
+            index: state.input == nil ? 0 : state.input?.coordinateSystem == .wgs84 ? 2 : 1,
+            hint: state.point.map(t.point)) { index in state.perform { try state.select(sources[index]) } }
         VStack(spacing: 0) {
             ForEach(["coverage_query", "convert_query", "project_query", "hotspot_query", "risk_query"], id: \.self) { key in
                 action(key) { try state.query(key) }
@@ -115,10 +113,9 @@ import SwiftUI
         VStack(alignment: .leading, spacing: 0) {
             InspectorToolComponents.section(t("fence_geometry"))
             VStack(alignment: .leading, spacing: 10) {
-                Picker(t("fence_geometry"), selection: $state.polygon) {
-                    Text(t("circle_fence")).tag(false)
-                    Text(t("polygon_fence")).tag(true)
-                }.pickerStyle(.segmented)
+                InspectorChoiceField(t: t, title: t("fence_geometry"), id: "fenceGeometry",
+                    names: [t("circle_fence"), t("polygon_fence")], ids: ["fenceCircle", "fencePolygon"],
+                    index: state.polygon ? 1 : 0) { state.polygon = $0 == 1 }
                 TextField(t("fence_name"), text: $state.label).accessibilityIdentifier("puntivia.fenceName")
                 Text(t(state.polygon ? "vertices" : "edit_coordinates")).font(InspectorToolComponents.font(12))
                 TextEditor(text: $state.coordinates).frame(minHeight: state.polygon ? 75 : 44).accessibilityIdentifier("puntivia.fenceCoordinates")

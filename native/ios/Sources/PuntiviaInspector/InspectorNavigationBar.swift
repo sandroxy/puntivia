@@ -73,34 +73,18 @@ import SwiftUI
             }
             if let primary { action(primary, primary: true) }
         }.sheet(isPresented: $showsMenu) {
-            if #available(iOS 16.0, *) {
-                menu.presentationDetents([.height(CGFloat(110 + secondary.count * 56)), .large])
-                    .presentationDragIndicator(.visible)
-            } else { menu }
-        }
-    }
-    private var menu: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(t("more_actions")).font(InspectorToolComponents.font(21, .semibold))
-                Spacer()
-                Button(t("close")) { showsMenu = false }.frame(minWidth: 44, minHeight: 44)
-            }
-            ScrollView {
+            InspectorSheet(t: t, title: t("more_actions"), close: { showsMenu = false }) {
                 VStack(spacing: 0) {
                     ForEach(secondary) { item in
                         Button {
-                            showsMenu = false
-                            item.perform()
-                        } label: {
-                            InspectorToolComponents.row(item.title)
-                        }.disabled(!item.enabled).accessibilityIdentifier("puntivia." + item.id)
+                            showsMenu = false; item.perform()
+                        } label: { InspectorToolComponents.row(item.title) }
+                            .buttonStyle(.plain).disabled(!item.enabled).accessibilityIdentifier("puntivia." + item.id)
                         if item.id != secondary.last?.id { InspectorToolComponents.rule }
                     }
                 }.toolPanel()
             }
-        }.padding(20).background(InspectorToolComponents.color(.pvCanvas))
-            .foregroundColor(InspectorToolComponents.color(.pvInk))
+        }
     }
     private func action(_ item: InspectorPageAction, primary: Bool) -> some View {
         Button(action: item.perform) {

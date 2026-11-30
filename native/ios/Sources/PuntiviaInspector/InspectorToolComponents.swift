@@ -82,25 +82,6 @@ import SwiftUI
       if let image { icon(image, image == "chevron" || image == "down" ? 12 : 16).foregroundColor(color(.pvSub)) }
     }.padding(.leading, 13).padding(.trailing, 16).padding(.vertical, 9).frame(minHeight: 48).contentShape(Rectangle())
   }
-  static func segments(
-    _ names: [String], index: Int, ids: [String], choose: @escaping (Int) -> Void
-  ) -> some View {
-    HStack(spacing: 2) {
-      ForEach(names.indices, id: \.self) { i in
-        Button {
-          choose(i)
-        } label: {
-          Text(names[i]).font(font(12, .semibold)).frame(maxWidth: .infinity, minHeight: 44)
-            .foregroundColor(color(i == index ? .pvInk : .pvMuted))
-            .background(
-              i == index ? color(.pvSurface) : .clear, in: RoundedRectangle(cornerRadius: 9)
-            )
-            .contentShape(Rectangle())
-        }.accessibilityIdentifier("puntivia." + ids[i]).accessibilityAddTraits(
-          i == index ? .isSelected : [])
-      }
-    }.padding(3).toolPanel(.pvWash, radius: 13)
-  }
   static func primary(_ title: String) -> some View {
     Text(title).font(font(14, .semibold)).foregroundColor(Color(white: 0.95)).multilineTextAlignment(.center)
       .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 48).toolPanel(

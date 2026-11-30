@@ -67,90 +67,30 @@ import UIKit
     private var follow: String { t(prefs.embedded ? "follow_host" : "follow_system") }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(t(prefs.embedded ? "display_host_scope" : "display_scope")).font(UI.font(13)).foregroundColor(
-                UI.color(.pvSub))
-            UI.section(t("display_language"))
-            VStack(spacing: 0) {
-                ForEach(["auto", "zh-Hans", "en"], id: \.self) { code in
-                    if code != "auto" { UI.rule }
-                    choice(.language, code) {
-                        HStack(spacing: 10) {
-                            Text(code == "auto" ? follow : code == "en" ? "English" : "简体中文").font(
-                                UI.font(15, prefs.choice(.language) == code ? .semibold : .regular))
-                            Spacer()
-                            if code == "auto" {
-                                Text(
-                                    InspectorText(locale: prefs.source.language()).usesChineseLabels
-                                        ? "简体中文" : "English"
-                                ).font(UI.font(12)).foregroundColor(UI.color(.pvSub))
-                            }
-                            Image(systemName: prefs.choice(.language) == code ? "checkmark.circle.fill" : "circle")
-                                .foregroundColor(prefs.choice(.language) == code ? .accentColor : UI.color(.pvMuted))
-                        }.padding(.horizontal, 14)
-                    }
-                }
-            }.toolPanel()
-            UI.section(t("display_appearance"))
-            HStack(spacing: 3) {
-                ForEach(["auto", "light", "dark"], id: \.self) { code in
-                    choice(.appearance, code) {
-                        VStack(spacing: 2) {
-                            Text(code == "auto" ? follow : t(code)).font(UI.font(14, .medium))
-                            if code == "auto" {
-                                Text(t(screen.owner.inheritedStyle == .dark ? "dark" : "light")).font(UI.font(11))
-                            }
-                        }.frame(maxWidth: .infinity, minHeight: 44)
-                            .background(
-                                prefs.choice(.appearance) == code ? UI.color(.pvSurface) : .clear,
-                                in: RoundedRectangle(cornerRadius: 10))
-                    }
-                }
-            }.padding(4).toolPanel(.pvWash)
-            UI.section(t("display_color"))
-            HStack(spacing: 3) {
-                ForEach(prefs.embedded ? ["auto", "clay", "pine", "lake"] : ["clay", "pine", "lake"], id: \.self) {
-                    code in
-                    let value = code == "clay" && !prefs.embedded ? "auto" : code
-                    let selected = prefs.choice(.accent) == value
-                    choice(.accent, value) {
-                        HStack(spacing: 4) {
-                            Circle().fill(
-                                Color(
-                                    uiColor: code == "auto"
-                                        ? prefs.source.accent() ?? .pvAccent : InspectorDisplay.swatch(code))
-                            ).frame(width: 15, height: 15)
-                                .overlay {
-                                    if selected {
-                                        Image(systemName: "checkmark").font(.system(size: 8, weight: .bold))
-                                            .foregroundColor(UI.color(.pvSurface))
-                                    }
-                                }
-                            Text(code == "auto" ? follow : t(code)).font(UI.font(13))
-                        }.frame(maxWidth: .infinity, minHeight: 44).overlay(
-                            RoundedRectangle(cornerRadius: 11).stroke(selected ? Color.accentColor : .clear))
-                    }
-                }
-            }.padding(3).toolPanel()
+        VStack(alignment: .leading, spacing: 12) {
+            Text(t(prefs.embedded ? "display_host_scope" : "display_scope") + " " + t("applies_immediately")).font(UI.font(13)).foregroundColor(UI.color(.pvSub))
+            choice(.language, title: "display_language", values: ["auto", "zh-Hans", "en"],
+                names: [follow, "简体中文", "English"],
+                hints: [InspectorText(locale: prefs.source.language()).usesChineseLabels ? "简体中文" : "English", "", ""])
+            choice(.appearance, title: "display_appearance", values: ["auto", "light", "dark"],
+                names: [follow, t("light"), t("dark")],
+                hints: [t(screen.owner.inheritedStyle == .dark ? "dark" : "light"), "", ""])
+            choice(.accent, title: "display_color",
+                values: prefs.embedded ? ["auto", "clay", "pine", "lake"] : ["auto", "pine", "lake"],
+                names: prefs.embedded ? [follow, t("clay"), t("pine"), t("lake")] : [t("clay"), t("pine"), t("lake")])
             if prefs.changed {
-                Button(t(prefs.embedded ? "reset_host" : "reset_display")) {
-                    prefs.reset()
-                    screen.owner.applyDisplay()
-                }
-                .font(UI.font(14, .semibold)).foregroundColor(.accentColor).frame(minHeight: 44)
-                .accessibilityIdentifier("puntivia.display.reset")
+                Button {
+                    prefs.reset(); screen.owner.applyDisplay()
+                } label: { UI.action(t(prefs.embedded ? "reset_host" : "reset_display"), icon: "back") }
+                    .accessibilityIdentifier("puntivia.display.reset")
             }
         }
     }
-    private func choice<V: View>(_ field: InspectorDisplay.Field, _ value: String, @ViewBuilder label: () -> V)
-        -> some View
-    {
-        Button {
-            prefs.choose(field, value)
-            screen.owner.applyDisplay()
-        } label: {
-            label().frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
-        }.accessibilityAddTraits(prefs.choice(field) == value ? .isSelected : [])
-            .accessibilityIdentifier("puntivia.display." + field.rawValue + "." + value)
+    private func choice(_ field: InspectorDisplay.Field, title: String, values: [String], names: [String], hints: [String] = []) -> some View {
+        InspectorChoiceField(t: t, title: t(title), id: "display." + field.rawValue,
+            names: names, ids: values.map { "display." + field.rawValue + "." + $0 },
+            index: values.firstIndex(of: prefs.choice(field)) ?? 0, hints: hints) {
+                prefs.choose(field, values[$0]); screen.owner.applyDisplay()
+            }
     }
 }

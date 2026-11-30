@@ -55,14 +55,8 @@ final class InspectorToolbarActions {
         bar.addView(item, bounds);
     }
     private void showMenu() {
-        Dialog dialog = new Dialog(ui.context);
-        LinearLayout panel = ui.column();
-        panel.setPadding(ui.dp(20), ui.dp(16), ui.dp(20), ui.dp(24));
-        panel.setBackground(ui.shape(ui.canvas, 22, false));
-        TextView title = ui.text(21, ui.ink, true);
-        title.setText(pv_more_actions);
-        title.setPadding(0, 0, 0, ui.dp(16));
-        panel.addView(title);
+        InspectorSheet sheet = new InspectorSheet(ui, ui.s(pv_more_actions));
+        LinearLayout panel = sheet.content;
         for (TextView item : secondary) {
             TextView row = ui.text(15, ui.ink, true);
             row.setMinHeight(ui.dp(48));
@@ -73,17 +67,11 @@ final class InspectorToolbarActions {
             row.setEnabled(item.isEnabled());
             row.setAlpha(item.isEnabled() ? 1f : .45f);
             row.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-            row.setOnClickListener(ignored -> { dialog.dismiss(); item.performClick(); });
+            row.setOnClickListener(ignored -> { sheet.dialog.dismiss(); item.performClick(); });
             LinearLayout.LayoutParams bounds = new LinearLayout.LayoutParams(-1, -2);
             bounds.bottomMargin = ui.dp(6);
             panel.addView(row, bounds);
         }
-        ScrollView scroll = new ScrollView(ui.context);
-        scroll.addView(panel);
-        dialog.setContentView(scroll);
-        dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        dialog.getWindow().setGravity(Gravity.BOTTOM);
-        dialog.show();
-        dialog.getWindow().setLayout(-1, -2);
+        sheet.show();
     }
 }

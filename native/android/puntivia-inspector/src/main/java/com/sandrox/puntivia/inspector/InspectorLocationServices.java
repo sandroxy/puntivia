@@ -224,7 +224,7 @@ final class InspectorLocationServices {
         throw new LocationProblem("missingInput", "coordinate", "Choose a coordinate or acquire a fix");
     }
     private void choosePoint() {
-        new AlertDialog.Builder(host).setTitle(pv_query_input).setItems(new String[]{s(pv_sample_scope), s(pv_beijing_input), s(pv_tokyo_input), s(pv_edit_coordinates)}, (dialog, which) -> invoke(() -> {
+        layout.menu(s(pv_query_input), new String[]{s(pv_sample_scope), s(pv_beijing_input), s(pv_tokyo_input), s(pv_edit_coordinates)}, new String[]{"sample_scope", "beijing_input", "tokyo_input", "edit_coordinates"}, -2, which -> invoke(() -> {
             if (which == 3) {
                 layout.form(title(tools.page), new int[]{pv_edit_coordinates}, new String[]{""}, values -> {
                     input = parse(values[0], host.runtime.coordinateSystem); record(host.fmt.point(input));
@@ -235,7 +235,7 @@ final class InspectorLocationServices {
             else if (which == 2) input = new GeoPoint(35.68124, 139.76712, CoordinateSystem.WGS84);
             else input = new GeoPoint(39.90882, 116.39747, CoordinateSystem.GCJ02);
             record(host.fmt.point(point()));
-        })).show();
+        }));
     }
     private void queries() {
         LocationOperations ops = host.runtime.operations;

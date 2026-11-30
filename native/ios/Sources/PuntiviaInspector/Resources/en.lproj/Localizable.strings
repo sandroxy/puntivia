@@ -618,3 +618,8 @@
 "save" = "Save";
 "confirm" = "Confirm";
 "close" = "Close";
+
+"configuration_scope" = "Configuration purpose";
+"scope_profiles" = "Single and continuous profiles are saved separately.";
+"draft_only" = "Save to the draft, then apply on the configuration page.";
+"applies_immediately" = "Takes effect when selected";

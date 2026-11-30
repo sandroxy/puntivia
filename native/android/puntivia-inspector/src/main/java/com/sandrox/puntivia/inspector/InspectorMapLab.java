@@ -242,8 +242,10 @@ final class InspectorMapLab {
             MapLayers.IndoorFloor floor = map.layers.indoorFloor();
             if (floor == null || floor.availableFloors.isEmpty()) { status(s(pv_building_unknown)); return; }
             String[] floors = floor.availableFloors.toArray(new String[0]);
-            new AlertDialog.Builder(host).setTitle(pv_shown_floor).setItems(floors, (d, i) -> invoke(() ->
-                    status(map.layers.switchFloor(floor.buildingId, floors[i])))).show();
+            String[] ids = new String[floors.length];
+            for (int i = 0; i < floors.length; i++) ids[i] = "floor." + floors[i];
+            layout.menu(s(pv_shown_floor), floors, ids, java.util.Arrays.asList(floors).indexOf(floor.displayedFloor),
+                    i -> invoke(() -> status(map.layers.switchFloor(floor.buildingId, floors[i]))));
         });
     }
     private void field(LinearLayout group, int label, String value, Consumer<String> save) {
@@ -420,13 +422,15 @@ final class InspectorMapLab {
         OfflineMaps.Action[] actions = installed ? new OfflineMaps.Action[]{OfflineMaps.Action.UPDATE, OfflineMaps.Action.PAUSE, OfflineMaps.Action.REMOVE} : new OfflineMaps.Action[]{OfflineMaps.Action.DOWNLOAD};
         String[] options = new String[labels.length];
         for (int i = 0; i < options.length; i++) options[i] = s(labels[i]);
-        new AlertDialog.Builder(host).setTitle(cityName).setItems(options, (d, index) -> {
+        String[] ids = new String[labels.length];
+        for (int i = 0; i < ids.length; i++) ids[i] = id(labels[i]);
+        layout.menu(cityName, options, ids, -2, index -> {
             Runnable apply = () -> invoke(() -> status(cityName + " · " + s(labels[index]) + " · " + offline.apply(actions[index], cityId)));
             if (actions[index] == OfflineMaps.Action.REMOVE)
                 new AlertDialog.Builder(host).setMessage(s(pv_remove_package) + " · " + cityName).setNegativeButton(android.R.string.cancel, null)
                         .setPositiveButton(android.R.string.ok, (dialog, button) -> apply.run()).show();
             else apply.run();
-        }).show();
+        });
     }
     private int family(Page page) {
         if (page == Page.MAP_LAB || page == Page.DRAW)

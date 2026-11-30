@@ -65,9 +65,9 @@ import SwiftUI
         Text(t("geometry_notice")).font(UI.font(13)).foregroundColor(UI.color(.pvSub))
         TextField(t("object_name"), text: $state.objectName).frame(minHeight: 44).textFieldStyle(.roundedBorder)
             .accessibilityIdentifier("puntivia.objectName")
-        UI.segments(
-            InspectorDrawing.Kind.allCases.map { t($0.label) }, index: state.kind.rawValue,
-            ids: ["shape0", "shape1", "shape2"]
+        InspectorChoiceField(t: t, title: t("geometry_kind"), id: "shapeChoice",
+            names: InspectorDrawing.Kind.allCases.map { t($0.label) },
+            ids: ["shape0", "shape1", "shape2"], index: state.kind.rawValue
         ) {
             state.changeKind(InspectorDrawing.Kind(rawValue: $0) ?? .point)
         }

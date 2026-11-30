@@ -53,7 +53,7 @@ import SwiftUI
           }
         }
       }
-    }.ignoresSafeArea(.container, edges: .bottom).accentColor(Color(uiColor: owner.display.accent)).environment(
+    }.environment(\.inspectorAccent, Color(uiColor: owner.display.accent)).ignoresSafeArea(.container, edges: .bottom).accentColor(Color(uiColor: owner.display.accent)).environment(
       \.locale, t.locale
     ).frame(maxWidth: .infinity).background(InspectorToolComponents.color(.pvCanvas)).foregroundColor(
       InspectorToolComponents.color(.pvInk)
@@ -213,8 +213,8 @@ import SwiftUI
       }
     }.toolPanel()
     InspectorToolComponents.section(t("new_fix_deadline"))
-    InspectorToolComponents.segments(
-      ["15 s", "90 s"], index: screen.timeout == 15000 ? 0 : 1, ids: ["deadline", "deadline90"]
+    InspectorChoiceField(t: t, title: t("new_fix_deadline"), id: "deadlineChoice",
+      names: ["15 s", "90 s"], ids: ["deadline", "deadline90"], index: screen.timeout == 15000 ? 0 : 1
     ) { screen.setDeadline($0 == 0 ? 15000 : 90000) }
     InspectorToolComponents.section(t("history_records"))
     VStack(spacing: 0) {
@@ -252,14 +252,13 @@ import SwiftUI
     }.padding(17).toolPanel()
     if let policy = owner.policy {
       InspectorToolComponents.section(t("next_launch"))
-      InspectorToolComponents.segments(
-        ["GCJ-02", "BD-09LL"], index: policy.preferredSystem() == .gcj02 ? 0 : 1,
-        ids: ["system", "systemBD"]
+      InspectorChoiceField(t: t, title: t("crs_label"), id: "coordinateChoice",
+        names: ["GCJ-02", "BD-09LL"], ids: ["system", "systemBD"],
+        index: policy.preferredSystem() == .gcj02 ? 0 : 1, hint: t("next_hint")
       ) {
         policy.selectSystem($0 == 0 ? .gcj02 : .bd09ll)
         screen.refreshValues()
       }
-      note(t("next_hint"))
     }
     InspectorToolComponents.section(t("map_check"))
     VStack(spacing: 0) {

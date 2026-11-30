@@ -68,9 +68,9 @@ final class InspectorDrawing {
         name.setText(id == null ? "" : objects.get(id).name);
         name.setTag("puntivia.objectName");
         layout.page.addView(name);
-        TextView[] choices =
-                layout.segments(new String[] {layout.u.s(TYPES[0]), layout.u.s(TYPES[1]), layout.u.s(TYPES[2])},
-                        new String[] {"shape0", "shape1", "shape2"}, i -> {
+        InspectorChoiceField choices =
+                layout.choice(pv_geometry_kind, "shapeChoice", new String[] {layout.u.s(TYPES[0]), layout.u.s(TYPES[1]), layout.u.s(TYPES[2])},
+                        new String[] {"shape0", "shape1", "shape2"}, type, i -> {
                             type = i;
                             if (i == 0 && vertices.size() > 1)
                                 vertices.subList(1, vertices.size()).clear();
@@ -117,7 +117,7 @@ final class InspectorDrawing {
         });
         refresh(map);
     }
-    private TextView[] segments;
+    private InspectorChoiceField segments;
     void add(PuntiviaMap map, GeoPoint point) {
         if (point == null)
             return;
@@ -132,7 +132,7 @@ final class InspectorDrawing {
         refresh(map);
     }
     private void refresh(PuntiviaMap map) {
-        layout.selected(segments, type);
+        segments.select(type);
         count.setText(layout.u.s(pv_choose_vertices) + " · " + vertices.size());
         if (vertices.isEmpty())
             map.objects.remove(DRAFT);

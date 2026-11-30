@@ -16,4 +16,8 @@
     <string name="pv_save">Save</string>
     <string name="pv_confirm">Confirm</string>
     <string name="pv_close">Close</string>
+    <string name="pv_configuration_scope">Configuration purpose</string>
+    <string name="pv_scope_profiles">Single and continuous profiles are saved separately.</string>
+    <string name="pv_draft_only">Save to the draft, then apply on the configuration page.</string>
+    <string name="pv_applies_immediately">Takes effect when selected</string>
 </resources>

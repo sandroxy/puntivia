@@ -36,24 +36,14 @@ final class InspectorPolicies {
     private LinearLayout choice(int key, int off, int on, boolean selected, String id, Consumer<Boolean> changed) {
         layout.section(key);
         LinearLayout box = layout.panel();
-        Spinner menu = new Spinner(layout.u.context);
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(
-                layout.u.context, android.R.layout.simple_spinner_dropdown_item, new String[] {s(off), s(on)});
-        menu.setAdapter(adapter);
-        menu.setSelection(selected ? 1 : 0);
-        menu.setTag("puntivia." + id);
-        menu.setMinimumHeight(layout.u.dp(48));
-        box.addView(menu);
         LinearLayout detail = layout.u.column();
+        new InspectorChoiceField(layout, box, s(key), id, new String[] {s(off), s(on)},
+                new String[] {id + ".off", id + ".on"}, selected ? 1 : 0, "", null, index -> {
+                    detail.setVisibility(index == 0 ? View.GONE : View.VISIBLE);
+                    changed.accept(index != 0);
+                });
         box.addView(detail);
         detail.setVisibility(selected ? View.VISIBLE : View.GONE);
-        menu.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            public void onItemSelected(AdapterView<?> parent, View view, int index, long item) {
-                detail.setVisibility(index == 0 ? View.GONE : View.VISIBLE);
-                changed.accept(index != 0);
-            }
-            public void onNothingSelected(AdapterView<?> parent) {}
-        });
         return detail;
     }
     private EditText number(LinearLayout group, int label, String initial, String id) {
@@ -138,14 +128,13 @@ final class InspectorPolicies {
         EditText silence = number(group, pv_seconds_unit, stale == null ? "" : seconds(stale), "staleSeconds");
         layout.section(pv_recovery);
         if (host.standaloneMap()) {
-            TextView[] actions = layout.segments(new String[] {s(pv_passive), s(pv_legacy_recovery)},
-                    new String[] {"passive", "legacyRecovery"}, index -> {
+            layout.choice(pv_recovery, "recoveryChoice", new String[] {s(pv_passive), s(pv_legacy_recovery)},
+                    new String[] {"passive", "legacyRecovery"}, host.runtime.recoveryPolicy() == PuntiviaLocation.RecoveryPolicy.PASSIVE ? 0 : 1, index -> {
                         host.runtime.setRecoveryPolicy(index == 0
                                         ? PuntiviaLocation.RecoveryPolicy.PASSIVE
                                         : PuntiviaLocation.RecoveryPolicy.REQUEST_AND_RESTART);
                         tools.replace(InspectorTools.Page.TIMING);
                     });
-            layout.selected(actions, host.runtime.recoveryPolicy() == PuntiviaLocation.RecoveryPolicy.PASSIVE ? 0 : 1);
         } else
             layout.note(s(pv_read_only_host));
         layout.note(s(pv_recovery_explain));

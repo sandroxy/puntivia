@@ -63,7 +63,7 @@ final class InspectorTools {
             sampleSystem, cold;
     private InspectorToolLayout.Row[] access;
     private TextView consentButton, requestStatus;
-    private TextView[] choices;
+    private InspectorChoiceField choices;
     private LinearLayout timeline, samplePanel;
     private View sampleTitle;
     private boolean permissions;
@@ -435,7 +435,7 @@ final class InspectorTools {
         watchRow = layout.row(
                 group, "watch", s(pv_watch), s(pv_watch_hint), R.drawable.pv_pulse, () -> run(false));
         layout.section(pv_new_fix_deadline);
-        choices = layout.segments(new String[] {"15 s", "90 s"}, new String[] {"deadline", "deadline90"}, i -> {
+        choices = layout.choice(pv_new_fix_deadline, "deadlineChoice", new String[] {"15 s", "90 s"}, new String[] {"deadline", "deadline90"}, timeout == 15000 ? 0 : 1, i -> {
             timeout = i == 0 ? 15000 : 90000;
             update();
         });
@@ -457,8 +457,8 @@ final class InspectorTools {
         layout.systemPanel(crs(host.runtime.coordinateSystem));
         if (host.standaloneMap()) {
             layout.section(pv_next_launch);
-            choices = layout.segments(
-                    new String[] {"GCJ-02", "BD-09LL"}, new String[] {"system", "systemBD"}, i -> {
+            choices = layout.choice(pv_crs_label, "coordinateChoice",
+                    new String[] {"GCJ-02", "BD-09LL"}, new String[] {"system", "systemBD"}, host.preferredSystem() == CoordinateSystem.GCJ02 ? 0 : 1, i -> {
                         host.selectSystem(i == 0 ? CoordinateSystem.GCJ02 : CoordinateSystem.BD09LL);
                         update();
                     });
@@ -591,7 +591,7 @@ final class InspectorTools {
             String caption = problem != null ? host.fmt.problem(problem) : s(status);
             requestStatus.setText(lastTestId == null ? caption : caption + "   ·   #" + lastTestId);
             requestStatus.setContentDescription(caption + "\n" + host.fmt.sample(sample));
-            layout.selected(choices, timeout == 15000 ? 0 : timeout == 90000 ? 1 : -1);
+            choices.select(timeout == 15000 ? 0 : timeout == 90000 ? 1 : -1);
             singleRow.name.setText(gettingOne ? pv_cancel_once : pv_once);
             singleRow.icon.setImageResource(gettingOne ? R.drawable.pv_stop : R.drawable.pv_locate);
             watchRow.name.setText(watching ? pv_stop : pv_watch);
@@ -604,7 +604,7 @@ final class InspectorTools {
             }
         } else if (page == Page.SYSTEMS) {
             if (choices != null)
-                layout.selected(choices, host.preferredSystem() == CoordinateSystem.GCJ02 ? 0 : 1);
+                choices.select(host.preferredSystem() == CoordinateSystem.GCJ02 ? 0 : 1);
             base.name.setText(host.satellite ? pv_base_standard : pv_base_satellite);
             area.name.setText(host.referenceArea ? pv_area_clear : pv_area_action);
             if (overseas != null)

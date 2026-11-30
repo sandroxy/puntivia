@@ -618,3 +618,8 @@
 "save" = "保存";
 "confirm" = "确定";
 "close" = "关闭";
+
+"configuration_scope" = "配置用途";
+"scope_profiles" = "单次与持续定位的配置独立保存。";
+"draft_only" = "先保存到草稿，再在配置页应用。";
+"applies_immediately" = "选择后立即生效";

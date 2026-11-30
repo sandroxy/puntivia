@@ -119,11 +119,11 @@ private struct LabSurface: UIViewRepresentable {
             }
             action("check_floor") { try state.readFloor() }
             if let floor = state.floor, !floor.availableFloors.isEmpty {
-                Menu {
-                    ForEach(floor.availableFloors, id: \.self) { name in
-                        Button(name) { state.perform { try state.switchFloor(name) } }
+                InspectorChoiceField(t: t, title: t("floor_change"), id: "floorChoice",
+                    names: floor.availableFloors, ids: floor.availableFloors.map { "floor." + $0 },
+                    index: floor.availableFloors.firstIndex(of: floor.displayedFloor ?? "") ?? -1) { index in
+                        state.perform { try state.switchFloor(floor.availableFloors[index]) }
                     }
-                } label: { InspectorToolComponents.row(t("floor_change"), value: floor.displayedFloor ?? "—", icon: "chevron") }
             }
         }.toolPanel()
     }
@@ -172,17 +172,28 @@ private struct LabSurface: UIViewRepresentable {
             action("packages_installed") { try state.catalog(installed: true) }
         }.toolPanel()
         results("featured_result")
-            .confirmationDialog(state.selectedCity?.name ?? "", isPresented: Binding(
-                get: { state.selectedCity != nil }, set: { if !$0 { state.selectedCity = nil } }),
-                titleVisibility: .visible, presenting: state.selectedCity) { city in
-                    if city.installed {
-                        Button(t("update_package")) { state.perform { try state.applyPackage(.update, to: city) } }
-                        Button(t("pause_package")) { state.perform { try state.applyPackage(.pause, to: city) } }
-                        Button(t("remove_package"), role: .destructive) { state.perform { try state.applyPackage(.remove, to: city) } }
-                    } else {
-                        Button(t("download_package")) { state.perform { try state.applyPackage(.download, to: city) } }
+            .sheet(isPresented: Binding(get: { state.selectedCity != nil }, set: { if !$0 { state.selectedCity = nil } })) {
+                if let city = state.selectedCity {
+                    InspectorSheet(t: t, title: city.name, close: { state.selectedCity = nil }) {
+                        VStack(spacing: 0) {
+                            if city.installed {
+                                packageAction("update_package", .update, city)
+                                InspectorToolComponents.rule
+                                packageAction("pause_package", .pause, city)
+                                InspectorToolComponents.rule
+                                packageAction("remove_package", .remove, city)
+                            } else { packageAction("download_package", .download, city) }
+                        }.toolPanel()
                     }
                 }
+            }
+    }
+    private func packageAction(_ key: String, _ operation: OfflineMaps.Action, _ city: InspectorMapLab.City) -> some View {
+        Button {
+            state.selectedCity = nil
+            state.perform { try state.applyPackage(operation, to: city) }
+        } label: { InspectorToolComponents.row(t(key)).foregroundColor(InspectorToolComponents.color(key == "remove_package" ? .pvBad : .pvInk)) }
+            .buttonStyle(.plain).accessibilityIdentifier("puntivia." + key)
     }
     @ViewBuilder private func results(_ label: String) -> some View {
         InspectorToolComponents.section(t(label))

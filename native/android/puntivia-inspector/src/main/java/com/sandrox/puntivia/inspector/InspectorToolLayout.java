@@ -267,29 +267,22 @@ final class InspectorToolLayout {
             caption.setText(captionText);
         }
     }
-    TextView[] segments(String[] names, String[] ids, java.util.function.IntConsumer change) {
-        LinearLayout row = u.row();
-        row.setBackground(u.shape(u.wash, 13, true));
-        pad(row, 3, 3);
-        page.addView(row);
-        TextView[] buttons = new TextView[names.length];
-        for (int i = 0; i < names.length; i++) {
-            final int at = i;
-            TextView b = text(names[i], 12, u.muted, true);
-            b.setGravity(Gravity.CENTER);
-            b.setMinimumHeight(u.dp(48));
-            tap(b, ids[i], () -> change.accept(at));
-            flexible(row, b);
-            buttons[i] = b;
-        }
-        return buttons;
+    InspectorChoiceField choice(int title, String id, String[] names, String[] ids, int selected,
+            java.util.function.IntConsumer change) {
+        return new InspectorChoiceField(this, page, u.s(title), id, names, ids, selected, "", null, change);
     }
-    void selected(TextView[] items, int index) {
-        for (int i = 0; i < items.length; i++) {
-            items[i].setSelected(i == index);
-            items[i].setTextColor(i == index ? u.ink : u.muted);
-            items[i].setBackground(u.shape(i == index ? u.surface : 0, 9, false));
+    void menu(String title, String[] names, String[] ids, int selected, java.util.function.IntConsumer change) {
+        InspectorSheet sheet = new InspectorSheet(u, title);
+        LinearLayout options = u.column(); options.setBackground(u.shape(u.surface, 15, true));
+        sheet.content.addView(options);
+        for (int i = 0; i < names.length; i++) {
+            final int index = i;
+            Row item = row(options, ids[i], names[i], "", 0, () -> { sheet.dialog.dismiss(); change.accept(index); });
+            if (selected >= -1) {
+                item.value(i == selected ? "✓" : "○"); item.view.setSelected(i == selected);
+            }
         }
+        sheet.show();
     }
     TextView primary(LinearLayout parent, int title, String id, Runnable action) {
         TextView control = text(u.s(title), 14, 0xfff1f0df, true);

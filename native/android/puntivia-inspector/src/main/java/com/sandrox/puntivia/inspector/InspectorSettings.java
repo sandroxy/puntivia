@@ -130,12 +130,12 @@ final class InspectorSettings {
         if (draft == null) draft = host.runtime.settings(single);
         layout.page.addView(layout.text("Android · BaiduMapSDK_Location_All 9.7.0", 12, host.ui.sub, false));
         layout.gap(layout.page, 16);
-        TextView[] tabs = layout.segments(new String[] {s(pv_profile_once), s(pv_profile_watch)},
-                new String[] {"configOnce", "configWatch"}, i -> {
+        layout.choice(pv_configuration_scope, "configurationScope", new String[] {s(pv_profile_once), s(pv_profile_watch)},
+                new String[] {"configOnce", "configWatch"}, single ? 0 : 1, i -> {
                     selectKind(i == 0);
                     tools.open(InspectorTools.Page.SETTINGS);
                 });
-        layout.selected(tabs, single ? 0 : 1);
+        layout.note(s(pv_scope_profiles));
         layout.gap(layout.page, 12);
         LinearLayout plate = host.ui.row();
         layout.pad(plate, 15, 13);
@@ -234,19 +234,14 @@ final class InspectorSettings {
         });
         input.setTag("puntivia.settingsSearch");
         layout.surface.pinned.addView(input);
-        Spinner filter = new Spinner(host.ui.context);
         List<String> titles = new ArrayList<>(); titles.add(s(pv_all_groups));
         for (int id : GROUPS) titles.add(s(id));
-        filter.setAdapter(new ArrayAdapter<>(host, android.R.layout.simple_spinner_dropdown_item, titles));
-        filter.setSelection(category);
-        filter.setContentDescription(s(pv_filter_group));
-        layout.surface.pinned.addView(filter);
+        String[] groupIDs = new String[titles.size()];
+        for (int index = 0; index < groupIDs.length; index++) groupIDs[index] = "group." + index;
+        new InspectorChoiceField(layout, layout.surface.pinned, s(pv_filter_group), "filterGroup",
+                titles.toArray(new String[0]), groupIDs, category, "", null, position -> { category = position; renderResults(); });
         results = layout.panel();
         renderResults();
-        filter.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            public void onItemSelected(AdapterView<?> p, View view, int position, long id) { category = position; renderResults(); }
-            public void onNothingSelected(AdapterView<?> p) {}
-        });
         input.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             public void onTextChanged(CharSequence s, int start, int before, int count) { search = s.toString(); renderResults(); }
@@ -273,39 +268,27 @@ final class InspectorSettings {
         layout.section(pv_setting_intent);
         boolean[] write = {fieldWrite != null ? fieldWrite : draft.arguments(single).containsKey(key)};
         LinearLayout[] editor = new LinearLayout[1];
-        TextView[][] modes = new TextView[1][];
-        modes[0] = layout.segments(new String[] {s(pv_omit_write), s(pv_explicit_write)},
-                new String[] {"intentOmit", "intentWrite"}, index -> {
+        layout.choice(pv_setting_intent, "settingIntent", new String[] {s(pv_omit_write), s(pv_explicit_write)},
+                new String[] {"intentOmit", "intentWrite"}, write[0] ? 1 : 0, index -> {
                     write[0] = index == 1; fieldWrite = write[0];
                     editor[0].setVisibility(write[0] ? View.VISIBLE : View.GONE);
-                    layout.selected(modes[0], index);
                 });
-        layout.selected(modes[0], write[0] ? 1 : 0);
+        layout.note(s(pv_draft_only));
         layout.gap(layout.page, 8);
         LinearLayout panel = layout.panel();
         editor[0] = panel;
         panel.setVisibility(write[0] ? View.VISIBLE : View.GONE);
         Runnable commit;
         if (key.domain.equals("bool") || key.domain.contains("|")) {
-            RadioGroup group = new RadioGroup(host.ui.context);
-            group.setOrientation(LinearLayout.VERTICAL);
-            panel.addView(group);
             String[] choices = key == Option.FIRST_FIX ? new String[]{"ACCURACY_IN_FIRST_LOC", "SPEED_IN_FIRST_LOC"} : key.choices();
-            for (String choice : choices) {
-                if (group.getChildCount() > 0) layout.line(group);
-                RadioButton radio = new RadioButton(host.ui.context);
-                radio.setId(View.generateViewId());
-                radio.setTag("puntivia.choice." + choice);
-                radio.setText(display(key, choice));
-                radio.setTextSize(14); radio.setTextColor(host.ui.ink);
-                radio.setButtonTintList(new android.content.res.ColorStateList(
-                        new int[][]{{android.R.attr.state_checked}, {}}, new int[]{host.ui.accent, host.ui.muted}));
-                radio.setMinimumHeight(host.ui.dp(48));
-                LinearLayout.LayoutParams bounds = layout.lp(-1, -2); bounds.setMargins(host.ui.dp(13), 0, host.ui.dp(13), 0);
-                group.addView(radio, bounds);
-                radio.setChecked(choice.equals(selectedChoice));
-                radio.setOnClickListener(v -> selectedChoice = choice);
+            String[] names = new String[choices.length], ids = new String[choices.length];
+            int selected = -1;
+            for (int index = 0; index < choices.length; index++) {
+                names[index] = display(key, choices[index]); ids[index] = "choice." + choices[index];
+                if (choices[index].equals(selectedChoice)) selected = index;
             }
+            new InspectorChoiceField(layout, panel, label(key), "settingChoice", names, ids, selected,
+                    "", null, index -> selectedChoice = choices[index]);
             commit = () -> { if (selectedChoice != null && !selectedChoice.equals("—")) save(selectedChoice); };
         } else {
             EditText input = new EditText(host.ui.context);
@@ -395,21 +378,16 @@ final class InspectorSettings {
     }
     private void receipt() {
         LocationRequestSnapshot selected = selectedRequest();
-        InspectorToolLayout.Row choose =
-                layout.row(layout.panel(), "runPicker", s(pv_select_request), "", R.drawable.pv_down, () -> {
-                    android.app.AlertDialog.Builder dialog = new android.app.AlertDialog.Builder(host.ui.context);
-                    List<LocationRequestSnapshot> all = host.runtime.requestHistory();
-                    String[] names = new String[all.size()];
-                    for (int index = 0; index < all.size(); index++) names[index] = requestLabel(all.get(index));
-                    dialog.setTitle(s(pv_select_request))
-                            .setItems(names,
-                                    (d, index) -> {
-                                        selectedId = all.get(index).id;
-                                        tools.open(tools.page);
-                                    })
-                            .show();
-                });
-        choose.value(selected == null ? "—" : requestLabel(selected));
+        List<LocationRequestSnapshot> all = host.runtime.requestHistory();
+        String[] names = new String[all.size()], ids = new String[all.size()];
+        int current = -1;
+        for (int i = 0; i < all.size(); i++) {
+            names[i] = requestLabel(all.get(i)); ids[i] = "requestChoice." + all.get(i).id;
+            if (selected != null && selected.id == all.get(i).id) current = i;
+        }
+        layout.choice(pv_select_request, "runPicker", names, ids, current, index -> {
+            selectedId = all.get(index).id; tools.open(tools.page);
+        });
         layout.gap(layout.page, 9);
         receiptText = layout.text("", 13, host.ui.sub, false);
         receiptText.setTag("puntivia.requestReceipt");
@@ -514,11 +492,10 @@ final class InspectorSettings {
         diagnostic = layout.row(layout.panel(), "sdkDiagnostic", s(pv_sdk_diag), "", 0, null);
         layout.section(pv_recovery);
         if (host.standaloneMap()) {
-            TextView[] buttons = layout.segments(new String[]{s(pv_passive), s(pv_legacy_recovery)}, new String[]{"passive","legacyRecovery"}, i -> {
+            layout.choice(pv_recovery, "recoveryChoice", new String[]{s(pv_passive), s(pv_legacy_recovery)}, new String[]{"passive","legacyRecovery"}, host.runtime.recoveryPolicy() == PuntiviaLocation.RecoveryPolicy.PASSIVE ? 0 : 1, i -> {
                 host.runtime.setRecoveryPolicy(i == 0 ? PuntiviaLocation.RecoveryPolicy.PASSIVE : PuntiviaLocation.RecoveryPolicy.REQUEST_AND_RESTART);
                 tools.open(InspectorTools.Page.CALLBACKS);
             });
-            layout.selected(buttons, host.runtime.recoveryPolicy() == PuntiviaLocation.RecoveryPolicy.PASSIVE ? 0 : 1);
         } else layout.note(s(host.runtime.recoveryPolicy() == PuntiviaLocation.RecoveryPolicy.PASSIVE ? pv_passive : pv_legacy_recovery));
         update();
     }
