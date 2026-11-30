@@ -245,7 +245,7 @@ import SwiftUI
         VStack(alignment: .leading, spacing: 3) {
           Text(t("crs_label")).font(InspectorToolComponents.font(12)).foregroundColor(
             InspectorToolComponents.color(.pvMuted))
-          Text(crs).font(InspectorToolComponents.serif(37)).tracking(-1.3)
+          Text(crs).font(InspectorToolComponents.serif(37)).tracking(-1.3).accessibilityIdentifier("puntivia.processCoordinate")
         }
         Spacer()
         InspectorToolComponents.art("illus_systems").frame(width: 47, height: 47)
@@ -257,7 +257,7 @@ import SwiftUI
       InspectorToolComponents.section(t("next_launch"))
       InspectorChoiceField(t: t, title: t("crs_label"), id: "coordinateChoice",
         names: ["GCJ-02", "BD-09LL"], ids: ["system", "systemBD"],
-        index: policy.preferredSystem() == .gcj02 ? 0 : 1, hint: t("next_hint")
+        index: policy.preferredSystem() == .gcj02 ? 0 : 1, hint: t(policy.preferredSystem() == owner.runtime.coordinateSystem ? "next_hint" : "restart_pending")
       ) {
         policy.selectSystem($0 == 0 ? .gcj02 : .bd09ll)
         screen.refreshValues()

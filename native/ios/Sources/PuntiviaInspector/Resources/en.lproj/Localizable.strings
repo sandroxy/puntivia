@@ -434,7 +434,7 @@
 "recent_fix" = "Device fix";
 "readback" = "SDK readback";
 "map_origin" = "Back to tool";
-"current_config" = "Current configuration";
+"current_config" = "Applied profile";
 "set_value" = "Specify a value";
 "not_set" = "Unspecified";
 "edit_action" = "Save changes";
@@ -661,3 +661,12 @@
 "drawing_map_hint" = "Tap the map to add vertices, then save the drawing.";
 "show_on_map" = "Show on map";
 "shared_map_notice" = "Results appear on Map. Parameters and drafts stay here.";
+
+"applied_timing" = "Applied timing";
+"timing_scope" = "Used during this inspector session for the map watch, recenter and inspector requests. New requests use the applied timing; existing subscriptions keep their timers. Turning off stale detection also disables age-based expiry in the map card.";
+"applied_profile_hint" = "This applied profile is used by the next new location session. It does not describe every historical callback. Check request snapshots or position history for the configuration actually used.";
+"runtime_coordinate" = "Current process coordinates";
+"applied_value" = "Applied argument";
+"not_yet_read_back" = "No readback for this request type yet";
+"accuracy_authorization_hint" = "An accuracy target controls how location is requested. It cannot grant precise access; the operating system determines precise or approximate authorization.";
+"restart_pending" = "Saved for the next app process. The current map and location session keep the coordinate system shown above.";

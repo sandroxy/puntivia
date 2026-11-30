@@ -29,7 +29,7 @@ import UIKit
     private var selected: GeoPoint?, problem: LocationProblem?, mapError: LocationProblem?
     private var expanded: Bool { sheet.expanded }
     private var fresh = false, appeared = false, explicitWatch = false
-    private lazy var requests = InspectorMapRequests(runtime: owner.runtime) { [weak self] event in
+    private lazy var requests = InspectorMapRequests(runtime: owner.runtime, policy: owner.requestPolicy) { [weak self] event in
         self?.receive(event)
     }
     private var live: Bool { requests.running }
@@ -635,14 +635,14 @@ import UIKit
     private func displayFix(_ sample: LocationFix) throws {
         guard let map else { return }
         try map.setLocationFix(sample, center: false)
-        try map.setDeviceHeading(age(of: sample) < 30 ? bearing : nil)
-        if centerOnNextFix && age(of: sample) < 30 {
+        try map.setDeviceHeading(owner.requestPolicy.acceptsAge(seconds: age(of: sample)) ? bearing : nil)
+        if centerOnNextFix && owner.requestPolicy.acceptsAge(seconds: age(of: sample)) {
             centerOnNextFix = false
             pendingFocus = sample.coordinate
             scheduleFocus()
         }
     }
-    private var usableFix: Bool { owner.ready && fresh && fix.map { age(of: $0) < 30 } == true }
+    private var usableFix: Bool { owner.ready && fresh && fix.map { owner.requestPolicy.acceptsAge(seconds: age(of: $0)) } == true }
     @objc private func center() {
         if selected != nil {
             map?.clearPoint()
@@ -714,7 +714,7 @@ import UIKit
         } else if problem != nil {
             state = "failure"
         } else if fix != nil {
-            state = fresh && age < 30 ? "current" : "previous"
+            state = fresh && owner.requestPolicy.acceptsAge(seconds: age) ? "current" : "previous"
         } else {
             state = live ? "searching" : "idle"
         }

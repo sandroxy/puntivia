@@ -124,6 +124,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     InspectorTools tools;
     private InspectorTools[] sections;
     InspectorHistory history;
+    final InspectorRequestPolicy requestPolicy = new InspectorRequestPolicy();
     private int selectedTab;
     private PuntiviaMap map;
     private final java.util.Set<InspectorMapLab> mapWorkspaces = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
@@ -166,6 +167,10 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         runtime = provideRuntime();
+        if (state != null && state.containsKey("firstFixTimeoutMs")) {
+            requestPolicy.firstFixTimeoutMs = state.getLong("firstFixTimeoutMs");
+            requestPolicy.staleAfterMs = state.containsKey("staleAfterMs") ? state.getLong("staleAfterMs") : null;
+        }
         history = new InspectorHistory(this, runtime, standaloneMap(), () -> {
             if (sections != null) for (InspectorTools section : sections) section.update();
         });
@@ -350,6 +355,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
+        out.putLong("firstFixTimeoutMs", requestPolicy.firstFixTimeoutMs);
+        if (requestPolicy.staleAfterMs != null) out.putLong("staleAfterMs", requestPolicy.staleAfterMs);
         out.putInt("selectedTab", selectedTab);
         out.putBoolean("coldTools", coldTools);
         out.putBoolean("expanded", expanded);
@@ -738,7 +745,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (map != null && runtime.hasConsent()) map.setDeviceHeading(null);
     }
     private InspectorMapRequests createMapRequests() {
-        return new InspectorMapRequests(runtime, new InspectorMapRequests.Listener() {
+        return new InspectorMapRequests(runtime, requestPolicy, new InspectorMapRequests.Listener() {
             public void onFix(LocationFix sample, boolean refreshed) {
                 fix = sample; fresh = true; locationError = null;
                 try { displayFix(sample); } catch (LocationProblem problem) { mapError = problem; }
@@ -765,9 +772,9 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     private void displayFix(LocationFix sample) {
         if (map == null)
             return;
-        boolean center = centerOnNextFix && sampleAge(sample) < 30;
+        boolean center = centerOnNextFix && requestPolicy.acceptsAge(sampleAge(sample));
         map.setLocationFix(sample, false);
-        map.setDeviceHeading(sampleAge(sample) < 30 ? bearing : null);
+        map.setDeviceHeading(requestPolicy.acceptsAge(sampleAge(sample)) ? bearing : null);
         if (center) {
             centerOnNextFix = false;
             pendingFocus = sample.coordinate;
@@ -803,7 +810,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
 
     private boolean usableFix() {
-        return ready() && fresh && fix != null && sampleAge(fix) < 30;
+        return ready() && fresh && fix != null && requestPolicy.acceptsAge(sampleAge(fix));
     }
 
     private void recenter() {
@@ -908,7 +915,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                 : !service              ? pv_off
                 : !permission           ? pv_denied
                 : locationError != null ? pv_failure
-                : fix != null           ? (fresh && age < 30 ? pv_current : pv_previous)
+                : fix != null           ? (fresh && requestPolicy.acceptsAge(age) ? pv_current : pv_previous)
                 : mapRequests.running() ? pv_searching
                                         : pv_idle;
         boolean missingKey = allowed && mapError != null && "missingKey".equals(mapError.code);

@@ -143,6 +143,10 @@ final class InspectorSettings {
         layout.flexible(plate, layout.text(s(pv_current_config), 12, host.ui.dockText, true));
         plate.addView(layout.text(initialLabel(host.runtime.settings(single)), 16, host.ui.dockText, true));
         layout.page.addView(plate);
+        layout.note(s(pv_applied_profile_hint));
+        LinearLayout actualRuntime = layout.panel(); actualRuntime.setTag("puntivia.configurationRuntime");
+        fact(actualRuntime, pv_runtime_coordinate, host.runtime.coordinateSystem.identifier);
+        fact(actualRuntime, pv_history_permission, s(!host.runtime.hasForegroundPermission() ? pv_denied : host.precise() ? pv_precise : pv_approx));
         Map<Option,String> values = preview();
         BaiduLocationSettings active = host.runtime.settings(single);
         Map<Option,String> prior = active.preview(single, host.runtime.coordinateSystem);
@@ -324,17 +328,21 @@ final class InspectorSettings {
             };
         }
         layout.note(key.condition(chinese()));
+        if (key == Option.MODE) layout.note(s(pv_accuracy_authorization_hint));
         layout.section(pv_profile_defaults);
         LinearLayout facts = layout.panel();
         fact(facts, pv_applies, s(pv_new_provider)); fact(facts, pv_sdk_default, display(key, key.vendorDefault));
         fact(facts, pv_initial_value, display(key, BaiduLocationSettings.initial().preview(single, host.runtime.coordinateSystem).get(key)));
         String argument = draft.arguments(single).get(key);
         fact(facts, pv_draft_write, argument == null ? s(pv_omit_write) : display(key, argument));
+        String appliedArgument = host.runtime.settings(single).arguments(single).get(key);
+        fact(facts, pv_applied_value, appliedArgument == null ? s(pv_omit_write) : display(key, appliedArgument));
         ProviderConfiguration latest = null;
         for (ProviderConfiguration run : host.runtime.configurations())
             if (run.single == single)
                 latest = run;
         fact(facts, pv_latest_readback, latest == null ? s(pv_unknown) : display(key, latest.values.get(key)));
+        layout.note(latest == null ? s(pv_not_yet_read_back) : "#" + latest.attempt + " · " + preciseTime(latest.configuredAtMs));
         layout.submit(pv_save, "saveSetting", () -> {
             if (write[0]) {
                 commit.run();

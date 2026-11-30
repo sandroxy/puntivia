@@ -36,10 +36,14 @@ final class ToolUpdates: ObservableObject {}
   var lookupPoint: GeoPoint?, lookupResult: PlaceAddress?, lookupError: String?
   private(set) var referenceAddress: String?
   private(set) var sample: LocationFix?, problem: LocationProblem?
-  private(set) var status = "idle", timeout = 90000
+  private(set) var status = "idle"
+  var timeout: Int { owner.requestPolicy.firstFixTimeoutMs }
   var selectedRequestID: Int?
   private(set) var lastTestID: Int?
-  var staleAfterMs: Int?
+  var staleAfterMs: Int? {
+    get { owner.requestPolicy.staleAfterMs }
+    set { owner.requestPolicy.staleAfterMs = newValue }
+  }
   private(set) var firstFixSeconds: Double?
   private var started = ProcessInfo.processInfo.systemUptime
   var lookupText: String? { addressRequest == nil ? referenceAddress : t("address_loading") }
@@ -197,7 +201,7 @@ final class ToolUpdates: ObservableObject {}
   func refreshValues() { if isViewLoaded { updates.objectWillChange.send() } }
   func editRadius() { owner.mapScreen.editRadius(from: self) { [weak self] in self?.refreshValues() } }
   func setDeadline(_ ms: Int) {
-    timeout = ms
+    owner.requestPolicy.firstFixTimeoutMs = ms
     refreshValues()
   }
   func privacy() {

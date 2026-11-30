@@ -434,7 +434,7 @@
 "recent_fix" = "设备定位";
 "readback" = "SDK 实际读回";
 "map_origin" = "返回工具";
-"current_config" = "当前配置";
+"current_config" = "已应用组合";
 "set_value" = "指定数值";
 "not_set" = "未指定";
 "edit_action" = "保存修改";
@@ -661,3 +661,12 @@
 "drawing_map_hint" = "轻点地图添加顶点，保存后完成绘制。";
 "show_on_map" = "在地图上查看";
 "shared_map_notice" = "结果显示在地图页，参数和草稿留在这里。";
+
+"applied_timing" = "已应用时限";
+"timing_scope" = "本次使用期间生效：用于地图持续定位、回到当前位置及巡检请求。应用后，新请求采用这些时限；已在运行的其他订阅不受影响。关闭停止更新提示后，不按时间将点标为过期。";
+"applied_profile_hint" = "这是已应用、供下次新定位会话使用的组合，不代表某个历史回包的实际配置。实际读回在请求快照与位置历史中核对。";
+"runtime_coordinate" = "本次进程坐标系";
+"applied_value" = "已应用的写入值";
+"not_yet_read_back" = "尚无本类型会话的实际读回";
+"accuracy_authorization_hint" = "精度目标决定如何请求位置，不会改变系统授予的精确或近似位置权限。实际权限以系统授权为准。";
+"restart_pending" = "已保存，重启应用进程后生效；当前地图与定位仍使用上方坐标系。";

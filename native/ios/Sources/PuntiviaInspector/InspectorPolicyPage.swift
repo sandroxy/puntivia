@@ -10,6 +10,7 @@ import SwiftUI
     typealias UI = InspectorToolComponents
     unowned let screen: InspectorToolsScreen
     @ObservedObject var policy: InspectorViewportPolicy
+    @ObservedObject var timingPolicy: InspectorRequestPolicy
     @State private var centerSpecified = false
     @State private var zoomSpecified = false
     @State private var ringEnabled = false
@@ -24,10 +25,10 @@ import SwiftUI
     @State private var initialized = false
     private var t: InspectorText { screen.t }
     private var map: InspectorMapScreen { screen.owner.mapScreen }
-    private var requests: InspectorToolsScreen { screen.owner.requestScreen }
     init(screen: InspectorToolsScreen) {
         self.screen = screen
         policy = screen.owner.viewportPolicy
+        timingPolicy = screen.owner.requestPolicy
     }
     var body: some View {
         InspectorReadingView(screen: screen) {
@@ -50,9 +51,9 @@ import SwiftUI
         longitude = policy.center.map { String($0.longitude) } ?? ""
         zoom = policy.zoom.map { String($0) } ?? ""
         radius = map.referenceRadiusMeters.map(String.init) ?? ""
-        deadline = String(Double(requests.timeout) / 1000)
-        customSilence = requests.staleAfterMs != nil
-        silence = requests.staleAfterMs.map { String(Double($0) / 1000) } ?? ""
+        deadline = String(Double(timingPolicy.firstFixTimeoutMs) / 1000)
+        customSilence = timingPolicy.staleAfterMs != nil
+        silence = timingPolicy.staleAfterMs.map { String(Double($0) / 1000) } ?? ""
     }
     @ViewBuilder private var viewport: some View {
         UI.section(t("applied_map"))
@@ -123,6 +124,13 @@ import SwiftUI
         } catch { self.error = t("invalid_viewport") }
     }
     @ViewBuilder private var timing: some View {
+        UI.section(t("applied_timing"))
+        VStack(spacing: 0) {
+            UI.row(t("new_fix_deadline"), value: "\(timingPolicy.firstFixTimeoutMs) ms")
+            UI.rule
+            UI.row(t("stale_interval"), value: timingPolicy.staleAfterMs.map { "\($0) ms" } ?? t("off_label"))
+        }.toolPanel().accessibilityIdentifier("puntivia.appliedTiming")
+        Text(t("timing_scope")).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.vertical, 10)
         UI.section(t("new_fix_deadline"))
         field("seconds_unit", $deadline, "firstDeadline")
         choice("stale_interval", $customSilence, "unset_value", "explicit_write", "staleMode")
@@ -136,8 +144,8 @@ import SwiftUI
             error = t("apply_error")
             return
         }
-        requests.setDeadline(first)
-        requests.staleAfterMs = customSilence ? millis(silence) : nil
+        timingPolicy.firstFixTimeoutMs = first
+        timingPolicy.staleAfterMs = customSilence ? millis(silence) : nil
         error = ""
     }
     private func millis(_ text: String) -> Int? {

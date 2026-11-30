@@ -120,6 +120,11 @@ final class InspectorPolicies {
         return value;
     }
     void timing(long deadline, Long stale) {
+        layout.section(pv_applied_timing);
+        LinearLayout applied = layout.panel(); applied.setTag("puntivia.appliedTiming");
+        fact(applied, pv_new_fix_deadline, deadline + " ms");
+        fact(applied, pv_stale_interval, stale == null ? s(pv_off_label) : stale + " ms");
+        layout.note(s(pv_timing_scope));
         layout.section(pv_new_fix_deadline);
         EditText first = number(layout.panel(), pv_seconds_unit, seconds(deadline), "firstDeadline");
         boolean[] custom = {stale != null};
@@ -142,7 +147,7 @@ final class InspectorPolicies {
         layout.submit(pv_apply, "saveTiming", () -> {
             try {
                 tools.setTiming(millis(first), custom[0] ? millis(silence) : null);
-                error.setText("");
+                tools.replace(InspectorTools.Page.TIMING);
             } catch (IllegalArgumentException | ArithmeticException ex) {
                 error.setText(pv_apply_error);
             }

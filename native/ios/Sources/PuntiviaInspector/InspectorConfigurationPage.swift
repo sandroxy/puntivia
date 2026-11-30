@@ -134,6 +134,12 @@ import PuntiviaLocation
                             ? "profile_custom" : active.usesVendorDefaults ? "vendor_profile" : "initial_profile")
                 ).font(UI.font(16, .semibold))
             }.padding(15).foregroundColor(UI.color(.pvDockText)).toolPanel(.pvDock).padding(.top, 12)
+            note(t("applied_profile_hint"))
+            VStack(spacing: 0) {
+                UI.row(t("runtime_coordinate"), value: runtime.coordinateSystem.displayName)
+                UI.rule
+                UI.row(t("history_permission"), value: owner.authorizationText)
+            }.toolPanel().accessibilityIdentifier("puntivia.configurationRuntime")
             differences
             if editor.sharing { note(t("sharedProvider")) }
             Button { screen.open(.catalog) } label: {
@@ -263,6 +269,7 @@ import PuntiviaLocation
                 }
             }
             note(key.condition(chinese: t.usesChineseLabels))
+            if key == .desiredAccuracy { note(t("accuracy_authorization_hint")) }
             UI.section(t("profile_defaults"))
             VStack(spacing: 0) {
                 UI.row(t("applies"), value: t("new_provider")); UI.rule
@@ -274,10 +281,11 @@ import PuntiviaLocation
                     value: editor.draft.recordedArguments(single: editor.single)[key.rawValue].map { value(key, $0) }
                         ?? t("omit_write"))
                 UI.rule
-                UI.row(
-                    t("latest_readback"),
-                    value: runtime.configurations.last(where: { $0.single == editor.single })?.values[key.rawValue].map
-                    { value(key, $0) } ?? t("unknown"))
+                UI.row(t("applied_value"), value: active.recordedArguments(single: editor.single)[key.rawValue].map { value(key, $0) } ?? t("omit_write"))
+                UI.rule
+                let last = runtime.configurations.last(where: { $0.single == editor.single })
+                UI.row(t("latest_readback"), value: last?.values[key.rawValue].map { value(key, $0) } ?? t("unknown"),
+                       hint: last.map { "#\($0.attempt) · " + t.preciseClock($0.configuredAt) } ?? t("not_yet_read_back"))
             }.toolPanel()
             if editor.draft.overrides(key) { button(t("inherit_setting"), id: "inherit") { save(nil) } }
         }.onAppear {

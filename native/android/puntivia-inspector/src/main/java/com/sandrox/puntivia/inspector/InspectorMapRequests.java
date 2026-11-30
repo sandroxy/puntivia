@@ -22,13 +22,15 @@ final class InspectorMapRequests {
     private long generation;
     private Phase phase = Phase.IDLE;
 
-    InspectorMapRequests(PuntiviaLocation runtime, Listener listener) {
+    InspectorMapRequests(PuntiviaLocation runtime, InspectorRequestPolicy policy, Listener listener) {
         this(new Source() {
             public Subscription watch(Consumer<PuntiviaLocation.Freshness> freshness, PuntiviaLocation.Listener reply) {
-                return runtime.watch(90000, 30000, LocationRequestSnapshot.Origin.MAP, freshness, reply);
+                return policy.staleAfterMs == null
+                        ? runtime.watch(policy.firstFixTimeoutMs, LocationRequestSnapshot.Origin.MAP, reply)
+                        : runtime.watch(policy.firstFixTimeoutMs, policy.staleAfterMs, LocationRequestSnapshot.Origin.MAP, freshness, reply);
             }
             public Subscription locate(PuntiviaLocation.Listener reply) {
-                return runtime.locate(90000, LocationRequestSnapshot.Origin.MAP, reply);
+                return runtime.locate(policy.firstFixTimeoutMs, LocationRequestSnapshot.Origin.MAP, reply);
             }
         }, listener);
     }

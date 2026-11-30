@@ -62,7 +62,7 @@ final class InspectorTools {
     private InspectorToolLayout.Row singleRow, watchRow, base, area, overseas, address, sampleAccuracy,
             sampleSystem, cold;
     private InspectorToolLayout.Row[] access;
-    private TextView consentButton, requestStatus;
+    private TextView consentButton, requestStatus, restartNotice;
     private InspectorChoiceField choices;
     private LinearLayout timeline, samplePanel;
     private View sampleTitle;
@@ -80,12 +80,11 @@ final class InspectorTools {
     private GeoPoint lookupPoint;
     private com.sandrox.puntivia.map.PlaceAddress lookupResult;
     private String lookupError;
-    private long timeout = 90000, started;
+    private long started;
     private Long firstFix;
     Long lastTestId;
     private final InspectorPolicies policies;
     private final InspectorHistoryPage historyPage;
-    private Long staleAfterMs;
     boolean running() {
         return gettingOne || watching;
     }
@@ -316,7 +315,7 @@ final class InspectorTools {
                 policies.viewport();
                 break;
             case TIMING:
-                policies.timing(timeout, staleAfterMs);
+                policies.timing(host.requestPolicy.firstFixTimeoutMs, host.requestPolicy.staleAfterMs);
                 break;
             case GUIDE:
                 directory.detail();
@@ -428,8 +427,8 @@ final class InspectorTools {
                                              : pv_health;
     }
     void setTiming(long first, Long stale) {
-        timeout = first;
-        staleAfterMs = stale;
+        host.requestPolicy.firstFixTimeoutMs = first;
+        host.requestPolicy.staleAfterMs = stale;
     }
     private void requests() {
         requestStatus = layout.text("", 15, ui.ink, true);
@@ -446,8 +445,8 @@ final class InspectorTools {
         watchRow = layout.row(
                 group, "watch", s(pv_watch), s(pv_watch_hint), R.drawable.pv_pulse, () -> run(false));
         layout.section(pv_new_fix_deadline);
-        choices = layout.choice(pv_new_fix_deadline, "deadlineChoice", new String[] {"15 s", "90 s"}, new String[] {"deadline", "deadline90"}, timeout == 15000 ? 0 : 1, i -> {
-            timeout = i == 0 ? 15000 : 90000;
+        choices = layout.choice(pv_new_fix_deadline, "deadlineChoice", new String[] {"15 s", "90 s"}, new String[] {"deadline", "deadline90"}, host.requestPolicy.firstFixTimeoutMs == 15000 ? 0 : 1, i -> {
+            host.requestPolicy.firstFixTimeoutMs = i == 0 ? 15000 : 90000;
             update();
         });
         layout.section(pv_history_records);
@@ -473,7 +472,7 @@ final class InspectorTools {
                         host.selectSystem(i == 0 ? CoordinateSystem.GCJ02 : CoordinateSystem.BD09LL);
                         update();
                     });
-            layout.note(s(pv_next_hint));
+            restartNotice = layout.note(s(host.preferredSystem() == host.runtime.coordinateSystem ? pv_next_hint : pv_restart_pending));
         }
         layout.section(pv_map_check);
         LinearLayout points = layout.panel();
@@ -603,7 +602,7 @@ final class InspectorTools {
             String caption = problem != null ? host.fmt.problem(problem) : s(status);
             requestStatus.setText(lastTestId == null ? caption : caption + "   ·   #" + lastTestId);
             requestStatus.setContentDescription(caption + "\n" + host.fmt.sample(sample));
-            choices.select(timeout == 15000 ? 0 : timeout == 90000 ? 1 : -1);
+            choices.select(host.requestPolicy.firstFixTimeoutMs == 15000 ? 0 : host.requestPolicy.firstFixTimeoutMs == 90000 ? 1 : -1);
             singleRow.name.setText(gettingOne ? pv_cancel_once : pv_once);
             singleRow.icon.setImageResource(gettingOne ? R.drawable.pv_stop : R.drawable.pv_locate);
             watchRow.name.setText(watching ? pv_stop : pv_watch);
@@ -615,6 +614,7 @@ final class InspectorTools {
                 sampleSystem.value(crs(sample.coordinate.coordinateSystem));
             }
         } else if (page == Page.SYSTEMS) {
+            if (restartNotice != null) restartNotice.setText(host.preferredSystem() == host.runtime.coordinateSystem ? pv_next_hint : pv_restart_pending);
             if (choices != null)
                 choices.select(host.preferredSystem() == CoordinateSystem.GCJ02 ? 0 : 1);
             base.name.setText(host.satellite ? pv_base_standard : pv_base_satellite);
@@ -841,10 +841,10 @@ final class InspectorTools {
             }
         };
         try {
-            Subscription request = once ? host.runtime.locate(timeout, listener)
-                    : staleAfterMs == null
-                    ? host.runtime.watch(timeout, listener)
-                    : host.runtime.watch(timeout, staleAfterMs, freshness -> {
+            Subscription request = once ? host.runtime.locate(host.requestPolicy.firstFixTimeoutMs, listener)
+                    : host.requestPolicy.staleAfterMs == null
+                    ? host.runtime.watch(host.requestPolicy.firstFixTimeoutMs, listener)
+                    : host.runtime.watch(host.requestPolicy.firstFixTimeoutMs, host.requestPolicy.staleAfterMs, freshness -> {
                           status = freshness == PuntiviaLocation.Freshness.STALE ? pv_stale_interval : pv_current;
                           update();
                       }, listener);

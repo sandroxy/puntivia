@@ -27,6 +27,7 @@ import SwiftUI
                     .foregroundColor(.accentColor).frame(width: 26, height: 26).frame(width: 37)
             } else {
                 Button {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
                     if root { screen.owner.leaveInspector() } else { screen.back() }
                 } label: {
                     InspectorToolComponents.icon("back", 20).frame(width: 44, height: 44)
@@ -52,6 +53,10 @@ import SwiftUI
     var icon: String?
     var enabled = true
     let perform: () -> Void
+    func invoke() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        perform()
+    }
 }
 
 /// Submission remains visible. Secondary actions keep their identity and order in the sheet.
@@ -64,7 +69,10 @@ import SwiftUI
     var body: some View {
         HStack(spacing: 6) {
             if folds {
-                Button { showsMenu = true } label: {
+                Button {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    showsMenu = true
+                } label: {
                     Image(systemName: "ellipsis").font(.system(size: 18, weight: .semibold))
                         .frame(width: 44, height: 44)
                         .background(InspectorToolComponents.color(.pvWash), in: Capsule())
@@ -78,7 +86,7 @@ import SwiftUI
                 VStack(spacing: 0) {
                     ForEach(secondary) { item in
                         Button {
-                            showsMenu = false; item.perform()
+                            showsMenu = false; item.invoke()
                         } label: { InspectorToolComponents.row(item.title) }
                             .buttonStyle(.plain).disabled(!item.enabled).accessibilityIdentifier("puntivia." + item.id)
                         if item.id != secondary.last?.id { InspectorToolComponents.rule }
@@ -88,7 +96,7 @@ import SwiftUI
         }
     }
     private func action(_ item: InspectorPageAction, primary: Bool) -> some View {
-        Button(action: item.perform) {
+        Button(action: item.invoke) {
             Group {
                 if let icon = item.icon { Image(systemName: icon).font(.system(size: 18, weight: .medium)).frame(width: 44) }
                 else { Text(item.title).font(InspectorToolComponents.font(14, .semibold)).padding(.horizontal, 14) }

@@ -49,6 +49,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
 {
     let configurationEditor = InspectorConfigurationEditor()
     let viewportPolicy = InspectorViewportPolicy()
+    let requestPolicy = InspectorRequestPolicy()
     let drawings = InspectorDrawing()
     private var mapWorkspaces = [String: InspectorMapLab]()
     let runtime: PuntiviaLocation

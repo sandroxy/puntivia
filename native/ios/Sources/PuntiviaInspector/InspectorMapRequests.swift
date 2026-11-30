@@ -20,12 +20,15 @@ import PuntiviaLocation
     private(set) var phase = Phase.idle
     var running: Bool { phase == .watching || phase == .refreshing }
 
-    convenience init(runtime: PuntiviaLocation, receive: @escaping (Event) -> Void) {
+    convenience init(runtime: PuntiviaLocation, policy: InspectorRequestPolicy, receive: @escaping (Event) -> Void) {
         self.init(watch: { freshness, reply in
-            try runtime.watch(firstFixTimeoutMs: 90000, staleAfterMs: 30000, origin: .map,
-                              freshness: freshness, listener: reply)
+            if let stale = policy.staleAfterMs {
+                return try runtime.watch(firstFixTimeoutMs: policy.firstFixTimeoutMs, staleAfterMs: stale, origin: .map,
+                                         freshness: freshness, listener: reply)
+            }
+            return try runtime.watch(firstFixTimeoutMs: policy.firstFixTimeoutMs, origin: .map, listener: reply)
         }, locate: { reply in
-            try runtime.locate(timeoutMs: 90000, origin: .map, listener: reply)
+            try runtime.locate(timeoutMs: policy.firstFixTimeoutMs, origin: .map, listener: reply)
         }, receive: receive)
     }
     init(watch: @escaping Watch, locate: @escaping Locate, receive: @escaping (Event) -> Void) {
