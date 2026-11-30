@@ -20,6 +20,9 @@ final class InspectorToolbarActions {
     InspectorToolbarActions(InspectorViews ui, LinearLayout bar) { this.ui = ui; this.bar = bar; }
     void clear() { primary = null; secondary.clear(); bar.removeAllViews(); }
     TextView add(int label, String id, boolean submission, Runnable action) {
+        return add(label, id, submission, 0, action);
+    }
+    TextView add(int label, String id, boolean submission, int icon, Runnable action) {
         TextView button = ui.button(label, id, action);
         button.setMinHeight(ui.dp(44));
         button.setMinWidth(ui.dp(44));
@@ -31,6 +34,13 @@ final class InspectorToolbarActions {
         backgrounds.addState(new int[]{-android.R.attr.state_enabled}, ui.shape(ui.wash, 22, false));
         backgrounds.addState(new int[]{}, ui.shape(submission ? ui.ink : ui.wash, 22, false));
         button.setBackground(backgrounds);
+        if (icon != 0) {
+            android.graphics.drawable.Drawable drawing = ui.context.getDrawable(icon).mutate();
+            drawing.setTintList(button.getTextColors()); drawing.setBounds(0, 0, ui.dp(20), ui.dp(20));
+            button.setText(""); button.setContentDescription(ui.s(label));
+            if (android.os.Build.VERSION.SDK_INT >= 26) button.setTooltipText(ui.s(label));
+            button.setCompoundDrawablesRelative(drawing, null, null, null);
+        }
         if (submission) primary = button; else secondary.add(button);
         render();
         return button;
@@ -62,7 +72,7 @@ final class InspectorToolbarActions {
             row.setMinHeight(ui.dp(48));
             row.setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8));
             row.setBackground(ui.shape(ui.surface, 12, true));
-            row.setText(item.getText());
+            row.setText(item.getText().length() == 0 ? item.getContentDescription() : item.getText());
             row.setTag(item.getTag());
             row.setEnabled(item.isEnabled());
             row.setAlpha(item.isEnabled() ? 1f : .45f);

@@ -12,6 +12,14 @@ Requests sharing the same provider have separate IDs and start with zero observa
 
 iOS observations record the accuracy authorization at receipt and the software simulation and accessory flags supplied with that location. Missing source information stays unknown. Compare these fields with the same request’s `desiredAccuracy` readback, sample timestamp and reported horizontal accuracy.
 
+## Individual observations and inspector history
+
+Register `runtime.observeProviderObservations` on the main thread and retain its independent `Subscription`. Each delivery contains one processed provider callback and its captured optional `ProviderConfiguration`, including samples discarded by ordering rules. Delivery is asynchronous on the main thread and does not coalesce adjacent callbacks. Registration neither starts positioning nor replays previous data. Closing the observer or withdrawing consent suppresses queued deliveries. Polling `lastCallback` or diagnostics invalidation cannot reliably reconstruct individual records because adjacent callbacks may replace the latest snapshot.
+
+The SDK owns no persistent store. The standalone Inspector records through this stream; an embedded Inspector uses an in-memory database for that presentation only. History separates accepted, discarded and failed outcomes. Details retain available coordinates, sample and receipt times, accuracy, authorization at receipt, native reason codes, submitted parameters and actual configuration readback. Missing values stay absent and measured zero stays zero. Private configuration values retain their redaction; AKs and arbitrary native private dictionaries are excluded.
+
+Standalone history uses the app's no-backup directory and a serial worker. Retention is seven days, at most 2,000 records and 4 MiB of record payload; the oldest entries expire when any limit is reached. The SQLite file is separately capped at 8 MiB, excluding temporary transaction journals. Each page reads 50 records; pending writes also retain at most the newest 2,000 samples. Withdrawing consent stops new recording and hides saved locations without silently deleting records. Clear history requires explicit confirmation. Storage failures are shown on the history page instead of appearing as an empty result. Session diagnostics keep the short-lived in-memory rules above.
+
 ## Android 9.7.0
 
 | Option | Accepted value and unit | SDK default | Initial single / watch | Applies when |

@@ -13,7 +13,7 @@ import static com.sandrox.puntivia.inspector.R.string.*;
 
 final class InspectorTools {
     enum Page {
-        HOME, HISTORY, APPLICATION, ACCESS,
+        HOME, HISTORY, HISTORY_RECORD, HISTORY_DIAGNOSTICS, APPLICATION, ACCESS,
         PREFERENCES,
         LOCATION_LAB,
         MAP_DIRECTORY,
@@ -84,6 +84,7 @@ final class InspectorTools {
     private Long firstFix;
     Long lastTestId;
     private final InspectorPolicies policies;
+    private final InspectorHistoryPage historyPage;
     private Long staleAfterMs;
     boolean running() {
         return gettingOne || watching;
@@ -104,6 +105,7 @@ final class InspectorTools {
         settings = new InspectorSettings(host, this, layout);
         directory = new InspectorMapDirectory(host, this, layout);
         policies = new InspectorPolicies(host, this, layout);
+        historyPage = new InspectorHistoryPage(host, this, layout);
     }
     void openCallbacks() {
         settings.enter(Page.CALLBACKS);
@@ -269,6 +271,10 @@ final class InspectorTools {
                 homePage();
                 break;
             case HISTORY:
+            case HISTORY_RECORD:
+                historyPage.show();
+                break;
+            case HISTORY_DIAGNOSTICS:
                 layout.note(s(pv_recent_history_scope));
                 layout.gap(layout.page, 12);
                 LinearLayout records = layout.panel();
@@ -395,6 +401,8 @@ final class InspectorTools {
     }
     int title(Page page) {
         return page == Page.HISTORY          ? pv_history
+                : page == Page.HISTORY_DIAGNOSTICS ? pv_history_diagnostics
+                : page == Page.HISTORY_RECORD ? pv_history_record
                 : page == Page.APPLICATION   ? pv_application
                 : page == Page.ACCESS        ? pv_access_tab
                 : page == Page.HOME          ? pv_tools
@@ -575,6 +583,7 @@ final class InspectorTools {
         return String.format(Locale.getDefault(), "%.2f", ms / 1000.0);
     }
     void update() {
+        if (page == Page.HISTORY || page == Page.HISTORY_RECORD) { historyPage.update(); return; }
         if (services.handles(page) || maps.handles(page)) return;
         if (page.ordinal() >= Page.SETTINGS.ordinal()) { settings.update(); return; }
         List<DiagnosticEvent> events = host.runtime.recentDiagnostics();

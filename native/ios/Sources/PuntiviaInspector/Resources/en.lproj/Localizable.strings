@@ -623,3 +623,37 @@
 "scope_profiles" = "Single and continuous profiles are saved separately.";
 "draft_only" = "Save to the draft, then apply on the configuration page.";
 "applies_immediately" = "Takes effect when selected";
+
+"history_diagnostics" = "Session diagnostics";
+"history_record" = "Location record";
+"history_filter" = "Record type";
+"history_all" = "All records";
+"history_accepted" = "Accepted";
+"history_discarded" = "Discarded";
+"history_error" = "No usable fix";
+"history_empty" = "No location records yet. Results received on Map will appear here.";
+"history_filtered_empty" = "No records in this category.";
+"history_retention" = "This device retains up to 2,000 records from the last 7 days, with a 4 MiB payload limit. The oldest records are removed when a limit is reached.";
+"history_memory" = "This inspection keeps records in memory only. Closing it releases them without writing to host storage.";
+"history_storage_failed" = "History cannot currently be saved or read";
+"history_loading" = "Loading records…";
+"history_count" = "Retained records";
+"history_previous" = "Previous";
+"history_next" = "Next";
+"history_clear" = "Clear history";
+"history_clear_confirm" = "Clear retained location records? This cannot be undone. New location results will continue to be recorded.";
+"history_times" = "Sample and receipt";
+"history_result" = "Processing result";
+"history_actual" = "Configuration at receipt";
+"history_arguments" = "Arguments at receipt";
+"history_technical" = "Technical details";
+"history_position" = "Recorded position";
+"history_no_coordinate" = "This response has no usable coordinate";
+"history_permission" = "System precision permission";
+"history_accuracy" = "Estimated horizontal error";
+"history_sampled" = "Sampled at";
+"history_received" = "Received at";
+"history_open_record" = "View record";
+
+"history_consent" = "Grant location privacy consent to view saved locations.";
+"history_copy" = "Copy coordinates";

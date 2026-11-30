@@ -20,7 +20,9 @@ import SwiftUI
 
   var body: some View {
     VStack(spacing: 0) {
-      if [.settings, .field, .catalog].contains(screen.page) {
+      if screen.page == .history {
+        InspectorHistoryPage(screen: screen, history: owner.history)
+      } else if [.settings, .field, .catalog].contains(screen.page) {
         InspectorConfigurationPage(screen: screen, editor: owner.configurationEditor)
       } else if [.viewport, .timing].contains(screen.page) {
         InspectorPolicyPage(screen: screen)
@@ -28,7 +30,8 @@ import SwiftUI
         InspectorReadingView(screen: screen) {
           switch screen.page {
           case .home: home
-          case .history: historyHome
+          case .historyDiagnostics: historyHome
+          case .historyRecord: if let record = screen.historyRecord { InspectorHistoryDetail(screen: screen, record: record) }
           case .application: application
           case .access: access
           case .nearby: nearby

@@ -8,6 +8,7 @@ final class ToolUpdates: ObservableObject {}
 @MainActor final class InspectorToolsScreen: UIViewController, UIGestureRecognizerDelegate {
   enum Page: String {
     case home = "tools", history, application, access = "access_tab"
+    case historyDiagnostics = "history_diagnostics", historyRecord = "history_record"
     case fenceCreate = "fence_create", fenceDetail = "fence_detail", indoor = "indoor_service", weak =
       "offline_location", components = "runtime_components"
     case nearby = "nearby_places"
@@ -22,6 +23,7 @@ final class ToolUpdates: ObservableObject {}
   unowned let owner: PuntiviaInspectorController
   let page: Page
   var guide: InspectorMapGuide?
+  var historyRecord: InspectorHistoryRecord?
   let backToMap: Bool
   let updates = ToolUpdates()
   lazy var mapTools = InspectorMapLab(screen: self)
@@ -77,6 +79,7 @@ final class ToolUpdates: ObservableObject {}
   }
   override func viewWillAppear(_ animated: Bool) {
     super.viewWillAppear(animated)
+    if page == .history { owner.history.reload() }
     if [.mapLab, .mapSearch, .routes, .offline, .draw, .routeDetail].contains(page) { mapTools.open() }
     refreshValues()
   }
@@ -110,6 +113,11 @@ final class ToolUpdates: ObservableObject {}
     default: return
     }
     mapTools.perform { try map.moveCamera(to: point, anchor: anchor) }
+  }
+  func openHistory(_ record: InspectorHistoryRecord) {
+    let next = InspectorToolsScreen(owner: owner, page: .historyRecord)
+    next.historyRecord = record
+    navigationController?.pushViewController(next, animated: true)
   }
   func open(_ page: Page) {
     if page == .settings {

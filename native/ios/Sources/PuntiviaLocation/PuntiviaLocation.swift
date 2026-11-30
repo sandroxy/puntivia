@@ -15,6 +15,7 @@ import Foundation
     private var diagnosticsRevision = 0
     private var journal = DiagnosticJournal()
     private var observers = [UUID: () -> Void]()
+    private let observationStream = ProviderObservationStream()
 
     public var recentDiagnostics: [DiagnosticEvent] { journal.snapshot }
 
@@ -23,6 +24,13 @@ import Foundation
         let id = UUID()
         observers[id] = changed
         return Subscription { [weak self] in self?.observers[id] = nil }
+    }
+
+    /// Observe every processed provider callback, including rejected samples, with its captured configuration.
+    /// Delivery is asynchronous on the main actor. Registration never starts positioning or replays earlier data.
+    /// Closing the subscription or withdrawing consent discards its queued deliveries. Storage remains host-owned.
+    public func observeProviderObservations(_ observer: @escaping (ProviderObservation, ProviderConfiguration?) -> Void) -> Subscription {
+        observationStream.observe(observer)
     }
 
     public func recordMapFailure(_ error: LocationProblem) {
@@ -94,6 +102,7 @@ import Foundation
             }
         }
         if granted { PVLocationDriver.setConsent(true); return }
+        observationStream.invalidate()
         history.clear()
         Array(withdrawals.values).forEach { $0() }
         stopProvider()
@@ -352,6 +361,7 @@ import Foundation
                 outcome: outcome, nativeCode: native?.code, floor: details.floor, buildingID: details.buildingID, buildingName: details.buildingName)
             lastCallback = observation
             history.observed(observation)
+            observationStream.publish(observation, configuration: lastConfiguration)
             if outcome == "fixAccepted" { fixesInAttempt += 1; lastAccepted = lastCallback }
             else if isSingle && ["providerUnavailable", "coordinateRejected", "sampleTimeRepeated", "sampleOutOfOrder"].contains(outcome) {
                 let generation = attempt

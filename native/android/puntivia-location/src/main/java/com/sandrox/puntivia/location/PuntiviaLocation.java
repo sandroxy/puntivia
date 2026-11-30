@@ -32,6 +32,7 @@ public final class PuntiviaLocation {
     public final LocationOperations operations;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final RequestHistory history = new RequestHistory(main);
+    private final ProviderObservationStream observationStream = new ProviderObservationStream(main::post);
     public java.util.List<LocationRequestSnapshot> requestHistory() { requireMain(); return history.snapshots(); }
     private final java.util.Map<Object, java.util.function.Consumer<Boolean>> consentObservers = new java.util.LinkedHashMap<>();
     private final Set<Runnable> revocations = new LinkedHashSet<>();
@@ -160,6 +161,18 @@ public final class PuntiviaLocation {
         return () -> { requireMain(); observers.remove(token); };
     }
 
+    /**
+     * Observes each processed provider callback, including rejected samples, with its captured configuration.
+     * Delivery is asynchronous on the main thread; registration starts no provider and replays no earlier data.
+     * Close on the main thread to suppress queued deliveries. Withdrawal also invalidates queued payloads.
+     * The host owns any storage; this stream does not persist locations.
+     */
+    public Subscription observeProviderObservations(java.util.function.BiConsumer<ProviderObservation, ProviderConfiguration> observer) {
+        requireMain();
+        Subscription handle = observationStream.observe(observer);
+        return () -> { requireMain(); handle.close(); };
+    }
+
     /** Map authentication can run independently of positioning. */
     public void recordMapFailure(LocationProblem error) {
         requireMain();
@@ -232,6 +245,7 @@ public final class PuntiviaLocation {
             return;
         }
         consent = false;
+        observationStream.invalidate();
         heading.revoke();
         operations.revoke();
         lastConfiguration = null;
@@ -516,6 +530,7 @@ public final class PuntiviaLocation {
         callbacks++;
         lastCallback = new ProviderObservation(attempt, callbacks, raw, received, outcome, LocationAccess.permission(context), point);
         history.observed(lastCallback);
+        observationStream.publish(lastCallback, lastConfiguration);
         if (providerSingle && (outcome.equals("providerUnavailable") || outcome.equals("coordinateRejected") ||
                 outcome.equals("networkCacheReplay") || outcome.equals("sampleTimeRepeated") || outcome.equals("sampleOutOfOrder"))) {
             main.removeCallbacks(retrySingle);

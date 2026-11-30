@@ -52,6 +52,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     let runtime: PuntiviaLocation
     let policy: InspectorMapHost?
     let display: InspectorDisplay
+    let history: InspectorHistory
     private(set) var copy: InspectorText
     private let requestAccess: (() -> Void)?
     private let permission = CLLocationManager()
@@ -89,6 +90,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         self.requestAccess = requestAccess
         let environment = displayEnvironment ?? InspectorDisplayEnvironment(language: { locale })
         display = InspectorDisplay(embedded: mapHost == nil || displayEnvironment != nil, source: environment)
+        history = InspectorHistory(runtime: runtime, persistent: mapHost != nil && displayEnvironment == nil)
         self.copy = InspectorText(locale: display.locale)
         super.init(nibName: nil, bundle: nil)
     }
@@ -249,11 +251,13 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
 
     deinit {
         let observations = [diagnostics, consent]
-        Task { @MainActor in observations.forEach { $0?.close() } }
+        let history = history
+        Task { @MainActor in observations.forEach { $0?.close() }; history.close() }
     }
 
     public func disconnect() {
         sleepUI()
+        history.close()
         toolScreens.forEach { $0.locationTools.leave() }
         mapScreen.closeMap()
         diagnostics?.close()

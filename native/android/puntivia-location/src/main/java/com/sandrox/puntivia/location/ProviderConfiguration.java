@@ -31,6 +31,6 @@ public final class ProviderConfiguration {
         overrides = Collections.unmodifiableSet(keys);
         coordinateSystem = system;
         arguments = settings.arguments(single);
-        this.values = values;
+        this.values = Collections.unmodifiableMap(new java.util.LinkedHashMap<>(values));
     }
 }

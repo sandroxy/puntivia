@@ -49,6 +49,7 @@ import SwiftUI
 @MainActor struct InspectorPageAction: Identifiable {
     let id: String
     let title: String
+    var icon: String?
     var enabled = true
     let perform: () -> Void
 }
@@ -88,10 +89,12 @@ import SwiftUI
     }
     private func action(_ item: InspectorPageAction, primary: Bool) -> some View {
         Button(action: item.perform) {
-            Text(item.title).font(InspectorToolComponents.font(14, .semibold))
-                .padding(.horizontal, 14).frame(minHeight: 44)
+            Group {
+                if let icon = item.icon { Image(systemName: icon).font(.system(size: 18, weight: .medium)).frame(width: 44) }
+                else { Text(item.title).font(InspectorToolComponents.font(14, .semibold)).padding(.horizontal, 14) }
+            }.frame(minHeight: 44)
                 .foregroundColor(InspectorToolComponents.color(item.enabled ? (primary ? .pvCanvas : .pvInk) : .pvMuted))
                 .background(InspectorToolComponents.color(primary && item.enabled ? .pvInk : .pvWash), in: Capsule())
-        }.disabled(!item.enabled).accessibilityIdentifier("puntivia." + item.id)
+        }.disabled(!item.enabled).accessibilityLabel(item.title).accessibilityIdentifier("puntivia." + item.id)
     }
 }

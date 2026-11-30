@@ -123,6 +123,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     InspectorFormat fmt;
     InspectorTools tools;
     private InspectorTools[] sections;
+    InspectorHistory history;
     private int selectedTab;
     private PuntiviaMap map;
     private Subscription diagnostics, privacyChanges;
@@ -162,6 +163,9 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         runtime = provideRuntime();
+        history = new InspectorHistory(this, runtime, standaloneMap(), () -> {
+            if (sections != null) for (InspectorTools section : sections) section.update();
+        });
         mapRequests = createMapRequests();
         display = new InspectorDisplay(this);
         coldTools = state == null ? standaloneMap() && consumeColdLaunch() : state.getBoolean("coldTools");
@@ -325,6 +329,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
     @Override
     protected void onDestroy() {
+        history.close();
         for (InspectorTools section : sections) {
             section.maps.close(); section.services.clear();
         }
@@ -369,6 +374,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         selectedTab = index;
         mapPage = index == 0;
         if (!mapPage) tools = sections[index - 1];
+        if (index == 2) history.reload();
         ui.select(index);
         if (!mapPage) tools.maps.resume();
         refresh();
