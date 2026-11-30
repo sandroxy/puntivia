@@ -5,7 +5,10 @@ import com.baidu.location.BDLocation;
 /** Interpret the vendor outcome before exposing it to a host. */
 final class BaiduLocationResult {
     static boolean temporarilyUnavailable(Integer raw) {
-        return raw != null && (raw == BDLocation.TypeCriteriaException || raw == BDLocation.TypeNetWorkException || raw == BDLocation.TypeServerError);
+        return raw != null && (raw == BDLocation.TypeCriteriaException
+                || raw == BDLocation.TypeNetWorkException
+                || raw == BDLocation.TypeServerError
+                || raw == BDLocation.TypeOffLineLocationFail);
     }
 
     static void requireSuccess(Integer raw) {

@@ -110,13 +110,18 @@ static BMKLocationCoordinateType PVCoordinateType(NSString *identifier) {
 
 - (BOOL)start:(BOOL)bd09 single:(BOOL)single options:(NSDictionary<NSString *, NSString *> *)options
       receive:(void (^)(CLLocation *, NSError *, NSDate *, BOOL, NSDictionary<NSString *, id> *))receive {
+    return [self startWithCoordinateType:bd09 ? @"bd09ll" : @"gcj02" single:single options:options receive:receive];
+}
+
+- (BOOL)startWithCoordinateType:(NSString *)coordinateType single:(BOOL)single options:(NSDictionary<NSString *, NSString *> *)options
+      receive:(void (^)(CLLocation *, NSError *, NSDate *, BOOL, NSDictionary<NSString *, id> *))receive {
     BMKLocationManager *manager = [[BMKLocationManager alloc] init];
     if (!manager) return NO;
     self.manager = manager;
     self.fixReply = receive;
     self.headingCalibration = options[@"headingCalibration"] ? @([options[@"headingCalibration"] boolValue]) : nil;
     manager.delegate = self;
-    manager.coordinateType = bd09 ? BMKLocationCoordinateTypeBMK09LL : BMKLocationCoordinateTypeGCJ02;
+    manager.coordinateType = PVCoordinateType(coordinateType);
     PVApplyLocationOptions(manager, options);
     self.effectiveSettings = PVReadLocationOptions(manager, single, options);
     self.requestedIndoor = options[@"indoor"].boolValue;
@@ -157,6 +162,13 @@ static BMKLocationCoordinateType PVCoordinateType(NSString *identifier) {
     details[@"places"] = [location.rgcData.poiList valueForKey:@"name"];
     details[@"poiRegion"] = location.rgcData.poiRegion.name;
     details[@"network"] = network;
+    details[@"coordinateType"] = @(manager.coordinateType);
+    details[@"providerAccuracyAuthorization"] = @(manager.accuracyAuthorization);
+    NSMutableDictionary *providerFields = [details[@"providerFields"] mutableCopy] ?: [NSMutableDictionary dictionary];
+    providerFields[@"coordinateType"] = @(manager.coordinateType).stringValue;
+    providerFields[@"accuracyAuthorization"] = @(manager.accuracyAuthorization).stringValue;
+    details[@"providerFields"] = providerFields;
+    details[@"nativeLocation"] = location;
     BOOL system = location && location.provider == BMKLocationProviderIOS;
     dispatch_async(dispatch_get_main_queue(), ^{
         if (self.manager == manager && self.fixReply) self.fixReply(sample, error, received, system, details);

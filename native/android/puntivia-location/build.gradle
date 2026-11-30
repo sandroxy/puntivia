@@ -1,7 +1,17 @@
-android { namespace = "com.sandrox.puntivia.location" }
+android {
+    namespace = "com.sandrox.puntivia.location"
+    testOptions.unitTests.all {
+        jvmArgs "--add-opens=java.base/java.lang=ALL-UNNAMED", "--add-opens=java.base/java.util=ALL-UNNAMED",
+                "--add-opens=java.base/java.io=ALL-UNNAMED", "--add-opens=java.base/java.net=ALL-UNNAMED",
+                "--add-opens=java.base/java.security=ALL-UNNAMED", "--add-opens=java.base/java.text=ALL-UNNAMED",
+                "--add-opens=java.base/jdk.internal.access=ALL-UNNAMED", "--add-opens=java.desktop/java.awt.font=ALL-UNNAMED",
+                "--add-opens=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED"
+    }
+}
 dependencies {
-    implementation "com.baidu.lbsyun:BaiduMapSDK_Location_All:9.7.0"
+    api "com.baidu.lbsyun:BaiduMapSDK_Location_All:9.7.0"
     // The vendor's network location service uses OkHttp but omits it from its published dependencies.
     implementation "com.squareup.okhttp3:okhttp:4.12.0"
     testImplementation "junit:junit:4.13.2"
+    testImplementation "org.robolectric:robolectric:4.18"
 }

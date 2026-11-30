@@ -412,7 +412,7 @@ import SwiftUI
       InspectorToolComponents.section(t("cold_test"))
       Toggle(
         isOn: .init(
-          get: policy.coldLaunchScheduled,
+          get: { policy.coldLaunchScheduled() },
           set: {
             policy.scheduleColdLaunch($0)
             screen.refreshValues()

@@ -16,6 +16,8 @@ Puntivia 基于百度地图开放平台，为移动应用提供统一的前台�
 
 单次与持续请求各有一份初始配置。Android 采用高精度与首点准确性优先，持续请求开启有效 GNSS 每秒回报。扫描间隔和 Wi-Fi 缓存跟随已链接 SDK。iOS 持续定位默认无位移过滤，宿主可显式设置距离和精度目标。宿主可替换配置，Inspector 可以逐项修改、恢复初始组合、选择当前 SDK 默认并读取实际服务本次请求的客户端配置。Android 的室内引擎随完整包提供，iOS 的室内变体可按需链接。[配置清单与回包解释](contract/provider-settings.md) · [原生接入](DEVELOPMENT.md)
 
+需要独立取点或原始供应商输出时，`openProviderSession` 提供自己的原生客户端、配置与关闭操作，可与共享定位流同时运行。地图支持原生批量对象、传统标注工厂、原生事件、相机与控件配置，以及 Android 的 Texture 容器。各端差异、原生单位和关闭行为见[定位服务](contract/location-services.md)与[地图契约](contract/map.md)。
+
 定位附加数据、地理围栏、坐标转换和后台服务均有独立的原生入口。 [定位服务与适用条件](contract/location-services.md)
 
 ## 地图首页与调试入口

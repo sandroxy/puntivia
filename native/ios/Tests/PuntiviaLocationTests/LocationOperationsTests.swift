@@ -1,7 +1,42 @@
 import XCTest
+import BMKLocationKit
+import BaiduLocationDriver
 @testable import PuntiviaLocation
 
 final class LocationOperationsTests: XCTestCase {
+    func testFenceSnapshotKeepsGeometryAndIdentity() throws {
+        let region = try XCTUnwrap(BMKGeoFenceCircleRegion(customID: "request", identityID: "fence",
+            center: .init(latitude: 39.9, longitude: 116.4), radius: 125, coor: .GCJ02))
+        region.fenceStatus = .inside
+        region.lastEventTime = 1234
+        let copy = try XCTUnwrap(PVFenceDriver.snapshot(region) as? BMKGeoFenceCircleRegion)
+        XCTAssertEqual(copy.radius, 125)
+        XCTAssertEqual(copy.center.latitude, region.center.latitude)
+        XCTAssertEqual(copy.center.longitude, region.center.longitude)
+        XCTAssertEqual(copy.coordinateType, .GCJ02)
+        XCTAssertEqual(copy.customID, "request")
+        XCTAssertEqual(copy.identifier, "fence")
+        region.fenceStatus = .outside
+        region.lastEventTime = 2345
+        XCTAssertEqual(copy.fenceStatus, .inside)
+        XCTAssertEqual(copy.lastEventTime, 1234)
+    }
+    func testPolygonSnapshotOwnsItsCoordinates() throws {
+        var points = [CLLocationCoordinate2D(latitude: 39.9, longitude: 116.4),
+                      CLLocationCoordinate2D(latitude: 39.91, longitude: 116.4),
+                      CLLocationCoordinate2D(latitude: 39.9, longitude: 116.41)]
+        let region = try XCTUnwrap(BMKGeoFencePolygonRegion(customID: "request", identityID: "fence",
+            coor: &points, count: points.count, coor: .BMK09LL))
+        let copy = try XCTUnwrap(PVFenceDriver.snapshot(region) as? BMKGeoFencePolygonRegion)
+        XCTAssertEqual(copy.count, 3)
+        XCTAssertEqual(copy.coordinateType, .BMK09LL)
+        for index in points.indices {
+            XCTAssertEqual(copy.coordinates[index].latitude, points[index].latitude)
+            XCTAssertEqual(copy.coordinates[index].longitude, points[index].longitude)
+        }
+        region.coordinates[0] = .init(latitude: 0, longitude: 0)
+        XCTAssertEqual(copy.coordinates[0].latitude, points[0].latitude)
+    }
     @MainActor func testCoverageAndProjectedCoordinatesUseNativeUnits() throws {
         let runtime = try PuntiviaLocation.configure()
         runtime.setConsent(true)
@@ -30,5 +65,14 @@ final class LocationOperationsTests: XCTestCase {
         XCTAssertNil(extra.places.first?.name)
         XCTAssertEqual(extra.places.first?.reliability, 0)
         XCTAssertEqual(extra.region["name"], "area")
+    }
+    func testNativeSupplementRetainsStructuredValuesAndMeasuredZero() {
+        let value = LocationSupplement(["locationID": "fixture", "nativeExtras": ["nested": ["values": [0, 3]], "flag": true],
+                                        "providerFields": ["accuracyAuthorization": "0", "coordinateType": "1"]])
+        XCTAssertEqual(value.locationID, "fixture")
+        XCTAssertEqual(value.nativeExtras?["flag"] as? Bool, true)
+        XCTAssertEqual((value.nativeExtras?["nested"] as? [String: [Int]])?["values"], [0, 3])
+        XCTAssertEqual(value.providerFields["accuracyAuthorization"], "0")
+        XCTAssertNil(LocationSupplement().nativeExtras)
     }
 }

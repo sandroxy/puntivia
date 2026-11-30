@@ -579,7 +579,6 @@ import UIKit
         }
         let picked = allowed && selected != nil
         let shown = picked ? selected : fix?.coordinate
-        let system = shown?.coordinateSystem ?? owner.runtime.coordinateSystem
         chip.configuration?.title = mapOrigin.map { t($0) }
         chip.isHidden = mapOrigin == nil
         blank.isHidden = map != nil

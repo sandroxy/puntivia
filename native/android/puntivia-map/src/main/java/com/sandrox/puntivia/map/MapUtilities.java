@@ -24,6 +24,8 @@ public final class MapUtilities implements Subscription {
     public enum Guidance { WALKING, CYCLING, DRIVING, WALKING_AR }
     private final PuntiviaLocation runtime;
     private static int favoriteUsers;
+    private static final java.util.Set<MapUtilities> handoffUsers = new java.util.HashSet<>();
+    private static Context handoffContext;
     private FavoriteManager favorites;
     private boolean closed;
 
@@ -58,6 +60,15 @@ public final class MapUtilities implements Subscription {
         if (points == null || points.isEmpty()) throw new IllegalArgumentException("A polygon is required");
         return AreaUtil.calculateArea(path(points, 3, points.get(0).coordinateSystem));
     }
+    public double rectangleAreaSquareMeters(GeoPoint first, GeoPoint opposite) {
+        List<LatLng> corners = path(java.util.Arrays.asList(first, opposite), 2, first.coordinateSystem);
+        return AreaUtil.calculateArea(corners.get(0), corners.get(1));
+    }
+    public boolean circleContains(GeoPoint center, int radiusMeters, GeoPoint point) {
+        if (radiusMeters < 0) throw new IllegalArgumentException("Expected nonnegative metres");
+        List<LatLng> coordinates = path(java.util.Arrays.asList(center, point), 2, center.coordinateSystem);
+        return SpatialRelationUtil.isCircleContainsPoint(coordinates.get(0), radiusMeters, coordinates.get(1));
+    }
     public boolean contains(List<GeoPoint> polygon, GeoPoint point) {
         return SpatialRelationUtil.isPolygonContainsPoint(path(polygon, 3, point.coordinateSystem), coordinate(point));
     }
@@ -82,14 +93,15 @@ public final class MapUtilities implements Subscription {
     public FavoritePoiInfo favorite(String id) { return store().getFavPoi(id); }
     public boolean updateFavorite(String id, FavoritePoiInfo value) { return store().updateFavPoi(id, value); }
     public boolean removeFavorite(String id) { return store().deleteFavPoi(id); }
+    public boolean clearFavorites() { return store().clearAllFavPois(); }
 
     /** The native return value describes the handoff only. The external app owns further activity. */
     public boolean openPlace(Context host, PoiParaOption options, boolean nearby) {
-        active();
+        host = handoff(host);
         return nearby ? BaiduMapPoiSearch.openBaiduMapPoiNearbySearch(options, host) : BaiduMapPoiSearch.openBaiduMapPoiDetialsPage(options, host);
     }
     public boolean openRoute(Context host, Route kind, RouteParaOption options) {
-        active();
+        host = handoff(host);
         switch (kind) {
             case WALKING: return BaiduMapRoutePlan.openBaiduMapWalkingRoute(options, host);
             case TRANSIT: return BaiduMapRoutePlan.openBaiduMapTransitRoute(options, host);
@@ -99,7 +111,7 @@ public final class MapUtilities implements Subscription {
         }
     }
     public boolean openGuidance(Context host, Guidance kind, NaviParaOption options) {
-        active();
+        host = handoff(host);
         switch (kind) {
             case WALKING: return BaiduMapNavigation.openBaiduMapWalkNavi(options, host);
             case WALKING_AR: return BaiduMapNavigation.openBaiduMapWalkNaviAR(options, host);
@@ -107,10 +119,45 @@ public final class MapUtilities implements Subscription {
             default: return BaiduMapNavigation.openBaiduMapNavi(options, host);
         }
     }
+    /** The SDK exposes no launch result for panorama or direct web navigation. */
+    public void openPanorama(Context host, String poiUid) {
+        if (poiUid == null || poiUid.trim().isEmpty()) throw new IllegalArgumentException("A POI UID is required");
+        BaiduMapPoiSearch.openBaiduMapPanoShow(poiUid, handoff(host));
+    }
+    public void openWebGuidance(Context host, NaviParaOption options) {
+        BaiduMapNavigation.openWebBaiduMapNavi(options, handoff(host));
+    }
+    /** These vendor switches are process-wide. Null leaves the current SDK value unchanged. */
+    public void setWebFallback(Boolean places, Boolean routes, Boolean guidance) {
+        active();
+        if (places != null) BaiduMapPoiSearch.setSupportWebPoi(places);
+        if (routes != null) BaiduMapRoutePlan.setSupportWebRoute(routes);
+        if (guidance != null) BaiduMapNavigation.setSupportWebNavi(guidance);
+    }
+    private Context handoff(Context host) {
+        active();
+        Context application = java.util.Objects.requireNonNull(host).getApplicationContext();
+        if (application == null) throw new IllegalArgumentException("An application context is required");
+        if (handoffContext != null && handoffContext != application) {
+            throw new LocationProblem("contextConflict", "externalMap", "The native handoff service has a different context");
+        }
+        handoffContext = application;
+        handoffUsers.add(this);
+        return application;
+    }
+    /** Releases this client's use of the shared vendor handoff service, without closing utility queries. */
+    public void finishHandoffs() {
+        PuntiviaLocation.requireMain();
+        if (!handoffUsers.remove(this) || !handoffUsers.isEmpty()) return;
+        // POI, route and navigation use the same vendor service connection in this SDK release.
+        BaiduMapPoiSearch.finish(handoffContext);
+        handoffContext = null;
+    }
     @Override public void close() {
         PuntiviaLocation.requireMain();
         if (closed) return;
         closed = true;
+        finishHandoffs();
         if (favorites != null && --favoriteUsers == 0) favorites.destroy();
         favorites = null;
         MapEngine.users.remove(this);

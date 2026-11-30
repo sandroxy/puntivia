@@ -4,7 +4,31 @@ import PuntiviaLocation
 import UIKit
 
 extension PuntiviaMap {
-    private func nativeSurface() throws -> BMKMapView {
+    /// Retain the delegate in the host. It receives original SDK events alongside Puntivia's listeners.
+    public func setEventDelegate(_ delegate: BMKMapViewDelegate?) throws {
+        try requireOpen()
+        driver.eventDelegate = delegate
+    }
+
+    /// Replaces only the supplied IDs. The factory can supply drop or frame animations and custom callouts.
+    public func putProviderAnnotations(_ values: [String: BMKAnnotation],
+                                       renderer: @escaping (String, BMKAnnotation) -> BMKAnnotationView?) throws {
+        try requireOpen()
+        guard driver.putAnnotations(values, renderer: renderer) else { throw LocationProblem("invalidBatch", stage: "annotations") }
+    }
+
+    /// Batch insertion uses native overlay order. Use putProviderOverlay for an explicit order value.
+    public func putProviderOverlays(_ values: [String: BMKOverlay],
+                                    renderer: @escaping (String, BMKOverlay) -> BMKOverlayView?) throws {
+        try requireOpen()
+        guard driver.putOverlays(values, renderer: renderer) else { throw LocationProblem("invalidBatch", stage: "overlays") }
+    }
+
+    public func removeObjects(_ identifiers: [String]) throws {
+        try requireOpen()
+        driver.removeObjects(identifiers)
+    }
+    func nativeSurface() throws -> BMKMapView {
         try requireOpen()
         guard let surface = view as? BMKMapView else { throw LocationProblem("mapClosed", stage: "renderer") }
         return surface
@@ -40,6 +64,28 @@ extension PuntiviaMap {
         if enabled { return surface.show(effect) }
         surface.close(effect)
         return true
+    }
+    public func customParticle(_ effect: BMKMapParticleEffect, options: BMKParticleEffectOption) throws -> Bool {
+        try nativeSurface().customParticleEffect(effect, option: options)
+    }
+    public enum StyleEvent {
+        case preloaded(path: String?)
+        case loaded(path: String)
+        case failed(error: NSError, fallbackPath: String?)
+    }
+    /// The SDK applies its online/cache/local fallback policy. It does not expose download cancellation.
+    /// Events are delivered on the main actor while this map remains open.
+    public func cloudStyle(_ options: BMKCustomMapStyleOption, onEvent: @escaping (StyleEvent) -> Void) throws -> Bool {
+        let surface = try nativeSurface()
+        let receive: (StyleEvent) -> Void = { [weak self] event in
+            DispatchQueue.main.async {
+                guard let self, !self.closed else { return }
+                onEvent(event)
+            }
+        }
+        return surface.setCustomMapStyleWith(options, preLoad: { receive(.preloaded(path: $0)) },
+                                                    success: { receive(.loaded(path: $0)) },
+                                                    failure: { receive(.failed(error: $0 as NSError, fallbackPath: $1)) })
     }
     @discardableResult public func localStyle(file: URL, enabled: Bool) throws -> Bool {
         let surface = try nativeSurface()

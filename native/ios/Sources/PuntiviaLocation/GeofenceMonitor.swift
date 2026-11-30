@@ -1,14 +1,18 @@
 import BaiduLocationDriver
+import BMKLocationKit
 import CoreLocation
 import Foundation
 
 @MainActor public final class GeofenceMonitor {
     public struct Fence {
+        public let providerValue: BMKGeoFenceRegion
         public let id, requestID, label, shape: String
         public let providerStatus: Int
     }
     public enum Stage: String { case ready, created, state, failed, authorizationRequired }
     public struct Event {
+        /// Detached SDK region with geometry, coordinate type and last event time when provided.
+        public let providerRegion: BMKGeoFenceRegion?
         public let stage: Stage
         public let requestID, fenceID, label: String?
         public let providerStatus: Int?
@@ -51,9 +55,9 @@ import Foundation
         authDeadline?.cancel()
         authDeadline = nil
         guard code == 0 else { authFailure(LocationProblem("authenticationFailed", stage: "geofenceAuth", nativeCode: code)); return }
-        driver = PVFenceDriver(events: { [weak self] stage, request, fence, state, error, received in
+        driver = PVFenceDriver(events: { [weak self] stage, request, fence, state, error, received, region in
             DispatchQueue.main.async { [weak self] in
-                self?.receive(stage, request, fence, state?.intValue, error as NSError?, received)
+                self?.receive(stage, request, fence, state?.intValue, error as NSError?, received, region)
             }
         })
         emit(.ready)
@@ -61,19 +65,19 @@ import Foundation
     private func authFailure(_ problem: LocationProblem) {
         let deliver = listener
         close()
-        deliver?(Event(stage: .failed, requestID: nil, fenceID: nil, label: nil, providerStatus: nil, problem: problem, receivedAt: Date()))
+        deliver?(Event(providerRegion: nil, stage: .failed, requestID: nil, fenceID: nil, label: nil, providerStatus: nil, problem: problem, receivedAt: Date()))
     }
-    private func receive(_ raw: String, _ request: String?, _ fence: String?, _ state: Int?, _ error: NSError?, _ received: Date) {
+    private func receive(_ raw: String, _ request: String?, _ fence: String?, _ state: Int?, _ error: NSError?, _ received: Date, _ region: BMKGeoFenceRegion?) {
         guard let stage = Stage(rawValue: raw), listener != nil else { return }
         if let request, labels[request] == nil { return }
         if let fence, stage == .state, !fences.contains(where: { $0.id == fence }) { return }
         let problem = error.map { LocationProblem(stage == .authorizationRequired ? "permissionDenied" : "providerFailed",
                                                    stage: "geofence", nativeCode: $0.code, nativeDomain: $0.domain) }
-        emit(stage, request, fence, state, problem, received)
+        emit(stage, request, fence, state, problem, received, region)
     }
     private func emit(_ stage: Stage, _ request: String? = nil, _ fence: String? = nil, _ status: Int? = nil,
-                      _ problem: LocationProblem? = nil, _ received: Date = Date()) {
-        listener?(Event(stage: stage, requestID: request, fenceID: fence, label: request.flatMap { labels[$0] },
+                      _ problem: LocationProblem? = nil, _ received: Date = Date(), _ region: BMKGeoFenceRegion? = nil) {
+        listener?(Event(providerRegion: region, stage: stage, requestID: request, fenceID: fence, label: request.flatMap { labels[$0] },
                         providerStatus: status, problem: problem, receivedAt: received))
     }
     private func active() throws -> PVFenceDriver {
@@ -113,8 +117,9 @@ import Foundation
         (driver?.regions() ?? []).compactMap { fields in
             guard let request = fields["request"] as? String, let label = labels[request],
                   let id = fields["id"] as? String, let shape = fields["shape"] as? String,
-                  let status = fields["status"] as? Int else { return nil }
-            return Fence(id: id, requestID: request, label: label, shape: shape, providerStatus: status)
+                  let status = fields["status"] as? Int,
+                  let region = fields["nativeRegion"] as? BMKGeoFenceRegion else { return nil }
+            return Fence(providerValue: region, id: id, requestID: request, label: label, shape: shape, providerStatus: status)
         }
     }
     @discardableResult public func remove(_ id: String) throws -> Bool {
@@ -122,6 +127,17 @@ import Foundation
         return fences.contains(where: { $0.id == id }) && driver.remove(id)
     }
     public func setActions(_ actions: Actions) throws { try active().setActions(actions.rawValue) }
+    public func removeRequest(_ requestID: String) throws {
+        let driver = try active()
+        labels[requestID] = nil
+        driver.removeRequest(requestID)
+    }
+    /// Clears this monitor, including pending registrations, and retains the event listener.
+    public func clear() throws {
+        let driver = try active()
+        labels.removeAll()
+        driver.clear()
+    }
     public func setBackground(_ enabled: Bool) throws {
         if enabled && !(Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String] ?? []).contains("location") {
             throw LocationProblem("missingBackgroundMode", stage: "geofence")

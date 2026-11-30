@@ -15,6 +15,20 @@ Android 的地图、检索和工具组件为 9.0.0，iOS 基础地图、检索�
 
 ## 地图与图层
 
+Android 可在构造时传 `BaiduMapOptions` 并选择 `SurfaceKind.STANDARD / TEXTURE`。每个容器沿用自己的原生生命周期。`configureAccessKey` 只允许在首次地图或检索初始化前设置进程级地图 AK，不写入诊断。两端支持 `Basemap.BLANK / .blank`，并分别提供背景色、加载图片、城市热力、原生路况颜色、原生定位层和自定义粒子参数。供应商定位层与 `setDevicePoint` 的自绘设备点分别控制，输入数据必须符合进程坐标约定。
+
+Android 的 `layers` 提供 Logo、指南针、缩放／比例尺控件位置、原生 `UiSettings` 与 POI 类别开关；iOS 提供 `setLogoPosition / setCompass / setScale / setGesture / setPoiCategory`。未指定的配置保持不变。TextureMapView 没有比例尺显隐 getter，`layers.value(SCALE)` 返回空值，不能把写入值当作实读值。Android 位置和视口边距使用原生像素，iOS 使用 UIKit 点。相机状态接口保留目标、缩放、旋转和俯视角，可设置四边留白、缩放范围及地理范围限制。双端都提供屏幕点反查坐标。
+
+双端支持真正的 SDK 批量增删。Android 为 `objects.putProviderObjects / removeAll`；iOS 为 `putProviderAnnotations / putProviderOverlays / removeObjects`。批量替换只影响传入的 ID，未知删除 ID 不改变其他对象。iOS 拒绝把同一原生对象登记给多个 ID，传统标注工厂可返回 `BMKPinAnnotationView`、图片帧动画视图和自定义气泡。显式覆盖物排序继续使用单对象 `putProviderOverlay`。
+
+Android SDK 的批量添加不保证事务性。返回的列表不完整时，Puntivia 移除本批已返回的对象，保留原有命名对象。SDK 若在添加途中抛异常，则没有公开接口取回部分对象句柄，Puntivia 关闭该地图并抛出 `mapClosedAfterBatchFailure`，保留原生异常原因，宿主可重新创建地图。标识或空参数检查失败发生在添加之前，不关闭地图。
+
+Android `MapEvents.Listener` 保留双击坐标、触摸、相机阶段和原因、渲染完成、室内楼宇变化、拖动中的 Marker、MultiPoint 及其点击项、RichView 子控件、建筑动画和热力帧、原生定位层事件。对象事件同时携带命名 ID 与原生对象，没有归属的对象 ID 可以为空。`snapshot` 交付 SDK 的 Bitmap，关闭句柄仅停止回调。`rendering.bounds` 在添加前读取覆盖物边界；绘图回调中可读取当前帧矩阵和地理点的 OpenGL 坐标。
+
+iOS `setEventDelegate` 以弱引用转发原生地图事件，宿主须保留代理。它与既有 Puntivia 事件共存，传统标注和覆盖物视图分别由对象工厂创建。双击、室内切换、相机开始／变化／结束、渲染、标注选中与取消、气泡点击、拖动与 force touch 均遵循 SDK 条件和线程。`setGestureDelegate` 接收独立的手势代理事件。关闭地图后释放代理与渲染入口。
+
+iOS `cloudStyle` 接收在线样式 ID 和本地备用路径，并交付预加载、成功、失败阶段的原生路径和错误。返回值表示 SDK 是否接受调用。SDK 自行执行在线／缓存／本地备用策略，没有下载取消接口。Android 保留原生 `CustomMapStyleCallBack` 的处理返回值。两端均抑制关闭地图后的样式通知。
+
 无参数打开保留供应商的初始视野。传入明确坐标即可一次回中，之后更新设备点与拖动地图各自独立。相机目标、可选缩放和参考圈都由调用者选择。参考半径、设备与选点距离、设备点的估计水平精度分别以米表达。就绪事件来自当前原生视图。切换高精度室内定位、收到设备楼层、选择室内地图展示楼层是三个独立操作。
 
 一个对象 ID 属于一个地图视图。再次提交同一 ID 可更新图形，清除命名对象保留设备点和参考图层。绘制支持标记、线、多边形、圆、弧和文字；更细的样式、3D 模型、原生渲染器可携供应商对象和资源传入。点选底图地点会保留 SDK 给出的名称、可选 ID 和坐标。定位附加 POI、手选地点、逆查附近地点、关键词候选各自保留来源。
@@ -28,6 +42,10 @@ iOS 路况事件层可单独开关。点中底图时，`BasemapPlace.trafficEven
 地图上的 `lookupAddress` 异步返回 `PlaceAddress`，保留供应商返回的地址分项和附近地点。`reverseGeocode` 返回同次逆查的地址文本。关闭请求可以取消回调，关闭地图会释放其检索服务。附带地点、按坐标逆查、底图点击和关键词检索各有独立来源。
 
 ## 检索与离线底图
+
+`OfflineMaps.hotCities` 读取热门城市，`cityState` 直接查询一个城市的本地状态，没有记录时为空。空间工具增加圆形包含判断；Android 另提供两角点矩形面积。iOS `MapUtilities.convert` 使用地图工具库，支持 GCJ‑02 ↔ BD‑09LL 和 WGS‑84 → BD‑09LL，不改变定位 SDK 转换接口的方向限制。`clearFavorites` 清空供应商收藏，属于显式持久化数据操作。
+
+`MapUtilities` 的外部地图操作调起百度地图客户端，不启动插件内导航。两端提供全景调起；Android 无全景结果回调，iOS 通过异步原生状态报告。iOS 补充新能源和货车路线，以及新能源、货车、摩托车和 AR 步行引导。Android 的 Web 备用开关是进程级设置，省略的开关不改写，另可显式启动 Web 导航。Android 使用应用 Context 共享供应商的调起服务，`finishHandoffs / close` 在最后一个使用者释放时调用原生 `finish`。iOS 取消全景订阅只停止回调，不能撤回已发出的外部调起。宿主须自行提供原生参数要求的坐标、应用返回 Scheme 和平台应用查询声明。
 
 每个检索请求单独持有百度客户实例、回调和首个结果期限。传入正的毫秒数；关闭请求仅取消该请求，关闭检索服务或撤回同意会关闭其余请求。请求成功送出后仍可能收到无结果、地址歧义、网络错误或没有服务权限等原生状态。宿主可读完整的本端请求选项和原始结果。导航规划候选保留距离、时长、分段和路线几何。预览某候选只改变当前地图，没有启动引导会话。
 

@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Build;
+import android.os.Parcel;
 import com.baidu.geofence.GeoFence;
 import com.baidu.geofence.GeoFenceClient;
 import com.baidu.geofence.model.DPoint;
@@ -29,9 +30,19 @@ public final class GeofenceMonitor implements Subscription {
         Actions(int value) { nativeValue = value; }
     }
     public static final class Fence {
+        /** Detached SDK object, including geometry, POI metadata and triggering location when available. */
+        public final GeoFence providerValue;
         public final String id, requestId, label;
         public final int providerType, providerStatus;
         private Fence(GeoFence value, String label) {
+            Parcel parcel = Parcel.obtain();
+            try {
+                value.writeToParcel(parcel, 0);
+                parcel.setDataPosition(0);
+                providerValue = GeoFence.CREATOR.createFromParcel(parcel);
+            } finally {
+                parcel.recycle();
+            }
             id = value.getFenceId();
             requestId = value.getCustomId();
             this.label = label;
@@ -40,11 +51,13 @@ public final class GeofenceMonitor implements Subscription {
         }
     }
     public static final class Event {
+        public final Fence fence;
         public final Stage stage;
         public final String requestId, fenceId, label;
         public final Integer providerStatus, errorCode;
         public final long receivedAtMs;
-        private Event(Stage stage, String requestId, String fenceId, String label, Integer status, Integer error, long received) {
+        private Event(Stage stage, String requestId, String fenceId, String label, Integer status, Integer error, long received, GeoFence nativeFence) {
+            fence = nativeFence == null ? null : new Fence(nativeFence, label);
             this.stage = stage;
             this.requestId = requestId;
             this.fenceId = fenceId;
@@ -70,7 +83,8 @@ public final class GeofenceMonitor implements Subscription {
             Integer error = intent.hasExtra(GeoFence.BUNDLE_KEY_LOCERRORCODE) ? intent.getIntExtra(GeoFence.BUNDLE_KEY_LOCERRORCODE, 0) : null;
             if (status != GeoFence.STATUS_LOCFAIL && find(id) == null) return;
             listener.accept(new Event(status == GeoFence.STATUS_LOCFAIL ? Stage.FAILED : Stage.STATE,
-                    request, id, labels.get(request), status, error, System.currentTimeMillis()));
+                    request, id, labels.get(request), status, error, System.currentTimeMillis(),
+                    intent.getParcelableExtra(GeoFence.BUNDLE_KEY_FENCE)));
         }
     };
 
@@ -97,16 +111,19 @@ public final class GeofenceMonitor implements Subscription {
 
     private void created(List<GeoFence> fences, int code, String request, long received) {
         if (closed) { client.removeGeoFence(); return; }
-        if (!labels.containsKey(request)) return;
+        if (!labels.containsKey(request)) {
+            for (GeoFence fence : fences) client.removeGeoFence(fence);
+            return;
+        }
         String label = labels.get(request);
         if (code != GeoFence.ADDGEOFENCE_SUCCESS) {
             labels.remove(request);
-            listener.accept(new Event(Stage.FAILED, request, null, label, null, code, received));
+            listener.accept(new Event(Stage.FAILED, request, null, label, null, code, received, null));
             return;
         }
         for (GeoFence fence : fences) {
             if (!closed && request.equals(fence.getCustomId()) && find(fence.getFenceId()) != null)
-                listener.accept(new Event(Stage.CREATED, request, fence.getFenceId(), label, null, null, received));
+                listener.accept(new Event(Stage.CREATED, request, fence.getFenceId(), label, null, null, received, fence));
         }
     }
 
@@ -189,6 +206,13 @@ public final class GeofenceMonitor implements Subscription {
             return true;
         }
         return client.removeGeoFence(fence);
+    }
+
+    /** Removes this monitor's registrations and pending requests while retaining its listener. */
+    public void clear() {
+        check();
+        labels.clear();
+        client.removeGeoFence();
     }
     public void setActions(Actions value) { check(); client.setActivateAction(value.nativeValue); }
     public void setStaySeconds(int seconds) {

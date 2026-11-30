@@ -2,6 +2,7 @@
 #import "PVMapDrawings.h"
 #import <BaiduMapAPI_Base/BMKMapManager.h>
 #import <BaiduMapAPI_Map/BMKMapComponent.h>
+#import <objc/runtime.h>
 
 @interface PVMapDriver () <BMKMapViewDelegate>
 @property(nonatomic, strong) BMKMapView *surface;
@@ -10,7 +11,7 @@
 @property(nonatomic, strong) BMKPointAnnotation *locationPin;
 @property(nonatomic, strong) BMKCircle *accuracyCircle;
 @property(nonatomic) BOOL ready;
-@property(nonatomic) BOOL satellite;
+@property(nonatomic) BMKMapType basemap;
 @property(nonatomic) BOOL darkAppearance;
 @property(nonatomic, strong) NSNumber *bearing;
 @property(nonatomic, weak) UIImageView *tip;
@@ -39,11 +40,45 @@ static PVMapEngine *engine;
 @end
 
 @implementation PVMapDriver
+- (void)setEventDelegate:(id<BMKMapViewDelegate>)delegate {
+    _eventDelegate = delegate;
+    // BMKMapView caches optional delegate selectors when its delegate is assigned.
+    self.surface.delegate = nil;
+    self.surface.delegate = self;
+}
+- (BOOL)respondsToSelector:(SEL)selector {
+    return [super respondsToSelector:selector] || [self.eventDelegate respondsToSelector:selector];
+}
+- (id)forwardingTargetForSelector:(SEL)selector {
+    id delegate = self.eventDelegate;
+    if ([delegate respondsToSelector:selector]) return delegate;
+    return [super forwardingTargetForSelector:selector];
+}
+- (NSMethodSignature *)methodSignatureForSelector:(SEL)selector {
+    NSMethodSignature *signature = [super methodSignatureForSelector:selector];
+    if (signature) return signature;
+    struct objc_method_description method = protocol_getMethodDescription(@protocol(BMKMapViewDelegate), selector, NO, YES);
+    return method.types ? [NSMethodSignature signatureWithObjCTypes:method.types] : nil;
+}
+- (void)forwardInvocation:(NSInvocation *)invocation {
+    id delegate = self.eventDelegate;
+    if ([delegate respondsToSelector:invocation.selector]) { [invocation invokeWithTarget:delegate]; return; }
+    // The SDK may have cached an optional selector before the host released its weak delegate.
+    struct objc_method_description method = protocol_getMethodDescription(@protocol(BMKMapViewDelegate), invocation.selector, NO, YES);
+    if (!method.types) { [super forwardInvocation:invocation]; return; }
+    NSUInteger size = invocation.methodSignature.methodReturnLength;
+    if (size) {
+        void *result = calloc(1, size);
+        [invocation setReturnValue:result];
+        free(result);
+    }
+}
 + (void)setConsent:(BOOL)granted { [BMKMapManager setAgreePrivacy:granted]; }
 
 - (BOOL)open:(NSString *)key bd09:(BOOL)bd09 tap:(void (^)(CLLocationCoordinate2D))tap authentication:(void (^)(int))authentication {
     if (![self acquire:key bd09:bd09 authentication:authentication]) return NO;
     self.tap = tap;
+    self.basemap = BMKMapTypeStandard;
     self.surface = [[BMKMapView alloc] initWithFrame:CGRectZero];
     self.drawings = [[PVMapDrawings alloc] initWithSurface:self.surface];
     if (!self.surface) { [self close]; return NO; }
@@ -124,12 +159,12 @@ static PVMapEngine *engine;
 // Both properties belong to the same renderer. Apply the host's choices once the map is initialized.
 - (void)applyBasemap {
     if (!self.ready) return;
-    BMKMapType type = self.satellite ? BMKMapTypeSatellite : BMKMapTypeStandard;
-    BMKMapThemeMode theme = self.satellite
+    BMKMapType type = self.basemap;
+    BMKMapThemeMode theme = type == BMKMapTypeSatellite
         ? (self.darkAppearance ? BMKMapThemeModeSatelliteDark : BMKMapThemeModeSatellite)
         : (self.darkAppearance ? BMKMapThemeModeBasicDark : BMKMapThemeModeBasic);
     if (self.surface.mapType != type) self.surface.mapType = type;
-    if (self.surface.mapThemeMode != theme) self.surface.mapThemeMode = theme;
+    if (type != BMKMapTypeNone && self.surface.mapThemeMode != theme) self.surface.mapThemeMode = theme;
 }
 
 - (void)move:(CLLocationCoordinate2D)coordinate zoom:(NSNumber *)zoom anchor:(NSValue *)anchor animated:(BOOL)animated {
@@ -158,7 +193,10 @@ static PVMapEngine *engine;
 }
 
 - (void)setSatellite:(BOOL)satellite {
-    _satellite = satellite;
+    [self setBasemap:satellite ? BMKMapTypeSatellite : BMKMapTypeStandard];
+}
+- (void)setBasemap:(BMKMapType)basemap {
+    _basemap = basemap;
     [self applyBasemap];
 }
 
@@ -176,11 +214,14 @@ static PVMapEngine *engine;
     self.ready = YES;
     [self applyBasemap];
     if (self.loaded) self.loaded();
+    if ([self.eventDelegate respondsToSelector:_cmd]) [self.eventDelegate mapViewDidFinishLoading:mapView];
 }
 - (void)mapview:(BMKMapView *)mapView onLongClick:(CLLocationCoordinate2D)coordinate {
     if (self.longPress) self.longPress(coordinate);
+    if ([self.eventDelegate respondsToSelector:_cmd]) [self.eventDelegate mapview:mapView onLongClick:coordinate];
 }
 - (void)mapView:(BMKMapView *)mapView didSelectAnnotationView:(BMKAnnotationView *)view {
+    if ([self.eventDelegate respondsToSelector:_cmd]) [self.eventDelegate mapView:mapView didSelectAnnotationView:view];
     NSString *identifier = [self.drawings identifierForItem:view.annotation];
     if (identifier && self.objectTap) { self.objectTap(identifier); return; }
     if (view.annotation == self.pin && self.tap) {
@@ -234,9 +275,11 @@ static PVMapEngine *engine;
 - (void)mapStatusDidChanged:(BMKMapView *)mapView {
     if (self.bearing) [self setDeviceHeading:self.bearing];
     if (self.cameraChanged) self.cameraChanged();
+    if ([self.eventDelegate respondsToSelector:_cmd]) [self.eventDelegate mapStatusDidChanged:mapView];
 }
 
 - (void)mapView:(BMKMapView *)mapView regionWillChangeAnimated:(BOOL)animated reason:(BMKRegionChangeReason)reason {
+    if ([self.eventDelegate respondsToSelector:_cmd]) [self.eventDelegate mapView:mapView regionWillChangeAnimated:animated reason:reason];
     if (reason == BMKRegionChangeReasonGesture) {
         if (self.cameraGesture) self.cameraGesture();
     }
@@ -290,14 +333,17 @@ static PVMapEngine *engine;
 
 - (void)mapView:(BMKMapView *)view onClickedMapBlank:(CLLocationCoordinate2D)coordinate {
     if (self.tap) self.tap(coordinate);
+    if ([self.eventDelegate respondsToSelector:_cmd]) [self.eventDelegate mapView:view onClickedMapBlank:coordinate];
 }
 
 - (void)mapView:(BMKMapView *)view onClickedMapPoi:(BMKMapPoi *)poi {
+    if ([self.eventDelegate respondsToSelector:_cmd]) [self.eventDelegate mapView:view onClickedMapPoi:poi];
     if (self.placeTap) self.placeTap(poi.pt, poi.text, poi.uid, poi.trafficUGCType);
     else if (self.tap) self.tap(poi.pt);
 }
 
 - (void)mapView:(BMKMapView *)mapView onClickedBMKOverlayView:(BMKOverlayView *)view {
+    if ([self.eventDelegate respondsToSelector:_cmd]) [self.eventDelegate mapView:mapView onClickedBMKOverlayView:view];
     NSString *identifier = [self.drawings identifierForItem:view.overlay];
     if (identifier && self.objectTap) self.objectTap(identifier);
 }
@@ -311,8 +357,18 @@ static PVMapEngine *engine;
 }
 - (void)mapView:(BMKMapView *)mapView onDrawMapFrame:(BMKMapStatus *)status {
     if (self.drawFrame) self.drawFrame(mapView, status);
+    if ([self.eventDelegate respondsToSelector:_cmd]) [self.eventDelegate mapView:mapView onDrawMapFrame:status];
 }
 - (BOOL)removeObject:(NSString *)identifier { return [self.drawings remove:identifier]; }
+- (BOOL)putAnnotations:(NSDictionary<NSString *, id<BMKAnnotation>> *)annotations
+              renderer:(BMKAnnotationView * (^)(NSString *, id<BMKAnnotation>))renderer {
+    return [self.drawings putAnnotations:annotations renderer:renderer];
+}
+- (BOOL)putOverlays:(NSDictionary<NSString *, id<BMKOverlay>> *)overlays
+          renderer:(BMKOverlayView * (^)(NSString *, id<BMKOverlay>))renderer {
+    return [self.drawings putOverlays:overlays renderer:renderer];
+}
+- (void)removeObjects:(NSArray<NSString *> *)identifiers { [self.drawings removeIdentifiers:identifiers]; }
 - (NSArray<NSString *> *)objectIdentifiers { return self.drawings.identifiers; }
 - (void)clearObjects { [self.drawings clear]; }
 - (BOOL)layer:(NSString *)layer {
@@ -354,6 +410,9 @@ static PVMapEngine *engine;
 
 - (void)close {
     self.surface.delegate = nil;
+    self.surface.gestureDelegate = nil;
+    [self.surface viewWillDisappear];
+    _eventDelegate = nil;
     [self.drawings clear];
     self.drawings = nil;
     self.placeTap = nil;

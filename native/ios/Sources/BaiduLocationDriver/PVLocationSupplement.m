@@ -33,6 +33,9 @@ NSDictionary<NSString *, id> *PVLocationSupplement(BMKLocation *location) {
         if ([value isKindOfClass:NSString.class]) PVText(extras, key, value);
         else if ([value isKindOfClass:NSNumber.class]) extras[key] = [value stringValue];
     }];
-    return @{@"addressParts": address, @"attachedPlaces": places, @"regionFields": region,
-             @"providerFields": fields, @"providerExtras": extras};
+    NSMutableDictionary *result = [@{@"addressParts": address, @"attachedPlaces": places, @"regionFields": region,
+             @"providerFields": fields, @"providerExtras": extras} mutableCopy];
+    result[@"locationID"] = location.locationID;
+    result[@"nativeExtras"] = location.extraInfo;
+    return result;
 }

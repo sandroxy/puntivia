@@ -11,13 +11,14 @@ import java.util.Objects;
 /** Native renderers belong to one surface. Closing the surface releases its handles and draw callback. */
 public final class MapRendering {
     private final PuntiviaMap owner;
-    private final MapView view;
+    private final MapSurface view;
     private final LinkedHashMap<String, TraceOverlay> traces = new LinkedHashMap<>();
     private HeatMap heat;
     private HexagonMap hexagons;
     private TileOverlay tiles;
+    private volatile boolean disposed;
 
-    MapRendering(PuntiviaMap owner, MapView view) { this.owner = owner; this.view = view; }
+    MapRendering(PuntiviaMap owner, MapSurface view) { this.owner = owner; this.view = view; }
     /** Passing null restores the default loading grid. The host owns this descriptor. */
     public void loadingGrid(BitmapDescriptor image) { owner.requireOpen(); view.getMap().setMapBackgroundImage(image); }
     public void showInfoWindow(InfoWindow window, boolean replaceExisting) {
@@ -83,15 +84,58 @@ public final class MapRendering {
         view.getMap().closeParticleEffectByType(type);
         return true;
     }
+    public boolean particle(ParticleEffectType type, ParticleOptions options) {
+        owner.requireOpen();
+        return view.getMap().customParticleEffectByType(Objects.requireNonNull(type), Objects.requireNonNull(options));
+    }
+    /** Uses Baidu's location layer. The host supplies data in the process coordinate system. */
+    public void locationLayer(boolean enabled, MyLocationData data, MyLocationConfiguration configuration) {
+        owner.requireOpen();
+        BaiduMap map = view.getMap();
+        if (configuration != null) map.setMyLocationConfiguration(configuration);
+        map.setMyLocationEnabled(enabled);
+        if (data != null) map.setMyLocationData(data);
+    }
+    /** Call during the SDK draw callback to use the current frame's matrices. */
+    public float[] projectionMatrix() { owner.requireRenderingAccess(); return view.getMap().getProjectionMatrix(); }
+    public float[] viewMatrix() { owner.requireRenderingAccess(); return view.getMap().getViewMatrix(); }
+    /** Returns null when the SDK has not made its projection available for an early frame. */
+    public android.graphics.PointF openGLPosition(com.baidu.mapapi.model.LatLng point, MapStatus frame) {
+        owner.requireRenderingAccess();
+        Objects.requireNonNull(point); Objects.requireNonNull(frame);
+        Projection projection = view.getMap().getProjection();
+        return projection == null ? null : projection.toOpenGLLocation(point, frame);
+    }
+    public com.baidu.mapapi.model.LatLngBounds bounds(OverlayOptions options) {
+        owner.requireOpen(); return view.getMap().getOverlayLatLngBounds(Objects.requireNonNull(options));
+    }
     public void customStyle(MapCustomStyleOptions options, CustomMapStyleCallBack listener) {
-        owner.requireOpen(); view.setMapCustomStyle(Objects.requireNonNull(options), listener);
+        owner.requireOpen();
+        view.setMapCustomStyle(Objects.requireNonNull(options), new CustomMapStyleCallBack() {
+            public boolean onPreLoadLastCustomMapStyle(String path) {
+                return disposed || (listener != null && listener.onPreLoadLastCustomMapStyle(path));
+            }
+            public boolean onCustomMapStyleLoadSuccess(boolean changed, String path) {
+                return disposed || (listener != null && listener.onCustomMapStyleLoadSuccess(changed, path));
+            }
+            public boolean onCustomMapStyleLoadFailed(int code, String message, String path) {
+                return disposed || (listener != null && listener.onCustomMapStyleLoadFailed(code, message, path));
+            }
+        });
     }
     public void enableCustomStyle(boolean value) { owner.requireOpen(); view.setMapCustomStyleEnable(value); }
     /** The SDK invokes this callback on its render thread. */
     public void drawFrame(BaiduMap.OnMapDrawFrameCallback callback) {
-        owner.requireOpen(); view.getMap().setOnMapDrawFrameCallback(callback);
+        owner.requireOpen();
+        view.getMap().setOnMapDrawFrameCallback(callback == null ? null : new BaiduMap.OnMapDrawFrameCallback() {
+            public void onMapDrawFrame(javax.microedition.khronos.opengles.GL10 gl, MapStatus status) {
+                if (!disposed) callback.onMapDrawFrame(gl, status);
+            }
+            public void onMapDrawFrame(MapStatus status) { if (!disposed) callback.onMapDrawFrame(status); }
+        });
     }
     void dispose() {
+        disposed = true;
         view.getMap().setOnMapDrawFrameCallback(null);
         if (tiles != null) tiles.removeTileOverlay();
         if (heat != null) heat.removeHeatMap();

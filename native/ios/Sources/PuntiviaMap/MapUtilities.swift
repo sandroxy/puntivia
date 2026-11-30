@@ -9,6 +9,7 @@ import PuntiviaLocation
     private let engine = PVMapDriver()
     private var storedFavorites: BMKFavPoiManager?
     private var withdrawal: Subscription?
+    private var panoramas: [UUID: PanoramaHandoff] = [:]
     private var closed = false
     public init(runtime: PuntiviaLocation) throws {
         self.runtime = runtime
@@ -41,6 +42,28 @@ import PuntiviaLocation
         var vertices = try coordinates(points, minimum: 3, system: points.first?.coordinateSystem)
         return BMKAreaForPolygon(&vertices, Int32(vertices.count))
     }
+    public func circleContains(center: GeoPoint, radiusMeters: Double, point: GeoPoint) throws -> Bool {
+        guard radiusMeters.isFinite, radiusMeters >= 0 else { throw LocationProblem("invalidRadius", stage: "geometry") }
+        let pair = try coordinates([center, point], minimum: 2, system: center.coordinateSystem)
+        return BMKCircleContainsCoordinate(pair[1], pair[0], radiusMeters)
+    }
+    /// Explicit map-SDK conversion, independent of the process map input convention.
+    public func convert(_ point: GeoPoint, to target: CoordinateSystem) throws -> GeoPoint {
+        try active()
+        if point.coordinateSystem == target { return point }
+        let source: BMK_COORD_TYPE
+        switch point.coordinateSystem {
+        case .gcj02: source = .COORDTYPE_COMMON
+        case .bd09ll: source = .COORDTYPE_BD09LL
+        case .wgs84: source = .COORDTYPE_GPS
+        }
+        guard target != .wgs84, !(point.coordinateSystem == .wgs84 && target == .gcj02) else {
+            throw LocationProblem("unsupportedConversion", stage: "coordinate")
+        }
+        let destination: BMK_COORD_TYPE = target == .gcj02 ? .COORDTYPE_COMMON : .COORDTYPE_BD09LL
+        let result = BMKCoordTrans(.init(latitude: point.latitude, longitude: point.longitude), source, destination)
+        return try GeoPoint(latitude: result.latitude, longitude: result.longitude, coordinateSystem: target)
+    }
     public func contains(_ polygon: [GeoPoint], point: GeoPoint) throws -> Bool {
         var vertices = try coordinates(polygon, minimum: 3, system: point.coordinateSystem)
         let target = try coordinates([point], minimum: 1, system: point.coordinateSystem)[0]
@@ -65,11 +88,14 @@ import PuntiviaLocation
     public func addFavorite(_ value: BMKFavPoiInfo) throws -> Int { try store().addFavPoi(value) }
     public func updateFavorite(_ id: String, value: BMKFavPoiInfo) throws -> Bool { try store().updateFavPoi(id, favPoiInfo: value) }
     public func removeFavorite(_ id: String) throws -> Bool { try store().deleteFavPoi(id) }
+    public func clearFavorites() throws -> Bool { try store().clearAllFavPois() }
 
     public enum ExternalDestination {
         case place(BMKOpenPoiDetailOption), nearby(BMKOpenPoiNearbyOption)
         case walking(BMKOpenWalkingRouteOption), transit(BMKOpenTransitRouteOption), driving(BMKOpenDrivingRouteOption)
+        case electricCar(BMKOpenNewEngRouteOption), truck(BMKOpenTruckRouteOption)
         case rideGuidance(BMKNaviPara), walkGuidance(BMKNaviPara), driveGuidance(BMKNaviPara)
+        case electricCarGuidance(BMKNaviPara), truckGuidance(BMKTruckNaviPara), motorcycleGuidance(BMKNaviPara), walkARGuidance(BMKNaviPara)
     }
     /// The result describes the handoff. The destination app owns its navigation lifecycle.
     public func open(_ destination: ExternalDestination) throws -> BMKOpenErrorCode {
@@ -80,16 +106,57 @@ import PuntiviaLocation
         case .walking(let options): return BMKOpenRoute.openBaiduMapWalkingRoute(options)
         case .transit(let options): return BMKOpenRoute.openBaiduMapTransitRoute(options)
         case .driving(let options): return BMKOpenRoute.openBaiduMapDrivingRoute(options)
+        case .electricCar(let options): return BMKOpenRoute.openBaiduMapNewEngRoute(options)
+        case .truck(let options): return BMKOpenRoute.openBaiduMapTruckRoute(options)
         case .rideGuidance(let options): return BMKNavigation.openBaiduMapRide(options)
         case .walkGuidance(let options): return BMKNavigation.openBaiduMapWalk(options)
         case .driveGuidance(let options): return BMKNavigation.openBaiduMapNavigation(options)
+        case .electricCarGuidance(let options): return BMKNavigation.openBaiduMapNewEngNavigation(options)
+        case .truckGuidance(let options): return BMKNavigation.openBaiduMapTruckNavigation(options)
+        case .motorcycleGuidance(let options): return BMKNavigation.openBaiduMapMotorNavigation(options)
+        case .walkARGuidance(let options): return BMKNavigation.openBaiduMapwalkARNavigation(options)
         }
+    }
+    /// Closing the subscription suppresses the reply. It cannot recall an already issued external launch.
+    public func openPanorama(_ options: BMKOpenPanoramaOption,
+                            completion: @escaping (BMKOpenErrorCode) -> Void) throws -> Subscription {
+        try active()
+        let id = UUID()
+        let request = PanoramaHandoff { [weak self] status in
+            guard let self, !self.closed, self.panoramas.removeValue(forKey: id) != nil else { return }
+            completion(status)
+        }
+        panoramas[id] = request
+        request.start(options)
+        return Subscription { [weak self] in self?.panoramas.removeValue(forKey: id)?.close() }
     }
     public func close() {
         guard !closed else { return }
         closed = true
+        panoramas.values.forEach { $0.close() }
+        panoramas.removeAll()
         storedFavorites = nil
         withdrawal?.close(); withdrawal = nil
         engine.close()
     }
+}
+
+@MainActor private final class PanoramaHandoff: NSObject, BMKOpenPanoramaDelegate {
+    private let service = BMKOpenPanorama()
+    private var completion: ((BMKOpenErrorCode) -> Void)?
+
+    init(completion: @escaping (BMKOpenErrorCode) -> Void) {
+        self.completion = completion
+        super.init()
+        service.delegate = self
+    }
+    func start(_ options: BMKOpenPanoramaOption) { service.openBaiduMapPanorama(options) }
+    nonisolated func onGetOpenPanoramaStatus(_ ecode: BMKOpenErrorCode) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let callback = self.completion else { return }
+            self.close()
+            callback(ecode)
+        }
+    }
+    func close() { completion = nil; service.delegate = nil }
 }

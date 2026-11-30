@@ -13,6 +13,17 @@ import java.util.Map;
 
 /** Optional data attached to one provider fix, independent of a geocoder or map search. */
 public final class LocationSupplement {
+    public final String locationId;
+    private final Bundle nativeExtras;
+    public final int mockStrategy;
+    public final Double distanceToRealLocationMeters;
+    private final BDLocation realLocation;
+
+    /** A copy of the vendor bundle, preserving value types omitted by the text summary. */
+    public Bundle nativeExtras() { return BaiduLocationSnapshot.copy(nativeExtras); }
+
+    /** Optional vendor comparison sample. Its coordinate type and time belong to that sample. */
+    public BDLocation realLocation() { return BaiduLocationSnapshot.copy(realLocation); }
     public final Map<String, String> address;
     public final List<Place> places;
     public final Map<String, String> region;
@@ -32,6 +43,13 @@ public final class LocationSupplement {
     }
 
     LocationSupplement(BDLocation fix) {
+        locationId = text(fix.getLocationID());
+        nativeExtras = BaiduLocationSnapshot.copy(fix.getExtraInfo());
+        mockStrategy = fix.getMockGnssStrategy();
+        BDLocation comparison = fix.getReallLocation();
+        realLocation = BaiduLocationSnapshot.copy(comparison);
+        double distance = fix.getDisToRealLocation();
+        distanceToRealLocationMeters = comparison != null && Double.isFinite(distance) && distance >= 0 ? distance : null;
         Map<String, String> parts = new LinkedHashMap<>();
         Address a = fix.getAddress();
         if (a != null) {
@@ -61,6 +79,8 @@ public final class LocationSupplement {
         put(fields, "traffic", fix.getTraffic()); put(fields, "coveredBuildingID", fix.getIndoorLocationSurpportBuidlingID());
         if (fix.getDelayTime() >= 0) put(fields, "delaySeconds", Long.toString(fix.getDelayTime()));
         put(fields, "indoorMode", Boolean.toString(fix.isIndoorLocMode()));
+        put(fields, "indoorNetworkState", Integer.toString(fix.getIndoorNetworkState()));
+        put(fields, "indoorCoveragePolygon", fix.getIndoorSurpportPolygon());
         if (fix.getIndoorLocationSurpport() == BDLocation.INDOOR_LOCATION_SURPPORT_TRUE ||
                 fix.getIndoorLocationSurpport() == BDLocation.INDOOR_LOCATION_NEARBY_SURPPORT_TRUE)
             put(fields, "indoorCoverage", Integer.toString(fix.getIndoorLocationSurpport()));

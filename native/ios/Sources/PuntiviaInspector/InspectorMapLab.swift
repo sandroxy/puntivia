@@ -244,7 +244,7 @@ import UIKit
         let steps: [BMKRouteStep]
         if let groups = line.steps as? [BMKMassTransitStep] {
             steps = groups.flatMap { group -> [BMKRouteStep] in
-                let legs = group.steps ?? []
+                let legs = group.steps
                 return group.isSubStep ? legs : Array(legs.prefix(1))
             }
         } else {

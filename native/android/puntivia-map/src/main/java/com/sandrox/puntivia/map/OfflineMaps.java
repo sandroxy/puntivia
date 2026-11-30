@@ -37,6 +37,8 @@ public final class OfflineMaps implements Subscription {
         return copy(result);
     }
     public List<MKOLUpdateElement> installed() { requireOpen(); return copy(client.getAllUpdateInfo()); }
+    public List<MKOLSearchRecord> hotCities() { requireOpen(); return copy(client.getHotCityList()); }
+    public MKOLUpdateElement cityState(int cityId) { requireOpen(); return client.getUpdateInfo(cityId); }
     public boolean apply(Action action, int cityId) {
         requireOpen();
         switch (action) {

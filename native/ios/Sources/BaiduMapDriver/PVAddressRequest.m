@@ -7,7 +7,7 @@
 @end
 
 @implementation PVAddressRequest
-- (instancetype)initWithCoordinate:(CLLocationCoordinate2D)point completion:(void (^)(NSDictionary *, NSNumber *))completion {
+- (instancetype)initWithCoordinate:(CLLocationCoordinate2D)point completion:(void (^)(NSDictionary<NSString *, id> * _Nullable, NSNumber * _Nullable))completion {
     if ((self = [super init])) {
         self.reply = completion;
         self.search = [BMKGeoCodeSearch new];

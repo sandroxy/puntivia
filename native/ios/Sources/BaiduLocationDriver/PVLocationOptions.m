@@ -31,6 +31,8 @@ void PVApplyLocationOptions(BMKLocationManager *m, NSDictionary<NSString *, NSSt
 NSDictionary<NSString *, NSString *> *PVReadLocationOptions(BMKLocationManager *m, BOOL single,
     NSDictionary<NSString *, NSString *> *v) {
     return @{
+        @"coordinateType": @(m.coordinateType).stringValue,
+        @"providerAccuracyAuthorization": @(m.accuracyAuthorization).stringValue,
         @"desiredAccuracy": [accuracyValues() allKeysForObject:@(m.desiredAccuracy)].firstObject ?: @(m.desiredAccuracy).stringValue,
         @"distanceFilter": @(m.distanceFilter).stringValue, @"headingFilter": @(m.headingFilter).stringValue,
         @"headingCalibration": v[@"headingCalibration"] ?: @"undocumented",

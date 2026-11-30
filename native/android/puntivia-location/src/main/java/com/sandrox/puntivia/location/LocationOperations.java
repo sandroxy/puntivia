@@ -31,9 +31,14 @@ public final class LocationOperations {
         }
     }
     public static final class Hotspot {
+        public final String identifier;
         public final int providerState;
         public final long receivedAtMs;
-        Hotspot(int state, long received) { providerState = state; receivedAtMs = received; }
+        Hotspot(String identifier, int state, long received) {
+            this.identifier = identifier;
+            providerState = state;
+            receivedAtMs = received;
+        }
     }
     private final PuntiviaLocation runtime;
     private final Set<Subscription> resources = new LinkedHashSet<>();
@@ -93,7 +98,9 @@ public final class LocationOperations {
         return value;
     }
 
-    public String sdkVersion() { return runtime.activeClient().getVersion(); }
+    public String sdkVersion() { return runtime.sdkVersion(); }
+    /** Triggers the active provider. The return code describes submission; samples arrive on existing subscriptions. */
+    public int requestLocation() { return runtime.activeClient().requestLocation(); }
     /** Returns Baidu's immediate request code. An offline fix is identified by the subsequent callback's source. */
     @SuppressWarnings("deprecation")
     public int requestOffline() { return runtime.activeClient().requestOfflineLocation(); }
@@ -110,8 +117,8 @@ public final class LocationOperations {
         return () -> { PuntiviaLocation.requireMain(); hotspotObservers.remove(observer); };
     }
     public boolean requestHotspot() { return runtime.activeClient().requestHotSpotState(); }
-    void hotspot(int state, long receivedAt) {
-        Hotspot value = new Hotspot(state, receivedAt);
+    void hotspot(String identifier, int state, long receivedAt) {
+        Hotspot value = new Hotspot(identifier, state, receivedAt);
         for (Consumer<Hotspot> observer : new ArrayList<>(hotspotObservers)) observer.accept(value);
     }
     void revoke() { hotspotObservers.clear(); }
@@ -137,19 +144,59 @@ public final class LocationOperations {
 
     /** Android's proximity reminder has a separate lifecycle from geographic fence monitoring. */
     public Subscription remind(GeoPoint center, float radiusMeters, Consumer<Double> distanceMeters) {
-        runtime.requireSupportedPoint(center);
-        if (!Float.isFinite(radiusMeters) || radiusMeters <= 0) throw new IllegalArgumentException("A positive radius is required");
         Objects.requireNonNull(distanceMeters);
-        LocationClient client = runtime.activeClient();
-        boolean[] active = {true};
-        BDNotifyListener notification = new BDNotifyListener() {
-            @Override public void onNotify(BDLocation location, float distance) {
-                runtime.onMain(() -> { if (active[0]) distanceMeters.accept((double)distance); });
-            }
-        };
-        notification.SetNotifyLocation(center.latitude, center.longitude, radiusMeters, center.coordinateSystem.identifier);
-        client.registerNotify(notification);
-        return bind(() -> { active[0] = false; client.removeNotifyEvent(notification); });
+        return openReminder(center, radiusMeters, event -> distanceMeters.accept(event.distanceMeters));
+    }
+
+    public static final class ReminderEvent {
+        public final BDLocation location;
+        public final double distanceMeters;
+        public final long receivedAtMs;
+
+        private ReminderEvent(BDLocation location, float distance, long received) {
+            this.location = BaiduLocationSnapshot.copy(location);
+            distanceMeters = distance;
+            receivedAtMs = received;
+        }
+    }
+
+    /** Main-thread handle. Updating the target rearms Baidu's limited reminder count. */
+    public final class Reminder implements Subscription {
+        private final LocationClient client;
+        private final BDNotifyListener listener;
+        private boolean closed;
+
+        private Reminder(GeoPoint center, float radiusMeters, Consumer<ReminderEvent> observer) {
+            client = runtime.activeClient();
+            listener = new BDNotifyListener() {
+                @Override public void onNotify(BDLocation location, float distance) {
+                    ReminderEvent event = new ReminderEvent(location, distance, System.currentTimeMillis());
+                    runtime.onMain(() -> { if (!closed) observer.accept(event); });
+                }
+            };
+            update(center, radiusMeters);
+            client.registerNotify(listener);
+            resources.add(this);
+        }
+
+        public void update(GeoPoint center, float radiusMeters) {
+            runtime.requireSupportedPoint(center);
+            if (closed) throw new LocationProblem("closed", "reminder", "The reminder is closed");
+            if (!Float.isFinite(radiusMeters) || radiusMeters <= 0) throw new IllegalArgumentException("A positive radius is required");
+            listener.SetNotifyLocation(center.latitude, center.longitude, radiusMeters, center.coordinateSystem.identifier);
+        }
+
+        @Override public void close() {
+            PuntiviaLocation.requireMain();
+            if (closed) return;
+            closed = true;
+            resources.remove(this);
+            client.removeNotifyEvent(listener);
+        }
+    }
+
+    public Reminder openReminder(GeoPoint center, float radiusMeters, Consumer<ReminderEvent> observer) {
+        return new Reminder(center, radiusMeters, Objects.requireNonNull(observer));
     }
 
     public static Intent wifiSettings() {

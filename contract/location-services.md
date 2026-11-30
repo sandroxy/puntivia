@@ -10,15 +10,15 @@ Android 接入百度完整定位包 9.7.0。iOS 默认使用 BMKLocationKit 2.1.
 | Android 06 | 北斗单模 | `专用包 / specialized component` | 需另开高级权益及供应商配套定位组件。当前分发没有专版。 |
 | Android 07 | 智能定位 VDR | `导航专版 / specialized navigation SDK` | 需供应商高级权限、定位专版、配套导航版本和可复验行驶条件。 |
 | Android 08 | 地理围栏 | `openGeofences / GeofenceMonitor` | 圆、多边形、关键词城市 POI、周边 POI、行政区。按返回 ID 查询或移除，接收原始状态与错误。 |
-| Android 09 | 防定位作弊 | `supplement().providerFields` | 读取供应商对 GNSS 的风险枚举，保留未知。业务处置归宿主。 |
+| Android 09 | 防定位作弊 | `supplement().providerFields / mockStrategy / realLocation()` | 保留风险枚举、策略、可选对照位置及与其距离。对照位置保留自己的时刻和坐标系，业务处置归宿主。 |
 | Android 10 | 场景定位 | `Option.PURPOSE` | 预设先于单项覆盖生效，请求快照分别展示显式参数和读回。 |
-| Android 11 | 位置提醒 | `operations.remind` | 独立的监听句柄、目标坐标、半径和回报距离，关闭句柄注销监听。 |
+| Android 11 | 位置提醒 | `operations.openReminder / remind` | 回调包含原生位置、距离和接收时刻。`Reminder.update` 修改目标并重新启用供应商的有限次数提醒，关闭注销监听。 |
 | Android 12 | 国内外判断 | `providerFields[regionCode] / operations.covers` | 样本自带的区域码与对输入坐标的查询分别呈现。 |
-| Android 13 | 移动热点 | `observeHotspot / requestHotspot` | 记录厂商状态与回包时刻。Wi-Fi 热点和本次取点来源可以不同。 |
+| Android 13 | 移动热点 | `observeHotspot / requestHotspot` | 保留 SDK 返回的可选标识、状态和接收时刻。Wi-Fi 热点和本次取点来源可以不同。 |
 | Android 14 | H5 辅助定位 | `operations.bindAssistant` | 可解绑的可信 WebView。宿主负责来源授权和页面导航。 |
 | Android 15 | 提升定位精度 | `LocationOperations.wifiSettings()` | 返回系统设置 Intent，宿主选择何时启动并在回到前台时重读状态。 |
 | Android 16 | 离线定位 | `operations.requestOffline / readLastPosition` | 立即返回值为请求结果。后续离线回包和历史点读取分开，历史点携带原采样时刻和本次读取时刻。 |
-| Android 17 | SDK 运行版本 | `operations.sdkVersion()` | 读取活动客户端的 getVersion()。完整 AAR 为 9.7.0，该包的 getVersion() 返回 9.6.9.1。 |
+| Android 17 | SDK 运行版本 | `operations.sdkVersion()` | 有隐私同意即可查询，无须启动取点。完整 AAR 为 9.7.0，该包的 getVersion() 返回 9.6.9.1。 |
 | iOS 01–02 | 单次、持续定位及附加信息 | `locate / watch / details.supplement` | 结构化地址、兴趣区域和地点来自该次 BMKLocation。扩展字段、系统来源、楼层与网络均按实际回包。 |
 | iOS 03 | 后台定位 | `operations.startBackground()` | 需持续请求、宿主 UIBackgroundModes/location 和适用系统授权。关闭句柄恢复此前设置。iOS 17 起同时持有显式后台活动会话，随订阅释放。 |
 | iOS 04 | 室内定位 | `indoorAvailability / indoorRequested` | 普通包、室内真机包、蓝牙授权、楼宇覆盖与实测楼层分别检查。 |
@@ -29,6 +29,16 @@ Android 接入百度完整定位包 9.7.0。iOS 默认使用 BMKLocationKit 2.1.
 | iOS 09 | 防作弊 | `supplement.providerFields[mockProbability]` | 保留 BMK 报告的概率枚举。此字段和精度授权分别解释。 |
 
 ## 生命周期与坐标
+
+`openProviderSession` 创建独立的百度原生客户端或管理器，拥有自己的单次／持续模式、配置、首个回包期限和关闭操作。它可以与共享 `watch / locate` 同时使用，独立单次实际走供应商的单次请求。Android 的 `operations.requestLocation()` 向共享活动客户端立即请求一次，独立会话的同名方法只请求自己的客户端，均原样返回 SDK 的提交码。
+
+独立会话原样交付 SDK 结果，不应用共享定位流的时间顺序或精度采用规则，也不替换共享当前点。Android 回调中的 `BDLocation` 保留定位类型和坐标类型；iOS 的 `Sample` 同时保留 `BMKLocation`、原生错误、接收时刻、管理器坐标设置读回和精度授权。iOS 有效位置可以伴随附加信息错误，宿主应同时检查两者。单次在首个 SDK 结果后关闭，持续会话的期限仅约束首个结果。取消、撤回同意或初始化失败都会释放该会话，关闭后不再交付回调。
+
+原生输出可选 GCJ‑02、BD‑09LL、BD‑09MC，iOS 另支持 WGS‑84。BD‑09MC 国内回包的经纬度槽位实际承载北向／东向米数，不能放入 `GeoPoint`，也不能直接传给地图。Android 结合回包坐标类型解释结果；iOS 管理器设置不替代 SDK 的境外 WGS‑84 输出规则。此选项不改变进程地图坐标设置。
+
+双端附加信息提供 `locationId / locationID` 和保留原始类型的 `nativeExtras`，既有字符串摘要仍可读取。Android 返回的扩展 Bundle 和防作弊对照位置与供应商原对象分离，室内网络状态与覆盖多边形分别保留。iOS 每个有效点的 `providerFields` 包含本次管理器的 `coordinateType` 和 `accuracyAuthorization`，与最初请求配置分开。
+
+围栏查询和事件保留原生区域对象，包括 SDK 实际提供的几何、触发位置与事件时刻。`clear()` 移除本监测会话的注册和待完成请求，保留会话以便再次添加。iOS 的 `removeRequest` 可以按创建请求移除整组区域，也会取消尚未返回的注册。已取消请求的晚到注册会被清除，不重新交付。Android 离线失败码 67 作为暂时无结果处理，保留持续订阅和原始首点期限，后续新点可以继续更新。
 
 主线程调用原生定位服务。先由宿主同意隐私并授予相应系统权限。Android 的后台通知、热点查询、历史点、离线请求及 H5 助手依附于活动客户端。后台更新须由宿主在前台启用、提供通知、声明平台要求的前台服务权限，并为百度服务声明 `foregroundServiceType="location"`。iOS 宿主提供临时完整精度用途键及用途文案，显式调用 `requestTemporaryPrecision(purposeKey:)` 后读回系统授权。宿主拥有的持续订阅须在后台期间保留。关闭最后一个订阅、撤回同意和销毁调试界面均应释放其拥有的资源。
 

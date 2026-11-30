@@ -10,11 +10,11 @@ import java.util.*;
 public final class MapObjects {
     private final PuntiviaMap owner;
     private final PuntiviaLocation runtime;
-    private final MapView surface;
+    private final MapSurface surface;
     private final Map<String, Overlay> byId = new LinkedHashMap<>();
     private final Map<Overlay, String> ids = new IdentityHashMap<>();
     private BitmapDescriptor icon;
-    MapObjects(PuntiviaMap owner, PuntiviaLocation runtime, MapView surface) {
+    MapObjects(PuntiviaMap owner, PuntiviaLocation runtime, MapSurface surface) {
         this.owner = owner; this.runtime = runtime; this.surface = surface;
     }
     public List<String> identifiers() { owner.requireOpen(); return Collections.unmodifiableList(new ArrayList<>(byId.keySet())); }
@@ -31,13 +31,67 @@ public final class MapObjects {
     }
     private int pixels(float dp) {
         if (!Float.isFinite(dp) || dp <= 0) throw new IllegalArgumentException("A positive width is required");
-        return Math.max(1, Math.round(dp * surface.getResources().getDisplayMetrics().density));
+        return Math.max(1, Math.round(dp * surface.view.getResources().getDisplayMetrics().density));
     }
     /** Adds any documented native option including supplied 3D models and road names. The caller owns its source assets. */
     public void putProviderObject(String id, OverlayOptions options) { put(id, Objects.requireNonNull(options)); }
 
     /** Provides the concrete handle for provider-specific animation, style or collision controls. */
     public Overlay providerObject(String id) { owner.requireOpen(); return byId.get(id); }
+
+    /**
+     * Adds a batch before replacing existing IDs. Incomplete returned batches are removed.
+     * If the SDK throws mid-batch, it exposes no handles for rollback; this map is closed before reporting failure.
+     */
+    public void putProviderObjects(Map<String, ? extends OverlayOptions> options) {
+        owner.requireOpen();
+        List<String> names = new ArrayList<>();
+        List<OverlayOptions> values = new ArrayList<>();
+        for (Map.Entry<String, ? extends OverlayOptions> entry : Objects.requireNonNull(options).entrySet()) {
+            String id = entry.getKey();
+            if (id == null || id.trim().isEmpty()) throw new IllegalArgumentException("A drawing identifier is required");
+            names.add(id);
+            values.add(Objects.requireNonNull(entry.getValue()));
+        }
+        if (values.isEmpty()) return;
+        List<Overlay> added;
+        try { added = surface.getMap().addOverlays(values); }
+        catch (RuntimeException cause) {
+            LocationProblem failure = new LocationProblem("mapClosedAfterBatchFailure", "mapObjects", "The SDK failed during batch insertion");
+            failure.initCause(cause);
+            try { owner.close(); } catch (RuntimeException cleanup) { failure.addSuppressed(cleanup); }
+            throw failure;
+        }
+        if (added == null || added.size() != names.size() || added.contains(null)) {
+            if (added != null) for (Overlay item : added) if (item != null) item.remove();
+            throw new LocationProblem("providerFailed", "mapObjects", "The SDK did not create the complete batch");
+        }
+        List<Overlay> previous = new ArrayList<>();
+        for (int i = 0; i < names.size(); i++) {
+            String id = names.get(i);
+            Overlay replacement = added.get(i);
+            Overlay old = byId.put(id, replacement);
+            ids.put(replacement, id);
+            if (old != null) {
+                ids.remove(old);
+                previous.add(old);
+            }
+        }
+        if (!previous.isEmpty()) surface.getMap().removeOverLays(previous);
+    }
+
+    public void removeAll(Collection<String> identifiers) {
+        owner.requireOpen();
+        Set<String> names = new LinkedHashSet<>(Objects.requireNonNull(identifiers));
+        List<Overlay> removed = new ArrayList<>();
+        for (String id : names) {
+            Overlay value = byId.get(Objects.requireNonNull(id));
+            if (value != null) removed.add(value);
+        }
+        if (removed.isEmpty()) return;
+        surface.getMap().removeOverLays(removed);
+        for (Overlay value : removed) byId.remove(ids.remove(value));
+    }
 
     private void put(String id, OverlayOptions options) {
         owner.requireOpen();
@@ -51,7 +105,7 @@ public final class MapObjects {
     public void marker(String id, GeoPoint point, String title, int zIndex) {
         owner.requireOpen();
         LatLng position = coordinate(point);
-        if (icon == null) icon = MapSymbols.selection(surface.getContext());
+        if (icon == null) icon = MapSymbols.selection(surface.view.getContext());
         put(id, new MarkerOptions().position(position).icon(icon).anchor(.5f, 1f).title(title).zIndex(zIndex).clickable(true));
     }
     public void line(String id, List<GeoPoint> points, int color, float widthDp, int zIndex) {

@@ -16,6 +16,8 @@ Local source integration supports Android 7.0 (API 24) or later and iOS 15 or la
 
 Single and continuous requests have independent initial profiles. Android selects high accuracy and accuracy-first acquisition, and enables per-second valid GNSS reports on a watch. Scan interval and Wi-Fi cache duration inherit the linked SDK. iOS watches have no initial displacement threshold. Hosts can explicitly choose a distance and accuracy target. Hosts can change either profile. Inspector can restore the initial profile, choose the linked SDK defaults and read the serving client's effective options. Android includes the indoor engine. iOS hosts can select a separate indoor package. [Provider settings](contract/provider-settings-en.md) · [Native integration](DEVELOPMENT.md)
 
+`openProviderSession` provides a separate native client, settings and lifetime for independent acquisition or raw provider output alongside the shared stream. Maps expose native batches, traditional annotation factories, native events, camera/control configuration and Android Texture surfaces. See [location services](contract/location-services-en.md) and [map contracts](contract/map-en.md) for platform differences, units and closure behavior.
+
 Location supplements, geofences, coordinate conversion and background delivery have dedicated native APIs. [Location service guide](contract/location-services-en.md)
 
 ## Map home and inspector

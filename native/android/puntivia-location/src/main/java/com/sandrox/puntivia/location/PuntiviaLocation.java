@@ -317,6 +317,12 @@ public final class PuntiviaLocation {
         return new GeofenceMonitor(this, context, listener);
     }
 
+    /** Explicit independent SDK session, including native metre-based output. */
+    public BaiduLocationSession openProviderSession(BaiduLocationSession.Output output, boolean single,
+            BaiduLocationSettings settings, long firstOutcomeTimeoutMs, BaiduLocationSession.Listener listener) {
+        return new BaiduLocationSession(context, this, output, single, settings, firstOutcomeTimeoutMs, listener);
+    }
+
     public LocationAccess accessState() { requireMain(); return LocationAccess.read(context); }
 
     /** Delivers the initial snapshot and subsequent changes on the main thread. */
@@ -467,7 +473,7 @@ public final class PuntiviaLocation {
             receiver = new BDAbstractLocationListener() {
                 @Override public void onConnectHotSpotMessage(String identifier, int state) {
                     long received = System.currentTimeMillis();
-                    main.post(() -> { if (attempt == generation && consent && provider != null) operations.hotspot(state, received); });
+                    main.post(() -> { if (attempt == generation && consent && provider != null) operations.hotspot(identifier, state, received); });
                 }
                 @Override public void onLocDiagnosticMessage(int type, int diagnostic, String message) {
                     long recorded = System.currentTimeMillis();
@@ -526,6 +532,20 @@ public final class PuntiviaLocation {
         requireConsent();
         if (provider == null) throw new LocationProblem("noActiveClient", "provider", "Start a native location request first");
         return provider;
+    }
+
+    String sdkVersion() {
+        requireCoordinateTools();
+        if (provider != null) return provider.getVersion();
+        try {
+            LocationClient idle = new LocationClient(context);
+            try { return idle.getVersion(); }
+            finally { idle.stop(); }
+        } catch (Exception error) {
+            LocationProblem failure = new LocationProblem("providerFailed", "version", "Unable to initialize Baidu version query");
+            failure.initCause(error);
+            throw failure;
+        }
     }
     LocationClient activeWatchClient() {
         LocationClient client = activeClient();

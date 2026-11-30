@@ -7,6 +7,19 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public final class LocationContractTest {
+    @Test public void offlineFailureKeepsContinuousRequestsUntilRecovery() {
+        assertTrue(BaiduLocationResult.temporarilyUnavailable(67));
+        assertFalse(BaiduLocationResult.temporarilyUnavailable(505));
+        int[] updates = {0};
+        FixRequests requests = new FixRequests(() -> fail("A transient failure must not stop this watch"));
+        requests.add(1, false, listener(() -> updates[0]++, () -> fail()), () -> {});
+        requests.deliver(null);
+        LocationProblem failure = assertThrows(LocationProblem.class, () -> BaiduLocationResult.requireSuccess(67));
+        requests.rejectSample(failure, false);
+        requests.deliver(null);
+        assertEquals(2, updates[0]);
+    }
+
     @Test public void reportsOnlySourceAndSatelliteDetailsAvailableForThisFix() {
         LocationDetails network = new LocationDetails(161, null, -1, null, 0, 1);
         assertEquals(LocationDetails.Source.NETWORK, network.source);

@@ -37,6 +37,8 @@ import PuntiviaLocation
         return service.getOfflineCityList() ?? []
     }
     public func installed() throws -> [BMKOLUpdateElement] { try active().getAllUpdateInfo() ?? [] }
+    public func hotCities() throws -> [BMKOLSearchRecord] { try active().getHotCityList() ?? [] }
+    public func cityState(_ cityID: Int32) throws -> BMKOLUpdateElement? { try active().getUpdateInfo(cityID) }
     public func apply(_ action: Action, cityID: Int32) throws -> Bool {
         let service = try active()
         switch action {

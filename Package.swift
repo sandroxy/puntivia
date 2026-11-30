@@ -25,7 +25,7 @@ let package = Package(
                 cSettings: indoor ? [.define("PUNTIVIA_INDOOR")] : [],
                 linkerSettings: [.linkedFramework("CoreLocation"), .linkedFramework("CoreTelephony"),
                                  .linkedFramework("SystemConfiguration"), .linkedFramework("Security"), .linkedLibrary("c++")] + (indoor ? [.linkedFramework("CoreBluetooth"), .linkedFramework("CoreMotion"), .linkedFramework("AdSupport")] : [])),
-        .target(name: "PuntiviaLocation", dependencies: ["BaiduLocationDriver"], path: sources + "PuntiviaLocation"),
+        .target(name: "PuntiviaLocation", dependencies: ["BaiduLocationDriver", "BMKLocationKit"], path: sources + "PuntiviaLocation"),
         .target(name: "BaiduMapDriver", dependencies: ["BaiduMapAPI_Base", "BaiduMapAPI_Map", "BaiduMapAPI_Search", "libzstd"],
                 path: sources + "BaiduMapDriver", linkerSettings: [
                     .linkedFramework("CoreGraphics"), .linkedFramework("CoreLocation"), .linkedFramework("CoreTelephony"),
@@ -37,6 +37,7 @@ let package = Package(
         .target(name: "PuntiviaInspector", dependencies: ["PuntiviaLocation", "PuntiviaMap", "BaiduMapAPI_Base", "BaiduMapAPI_Map", "BaiduMapAPI_Search", "BaiduMapAPI_Utils"], path: sources + "PuntiviaInspector",
                 resources: [.process("Resources")]),
         .testTarget(name: "PuntiviaInspectorTests", dependencies: ["PuntiviaInspector", "PuntiviaLocation"], path: "native/ios/Tests/PuntiviaInspectorTests"),
+        .testTarget(name: "PuntiviaMapTests", dependencies: ["PuntiviaMap", "BaiduMapDriver"], path: "native/ios/Tests/PuntiviaMapTests"),
         .testTarget(name: "PuntiviaLocationTests", dependencies: ["PuntiviaLocation", "BaiduLocationDriver"], path: "native/ios/Tests/PuntiviaLocationTests")
     ]
 )

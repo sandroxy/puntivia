@@ -19,6 +19,19 @@ final class MapEngine {
     private static boolean engineResponded;
     private static boolean joinedRunningEngine;
     private static int generation;
+    private static String configuredKey;
+
+    static boolean hasAccessKey(PuntiviaLocation runtime) { return configuredKey != null || runtime.hasAccessKey(); }
+
+    static void configureAccessKey(PuntiviaLocation runtime, String key) {
+        PuntiviaLocation.requireMain();
+        runtime.requireConsent();
+        if (key == null || key.trim().isEmpty()) throw new IllegalArgumentException("A nonempty map key is required");
+        if (key.equals(configuredKey)) return;
+        if (SDKInitializer.isInitialized()) throw new LocationProblem("configurationConflict", "mapKey", "The map engine is already initialized");
+        SDKInitializer.setApiKey(key);
+        configuredKey = key;
+    }
 
     /** The SDK broadcasts a new result only once. Late searches reuse this consent scope's observed result. */
     private static void observeEngine(PuntiviaLocation runtime) {
@@ -54,7 +67,7 @@ final class MapEngine {
     static void prepare(Context context, PuntiviaLocation runtime) {
         PuntiviaLocation.requireMain();
         runtime.requireConsent();
-        if (!runtime.hasAccessKey()) throw new LocationProblem("missingKey", "configuration", "Missing Baidu AK");
+        if (!hasAccessKey(runtime)) throw new LocationProblem("missingKey", "configuration", "Missing Baidu AK");
         Context app = context.getApplicationContext();
         CoordType system = runtime.coordinateSystem == CoordinateSystem.GCJ02 ? CoordType.GCJ02 : CoordType.BD09LL;
         if (privacy == null) {

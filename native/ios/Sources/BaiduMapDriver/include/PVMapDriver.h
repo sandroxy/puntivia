@@ -11,6 +11,7 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 @interface PVMapDriver : NSObject
+@property(nonatomic, weak, nullable) id<BMKMapViewDelegate> eventDelegate;
 @property(nonatomic, readonly) UIView *view;
 + (void)setConsent:(BOOL)granted NS_SWIFT_NAME(setConsent(_:));
 - (BOOL)acquire:(NSString *)key bd09:(BOOL)bd09 authentication:(void (^)(int))authentication;
@@ -24,6 +25,11 @@ NS_ASSUME_NONNULL_BEGIN
                   renderer:(BMKOverlayView * _Nullable (^)(id<BMKOverlay>))renderer;
 @property(nonatomic, copy, nullable) void (^drawFrame)(BMKMapView *, BMKMapStatus *);
 - (BOOL)removeObject:(NSString *)identifier;
+- (BOOL)putAnnotations:(NSDictionary<NSString *, id<BMKAnnotation>> *)annotations
+              renderer:(BMKAnnotationView * _Nullable (^)(NSString *, id<BMKAnnotation>))renderer;
+- (BOOL)putOverlays:(NSDictionary<NSString *, id<BMKOverlay>> *)overlays
+          renderer:(BMKOverlayView * _Nullable (^)(NSString *, id<BMKOverlay>))renderer;
+- (void)removeObjects:(NSArray<NSString *> *)identifiers;
 - (NSArray<NSString *> *)objectIdentifiers;
 - (void)clearObjects;
 - (BOOL)layer:(NSString *)layer;
@@ -43,6 +49,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setDeviceHeading:(nullable NSNumber *)heading;
 - (void)positionControlsAbove:(CGFloat)bottom;
 - (void)setSatellite:(BOOL)satellite;
+- (void)setBasemap:(BMKMapType)basemap;
 - (void)targetArea:(CLLocationCoordinate2D)coordinate radius:(double)radius;
 - (void)clearTargetArea;
 - (void)setDarkAppearance:(BOOL)dark;

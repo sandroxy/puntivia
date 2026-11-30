@@ -17,7 +17,8 @@ import UIKit
     }
     public var onPlace: ((BasemapPlace) -> Void)?
     public var onObject: ((String) -> Void)? { didSet { driver.objectTap = onObject } }
-    public let view: UIView
+    /// After close, this is an empty view so retaining the closed owner does not retain its native renderer.
+    public private(set) var view: UIView
     public var onCameraChanged: (() -> Void)? {
         didSet { driver.cameraChanged = onCameraChanged }
     }
@@ -94,10 +95,14 @@ import UIKit
         if let degrees, !(0..<360).contains(degrees) { throw LocationProblem("invalidHeading", stage: "map") }
         driver.setDeviceHeading(degrees.map(NSNumber.init(value:)))
     }
-    public enum Basemap { case standard, satellite }
+    public enum Basemap { case standard, satellite, blank }
     public func setBasemap(_ type: Basemap) throws {
-        guard !closed else { throw LocationProblem("mapClosed", stage: "map") }
-        driver.setSatellite(type == .satellite)
+        try requireOpen()
+        switch type {
+        case .standard: driver.setBasemap(.standard)
+        case .satellite: driver.setBasemap(.satellite)
+        case .blank: driver.setBasemap(.none)
+        }
     }
 
     /// Anchor is in map-view points. Omitting it uses the physical center of the view.
@@ -187,5 +192,6 @@ import UIKit
         geocoder = nil
         Self.openMaps.remove(self)
         driver.close()
+        view = UIView()
     }
 }
