@@ -57,7 +57,7 @@ import UIKit
         }
     }
     private func focus() throws {
-        if let center = points["p5"] { try map.moveCamera(to: center, zoom: 16) }
+        if let center = points["p5"] { try map.moveCamera(to: center, zoom: 16); state.focusExample(center, zoom: 16) }
     }
     func cameraChanged() {
         guard clustering, let zoom = map.zoomLevel, Int(floor(zoom)) != lastZoom else { return }

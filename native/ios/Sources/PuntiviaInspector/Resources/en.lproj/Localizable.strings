@@ -428,7 +428,7 @@
 "edit_geometry" = "Edit geometry";
 "undo_vertex" = "Undo vertex";
 "save_geometry" = "Save geometry";
-"geometry_notice" = "Tap the map to add a vertex.";
+"geometry_notice" = "Set the name and type, then add vertices on Map.";
 "selected_places" = "Selected place";
 "remove_confirm" = "Remove this fence?";
 "recent_fix" = "Device fix";
@@ -529,7 +529,7 @@
 "polygon_shape" = "Polygon";
 "new_object" = "New map object";
 "object_name" = "Object name";
-"add_center" = "Add viewport center";
+"add_center" = "Add center point";
 "remove_object" = "Remove object";
 "restore_object" = "Undo removal";
 "selected_route" = "Selected route";
@@ -657,3 +657,7 @@
 
 "history_consent" = "Grant location privacy consent to view saved locations.";
 "history_copy" = "Copy coordinates";
+"draw_on_map" = "Draw on map";
+"drawing_map_hint" = "Tap the map to add vertices, then save the drawing.";
+"show_on_map" = "Show on map";
+"shared_map_notice" = "Results appear on Map. Parameters and drafts stay here.";

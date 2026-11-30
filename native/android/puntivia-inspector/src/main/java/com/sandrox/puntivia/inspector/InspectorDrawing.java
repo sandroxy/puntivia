@@ -27,10 +27,14 @@ final class InspectorDrawing {
     private int sequence, type;
     private Shape removed;
     private EditText name;
+    private String draftName = "";
+    private TextView submit;
+    private final PuntiviaInspectorActivity host;
     private TextView count;
     private final InspectorTools tools;
     private final InspectorToolLayout layout;
-    InspectorDrawing(InspectorTools tools, InspectorToolLayout layout) {
+    InspectorDrawing(PuntiviaInspectorActivity host, InspectorTools tools, InspectorToolLayout layout) {
+        this.host = host;
         this.tools = tools;
         this.layout = layout;
     }
@@ -38,6 +42,7 @@ final class InspectorDrawing {
         id = existing;
         Shape shape = objects.get(existing);
         type = shape == null ? 0 : shape.type;
+        draftName = shape == null ? "" : shape.name;
         vertices.clear();
         if (shape != null)
             vertices.addAll(shape.points);
@@ -65,7 +70,12 @@ final class InspectorDrawing {
         name = new EditText(layout.u.context);
         name.setSingleLine();
         name.setHint(pv_object_name);
-        name.setText(id == null ? "" : objects.get(id).name);
+        name.setText(draftName);
+        name.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            public void onTextChanged(CharSequence s, int start, int before, int count) { draftName = s.toString(); host.refreshDrawing(); }
+            public void afterTextChanged(android.text.Editable s) {}
+        });
         name.setTag("puntivia.objectName");
         layout.page.addView(name);
         InspectorChoiceField choices =
@@ -80,8 +90,9 @@ final class InspectorDrawing {
         count = layout.note("");
         count.setTag("puntivia.vertexCount");
         LinearLayout actions = layout.panel();
-        layout.row(actions, "addCenter", layout.u.s(pv_add_center), "", R.drawable.pv_target,
-                () -> add(map, map.centerPoint()));
+        layout.row(actions, "drawOnMap", layout.u.s(pv_draw_on_map), "", R.drawable.pv_map, () -> {
+            host.beginDrawing(this); if (id != null) map.objects.remove(id); refresh(map);
+        });
         layout.row(actions, "undoVertex", layout.u.s(pv_undo_vertex), "", R.drawable.pv_back, () -> undo(map));
         if (id != null)
             layout.row(actions, "removeObject", layout.u.s(pv_remove_object), id, R.drawable.pv_stop, () -> {
@@ -90,17 +101,7 @@ final class InspectorDrawing {
                 map.objects.remove(id);
                 tools.back();
             });
-        layout.submit(pv_save, "saveGeometry", () -> {
-            if (vertices.size() < type + 1) {
-                count.setText(layout.u.s(pv_choose_vertices) + " · " + vertices.size() + " / " + (type + 1));
-                return;
-            }
-            String key = id == null ? "shape-" + (++sequence) : id, label = name.getText().toString().trim();
-            Shape shape = new Shape(type, label.isEmpty() ? key : label, vertices);
-            plot(map, key, type, shape.name, vertices, false);
-            objects.put(key, shape);
-            tools.back();
-        });
+        submit = layout.submit(pv_save, "saveGeometry", () -> save(map));
         map.view().setFocusable(true);
         map.view().setOnKeyListener((v, key, event) -> {
             if (event.getAction() != KeyEvent.ACTION_DOWN)
@@ -126,14 +127,16 @@ final class InspectorDrawing {
         vertices.add(point);
         refresh(map);
     }
-    private void undo(PuntiviaMap map) {
+    void undo(PuntiviaMap map) {
         if (!vertices.isEmpty())
             vertices.remove(vertices.size() - 1);
         refresh(map);
     }
     private void refresh(PuntiviaMap map) {
-        segments.select(type);
-        count.setText(layout.u.s(pv_choose_vertices) + " · " + vertices.size());
+        if (segments != null) segments.select(type);
+        if (count != null) count.setText(layout.u.s(pv_choose_vertices) + " · " + vertices.size());
+        if (submit != null) submit.setEnabled(canSave());
+        host.refreshDrawing();
         if (vertices.isEmpty())
             map.objects.remove(DRAFT);
         else
@@ -148,13 +151,33 @@ final class InspectorDrawing {
         else
             map.objects.polygon(key, points, FILL, STROKE, 2, 6);
     }
+    boolean canSave() { return vertices.size() >= type + 1; }
+    boolean hasVertices() { return !vertices.isEmpty(); }
+    String title() { return draftName.isEmpty() ? layout.u.s(pv_new_object) : draftName; }
+    String detail() { return layout.u.s(TYPES[type]) + " · " + layout.u.s(pv_choose_vertices) + " " + vertices.size() + "\n" + layout.u.s(pv_drawing_map_hint); }
+    String objectName(String key) { Shape shape = objects.get(key); return shape == null ? null : shape.name; }
+    void save(PuntiviaMap map) {
+        if (!canSave()) return;
+        String key = id == null ? "shape-" + (++sequence) : id;
+        Shape shape = new Shape(type, draftName.trim().isEmpty() ? key : draftName.trim(), vertices);
+        plot(map, key, type, shape.name, vertices, false); objects.put(key, shape);
+        map.objects.remove(DRAFT); host.endDrawing(this); tools.back();
+    }
+    void cancel(PuntiviaMap map) { hideDraft(map); host.endDrawing(this); tools.back(); }
+    void hideDraft(PuntiviaMap map) {
+        if (map == null) return;
+        map.objects.remove(DRAFT);
+        Shape original = objects.get(id);
+        if (original != null) plot(map, id, original.type, original.name, original.points, false);
+    }
+    void renderAll(PuntiviaMap map) { for (Map.Entry<String,Shape> entry : objects.entrySet()) { Shape shape = entry.getValue(); plot(map, entry.getKey(), shape.type, shape.name, shape.points, false); } }
+    void removeAll(PuntiviaMap map) { for (String key : objects.keySet()) map.objects.remove(key); clear(); }
     void leave(PuntiviaMap map) {
         if (map != null) {
-            map.objects.remove(DRAFT);
+            hideDraft(map);
             map.view().setOnKeyListener(null);
         }
-        count = null;
-        name = null;
+        count = null; name = null; submit = null; segments = null;
     }
     void clear() {
         objects.clear();

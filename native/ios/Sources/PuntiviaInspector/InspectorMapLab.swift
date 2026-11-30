@@ -17,9 +17,11 @@ import UIKit
         let installed: Bool
     }
 
-    unowned let screen: InspectorToolsScreen
-    var t: InspectorText { screen.t }
-    var runtime: PuntiviaLocation { screen.owner.runtime }
+    unowned let owner: PuntiviaInspectorController
+    private weak var screen: InspectorToolsScreen?
+    private var page = InspectorToolsScreen.Page.mapLab
+    var t: InspectorText { owner.copy }
+    var runtime: PuntiviaLocation { owner.runtime }
     @Published private(set) var map: PuntiviaMap?
     @Published private(set) var ready = false
     @Published var message = ""
@@ -30,76 +32,44 @@ import UIKit
     @Published var city = "北京"
     @Published var origin = ""
     @Published var destination = ""
-    let drawings = InspectorDrawing()
-    weak var parent: InspectorMapLab?
+    var drawings: InspectorDrawing { owner.drawings }
     var objectID: String?
     @Published var objectName = ""
     @Published var kind = InspectorDrawing.Kind.point
     @Published var vertices = [GeoPoint]()
     var routePath = [GeoPoint](), routeSummary = ""
-    private var fittedRoute = false
     @Published var chosenRoute: Int?
     private(set) var examples: InspectorMapExamples?
     private var search: PuntiviaSearch?, request: Subscription?, packages: OfflineMaps?
 
-    init(screen: InspectorToolsScreen) { self.screen = screen }
+    init(owner: PuntiviaInspectorController) { self.owner = owner }
     func perform(_ action: () throws -> Void) {
-        guard runtime.hasConsent else { screen.owner.accessAction(); return }
+        guard runtime.hasConsent else { owner.accessAction(); return }
         do { try action() }
         catch let e as LocationProblem { message = t.problem(e) }
         catch { message = error.localizedDescription }
     }
-    func open() {
+    func open(on screen: InspectorToolsScreen) {
+        self.screen = screen; self.page = screen.page
+        open()
+    }
+    private func open() {
         guard runtime.hasConsent, map == nil, packages == nil else { return }
         perform {
-            if screen.page == .offline {
+            if page == .offline {
                 packages = try OfflineMaps(runtime: runtime) { [weak self] e in
                     guard let self else { return }
                     self.message = "\(self.t.clock(e.receivedAt)) · \(e.type) · \(e.state)"
                 }
                 return
             }
-            let surface = try PuntiviaMap(runtime: runtime, onTap: { [weak self] point in
-                guard let self else { return }
-                    if self.screen.page == .draw { self.vertex(point); return }
-                    self.message = self.t("map_tap_coordinate") + " · " + self.t.point(point)
-                }, onError: { [weak self] e in
-                guard let self else { return }
-                self.message = self.t.problem(e)
-            })
-            surface.onReady = { [weak self] in self?.noteReady() }
-            surface.onObject = { [weak self] id in
-                guard let self else { return }
-                self.message = self.t("object_id") + " · " + id
-            }
-            surface.onPlace = { [weak self] place in
-                guard let self else { return }
-                if self.screen.page == .draw { self.vertex(place.coordinate); return }
-                self.message = [self.t("map_place"), place.name, place.id, self.t.point(place.coordinate)]
-                    .compactMap { $0 }.joined(separator: " · ")
-            }
+            let surface = try owner.mapScreen.toolSurface(for: self)
             map = surface
-            if screen.page == .mapLab {
-                examples = try InspectorMapExamples(state: self, map: surface)
-                surface.onCameraChanged = { [weak self] in self?.examples?.cameraChanged() }
-            }
-            surface.setDarkAppearance(screen.traitCollection.userInterfaceStyle == .dark)
-            surface.appear()
+            if page == .mapLab { examples = try InspectorMapExamples(state: self, map: surface) }
             ready = surface.isReady
-            surface.setLabelLanguage(t.usesChineseLabels ? .chinese : .english)
-            if [.routes, .mapSearch].contains(screen.page) { search = try PuntiviaSearch(runtime: runtime) }
-            if screen.page == .draw {
-                if let base = parent?.map, let center = base.centerPoint {
-                    try surface.moveCamera(to: center, zoom: base.zoomLevel)
-                }
-                paintDraft()
-            }
-            if screen.page == .routeDetail, routePath.count >= 2 {
-                try surface.putObject("route", .line(routePath, color: .pvSuccess, width: 4), order: 5)
-                message = routeSummary
-                fitVisibleRoute()
-            }
-            if screen.page == .routes && origin.isEmpty {
+            if [.routes, .mapSearch].contains(page) { search = try PuntiviaSearch(runtime: runtime) }
+            if page == .routeDetail, routePath.count >= 2 { message = routeSummary }
+            if page == .routes && origin.isEmpty {
                 origin = try coordinates(example(39.90882, 116.39747))
                 destination = try coordinates(example(39.9150, 116.4095))
             }
@@ -115,7 +85,8 @@ import UIKit
         paintDraft()
     }
     func undoVertex() { if !vertices.isEmpty { vertices.removeLast(); paintDraft() } }
-    private func paintDraft() {
+    func paintDraft() {
+        owner.mapScreen.refreshWorkspace()
         guard let map else { return }
         perform {
             let id = "puntivia.editor.preview"
@@ -128,14 +99,55 @@ import UIKit
         }
     }
     func fitVisibleRoute() {
-        guard screen.page == .routeDetail, !fittedRoute, let map, map.isReady,
-            map.view.bounds.width > 48, map.view.bounds.height > 48, routePath.count >= 2
-        else { return }
-        do { try map.fit(routePath, padding: 24); fittedRoute = true } catch let e as LocationProblem {
-            message = t.problem(e)
-        } catch {}
+        guard routePath.count >= 2 else { return }
+        perform {
+            try map?.putObject("puntivia.route", .line(routePath, color: .pvSuccess, width: 4), order: 5)
+            owner.mapScreen.fitWorkspace(routePath)
+        }
     }
-    private func noteReady() { if map != nil { ready = true; fitVisibleRoute() } }
+    func surfaceClosed() { examples?.close(); examples = nil; map = nil; ready = false }
+    func mapReady() {
+        if page == .offline { return }
+        if map == nil {
+            open()
+            perform {
+                if [.mapLab, .draw].contains(page), let map { for object in drawings.objects { try object.draw(on: map) } }
+                if routePath.count >= 2 { try map?.putObject("puntivia.route", .line(routePath, color: .pvSuccess, width: 4), order: 5) }
+            }
+        }
+        ready = true; examples?.cameraChanged()
+    }
+    func focusExample(_ point: GeoPoint, zoom: Double) {
+        owner.mapScreen.stageWorkspace { try $0.moveCamera(to: point, zoom: zoom) }
+    }
+    func cameraChanged() { examples?.cameraChanged() }
+    func objectSelected(_ id: String) {
+        if let object = drawings.objects.first(where: { $0.id == id }) { message = object.name }
+    }
+    func beginDrawing() {
+        open()
+        if let objectID { perform { try map?.removeObject(objectID) } }
+        owner.mapScreen.beginDrawing(self); paintDraft()
+    }
+    func saveDrawing() {
+        perform {
+            guard let map else { throw LocationProblem("closed", stage: "drawing") }
+            try drawings.save(id: objectID, name: objectName, kind: kind, points: vertices, map: map)
+            try map.removeObject("puntivia.editor.preview")
+            owner.mapScreen.endDrawing(self); page = .mapLab; screen?.back()
+        }
+    }
+    func hideDraft() {
+        guard let map else { return }
+        try? map.removeObject("puntivia.editor.preview")
+        if let objectID, let object = drawings.objects.first(where: { $0.id == objectID }) { try? object.draw(on: map) }
+    }
+    func cancelDrawing() { hideDraft(); owner.mapScreen.endDrawing(self); page = .mapLab; screen?.back() }
+    func leave(_ page: InspectorToolsScreen.Page) {
+        if page == .draw { hideDraft(); owner.mapScreen.endDrawing(self) }
+        if [.mapSearch, .routes].contains(page) { request?.close(); request = nil }
+        if self.page == page { screen = nil }
+    }
     func example(_ latitude: Double, _ longitude: Double) throws -> GeoPoint {
         let point = try GeoPoint(latitude: latitude, longitude: longitude, coordinateSystem: .gcj02)
         return runtime.coordinateSystem == .gcj02 ? point : try runtime.operations.convert(point, to: runtime.coordinateSystem)
@@ -162,11 +174,14 @@ import UIKit
         try map.putObject("origin", .marker(a, title: t("input_start")), order: 3)
         try map.putObject("destination", .marker(c, title: t("input_end")), order: 4)
         try map.moveCamera(to: b, zoom: 16)
+        focusExample(b, zoom: 16)
         message = map.objectIdentifiers.joined(separator: " · ")
     }
     func clearObjects() throws {
+        if let map {
+            for id in drawings.objects.map(\.id) + ["area", "path", "origin", "destination"] { try map.removeObject(id) }
+        }
         drawings.clear()
-        try map?.clearObjects()
         message = t("map_objects") + " · 0"
     }
     func toggle(_ layer: PuntiviaMap.Layer) throws {
@@ -177,7 +192,7 @@ import UIKit
     func readFloor() throws {
         floor = try map?.indoorFloor()
         message = t("shown_floor") + " · " + (floor?.displayedFloor ?? "—") + "\n"
-            + t("device_floor") + " · " + (screen.owner.mapScreen.fix?.details.floor ?? "—")
+            + t("device_floor") + " · " + (owner.mapScreen.fix?.details.floor ?? "—")
     }
     func switchFloor(_ name: String) throws {
         guard let id = floor?.buildingID, let map else { return }
@@ -191,10 +206,10 @@ import UIKit
             guard let self else { return [] }
             return (result.poiInfoList ?? []).enumerated().map { index, item in
                 Row(id: "place\(index)", title: item.name ?? "—", detail: item.address ?? "") { [weak self] in
-                    guard let self, let map = self.map, let search = self.search else { return }
+                    guard let self, let search = self.search else { return }
                     self.perform {
                         let point = try search.coordinate(of: item.pt)
-                        try map.setPoint(point, center: true)
+                        self.owner.mapScreen.showWorkspacePoint(point)
                         self.message = [self.t("place_results"), item.name, item.uid, self.t.point(point)].compactMap { $0 }.joined(separator: " · ")
                     }
                 }
@@ -206,7 +221,7 @@ import UIKit
         chosenRoute = nil
         routeSummary = ""
         routePath = []
-        try map?.removeObject("route")
+        try map?.removeObject("puntivia.route")
         switch kind {
         case "plan_walk":
             let opt = BMKWalkingRoutePlanOption(); opt.from = from; opt.to = to
@@ -261,7 +276,8 @@ import UIKit
         chosenRoute = index
         routeSummary = t("preview_route") + " \(index) · \(line.distance) m"
         message = routeSummary
-        screen.openWorkspace(.routeDetail)
+        screen?.openWorkspace(.routeDetail)
+        fitVisibleRoute()
     }
     private func submit<T>(_ query: MapQuery<T>, rows makeRows: @escaping (T) -> [Row]) throws {
         guard let search else { return }
@@ -300,7 +316,15 @@ import UIKit
         request?.close(); request = nil
         search?.close(); search = nil
         packages?.close(); packages = nil
-        map?.disappear(); map?.close(); map = nil
+        if page == .draw, let map {
+            try? map.removeObject("puntivia.editor.preview")
+            if let objectID, let object = drawings.objects.first(where: { $0.id == objectID }) { try? object.draw(on: map) }
+        }
+        owner.mapScreen.releaseWorkspace(self)
+        map = nil
         rows = []; floor = nil; ready = false; message = ""; selectedCity = nil
+        objectID = nil; objectName = ""; vertices = []; kind = .point
+        routePath = []; routeSummary = ""; chosenRoute = nil
+        term = "公园"; city = "北京"; origin = ""; destination = ""
     }
 }

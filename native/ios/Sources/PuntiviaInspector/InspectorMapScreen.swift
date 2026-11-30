@@ -13,7 +13,16 @@ import UIKit
     private var headingWatch: Subscription?, bearing: Double?
     private let recenter = UIButton(type: .system), north = UIButton(type: .system)
     private let deviceAddress = InspectorAddress(), pickedAddress = InspectorAddress()
-    private var map: PuntiviaMap?, timer: Timer?
+    private(set) var map: PuntiviaMap?
+    private var timer: Timer?
+    private let workspaces = NSHashTable<InspectorMapLab>.weakObjects()
+    private weak var drawing: InspectorMapLab?
+    private let drawingCrosshair = UIImageView()
+    private let drawingPanel = UIStackView(), drawingTitle = UILabel(), drawingNote = UILabel()
+    private let drawingSave = UIButton(type: .system), drawingCancel = UIButton(type: .system)
+    private let drawingAdd = UIButton(type: .system), drawingUndo = UIButton(type: .system)
+    private var recenterToSheet: NSLayoutConstraint!, recenterToDrawing: NSLayoutConstraint!
+    private var workspaceFocus: ((PuntiviaMap) throws -> Void)?
     private(set) var selectedPlace: BasemapPlace?
     var inspectedAddress: PlaceAddress? { selected == nil ? deviceAddress.result : pickedAddress.result }
     private(set) var fix: LocationFix?
@@ -97,10 +106,46 @@ import UIKit
         view.addSubview(toolbar)
         toolbar.translatesAutoresizingMaskIntoConstraints = false
         toolbar.axis = .horizontal
+        toolbar.spacing = 8
         toolbar.alignment = .center
         toolbar.accessibilityIdentifier = "puntivia.toolbar"
         toolbar.addArrangedSubview(InspectorStyle.brand())
         toolbar.addArrangedSubview(UIView())
+        for button in [drawingCancel, drawingSave, drawingAdd, drawingUndo] {
+            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        }
+        for button in [drawingCancel, drawingSave] { toolbar.addArrangedSubview(button) }
+        drawingCancel.addAction(UIAction { [weak self] _ in self?.drawing?.cancelDrawing() }, for: .touchUpInside)
+        drawingSave.addAction(UIAction { [weak self] _ in self?.drawing?.saveDrawing() }, for: .touchUpInside)
+        drawingAdd.addAction(UIAction { [weak self] _ in
+            guard let self, let native = self.map?.view as? BMKMapView, self.map?.isReady == true else { return }
+            let coordinate = native.convert(self.drawingAnchor, toCoordinateFrom: self.slot)
+            self.drawing?.perform {
+                try self.drawing?.vertex(self.owner.runtime.mapPoint(latitude: coordinate.latitude, longitude: coordinate.longitude))
+            }
+        }, for: .touchUpInside)
+        drawingUndo.addAction(UIAction { [weak self] _ in self?.drawing?.undoVertex() }, for: .touchUpInside)
+        drawingSave.accessibilityIdentifier = "puntivia.mapSaveGeometry"
+        drawingCancel.accessibilityIdentifier = "puntivia.mapCancelGeometry"
+        drawingAdd.accessibilityIdentifier = "puntivia.addCenter"
+        drawingUndo.accessibilityIdentifier = "puntivia.undoVertex"
+        drawingTitle.font = InspectorStyle.text(18, .semibold); drawingTitle.textColor = .pvInk
+        drawingTitle.numberOfLines = 2; drawingNote.numberOfLines = 2
+        drawingNote.font = InspectorStyle.text(12); drawingNote.textColor = .pvSub
+        drawingNote.accessibilityIdentifier = "puntivia.vertexCount"
+        drawingPanel.axis = .vertical; drawingPanel.spacing = 8
+        drawingPanel.isLayoutMarginsRelativeArrangement = true
+        drawingPanel.layoutMargins = .init(top: 14, left: 14, bottom: 14, right: 14)
+        drawingPanel.backgroundColor = .pvPane; drawingPanel.layer.cornerRadius = 23; drawingPanel.layer.borderWidth = 1
+        drawingPanel.translatesAutoresizingMaskIntoConstraints = false
+        let drawingActions = UIStackView(arrangedSubviews: [drawingAdd, drawingUndo]); drawingActions.spacing = 8
+        drawingActions.distribution = .fillEqually
+        [drawingTitle, drawingNote, drawingActions].forEach(drawingPanel.addArrangedSubview)
+        drawingPanel.accessibilityIdentifier = "puntivia.drawingPanel"
+        view.addSubview(drawingPanel)
+        drawingCrosshair.image = InspectorStyle.icon("target", size: 28); drawingCrosshair.tintColor = .pvAccent
+        drawingCrosshair.isUserInteractionEnabled = false; drawingCrosshair.accessibilityElementsHidden = true
+        drawingCrosshair.bounds = CGRect(x: 0, y: 0, width: 28, height: 28); view.addSubview(drawingCrosshair)
         view.addSubview(sheet)
         sheet.accessibilityIdentifier = "puntivia.sheet"
         sheet.translatesAutoresizingMaskIntoConstraints = false
@@ -153,18 +198,24 @@ import UIKit
             sheet.widthAnchor.constraint(lessThanOrEqualToConstant: 490), width,
             sheet.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -112),
             recenter.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -16),
-            recenter.bottomAnchor.constraint(equalTo: sheet.topAnchor, constant: -10),
             recenter.heightAnchor.constraint(equalToConstant: 48),
             recenter.widthAnchor.constraint(greaterThanOrEqualToConstant: 48),
             north.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -16),
             north.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
             north.widthAnchor.constraint(equalToConstant: 49), north.heightAnchor.constraint(equalToConstant: 49),
+            drawingPanel.leadingAnchor.constraint(equalTo: sheet.leadingAnchor),
+            drawingPanel.trailingAnchor.constraint(equalTo: sheet.trailingAnchor),
+            drawingPanel.bottomAnchor.constraint(equalTo: sheet.bottomAnchor),
         ])
+        recenterToSheet = recenter.bottomAnchor.constraint(equalTo: sheet.topAnchor, constant: -10)
+        recenterToDrawing = recenter.bottomAnchor.constraint(equalTo: drawingPanel.topAnchor, constant: -10)
+        recenterToSheet.isActive = true
         render()
     }
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         sheet.resize(available: view.safeAreaLayoutGuide.layoutFrame.height)
+        drawingCrosshair.center = slot.convert(drawingAnchor, to: view)
         let paper = UIColor.pvCanvas.resolvedColor(with: traitCollection)
         toolbarFade.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: toolbar.frame.maxY + 45)
         toolbarFade.colors = [paper.cgColor, paper.withAlphaComponent(0.70).cgColor, paper.withAlphaComponent(0).cgColor]
@@ -186,7 +237,27 @@ import UIKit
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         presentedOnMap = true
-        scheduleFocus()
+        scheduleFocus(); applyWorkspaceFocus()
+    }
+    override var canBecomeFirstResponder: Bool { drawing != nil || super.canBecomeFirstResponder }
+    override var keyCommands: [UIKeyCommand]? {
+        guard drawing != nil else { return super.keyCommands }
+        return [UIKeyCommand.inputLeftArrow, UIKeyCommand.inputRightArrow, UIKeyCommand.inputUpArrow,
+            UIKeyCommand.inputDownArrow, "\r", "\u{8}"].map { UIKeyCommand(input: $0, modifierFlags: [], action: #selector(editDrawingWithKey(_:))) }
+    }
+    @objc private func editDrawingWithKey(_ command: UIKeyCommand) {
+        guard let drawing, let map, let point = map.centerPoint, let key = command.input else { return }
+        if key == "\r" { drawingAdd.sendActions(for: .touchUpInside); return }
+        if key == "\u{8}" { drawing.undoVertex(); return }
+        var anchor = CGPoint(x: map.view.bounds.midX, y: map.view.bounds.midY)
+        switch key {
+        case UIKeyCommand.inputLeftArrow: anchor.x += 16
+        case UIKeyCommand.inputRightArrow: anchor.x -= 16
+        case UIKeyCommand.inputUpArrow: anchor.y += 16
+        case UIKeyCommand.inputDownArrow: anchor.y -= 16
+        default: return
+        }
+        drawing.perform { try map.moveCamera(to: point, anchor: anchor) }
     }
     private func configure(_ control: UIButton, id: String, selector: Selector) {
         control.accessibilityIdentifier = "puntivia." + id
@@ -240,6 +311,8 @@ import UIKit
         map?.clearLocation()
     }
     func closeMap() {
+        workspaces.allObjects.forEach { $0.surfaceClosed() }
+        drawing = nil; workspaceFocus = nil
         if appeared { map?.disappear() }
         appeared = false
         map?.close()
@@ -262,7 +335,65 @@ import UIKit
         pendingReference = false
         if isViewLoaded { render() }
     }
-    private func ensureMap() {
+    func toolSurface(for workspace: InspectorMapLab) throws -> PuntiviaMap {
+        loadViewIfNeeded()
+        guard owner.runtime.hasConsent else { throw LocationProblem("privacyRequired", stage: "map") }
+        ensureMap(appear: owner.selectedIndex == 0)
+        guard let map else { throw mapError ?? LocationProblem("mapUnavailable", stage: "map") }
+        workspaces.add(workspace)
+        return map
+    }
+    func releaseWorkspace(_ workspace: InspectorMapLab) {
+        workspaces.remove(workspace)
+        if drawing === workspace { drawing = nil; render() }
+    }
+    func beginDrawing(_ workspace: InspectorMapLab) {
+        if drawing !== workspace { drawing?.hideDraft() }
+        workspaceFocus = nil
+        drawing = workspace; centerOnNextFix = false; pendingFocus = nil
+        selected = nil; selectedPlace = nil; map?.clearPoint()
+        owner.projectMap(); refreshWorkspace(); becomeFirstResponder()
+    }
+    func endDrawing(_ workspace: InspectorMapLab) {
+        guard drawing === workspace else { return }
+        drawing = nil; render()
+    }
+    func refreshWorkspace() { if drawing != nil { render() } }
+    private var drawingAnchor: CGPoint {
+        slot.convert(CGPoint(x: view.bounds.midX, y: (toolbar.frame.maxY + drawingPanel.frame.minY) / 2), from: view)
+    }
+    func stageWorkspace(_ action: @escaping (PuntiviaMap) throws -> Void) {
+        centerOnNextFix = false; pendingFocus = nil; workspaceFocus = action; applyWorkspaceFocus()
+    }
+    func showWorkspace(_ action: @escaping (PuntiviaMap) throws -> Void) {
+        drawing?.hideDraft(); drawing = nil; render()
+        centerOnNextFix = false; pendingFocus = nil; workspaceFocus = action
+        owner.projectMap(); applyWorkspaceFocus()
+    }
+    func showWorkspacePoint(_ point: GeoPoint) {
+        showWorkspace { [weak self] _ in self?.pick(point) }
+    }
+    func fitWorkspace(_ points: [GeoPoint]) {
+        selected = nil; selectedPlace = nil; pickedAddress.clear(); map?.clearPoint(); updateArea()
+        showWorkspace { [weak self] map in
+            guard let self else { return }
+            self.view.layoutIfNeeded()
+            try map.fit(points, padding: 24)
+            guard let center = map.centerPoint, let zoom = map.zoomLevel else { return }
+            let top = self.toolbar.frame.maxY + 16
+            let bottom = (self.drawing == nil ? self.sheet.settledTop : self.drawingPanel.frame.minY) - 16
+            let height = max(80, bottom - top)
+            let adjustment = log2(max(1, map.view.bounds.height / height))
+            let anchor = self.slot.convert(CGPoint(x: self.view.bounds.midX, y: (top + bottom) / 2), from: self.view)
+            try map.moveCamera(to: center, zoom: max(4, zoom - adjustment), anchor: anchor)
+        }
+    }
+    private func applyWorkspaceFocus() {
+        guard let action = workspaceFocus, let map, map.isReady, owner.selectedIndex == 0, view.window != nil else { return }
+        workspaceFocus = nil
+        do { try action(map) } catch let error as LocationProblem { mapError = error; render() } catch {}
+    }
+    private func ensureMap(appear: Bool = true) {
         if map == nil && !mapFailed {
             do {
                 let surface = try PuntiviaMap(
@@ -271,7 +402,10 @@ import UIKit
                         self?.mapError = $0
                         self?.render()
                     })
-                surface.onCameraChanged = { [weak self] in self?.updateCompass() }
+                surface.onCameraChanged = { [weak self] in
+                    self?.updateCompass(); self?.workspaces.allObjects.forEach { $0.cameraChanged() }
+                }
+                surface.onObject = { [weak self] id in self?.workspaces.allObjects.forEach { $0.objectSelected(id) } }
                 surface.onCameraGesture = { [weak self] in
                     self?.centerOnNextFix = false
                     self?.pendingFocus = nil
@@ -281,6 +415,7 @@ import UIKit
                 surface.onLongPress = { [weak self] in self?.pick($0) }
                 surface.onReady = { [weak self] in
                     try? self?.applyViewport(); self?.scheduleFocus()
+                    self?.workspaces.allObjects.forEach { $0.mapReady() }; self?.refreshWorkspace(); self?.applyWorkspaceFocus()
                 }
                 try surface.setBasemap(satellite ? .satellite : .standard)
                 surface.setLabelLanguage(t.usesChineseLabels ? .chinese : .english)
@@ -295,9 +430,9 @@ import UIKit
                 mapFailed = true
             } catch { mapFailed = true }
         }
-        if let map, !appeared {
-            map.appear()
+        if appear, let map, !appeared {
             appeared = true
+            map.appear()
             scheduleFocus()
         }
         if pendingReference, map != nil {
@@ -321,6 +456,7 @@ import UIKit
     }
 
     private func pick(_ point: GeoPoint, place: BasemapPlace? = nil) {
+        if let drawing { drawing.vertex(point); return }
         guard let map else { return }
         do {
             try map.setPoint(point, center: false)
@@ -406,7 +542,8 @@ import UIKit
         view.layoutIfNeeded()
         let safe = view.safeAreaLayoutGuide.layoutFrame
         guard slot.bounds.width > 0, sheet.frame.width > 0 else { return }
-        let anchor = slot.convert(CGPoint(x: safe.midX, y: (toolbar.frame.maxY + sheet.settledTop) / 2), from: view)
+        let bottom = drawing == nil ? sheet.settledTop : drawingPanel.frame.minY
+        let anchor = slot.convert(CGPoint(x: safe.midX, y: (toolbar.frame.maxY + bottom) / 2), from: view)
         pendingFocus = nil
         do { try map.moveCamera(to: point, anchor: anchor) } catch let
             error as LocationProblem
@@ -455,7 +592,7 @@ import UIKit
         slot.accessibilityValue = map?.centerPoint.map(t.point)
         placeMarker(selectedMarker, point: selected, pin: true)
         placeMarker(deviceMarker, point: owner.ready ? fix?.coordinate : nil, pin: false)
-        north.isHidden = map == nil
+        north.isHidden = map == nil || drawing != nil
         let degrees = map?.northAngle ?? 0
         needle.transform = CGAffineTransform(rotationAngle: degrees * .pi / 180)
         north.accessibilityValue = "\(Int(degrees.rounded()))°"
@@ -540,6 +677,28 @@ import UIKit
     }
     private func render() {
         guard isViewLoaded else { return }
+        let editing = drawing != nil && owner.runtime.hasConsent
+        drawingCrosshair.isHidden = !editing
+        (toolbar.arrangedSubviews.first as? UIStackView)?.arrangedSubviews.last?.isHidden = editing
+        drawingPanel.isHidden = !editing; drawingSave.isHidden = !editing; drawingCancel.isHidden = !editing
+        sheet.isHidden = editing; north.isHidden = editing
+        recenterToSheet?.isActive = !editing; recenterToDrawing?.isActive = editing
+        if let drawing, editing {
+            drawingTitle.text = drawing.objectName.isEmpty ? t("new_object") : drawing.objectName
+            drawingNote.text = t(drawing.kind.label) + " · " + t("choose_vertices") + " " + String(drawing.vertices.count)
+                + "\n" + t("drawing_map_hint")
+            InspectorStyle.capsule(drawingSave, title: t("save"), symbol: "check")
+            drawingSave.configuration?.baseBackgroundColor = .pvInk; drawingSave.configuration?.baseForegroundColor = .pvCanvas
+            InspectorStyle.capsule(drawingCancel, title: t("cancel"), symbol: "close")
+            InspectorStyle.capsule(drawingAdd, title: t("add_center"), symbol: "target")
+            InspectorStyle.capsule(drawingUndo, title: t("undo_vertex"), symbol: "back")
+            drawingSave.isEnabled = drawing.vertices.count >= drawing.kind.rawValue + 1
+            drawingAdd.isEnabled = map?.isReady == true && map?.centerPoint != nil
+            drawingAdd.alpha = drawingAdd.isEnabled ? 1 : 0.4
+            drawingUndo.isEnabled = !drawing.vertices.isEmpty
+            drawingSave.alpha = drawingSave.isEnabled ? 1 : 0.4; drawingUndo.alpha = drawingUndo.isEnabled ? 1 : 0.4
+            drawingPanel.layer.borderColor = UIColor.pvLine.resolvedColor(with: traitCollection).cgColor
+        }
         let allowed = owner.runtime.hasConsent
         let age = fix.map { self.age(of: $0) } ?? 0
         let missingKey = allowed && mapError?.code == "missingKey"

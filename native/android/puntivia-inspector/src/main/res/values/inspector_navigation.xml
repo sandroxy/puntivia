@@ -52,4 +52,8 @@
     <string name="pv_history_open_record">View record</string>
     <string name="pv_history_consent">Grant location privacy consent to view saved locations.</string>
     <string name="pv_history_copy">Copy coordinates</string>
+    <string name="pv_draw_on_map">Draw on map</string>
+    <string name="pv_drawing_map_hint">Tap the map to add vertices, then save the drawing.</string>
+    <string name="pv_show_on_map">Show on map</string>
+    <string name="pv_shared_map_notice">Results appear on Map. Parameters and drafts stay here.</string>
 </resources>

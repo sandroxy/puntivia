@@ -215,6 +215,9 @@ final class InspectorTools {
         navigate(next, false);
     }
     void open(Page selected) {
+        if (tabIndex != 1 && (selected == Page.MAP_LAB || selected == Page.MAP_SEARCH || selected == Page.ROUTES || selected == Page.OFFLINE_MAPS)) {
+            host.openMapTool(selected); return;
+        }
         navigate(selected, true);
     }
     private void navigate(Page selected, boolean push) {

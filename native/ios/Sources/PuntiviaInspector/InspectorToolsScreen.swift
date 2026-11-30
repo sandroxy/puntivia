@@ -26,7 +26,7 @@ final class ToolUpdates: ObservableObject {}
   var historyRecord: InspectorHistoryRecord?
   let backToMap: Bool
   let updates = ToolUpdates()
-  lazy var mapTools = InspectorMapLab(screen: self)
+  lazy var mapTools = owner.mapTools(for: page)
   private lazy var ownLocationTools = InspectorLocationServices(screen: self)
   var sharedLocationTools: InspectorLocationServices?
   var locationTools: InspectorLocationServices { sharedLocationTools ?? ownLocationTools }
@@ -80,14 +80,14 @@ final class ToolUpdates: ObservableObject {}
   override func viewWillAppear(_ animated: Bool) {
     super.viewWillAppear(animated)
     if page == .history { owner.history.reload() }
-    if [.mapLab, .mapSearch, .routes, .offline, .draw, .routeDetail].contains(page) { mapTools.open() }
+    if [.mapLab, .mapSearch, .routes, .offline, .draw, .routeDetail].contains(page) { mapTools.open(on: self) }
     refreshValues()
   }
   override func viewWillDisappear(_ animated: Bool) {
     super.viewWillDisappear(animated)
     if isMovingFromParent || isBeingDismissed {
       stopOwned()
-      mapTools.close(); stopSearch(); if sharedLocationTools == nil { locationTools.leave() }
+      mapTools.leave(page); stopSearch(); if sharedLocationTools == nil { locationTools.leave() }
     }
   }
   override var canBecomeFirstResponder: Bool { page == .draw || super.canBecomeFirstResponder }
@@ -120,6 +120,7 @@ final class ToolUpdates: ObservableObject {}
     navigationController?.pushViewController(next, animated: true)
   }
   func open(_ page: Page) {
+    if [.mapLab, .mapSearch, .routes, .offline].contains(page) { owner.openMapTool(page); return }
     if page == .settings {
       let editor = owner.configurationEditor
       editor.select(editor.single, runtime: owner.runtime)
@@ -146,7 +147,9 @@ final class ToolUpdates: ObservableObject {}
   }
   func openWorkspace(_ page: Page, shape: InspectorDrawing.Shape? = nil) {
     let next = InspectorToolsScreen(owner: owner, page: page)
-    next.mapTools.parent = mapTools
+    if page == .draw, shape == nil {
+      next.mapTools.objectID = nil; next.mapTools.objectName = ""; next.mapTools.kind = .point; next.mapTools.vertices = []
+    }
     if let shape {
       next.mapTools.objectID = shape.id
       next.mapTools.objectName = shape.name
@@ -188,7 +191,6 @@ final class ToolUpdates: ObservableObject {}
   }
   func showMap() { owner.selectTab(0) }
   func pauseForTab() {
-    mapTools.map?.disappear()
     stopSearch()
     stopOwned()
   }
@@ -221,7 +223,6 @@ final class ToolUpdates: ObservableObject {}
     geocoder = nil
   }
   func clearPrivate() {
-    mapTools.close()
     locationTools.clear()
     stopSearch()
     referenceAddress = nil; lookupPoint = nil; lookupResult = nil; lookupError = nil

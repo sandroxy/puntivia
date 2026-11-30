@@ -51,7 +51,7 @@ final class InspectorMapExamples {
         if (utilities == null) utilities = new MapUtilities(host, host.runtime);
         return utilities;
     }
-    private void focus() { map.moveCamera(points.get("p5"), 16f, null, false); }
+    private void focus() { map.moveCamera(points.get("p5"), 16f, null, false); host.stageWorkspace(points.get("p5"), 16f); }
     private List<LatLng> coordinates() {
         List<LatLng> out = new ArrayList<>();
         for (GeoPoint point : points.values()) out.add(new LatLng(point.latitude, point.longitude));

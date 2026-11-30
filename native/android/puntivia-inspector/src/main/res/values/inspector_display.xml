@@ -41,7 +41,7 @@
     <string name="pv_edit_geometry">Edit geometry</string>
     <string name="pv_undo_vertex">Undo vertex</string>
     <string name="pv_save_geometry">Save geometry</string>
-    <string name="pv_geometry_notice">Tap the map to add a vertex.</string>
+    <string name="pv_geometry_notice">Set the name and type, then add vertices on Map.</string>
     <string name="pv_selected_places">Selected place</string>
     <string name="pv_remove_confirm">Remove this fence?</string>
     <string name="pv_recent_fix">Device fix</string>
@@ -142,7 +142,7 @@
     <string name="pv_polygon_shape">Polygon</string>
     <string name="pv_new_object">New map object</string>
     <string name="pv_object_name">Object name</string>
-    <string name="pv_add_center">Add viewport center</string>
+    <string name="pv_add_center">Add center point</string>
     <string name="pv_remove_object">Remove object</string>
     <string name="pv_restore_object">Undo removal</string>
     <string name="pv_selected_route">Selected route</string>

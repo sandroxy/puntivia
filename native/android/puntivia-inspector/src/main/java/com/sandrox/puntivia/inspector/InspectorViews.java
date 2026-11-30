@@ -45,6 +45,10 @@ final class InspectorViews {
     final SheetDetents sheet;
     private final FrameLayout.LayoutParams cardParams, targetParams, toolbarParams, compassParams, dockParams;
     final View deviceMarker, selectedMarker;
+    final LinearLayout drawingPanel;
+    final ImageView drawingCrosshair;
+    final TextView drawingTitle, drawingNote, drawingSave, drawingCancel, drawingAdd, drawingUndo;
+    private final FrameLayout.LayoutParams drawingParams;
 
     InspectorViews(Context context, int accentColor) {
         this.context = context;
@@ -230,6 +234,30 @@ final class InspectorViews {
         addTab(1, pv_tools, R.drawable.pv_tools);
         addTab(2, pv_history, R.drawable.pv_history);
         addTab(3, pv_application, R.drawable.pv_settings);
+        drawingCrosshair = icon(R.drawable.pv_target, accent); drawingCrosshair.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        mapPage.addView(drawingCrosshair, new FrameLayout.LayoutParams(dp(28), dp(28)));
+        drawingPanel = column(); drawingPanel.setPadding(dp(14), dp(14), dp(14), dp(14));
+        drawingPanel.setBackground(shape(pane, 21, true)); drawingPanel.setTag("puntivia.drawingPanel");
+        drawingTitle = text(18, ink, true); drawingNote = text(12, sub, false); drawingNote.setTag("puntivia.vertexCount");
+        drawingNote.setPadding(0, dp(6), 0, dp(10));
+        drawingPanel.addView(drawingTitle); drawingPanel.addView(drawingNote);
+        drawingSave = button(pv_save, "mapSaveGeometry", () -> {});
+        drawingCancel = button(pv_cancel, "mapCancelGeometry", () -> {});
+        drawingAdd = button(pv_add_center, "addCenter", () -> {});
+        drawingUndo = button(pv_undo_vertex, "undoVertex", () -> {});
+        for (TextView button : new TextView[]{drawingSave, drawingCancel, drawingAdd, drawingUndo}) {
+            button.setMinHeight(dp(44)); button.setTextColor(ink); button.setBackground(shape(wash, 22, true));
+        }
+        drawingSave.setTextColor(canvas); drawingSave.setBackground(shape(ink, 22, true));
+        toolbar.addView(new View(context), new LinearLayout.LayoutParams(0, 1, 1));
+        toolbar.addView(drawingCancel); LinearLayout.LayoutParams saveMargin = new LinearLayout.LayoutParams(-2, -2); saveMargin.leftMargin = dp(6);
+        toolbar.addView(drawingSave, saveMargin);
+        LinearLayout actions = row(); actions.addView(drawingAdd, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams undoMargin = new LinearLayout.LayoutParams(0, -2, 1); undoMargin.leftMargin = dp(8); actions.addView(drawingUndo, undoMargin);
+        drawingPanel.addView(actions);
+        drawingParams = new FrameLayout.LayoutParams(cardParams); mapPage.addView(drawingPanel, drawingParams);
+        drawingPanel.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> positionControl());
+        renderDrawing(null);
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, oright, ob) -> {
             int width = Math.min(dp(360), r - l - root.getPaddingLeft() - root.getPaddingRight() - dp(32));
             if (width > 0 && dockParams.width != width) {
@@ -243,6 +271,7 @@ final class InspectorViews {
             if (cardParams.width != width) {
                 cardParams.width = width;
                 card.setLayoutParams(cardParams);
+                if (drawingPanel != null) { drawingParams.width = width; drawingPanel.setLayoutParams(drawingParams); }
             }
             if (b - t != ob - ot)
                 sheet.resized();
@@ -282,6 +311,7 @@ final class InspectorViews {
         navigationBottom = bottom;
         cardParams.bottomMargin = Math.max(dp(21), bottom + dp(36)) + dp(79);
         card.setLayoutParams(cardParams);
+        drawingParams.bottomMargin = cardParams.bottomMargin; drawingPanel.setLayoutParams(drawingParams);
         dockParams.bottomMargin = Math.max(dp(21), bottom + dp(36));
         dockSurface.setLayoutParams(dockParams);
         for (InspectorToolSurface page : toolPages) page.setPadding(0, top, 0, 0);
@@ -304,7 +334,11 @@ final class InspectorViews {
     }
 
     private void positionControl() {
-        int margin = cardParams.bottomMargin + card.getHeight() + dp(10);
+        if (drawingCrosshair != null && drawingPanel != null && drawingPanel.getVisibility() == View.VISIBLE) {
+            android.graphics.Point anchor = focusAnchor();
+            drawingCrosshair.setX(anchor.x - dp(14)); drawingCrosshair.setY(anchor.y - dp(14));
+        }
+        int margin = cardParams.bottomMargin + (drawingPanel != null && drawingPanel.getVisibility() == View.VISIBLE ? drawingPanel.getHeight() : card.getHeight()) + dp(10);
         if (targetParams.bottomMargin != margin) {
             targetParams.bottomMargin = margin;
             recenter.setLayoutParams(targetParams);
@@ -316,9 +350,23 @@ final class InspectorViews {
     }
     android.graphics.Point focusAnchor() {
         int top = toolbar.getBottom();
-        int settledTop = mapPage.getHeight() - cardParams.bottomMargin - card.getHeight() + floating.getHeight()
-                - sheet.finalHeight();
+        int settledTop = drawingPanel.getVisibility() == View.VISIBLE ? drawingPanel.getTop()
+            : mapPage.getHeight() - cardParams.bottomMargin - card.getHeight() + floating.getHeight() - sheet.finalHeight();
         return new android.graphics.Point(mapSlot.getWidth() / 2, Math.max(0, (top + settledTop) / 2));
+    }
+    void renderDrawing(InspectorDrawing editor) {
+        boolean editing = editor != null;
+        drawingPanel.setVisibility(editing ? View.VISIBLE : View.GONE);
+        drawingCrosshair.setVisibility(editing ? View.VISIBLE : View.GONE);
+        drawingSave.setVisibility(editing ? View.VISIBLE : View.GONE); drawingCancel.setVisibility(editing ? View.VISIBLE : View.GONE);
+        card.setVisibility(editing ? View.GONE : View.VISIBLE);
+        toolbar.getChildAt(1).setVisibility(editing ? View.GONE : View.VISIBLE);
+        if (editing) {
+            north.setVisibility(View.GONE); drawingTitle.setText(editor.title()); drawingNote.setText(editor.detail());
+            drawingSave.setEnabled(editor.canSave()); drawingUndo.setEnabled(editor.hasVertices());
+            drawingSave.setAlpha(editor.canSave() ? 1 : .4f); drawingUndo.setAlpha(editor.hasVertices() ? 1 : .4f);
+        }
+        positionControl();
     }
     void addBrand(LinearLayout parent, int size) {
         parent.addView(icon(R.drawable.pv_art_brand, accent), square(size == 29 ? 25 : 22));

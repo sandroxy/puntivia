@@ -49,6 +49,8 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
 {
     let configurationEditor = InspectorConfigurationEditor()
     let viewportPolicy = InspectorViewportPolicy()
+    let drawings = InspectorDrawing()
+    private var mapWorkspaces = [String: InspectorMapLab]()
     let runtime: PuntiviaLocation
     let policy: InspectorMapHost?
     let display: InspectorDisplay
@@ -257,6 +259,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
 
     public func disconnect() {
         sleepUI()
+        closeMapWorkspaces()
         history.close()
         toolScreens.forEach { $0.locationTools.leave() }
         mapScreen.closeMap()
@@ -318,6 +321,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         }
     }
     private func clearPrivate() {
+        closeMapWorkspaces(); drawings.clear()
         viewportPolicy.center = nil; viewportPolicy.zoom = nil
         configurationEditor.reset()
         requestScreen.clearPrivate()
@@ -401,6 +405,19 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         detail.lookupPoint = point; detail.lookupResult = result
         navigation.pushViewController(detail, animated: false); selectedIndex = 1; refresh()
         if result == nil { detail.lookupNearby() }
+    }
+    func mapTools(for page: InspectorToolsScreen.Page) -> InspectorMapLab {
+        let family = [.routes, .routeDetail, .navConditions].contains(page) ? "routes"
+            : page == .mapSearch ? "places" : page == .offline ? "offline" : "objects"
+        if let workspace = mapWorkspaces[family] { return workspace }
+        let workspace = InspectorMapLab(owner: self); mapWorkspaces[family] = workspace; return workspace
+    }
+    private func closeMapWorkspaces() { mapWorkspaces.values.forEach { $0.close() } }
+    func openMapTool(_ page: InspectorToolsScreen.Page) {
+        if let existing = navigation.viewControllers.compactMap({ $0 as? InspectorToolsScreen }).first(where: { $0.page == page }) {
+            navigation.popToViewController(existing, animated: selectedIndex == 1)
+        } else { navigation.pushViewController(InspectorToolsScreen(owner: self, page: page), animated: selectedIndex == 1) }
+        selectTab(1)
     }
     func projectMap() {
         selectTab(0)

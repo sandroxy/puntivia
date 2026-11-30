@@ -41,7 +41,7 @@
     <string name="pv_edit_geometry">编辑几何</string>
     <string name="pv_undo_vertex">撤销顶点</string>
     <string name="pv_save_geometry">保存几何</string>
-    <string name="pv_geometry_notice">点击地图添加顶点。</string>
+    <string name="pv_geometry_notice">设置名称与类型后，在地图上添加顶点。</string>
     <string name="pv_selected_places">所选地点</string>
     <string name="pv_remove_confirm">移除此围栏？</string>
     <string name="pv_recent_fix">设备定位</string>
@@ -142,7 +142,7 @@
     <string name="pv_polygon_shape">多边形</string>
     <string name="pv_new_object">新建地图对象</string>
     <string name="pv_object_name">对象名称</string>
-    <string name="pv_add_center">添加视野中心</string>
+    <string name="pv_add_center">添加中心点</string>
     <string name="pv_remove_object">移除对象</string>
     <string name="pv_restore_object">撤销移除</string>
     <string name="pv_selected_route">所选路线</string>

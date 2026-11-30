@@ -1,16 +1,11 @@
 import PuntiviaMap
 import SwiftUI
 
-private struct LabSurface: UIViewRepresentable {
-    let map: PuntiviaMap
-    func makeUIView(context: Context) -> UIView { map.view }
-    func updateUIView(_ uiView: UIView, context: Context) {}
-}
-
 @MainActor struct InspectorMapLabPage: View {
     unowned let screen: InspectorToolsScreen
     @ObservedObject var state: InspectorMapLab
-    @State private var expandedPlace: String?
+    @ObservedObject var drawings: InspectorDrawing
+    init(screen: InspectorToolsScreen, state: InspectorMapLab) { self.screen = screen; self.state = state; drawings = state.drawings }
     private var t: InspectorText { screen.t }
     private func action(_ key: String, _ command: @escaping () throws -> Void) -> some View {
         Button { state.perform(command) } label: {
@@ -33,24 +28,14 @@ private struct LabSurface: UIViewRepresentable {
         } else if !screen.owner.runtime.hasConsent {
             Button(t("grant")) { screen.owner.accessAction() }.accessibilityIdentifier("puntivia.grant")
         } else {
-            Text(state.message.isEmpty ? " " : state.message).font(InspectorToolComponents.font(12))
+            if !state.message.isEmpty { Text(state.message).font(InspectorToolComponents.font(12))
                 .foregroundColor(InspectorToolComponents.color(.pvSub)).fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("puntivia.mapOutcome").padding(.bottom, 8)
-            if let map = state.map {
-                Text(t(state.ready ? "sdk_ready" : "awaiting_map")).font(InspectorToolComponents.font(11))
-                    .foregroundColor(InspectorToolComponents.color(.pvMuted)).accessibilityIdentifier("puntivia.labReady")
-                LabSurface(map: map).background(
-                    GeometryReader { proxy in
-                        Color.clear.onAppear { DispatchQueue.main.async { state.fitVisibleRoute() } }
-                            .onChange(of: proxy.size) { _ in DispatchQueue.main.async { state.fitVisibleRoute() } }
-                    }
-                ).frame(height: [.draw, .routeDetail].contains(screen.page) ? 270 : 206).clipShape(
-                    RoundedRectangle(cornerRadius: 15))
-            }
+                .accessibilityIdentifier("puntivia.mapOutcome").padding(.bottom, 8) }
             switch screen.page {
             case .draw: InspectorDrawingPage(screen: screen, state: state)
             case .routeDetail:
                 InspectorToolComponents.row(t("selected_route"), hint: state.routeSummary).toolPanel()
+                action("show_on_map") { state.fitVisibleRoute() }
                 action("nav_conditions") { screen.openWorkspace(.navConditions) }
             case .mapLab: layers
             case .mapSearch: placeSearch
@@ -67,7 +52,7 @@ private struct LabSurface: UIViewRepresentable {
             } label: {
                 InspectorToolComponents.row(t("new_object"), icon: "pin")
             }.accessibilityIdentifier("puntivia.drawNew")
-            ForEach(state.drawings.objects) { shape in
+            ForEach(drawings.objects) { shape in
                 InspectorToolComponents.rule
                 Button {
                     screen.openWorkspace(.draw, shape: shape)
@@ -75,7 +60,7 @@ private struct LabSurface: UIViewRepresentable {
                     InspectorToolComponents.row(shape.name, value: shape.id, icon: "chevron")
                 }.accessibilityIdentifier("puntivia.object." + shape.id)
             }
-            if let removed = state.drawings.removed {
+            if let removed = drawings.removed {
                 Button {
                     state.perform {
                         if let map = state.map { try state.drawings.undo(on: map); screen.refreshValues() }
@@ -128,21 +113,6 @@ private struct LabSurface: UIViewRepresentable {
         }.toolPanel()
     }
     @ViewBuilder private var placeSearch: some View {
-        let map = screen.owner.mapScreen
-        let attached = map.fix?.details.nearbyPlaces ?? []
-        let address = map.inspectedAddress
-        VStack(spacing: 0) {
-            InspectorToolComponents.row(
-                t("source_attach"), value: String(attached.count),
-                hint: attached.isEmpty ? t("recent_none") : attached.joined(separator: " · "));
-            InspectorToolComponents.rule
-            InspectorToolComponents.row(
-                t("source_reverse"), value: address.map { String($0.nearby.count) } ?? "—",
-                hint: address?.nearby.map { $0.name }.joined(separator: " · "));
-            InspectorToolComponents.rule
-            InspectorToolComponents.row(
-                t("source_tap"), value: map.selectedPlace?.name ?? "—", hint: map.selectedPlace?.id)
-        }.toolPanel()
         InspectorToolComponents.section(t("source_search"))
         VStack(alignment: .leading, spacing: 0) {
             field("search_term", $state.term)
@@ -203,20 +173,13 @@ private struct LabSurface: UIViewRepresentable {
             VStack(spacing: 0) {
                 ForEach(state.rows) { row in
                     Button {
-                        if screen.page == .mapSearch {
-                            if expandedPlace == row.id { expandedPlace = nil; return }
-                            expandedPlace = row.id
-                        }
                         row.action()
                     } label: {
                         InspectorToolComponents.row(
                             row.title, hint: row.detail,
-                            icon: screen.page == .mapSearch ? "down" : "chevron")
+                            icon: "chevron")
                     }
                     .accessibilityIdentifier("puntivia." + row.id)
-                    if screen.page == .mapSearch, expandedPlace == row.id {
-                        InspectorToolComponents.row(t("source_search"), hint: state.message).toolPanel(.pvWash)
-                    }
                     if row.id != state.rows.last?.id { InspectorToolComponents.rule }
                 }
             }.toolPanel()

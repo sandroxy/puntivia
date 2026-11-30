@@ -428,7 +428,7 @@
 "edit_geometry" = "编辑几何";
 "undo_vertex" = "撤销顶点";
 "save_geometry" = "保存几何";
-"geometry_notice" = "点击地图添加顶点。";
+"geometry_notice" = "设置名称与类型后，在地图上添加顶点。";
 "selected_places" = "所选地点";
 "remove_confirm" = "移除此围栏？";
 "recent_fix" = "设备定位";
@@ -529,7 +529,7 @@
 "polygon_shape" = "多边形";
 "new_object" = "新建地图对象";
 "object_name" = "对象名称";
-"add_center" = "添加视野中心";
+"add_center" = "添加中心点";
 "remove_object" = "移除对象";
 "restore_object" = "撤销移除";
 "selected_route" = "所选路线";
@@ -657,3 +657,7 @@
 
 "history_consent" = "同意位置隐私授权后可查看已保存的位置。";
 "history_copy" = "复制坐标";
+"draw_on_map" = "在地图上绘制";
+"drawing_map_hint" = "轻点地图添加顶点，保存后完成绘制。";
+"show_on_map" = "在地图上查看";
+"shared_map_notice" = "结果显示在地图页，参数和草稿留在这里。";

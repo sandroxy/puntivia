@@ -64,20 +64,17 @@ import SwiftUI
     var body: some View {
         Text(t("geometry_notice")).font(UI.font(13)).foregroundColor(UI.color(.pvSub))
         TextField(t("object_name"), text: $state.objectName).frame(minHeight: 44).textFieldStyle(.roundedBorder)
-            .accessibilityIdentifier("puntivia.objectName")
+            .accessibilityIdentifier("puntivia.objectName").onChange(of: state.objectName) { _ in screen.owner.mapScreen.refreshWorkspace() }
         InspectorChoiceField(t: t, title: t("geometry_kind"), id: "shapeChoice",
             names: InspectorDrawing.Kind.allCases.map { t($0.label) },
             ids: ["shape0", "shape1", "shape2"], index: state.kind.rawValue
         ) {
             state.changeKind(InspectorDrawing.Kind(rawValue: $0) ?? .point)
         }
-        UI.section(t("choose_vertices"), aside: String(state.vertices.count))
+        UI.section(t("choose_vertices"), aside: String(state.vertices.count)).accessibilityIdentifier("puntivia.formVertexCount").accessibilityValue(String(state.vertices.count))
         VStack(spacing: 0) {
-            Button {
-                if let center = state.map?.centerPoint { state.vertex(center) }
-            } label: {
-                UI.row(t("add_center"), icon: "target")
-            }.accessibilityIdentifier("puntivia.addCenter")
+            Button { state.beginDrawing() } label: { UI.row(t("draw_on_map"), icon: "map") }
+                .accessibilityIdentifier("puntivia.drawOnMap")
             UI.rule
             Button {
                 state.undoVertex()
@@ -88,8 +85,8 @@ import SwiftUI
                 UI.rule
                 Button {
                     state.perform {
-                        if let parent = state.parent, let map = parent.map {
-                            try parent.drawings.remove(id, on: map)
+                        if let map = state.map {
+                            try state.drawings.remove(id, on: map)
                             screen.back()
                         }
                     }
@@ -107,15 +104,6 @@ import SwiftUI
     var body: some View {
         InspectorNavigationActions(t: screen.t, primary: .init(
             id: "saveGeometry", title: screen.t("save"), enabled: state.vertices.count >= state.kind.rawValue + 1
-        ) {
-            state.perform {
-                guard let parent = state.parent, let map = parent.map else {
-                    throw LocationProblem("closed", stage: "drawing")
-                }
-                try parent.drawings.save(
-                    id: state.objectID, name: state.objectName, kind: state.kind, points: state.vertices, map: map)
-                screen.back()
-            }
-        })
+        ) { state.saveDrawing() })
     }
 }
