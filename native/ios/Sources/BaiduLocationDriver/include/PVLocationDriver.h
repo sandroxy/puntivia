@@ -23,6 +23,7 @@ typedef NS_ENUM(NSInteger, PVErrorDisposition) {
       NS_SWIFT_NAME(requestNetworkState(_:));
 - (void)cancelNetworkObservation;
 @property(nonatomic, readonly) BOOL backgroundEnabled;
+/// Requires a continuous manager; restarts its acquisition to apply the SDK setting.
 - (BOOL)enableBackground:(BOOL)enabled;
 - (void)beginBackgroundActivity;
 - (void)endBackgroundActivity;

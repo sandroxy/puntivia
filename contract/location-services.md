@@ -20,7 +20,7 @@ Android 接入百度完整定位包 9.7.0。iOS 默认使用 BMKLocationKit 2.1.
 | Android 16 | 离线定位 | `operations.requestOffline / readLastPosition` | 立即返回值为请求结果。后续离线回包和历史点读取分开，历史点携带原采样时刻和本次读取时刻。 |
 | Android 17 | SDK 运行版本 | `operations.sdkVersion()` | 有隐私同意即可查询，无须启动取点。完整 AAR 为 9.7.0，该包的 getVersion() 返回 9.6.9.1。 |
 | iOS 01–02 | 单次、持续定位及附加信息 | `locate / watch / details.supplement` | 结构化地址、兴趣区域和地点来自该次 BMKLocation。扩展字段、系统来源、楼层与网络均按实际回包。 |
-| iOS 03 | 后台定位 | `operations.startBackground()` | 需持续请求、宿主 UIBackgroundModes/location 和适用系统授权。关闭句柄恢复此前设置。iOS 17 起同时持有显式后台活动会话，随订阅释放。 |
+| iOS 03 | 后台定位 | `operations.startBackground()` | 需持续请求、宿主 UIBackgroundModes/location 和适用系统授权。切换后台设置时短暂停止并恢复原生采集，保留现有请求订阅；关闭句柄恢复此前设置。iOS 17 起同时持有显式后台活动会话，随订阅释放。 |
 | iOS 04 | 室内定位 | `indoorAvailability / indoorRequested` | 普通包、室内真机包、蓝牙授权、楼宇覆盖与实测楼层分别检查。 |
 | iOS 05 | 地理围栏 | `openGeofences / GeofenceMonitor` | 圆形、多边形。就绪后提交，按供应商分配的 ID 查询、移除。SDK 需要更高权限时报告给宿主。 |
 | iOS 06 | 移动热点 | `operations.observeNetwork / singleNetwork` | 读取 BMK 网络枚举。Wi-Fi 详情需宿主签名权益和系统授权。 |

@@ -96,7 +96,8 @@ import UIKit
     }
     private var background: UUID?
 
-    /// Enables an existing continuous request in the background. Closing restores its original manager setting.
+    /// Enables an existing continuous request in the background. Changing the native setting briefly
+    /// restarts acquisition without replacing subscriptions. Closing restores the original setting.
     public func startBackground() throws -> Subscription {
         try runtime.requireConsent()
         guard UIApplication.shared.applicationState == .active else { throw LocationProblem("foregroundRequired", stage: "background") }

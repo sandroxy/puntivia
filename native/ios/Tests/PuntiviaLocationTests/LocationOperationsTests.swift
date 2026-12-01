@@ -4,6 +4,26 @@ import BaiduLocationDriver
 @testable import PuntiviaLocation
 
 final class LocationOperationsTests: XCTestCase {
+    func testBackgroundChangeReachesAcquisitionAndRestoresForegroundDelivery() {
+        let driver = PVLocationDriver()
+        let manager = BackgroundLocationFixture()
+        driver.setValue(manager, forKey: "manager")
+        driver.setValue(true, forKey: "continuous")
+        XCTAssertTrue(driver.enableBackground(true))
+        XCTAssertTrue(manager.running)
+        XCTAssertTrue(manager.deliversInBackground, "The setter alone does not enable background delivery")
+        XCTAssertTrue(driver.enableBackground(false))
+        XCTAssertTrue(manager.running, "Closing background delivery preserves the owning watch")
+        XCTAssertFalse(manager.deliversInBackground)
+    }
+    func testBackgroundChangeCannotTurnASingleRequestIntoAWatch() {
+        let driver = PVLocationDriver()
+        let manager = BackgroundLocationFixture()
+        driver.setValue(manager, forKey: "manager")
+        XCTAssertFalse(driver.enableBackground(true))
+        XCTAssertFalse(manager.allowsBackgroundLocationUpdates)
+        XCTAssertFalse(PVLocationDriver().enableBackground(true))
+    }
     func testFenceSnapshotKeepsGeometryAndIdentity() throws {
         let region = try XCTUnwrap(BMKGeoFenceCircleRegion(customID: "request", identityID: "fence",
             center: .init(latitude: 39.9, longitude: 116.4), radius: 125, coor: .GCJ02))
@@ -74,5 +94,18 @@ final class LocationOperationsTests: XCTestCase {
         XCTAssertEqual((value.nativeExtras?["nested"] as? [String: [Int]])?["values"], [0, 3])
         XCTAssertEqual(value.providerFields["accuracyAuthorization"], "0")
         XCTAssertNil(LocationSupplement().nativeExtras)
+    }
+}
+
+// Models the documented BMK constraint: the property reads back immediately,
+// but its effect is captured only when acquisition starts.
+@objcMembers private final class BackgroundLocationFixture: NSObject {
+    var allowsBackgroundLocationUpdates = false
+    private(set) var running = true
+    private(set) var deliversInBackground = false
+    func stopUpdatingLocation() { running = false }
+    func startUpdatingLocation() {
+        deliversInBackground = allowsBackgroundLocationUpdates
+        running = true
     }
 }

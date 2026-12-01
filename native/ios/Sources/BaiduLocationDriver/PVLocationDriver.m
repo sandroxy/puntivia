@@ -14,7 +14,7 @@
 @property(nonatomic, copy) void (^fixReply)(CLLocation *, NSError *, NSDate *, BOOL, NSDictionary<NSString *, id> *);
 @property(nonatomic, readwrite) NSDictionary<NSString *, NSString *> *effectiveSettings;
 @property(nonatomic) NSNumber *headingCalibration;
-@property(nonatomic) BOOL requestedIndoor, singleAddress, singleNetwork;
+@property(nonatomic) BOOL requestedIndoor, singleAddress, singleNetwork, continuous;
 @end
 
 @implementation PVLocationDriver
@@ -74,9 +74,16 @@ static BMKLocationCoordinateType PVCoordinateType(NSString *identifier) {
 }
 - (BOOL)backgroundEnabled { return self.manager.allowsBackgroundLocationUpdates; }
 - (BOOL)enableBackground:(BOOL)enabled {
-    if (!self.manager) return NO;
-    self.manager.allowsBackgroundLocationUpdates = enabled;
-    return self.manager.allowsBackgroundLocationUpdates == enabled;
+    BMKLocationManager *manager = self.manager;
+    if (!manager || !self.continuous) return NO;
+    if (manager.allowsBackgroundLocationUpdates == enabled) return YES;
+    // BMK applies this property only while acquisition is stopped. A live setter can
+    // read back the new value without changing background delivery. Keep the same
+    // manager and callbacks so existing subscribers retain their request identity.
+    [manager stopUpdatingLocation];
+    manager.allowsBackgroundLocationUpdates = enabled;
+    [manager startUpdatingLocation];
+    return manager.allowsBackgroundLocationUpdates == enabled;
 }
 - (void)cancelNetworkObservation { self.networkReply = nil; }
 - (void)BMKLocationManager:(BMKLocationManager *)manager didUpdateNetworkState:(BMKLocationNetworkState)state orError:(NSError *)error {
@@ -118,6 +125,7 @@ static BMKLocationCoordinateType PVCoordinateType(NSString *identifier) {
     BMKLocationManager *manager = [[BMKLocationManager alloc] init];
     if (!manager) return NO;
     self.manager = manager;
+    self.continuous = !single;
     self.fixReply = receive;
     self.headingCalibration = options[@"headingCalibration"] ? @([options[@"headingCalibration"] boolValue]) : nil;
     manager.delegate = self;
@@ -221,5 +229,6 @@ static BMKLocationCoordinateType PVCoordinateType(NSString *identifier) {
     self.manager.delegate = nil;
     [self.manager stopUpdatingLocation];
     self.manager = nil;
+    self.continuous = NO;
 }
 @end
