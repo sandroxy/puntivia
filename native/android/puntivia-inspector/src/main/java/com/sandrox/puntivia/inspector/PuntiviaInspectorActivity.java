@@ -803,7 +803,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         map.setDeviceHeading(requestPolicy.acceptsAge(sampleAge(sample)) ? bearing : null);
         if (center) {
             centerOnNextFix = false;
-            pendingFocus = new CameraFocus(sample.coordinate, 17f);
+            pendingFocus = new CameraFocus(sample.coordinate, 19f);
             scheduleFocus();
         }
     }

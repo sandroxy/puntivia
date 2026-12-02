@@ -669,7 +669,7 @@ import UIKit
         try map.setDeviceHeading(owner.requestPolicy.acceptsAge(seconds: age(of: sample)) ? bearing : nil)
         if centerOnNextFix && owner.requestPolicy.acceptsAge(seconds: age(of: sample)) {
             centerOnNextFix = false
-            pendingFocus = (sample.coordinate, 17)
+            pendingFocus = (sample.coordinate, 19)
             scheduleFocus()
         }
     }
