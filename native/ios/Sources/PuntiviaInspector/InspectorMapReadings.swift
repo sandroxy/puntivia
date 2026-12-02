@@ -3,9 +3,9 @@ import UIKit
 
 /// Short observations are readable without another action inside the expanded map card.
 @MainActor final class InspectorMapReadings {
-  let nearby = UIButton(type: .system), caption = UILabel()
-  let content = UIStackView(), coordinate = UIStackView(), copy = UIButton(type: .system)
-  let address = UIButton(type: .system), radius = UIButton(type: .system), range = UIButton(type: .system)
+  let nearby = InspectorActionButton(), caption = UILabel()
+  let content = UIStackView(), coordinate = UIStackView(), copy = InspectorActionButton(primary: false, compact: true)
+  let address = InspectorAddressView(), radius = InspectorActionButton(primary: false, compact: true), range = InspectorActionButton(primary: false, compact: true)
   private let rangeActions = UIStackView()
   private let axes = [UILabel(), UILabel()], numbers = [UILabel(), UILabel()]
   private let essentials = InspectorMapFacts(), observations = InspectorMapFacts(), technical = InspectorMapFacts()
@@ -18,7 +18,7 @@ import UIKit
     caption.font = InspectorStyle.text(11, .semibold); caption.textColor = .pvSub
     lines.addArrangedSubview(caption)
     for (axis, number) in zip(axes, numbers) {
-      axis.font = InspectorStyle.serif(14, italic: true); axis.textColor = .pvAccent
+      axis.font = InspectorStyle.serif(14, italic: true)
       number.textColor = .pvInk; number.adjustsFontForContentSizeCategory = true
       number.adjustsFontSizeToFitWidth = true; number.minimumScaleFactor = 0.7
       let row = UIStackView(arrangedSubviews: [axis, number]); row.alignment = .firstBaseline
@@ -26,20 +26,17 @@ import UIKit
     }
     coordinate.addArrangedSubview(lines); coordinate.addArrangedSubview(copy)
     coordinate.spacing = 8; coordinate.alignment = .center
-    copy.setImage(InspectorStyle.icon("copy", size: 17), for: .normal); copy.tintColor = .pvInk
-    copy.layer.cornerRadius = 12; copy.backgroundColor = .pvWash
+    copy.setImage(InspectorStyle.icon("copy", size: 17), for: .normal)
+    copy.contentEdgeInsets = .zero
     NSLayoutConstraint.activate([copy.widthAnchor.constraint(equalToConstant: 46), copy.heightAnchor.constraint(equalToConstant: 46)])
     lines.isAccessibilityElement = true; lines.accessibilityTraits = .staticText
     empty.numberOfLines = 0; empty.font = InspectorStyle.text(13); empty.textColor = .pvMuted
-    address.contentHorizontalAlignment = .leading
     rangeActions.distribution = .fillEqually; rangeActions.spacing = 8
     range.accessibilityIdentifier = "puntivia.rangeToggle"; radius.accessibilityIdentifier = "puntivia.radiusValue"
     for button in [range, radius] { rangeActions.addArrangedSubview(button) }
     nearby.accessibilityIdentifier = "puntivia.nearby"
-    for button in [range, radius, nearby] {
+    for button in [range, radius] {
       button.titleLabel?.font = InspectorStyle.text(12, .semibold); button.titleLabel?.numberOfLines = 0
-      button.tintColor = .pvInk; button.backgroundColor = .pvWash
-      button.layer.cornerRadius = 12; button.layer.borderWidth = 0
       button.contentEdgeInsets = .init(top: 9, left: 10, bottom: 9, right: 10)
       button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
     }
@@ -57,6 +54,7 @@ import UIKit
   func render(point: GeoPoint?, picked: Bool, label: String, fields values: [(String, String)],
               technical extra: [(String, String)] = [], text: InspectorText) {
     self.text = text
+    axes.forEach { $0.textColor = content.tintColor }
     rangeActions.isHidden = !picked; coordinate.isHidden = point == nil
     empty.text = text("no_fix"); empty.isHidden = point != nil
     nearby.isHidden = point == nil; nearby.setTitle(text("reverse_pick"), for: .normal)
@@ -78,9 +76,6 @@ import UIKit
     observations.render(values.filter { !primary.contains($0.0) }, text: text)
     technical.render(extra, text: text)
     updateGroups()
-    for button in [copy, range, radius, nearby] {
-      button.layer.borderColor = UIColor.pvLine.resolvedColor(with: button.traitCollection).cgColor
-    }
   }
   func showRange(_ shown: Bool) { rangeActions.isHidden = !shown }
   private func updateGroups() {
@@ -91,15 +86,7 @@ import UIKit
   func setAddress(_ value: String?, retry: Bool, text: InspectorText) {
     address.isHidden = value == nil
     guard let value else { return }
-    var style = UIButton.Configuration.plain()
-    style.title = text("address"); style.subtitle = value
-    style.titleTextAttributesTransformer = .init { var a = $0; a.font = InspectorStyle.text(11); a.foregroundColor = UIColor.pvSub; return a }
-    style.subtitleTextAttributesTransformer = .init { var a = $0; a.font = InspectorStyle.text(13); a.foregroundColor = UIColor.pvInk; return a }
-    style.contentInsets = .init(top: 2, leading: 0, bottom: 2, trailing: 0)
-    if retry { style.image = InspectorStyle.icon("chevron", size: 12); style.imagePlacement = .trailing; style.imagePadding = 8 }
-    address.configuration = style; address.isUserInteractionEnabled = retry
-    address.accessibilityLabel = text.row("address", value)
-    address.accessibilityTraits = retry ? .button : .staticText
+    address.render(value, title: text("address"), retry: retry, spoken: text.row("address", value))
   }
 }
 

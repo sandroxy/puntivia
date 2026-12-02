@@ -82,7 +82,7 @@ import UIKit
         view.addSubview(slot)
         blank.axis = .vertical; blank.alignment = .center; blank.spacing = 8
         let brand = UIImageView(image: InspectorStyle.art("brand")?.withRenderingMode(.alwaysTemplate))
-        brand.tintColor = .pvAccent; brand.contentMode = .scaleAspectFit
+        brand.contentMode = .scaleAspectFit
         brand.widthAnchor.constraint(equalToConstant: 52).isActive = true; brand.heightAnchor.constraint(equalToConstant: 52).isActive = true
         blankTitle.font = InspectorStyle.text(21, .semibold); blankTitle.textColor = .pvInk
         blankNote.font = InspectorStyle.text(13); blankNote.textColor = .pvMuted; blankNote.numberOfLines = 0; blankNote.textAlignment = .center
@@ -146,7 +146,7 @@ import UIKit
         [drawingTitle, drawingNote, drawingActions].forEach(drawingPanel.addArrangedSubview)
         drawingPanel.accessibilityIdentifier = "puntivia.drawingPanel"
         view.addSubview(drawingPanel)
-        drawingCrosshair.image = InspectorStyle.icon("target", size: 28); drawingCrosshair.tintColor = .pvAccent
+        drawingCrosshair.image = InspectorStyle.icon("target", size: 28); drawingCrosshair.tintColor = nil
         drawingCrosshair.isUserInteractionEnabled = false; drawingCrosshair.accessibilityElementsHidden = true
         drawingCrosshair.bounds = CGRect(x: 0, y: 0, width: 28, height: 28); view.addSubview(drawingCrosshair)
         view.addSubview(sheet)
@@ -170,9 +170,9 @@ import UIKit
         configure(sheet.primary, id: "primary", selector: #selector(primary))
         configure(recenter, id: "recenter", selector: #selector(center))
         configure(north, id: "north", selector: #selector(resetNorth))
-        north.backgroundColor = .pvCanvas; north.layer.cornerRadius = 24.5; north.layer.borderWidth = 1
+        InspectorStyle.action(north, radius: 24.5)
         north.accessibilityLabel = t("north_reset")
-        let n = UILabel(); n.text = "N"; n.font = InspectorStyle.text(8, .semibold); n.textColor = .pvInk
+        let n = UILabel(); n.text = "N"; n.font = InspectorStyle.text(8, .semibold); n.textColor = owner.display.accent
         needle.image = UIImage(named: "pv_needle", in: .module, compatibleWith: traitCollection)
         needle.contentMode = .scaleAspectFit
         for child in [n, needle] { child.translatesAutoresizingMaskIntoConstraints = false; north.addSubview(child) }
@@ -225,7 +225,7 @@ import UIKit
         toolbarFade.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: toolbar.frame.maxY + 45)
         toolbarFade.colors = [paper.cgColor, paper.withAlphaComponent(0.70).cgColor, paper.withAlphaComponent(0).cgColor]
         toolbarFade.locations = [0,0.48,1]
-        north.layer.borderColor = UIColor.pvLine.resolvedColor(with: traitCollection).cgColor
+        north.setNeedsUpdateConfiguration()
         positionMapControls()
         scheduleFocus()
     }
@@ -717,8 +717,7 @@ import UIKit
             drawingTitle.text = drawing.objectName.isEmpty ? t("new_object") : drawing.objectName
             drawingNote.text = t(drawing.kind.label) + " · " + t("choose_vertices") + " " + String(drawing.vertices.count)
                 + "\n" + t("drawing_map_hint")
-            InspectorStyle.capsule(drawingSave, title: t("save"), symbol: "check")
-            drawingSave.configuration?.baseBackgroundColor = .pvInk; drawingSave.configuration?.baseForegroundColor = .pvCanvas
+            InspectorStyle.capsule(drawingSave, title: t("save"), symbol: "check", primary: true)
             InspectorStyle.capsule(drawingCancel, title: t("cancel"), symbol: "close")
             InspectorStyle.capsule(drawingAdd, title: t("add_center"), symbol: "target")
             InspectorStyle.capsule(drawingUndo, title: t("undo_vertex"), symbol: "back")
@@ -826,8 +825,8 @@ import UIKit
         sheet.contentChanged()
         let refreshing = requests.phase == .refreshing
         let label = t(refreshing ? "refreshing_location" : usableFix ? "return_device" : "end_selection")
-        InspectorStyle.capsule(recenter, title: refreshing || picked ? label : nil, symbol: picked && !usableFix ? "pin" : "target")
-        recenter.configuration?.baseForegroundColor = owner.display.accent
+        InspectorStyle.capsule(recenter, title: picked ? t(usableFix ? "return_device" : "end_selection") : nil, symbol: picked && !usableFix ? "pin" : "target")
+        recenter.configuration?.showsActivityIndicator = refreshing
         recenter.isEnabled = !refreshing
         recenter.accessibilityLabel = refreshing || picked ? label : t("recenter")
         let cta: String? =
@@ -843,8 +842,9 @@ import UIKit
             || (!missingKey && (!allowed || !owner.authorized || owner.services == false)
                 && !owner.providesAccessControls)
         if let cta {
-            var action = UIButton.Configuration.filled(); action.title = t(cta); action.baseBackgroundColor = .pvWash; action.baseForegroundColor = .pvInk
+            var action = UIButton.Configuration.filled(); action.title = t(cta)
             action.titleTextAttributesTransformer = .init { a in var b = a; b.font = InspectorStyle.text(13, .semibold); return b }; sheet.primary.configuration = action
+            InspectorStyle.action(sheet.primary, primary: true, fontSize: 13)
         }
         updateCompass()
     }

@@ -36,7 +36,7 @@ final class InspectorToolLayout {
             box.addView(fields[i]);
         }
         android.widget.ScrollView scroll = new android.widget.ScrollView(u.context); scroll.addView(box);
-        InspectorFormDialog dialog = new InspectorFormDialog(u.context);
+        InspectorFormDialog dialog = new InspectorFormDialog(u);
         dialog.setTitle(title); dialog.setView(scroll);
         dialog.setButton(android.app.AlertDialog.BUTTON_NEGATIVE, u.context.getString(android.R.string.cancel), (android.content.DialogInterface.OnClickListener) null);
         dialog.setButton(android.app.AlertDialog.BUTTON_POSITIVE, u.context.getString(android.R.string.ok), (android.content.DialogInterface.OnClickListener) null);
@@ -76,9 +76,10 @@ final class InspectorToolLayout {
         view.setFocusable(true);
         view.setClickable(true);
         view.setOnClickListener(v -> action.run());
-        android.util.TypedValue ripple = new android.util.TypedValue();
-        if (u.context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true))
-            view.setForeground(u.context.getDrawable(ripple.resourceId));
+        view.setForeground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(u.dark ? 0x28ffffff : 0x14000000),
+                null, u.shape(android.graphics.Color.WHITE, 0, false)));
+        view.setClipToOutline(view.getBackground() != null);
     }
     void heading(String title, String scope, Runnable back, String parent, boolean home, Runnable trailing) {
         page.removeAllViews();
@@ -88,13 +89,13 @@ final class InspectorToolLayout {
         LinearLayout bar = surface.navigation;
         bar.removeAllViews();
         if (back != null) {
-            ImageView arrow = u.icon(R.drawable.pv_back, u.ink);
+            ImageView arrow = u.icon(R.drawable.pv_back, u.accent);
             int inset = u.dp(14);
             arrow.setPadding(inset, inset, inset, inset);
-            arrow.setBackground(u.shape(u.wash, 14, false));
             arrow.setContentDescription(parent);
             bar.addView(arrow, u.square(48));
             tap(arrow, "back", back);
+            InspectorActionButton.style(arrow, u, false, false, 14);
         } else {
             ImageView brand = u.icon(R.drawable.pv_art_brand, u.accent);
             brand.setPadding(u.dp(5), 0, u.dp(5), 0);
@@ -178,6 +179,11 @@ final class InspectorToolLayout {
                     lp(symbol == R.drawable.pv_chevron || symbol == R.drawable.pv_down ? 12 : 16, 16);
             size.leftMargin = u.dp(12);
             r.addView(icon, size);
+            if (action != null) {
+                icon.setColorFilter(u.accent); icon.setBackground(u.shape(u.tint, 6, false));
+                int inset = u.dp(4); icon.setPadding(inset, inset, inset, inset);
+                size.width = u.dp(24); size.height = u.dp(24);
+            }
         }
         Row row = new Row(r, name, sub, value, icon);
         row.hint(hint);
@@ -210,7 +216,10 @@ final class InspectorToolLayout {
         TextView fact = text("", 10.5f, u.sub, true);
         words.addView(fact);
         flexible(row, words);
-        row.addView(u.icon(R.drawable.pv_chevron, u.muted), u.square(16));
+        ImageView next = u.icon(R.drawable.pv_chevron, u.accent);
+        next.setPadding(u.dp(5), u.dp(5), u.dp(5), u.dp(5));
+        next.setBackground(u.shape(u.tint, 7, false));
+        row.addView(next, u.square(26));
         tap(row, id, action);
         page.addView(row);
         return fact;
@@ -221,11 +230,12 @@ final class InspectorToolLayout {
         Hero(boolean home, String system, Runnable action) {
             view = new FrameLayout(u.context);
             view.setMinimumHeight(u.dp(home ? 154 : 121));
-            view.setBackground(u.shape(u.dark ? 0xff293e30 : 0xff254435, 17, false));
+            view.setBackground(u.shape(u.dock, 17, false));
             ((android.graphics.drawable.GradientDrawable) view.getBackground())
-                    .setStroke(u.dp(1), u.dark ? 0xff52624c : 0xff405648);
+                    .setStroke(u.dp(1), u.palette.dockLine);
             ImageView chart = new ImageView(u.context);
             chart.setImageResource(R.drawable.pv_art_chart);
+            chart.setColorFilter(u.dockText); chart.setAlpha(.45f);
             FrameLayout.LayoutParams art = new FrameLayout.LayoutParams(
                     u.dp(home ? 145 : 126), u.dp(home ? 96 : 83), Gravity.END | Gravity.BOTTOM);
             art.rightMargin = u.dp(home ? 19 : 9);
@@ -234,31 +244,31 @@ final class InspectorToolLayout {
             LinearLayout body = u.column();
             pad(body, home ? 19 : 17, home ? 17 : 13);
             LinearLayout top = u.row();
-            flexible(top, text(u.s(home ? pv_requests : pv_current_test), home ? 18 : 12, 0xffe0e8d8, true));
+            flexible(top, text(u.s(home ? pv_requests : pv_current_test), home ? 18 : 12, u.dockText, true));
             if (home) {
-                ImageView arrow = u.icon(R.drawable.pv_chevron, 0xffcad6c3);
+                ImageView arrow = u.icon(R.drawable.pv_chevron, u.dockText);
                 pad(arrow, 6, 6);
-                arrow.setBackground(u.shape(0x00254435, 14, false));
+                arrow.setBackground(u.shape(android.graphics.Color.TRANSPARENT, 14, false));
                 ((android.graphics.drawable.GradientDrawable) arrow.getBackground())
-                        .setStroke(u.dp(1), 0x66a9bf9d);
+                        .setStroke(u.dp(1), u.palette.dockLine);
                 top.addView(arrow, u.square(28));
             } else
-                top.addView(text(system, 10, 0xffc3d0bc, false));
+                top.addView(text(system, 10, u.dockText, false));
             body.addView(top);
             gap(body, home ? 10 : 7);
             LinearLayout metric = u.row();
             metric.setBaselineAligned(true);
             metric.setGravity(Gravity.BOTTOM);
-            value = text("—", home ? 57 : 46, 0xfff1f0dc, false);
+            value = text("—", home ? 57 : 46, u.dockText, false);
             value.setTypeface(u.serif);
-            unit = text("s", 21, 0xffd3dfc4, false);
+            unit = text("s", 21, u.dockText, false);
             unit.setTypeface(u.italic);
             unit.setPadding(u.dp(4), 0, 0, 0);
             metric.addView(value);
             metric.addView(unit);
             body.addView(metric);
             gap(body, 5);
-            caption = text("", home ? 12 : 11, 0xffc4d3bf, false);
+            caption = text("", home ? 12 : 11, u.dockText, false);
             body.addView(caption);
             view.addView(body);
             if (home)
@@ -278,12 +288,16 @@ final class InspectorToolLayout {
         return new InspectorChoiceField(this, page, u.s(title), id, names, ids, selected, "", null, change);
     }
     void menu(String title, String[] names, String[] ids, int selected, java.util.function.IntConsumer change) {
+        menu(title, names, ids, selected, change, -1);
+    }
+    void menu(String title, String[] names, String[] ids, int selected, java.util.function.IntConsumer change, int destructiveIndex) {
         InspectorSheet sheet = new InspectorSheet(u, title);
         LinearLayout options = u.column(); options.setBackground(u.shape(u.surface, 15, true));
         sheet.content.addView(options);
         for (int i = 0; i < names.length; i++) {
             final int index = i;
             Row item = row(options, ids[i], names[i], "", 0, () -> { sheet.dialog.dismiss(); change.accept(index); });
+            item.name.setTextColor(i == destructiveIndex ? u.bad : u.dark ? u.ink : u.accent);
             if (selected >= -1) {
                 item.value(i == selected ? "✓" : "○"); item.view.setSelected(i == selected);
             }
@@ -291,29 +305,30 @@ final class InspectorToolLayout {
         sheet.show();
     }
     TextView primary(LinearLayout parent, int title, String id, Runnable action) {
-        TextView control = text(u.s(title), 14, 0xfff1f0df, true);
+        TextView control = text(u.s(title), 14, u.palette.onAccent, true);
         control.setGravity(Gravity.CENTER);
         control.setMinHeight(u.dp(48));
         pad(control, 13, 7);
-        control.setBackground(u.shape(u.dark ? 0xff344f3f : 0xff223b30, 13, false));
         tap(control, id, action);
+        InspectorActionButton.style(control, u, true, false, 10);
         parent.addView(control);
         return control;
     }
     TextView button(LinearLayout parent, int title, String id, int icon, Runnable action, boolean split) {
-        LinearLayout button = u.row();
-        button.setGravity(Gravity.CENTER);
-        button.setMinimumHeight(u.dp(48));
-        pad(button, 8, 7);
-        button.setBackground(u.shape(u.wash, 14, false));
-        if (icon != 0) button.addView(u.icon(icon, u.ink), u.square(17));
-        TextView b = text(u.s(title), 14, u.ink, true);
-        b.setPadding(icon == 0 ? 0 : u.dp(5), 0, 0, 0);
-        button.addView(b);
-        tap(button, id, action);
+        return button(parent, title, id, icon, action, split, false);
+    }
+    TextView button(LinearLayout parent, int title, String id, int icon, Runnable action, boolean split, boolean destructive) {
+        TextView button = u.button(title, id, action);
+        button.setTextSize(14);
+        InspectorActionButton.style(button, u, false, destructive, 10);
+        if (icon != 0) {
+            android.graphics.drawable.Drawable drawing = u.context.getDrawable(icon).mutate();
+            drawing.setTintList(button.getTextColors()); drawing.setBounds(0, 0, u.dp(17), u.dp(17));
+            button.setCompoundDrawablesRelative(drawing, null, null, null); button.setCompoundDrawablePadding(u.dp(7));
+        }
         if (split) flexible(parent, button);
         else parent.addView(button);
-        return b;
+        return button;
     }
     Switch toggle(LinearLayout parent, String title, String hint, String id, boolean checked,
             java.util.function.Consumer<Boolean> changed) {
@@ -326,9 +341,9 @@ final class InspectorToolLayout {
         control.setTag("puntivia." + id); control.setContentDescription(title);
         control.setChecked(checked); control.setShowText(false);
         control.setThumbTintList(new android.content.res.ColorStateList(
-            new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}}, new int[]{u.success, u.sub}));
+            new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}}, new int[]{u.palette.onAccent, u.sub}));
         control.setTrackTintList(new android.content.res.ColorStateList(
-            new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}}, new int[]{u.success, u.outline}));
+            new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}}, new int[]{u.accent, u.outline}));
         control.setMinimumHeight(u.dp(44));
         control.setOnCheckedChangeListener((button, value) -> {
             row.hint(value ? onHint : offHint);

@@ -41,7 +41,8 @@ final class InspectorChoiceField {
                         sheet.dialog.dismiss(); select(index); changed.accept(index);
                     });
             item.view.setSelected(i == selected);
-            TextView mark = ui.text(18, i == selected ? ui.accent : ui.muted, true);
+            TextView mark = ui.text(18, ui.accent, true);
+            mark.setBackground(ui.shape(ui.tint, 14, false));
             mark.setText(i == selected ? "✓" : "○"); mark.setGravity(Gravity.CENTER);
             mark.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             item.view.addView(mark, ui.square(28));

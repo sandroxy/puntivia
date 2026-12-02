@@ -327,7 +327,7 @@ final class InspectorLocationServices {
                         .value(Integer.toString(value.providerStatus));
                 layout.button(layout.page, pv_remove_fence, "removeFence", R.drawable.pv_stop,
                         ()
-                                -> new AlertDialog.Builder(host.ui.context)
+                                -> InspectorActionButton.show(new AlertDialog.Builder(host.ui.context)
                                         .setTitle(s(pv_remove_confirm))
                                         .setMessage(value.label + " · " + value.id)
                                         .setNegativeButton(android.R.string.cancel, null)
@@ -337,9 +337,8 @@ final class InspectorLocationServices {
                                                 (s(pv_remove_fence) + " · " + value.id);
                                                 tools.back();
                                             }
-                                        }))
-                                        .show(),
-                        false);
+                                        })), host.ui, true),
+                        false, true);
                 return;
             }
         layout.note(s(pv_none));

@@ -32,7 +32,7 @@ import SwiftUI
                     if root { screen.owner.leaveInspector() } else { screen.back() }
                 } label: {
                     InspectorToolComponents.icon("back", 20).frame(width: 44, height: 44)
-                        .background(InspectorToolComponents.color(.pvWash), in: RoundedRectangle(cornerRadius: 14))
+                        .modifier(InspectorButtonSurface(radius: 14))
                 }.accessibilityIdentifier("puntivia.back").accessibilityLabel(parent)
             }
             VStack(alignment: .leading, spacing: 2) {
@@ -53,8 +53,11 @@ import SwiftUI
     let title: String
     var icon: String?
     var enabled = true
+    var destructive = false
+    var loading = false
     let perform: () -> Void
     func invoke() {
+        guard enabled && !loading else { return }
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         perform()
     }
@@ -65,6 +68,7 @@ import SwiftUI
     let t: InspectorText
     var primary: InspectorPageAction?
     var secondary: [InspectorPageAction] = []
+    @Environment(\.inspectorPalette) private var palette
     @State private var showsMenu = false
     private var folds: Bool { secondary.count > (primary == nil ? 2 : 1) }
     var body: some View {
@@ -76,7 +80,7 @@ import SwiftUI
                 } label: {
                     Image(systemName: "ellipsis").font(.system(size: 18, weight: .semibold))
                         .frame(width: 44, height: 44)
-                        .background(InspectorToolComponents.color(.pvWash), in: Capsule())
+                        .modifier(InspectorButtonSurface(radius: 22))
                 }.accessibilityLabel(t("more_actions")).accessibilityIdentifier("puntivia.moreActions")
             } else {
                 ForEach(secondary) { item in action(item, primary: false) }
@@ -88,22 +92,25 @@ import SwiftUI
                     ForEach(secondary) { item in
                         Button {
                             showsMenu = false; item.invoke()
-                        } label: { InspectorToolComponents.row(item.title) }
-                            .buttonStyle(.plain).disabled(!item.enabled).accessibilityIdentifier("puntivia." + item.id)
-                        if item.id != secondary.last?.id { InspectorToolComponents.rule }
+                        } label: { InspectorToolComponents.action(item.title, destructive: item.destructive) }
+                            .buttonStyle(InspectorPressStyle()).disabled(!item.enabled).accessibilityIdentifier("puntivia." + item.id)
+                        if item.id != secondary.last?.id { Color.clear.frame(height: 8) }
                     }
-                }.toolPanel()
+                }
             }
         }
     }
     private func action(_ item: InspectorPageAction, primary: Bool) -> some View {
         Button(action: item.invoke) {
-            Group {
+            ZStack {
+              Group {
                 if let icon = item.icon { Image(systemName: icon).font(.system(size: 18, weight: .medium)).frame(width: 44) }
                 else { Text(item.title).font(InspectorToolComponents.font(14, .semibold)).padding(.horizontal, 14) }
+              }.opacity(item.loading ? 0 : 1)
+              if item.loading { ProgressView().tint(Color(uiColor: primary ? palette.onAccent : palette.accent)) }
             }.frame(minHeight: 44)
-                .foregroundColor(InspectorToolComponents.color(item.enabled ? (primary ? .pvCanvas : .pvInk) : .pvMuted))
-                .background(InspectorToolComponents.color(primary && item.enabled ? .pvInk : .pvWash), in: Capsule())
-        }.disabled(!item.enabled).accessibilityLabel(item.title).accessibilityIdentifier("puntivia." + item.id)
+                .modifier(InspectorButtonSurface(primary: primary, destructive: item.destructive, radius: 22))
+        }.disabled(!item.enabled).allowsHitTesting(!item.loading).accessibilityLabel(item.title)
+            .accessibilityValue(item.loading ? t("query_loading") : "").accessibilityIdentifier("puntivia." + item.id)
     }
 }

@@ -123,11 +123,11 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         dock.distribution = .fillEqually
         dock.isLayoutMarginsRelativeArrangement = true
         dock.layoutMargins = .init(top: 5, left: 5, bottom: 5, right: 5)
-        dock.backgroundColor = .pvDock
+        dock.backgroundColor = display.palette.dock
         dock.layer.cornerRadius = 27.5
         dock.layer.borderWidth = 1
         dock.layer.borderColor = UIColor.white.withAlphaComponent(0.17).cgColor
-        dock.layer.shadowColor = UIColor(red: 0.08, green: 0.16, blue: 0.12, alpha: 1).cgColor
+        dock.layer.shadowColor = UIColor.black.cgColor
         dock.layer.shadowRadius = 6
         dock.layer.shadowOffset = CGSize(width: 0, height: 2)
         dock.translatesAutoresizingMaskIntoConstraints = false
@@ -139,7 +139,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
             tab.addTarget(self, action: #selector(selectPanel(_:)), for: .touchUpInside)
             dock.addArrangedSubview(tab)
         }
-        dockSelection.backgroundColor = .pvSelected
+        dockSelection.backgroundColor = display.palette.selected
         dockSelection.layer.cornerRadius = 22.5
         dockSelection.isUserInteractionEnabled = false
         dockSelection.isAccessibilityElement = false
@@ -187,9 +187,12 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         guard lastPanel != selectedIndex else { return }
         let animate = lastPanel != nil && dock.window != nil && !UIAccessibility.isReduceMotionEnabled
         lastPanel = selectedIndex
+        dock.backgroundColor = display.palette.dock
+        dockSelection.backgroundColor = display.palette.selected
         positionSelection(animated: animate)
         for case let tab as UIButton in dock.arrangedSubviews {
             let active = selectedIndex == tab.tag
+            let ink = (active ? display.palette.selectedInk : display.palette.dockText).resolvedColor(with: traitCollection)
             var config = UIButton.Configuration.plain()
             config.cornerStyle = .capsule
             config.title = copy(tabNames[tab.tag])
@@ -199,6 +202,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
                 // Keep persistent navigation on one line; page content continues scaling freely.
                 value.font = UIFontMetrics(forTextStyle: .caption1).scaledFont(
                     for: .systemFont(ofSize: 12, weight: .semibold), maximumPointSize: 16)
+                value.foregroundColor = ink
                 return value
             }
             config.titleLineBreakMode = .byClipping
@@ -206,7 +210,9 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
             config.preferredSymbolConfigurationForImage = .init(pointSize: 15)
             config.imagePlacement = .top
             config.imagePadding = 3
-            config.baseForegroundColor = active ? .pvSelectedInk : .pvDockText
+            config.baseForegroundColor = ink
+            config.imageColorTransformer = .init { _ in ink }
+            tab.tintAdjustmentMode = .normal
             tab.configuration = config
             tab.titleLabel?.numberOfLines = 1
             tab.titleLabel?.adjustsFontSizeToFitWidth = true

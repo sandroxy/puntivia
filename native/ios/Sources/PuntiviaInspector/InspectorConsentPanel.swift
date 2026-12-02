@@ -47,12 +47,12 @@ import UIKit
       stack.addArrangedSubview(label)
       stack.setCustomSpacing(spacing, after: label)
     }
+    let palette = InspectorPalette(accent: presentingViewController?.view.tintColor ?? .pvAccent)
     for (text, confirm) in [(accept, true), (cancel, false)] {
       let button = UIButton(type: .system)
+      button.tintColor = palette.accent
       var c = UIButton.Configuration.filled()
       c.title = text
-      c.baseBackgroundColor = confirm ? .pvDock : .pvWash
-      c.baseForegroundColor = confirm ? .pvDockText : .pvInk
       c.background.cornerRadius = 13
       c.cornerStyle = .fixed
       c.titleTextAttributesTransformer = .init { old in
@@ -61,6 +61,7 @@ import UIKit
         return a
       }
       button.configuration = c
+      InspectorStyle.action(button, primary: confirm)
       button.accessibilityIdentifier = "puntivia." + (confirm ? "consentAllow" : "consentLater")
       button.addAction(UIAction { [weak self] _ in self?.finish(confirm) }, for: .touchUpInside)
       stack.addArrangedSubview(button)

@@ -55,11 +55,11 @@ import SwiftUI
           }
         }
       }
-    }.environment(\.inspectorAccent, Color(uiColor: owner.display.accent)).ignoresSafeArea(.container, edges: .bottom).accentColor(Color(uiColor: owner.display.accent)).environment(
+    }.environment(\.inspectorPalette, owner.display.palette).environment(\.inspectorAccent, Color(uiColor: owner.display.accent)).ignoresSafeArea(.container, edges: .bottom).accentColor(Color(uiColor: owner.display.accent)).environment(
       \.locale, t.locale
     ).frame(maxWidth: .infinity).background(InspectorToolComponents.color(.pvCanvas)).foregroundColor(
       InspectorToolComponents.color(.pvInk)
-    ).buttonStyle(.plain).textFieldStyle(InspectorInputStyle())
+    ).buttonStyle(InspectorPressStyle()).textFieldStyle(InspectorInputStyle())
   }
   private func control<V: View>(
     _ id: String, _ value: String? = nil, action: @escaping () -> Void,

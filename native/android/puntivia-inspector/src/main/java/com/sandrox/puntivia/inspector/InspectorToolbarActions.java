@@ -16,24 +16,25 @@ final class InspectorToolbarActions {
     private final InspectorViews ui;
     private final LinearLayout bar;
     private final List<TextView> secondary = new ArrayList<>();
+    private final List<TextView> destructiveItems = new ArrayList<>();
     private TextView primary;
+    private android.widget.FrameLayout primarySlot;
+    private android.widget.ProgressBar progress;
     InspectorToolbarActions(InspectorViews ui, LinearLayout bar) { this.ui = ui; this.bar = bar; }
-    void clear() { primary = null; secondary.clear(); bar.removeAllViews(); }
+    void clear() { primary = null; primarySlot = null; progress = null; secondary.clear(); destructiveItems.clear(); bar.removeAllViews(); }
     TextView add(int label, String id, boolean submission, Runnable action) {
         return add(label, id, submission, 0, action);
     }
     TextView add(int label, String id, boolean submission, int icon, Runnable action) {
+        return add(label, id, submission, icon, false, action);
+    }
+    TextView add(int label, String id, boolean submission, int icon, boolean destructive, Runnable action) {
         TextView button = ui.button(label, id, action);
         button.setMinHeight(ui.dp(44));
         button.setMinWidth(ui.dp(44));
         button.setTextSize(14);
-        button.setTextColor(new android.content.res.ColorStateList(
-                new int[][]{new int[]{-android.R.attr.state_enabled}, new int[]{}},
-                new int[]{ui.muted, submission ? ui.canvas : ui.ink}));
-        android.graphics.drawable.StateListDrawable backgrounds = new android.graphics.drawable.StateListDrawable();
-        backgrounds.addState(new int[]{-android.R.attr.state_enabled}, ui.shape(ui.wash, 22, false));
-        backgrounds.addState(new int[]{}, ui.shape(submission ? ui.ink : ui.wash, 22, false));
-        button.setBackground(backgrounds);
+        InspectorActionButton.style(button, ui, submission, destructive, 22);
+        if (destructive) destructiveItems.add(button);
         if (icon != 0) {
             android.graphics.drawable.Drawable drawing = ui.context.getDrawable(icon).mutate();
             drawing.setTintList(button.getTextColors()); drawing.setBounds(0, 0, ui.dp(20), ui.dp(20));
@@ -52,11 +53,26 @@ final class InspectorToolbarActions {
             more.setContentDescription(ui.s(pv_more_actions));
             more.setText("···");
             more.setMinHeight(ui.dp(44));
-            more.setTextColor(ui.ink);
-            more.setBackground(ui.shape(ui.wash, 22, false));
+            InspectorActionButton.style(more, ui, false, false, 22);
             append(more);
         } else for (TextView item : secondary) append(item);
-        if (primary != null) append(primary);
+        if (primary != null) {
+            if (primary.getParent() instanceof ViewGroup) ((ViewGroup) primary.getParent()).removeView(primary);
+            primarySlot = new android.widget.FrameLayout(ui.context);
+            primarySlot.addView(primary, new android.widget.FrameLayout.LayoutParams(-2, -2));
+            progress = new android.widget.ProgressBar(ui.context);
+            progress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(ui.palette.onAccent));
+            progress.setVisibility(View.GONE);
+            primarySlot.addView(progress, new android.widget.FrameLayout.LayoutParams(ui.dp(20), ui.dp(20), Gravity.CENTER));
+            append(primarySlot);
+        }
+    }
+    void loading(boolean loading) {
+        if (primary == null || progress == null) return;
+        primary.setVisibility(loading ? View.INVISIBLE : View.VISIBLE);
+        progress.setVisibility(loading ? View.VISIBLE : View.GONE);
+        primarySlot.setBackground(loading ? ui.shape(ui.accent, 22, false) : null);
+        progress.setContentDescription((primary.getText().length() > 0 ? primary.getText() : primary.getContentDescription()) + " · " + ui.s(pv_query_loading));
     }
     private void append(View item) {
         if (item.getParent() instanceof ViewGroup) ((ViewGroup) item.getParent()).removeView(item);
@@ -71,11 +87,10 @@ final class InspectorToolbarActions {
             TextView row = ui.text(15, ui.ink, true);
             row.setMinHeight(ui.dp(48));
             row.setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8));
-            row.setBackground(ui.shape(ui.surface, 12, true));
+            InspectorActionButton.style(row, ui, false, destructiveItems.contains(item), 10);
             row.setText(item.getText().length() == 0 ? item.getContentDescription() : item.getText());
             row.setTag(item.getTag());
             row.setEnabled(item.isEnabled());
-            row.setAlpha(item.isEnabled() ? 1f : .45f);
             row.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
             row.setOnClickListener(ignored -> { sheet.dialog.dismiss(); item.performClick(); });
             LinearLayout.LayoutParams bounds = new LinearLayout.LayoutParams(-1, -2);

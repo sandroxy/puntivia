@@ -75,7 +75,7 @@ import UIKit
         let clusters = try PointClusters.group(points, zoom: zoom, cellSize: 52)
         for cluster in clusters {
             let id = "group-" + cluster.id
-            try map.putObject(id, .text(cluster.center, String(cluster.members.count), color: .pvAccent, size: 18), order: 6)
+            try map.putObject(id, .text(cluster.center, String(cluster.members.count), color: state.owner.display.accent, size: 18), order: 6)
             groups.append(id)
         }
         state.message = t("map_data_points") + " · \(points.count)\n" + t("map_groups_count") + " · \(clusters.count)"
@@ -88,9 +88,10 @@ import UIKit
             throw LocationProblem("providerFailed", stage: "trace")
         }
         self.trace = trace; trace.delegate = self
+        let color = state.owner.display.accent
         try map.putProviderOverlay("reference-trace", overlay: trace, order: 5) { overlay in
             guard let path = overlay as? BMKTraceOverlay, let view = BMKTraceOverlayView(traceOverlay: path) else { return nil }
-            view.strokeColor = .pvAccent; view.lineWidth = 4
+            view.strokeColor = color; view.lineWidth = 4
             return view
         }
         try focus(); state.message = t("map_trace") + " · \(points.count)"

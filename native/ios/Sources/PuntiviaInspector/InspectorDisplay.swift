@@ -50,10 +50,11 @@ import UIKit
         }
     }
     var accent: UIColor { choice(.accent) == "auto" ? source.accent() ?? .pvAccent : Self.swatch(choice(.accent)) }
+    var palette: InspectorPalette { InspectorPalette(accent: accent) }
     static func swatch(_ color: String) -> UIColor {
         switch color {
-        case "pine": return .themed(0x35614C, 0xA2CFAF)
-        case "lake": return .themed(0x286080, 0x9ACEE9)
+        case "pine": return .themed(0x35614C, 0x35614C)
+        case "lake": return .themed(0x286080, 0x286080)
         default: return .pvAccent
         }
     }

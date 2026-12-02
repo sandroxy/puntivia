@@ -78,12 +78,12 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         body.setPadding(0, ui.dp(9), 0, ui.dp(15));
         panel.addView(body);
         for (boolean agree : new boolean[] {true, false}) {
-            android.widget.TextView button = ui.text(14, agree ? ui.dockText : ui.ink, true);
+            android.widget.TextView button = ui.text(14, agree ? ui.palette.onAccent : ui.ink, true);
             button.setGravity(android.view.Gravity.CENTER);
             button.setText(agree ? confirm : later);
             button.setMinimumHeight(ui.dp(48));
             button.setFocusable(true);
-            button.setBackground(ui.shape(agree ? ui.dock : ui.wash, 13, true));
+            InspectorActionButton.style(button, ui, agree, false, 10);
             button.setTag(agree ? "puntivia.consentAllow" : "puntivia.consentLater");
             button.setOnClickListener(v -> {
                 dialog.dismiss();
@@ -289,6 +289,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         ui.mapSlot.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> applyWorkspaceFocus());
         ui.card.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> positionMapControls());
         ui.primary.setOnClickListener(v -> primary());
+        ui.retry.setOnClickListener(v -> primary());
         ui.drawingSave.setOnClickListener(v -> { if (drawing != null && map != null) drawing.save(map); });
         ui.drawingCancel.setOnClickListener(v -> { if (drawing != null) drawing.cancel(map); });
         ui.drawingAdd.setOnClickListener(v -> { if (drawing != null && map != null) drawing.add(map, map.coordinateAt(ui.focusAnchor())); });
@@ -702,7 +703,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (referenceRadiusMeters != null) input.setText(String.valueOf(referenceRadiusMeters));
         input.selectAll();
         input.setContentDescription(getString(pv_target_range));
-        InspectorFormDialog dialog = new InspectorFormDialog(this);
+        InspectorFormDialog dialog = new InspectorFormDialog(ui);
         dialog.setTitle(pv_target_range); dialog.setView(form);
         dialog.setButton(-2, getString(android.R.string.cancel), (android.content.DialogInterface.OnClickListener) null);
         dialog.setButton(-1, getString(android.R.string.ok), (android.content.DialogInterface.OnClickListener) null);
@@ -1021,9 +1022,11 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         ui.sheet.resized();
         int returnText = picked && !usableFix() ? pv_end_selection : pv_return_device;
         boolean refreshing = mapRequests.phase() == InspectorMapRequests.Phase.REFRESHING;
-        ui.recenterLabel.setText(refreshing ? pv_refreshing_location : returnText);
+        ui.recenterLabel.setText(returnText);
         ui.targetIcon.setImageResource(picked && !usableFix() ? R.drawable.pv_pin : R.drawable.pv_target);
-        ui.recenterLabel.setVisibility(refreshing || picked ? View.VISIBLE : View.GONE);
+        ui.recenterLabel.setVisibility(picked ? View.VISIBLE : View.GONE);
+        ui.targetIcon.setVisibility(refreshing ? View.INVISIBLE : View.VISIBLE);
+        ui.targetProgress.setVisibility(refreshing ? View.VISIBLE : View.GONE);
         ui.recenter.setEnabled(!refreshing);
         ui.recenter.setContentDescription(ui.s(refreshing ? pv_refreshing_location : picked ? returnText : pv_recenter));
         updateCompass();
@@ -1039,7 +1042,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (picked)
             action = 0;
         if (route) action = pv_remove_route;
-        ui.primary.setVisibility(action == 0 ? View.GONE : View.VISIBLE);
+        ui.retry.setVisibility(action == pv_retry ? View.VISIBLE : View.GONE);
+        ui.primary.setVisibility(action == 0 || action == pv_retry ? View.GONE : View.VISIBLE);
         if (action != 0)
             ui.primary.setText(action);
     }

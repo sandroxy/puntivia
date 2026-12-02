@@ -223,7 +223,7 @@ import UIKit
         let a = try example(0, 0), b = try example(update ? 0.00178 : 0.00098, 0.00103)
         let c = try example(0.00048, 0.00253), path = [a, b, c]
         try map.putObject("area", .polygon(path, fill: .systemGreen.withAlphaComponent(0.18), stroke: .systemGreen, width: 2), order: 1)
-        try map.putObject("path", .line(path, color: .pvAccent, width: 3), order: 2)
+        try map.putObject("path", .line(path, color: owner.display.accent, width: 3), order: 2)
         try map.putObject("origin", .marker(a, title: t("input_start")), order: 3)
         try map.putObject("destination", .marker(c, title: t("input_end")), order: 4)
         try map.moveCamera(to: b, zoom: 16)

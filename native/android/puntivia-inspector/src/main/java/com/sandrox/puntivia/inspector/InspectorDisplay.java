@@ -61,11 +61,11 @@ final class InspectorDisplay {
     static int swatch(String name, boolean night) {
         switch (name) {
             case "pine":
-                return night ? 0xffa2cfaf : 0xff35614c;
+                return 0xff35614c;
             case "lake":
-                return night ? 0xff9acee9 : 0xff286080;
+                return 0xff286080;
             default:
-                return night ? 0xffff9d6c : 0xffad3e1c;
+                return 0xff42180b;
         }
     }
     int accent() {

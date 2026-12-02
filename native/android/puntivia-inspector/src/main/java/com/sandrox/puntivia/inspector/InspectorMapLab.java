@@ -111,6 +111,8 @@ final class InspectorMapLab {
         messages.put(family(page), value);
         if (family(tools.page) != family(page)) return;
         message = value;
+        if (tools.page == Page.MAP_SEARCH || tools.page == Page.ROUTES)
+            layout.surface.toolbarActions.loading(queryPhase.getOrDefault(tools.page, 0) == 1);
         if (state != null) { state.setText(value); state.setVisibility(showOutcome(value) ? View.VISIBLE : View.GONE); }
     }
     void show() {
@@ -158,6 +160,7 @@ final class InspectorMapLab {
         });
         if (tools.page == Page.MAP_SEARCH || family(tools.page) == Page.ROUTES) {
             layout.gap(layout.page, 12); queryEvidence = layout.panel(); renderEvidence();
+            layout.surface.toolbarActions.loading(queryPhase.getOrDefault(tools.page, 0) == 1);
         }
     }
     private void renderEvidence() {
@@ -491,10 +494,10 @@ final class InspectorMapLab {
         layout.menu(cityName, options, ids, -2, index -> {
             Runnable apply = () -> invoke(() -> status(cityName + " · " + s(labels[index]) + " · " + offline.apply(actions[index], cityId)));
             if (actions[index] == OfflineMaps.Action.REMOVE)
-                new AlertDialog.Builder(host).setMessage(s(pv_remove_package) + " · " + cityName).setNegativeButton(android.R.string.cancel, null)
-                        .setPositiveButton(android.R.string.ok, (dialog, button) -> apply.run()).show();
+                InspectorActionButton.show(new AlertDialog.Builder(host.ui.context).setMessage(s(pv_remove_package) + " · " + cityName).setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton(android.R.string.ok, (dialog, button) -> apply.run()), host.ui, true);
             else apply.run();
-        });
+        }, installed ? 2 : -1);
     }
     void surfaceClosed() { if (examples != null) examples.close(); examples = null; map = null; }
     void onReady() {

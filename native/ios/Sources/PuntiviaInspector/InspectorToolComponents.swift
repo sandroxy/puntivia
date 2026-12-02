@@ -45,12 +45,11 @@ import SwiftUI
           if seconds != "—" { Text("s").font(serif(21, italic: true)) }
         }.padding(.top, home ? 10 : 7)
         Text(caption).font(font(home ? 12 : 10.5)).foregroundColor(
-          Color(red: 0.77, green: 0.83, blue: 0.75)
+          Color.white.opacity(0.78)
         ).padding(.top, 5)
       }.padding(.horizontal, home ? 19 : 17).padding(.vertical, home ? 17 : 13)
     }.frame(maxWidth: .infinity, alignment: .leading).frame(minHeight: home ? 153 : 120)
-      .foregroundColor(Color(red: 0.94, green: 0.94, blue: 0.86)).toolPanel(
-        .pvHero, line: .pvHeroLine, radius: 17)
+      .modifier(InspectorAccentPanel(radius: 17))
   }
   static func shortcut(_ name: String, _ caption: String, _ fact: String, art image: String)
     -> some View
@@ -64,7 +63,8 @@ import SwiftUI
         Text(fact).font(font(10.5, .medium)).foregroundColor(color(.pvSub)).padding(.top, 3)
       }
       Spacer(minLength: 0)
-      icon("chevron", 16).foregroundColor(color(.pvMuted))
+      icon("chevron", 16).foregroundColor(.accentColor).padding(5)
+        .background(color(.pvButtonSurface), in: RoundedRectangle(cornerRadius: 7))
     }.padding(13).frame(maxWidth: .infinity, alignment: .leading).frame(minHeight: 108).toolPanel()
   }
   static func row(
@@ -79,13 +79,17 @@ import SwiftUI
       if !value.isEmpty {
         Text(value).font(font(12)).multilineTextAlignment(.trailing).foregroundColor(color(.pvSub))
       }
-      if let image { icon(image, image == "chevron" || image == "down" ? 12 : 16).foregroundColor(color(.pvSub)) }
+      if let image {
+        icon(image, image == "chevron" || image == "down" ? 12 : 16)
+          .foregroundColor(.accentColor).frame(width: 24, height: 24)
+          .background(color(.pvButtonSurface), in: RoundedRectangle(cornerRadius: 6))
+      }
     }.padding(.horizontal, 16).padding(.vertical, 13).frame(minHeight: 52).contentShape(Rectangle())
   }
   static func primary(_ title: String) -> some View {
-    Text(title).font(font(14, .semibold)).foregroundColor(Color(white: 0.95)).multilineTextAlignment(.center)
-      .padding(.horizontal, 18).padding(.vertical, 12).frame(maxWidth: .infinity, minHeight: 48).toolPanel(
-        .pvHero, line: .pvHeroLine, radius: 14, border: false)
+    Text(title).font(font(14, .semibold)).multilineTextAlignment(.center)
+      .padding(.horizontal, 18).padding(.vertical, 12).frame(maxWidth: .infinity, minHeight: 48)
+      .modifier(InspectorButtonSurface(primary: true))
   }
   static func fact(_ name: String, value: String, hint: String? = nil) -> some View {
     HStack(alignment: .firstTextBaseline, spacing: 14) {
@@ -97,12 +101,12 @@ import SwiftUI
       Text(value).font(font(14, .medium)).foregroundColor(color(.pvInk)).multilineTextAlignment(.trailing)
     }.padding(.horizontal, 16).padding(.vertical, 11).frame(minHeight: 40)
   }
-  static func action(_ title: String, icon image: String? = nil) -> some View {
+  static func action(_ title: String, icon image: String? = nil, destructive: Bool = false) -> some View {
     HStack(spacing: 7) {
       if let image { icon(image, 17) }
       Text(title).font(font(14, .semibold))
-    }.foregroundColor(color(.pvInk)).padding(.horizontal, 16).padding(.vertical, 11)
-      .frame(maxWidth: .infinity, minHeight: 46).toolPanel(.pvWash, radius: 14, border: false)
+    }.padding(.horizontal, 16).padding(.vertical, 12)
+      .frame(maxWidth: .infinity, minHeight: 48).modifier(InspectorButtonSurface(destructive: destructive))
   }
   static func receipt(_ message: String) -> some View {
     VStack(alignment: .leading, spacing: 0) {

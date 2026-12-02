@@ -19,7 +19,7 @@ import SwiftUI
         } action: {
             InspectorNavigationActions(t: t, secondary: [
                 .init(id: "historyDiagnostics", title: t("history_diagnostics"), icon: "waveform.path.ecg", perform: { screen.open(.historyDiagnostics) }),
-                .init(id: "historyClear", title: t("history_clear"), icon: "trash", enabled: screen.owner.runtime.hasConsent && history.page.total > 0,
+                .init(id: "historyClear", title: t("history_clear"), icon: "trash", enabled: screen.owner.runtime.hasConsent && history.page.total > 0, destructive: true,
                       perform: { confirmsClear = true })
             ])
         }.alert(t("history_clear"), isPresented: $confirmsClear) {

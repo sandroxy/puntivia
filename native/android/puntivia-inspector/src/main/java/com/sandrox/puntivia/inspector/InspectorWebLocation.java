@@ -37,7 +37,12 @@ final class InspectorWebLocation {
         try { binding = operations.bindAssistant(web); }
         catch (RuntimeException error) { web.destroy(); throw error; }
         String button = android.text.TextUtils.htmlEncode(host.getString(R.string.pv_once));
-        web.loadDataWithBaseURL(ORIGIN + "/", "<meta name='viewport' content='width=device-width,initial-scale=1'><button id='request'>" +
+        String accent = String.format(java.util.Locale.ROOT, "#%06X", host.ui.accent & 0xffffff);
+        String ink = String.format(java.util.Locale.ROOT, "#%06X", host.ui.palette.onAccent & 0xffffff);
+        web.loadDataWithBaseURL(ORIGIN + "/", "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+                + "<style>body{font:16px system-ui;padding:16px}button{background:" + accent + ";color:" + ink
+                + ";border:0;border-radius:10px;min-height:48px;padding:12px 20px;font:600 16px system-ui}"
+                + "button:active{transform:scale(.98)}output{display:block;margin-top:16px;overflow-wrap:anywhere}</style><button id='request'>" +
                 button + "</button><output id='result'></output><script>request.onclick=()=>navigator.geolocation.getCurrentPosition(" +
                 "p=>result.textContent=p.coords.latitude+', '+p.coords.longitude+' ±'+p.coords.accuracy+' m'," +
                 "e=>result.textContent=e.code+' '+e.message)</script>", "text/html", "UTF-8", null);
@@ -50,5 +55,6 @@ final class InspectorWebLocation {
             if (host.runtime.hasConsent()) result.accept(host.getString(R.string.pv_web_assistant) + " · " + host.getString(R.string.pv_stop));
         });
         dialog.show();
+        InspectorActionButton.dialog(dialog, host.ui, false);
     }
 }

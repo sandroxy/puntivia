@@ -38,9 +38,9 @@ final class InspectorHistoryPage {
         if (tools.page == InspectorTools.Page.HISTORY_RECORD) { detail(); return; }
         InspectorHistory history = host.history;
         layout.surface.toolbarActions.add(pv_history_diagnostics, "historyDiagnostics", false, R.drawable.pv_pulse, () -> tools.open(InspectorTools.Page.HISTORY_DIAGNOSTICS));
-        clear = layout.surface.toolbarActions.add(pv_history_clear, "historyClear", false, R.drawable.pv_trash, () ->
-            new AlertDialog.Builder(layout.u.context).setTitle(pv_history_clear).setMessage(pv_history_clear_confirm)
-                .setNegativeButton(android.R.string.cancel, null).setPositiveButton(pv_history_clear, (dialog, button) -> history.clear()).show());
+        clear = layout.surface.toolbarActions.add(pv_history_clear, "historyClear", false, R.drawable.pv_trash, true, () ->
+            InspectorActionButton.show(new AlertDialog.Builder(layout.u.context).setTitle(pv_history_clear).setMessage(pv_history_clear_confirm)
+                .setNegativeButton(android.R.string.cancel, null).setPositiveButton(pv_history_clear, (dialog, button) -> history.clear()), layout.u, true));
         if (!host.runtime.hasConsent()) {
             layout.note(s(pv_history_consent));
             layout.button(layout.page, pv_grant, "historyGrant", 0, host::accessAction, false);
@@ -97,7 +97,7 @@ final class InspectorHistoryPage {
             TextView previous = layout.u.button(pv_history_previous, "historyPrevious", () -> history.movePage(-1));
             TextView next = layout.u.button(pv_history_next, "historyNext", () -> history.movePage(1));
             for (TextView button : new TextView[]{previous, next}) {
-                button.setTextColor(layout.u.ink); button.setBackground(layout.u.shape(layout.u.wash, 13, true)); button.setMinHeight(layout.u.dp(44));
+                button.setMinHeight(layout.u.dp(44));
             }
             previous.setEnabled(history.offset > 0); next.setEnabled(history.offset + 50 < history.filteredCount());
             previous.setAlpha(previous.isEnabled() ? 1 : .4f); next.setAlpha(next.isEnabled() ? 1 : .4f);

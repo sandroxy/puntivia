@@ -187,15 +187,13 @@ import SwiftUI
             .sheet(isPresented: Binding(get: { state.selectedCity != nil }, set: { if !$0 { state.selectedCity = nil } })) {
                 if let city = state.selectedCity {
                     InspectorSheet(t: t, title: city.name, close: { state.selectedCity = nil }) {
-                        VStack(spacing: 0) {
+                        VStack(spacing: 8) {
                             if city.installed {
                                 packageAction("update_package", .update, city)
-                                InspectorToolComponents.rule
                                 packageAction("pause_package", .pause, city)
-                                InspectorToolComponents.rule
                                 packageAction("remove_package", .remove, city)
                             } else { packageAction("download_package", .download, city) }
-                        }.toolPanel()
+                        }
                     }
                 }
             }
@@ -204,8 +202,8 @@ import SwiftUI
         Button {
             state.selectedCity = nil
             state.perform { try state.applyPackage(operation, to: city) }
-        } label: { InspectorToolComponents.row(t(key)).foregroundColor(InspectorToolComponents.color(key == "remove_package" ? .pvBad : .pvInk)) }
-            .buttonStyle(.plain).accessibilityIdentifier("puntivia." + key)
+        } label: { InspectorToolComponents.action(t(key), destructive: operation == .remove) }
+            .buttonStyle(InspectorPressStyle()).accessibilityIdentifier("puntivia." + key)
     }
     @ViewBuilder private func results(_ label: String) -> some View {
         InspectorToolComponents.section(t(label))
@@ -236,7 +234,7 @@ import SwiftUI
     var body: some View {
         InspectorNavigationActions(t: screen.t, primary: .init(
             id: screen.page == .routes ? "planRoute" : "run_places",
-            title: screen.t(screen.page == .routes ? "plan_route" : "search_action")
+            title: screen.t(screen.page == .routes ? "plan_route" : "search_action"), loading: state.queryPhase == .loading
         ) {
             state.perform {
                 if screen.page == .routes { try state.route(InspectorMapLab.routeModes[state.routeMode]) }

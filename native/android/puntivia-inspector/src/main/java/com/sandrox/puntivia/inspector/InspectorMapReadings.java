@@ -33,7 +33,7 @@ final class InspectorMapReadings {
         }
         coordinates.addView(words, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
         copy = u.icon(R.drawable.pv_copy, u.ink); copy.setPadding(u.dp(14), u.dp(14), u.dp(14), u.dp(14));
-        copy.setBackground(u.shape(u.wash, 12, false)); copy.setFocusable(true);
+        InspectorActionButton.style(copy, u, false, false, 10); copy.setFocusable(true);
         copy.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         coordinates.addView(copy, u.square(48)); content.addView(coordinates);
         empty = u.text(13, u.muted, false); empty.setText(pv_no_fix); add(empty);
@@ -44,7 +44,7 @@ final class InspectorMapReadings {
         rangeActions = u.row(); range = button(pv_area_action, "rangeToggle"); radius = button(pv_target_range, "radiusValue");
         LinearLayout.LayoutParams left = new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1); left.rightMargin = u.dp(8);
         rangeActions.addView(range, left); rangeActions.addView(radius, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1)); add(rangeActions);
-        nearby = button(pv_reverse_pick, "nearby"); add(nearby);
+        nearby = new InspectorActionButton(u); nearby.setText(pv_reverse_pick); nearby.setTag("puntivia.nearby"); add(nearby);
         observationTitle = heading(pv_map_observations, "mapObservations"); add(observationTitle); add(observations.group);
         technicalTitle = heading(pv_history_technical, "mapTechnical"); add(technicalTitle); add(technical.group);
     }
@@ -56,7 +56,8 @@ final class InspectorMapReadings {
     private TextView button(int text, String tag) {
         TextView button = u.text(12, u.ink, true); button.setText(text); button.setTag("puntivia." + tag);
         button.setGravity(Gravity.CENTER); button.setMinHeight(u.dp(44)); button.setFocusable(true);
-        button.setPadding(u.dp(10), u.dp(9), u.dp(10), u.dp(9)); button.setBackground(u.shape(u.wash, 12, false));
+        button.setPadding(u.dp(10), u.dp(9), u.dp(10), u.dp(9));
+        InspectorActionButton.style(button, u, false, false, 10);
         return button;
     }
     private void add(View view) {

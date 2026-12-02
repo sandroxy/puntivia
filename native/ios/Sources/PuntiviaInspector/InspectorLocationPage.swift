@@ -133,7 +133,7 @@ import SwiftUI
             InspectorToolComponents.row(fence.label, value: fence.shape, hint: fence.id).toolPanel()
             InspectorToolComponents.row(t("fence_status"), value: String(fence.providerStatus)).toolPanel()
             Button(role: .destructive) { confirmRemoval = true } label: {
-                InspectorToolComponents.action(t("remove_fence")).foregroundColor(InspectorToolComponents.color(.pvBad))
+                InspectorToolComponents.action(t("remove_fence"), destructive: true)
             }
                 .accessibilityIdentifier("puntivia.removeFence").frame(minHeight: 44)
                 .alert(t("remove_confirm"), isPresented: $confirmRemoval) {

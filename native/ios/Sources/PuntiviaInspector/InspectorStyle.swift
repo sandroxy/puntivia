@@ -10,23 +10,19 @@ extension UIColor {
         blue: CGFloat(rgb & 255) / 255, alpha: 1)
     }
   }
-  static let pvAccent = themed(0xAD3E1C, 0xFF9D6C)
+  static let pvAccent = themed(0x42180B, 0x42180B)
+  static let pvButtonSurface = themed(0xFAF9F2, 0xFAF9F2)
+  static let pvDestructive = themed(0xA6382C, 0xA6382C)
   static let pvSub = themed(0x43594E, 0xC2CFBE)
   static let pvPane = themed(0xFAF9F2, 0x23312B)
   static let pvWash = themed(0xE8EADF, 0x2C3C32)
   static let pvSuccess = themed(0x32634E, 0xB4CC9C)
   static let pvBad = themed(0xA6382C, 0xFF9C83)
-  static let pvSelectedInk = themed(0x233E31, 0x263E2E)
-  static let pvHero = themed(0x254435, 0x293E30)
-  static let pvHeroLine = themed(0x405648, 0x52624C)
   static let pvCanvas = themed(0xF5F3EB, 0x17231F)
   static let pvSurface = themed(0xFCFBF5, 0x23312A)
   static let pvInk = themed(0x1A3028, 0xEFF0DF)
   static let pvMuted = themed(0x59695E, 0xA6B7A8)
   static let pvLine = themed(0xCED2C4, 0x425246)
-  static let pvDock = themed(0x21372E, 0x17251F)
-  static let pvDockText = themed(0xD3DDD1, 0xC5D4C6)
-  static let pvSelected = themed(0xEFF2E2, 0xDCE4CC)
 }
 
 @MainActor enum InspectorStyle {
@@ -59,7 +55,6 @@ extension UIColor {
   }
   static func brand(size: CGFloat = 29) -> UIStackView {
     let image = UIImageView(image: art("brand")?.withRenderingMode(.alwaysTemplate))
-    image.tintColor = .pvAccent
     image.contentMode = .scaleAspectFit
     image.widthAnchor.constraint(equalToConstant: size == 29 ? 25 : 22).isActive = true
     let name = UILabel()
@@ -71,10 +66,8 @@ extension UIColor {
     row.alignment = .center
     return row
   }
-  static func capsule(_ button: UIButton, title: String? = nil, symbol: String) {
+  static func capsule(_ button: UIButton, title: String? = nil, symbol: String, primary: Bool = false) {
     var config = UIButton.Configuration.filled()
-    config.baseBackgroundColor = .pvPane
-    config.baseForegroundColor = .pvAccent
     config.cornerStyle = .capsule
     config.image = icon(symbol, size: title == nil ? 23 : 18)
     config.titleTextAttributesTransformer = .init { input in
@@ -84,10 +77,45 @@ extension UIColor {
     }
     config.imagePadding = 6
     config.title = title
-    config.background.strokeWidth = 1
-    config.background.strokeColor = .pvLine
     config.contentInsets = .init(
       top: 0, leading: title == nil ? 0 : 12, bottom: 0, trailing: title == nil ? 0 : 12)
     button.configuration = config
+    action(button, primary: primary, radius: 24, fontSize: 13)
+  }
+
+  static func action(_ button: UIButton, primary: Bool = false, radius: CGFloat = 10, fontSize: CGFloat = 14) {
+    button.clipsToBounds = true; button.layer.cornerRadius = radius; button.layer.cornerCurve = .continuous
+    button.configurationUpdateHandler = { control in
+      let accent = control.tintColor ?? .pvAccent
+      let fill: UIColor = !control.isEnabled ? .pvWash : primary ? accent : .pvButtonSurface
+      let ink: UIColor = !control.isEnabled ? .pvMuted : primary ? accent.pvForeground : accent
+      var config = control.configuration ?? .plain()
+      config.baseBackgroundColor = fill; config.baseForegroundColor = ink
+      config.background = .clear()
+      config.background.backgroundColor = fill
+      config.background.backgroundColorTransformer = .init { _ in fill }
+      config.background.cornerRadius = radius; config.cornerStyle = .fixed
+      config.background.strokeWidth = primary ? 0 : 1
+      config.background.strokeColor = control.isEnabled ? accent : .pvLine
+      config.imageColorTransformer = .init { _ in ink }
+      config.activityIndicatorColorTransformer = .init { _ in ink }
+      config.titleTextAttributesTransformer = .init { attributes in
+        var result = attributes; result.font = text(fontSize, .semibold); result.foregroundColor = ink; return result
+      }
+      control.configuration = config
+    }
+    for (id, events, pressed) in [("puntivia.press", UIControl.Event([.touchDown, .touchDragEnter]), true),
+                                 ("puntivia.release", UIControl.Event([.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit]), false)] {
+      let identifier = UIAction.Identifier(id)
+      button.removeAction(identifiedBy: identifier, for: events)
+      button.addAction(UIAction(identifier: identifier) { action in
+        guard let control = action.sender as? UIButton else { return }
+        UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.14,
+                       delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]) {
+          control.transform = pressed && !UIAccessibility.isReduceMotionEnabled ? .init(scaleX: 0.98, y: 0.98) : .identity
+        }
+      }, for: events)
+    }
+    button.setNeedsUpdateConfiguration()
   }
 }

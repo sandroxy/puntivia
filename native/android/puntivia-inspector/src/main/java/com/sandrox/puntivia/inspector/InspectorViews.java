@@ -12,6 +12,7 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -22,6 +23,7 @@ final class InspectorViews {
     final Context context;
     final boolean dark;
     final int pane, sub, wash, success, bad;
+    final InspectorPalette palette;
     final int ink, muted, accent, tint, canvas, surface, outline, dock, dockText, selectedColor;
     final FrameLayout root, body, mapPage, mapSlot;
     final InspectorToolSurface[] toolPages = new InspectorToolSurface[3];
@@ -32,9 +34,10 @@ final class InspectorViews {
     final InspectorMapReadings readings;
     final View liveDot, detailDivider;
     final ImageView modeIcon, targetIcon;
+    final ProgressBar targetProgress;
     final LinearLayout blank;
     final TextView blankTitle, blankNote;
-    final ImageView arrow, needle;
+    final ImageView arrow, needle, retry;
     final LinearLayout accuracyMetric;
     final View disclosure, recenter, north;
     final View[] tab = new View[4];
@@ -62,13 +65,14 @@ final class InspectorViews {
         ink = dark ? 0xffeff0df : 0xff1a3028;
         muted = dark ? 0xffa6b7a8 : 0xff59695e;
         accent = accentColor;
-        tint = dark ? 0xff4c3529 : 0xfff2e3d6;
+        palette = new InspectorPalette(accent, dark);
+        tint = palette.tint;
         canvas = dark ? 0xff17231f : 0xfff5f3eb;
         surface = dark ? 0xff23312a : 0xfffcfbf5;
         outline = dark ? 0xff425246 : 0xffced2c4;
-        dock = dark ? 0xff17251f : 0xff21372e;
-        dockText = dark ? 0xffc5d4c6 : 0xffd3ddd1;
-        selectedColor = dark ? 0xffdce4cc : 0xffeff2e2;
+        dock = palette.dock;
+        dockText = palette.dockText;
+        selectedColor = palette.selected;
         serif = Typeface.createFromAsset(context.getAssets(), "type/InstrumentSerif-Regular.ttf");
         italic = Typeface.createFromAsset(context.getAssets(), "type/InstrumentSerif-Italic.ttf");
         root = new FrameLayout(context);
@@ -110,8 +114,8 @@ final class InspectorViews {
         LinearLayout compass = column();
         compass.setGravity(Gravity.CENTER);
         makeAction(compass, "north", 25, canvas);
-        compass.setBackground(shape(canvas, 25, true));
-        TextView northLabel = text(8, ink, true);
+        InspectorActionButton.style(compass, this, false, false, 25);
+        TextView northLabel = text(8, accent, true);
         northLabel.setText("N");
         northLabel.setGravity(Gravity.CENTER);
         compass.addView(northLabel);
@@ -160,7 +164,15 @@ final class InspectorViews {
         title.setLetterSpacing(-.035f);
         title.setTag("puntivia.status");
         subtitle = text(12, muted, false);
-        words.addView(title);
+        LinearLayout status = row(); status.setGravity(Gravity.CENTER_VERTICAL);
+        status.addView(title, new LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT));
+        retry = new android.widget.ImageButton(context);
+        retry.setImageResource(R.drawable.pv_refresh); retry.setImageTintList(ColorStateList.valueOf(accent));
+        retry.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        retry.setPadding(dp(12), dp(12), dp(12), dp(12));
+        retry.setContentDescription(s(pv_retry)); makeAction(retry, "retryLocation", 22, pane);
+        InspectorActionButton.style(retry, this, false, false, 22);
+        retry.setVisibility(View.GONE); status.addView(retry, square(44)); words.addView(status);
         LinearLayout ageRow = row();
         ageRow.setPadding(0, dp(6), dp(4), 0);
         liveDot = new View(context);
@@ -189,13 +201,16 @@ final class InspectorViews {
             unit.setPadding(dp(6), 0, 0, 0);
         }
         summary.addView(accuracyMetric);
+        status.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> {
+            int available = Math.max(0, status.getWidth() - (retry.getVisibility() == View.VISIBLE ? dp(44) : 0));
+            if (title.getMaxWidth() != available) title.setMaxWidth(available);
+        });
         header.addView(summary, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
         makeAction(header, "details", 12, pane);
         disclosure = header;
         card.addView(header);
         primary = button(pv_enable, "primary", null);
-        primary.setBackground(shape(wash, 12, false));
-        primary.setTextColor(ink);
+        InspectorActionButton.style(primary, this, true, false, 10);
         card.addView(primary);
         detailDivider = new View(context); detailDivider.setBackgroundColor(outline);
         detailDivider.setTag("puntivia.mapDivider"); detailDivider.setVisibility(View.GONE);
@@ -214,12 +229,18 @@ final class InspectorViews {
         target.setGravity(Gravity.CENTER);
         target.setPadding(dp(13), 0, dp(13), 0);
         targetIcon = icon(R.drawable.pv_target, accent);
-        target.addView(targetIcon, square(22));
+        FrameLayout targetSlot = new FrameLayout(context);
+        targetSlot.addView(targetIcon, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
+        targetProgress = new ProgressBar(context);
+        targetProgress.setIndeterminateTintList(ColorStateList.valueOf(accent));
+        targetProgress.setVisibility(View.GONE);
+        targetSlot.addView(targetProgress, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
+        target.addView(targetSlot, square(22));
         recenterLabel = text(13, accent, true);
         recenterLabel.setPadding(dp(6), 0, 0, 0);
         target.addView(recenterLabel);
         makeAction(target, "recenter", 24, pane);
-        target.setBackground(shape(pane, 24, true));
+        InspectorActionButton.style(target, this, false, false, 24);
         target.setElevation(dp(3));
         targetParams = new FrameLayout.LayoutParams(WRAP_CONTENT, dp(48), Gravity.BOTTOM | Gravity.END);
         targetParams.rightMargin = dp(16);
@@ -260,9 +281,9 @@ final class InspectorViews {
         drawingAdd = button(pv_add_center, "addCenter", () -> {});
         drawingUndo = button(pv_undo_vertex, "undoVertex", () -> {});
         for (TextView button : new TextView[]{drawingSave, drawingCancel, drawingAdd, drawingUndo}) {
-            button.setMinHeight(dp(44)); button.setTextColor(ink); button.setBackground(shape(wash, 22, true));
+            button.setMinHeight(dp(44)); InspectorActionButton.style(button, this, false, false, 22);
         }
-        drawingSave.setTextColor(canvas); drawingSave.setBackground(shape(ink, 22, true));
+        InspectorActionButton.style(drawingSave, this, true, false, 22);
         toolbar.addView(new View(context), new LinearLayout.LayoutParams(0, 1, 1));
         toolbar.addView(drawingCancel); LinearLayout.LayoutParams saveMargin = new LinearLayout.LayoutParams(-2, -2); saveMargin.leftMargin = dp(6);
         toolbar.addView(drawingSave, saveMargin);
@@ -466,7 +487,7 @@ final class InspectorViews {
     void makeAction(View v, String id, int radius, int color) {
         v.setTag("puntivia." + id);
         v.setBackground(
-                new RippleDrawable(ColorStateList.valueOf(0x2682a899), shape(color, radius, false), null));
+                new RippleDrawable(ColorStateList.valueOf(dark ? 0x28ffffff : 0x14000000), shape(color, radius, false), shape(android.graphics.Color.WHITE, radius, false)));
         v.setFocusable(true);
         v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
@@ -477,6 +498,7 @@ final class InspectorViews {
         v.setMinHeight(dp(48));
         v.setPadding(dp(12), dp(6), dp(12), dp(6));
         makeAction(v, id, 14, tint);
+        InspectorActionButton.style(v, this, false, false, 10);
         if (action != null)
             v.setOnClickListener(ignored -> action.run());
         return v;
@@ -522,7 +544,7 @@ final class InspectorViews {
         activeTab = next;
         for (int i = 0; i < tab.length; i++) {
             boolean selected = i == next;
-            int color = selected ? 0xff263e2e : dockText;
+            int color = selected ? palette.selectedInk : dockText;
             LinearLayout item = (LinearLayout) tab[i];
             ((ImageView) item.getChildAt(0)).setColorFilter(color);
             ((TextView) item.getChildAt(1)).setTextColor(color);

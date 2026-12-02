@@ -130,7 +130,7 @@ import PuntiviaLocation
                         Option.allCases.contains(where: active.overrides)
                             ? "profile_custom" : active.usesVendorDefaults ? "vendor_profile" : "initial_profile")
                 ).font(UI.font(16, .semibold))
-            }.padding(15).foregroundColor(UI.color(.pvDockText)).toolPanel(.pvDock).padding(.top, 12)
+            }.padding(15).modifier(InspectorAccentPanel()).padding(.top, 12)
             note(t("applied_profile_hint"))
             VStack(spacing: 0) {
                 UI.fact(t("runtime_coordinate"), value: runtime.coordinateSystem.displayName)
