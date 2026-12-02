@@ -74,7 +74,7 @@ final class InspectorPolicies {
         fact(prior, pv_initial_center, center == null ? s(pv_center_unspecified) : host.fmt.point(center));
         fact(prior, pv_camera_zoom, zoom == null ? s(pv_keep_zoom) : zoom.toString());
         fact(prior, pv_ring_policy, host.referenceArea ? host.radiusLabel() : s(pv_off_label));
-        fact(prior, pv_map_actual, host.viewportReadback());
+        layout.row(prior, "viewportReadback", s(pv_map_actual), "", 0, null).value(host.viewportReadback());
         layout.section(pv_edit_viewport);
         LinearLayout coordinates = choice(pv_initial_center, pv_center_unspecified, pv_host_center, customCenter,
                 "centerMode", v -> customCenter = v);

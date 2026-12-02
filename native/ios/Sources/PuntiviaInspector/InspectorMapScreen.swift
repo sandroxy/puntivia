@@ -37,7 +37,7 @@ import UIKit
     }
     private var live: Bool { requests.running }
     private var centerOnNextFix = true
-    private var pendingFocus: GeoPoint?
+    private var pendingFocus: (point: GeoPoint, zoom: Double?)?
     private var presentedOnMap = false, focusScheduled = false
     private var viewportRequest: (GeoPoint?, Double?)?
     private var footerHeight: CGFloat = -1, footerBottom: CGFloat = -1
@@ -481,7 +481,7 @@ import UIKit
             sheet.scroll.setContentOffset(.zero, animated: false)
             updateArea()
             render()
-            pendingFocus = point
+            pendingFocus = (point, nil)
             scheduleFocus()
         } catch let error as LocationProblem { mapError = error; render() } catch {}
     }
@@ -566,7 +566,7 @@ import UIKit
         }
     }
     private func applyFocus() {
-        guard let point = pendingFocus, let map, map.isReady, appeared, presentedOnMap, owner.foreground,
+        guard let focus = pendingFocus, let map, map.isReady, appeared, presentedOnMap, owner.foreground,
             view.window != nil
         else { return }
         view.layoutIfNeeded()
@@ -575,7 +575,7 @@ import UIKit
         let bottom = drawing == nil ? sheet.settledTop : drawingPanel.frame.minY
         let anchor = slot.convert(CGPoint(x: safe.midX, y: (toolbar.frame.maxY + bottom) / 2), from: view)
         pendingFocus = nil
-        do { try map.moveCamera(to: point, anchor: anchor) } catch let
+        do { try map.moveCamera(to: focus.point, zoom: focus.zoom, anchor: anchor) } catch let
             error as LocationProblem
         { mapError = error } catch {}
 
@@ -669,7 +669,7 @@ import UIKit
         try map.setDeviceHeading(owner.requestPolicy.acceptsAge(seconds: age(of: sample)) ? bearing : nil)
         if centerOnNextFix && owner.requestPolicy.acceptsAge(seconds: age(of: sample)) {
             centerOnNextFix = false
-            pendingFocus = sample.coordinate
+            pendingFocus = (sample.coordinate, 17)
             scheduleFocus()
         }
     }

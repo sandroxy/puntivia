@@ -145,7 +145,12 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     boolean coldTools;
     private boolean foreground, mapPage, prompted, expanded, explicitWatch, fresh, failedMap;
     private boolean centerOnNextFix = true;
-    private GeoPoint pendingFocus;
+    private static final class CameraFocus {
+        final GeoPoint point;
+        final Float zoom;
+        CameraFocus(GeoPoint point, Float zoom) { this.point = point; this.zoom = zoom; }
+    }
+    private CameraFocus pendingFocus;
     private boolean focusScheduled;
     private Subscription accessChanges, headingWatch;
     private Double bearing;
@@ -215,6 +220,10 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         setContentView(ui.root);
         getWindow().setStatusBarColor(android.graphics.Color.TRANSPARENT);
         getWindow().setNavigationBarColor(android.graphics.Color.TRANSPARENT);
+        if (Build.VERSION.SDK_INT >= 28)
+            getWindow().setNavigationBarDividerColor(android.graphics.Color.TRANSPARENT);
+        if (Build.VERSION.SDK_INT >= 29)
+            getWindow().setNavigationBarContrastEnforced(false);
         boolean dark = ui.dark;
         View decor = getWindow().getDecorView();
         if (dark)
@@ -740,7 +749,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             pickedAddress.clear();
             context = next;
             updateArea();
-            pendingFocus = point;
+            pendingFocus = new CameraFocus(point, null);
             scheduleFocus();
             ui.floating.scrollTo(0, 0);
         } catch (LocationProblem e) {
@@ -794,7 +803,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         map.setDeviceHeading(requestPolicy.acceptsAge(sampleAge(sample)) ? bearing : null);
         if (center) {
             centerOnNextFix = false;
-            pendingFocus = sample.coordinate;
+            pendingFocus = new CameraFocus(sample.coordinate, 17f);
             scheduleFocus();
         }
     }
@@ -808,12 +817,12 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                     public boolean onPreDraw() {
                         ui.mapPage.getViewTreeObserver().removeOnPreDrawListener(this);
                         focusScheduled = false;
-                        GeoPoint target = pendingFocus;
+                        CameraFocus target = pendingFocus;
                         if (map == null || target == null || !mapPage || !foreground)
                             return true;
                         pendingFocus = null;
                         try {
-                            map.moveCamera(target, null,
+                            map.moveCamera(target.point, target.zoom,
                                     ui.focusAnchor(), false);
                         } catch (LocationProblem e) {
                             mapError = e;

@@ -76,6 +76,7 @@ import SwiftUI
             UI.row(t("ring_policy"), value: map.showsReferenceArea ? map.radiusLabel : t("off_label"))
             UI.rule
             UI.row(t("map_actual"), value: map.viewportReadback)
+                .accessibilityElement(children: .combine).accessibilityIdentifier("puntivia.viewportReadback")
         }.toolPanel()
         UI.section(t("edit_viewport"))
         choice("initial_center", $centerSpecified, "center_unspecified", "host_center", "centerMode")
