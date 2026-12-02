@@ -58,7 +58,7 @@
     <string name="pv_shared_map_notice">Results appear on Map. Parameters and drafts stay here.</string>
     <string name="pv_applied_timing">Applied timing</string>
     <string name="pv_timing_scope">Used during this inspector session for the map watch, recenter and inspector requests. New requests use the applied timing; existing subscriptions keep their timers. Turning off stale detection also disables age-based expiry in the map card.</string>
-    <string name="pv_applied_profile_hint">This applied profile is used by the next new location session. It does not describe every historical callback. Check request snapshots or position history for the configuration actually used.</string>
+    <string name="pv_applied_profile_hint">New requests use this profile. History keeps the configuration used by each request.</string>
     <string name="pv_runtime_coordinate">Current process coordinates</string>
     <string name="pv_applied_value">Applied argument</string>
     <string name="pv_not_yet_read_back">No readback for this request type yet</string>

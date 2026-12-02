@@ -55,7 +55,7 @@ struct InspectorMapGuide: Decodable, Identifiable {
             row("routes_planning", .routes)
         }.toolPanel()
         UI.section(t("map_catalog"), aside: String(InspectorMapGuide.entries.count))
-        TextField(t("directory_search"), text: $query).textFieldStyle(.roundedBorder).textInputAutocapitalization(
+        TextField(t("directory_search"), text: $query).textFieldStyle(InspectorInputStyle()).textInputAutocapitalization(
             .never
         )
         .disableAutocorrection(true).focused($focused).submitLabel(.search).onSubmit { focused = false }.frame(

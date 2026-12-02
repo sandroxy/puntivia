@@ -34,9 +34,8 @@ import SwiftUI
             }
             if [.queries, .services, .fences, .fenceDetail].contains(screen.page) {
                 InspectorToolComponents.section(t("events_service"))
-                Text(state.events.isEmpty ? t("none") : state.events.joined(separator: "\n"))
-                    .font(InspectorToolComponents.font(12)).foregroundColor(InspectorToolComponents.color(.pvSub))
-                    .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("puntivia.serviceEvents")
+                InspectorToolComponents.receipt(state.events.isEmpty ? t("none") : state.events.joined(separator: "\n"))
+                    .accessibilityIdentifier("puntivia.serviceEvents")
             }
         }
     }
@@ -107,14 +106,13 @@ import SwiftUI
     }
     private var createForm: some View {
         VStack(alignment: .leading, spacing: 0) {
-            InspectorToolComponents.section(t("fence_geometry"))
             VStack(alignment: .leading, spacing: 10) {
                 InspectorChoiceField(t: t, title: t("fence_geometry"), id: "fenceGeometry",
                     names: [t("circle_fence"), t("polygon_fence")], ids: ["fenceCircle", "fencePolygon"],
                     index: state.polygon ? 1 : 0) { state.polygon = $0 == 1 }
                 TextField(t("fence_name"), text: $state.label).accessibilityIdentifier("puntivia.fenceName")
                 Text(t(state.polygon ? "vertices" : "edit_coordinates")).font(InspectorToolComponents.font(12))
-                TextEditor(text: $state.coordinates).frame(minHeight: state.polygon ? 75 : 44).accessibilityIdentifier("puntivia.fenceCoordinates")
+                TextEditor(text: $state.coordinates).frame(minHeight: state.polygon ? 90 : 48).inspectorInput().accessibilityIdentifier("puntivia.fenceCoordinates")
                 Button { state.seedGeometry() } label: { InspectorToolComponents.action(t("sample_scope"), icon: "target") }
                     .accessibilityIdentifier("puntivia.fenceUseSample")
                 if !state.polygon {
@@ -134,7 +132,9 @@ import SwiftUI
         if let fence = state.monitor?.fences.first(where: { $0.id == screen.fenceID }) {
             InspectorToolComponents.row(fence.label, value: fence.shape, hint: fence.id).toolPanel()
             InspectorToolComponents.row(t("fence_status"), value: String(fence.providerStatus)).toolPanel()
-            Button(t("remove_fence"), role: .destructive) { confirmRemoval = true }
+            Button(role: .destructive) { confirmRemoval = true } label: {
+                InspectorToolComponents.action(t("remove_fence")).foregroundColor(InspectorToolComponents.color(.pvBad))
+            }
                 .accessibilityIdentifier("puntivia.removeFence").frame(minHeight: 44)
                 .alert(t("remove_confirm"), isPresented: $confirmRemoval) {
                     Button(t("remove_fence"), role: .destructive) {
@@ -171,7 +171,7 @@ import SwiftUI
                 ).toolPanel()
             }
             if !state.events.isEmpty {
-                Text(state.events.joined(separator: "\n")).font(InspectorToolComponents.font(12))
+                InspectorToolComponents.receipt(state.events.joined(separator: "\n"))
             }
         }
     }

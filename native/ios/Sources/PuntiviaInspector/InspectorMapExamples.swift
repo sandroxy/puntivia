@@ -17,9 +17,12 @@ import UIKit
     private var lastZoom = -1
     init(state: InspectorMapLab, map: PuntiviaMap) throws {
         self.state = state; self.map = map
+    }
+    private func seed() throws {
+        points.removeAll()
         for i in 0..<12 {
-            points["p\(i)"] = try state.example(39.90882 + Double(i / 4) * 0.00065 + Double(i % 4) * 0.000003,
-                                              116.39747 + Double(i / 4) * 0.0013 + Double(i % 4) * 0.000005)
+            points["p\(i)"] = try state.example(Double(i / 4) * 0.00065 + Double(i % 4) * 0.000003,
+                                               Double(i / 4) * 0.0013 + Double(i % 4) * 0.000005)
         }
     }
     private var t: InspectorText { state.t }
@@ -33,6 +36,7 @@ import UIKit
         return value
     }
     func run(_ operation: String) throws {
+        if ["map_check_grid", "map_heat_toggle", "map_run_trace", "map_store_point"].contains(operation) { try seed() }
         switch operation {
         case "map_check_grid":
             try clear(); clustering = true; try focus(); try renderGrid()
@@ -98,7 +102,7 @@ import UIKit
             self.state.message = self.t("map_finish_trace")
         }
     }
-    private func clear() throws {
+    func clear() throws {
         clustering = false; lastZoom = -1
         for id in groups { try map.removeObject(id) }
         groups.removeAll()
@@ -107,10 +111,10 @@ import UIKit
     }
     private func measure() throws {
         let u = try utilities()
-        let a = try state.example(39.90,116.39), b = try state.example(39.91,116.39), c = try state.example(39.90,116.40)
+        let a = try state.example(0,0), b = try state.example(0.01,0), c = try state.example(0,0.01)
         let distance = Int(try u.distanceMeters(a,b).rounded())
         let area = Int(try u.areaSquareMeters([a,b,c]).rounded())
-        let inside = try u.contains([a,b,c], point: state.example(39.902,116.392))
+        let inside = try u.contains([a,b,c], point: state.example(0.002,0.002))
         state.message = t("distance_m") + " · \(distance)\n" + t("map_area_m2") + " · \(area)\n" + t("map_contains") + " · \(inside)"
     }
     private func save() throws {

@@ -160,7 +160,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
     LocationFix displayedFix() { return fix; }
     private InspectorMapContext context = InspectorMapContext.device();
-    private boolean pendingReference, overseasReference;
+    private boolean pendingReference;
     private LocationProblem locationError, mapError;
     @Override
     protected void onCreate(Bundle state) {
@@ -258,7 +258,6 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             updateCompass();
         });
 
-        ui.readings.onLayout = () -> ui.sheet.resized();
         ui.readings.nearby.setOnClickListener(v -> {
             GeoPoint point = context.point != null ? context.point : fix == null ? null : fix.coordinate;
             if (point != null)
@@ -558,6 +557,12 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         InspectorMapContext next = InspectorMapContext.history(record, runtime);
         showWorkspace(() -> select(next));
     }
+    void endRouteContext() {
+        if (context.kind == InspectorMapContext.Kind.ROUTE) { context = InspectorMapContext.device(); workspaceFocus = null; render(); }
+    }
+    private void removeRoute() {
+        for (InspectorMapLab workspace : new java.util.ArrayList<>(mapWorkspaces)) workspace.removeRoute();
+    }
     void fitWorkspace(java.util.List<GeoPoint> points, String title, String summary) {
         context = InspectorMapContext.route(title, summary); pickedAddress.clear();
         if (map != null) map.clearPoint(); updateArea();
@@ -629,10 +634,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         }
         if (pendingReference && map != null) {
             pendingReference = false;
-            boolean bd = runtime.coordinateSystem == CoordinateSystem.BD09LL;
-            select(overseasReference ? new GeoPoint(35.68124, 139.76712, CoordinateSystem.WGS84)
-                                     : new GeoPoint(bd ? 39.91510 : 39.90882, bd ? 116.40390 : 116.39747,
-                                               runtime.coordinateSystem));
+            select(new GeoPoint(35.68124, 139.76712, CoordinateSystem.WGS84));
         }
     }
     private GeoPoint viewportTarget;
@@ -683,13 +685,18 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
     void editRadius(Runnable changed) {
         EditText input = new EditText(this);
+        input.setTextSize(15); input.setTextColor(ui.ink); input.setHintTextColor(ui.muted);
+        input.setMinimumHeight(ui.dp(48)); input.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
+        input.setBackground(ui.shape(ui.wash, 10, false));
+        LinearLayout form = ui.column(); form.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(12)); form.addView(input);
         input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         if (referenceRadiusMeters != null) input.setText(String.valueOf(referenceRadiusMeters));
         input.selectAll();
         input.setContentDescription(getString(pv_target_range));
-        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this).setTitle(pv_target_range)
-                .setView(input).setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(android.R.string.ok, null).create();
+        InspectorFormDialog dialog = new InspectorFormDialog(this);
+        dialog.setTitle(pv_target_range); dialog.setView(form);
+        dialog.setButton(-2, getString(android.R.string.cancel), (android.content.DialogInterface.OnClickListener) null);
+        dialog.setButton(-1, getString(android.R.string.ok), (android.content.DialogInterface.OnClickListener) null);
         dialog.setOnShowListener(ignored -> dialog.getButton(-1).setOnClickListener(view -> {
             try {
                 setReferenceRadius(Integer.parseInt(input.getText().toString()));
@@ -730,7 +737,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         centerOnNextFix = false;
         try {
             map.setPoint(point, false);
-            pickedAddress.clear(); ui.readings.resetDisclosures();
+            pickedAddress.clear();
             context = next;
             updateArea();
             pendingFocus = point;
@@ -742,9 +749,9 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         render();
     }
     void showReference(boolean overseas) {
-        overseasReference = overseas;
-        pendingReference = true;
+        pendingReference = overseas;
         projectMap();
+        if (!overseas) recenter();
     }
     void stopMapWatch() {
         mapRequests.stop();
@@ -847,6 +854,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         mapRequests.refresh();
     }
     private void primary() {
+        if (context.kind == InspectorMapContext.Kind.ROUTE) { removeRoute(); return; }
         if (runtime.hasConsent() && !runtime.hasAccessKey()) {
             accessAction();
             return;
@@ -1021,6 +1029,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             action = pv_health;
         if (picked)
             action = 0;
+        if (route) action = pv_remove_route;
         ui.primary.setVisibility(action == 0 ? View.GONE : View.VISIBLE);
         if (action != 0)
             ui.primary.setText(action);

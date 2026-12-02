@@ -37,7 +37,7 @@ final class SheetDetents {
     }
     int finalHeight() {
         if (!expanded) return 0;
-        int width = ui.floating.getWidth();
+        int width = ui.floating.getWidth() - ui.floating.getPaddingRight() - ui.floating.getPaddingLeft();
         if (width <= 0) return maxHeight();
         ui.readings.content.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
@@ -55,6 +55,7 @@ final class SheetDetents {
             ui.floating.setLayoutParams(lp);
         }
         ui.floating.setVisibility(value == 0 ? View.GONE : View.VISIBLE);
+        ui.detailDivider.setVisibility(value == 0 ? View.GONE : View.VISIBLE);
     }
     private void stop() {
         if (animation != null) {

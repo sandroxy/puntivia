@@ -7,6 +7,7 @@ import SwiftUI
     private var t: InspectorText { screen.t }
     private var root: Bool { screen.navigationController?.viewControllers.first === screen }
     private var title: String {
+        if screen.page == .settings { return t(screen.owner.configurationEditor.single ? "recenter_settings" : "live_settings") }
         if screen.page == .field {
             let field = screen.owner.configurationEditor.field.metadata
             return t.usesChineseLabels ? field.chinese : field.english

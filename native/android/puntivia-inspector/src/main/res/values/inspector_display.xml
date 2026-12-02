@@ -167,7 +167,7 @@
     <string name="pv_omit_write">Unspecified · follow SDK</string>
     <string name="pv_explicit_write">Set explicitly</string>
     <string name="pv_disable_filter">Explicitly disable filtering</string>
-    <string name="pv_draft_write">Draft write</string>
+    <string name="pv_draft_write">Saved draft</string>
     <string name="pv_latest_readback">Latest request readback</string>
     <string name="pv_applied_map">Applied map settings</string>
     <string name="pv_edit_viewport">Edit viewport and reference range</string>
@@ -211,7 +211,7 @@
     <string name="pv_hint_service">Start, stop and authorization changes</string>
     <string name="pv_hint_indoor">Package, coverage, mode and measured floor</string>
     <string name="pv_hint_component">Runtime, dependencies and device evidence</string>
-    <string name="pv_hint_places">Find places by keyword and city</string>
+    <string name="pv_hint_places">Find places nearby or in a chosen city</string>
     <string name="pv_hint_routes">Calculate, compare and preview routes</string>
     <string name="pv_only_single_path">Only applies to an independent single fix</string>
 </resources>

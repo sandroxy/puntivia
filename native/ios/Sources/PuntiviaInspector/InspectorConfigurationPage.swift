@@ -122,10 +122,7 @@ import PuntiviaLocation
     }
     private var settings: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("iOS · BMKLocationKit 2.1.4").font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.bottom, 16)
-            InspectorChoiceField(t: t, title: t("configuration_scope"), id: "configurationScope", names: [t("profile_once"), t("profile_watch")], ids: ["configOnce", "configWatch"], index: editor.single ? 0 : 1, hint: t("scope_profiles")) { index in
-                editor.select(index == 0, runtime: runtime)
-            }
+            note(t(editor.single ? "recenter_settings_hint" : "live_settings_hint"))
             HStack {
                 Text(t("current_config")).font(UI.font(12, .semibold)); Spacer()
                 Text(
@@ -136,9 +133,9 @@ import PuntiviaLocation
             }.padding(15).foregroundColor(UI.color(.pvDockText)).toolPanel(.pvDock).padding(.top, 12)
             note(t("applied_profile_hint"))
             VStack(spacing: 0) {
-                UI.row(t("runtime_coordinate"), value: runtime.coordinateSystem.displayName)
+                UI.fact(t("runtime_coordinate"), value: runtime.coordinateSystem.displayName)
                 UI.rule
-                UI.row(t("history_permission"), value: owner.authorizationText)
+                UI.fact(t("history_permission"), value: owner.authorizationText)
             }.toolPanel().accessibilityIdentifier("puntivia.configurationRuntime")
             differences
             if editor.sharing { note(t("sharedProvider")) }
@@ -158,6 +155,7 @@ import PuntiviaLocation
             }.toolPanel()
             note(t(editor.draft.usesVendorDefaults ? "vendor_profile" : "initial_profile") + " · " + t("pending_profile"))
             if !owner.allowsConfigurationTests { note(t("settings_locked")) }
+            note("iOS · BMKLocationKit 2.1.4")
         }
     }
     @ViewBuilder private var differences: some View {
@@ -208,7 +206,7 @@ import PuntiviaLocation
             VStack(alignment: .leading, spacing: 6) {
                 TextField(t("setting_search"), text: $query).focused($searching).submitLabel(.search)
                     .onSubmit { searching = false }.textInputAutocapitalization(.never).disableAutocorrection(true)
-                    .textFieldStyle(.roundedBorder).accessibilityIdentifier("puntivia.settingsSearch")
+                    .textFieldStyle(InspectorInputStyle()).accessibilityIdentifier("puntivia.settingsSearch")
                 InspectorChoiceField(t: t, title: t("filter_group"), id: "filterGroup",
                     names: groups.map { t($0) }, ids: groups.map { "group." + $0 }, index: group) { group = $0 }
             }.padding(.bottom, 8)
@@ -225,10 +223,9 @@ import PuntiviaLocation
         let filter = key == .distanceFilter || key == .headingFilter
         let applicable = key.applies(single: editor.single)
         return VStack(alignment: .leading, spacing: 0) {
-            Text(key.sdkName).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.bottom, 16)
             if applicable {
-                UI.section(t("setting_intent"))
                 let modes: [WriteMode] = filter ? [.omitted, .disabled, .value] : [.omitted, .value]
+                if filter {
                 InspectorChoiceField(t: t, title: t("setting_intent"), id: "settingIntent", names:
                     modes.map {
                         t($0 == .omitted ? "omit_write" : $0 == .disabled ? "disable_filter" : "explicit_write")
@@ -238,8 +235,24 @@ import PuntiviaLocation
                 ) { index in
                     mode = modes[index]; invalid = false
                 }.padding(.bottom, 8)
+                } else {
+                    InspectorToggleRow(title: t("custom_setting"), hint: t("draft_only"), id: "settingIntent",
+                        isOn: Binding(get: { mode == .value }, set: { enabled in
+                            mode = enabled ? .value : .omitted
+                            if enabled && meta.domain == "bool" {
+                                if choice != "true" && choice != "false" { choice = "false" }
+                                input = ""
+                            } else if enabled && choice == nil { choice = values[key.rawValue] }
+                        })).toolPanel().padding(.bottom, 10)
+                }
             }
-            if applicable && mode == .value && !meta.choices.isEmpty {
+            if applicable && mode == .value && meta.domain == "bool" {
+                let available = !((key == .indoor && runtime.indoorAvailability != "available") ||
+                    (key == .backgroundUpdates && !(Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String] ?? []).contains("location")))
+                InspectorToggleRow(title: label(key), id: "settingChoice", isOn: Binding(
+                    get: { choice == "true" }, set: { choice = $0 ? "true" : "false"; input = "" }))
+                    .disabled(!available && choice != "true").toolPanel()
+            } else if applicable && mode == .value && !meta.choices.isEmpty {
                 InspectorChoiceField(t: t, title: label(key), id: "settingChoice",
                     names: meta.choices.map { value(key, $0) }, ids: meta.choices.map { "choice." + $0 },
                     index: meta.choices.firstIndex(of: choice ?? "") ?? -1, hint: t("draft_only"),
@@ -254,7 +267,7 @@ import PuntiviaLocation
                 Group {
                     if meta.domain == "private" { SecureField(label(key), text: $input) }
                     else { TextField(key == .desiredAccuracy ? t("custom_value") : label(key), text: $input).keyboardType(.numbersAndPunctuation) }
-                }.textFieldStyle(.roundedBorder).accessibilityIdentifier("puntivia.settingInput")
+                }.textFieldStyle(InspectorInputStyle()).accessibilityIdentifier("puntivia.settingInput")
 
                 if invalid { note(t("apply_error") + " · " + meta.domain) }
             }
@@ -268,28 +281,29 @@ import PuntiviaLocation
             if key == .desiredAccuracy { note(t("accuracy_authorization_hint")) }
             UI.section(t("profile_defaults"))
             VStack(spacing: 0) {
-                UI.row(t("applies"), value: t("new_provider")); UI.rule
-                UI.row(t("sdk_default"), value: value(key, meta.vendorDefault)); UI.rule
-                UI.row(t("initial_value"), value: value(key, BaiduLocationSettings.initial.preview(single: editor.single)[key.rawValue]))
+                UI.fact(t("applies"), value: t("new_provider")); UI.rule
+                UI.fact(t("sdk_default"), value: value(key, meta.vendorDefault)); UI.rule
+                UI.fact(t("initial_value"), value: value(key, BaiduLocationSettings.initial.preview(single: editor.single)[key.rawValue]))
                 UI.rule
-                UI.row(
+                UI.fact(
                     t("draft_write"),
                     value: editor.draft.recordedArguments(single: editor.single)[key.rawValue].map { value(key, $0) }
                         ?? t("omit_write"))
                 UI.rule
-                UI.row(t("applied_value"), value: active.recordedArguments(single: editor.single)[key.rawValue].map { value(key, $0) } ?? t("omit_write"))
+                UI.fact(t("applied_value"), value: active.recordedArguments(single: editor.single)[key.rawValue].map { value(key, $0) } ?? t("omit_write"))
                 UI.rule
                 let last = runtime.configurations.last(where: { $0.single == editor.single })
-                UI.row(t("latest_readback"), value: last?.values[key.rawValue].map { value(key, $0) } ?? t("unknown"),
+                UI.fact(t("latest_readback"), value: last?.values[key.rawValue].map { value(key, $0) } ?? t("unknown"),
                        hint: last.map { "#\($0.attempt) · " + t.preciseClock($0.configuredAt) } ?? t("not_yet_read_back"))
             }.toolPanel()
+            note(key.sdkName)
             if editor.draft.overrides(key) { button(t("inherit_setting"), id: "inherit") { save(nil) } }
         }.onAppear {
             guard !initializedField else { return }
             initializedField = true
             let argument = editor.draft.recordedArguments(single: editor.single)[key.rawValue]
             mode = argument == nil ? .omitted : filter && argument == "-1" ? .disabled : .value
-            choice = argument
+            choice = argument ?? (meta.domain == "bool" ? values[key.rawValue] : nil)
             input =
                 key == .userID || (key == .desiredAccuracy && meta.choices.contains(argument ?? "")) || argument == "-1"
                 ? "" : argument ?? ""

@@ -263,10 +263,9 @@ final class ToolUpdates: ObservableObject {}
     }
     stopSearch()
     do {
-      let bd = owner.runtime.coordinateSystem == .bd09ll
-      let point = try GeoPoint(
-        latitude: bd ? 39.91510 : 39.90882, longitude: bd ? 116.40390 : 116.39747,
-        coordinateSystem: owner.runtime.coordinateSystem)
+      guard let point = owner.mapScreen.selectedCoordinate ?? owner.mapScreen.fix?.coordinate else {
+        referenceAddress = t("endpoint_missing"); refreshValues(); return
+      }
       let client = try PuntiviaGeocoder(runtime: owner.runtime)
       geocoder = client
       addressRequest = try client.lookup(point) { [weak self] result in

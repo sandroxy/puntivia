@@ -30,7 +30,7 @@ final class InspectorViews {
     final ScrollView floating;
     final TextView title, subtitle, primary, readout, mode, recenterLabel;
     final InspectorMapReadings readings;
-    final View liveDot;
+    final View liveDot, detailDivider;
     final ImageView modeIcon, targetIcon;
     final LinearLayout blank;
     final TextView blankTitle, blankNote;
@@ -194,13 +194,18 @@ final class InspectorViews {
         disclosure = header;
         card.addView(header);
         primary = button(pv_enable, "primary", null);
-        primary.setBackground(shape(wash, 8, true));
+        primary.setBackground(shape(wash, 12, false));
         primary.setTextColor(ink);
         card.addView(primary);
+        detailDivider = new View(context); detailDivider.setBackgroundColor(outline);
+        detailDivider.setTag("puntivia.mapDivider"); detailDivider.setVisibility(View.GONE);
+        card.addView(detailDivider, new LinearLayout.LayoutParams(MATCH_PARENT, dp(1)));
         floating = new ScrollView(context);
         floating.setVisibility(View.GONE);
         readings = new InspectorMapReadings(this);
         floating.setFillViewport(false);
+        floating.setPadding(0, 0, dp(12), 0);
+        floating.setScrollBarStyle(View.SCROLLBARS_OUTSIDE_INSET);
         floating.setVerticalScrollBarEnabled(true);
         floating.addView(readings.content);
         card.addView(floating, new LinearLayout.LayoutParams(MATCH_PARENT, 0));

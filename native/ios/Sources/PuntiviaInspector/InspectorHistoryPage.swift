@@ -98,7 +98,7 @@ import SwiftUI
                 Text(t.historyOutcome(record.outcome)).font(UI.font(23, .semibold)).padding(.bottom, 12).accessibilityIdentifier("puntivia.historyDetail")
                 if let mapProblem {
                     Text(t("history_map_unavailable")).font(UI.font(13)).foregroundColor(UI.color(.pvBad)).padding(.bottom, 10)
-                    DisclosureGroup(t("history_technical")) { Text(t.problem(mapProblem)).font(UI.font(12)) }
+                    UI.receipt(t.problem(mapProblem))
                         .accessibilityIdentifier("puntivia.historyMapError").padding(.bottom, 10)
                 }
                 UI.section(t("history_position"))

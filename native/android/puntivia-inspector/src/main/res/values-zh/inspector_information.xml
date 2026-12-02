@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pv_map_observations">更多观测信息</string>
+    <string name="pv_map_observations">观测信息</string>
     <string name="pv_map_update_failed">暂时无法更新，请重试；原始错误见详情。</string>
     <string name="pv_map_native_error">原始错误</string>
     <string name="pv_device_accuracy">设备位置精度</string>
@@ -17,7 +17,7 @@
     <string name="pv_query_failed">查询未成功，可调整条件后重试；原始响应见技术详情。</string>
     <string name="pv_query_cancelled">查询已取消，可重新提交。</string>
     <string name="pv_query_count">找到 %d 个结果</string>
-    <string name="pv_search_empty_hint">填写关键词和城市，再点右上角搜索。</string>
+    <string name="pv_search_empty_hint">填写关键词，再点右上角搜索。</string>
     <string name="pv_routes_empty_hint">选择起点、终点和出行方式，再点右上角规划。</string>
     <string name="pv_duration_seconds">%d 秒</string>
     <string name="pv_duration_minutes">%d 分钟</string>

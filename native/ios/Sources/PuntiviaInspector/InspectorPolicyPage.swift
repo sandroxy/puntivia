@@ -165,14 +165,12 @@ import SwiftUI
     }
     private func choice(_ name: String, _ value: Binding<Bool>, _ off: String, _ on: String, _ id: String) -> some View
     {
-        InspectorChoiceField(t: t, title: t(name), id: id,
-            names: [t(off), t(on)], ids: [id + ".off", id + ".on"], index: value.wrappedValue ? 1 : 0) {
-                value.wrappedValue = $0 == 1
-            }.padding(.vertical, 5)
+        InspectorToggleRow(title: t(name), hint: t(value.wrappedValue ? on : off), id: id, isOn: value)
+            .toolPanel().padding(.vertical, 5)
     }
 
     private func field(_ key: String, _ binding: Binding<String>, _ id: String) -> some View {
-        TextField(t(key), text: binding).keyboardType(.numbersAndPunctuation).font(UI.font(15)).frame(minHeight: 44)
-            .padding(.horizontal, 13).toolPanel(radius: 10).accessibilityIdentifier("puntivia." + id)
+        TextField(t(key), text: binding).keyboardType(.numbersAndPunctuation)
+            .accessibilityIdentifier("puntivia." + id).padding(.bottom, 8)
     }
 }

@@ -3,7 +3,7 @@ import PuntiviaLocation
 import PuntiviaMap
 import UIKit
 
-@MainActor final class InspectorMapScreen: UIViewController {
+@MainActor final class InspectorMapScreen: UIViewController, UIGestureRecognizerDelegate {
     private unowned let owner: PuntiviaInspectorController
     private let slot = UIView(), toolbar = UIStackView(), sheet = InspectorMapSheet()
     private let toolbarFade = CAGradientLayer()
@@ -62,7 +62,7 @@ import UIKit
     }
     private var satellite = false, referenceArea = false
     private var mapFailed = false
-    var pendingReference = false, overseasReference = false
+    var pendingReference = false
     private var t: InspectorText { owner.copy }
 
     init(owner: PuntiviaInspectorController) {
@@ -154,7 +154,6 @@ import UIKit
         sheet.translatesAutoresizingMaskIntoConstraints = false
         sheet.onDetent = { [weak self] in self?.render() }
         sheet.details.addArrangedSubview(readings.content)
-        readings.onLayout = { [weak self] in self?.sheet.contentChanged() }
         readings.radius.addAction(UIAction { [weak self] _ in
             if let self { self.editRadius(from: self) {} }
         }, for: .touchUpInside)
@@ -391,6 +390,12 @@ import UIKit
         let history = InspectorMapContext.history(record, original: points.original, display: points.display)
         showWorkspace { [weak self] _ in self?.pick(points.display, context: history) }
     }
+    func endRouteContext() {
+        if context.routeSummary != nil { context = .device; workspaceFocus = nil; render() }
+    }
+    private func removeRoute() {
+        for workspace in workspaces.allObjects { workspace.perform { try workspace.removeRoute() } }
+    }
     func fitWorkspace(_ points: [GeoPoint], title: String, summary: String) {
         context = .route(title: title, summary: summary); pickedAddress.clear(); map?.clearPoint(); updateArea()
         showWorkspace { [weak self] map in
@@ -455,15 +460,7 @@ import UIKit
         }
         if pendingReference, map != nil {
             pendingReference = false
-            let system = owner.runtime.coordinateSystem
-            let bd = system == .bd09ll
-            if let point = try? GeoPoint(
-                latitude: overseasReference ? 35.68124 : bd ? 39.91510 : 39.90882,
-                longitude: overseasReference ? 139.76712 : bd ? 116.40390 : 116.39747,
-                coordinateSystem: overseasReference ? .wgs84 : system)
-            {
-                pick(point)
-            }
+            if let point = try? GeoPoint(latitude: 35.68124, longitude: 139.76712, coordinateSystem: .wgs84) { pick(point) }
         }
     }
     override func traitCollectionDidChange(_ previous: UITraitCollection?) {
@@ -479,7 +476,7 @@ import UIKit
         do {
             try map.setPoint(point, center: false)
             centerOnNextFix = false
-            pickedAddress.clear(); readings.resetDisclosures()
+            pickedAddress.clear()
             context = supplied ?? .point(point, name: place?.name, identifier: place?.id, address: nil, place: place)
             sheet.scroll.setContentOffset(.zero, animated: false)
             updateArea()
@@ -490,9 +487,11 @@ import UIKit
     }
     var showsSatellite: Bool { satellite }
     private(set) var referenceRadiusMeters: Int?
+    private weak var radiusAlert: UIAlertController?
     var radiusLabel: String { referenceRadiusMeters.map { "\($0) m" } ?? "—" }
     func editRadius(from presenter: UIViewController, changed: @escaping () -> Void) {
         let alert = UIAlertController(title: t("target_range"), message: t("radius_positive"), preferredStyle: .alert)
+        radiusAlert = alert
         alert.addTextField { field in field.keyboardType = .numberPad; field.text = self.referenceRadiusMeters.map(String.init) }
         alert.addAction(UIAlertAction(title: t("cancel"), style: .cancel))
         let apply = UIAlertAction(title: t("apply"), style: .default) { [weak self, weak alert] _ in
@@ -504,8 +503,21 @@ import UIKit
             let value = Int(alert?.textFields?.first?.text ?? "") ?? 0
             apply.isEnabled = (1...Int(Int32.max)).contains(value)
         }, for: .editingChanged)
-        presenter.present(alert, animated: true)
+        presenter.present(alert, animated: true) { [weak self, weak alert] in
+            guard let self, let alert else { return }
+            let tap = UITapGestureRecognizer(target: self, action: #selector(self.dismissRadiusKeyboard(_:)))
+            tap.cancelsTouchesInView = false
+            tap.delegate = self
+            (alert.presentationController?.containerView ?? alert.view).addGestureRecognizer(tap)
+        }
     }
+    @objc private func dismissRadiusKeyboard(_ gesture: UITapGestureRecognizer) {
+        guard let alert = radiusAlert, let field = alert.textFields?.first,
+            !field.bounds.contains(gesture.location(in: field)) else { return }
+        field.resignFirstResponder()
+    }
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+        shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool { true }
     func applyReferenceRing(_ meters: Int?) {
         referenceArea = meters != nil
         referenceRadiusMeters = meters
@@ -543,6 +555,7 @@ import UIKit
             map?.clearTargetArea()
         }
     }
+    func recenterFromTools() { center() }
     private func scheduleFocus() {
         guard pendingFocus != nil, presentedOnMap, !focusScheduled else { return }
         focusScheduled = true
@@ -634,6 +647,7 @@ import UIKit
         }
     }
     @objc private func primary() {
+        if context.routeSummary != nil { removeRoute(); return }
         if owner.runtime.hasConsent, owner.runtime.accessKey == nil {
             owner.accessAction()
             return
@@ -817,7 +831,7 @@ import UIKit
         recenter.isEnabled = !refreshing
         recenter.accessibilityLabel = refreshing || picked ? label : t("recenter")
         let cta: String? =
-            !allowed
+            route != nil ? "remove_route" : !allowed
             ? "grant"
             : missingKey
                 ? "health"

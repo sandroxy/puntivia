@@ -1,23 +1,19 @@
 import PuntiviaLocation
 import UIKit
 
-/// Coordinates and timing stay visible; optional observations and provider details expand in place.
+/// Short observations are readable without another action inside the expanded map card.
 @MainActor final class InspectorMapReadings {
   let nearby = UIButton(type: .system), caption = UILabel()
   let content = UIStackView(), coordinate = UIStackView(), copy = UIButton(type: .system)
   let address = UIButton(type: .system), radius = UIButton(type: .system), range = UIButton(type: .system)
-  var onLayout: (() -> Void)?
   private let rangeActions = UIStackView()
   private let axes = [UILabel(), UILabel()], numbers = [UILabel(), UILabel()]
   private let essentials = InspectorMapFacts(), observations = InspectorMapFacts(), technical = InspectorMapFacts()
-  private let observationToggle = UIButton(type: .system), technicalToggle = UIButton(type: .system)
-  private var showObservations = false, showTechnical = false
+  private let observationTitle = UILabel(), technicalTitle = UILabel()
   private let empty = UILabel()
   private var text = InspectorText(locale: nil)
   init() {
     content.axis = .vertical; content.spacing = 10
-    let rule = UIView(); rule.backgroundColor = .pvLine
-    rule.heightAnchor.constraint(equalToConstant: 1).isActive = true
     let lines = UIStackView(); lines.axis = .vertical; lines.spacing = 2
     caption.font = InspectorStyle.text(11, .semibold); caption.textColor = .pvSub
     lines.addArrangedSubview(caption)
@@ -31,7 +27,7 @@ import UIKit
     coordinate.addArrangedSubview(lines); coordinate.addArrangedSubview(copy)
     coordinate.spacing = 8; coordinate.alignment = .center
     copy.setImage(InspectorStyle.icon("copy", size: 17), for: .normal); copy.tintColor = .pvInk
-    copy.layer.cornerRadius = 13; copy.layer.borderWidth = 1
+    copy.layer.cornerRadius = 12; copy.backgroundColor = .pvWash
     NSLayoutConstraint.activate([copy.widthAnchor.constraint(equalToConstant: 46), copy.heightAnchor.constraint(equalToConstant: 46)])
     lines.isAccessibilityElement = true; lines.accessibilityTraits = .staticText
     empty.numberOfLines = 0; empty.font = InspectorStyle.text(13); empty.textColor = .pvMuted
@@ -40,23 +36,21 @@ import UIKit
     range.accessibilityIdentifier = "puntivia.rangeToggle"; radius.accessibilityIdentifier = "puntivia.radiusValue"
     for button in [range, radius] { rangeActions.addArrangedSubview(button) }
     nearby.accessibilityIdentifier = "puntivia.nearby"
-    observationToggle.accessibilityIdentifier = "puntivia.mapObservations"
-    technicalToggle.accessibilityIdentifier = "puntivia.mapTechnical"
-    for button in [range, radius, nearby, observationToggle, technicalToggle] {
+    for button in [range, radius, nearby] {
       button.titleLabel?.font = InspectorStyle.text(12, .semibold); button.titleLabel?.numberOfLines = 0
       button.tintColor = .pvInk; button.backgroundColor = .pvWash
-      button.layer.cornerRadius = 12; button.layer.borderWidth = 1
+      button.layer.cornerRadius = 12; button.layer.borderWidth = 0
       button.contentEdgeInsets = .init(top: 9, left: 10, bottom: 9, right: 10)
       button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
     }
-    observationToggle.addAction(UIAction { [weak self] _ in
-      guard let self else { return }; self.showObservations.toggle(); self.updateDisclosure(); self.onLayout?()
-    }, for: .touchUpInside)
-    technicalToggle.addAction(UIAction { [weak self] _ in
-      guard let self else { return }; self.showTechnical.toggle(); self.updateDisclosure(); self.onLayout?()
-    }, for: .touchUpInside)
-    [rule, coordinate, empty, address, essentials, rangeActions, nearby,
-      observationToggle, observations, technicalToggle, technical].forEach(content.addArrangedSubview)
+    for title in [observationTitle, technicalTitle] {
+      title.font = InspectorStyle.text(11, .semibold); title.textColor = .pvSub
+      title.accessibilityTraits = .header; title.adjustsFontForContentSizeCategory = true
+    }
+    observationTitle.accessibilityIdentifier = "puntivia.mapObservations"
+    technicalTitle.accessibilityIdentifier = "puntivia.mapTechnical"
+    [coordinate, empty, address, essentials, rangeActions, nearby,
+      observationTitle, observations, technicalTitle, technical].forEach(content.addArrangedSubview)
     content.layoutMargins = .init(top: 0, left: 0, bottom: 8, right: 0)
     content.isLayoutMarginsRelativeArrangement = true
   }
@@ -81,26 +75,18 @@ import UIKit
     address.accessibilityIdentifier = "puntivia." + (picked ? "pickedAddress" : "deviceAddress")
     let primary = Set(["sampled", "received", "accuracy", "history_sampled", "history_received", "history_accuracy", "history_result", "target_distance", "device_fix", "device_time"])
     essentials.render(values.filter { primary.contains($0.0) }, text: text)
-    observations.render(values.filter { !primary.contains($0.0) && $0.0 != "source" }, text: text)
-    technical.render(values.filter { $0.0 == "source" } + extra, text: text)
-    updateDisclosure()
-    for button in [copy, range, radius, nearby, observationToggle, technicalToggle] {
+    observations.render(values.filter { !primary.contains($0.0) }, text: text)
+    technical.render(extra, text: text)
+    updateGroups()
+    for button in [copy, range, radius, nearby] {
       button.layer.borderColor = UIColor.pvLine.resolvedColor(with: button.traitCollection).cgColor
     }
   }
-  func resetDisclosures() { showObservations = false; showTechnical = false; updateDisclosure() }
   func showRange(_ shown: Bool) { rangeActions.isHidden = !shown }
-  private func updateDisclosure() {
-    observationToggle.isHidden = observations.count == 0; technicalToggle.isHidden = technical.count == 0
-    observations.isHidden = !showObservations || observations.count == 0
-    technical.isHidden = !showTechnical || technical.count == 0
-    for (button, key, expanded) in [(observationToggle, "map_observations", showObservations), (technicalToggle, "history_technical", showTechnical)] {
-      button.setTitle(text(key), for: .normal)
-      button.setImage(InspectorStyle.icon(expanded ? "up" : "down", size: 12), for: .normal)
-      button.semanticContentAttribute = .forceRightToLeft
-      button.imageEdgeInsets = .init(top: 0, left: 8, bottom: 0, right: -8)
-      button.accessibilityValue = text(expanded ? "collapse_short" : "expand_short")
-    }
+  private func updateGroups() {
+    observationTitle.text = text("map_observations"); technicalTitle.text = text("history_technical")
+    observationTitle.isHidden = observations.count == 0; technicalTitle.isHidden = technical.count == 0
+    observations.isHidden = observations.count == 0; technical.isHidden = technical.count == 0
   }
   func setAddress(_ value: String?, retry: Bool, text: InspectorText) {
     address.isHidden = value == nil

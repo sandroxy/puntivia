@@ -6,7 +6,7 @@ import UIKit
   let mode = UILabel(), hint = UILabel(), title = UILabel(), subtitle = UILabel(),
     readout = UILabel()
   let metric = UIStackView(), unit = UILabel()
-  private let values = UIStackView()
+  private let values = UIStackView(), divider = UIView()
   let modeImage = UIImageView(), disclosureImage = UIImageView(), dot = UIView()
   let primary = UIButton(type: .system)
   var onDetent: (() -> Void)?
@@ -19,10 +19,10 @@ import UIKit
   private var animator: UIViewPropertyAnimator?
   var finalExtra: CGFloat {
     guard expanded else { return 0 }
-    let width = scroll.bounds.width
+    let width = scroll.bounds.width - 12
     guard width > 0 else { return maximum }
     let natural = details.systemLayoutSizeFitting(CGSize(width: width, height: 0),
-      withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel).height + 8
+      withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel).height + 16
     let scale = max(1, traitCollection.displayScale)
     return min(maximum, max(1, ceil(natural * scale) / scale))
   }
@@ -108,6 +108,11 @@ import UIKit
     details.translatesAutoresizingMaskIntoConstraints = false
     scroll.contentInsetAdjustmentBehavior = .never
     scroll.addSubview(details)
+    divider.backgroundColor = .pvLine
+    divider.isHidden = true
+    divider.accessibilityIdentifier = "puntivia.mapDivider"
+    divider.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(divider)
     viewport = scroll.heightAnchor.constraint(equalToConstant: 0)
     NSLayoutConstraint.activate([
       container.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 19),
@@ -126,12 +131,16 @@ import UIKit
       values.leadingAnchor.constraint(equalTo: header.leadingAnchor),
       values.trailingAnchor.constraint(equalTo: header.trailingAnchor),
       values.bottomAnchor.constraint(equalTo: header.bottomAnchor, constant: -2), viewport,
+      divider.topAnchor.constraint(equalTo: scroll.topAnchor),
+      divider.leadingAnchor.constraint(equalTo: scroll.leadingAnchor),
+      divider.trailingAnchor.constraint(equalTo: scroll.trailingAnchor),
+      divider.heightAnchor.constraint(equalToConstant: 0.5),
       details.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
       details.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
-      details.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 4),
+      details.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 12),
       details.bottomAnchor.constraint(
         equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -4),
-      details.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
+      details.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -12),
     ])
     scroll.showsVerticalScrollIndicator = true
     scroll.accessibilityElementsHidden = true
@@ -181,6 +190,7 @@ import UIKit
   @objc private func toggle() { settle(!expanded) }
   private func settle(_ next: Bool) {
     expanded = next
+    divider.isHidden = !next
     scroll.accessibilityElementsHidden = !next
     onDetent?()
     viewport.constant = finalExtra

@@ -52,6 +52,7 @@ final class InspectorMapDirectory {
         task(tasks, "route_preview", pv_routes_planning, Page.ROUTES);
         layout.section(pv_map_catalog);
         EditText input = new EditText(layout.u.context);
+        layout.input(input);
         input.setSingleLine();
         input.setTextSize(14);
         input.setHint(pv_directory_search);

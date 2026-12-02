@@ -4,7 +4,6 @@ import SwiftUI
 @MainActor struct InspectorToolsPage: View {
   unowned let screen: InspectorToolsScreen
   @ObservedObject private var updates: ToolUpdates
-  @State private var openPlace: Int?
   @State private var openAttempts: Set<Int> = []
   @State private var choseInitialAttempt = false
   private var owner: PuntiviaInspectorController { screen.owner }
@@ -60,7 +59,7 @@ import SwiftUI
       \.locale, t.locale
     ).frame(maxWidth: .infinity).background(InspectorToolComponents.color(.pvCanvas)).foregroundColor(
       InspectorToolComponents.color(.pvInk)
-    ).buttonStyle(.plain)
+    ).buttonStyle(.plain).textFieldStyle(InspectorInputStyle())
   }
   private func control<V: View>(
     _ id: String, _ value: String? = nil, action: @escaping () -> Void,
@@ -109,18 +108,12 @@ import SwiftUI
           ForEach(result.nearby.indices, id: \.self) { index in
             let place = result.nearby[index]
             if index > 0 { InspectorToolComponents.rule }
-            Button {
-              openPlace = openPlace == index ? nil : index
-            } label: {
-              InspectorToolComponents.row(
-                place.name,
-                hint: openPlace == index ? [place.id, place.address].compactMap { $0 }.joined(separator: " · ") : nil,
-                icon: "down")
-            }
+            InspectorToolComponents.row(place.name, hint: [place.address, place.id].compactMap { $0 }.joined(separator: "\n"))
           }
         }.toolPanel()
       } else if let e = screen.lookupError {
-        note(e); Button(t("retry"), action: screen.lookupNearby).frame(minHeight: 44)
+        InspectorToolComponents.receipt(e)
+        Button(action: screen.lookupNearby) { InspectorToolComponents.action(t("retry")) }.padding(.top, 10)
       } else {
         note(t("address_loading"))
       }
@@ -201,9 +194,7 @@ import SwiftUI
     VStack(spacing: 0) {
       control("reference", action: { owner.showReference() }) {
         InspectorToolComponents.row(
-          t("reference"),
-          hint: (owner.runtime.coordinateSystem == .bd09ll
-            ? "39.91510, 116.40390" : "39.90882, 116.39747") + " · " + crs, icon: "chevron")
+          t("current_reference"), hint: owner.mapScreen.fix.map { t.point($0.coordinate) } ?? t("no_fix"), icon: "target")
       }
       if owner.runtime.allowsOverseas {
         InspectorToolComponents.rule
@@ -217,18 +208,13 @@ import SwiftUI
       InspectorToolComponents.row(t("overseas"), value: t(owner.runtime.allowsOverseas ? "on" : "service_off"))
       if let read = owner.policy?.preferredOverseas, let set = owner.policy?.selectOverseas {
         InspectorToolComponents.rule
-        control(
-          "nextOverseas",
-          action: {
-            set(!read())
-            screen.refreshValues()
-          }
-        ) { InspectorToolComponents.row(t("next_overseas"), value: t(read() ? "on" : "service_off")) }
+        InspectorToggleRow(title: t("next_overseas"), hint: t("next_hint"), id: "nextOverseas", isOn: Binding(
+          get: read, set: { set($0); screen.refreshValues() }))
       }
     }.toolPanel()
     InspectorToolComponents.section(t("address_search"))
     control("lookup", screen.lookupText, action: screen.lookupReference) {
-      InspectorToolComponents.row(t("reference_address"), hint: screen.lookupText, icon: "target")
+      InspectorToolComponents.row(t("current_address"), hint: screen.lookupText, icon: "target")
     }.toolPanel()
   }
   private var health: some View { history }

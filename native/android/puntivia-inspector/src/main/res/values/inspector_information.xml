@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pv_map_observations">More observations</string>
+    <string name="pv_map_observations">Observations</string>
     <string name="pv_map_update_failed">Unable to update. Retry, or open details for the original error.</string>
     <string name="pv_map_native_error">Original error</string>
     <string name="pv_device_accuracy">Device accuracy</string>
@@ -17,7 +17,7 @@
     <string name="pv_query_failed">The request did not succeed. Adjust the inputs and retry; the original response is in Technical details.</string>
     <string name="pv_query_cancelled">Request cancelled. Submit again to retry.</string>
     <string name="pv_query_count">Found %d results</string>
-    <string name="pv_search_empty_hint">Enter a keyword and city, then tap Search at the top right.</string>
+    <string name="pv_search_empty_hint">Enter a keyword, then tap Search at the top right.</string>
     <string name="pv_routes_empty_hint">Choose the endpoints and travel mode, then tap Plan at the top right.</string>
     <string name="pv_duration_seconds">%d sec</string>
     <string name="pv_duration_minutes">%d min</string>

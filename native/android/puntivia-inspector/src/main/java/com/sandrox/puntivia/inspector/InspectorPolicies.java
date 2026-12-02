@@ -34,21 +34,20 @@ final class InspectorPolicies {
         layout.row(group, "policy." + key, s(key), "", 0, null).value(value);
     }
     private LinearLayout choice(int key, int off, int on, boolean selected, String id, Consumer<Boolean> changed) {
-        layout.section(key);
+        layout.gap(layout.page, 10);
         LinearLayout box = layout.panel();
-        LinearLayout detail = layout.u.column();
-        new InspectorChoiceField(layout, box, s(key), id, new String[] {s(off), s(on)},
-                new String[] {id + ".off", id + ".on"}, selected ? 1 : 0, "", null, index -> {
-                    detail.setVisibility(index == 0 ? View.GONE : View.VISIBLE);
-                    changed.accept(index != 0);
-                });
+        LinearLayout detail = layout.u.column(); layout.pad(detail, 12, 8);
+        layout.toggle(box, s(key), s(off), s(on), id, selected, enabled -> {
+            detail.setVisibility(enabled ? View.VISIBLE : View.GONE);
+            changed.accept(enabled);
+        });
         box.addView(detail);
         detail.setVisibility(selected ? View.VISIBLE : View.GONE);
         return detail;
     }
     private EditText number(LinearLayout group, int label, String initial, String id) {
         EditText field = new EditText(layout.u.context);
-        field.setTextSize(15);
+        layout.input(field);
         field.setSingleLine();
         field.setInputType(
                 InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL | InputType.TYPE_NUMBER_FLAG_SIGNED);
@@ -57,6 +56,7 @@ final class InspectorPolicies {
         field.setContentDescription(s(label));
         field.setTag("puntivia." + id);
         field.setText(initial);
+        if (group.getChildCount() > 0) layout.gap(group, 8);
         group.addView(field);
         return field;
     }
@@ -139,7 +139,7 @@ final class InspectorPolicies {
         LinearLayout group = choice(
                 pv_stale_interval, pv_unset_value, pv_explicit_write, custom[0], "staleMode", v -> custom[0] = v);
         EditText silence = number(group, pv_seconds_unit, stale == null ? "" : seconds(stale), "staleSeconds");
-        layout.section(pv_recovery);
+        layout.gap(layout.page, 16);
         if (host.standaloneMap()) {
             layout.choice(pv_recovery, "recoveryChoice", new String[] {s(pv_passive), s(pv_legacy_recovery)},
                     new String[] {"passive", "legacyRecovery"}, host.runtime.recoveryPolicy() == PuntiviaLocation.RecoveryPolicy.PASSIVE ? 0 : 1, index -> {

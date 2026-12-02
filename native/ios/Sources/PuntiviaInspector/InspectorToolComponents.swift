@@ -20,7 +20,7 @@ import SwiftUI
       Text(name).font(font(12, .semibold))
       Spacer()
       if let aside { Text(aside).font(.system(size: 10, design: .monospaced)) }
-    }.foregroundColor(color(.pvSub)).padding(.top, 19).padding(.bottom, 8)
+    }.foregroundColor(color(.pvSub)).padding(.top, 22).padding(.bottom, 9)
   }
   static func hero(_ title: String, seconds: String, caption: String, crs: String? = nil)
     -> some View
@@ -72,7 +72,7 @@ import SwiftUI
   ) -> some View {
     HStack(spacing: 12) {
       VStack(alignment: .leading, spacing: 3) {
-        Text(name).font(font(15, .semibold))
+        Text(name).font(font(15, .medium))
         if let hint { Text(hint).font(font(12)).foregroundColor(color(.pvSub)) }
       }
       Spacer(minLength: 0)
@@ -80,21 +80,41 @@ import SwiftUI
         Text(value).font(font(12)).multilineTextAlignment(.trailing).foregroundColor(color(.pvSub))
       }
       if let image { icon(image, image == "chevron" || image == "down" ? 12 : 16).foregroundColor(color(.pvSub)) }
-    }.padding(.leading, 13).padding(.trailing, 16).padding(.vertical, 9).frame(minHeight: 48).contentShape(Rectangle())
+    }.padding(.horizontal, 16).padding(.vertical, 13).frame(minHeight: 52).contentShape(Rectangle())
   }
   static func primary(_ title: String) -> some View {
     Text(title).font(font(14, .semibold)).foregroundColor(Color(white: 0.95)).multilineTextAlignment(.center)
-      .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 48).toolPanel(
-        .pvHero, line: .pvHeroLine, radius: 13)
+      .padding(.horizontal, 18).padding(.vertical, 12).frame(maxWidth: .infinity, minHeight: 48).toolPanel(
+        .pvHero, line: .pvHeroLine, radius: 14, border: false)
+  }
+  static func fact(_ name: String, value: String, hint: String? = nil) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: 14) {
+      VStack(alignment: .leading, spacing: 3) {
+        Text(name).font(font(12)).foregroundColor(color(.pvSub))
+        if let hint { Text(hint).font(font(11)).foregroundColor(color(.pvMuted)) }
+      }
+      Spacer(minLength: 0)
+      Text(value).font(font(14, .medium)).foregroundColor(color(.pvInk)).multilineTextAlignment(.trailing)
+    }.padding(.horizontal, 16).padding(.vertical, 11).frame(minHeight: 40)
   }
   static func action(_ title: String, icon image: String? = nil) -> some View {
     HStack(spacing: 7) {
       if let image { icon(image, 17) }
       Text(title).font(font(14, .semibold))
-    }.padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 46).toolPanel(
-      .pvWash, radius: 13)
+    }.foregroundColor(color(.pvInk)).padding(.horizontal, 16).padding(.vertical, 11)
+      .frame(maxWidth: .infinity, minHeight: 46).toolPanel(.pvWash, radius: 14, border: false)
   }
-  static var rule: some View { color(.pvLine).frame(height: 1).accessibilityHidden(true) }
+  static func receipt(_ message: String) -> some View {
+    VStack(alignment: .leading, spacing: 0) {
+      ForEach(Array(message.components(separatedBy: "\n").enumerated()), id: \.offset) { index, line in
+        if index > 0 { rule }
+        Text(line).font(font(13)).foregroundColor(color(.pvSub))
+          .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+          .padding(.horizontal, 16).padding(.vertical, 12)
+      }
+    }.toolPanel().accessibilityElement(children: .combine)
+  }
+  static var rule: some View { color(.pvLine).opacity(0.65).frame(height: 0.5).accessibilityHidden(true) }
   static var ruler: some View {
     Canvas { ctx, size in
       for i in 0..<36 {
@@ -115,11 +135,41 @@ import SwiftUI
   }
 }
 extension View {
-  func toolPanel(_ fill: UIColor = .pvSurface, line: UIColor = .pvLine, radius: CGFloat = 15)
+  func toolPanel(_ fill: UIColor = .pvSurface, line: UIColor = .pvLine, radius: CGFloat = 16, border: Bool = true)
     -> some View
   {
     let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-    return background(Color(uiColor: fill), in: shape).overlay(
-      shape.strokeBorder(Color(uiColor: line), lineWidth: 1))
+    return background(Color(uiColor: fill), in: shape).clipShape(shape).overlay(
+      shape.strokeBorder(Color(uiColor: line).opacity(0.55), lineWidth: border ? 0.5 : 0))
+  }
+}
+
+/// Inputs retain a visible editing surface inside grouped forms and a comfortable touch target.
+struct InspectorInputStyle: TextFieldStyle {
+  func _body(configuration: TextField<Self._Label>) -> some View { configuration.inspectorInput() }
+}
+extension View {
+  func inspectorInput() -> some View {
+    font(InspectorToolComponents.font(15)).padding(.horizontal, 14).padding(.vertical, 12)
+      .frame(minHeight: 48).background(Color(uiColor: .pvWash).opacity(0.45), in: RoundedRectangle(cornerRadius: 10))
+      .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color(uiColor: .pvLine).opacity(0.7), lineWidth: 0.5))
+  }
+}
+
+/// Binary controls act in place; default inheritance is represented separately when it exists.
+@MainActor struct InspectorToggleRow: View {
+  let title: String
+  var hint: String? = nil
+  let id: String
+  @Binding var isOn: Bool
+  @Environment(\.inspectorAccent) private var accent
+  var body: some View {
+    Toggle(isOn: $isOn) {
+      VStack(alignment: .leading, spacing: 4) {
+        Text(title).font(InspectorToolComponents.font(15, .medium))
+        if let hint { Text(hint).font(InspectorToolComponents.font(12)).foregroundColor(Color(uiColor: .pvSub)) }
+      }
+    }.toggleStyle(SwitchToggleStyle(tint: accent)).padding(.horizontal, 16).padding(.vertical, 12)
+      .frame(minHeight: 52).accessibilityIdentifier("puntivia." + id)
   }
 }

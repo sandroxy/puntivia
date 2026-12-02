@@ -1,5 +1,7 @@
 package com.sandrox.puntivia.inspector;
 
+import android.view.View;
+
 import android.app.AlertDialog;
 import android.app.Notification;
 import android.widget.LinearLayout;
@@ -80,7 +82,10 @@ final class InspectorLocationServices {
     }
     private void updateValues() {
         if (!isOpen) return;
-        if (output != null) output.setText(events.isEmpty() ? s(pv_none) : android.text.TextUtils.join("\n", events));
+        if (output != null) {
+            output.setText(events.isEmpty() ? s(pv_none) : android.text.TextUtils.join("\n", events));
+            output.setVisibility(events.isEmpty() && tools.page == InspectorTools.Page.FENCE_CREATE ? View.GONE : View.VISIBLE);
+        }
         if (backgroundRow != null) backgroundRow.name.setText(background == null ? pv_open_background : pv_stop_background);
         if (tools.page == InspectorTools.Page.FENCES) updateFences();
     }
@@ -108,7 +113,7 @@ final class InspectorLocationServices {
             else services();
         }
         layout.section(pv_events_service);
-        output = layout.note("");
+        output = layout.receipt("", "serviceEvents");
         output.setTag("puntivia.serviceEvents");
         updateValues();
     }
@@ -354,19 +359,22 @@ final class InspectorLocationServices {
         String[] initial = new String[names.length];
         for (int i = 0; i < names.length; i++) initial[i] = names[i] == pv_edit_coordinates ? coordinateText() : names[i] == pv_count_input ? "1" : "";
         LinearLayout panel = layout.panel();
+        layout.pad(panel, 14, 10);
         fenceInputs = new android.widget.EditText[names.length];
         for (int i = 0; i < names.length; i++) {
+            TextView label = layout.text(s(names[i]), 12, host.ui.sub, false);
+            if (i > 0) layout.gap(panel, 12);
+            panel.addView(label); layout.gap(panel, 6);
             android.widget.EditText field = new android.widget.EditText(host.ui.context);
-            field.setHint(s(names[i]));
+            layout.input(field); field.setContentDescription(s(names[i]));
             field.setText(initial[i]);
             field.setSingleLine(names[i] != pv_vertices);
             field.setTag("puntivia.fenceInput." + i);
-            field.setMinHeight(host.ui.dp(48));
-            field.setTextSize(15);
             panel.addView(field);
             fenceInputs[i] = field;
         }
-        output = layout.note("");
+        layout.gap(layout.page, 12);
+        output = layout.receipt("", "serviceEvents");
         output.setTag("puntivia.serviceEvents");
         layout.submit(pv_confirm, "submitFence",
                 ()

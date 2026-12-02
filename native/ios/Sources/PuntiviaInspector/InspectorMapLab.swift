@@ -32,7 +32,7 @@ import UIKit
     @Published private(set) var floor: PuntiviaMap.IndoorFloor?
     @Published var selectedCity: City?
     @Published var term = "公园"
-    @Published var city = "北京"
+    @Published var city = ""
     static let routeModes = ["plan_walk", "plan_cycle", "plan_drive", "plan_transit", "plan_intercity"]
     @Published var routeMode = 0
     @Published var originSource = 0
@@ -51,6 +51,7 @@ import UIKit
     @Published var kind = InspectorDrawing.Kind.point
     @Published var vertices = [GeoPoint]()
     var routePath = [GeoPoint](), routeSummary = ""
+    @Published private(set) var routeVisible = false
     @Published var chosenRoute: Int?
     private(set) var examples: InspectorMapExamples?
     private var search: PuntiviaSearch?, request: Subscription?, packages: OfflineMaps?
@@ -61,7 +62,7 @@ import UIKit
         do { try action() }
         catch let e as LocationProblem {
             if [.routes, .mapSearch].contains(page) { queryPhase = .failed; queryTechnical = t.problem(e); message = t("query_failed") }
-            else { message = t.problem(e) }
+            else { message = e.code == "missingInput" ? t("endpoint_missing") : t.problem(e) }
         }
         catch { message = error.localizedDescription }
     }
@@ -89,8 +90,8 @@ import UIKit
             if [.routes, .mapSearch].contains(page) { search = try PuntiviaSearch(runtime: runtime) }
             if page == .routeDetail, routePath.count >= 2 { message = routeSummary }
             if page == .routes && origin.isEmpty {
-                origin = try coordinates(example(39.90882, 116.39747))
-                destination = try coordinates(example(39.9150, 116.4095))
+                if owner.mapScreen.fix != nil { try useEndpoint(start: true, source: 1) }
+                if owner.mapScreen.selectedCoordinate != nil { try useEndpoint(start: false, source: 2) }
             }
         }
     }
@@ -135,6 +136,7 @@ import UIKit
         guard routePath.count >= 2 else { return }
         perform {
             try map?.putObject("puntivia.route", .line(routePath, color: .pvSuccess, width: 4), order: 5)
+            routeVisible = true
             owner.mapScreen.fitWorkspace(routePath, title: t("map_select_route") + " \(chosenRoute ?? 1)", summary: routeSummary)
         }
     }
@@ -145,7 +147,7 @@ import UIKit
             open()
             perform {
                 if [.mapLab, .draw].contains(page), let map { for object in drawings.objects { try object.draw(on: map) } }
-                if routePath.count >= 2 { try map?.putObject("puntivia.route", .line(routePath, color: .pvSuccess, width: 4), order: 5) }
+                if routeVisible && routePath.count >= 2 { try map?.putObject("puntivia.route", .line(routePath, color: .pvSuccess, width: 4), order: 5) }
             }
         }
         ready = true; examples?.cameraChanged()
@@ -184,9 +186,23 @@ import UIKit
         }
         if self.page == page { screen = nil }
     }
-    func example(_ latitude: Double, _ longitude: Double) throws -> GeoPoint {
-        let point = try GeoPoint(latitude: latitude, longitude: longitude, coordinateSystem: .gcj02)
-        return runtime.coordinateSystem == .gcj02 ? point : try runtime.operations.convert(point, to: runtime.coordinateSystem)
+    func example(_ latitudeOffset: Double, _ longitudeOffset: Double) throws -> GeoPoint {
+        guard let anchor = owner.mapScreen.selectedCoordinate ?? owner.mapScreen.fix?.coordinate else {
+            throw LocationProblem("missingInput", stage: "mapExample")
+        }
+        return try GeoPoint(latitude: anchor.latitude + latitudeOffset, longitude: anchor.longitude + longitudeOffset,
+            coordinateSystem: anchor.coordinateSystem)
+    }
+    func removeRoute() throws {
+        try map?.removeObject("puntivia.route")
+        routeVisible = false
+        owner.mapScreen.endRouteContext()
+        message = t("route_removed")
+    }
+    func clearExampleObjects() throws {
+        for id in ["area", "path", "origin", "destination"] { try map?.removeObject(id) }
+        try examples?.clear()
+        message = t("clear_example")
     }
     private func coordinates(_ p: GeoPoint) -> String {
         String(format: "%.6f, %.6f", locale: Locale(identifier: "en_US_POSIX"), p.latitude, p.longitude)
@@ -204,8 +220,8 @@ import UIKit
     }
     func draw(update: Bool) throws {
         guard let map else { return }
-        let a = try example(39.90882, 116.39747), b = try example(update ? 39.9106 : 39.9098, 116.3985)
-        let c = try example(39.9093, 116.4000), path = [a, b, c]
+        let a = try example(0, 0), b = try example(update ? 0.00178 : 0.00098, 0.00103)
+        let c = try example(0.00048, 0.00253), path = [a, b, c]
         try map.putObject("area", .polygon(path, fill: .systemGreen.withAlphaComponent(0.18), stroke: .systemGreen, width: 2), order: 1)
         try map.putObject("path", .line(path, color: .pvAccent, width: 3), order: 2)
         try map.putObject("origin", .marker(a, title: t("input_start")), order: 3)
@@ -231,10 +247,18 @@ import UIKit
         message = name + " · " + String(try map.switchFloor(buildingID: id, floor: name))
     }
     func places() throws {
-        let options = BMKPOICitySearchOption()
-        options.keyword = term
-        options.city = city
-        try submit(MapQueries.placesInCity(options)) { [weak self] result in
+        let query: MapQuery<BMKPOISearchResult>
+        if city.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            let point = try example(0, 0)
+            let options = BMKPOINearbySearchOption(); options.keywords = [term]
+            options.location = CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
+            options.radius = 2000
+            query = MapQueries.nearbyPlaces(options)
+        } else {
+            let options = BMKPOICitySearchOption(); options.keyword = term; options.city = city
+            query = MapQueries.placesInCity(options)
+        }
+        try submit(query) { [weak self] result in
             guard let self else { return [] }
             return (result.poiInfoList ?? []).enumerated().map { index, item in
                 Row(id: "place\(index)", title: item.name ?? "—", detail: item.address ?? "") { [weak self] in
@@ -252,6 +276,8 @@ import UIKit
         let from = try node(origin, captured: originSource == 0 ? nil : capturedOrigin)
         let to = try node(destination, captured: destinationSource == 0 ? nil : capturedDestination)
         chosenRoute = nil
+        routeVisible = false
+        owner.mapScreen.endRouteContext()
         routeSummary = ""
         routePath = []
         try map?.removeObject("puntivia.route")
@@ -367,8 +393,8 @@ import UIKit
         rows = []; floor = nil; ready = false; message = ""; selectedCity = nil
         queryPhase = .idle; queryTechnical = ""
         objectID = nil; objectName = ""; vertices = []; kind = .point
-        routePath = []; routeSummary = ""; chosenRoute = nil
-        term = "公园"; city = "北京"; origin = ""; destination = ""
+        routePath = []; routeSummary = ""; chosenRoute = nil; routeVisible = false
+        term = "公园"; city = ""; origin = ""; destination = ""
         originSource = 0; destinationSource = 0; capturedOrigin = nil; capturedDestination = nil
     }
 }

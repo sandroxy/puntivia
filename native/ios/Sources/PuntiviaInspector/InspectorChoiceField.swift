@@ -14,7 +14,7 @@ private struct InspectorSheetSize: PreferenceKey {
     }
 }
 
-/// Choices share one sheet regardless of option count. Dismissal alone never writes a value.
+/// Enumerated choices share one sheet. Dismissal alone never writes a value.
 @MainActor struct InspectorChoiceField: View {
     typealias UI = InspectorToolComponents
     let t: InspectorText
@@ -26,6 +26,7 @@ private struct InspectorSheetSize: PreferenceKey {
     var hint: String? = nil
     var hints: [String] = []
     var enabled: [Bool] = []
+    var embedded = false
     let choose: (Int) -> Void
     @Environment(\.inspectorAccent) private var accent
     @State private var presented = false
@@ -33,7 +34,7 @@ private struct InspectorSheetSize: PreferenceKey {
     var body: some View {
         Button { pending = nil; presented = true } label: {
             UI.row(title, value: names.indices.contains(index) ? names[index] : t("unset_value"), hint: hint, icon: "down")
-        }.buttonStyle(.plain).toolPanel().accessibilityIdentifier("puntivia." + id)
+        }.buttonStyle(.plain).toolPanel(radius: embedded ? 0 : 16, border: !embedded).accessibilityIdentifier("puntivia." + id)
             .accessibilityValue(names.indices.contains(index) ? names[index] : t("unset_value"))
             .sheet(isPresented: $presented, onDismiss: {
                 if let pending { self.pending = nil; choose(pending) }
@@ -65,7 +66,7 @@ private struct InspectorSheetSize: PreferenceKey {
     }
 }
 
-/// Sheet titles and dismissal stay reachable while long lists scroll underneath.
+/// A fixed title and native drag dismissal remain available above scrolling choices.
 @MainActor struct InspectorSheet<Content: View>: View {
     typealias UI = InspectorToolComponents
     let t: InspectorText
@@ -85,11 +86,9 @@ private struct InspectorSheetSize: PreferenceKey {
             HStack(spacing: 12) {
                 Text(title).font(UI.font(21, .semibold)).accessibilityAddTraits(.isHeader)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Button(action: close) {
-                    Image(systemName: "xmark").font(.system(size: 15, weight: .semibold))
-                        .frame(width: 44, height: 44).background(UI.color(.pvWash), in: Circle())
-                }.buttonStyle(.plain).accessibilityLabel(t("close")).accessibilityIdentifier("puntivia.sheetClose")
-            }.padding(.horizontal, 20).padding(.top, 20)
+                    .accessibilityIdentifier("puntivia.sheetHeader")
+                    .accessibilityAction(.escape, close)
+            }.frame(minHeight: 44).padding(.horizontal, 20).padding(.top, 20)
                 .background(GeometryReader { geometry in Color.clear.preference(key: InspectorSheetSize.self, value: ["header": geometry.size.height]) })
             ScrollView {
                 content().padding(.horizontal, 20).padding(.bottom, 24)

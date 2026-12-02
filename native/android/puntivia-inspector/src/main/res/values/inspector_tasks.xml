@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pv_drawn_objects">Drawn objects</string>
+    <string name="pv_custom_setting">Override SDK default</string>
+    <string name="pv_live_settings">Live location settings</string>
+    <string name="pv_recenter_settings">Recenter settings</string>
+    <string name="pv_live_settings_hint">Updates while the map is visible and pauses when you leave.</string>
+    <string name="pv_recenter_settings_hint">Requests a fresh fix when you recenter, then ends automatically.</string>
+    <string name="pv_remove_route">Remove route from map</string>
+    <string name="pv_route_removed">Route removed. Select an alternative to show it again.</string>
+    <string name="pv_current_reference">Show current position</string>
+    <string name="pv_current_address">Look up current address</string>
+    <string name="pv_examples_current_hint">Examples use your current position. Select a map point if location is unavailable.</string>
+    <string name="pv_clear_example">Remove example overlays</string>
+    <string name="pv_current_city_hint">Leave city empty to search within 2 km of the current or selected point</string>
+</resources>

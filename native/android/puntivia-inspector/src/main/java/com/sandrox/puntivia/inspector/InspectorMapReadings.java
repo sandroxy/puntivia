@@ -10,23 +10,19 @@ import java.util.*;
 import static android.view.ViewGroup.LayoutParams.*;
 import static com.sandrox.puntivia.inspector.R.string.*;
 
-/** Natural-height facts with optional observations and provider evidence behind stable disclosures. */
+/** Short observations remain readable inside the expanded map card without nested disclosures. */
 final class InspectorMapReadings {
     final LinearLayout content, coordinates, words;
     final ImageView copy;
     final TextView address, nearby, axesCaption;
     final LinearLayout addressRow, rangeActions;
     final TextView radius, range;
-    Runnable onLayout;
     private final InspectorViews u;
-    private final TextView empty, observationToggle, technicalToggle;
+    private final TextView empty, observationTitle, technicalTitle;
     private final Facts essentials, observations, technical;
-    private boolean showObservations, showTechnical;
     private final TextView[] axes = new TextView[2], values = new TextView[2];
     InspectorMapReadings(InspectorViews ui) {
         u = ui; content = u.column(); content.setPadding(0, 0, 0, u.dp(8));
-        View line = new View(u.context); line.setBackgroundColor(u.outline);
-        content.addView(line, new LinearLayout.LayoutParams(MATCH_PARENT, u.dp(1)));
         coordinates = u.row(); coordinates.setPadding(0, u.dp(10), 0, 0);
         words = u.column(); axesCaption = u.text(11, u.sub, true); words.addView(axesCaption);
         for (int i = 0; i < 2; i++) {
@@ -37,7 +33,7 @@ final class InspectorMapReadings {
         }
         coordinates.addView(words, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
         copy = u.icon(R.drawable.pv_copy, u.ink); copy.setPadding(u.dp(14), u.dp(14), u.dp(14), u.dp(14));
-        copy.setBackground(u.shape(u.pane, 13, true)); copy.setFocusable(true);
+        copy.setBackground(u.shape(u.wash, 12, false)); copy.setFocusable(true);
         copy.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         coordinates.addView(copy, u.square(48)); content.addView(coordinates);
         empty = u.text(13, u.muted, false); empty.setText(pv_no_fix); add(empty);
@@ -49,15 +45,18 @@ final class InspectorMapReadings {
         LinearLayout.LayoutParams left = new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1); left.rightMargin = u.dp(8);
         rangeActions.addView(range, left); rangeActions.addView(radius, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1)); add(rangeActions);
         nearby = button(pv_reverse_pick, "nearby"); add(nearby);
-        observationToggle = button(pv_map_observations, "mapObservations"); add(observationToggle); add(observations.group);
-        technicalToggle = button(pv_history_technical, "mapTechnical"); add(technicalToggle); add(technical.group);
-        observationToggle.setOnClickListener(v -> { showObservations = !showObservations; disclosure(); if (onLayout != null) onLayout.run(); });
-        technicalToggle.setOnClickListener(v -> { showTechnical = !showTechnical; disclosure(); if (onLayout != null) onLayout.run(); });
+        observationTitle = heading(pv_map_observations, "mapObservations"); add(observationTitle); add(observations.group);
+        technicalTitle = heading(pv_history_technical, "mapTechnical"); add(technicalTitle); add(technical.group);
+    }
+    private TextView heading(int label, String id) {
+        TextView title = u.text(11, u.sub, true); title.setText(label); title.setTag("puntivia." + id);
+        if (android.os.Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
+        return title;
     }
     private TextView button(int text, String tag) {
         TextView button = u.text(12, u.ink, true); button.setText(text); button.setTag("puntivia." + tag);
         button.setGravity(Gravity.CENTER); button.setMinHeight(u.dp(44)); button.setFocusable(true);
-        button.setPadding(u.dp(10), u.dp(9), u.dp(10), u.dp(9)); button.setBackground(u.shape(u.wash, 12, true));
+        button.setPadding(u.dp(10), u.dp(9), u.dp(10), u.dp(9)); button.setBackground(u.shape(u.wash, 12, false));
         return button;
     }
     private void add(View view) {
@@ -84,23 +83,15 @@ final class InspectorMapReadings {
         List<Pair<Integer,String>> main = new ArrayList<>(), more = new ArrayList<>(), raw = new ArrayList<>();
         for (Pair<Integer,String> field : fields) {
             if (primary.contains(field.first)) main.add(field);
-            else if (field.first == pv_source) raw.add(field);
             else more.add(field);
         }
-        raw.addAll(extra); essentials.render(main); observations.render(more); technical.render(raw); disclosure();
+        raw.addAll(extra); essentials.render(main); observations.render(more); technical.render(raw); updateGroups();
     }
-    void resetDisclosures() { showObservations = false; showTechnical = false; disclosure(); }
-    private void disclosure() {
-        observationToggle.setVisibility(observations.count == 0 ? View.GONE : View.VISIBLE);
-        technicalToggle.setVisibility(technical.count == 0 ? View.GONE : View.VISIBLE);
-        observations.group.setVisibility(showObservations && observations.count > 0 ? View.VISIBLE : View.GONE);
-        technical.group.setVisibility(showTechnical && technical.count > 0 ? View.VISIBLE : View.GONE);
-        disclosureIcon(observationToggle, showObservations); disclosureIcon(technicalToggle, showTechnical);
-    }
-    private void disclosureIcon(TextView button, boolean expanded) {
-        android.graphics.drawable.Drawable icon = u.context.getDrawable(expanded ? R.drawable.pv_up : R.drawable.pv_down).mutate();
-        icon.setTint(u.sub); icon.setBounds(0, 0, u.dp(12), u.dp(12));
-        button.setCompoundDrawablePadding(u.dp(8)); button.setCompoundDrawablesRelative(null, null, icon, null);
+    private void updateGroups() {
+        observationTitle.setVisibility(observations.count == 0 ? View.GONE : View.VISIBLE);
+        technicalTitle.setVisibility(technical.count == 0 ? View.GONE : View.VISIBLE);
+        observations.group.setVisibility(observations.count > 0 ? View.VISIBLE : View.GONE);
+        technical.group.setVisibility(technical.count > 0 ? View.VISIBLE : View.GONE);
     }
     private final class Facts {
         final LinearLayout group = u.column();

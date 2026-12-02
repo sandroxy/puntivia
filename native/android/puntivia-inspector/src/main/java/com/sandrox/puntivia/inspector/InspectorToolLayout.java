@@ -28,13 +28,18 @@ final class InspectorToolLayout {
         pad(box, 18, 5);
         EditText[] fields = new EditText[names.length];
         for (int i = 0; i < names.length; i++) {
+            TextView label = text(u.s(names[i]), 12, u.sub, true);
+            pad(label, 0, 8); box.addView(label);
             fields[i] = new EditText(u.context);
-            fields[i].setHint(names[i]); fields[i].setText(initial[i]); fields[i].setSingleLine(names[i] != pv_vertices);
+            input(fields[i]);
+            fields[i].setContentDescription(u.s(names[i])); fields[i].setText(initial[i]); fields[i].setSingleLine(names[i] != pv_vertices);
             box.addView(fields[i]);
         }
         android.widget.ScrollView scroll = new android.widget.ScrollView(u.context); scroll.addView(box);
-        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(u.context).setTitle(title).setView(scroll)
-                .setNegativeButton(android.R.string.cancel, null).setPositiveButton(android.R.string.ok, null).create();
+        InspectorFormDialog dialog = new InspectorFormDialog(u.context);
+        dialog.setTitle(title); dialog.setView(scroll);
+        dialog.setButton(android.app.AlertDialog.BUTTON_NEGATIVE, u.context.getString(android.R.string.cancel), (android.content.DialogInterface.OnClickListener) null);
+        dialog.setButton(android.app.AlertDialog.BUTTON_POSITIVE, u.context.getString(android.R.string.ok), (android.content.DialogInterface.OnClickListener) null);
         dialog.setOnShowListener(ignored -> dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             String[] values = new String[names.length];
             for (int i = 0; i < names.length; i++) values[i] = fields[i].getText().toString().trim();
@@ -121,7 +126,7 @@ final class InspectorToolLayout {
     }
     LinearLayout panel() {
         LinearLayout group = u.column();
-        group.setBackground(u.shape(u.surface, 15, true));
+        group.setBackground(u.shape(u.surface, 16, false));
         group.setClipToOutline(true);
         page.addView(group);
         return group;
@@ -156,10 +161,11 @@ final class InspectorToolLayout {
         if (box.getChildCount() > 0)
             line(box);
         LinearLayout r = u.row(), words = u.column();
-        r.setMinimumHeight(u.dp(48));
-        r.setPadding(u.dp(13), u.dp(9), u.dp(16), u.dp(9));
-        TextView name = text(title, 15, u.ink, true), sub = text("", 12, u.sub, false),
+        r.setMinimumHeight(u.dp(52));
+        r.setPadding(u.dp(16), u.dp(13), u.dp(16), u.dp(13));
+        TextView name = text(title, 15, u.ink, false), sub = text("", 12, u.sub, false),
                  value = text("", 12, u.sub, false);
+        name.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         words.addView(name);
         words.addView(sub);
         flexible(r, words);
@@ -299,7 +305,7 @@ final class InspectorToolLayout {
         button.setGravity(Gravity.CENTER);
         button.setMinimumHeight(u.dp(48));
         pad(button, 8, 7);
-        button.setBackground(u.shape(u.wash, 13, true));
+        button.setBackground(u.shape(u.wash, 14, false));
         if (icon != 0) button.addView(u.icon(icon, u.ink), u.square(17));
         TextView b = text(u.s(title), 14, u.ink, true);
         b.setPadding(icon == 0 ? 0 : u.dp(5), 0, 0, 0);
@@ -308,6 +314,41 @@ final class InspectorToolLayout {
         if (split) flexible(parent, button);
         else parent.addView(button);
         return b;
+    }
+    Switch toggle(LinearLayout parent, String title, String hint, String id, boolean checked,
+            java.util.function.Consumer<Boolean> changed) {
+        return toggle(parent, title, hint, hint, id, checked, changed);
+    }
+    Switch toggle(LinearLayout parent, String title, String offHint, String onHint, String id, boolean checked,
+            java.util.function.Consumer<Boolean> changed) {
+        Row row = row(parent, id + ".row", title, checked ? onHint : offHint, 0, null);
+        Switch control = new Switch(u.context);
+        control.setTag("puntivia." + id); control.setContentDescription(title);
+        control.setChecked(checked); control.setShowText(false);
+        control.setThumbTintList(new android.content.res.ColorStateList(
+            new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}}, new int[]{u.success, u.sub}));
+        control.setTrackTintList(new android.content.res.ColorStateList(
+            new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}}, new int[]{u.success, u.outline}));
+        control.setMinimumHeight(u.dp(44));
+        control.setOnCheckedChangeListener((button, value) -> {
+            row.hint(value ? onHint : offHint);
+            changed.accept(value);
+        });
+        row.view.addView(control);
+        row.view.setOnClickListener(view -> { if (control.isEnabled()) control.setChecked(!control.isChecked()); });
+        return control;
+    }
+    void input(EditText field) {
+        field.setTextSize(15); field.setTextColor(u.ink); field.setHintTextColor(u.muted);
+        field.setMinimumHeight(u.dp(48)); pad(field, 14, 12);
+        field.setBackground(u.shape(u.wash, 10, false));
+    }
+    TextView receipt(String message, String id) {
+        TextView text = text(message, 13, u.sub, false);
+        text.setTag("puntivia." + id); text.setLineSpacing(u.dp(6), 1);
+        pad(text, 16, 14); text.setBackground(u.shape(u.surface, 16, false));
+        text.setVisibility(message.isEmpty() ? View.GONE : View.VISIBLE);
+        page.addView(text); return text;
     }
     void systemPanel(String system) {
         LinearLayout panel = panel();

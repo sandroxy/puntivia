@@ -51,6 +51,8 @@ final class InspectorSettings {
         selectedId = null;
         applyProblem = null;
     }
+    int profileTitle() { return single ? pv_recenter_settings : pv_live_settings; }
+    void openProfile(boolean once) { selectKind(once); tools.open(InspectorTools.Page.SETTINGS); }
     private void selectKind(boolean once) {
         if (draft != null) { if (single) singleDraft = draft; else watchDraft = draft; }
         single = once;
@@ -128,14 +130,7 @@ final class InspectorSettings {
     }
     private void settings() {
         if (draft == null) draft = host.runtime.settings(single);
-        layout.page.addView(layout.text("Android · BaiduMapSDK_Location_All 9.7.0", 12, host.ui.sub, false));
-        layout.gap(layout.page, 16);
-        layout.choice(pv_configuration_scope, "configurationScope", new String[] {s(pv_profile_once), s(pv_profile_watch)},
-                new String[] {"configOnce", "configWatch"}, single ? 0 : 1, i -> {
-                    selectKind(i == 0);
-                    tools.open(InspectorTools.Page.SETTINGS);
-                });
-        layout.note(s(pv_scope_profiles));
+        layout.note(s(single ? pv_recenter_settings_hint : pv_live_settings_hint));
         layout.gap(layout.page, 12);
         LinearLayout plate = host.ui.row();
         layout.pad(plate, 15, 13);
@@ -225,6 +220,7 @@ final class InspectorSettings {
     }
     private void catalog() {
         EditText input = new EditText(host.ui.context);
+        layout.input(input);
         input.setSingleLine(true); input.setHint(pv_setting_search); input.setText(search);
         input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
         input.setOnEditorActionListener((view, action, event) -> {
@@ -267,22 +263,23 @@ final class InspectorSettings {
     private void edit() {
         Option key = field;
         Map<Option,String> values = preview();
-        layout.page.addView(layout.text(key.sdkName(), 12, host.ui.sub, false));
-        layout.section(pv_setting_intent);
         boolean[] write = {fieldWrite != null ? fieldWrite : draft.arguments(single).containsKey(key)};
         LinearLayout[] editor = new LinearLayout[1];
-        layout.choice(pv_setting_intent, "settingIntent", new String[] {s(pv_omit_write), s(pv_explicit_write)},
-                new String[] {"intentOmit", "intentWrite"}, write[0] ? 1 : 0, index -> {
-                    write[0] = index == 1; fieldWrite = write[0];
-                    editor[0].setVisibility(write[0] ? View.VISIBLE : View.GONE);
-                });
-        layout.note(s(pv_draft_only));
+        layout.toggle(layout.panel(), s(pv_custom_setting), s(pv_draft_only), "settingIntent", write[0], enabled -> {
+            write[0] = enabled; fieldWrite = enabled;
+            editor[0].setVisibility(enabled ? View.VISIBLE : View.GONE);
+        });
         layout.gap(layout.page, 8);
         LinearLayout panel = layout.panel();
         editor[0] = panel;
         panel.setVisibility(write[0] ? View.VISIBLE : View.GONE);
         Runnable commit;
-        if (key.domain.equals("bool") || key.domain.contains("|")) {
+        if (key.domain.equals("bool")) {
+            if (selectedChoice == null) selectedChoice = "true".equals(values.get(key)) ? "true" : "false";
+            layout.toggle(panel, label(key), "", "settingChoice", "true".equals(selectedChoice),
+                enabled -> selectedChoice = enabled ? "true" : "false");
+            commit = () -> save(selectedChoice);
+        } else if (key.domain.contains("|")) {
             String[] choices = key == Option.FIRST_FIX ? new String[]{"ACCURACY_IN_FIRST_LOC", "SPEED_IN_FIRST_LOC"} : key.choices();
             String[] names = new String[choices.length], ids = new String[choices.length];
             int selected = -1;
@@ -295,6 +292,7 @@ final class InspectorSettings {
             commit = () -> { if (selectedChoice != null && !selectedChoice.equals("—")) save(selectedChoice); };
         } else {
             EditText input = new EditText(host.ui.context);
+            layout.input(input);
             input.setTag("puntivia.settingInput"); input.setSingleLine(true);
             boolean number = key.domain.contains(":");
             boolean seconds = key.domain.startsWith("ms:");
@@ -341,6 +339,7 @@ final class InspectorSettings {
             if (run.single == single)
                 latest = run;
         fact(facts, pv_latest_readback, latest == null ? s(pv_unknown) : display(key, latest.values.get(key)));
+        layout.note(key.sdkName());
         layout.note(latest == null ? s(pv_not_yet_read_back) : "#" + latest.attempt + " · " + preciseTime(latest.configuredAtMs));
         layout.submit(pv_save, "saveSetting", () -> {
             if (write[0]) {
@@ -359,7 +358,10 @@ final class InspectorSettings {
         tools.back();
     }
     private void fact(LinearLayout box, int name, String value) {
-        layout.row(box, "fact." + name, s(name), "", 0, null).value(value);
+        InspectorToolLayout.Row row = layout.row(box, "fact." + name, s(name), "", 0, null);
+        row.name.setTextSize(12); row.name.setTextColor(host.ui.sub);
+        row.value.setTextSize(14); row.value.setTextColor(host.ui.ink);
+        row.view.setMinimumHeight(host.ui.dp(40)); layout.pad(row.view, 16, 11); row.value(value);
     }
     private void selectRequest() {
         if ((tools.page == InspectorTools.Page.CALLBACKS || tools.page == InspectorTools.Page.SNAPSHOT)

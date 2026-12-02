@@ -5,17 +5,25 @@ import SwiftUI
     unowned let screen: InspectorToolsScreen
     @ObservedObject var state: InspectorMapLab
     @ObservedObject var drawings: InspectorDrawing
-    init(screen: InspectorToolsScreen, state: InspectorMapLab) { self.screen = screen; self.state = state; drawings = state.drawings }
+    @ObservedObject private var routeState: InspectorMapLab
+    init(screen: InspectorToolsScreen, state: InspectorMapLab) {
+        self.screen = screen; self.state = state; drawings = state.drawings
+        routeState = screen.owner.mapTools(for: .routes)
+    }
     private var t: InspectorText { screen.t }
     private func action(_ key: String, _ command: @escaping () throws -> Void) -> some View {
         Button { state.perform(command) } label: {
-            InspectorToolComponents.row(t(key), icon: "chevron")
+            InspectorToolComponents.row(t(key), icon: ["show_on_map", "nav_conditions"].contains(key) ? "chevron" : nil)
         }.accessibilityIdentifier("puntivia." + key)
+    }
+    private func commandButton(_ key: String, _ command: @escaping () throws -> Void) -> some View {
+        Button { state.perform(command) } label: { InspectorToolComponents.action(t(key)) }
+            .accessibilityIdentifier("puntivia." + key)
     }
     private func field(_ key: String, _ value: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(t(key)).font(InspectorToolComponents.font(11)).foregroundColor(InspectorToolComponents.color(.pvMuted))
-            TextField(t(key), text: value).font(InspectorToolComponents.font(15))
+            TextField("", text: value).accessibilityLabel(t(key)).font(InspectorToolComponents.font(15))
                 .textInputAutocapitalization(.never).disableAutocorrection(true).accessibilityIdentifier("puntivia." + key)
         }.padding(.horizontal, 14).padding(.vertical, 10)
     }
@@ -26,17 +34,20 @@ import SwiftUI
                 InspectorToolComponents.row(t("selected_route"), hint: state.routeSummary).toolPanel()
             }
         } else if !screen.owner.runtime.hasConsent {
-            Button(t("grant")) { screen.owner.accessAction() }.accessibilityIdentifier("puntivia.grant")
+            Button { screen.owner.accessAction() } label: { InspectorToolComponents.primary(t("grant")) }.accessibilityIdentifier("puntivia.grant")
         } else {
-            if !state.message.isEmpty && screen.page != .routeDetail && (!([.mapSearch, .routes].contains(screen.page)) || ![t("query_loading"), t("query_failed")].contains(state.message)) { Text(state.message).font(InspectorToolComponents.font(12))
-                .foregroundColor(InspectorToolComponents.color(.pvSub)).fixedSize(horizontal: false, vertical: true)
+            if !state.message.isEmpty && screen.page != .routeDetail && (!([.mapSearch, .routes].contains(screen.page)) || ![t("query_loading"), t("query_failed")].contains(state.message)) { InspectorToolComponents.receipt(state.message)
                 .accessibilityIdentifier("puntivia.mapOutcome").padding(.bottom, 8) }
             switch screen.page {
             case .draw: InspectorDrawingPage(screen: screen, state: state)
             case .routeDetail:
                 InspectorToolComponents.row(t("selected_route"), hint: state.routeSummary).toolPanel()
-                action("show_on_map") { state.fitVisibleRoute() }
-                action("nav_conditions") { screen.openWorkspace(.navConditions) }
+                VStack(spacing: 0) {
+                    action("show_on_map") { state.fitVisibleRoute() }
+                    if state.routeVisible { InspectorToolComponents.rule; action("remove_route") { try state.removeRoute() } }
+                    InspectorToolComponents.rule
+                    action("nav_conditions") { screen.openWorkspace(.navConditions) }
+                }.toolPanel().padding(.top, 12)
             case .mapLab: objects
             case .mapLayers: layers
             case .mapExamples: examples
@@ -45,15 +56,13 @@ import SwiftUI
             default: offline
             }
             if [.mapSearch, .routes, .routeDetail].contains(screen.page), !state.queryTechnical.isEmpty {
-                DisclosureGroup(t("history_technical")) {
-                    Text(state.queryTechnical).font(InspectorToolComponents.font(12)).frame(maxWidth: .infinity, alignment: .leading)
-                }.font(InspectorToolComponents.font(13, .semibold)).padding(13).toolPanel().padding(.top, 12)
-                    .accessibilityIdentifier("puntivia.queryTechnical")
+                InspectorToolComponents.section(t("history_technical"))
+                InspectorToolComponents.receipt(state.queryTechnical).accessibilityIdentifier("puntivia.queryTechnical")
             }
         }
     }
     @ViewBuilder private var objects: some View {
-        InspectorToolComponents.section(t("map_objects"))
+        InspectorToolComponents.section(t("drawn_objects"))
         VStack(spacing: 0) {
             Button {
                 screen.openWorkspace(.draw)
@@ -79,14 +88,25 @@ import SwiftUI
                 .accessibilityIdentifier("puntivia.restoreObject")
             }
         }.toolPanel().padding(.bottom, 12)
-        action("clear_objects") { try state.clearObjects() }.toolPanel()
+        commandButton("clear_objects") { try state.clearObjects() }
+        if routeState.routeVisible {
+            commandButton("remove_route") {
+                try routeState.removeRoute(); state.message = t("route_removed")
+            }.padding(.top, 10)
+        }
+        commandButton("clear_example") {
+            try screen.owner.mapTools(for: .mapExamples).clearExampleObjects()
+            state.message = t("clear_example")
+        }.padding(.top, 10)
     }
     @ViewBuilder private var examples: some View {
-        Text(t("examples_hint")).font(InspectorToolComponents.font(12)).foregroundColor(InspectorToolComponents.color(.pvSub)).padding(.bottom, 10)
+        Text(t("examples_current_hint")).font(InspectorToolComponents.font(12)).foregroundColor(InspectorToolComponents.color(.pvSub)).padding(.bottom, 10)
         VStack(spacing: 0) {
             action("draw_sample") { try state.draw(update: false) }
             InspectorToolComponents.rule
             action("replace_sample") { try state.draw(update: true) }
+            InspectorToolComponents.rule
+            action("clear_example") { try state.clearExampleObjects() }
         }.toolPanel()
         InspectorToolComponents.section(t("map_assets"))
         VStack(spacing: 0) {
@@ -104,14 +124,13 @@ import SwiftUI
         }.toolPanel()
     }
     @ViewBuilder private var layers: some View {
-        InspectorToolComponents.section(t("map_layers"))
         VStack(spacing: 0) {
             ForEach(PuntiviaMap.Layer.allCases, id: \.rawValue) { layer in
                 let enabled = try? state.map?.layerEnabled(layer)
-                InspectorChoiceField(t: t, title: t("map_" + layer.rawValue), id: "map_" + layer.rawValue,
-                    names: [t("off_label"), t("on_label")], ids: ["layer.off", "layer.on"], index: enabled.map { $0 ? 1 : 0 } ?? -1) { index in
-                    state.perform { try state.setLayer(layer, enabled: index == 1) }
-                }
+                InspectorToggleRow(title: t("map_" + layer.rawValue), hint: enabled == nil ? t("unknown") : nil,
+                    id: "map_" + layer.rawValue, isOn: Binding(get: { enabled ?? false }, set: { value in
+                        state.perform { try state.setLayer(layer, enabled: value) }
+                    })).disabled(enabled == nil)
                 InspectorToolComponents.rule
             }
             action("check_floor") { try state.readFloor() }
@@ -130,7 +149,8 @@ import SwiftUI
             field("search_term", $state.term)
             InspectorToolComponents.rule
             field("search_region", $state.city)
-        }.toolPanel().padding(.top, 12)
+        }.toolPanel()
+        Text(t("current_city_hint")).font(InspectorToolComponents.font(12)).foregroundColor(InspectorToolComponents.color(.pvSub)).padding(.top, 8)
         results("place_results")
     }
     @ViewBuilder private var routes: some View {
@@ -146,7 +166,7 @@ import SwiftUI
             InspectorChoiceField(t: t, title: t(start ? "input_start" : "input_end"), id: start ? "routeOrigin" : "routeDestination",
                 names: [t("manual_coordinate"), t("use_current_position"), t("use_selected_position")],
                 ids: ["endpoint.manual", "endpoint.current", "endpoint.selected"], index: start ? state.originSource : state.destinationSource,
-                hint: (start ? state.originSource : state.destinationSource) == 0 ? nil : (start ? state.origin : state.destination) + " · " + state.endpointSystem(start: start)) { index in
+                hint: (start ? state.originSource : state.destinationSource) == 0 ? nil : (start ? state.origin : state.destination) + " · " + state.endpointSystem(start: start), embedded: true) { index in
                 state.perform { try state.useEndpoint(start: start, source: index) }
             }
             if (start ? state.originSource : state.destinationSource) == 0 {

@@ -10,7 +10,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-/** A bounded bottom sheet with a fixed title, close control and independently scrolling content. */
+/** A bounded bottom sheet with a fixed title and native back, backdrop and handle dismissal. */
 final class InspectorSheet {
     final Dialog dialog;
     final LinearLayout content;
@@ -23,13 +23,17 @@ final class InspectorSheet {
             }
         };
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackground(ui.shape(ui.canvas, 22, false));
+        android.graphics.drawable.GradientDrawable background = ui.shape(ui.canvas, 22, false);
+        float radius = ui.dp(22);
+        background.setCornerRadii(new float[]{radius, radius, radius, radius, 0, 0, 0, 0});
+        panel.setBackground(background);
         panel.setPadding(ui.dp(20), ui.dp(10), ui.dp(20), ui.dp(12));
         panel.setTag("puntivia.choiceSheet");
         LinearLayout handle = new LinearLayout(ui.context) {
             @Override public boolean performClick() { super.performClick(); return true; }
         };
-        handle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        handle.setContentDescription(ui.s(R.string.pv_close));
+        handle.setOnClickListener(view -> dialog.dismiss());
         handle.setGravity(Gravity.CENTER);
         View grip = new View(ui.context); grip.setBackground(ui.shape(ui.outline, 3, false));
         handle.addView(grip, new LinearLayout.LayoutParams(ui.dp(32), ui.dp(4)));
@@ -38,11 +42,8 @@ final class InspectorSheet {
         TextView name = ui.text(21, ui.ink, true); name.setText(title);
         if (android.os.Build.VERSION.SDK_INT >= 28) name.setAccessibilityHeading(true);
         header.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView close = ui.button(R.string.pv_close, "sheetClose", dialog::dismiss);
-        close.setText("×"); close.setTextSize(24); close.setTextColor(ui.ink);
-        close.setContentDescription(ui.s(R.string.pv_close));
-        close.setBackground(ui.shape(ui.wash, 22, false));
-        header.addView(close, ui.square(44));
+        header.setMinimumHeight(ui.dp(44));
+        header.setTag("puntivia.sheetHeader");
         panel.addView(header);
         float[] down = {0};
         View.OnTouchListener drag = (view, event) -> {

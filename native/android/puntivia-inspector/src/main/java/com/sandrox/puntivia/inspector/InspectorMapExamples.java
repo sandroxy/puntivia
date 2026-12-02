@@ -23,14 +23,17 @@ final class InspectorMapExamples {
     private String favoriteId;
     InspectorMapExamples(PuntiviaInspectorActivity host, InspectorMapLab page, InspectorToolLayout layout, PuntiviaMap map) {
         this.host = host; this.page = page; this.layout = layout; this.map = map;
-        for (int i = 0; i < 12; i++) points.put("p" + i, page.example(39.90882 + (i / 4) * .00065 + (i % 4) * .000003, 116.39747 + (i / 4) * .0013 + (i % 4) * .000005));
+    }
+    private void seed() {
+        points.clear();
+        for (int i = 0; i < 12; i++) points.put("p" + i, page.example((i / 4) * .00065 + (i % 4) * .000003, (i / 4) * .0013 + (i % 4) * .000005));
     }
     void menu() {
         layout.section(pv_map_assets);
         LinearLayout render = layout.panel();
-        page.drawingAction(render, pv_map_check_grid, () -> { clear(); clustering = true; focus(); updateGrid(); });
+        page.drawingAction(render, pv_map_check_grid, () -> { seed(); clear(); clustering = true; focus(); updateGrid(); });
         page.drawingAction(render, pv_map_heat_toggle, () -> {
-            clear();
+            seed(); clear();
             map.rendering.heatmap(new HeatMap.Builder().data(coordinates()).build());
             focus(); page.exampleStatus(host.ui.s(pv_map_heat) + " · " + points.size());
         });
@@ -73,7 +76,7 @@ final class InspectorMapExamples {
         page.exampleStatus(host.ui.s(pv_map_data_points) + " · " + points.size() + "\n" + host.ui.s(pv_map_groups_count) + " · " + clusters.size());
     }
     private void showTrace() {
-        clear(); int attempt = generation;
+        seed(); clear(); int attempt = generation;
         map.rendering.trace("reference", new TraceOptions().points(coordinates()).color(host.ui.accent).width(host.ui.dp(4))
                 .animate(true).animationTime(2200), new TraceAnimationListener() {
             public void onTraceAnimationUpdate(float progress) {}
@@ -84,20 +87,21 @@ final class InspectorMapExamples {
         });
         focus(); page.exampleStatus(host.ui.s(pv_map_trace) + " · " + points.size());
     }
-    private void clear() {
+    void clear() {
         generation++; clustering = false; gridZoom = -1;
         for (String id : clusterIds) map.objects.remove(id);
         clusterIds.clear(); map.rendering.removeTrace("reference"); map.rendering.heatmap(null);
     }
     private void measure() {
         MapUtilities tools = utilities();
-        GeoPoint a = page.example(39.90, 116.39), b = page.example(39.91, 116.39), c = page.example(39.90, 116.40);
+        GeoPoint a = page.example(0, 0), b = page.example(.01, 0), c = page.example(0, .01);
         List<GeoPoint> triangle = Arrays.asList(a, b, c);
         page.exampleStatus(host.ui.s(pv_distance_m) + " · " + Math.round(tools.distanceMeters(a,b))
                 + "\n" + host.ui.s(pv_map_area_m2) + " · " + Math.round(tools.areaSquareMeters(triangle))
-                + "\n" + host.ui.s(pv_map_contains) + " · " + tools.contains(triangle, page.example(39.902,116.392)));
+                + "\n" + host.ui.s(pv_map_contains) + " · " + tools.contains(triangle, page.example(.002,.002)));
     }
     private void save() {
+        seed();
         if (favoriteId != null && utilities().favorite(favoriteId) != null) { page.exampleStatus(favoriteId); return; }
         String name = "Puntivia " + UUID.randomUUID().toString().substring(0, 8);
         GeoPoint p = points.get("p0");

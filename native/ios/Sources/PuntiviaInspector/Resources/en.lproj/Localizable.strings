@@ -316,6 +316,7 @@
 "offline_maps" = "Offline basemaps";
 "maps_section" = "Map tools";
 "map_objects" = "Map objects";
+"drawn_objects" = "Drawn objects";
 "draw_sample" = "Draw reference objects";
 "replace_sample" = "Update reference objects";
 "clear_objects" = "Clear drawn objects";
@@ -554,7 +555,7 @@
 "omit_write" = "Unspecified · follow SDK";
 "explicit_write" = "Set explicitly";
 "disable_filter" = "Explicitly disable filtering";
-"draft_write" = "Draft write";
+"draft_write" = "Saved draft";
 "latest_readback" = "Latest request readback";
 "applied_map" = "Applied map settings";
 "edit_viewport" = "Edit viewport and reference range";
@@ -598,7 +599,7 @@
 "hint_service" = "Start, stop and authorization changes";
 "hint_indoor" = "Package, coverage, mode and measured floor";
 "hint_component" = "Runtime, dependencies and device evidence";
-"hint_places" = "Find places by keyword and city";
+"hint_places" = "Find places nearby or in a chosen city";
 "hint_routes" = "Calculate, compare and preview routes";
 "only_single_path" = "Only applies to an independent single fix";
 
@@ -664,7 +665,7 @@
 
 "applied_timing" = "Applied timing";
 "timing_scope" = "Used during this inspector session for the map watch, recenter and inspector requests. New requests use the applied timing; existing subscriptions keep their timers. Turning off stale detection also disables age-based expiry in the map card.";
-"applied_profile_hint" = "This applied profile is used by the next new location session. It does not describe every historical callback. Check request snapshots or position history for the configuration actually used.";
+"applied_profile_hint" = "New requests use this profile. History keeps the configuration used by each request.";
 "runtime_coordinate" = "Current process coordinates";
 "applied_value" = "Applied argument";
 "not_yet_read_back" = "No readback for this request type yet";
@@ -700,7 +701,7 @@
 "preparing_service" = "Preparing the location session…";
 "cancel_preparation" = "Cancel preparation";
 
-"map_observations" = "More observations";
+"map_observations" = "Observations";
 "map_update_failed" = "Unable to update. Retry, or open details for the original error.";
 "map_native_error" = "Original error";
 "device_accuracy" = "Device accuracy";
@@ -717,8 +718,35 @@
 "query_failed" = "The request did not succeed. Adjust the inputs and retry; the original response is in Technical details.";
 "query_cancelled" = "Request cancelled. Submit again to retry.";
 "query_count" = "Found %d results";
-"search_empty_hint" = "Enter a keyword and city, then tap Search at the top right.";
+"search_empty_hint" = "Enter a keyword, then tap Search at the top right.";
 "routes_empty_hint" = "Choose the endpoints and travel mode, then tap Plan at the top right.";
 "duration_seconds" = "%d sec";
 "duration_minutes" = "%d min";
 "duration_hours" = "%1$d hr %2$d min";
+
+"custom_setting" = "Override SDK default";
+
+"live_settings" = "Live location settings";
+
+"recenter_settings" = "Recenter settings";
+
+"live_settings_hint" = "Updates while the map is visible and pauses when you leave.";
+
+"recenter_settings_hint" = "Requests a fresh fix when you recenter, then ends automatically.";
+
+"remove_route" = "Remove route from map";
+
+"route_removed" = "Route removed. Select an alternative to show it again.";
+
+
+"current_reference" = "Show current position";
+
+"current_address" = "Look up current address";
+
+"examples_current_hint" = "Examples use your current position. Select a map point if location is unavailable.";
+
+"clear_example" = "Remove example overlays";
+
+
+
+"current_city_hint" = "Leave city empty to search within 2 km of the current or selected point";

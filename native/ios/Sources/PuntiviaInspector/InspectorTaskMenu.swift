@@ -8,11 +8,21 @@ import SwiftUI
             InspectorToolComponents.row(t(title ?? page.rawValue), hint: hint.map(t.callAsFunction), icon: "chevron")
         }.accessibilityIdentifier("puntivia." + (id ?? page.rawValue))
     }
+    private func profile(_ single: Bool) -> some View {
+        Button {
+            screen.owner.configurationEditor.select(single, runtime: screen.owner.runtime)
+            screen.open(.settings)
+        } label: {
+            InspectorToolComponents.row(t(single ? "recenter_settings" : "live_settings"),
+                hint: t(single ? "recenter_settings_hint" : "live_settings_hint"), icon: "chevron")
+        }.accessibilityIdentifier("puntivia." + (single ? "recenterSettings" : "settings"))
+    }
     @ViewBuilder var body: some View {
         if screen.page == .home {
             InspectorToolComponents.section(t("parameter_configuration"))
             VStack(spacing: 0) {
-                link(.settings, "settings_title", hint: "location_config_hint"); InspectorToolComponents.rule
+                profile(false); InspectorToolComponents.rule
+                profile(true); InspectorToolComponents.rule
                 link(.viewport, id: "mapSettings", hint: "map_config_hint")
             }.toolPanel()
             InspectorToolComponents.section(t("map_tasks"))

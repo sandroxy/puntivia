@@ -68,6 +68,7 @@ final class InspectorDrawing {
     void editor(PuntiviaMap map) {
         layout.note(layout.u.s(pv_geometry_notice));
         name = new EditText(layout.u.context);
+        layout.input(name);
         name.setSingleLine();
         name.setHint(pv_object_name);
         name.setText(draftName);

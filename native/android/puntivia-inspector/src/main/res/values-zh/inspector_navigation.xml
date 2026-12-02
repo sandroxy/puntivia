@@ -58,7 +58,7 @@
     <string name="pv_shared_map_notice">结果显示在地图页，参数和草稿留在这里。</string>
     <string name="pv_applied_timing">已应用时限</string>
     <string name="pv_timing_scope">本次使用期间生效：用于地图持续定位、回到当前位置及巡检请求。应用后，新请求采用这些时限；已在运行的其他订阅不受影响。关闭停止更新提示后，不按时间将点标为过期。</string>
-    <string name="pv_applied_profile_hint">这是已应用、供下次新定位会话使用的组合，不代表某个历史回包的实际配置。实际读回在请求快照与位置历史中核对。</string>
+    <string name="pv_applied_profile_hint">新请求使用此配置；历史记录保留每次请求实际使用的配置。</string>
     <string name="pv_runtime_coordinate">本次进程坐标系</string>
     <string name="pv_applied_value">已应用的写入值</string>
     <string name="pv_not_yet_read_back">尚无本类型会话的实际读回</string>

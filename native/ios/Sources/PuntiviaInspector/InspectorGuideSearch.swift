@@ -137,7 +137,7 @@ import SwiftUI
         }.disabled(needsPoint ? coordinate.isEmpty : term.isEmpty || (needsCity && city.isEmpty))
             .accessibilityIdentifier("puntivia.guide.query").padding(.top, 10)
         UI.section(t("provider_receipt"))
-        Text(query.receipt.isEmpty ? t("recent_none") : query.receipt).font(UI.font(13)).accessibilityIdentifier(
+        UI.receipt(query.receipt.isEmpty ? t("recent_none") : query.receipt).accessibilityIdentifier(
             "puntivia.guide.receipt"
         )
         .onAppear {

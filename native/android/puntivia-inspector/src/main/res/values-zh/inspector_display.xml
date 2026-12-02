@@ -167,7 +167,7 @@
     <string name="pv_omit_write">未指定 · 跟随 SDK</string>
     <string name="pv_explicit_write">显式指定</string>
     <string name="pv_disable_filter">明确关闭过滤</string>
-    <string name="pv_draft_write">草稿拟传入</string>
+    <string name="pv_draft_write">已保存草稿</string>
     <string name="pv_latest_readback">最近请求实际读回</string>
     <string name="pv_applied_map">已应用的地图配置</string>
     <string name="pv_edit_viewport">修改视口与参考范围</string>
@@ -211,7 +211,7 @@
     <string name="pv_hint_service">启动、停止和授权变化</string>
     <string name="pv_hint_indoor">包型、建筑覆盖、实际模式与设备楼层</string>
     <string name="pv_hint_component">运行版本、所需组件和设备证据</string>
-    <string name="pv_hint_places">按关键词和城市查找地点</string>
+    <string name="pv_hint_places">按关键词查找附近或指定城市的地点</string>
     <string name="pv_hint_routes">算路、比较及预览路线</string>
     <string name="pv_only_single_path">仅适用于独立单次定位</string>
 </resources>

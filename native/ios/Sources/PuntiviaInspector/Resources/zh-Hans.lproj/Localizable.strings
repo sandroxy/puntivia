@@ -316,6 +316,7 @@
 "offline_maps" = "离线底图";
 "maps_section" = "地图能力";
 "map_objects" = "地图对象";
+"drawn_objects" = "绘制的图形";
 "draw_sample" = "绘制参考点线面";
 "replace_sample" = "更新参考点线面";
 "clear_objects" = "清除绘制对象";
@@ -554,7 +555,7 @@
 "omit_write" = "未指定 · 跟随 SDK";
 "explicit_write" = "显式指定";
 "disable_filter" = "明确关闭过滤";
-"draft_write" = "草稿拟传入";
+"draft_write" = "已保存草稿";
 "latest_readback" = "最近请求实际读回";
 "applied_map" = "已应用的地图配置";
 "edit_viewport" = "修改视口与参考范围";
@@ -598,7 +599,7 @@
 "hint_service" = "启动、停止和授权变化";
 "hint_indoor" = "包型、建筑覆盖、实际模式与设备楼层";
 "hint_component" = "运行版本、所需组件和设备证据";
-"hint_places" = "按关键词和城市查找地点";
+"hint_places" = "按关键词查找附近或指定城市的地点";
 "hint_routes" = "算路、比较及预览路线";
 "only_single_path" = "仅适用于独立单次定位";
 
@@ -664,7 +665,7 @@
 
 "applied_timing" = "已应用时限";
 "timing_scope" = "本次使用期间生效：用于地图持续定位、回到当前位置及巡检请求。应用后，新请求采用这些时限；已在运行的其他订阅不受影响。关闭停止更新提示后，不按时间将点标为过期。";
-"applied_profile_hint" = "这是已应用、供下次新定位会话使用的组合，不代表某个历史回包的实际配置。实际读回在请求快照与位置历史中核对。";
+"applied_profile_hint" = "新请求使用此配置；历史记录保留每次请求实际使用的配置。";
 "runtime_coordinate" = "本次进程坐标系";
 "applied_value" = "已应用的写入值";
 "not_yet_read_back" = "尚无本类型会话的实际读回";
@@ -700,7 +701,7 @@
 "preparing_service" = "正在准备定位会话…";
 "cancel_preparation" = "取消准备";
 
-"map_observations" = "更多观测信息";
+"map_observations" = "观测信息";
 "map_update_failed" = "暂时无法更新，请重试；原始错误见详情。";
 "map_native_error" = "原始错误";
 "device_accuracy" = "设备位置精度";
@@ -717,8 +718,35 @@
 "query_failed" = "查询未成功，可调整条件后重试；原始响应见技术详情。";
 "query_cancelled" = "查询已取消，可重新提交。";
 "query_count" = "找到 %d 个结果";
-"search_empty_hint" = "填写关键词和城市，再点右上角搜索。";
+"search_empty_hint" = "填写关键词，再点右上角搜索。";
 "routes_empty_hint" = "选择起点、终点和出行方式，再点右上角规划。";
 "duration_seconds" = "%d 秒";
 "duration_minutes" = "%d 分钟";
 "duration_hours" = "%1$d 小时 %2$d 分钟";
+
+"custom_setting" = "自定义此项";
+
+"live_settings" = "实时定位参数";
+
+"recenter_settings" = "回中取点参数";
+
+"live_settings_hint" = "地图可见时自动更新位置，离开后暂停。";
+
+"recenter_settings_hint" = "点击回中时重新取点，完成后自动结束。";
+
+"remove_route" = "移除地图上的路线";
+
+"route_removed" = "路线已从地图移除，可重新选择方案显示。";
+
+
+"current_reference" = "查看当前位置";
+
+"current_address" = "查询当前点地址";
+
+"examples_current_hint" = "示例围绕当前位置绘制；没有定位时，请先在地图选点。";
+
+"clear_example" = "移除示例覆盖物";
+
+
+
+"current_city_hint" = "城市留空时搜索当前或所选位置周边 2 千米";

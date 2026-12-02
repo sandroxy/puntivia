@@ -40,6 +40,7 @@ final class InspectorGuideSearch {
     void show(String preset) {
         layout.section(pv_guide_input);
         LinearLayout box = layout.panel();
+        layout.pad(box, 14, 10);
         term = city = coordinate = building = null;
         switch (preset) {
             case "reverse":
@@ -79,16 +80,17 @@ final class InspectorGuideSearch {
             }
         }, false);
         layout.section(pv_provider_receipt);
-        outcome = layout.note(layout.u.s(pv_recent_none));
-        outcome.setTag("puntivia.guide.receipt");
+        outcome = layout.receipt(layout.u.s(pv_recent_none), "guide.receipt");
     }
     private EditText field(LinearLayout group, int label, String initial) {
+        if (group.getChildCount() > 0) layout.gap(group, 12);
+        group.addView(layout.text(layout.u.s(label), 12, layout.u.sub, false));
+        layout.gap(group, 6);
         EditText input = new EditText(layout.u.context);
+        layout.input(input);
         input.setSingleLine(true);
-        input.setTextSize(15);
-        input.setHint(label);
+        input.setContentDescription(layout.u.s(label));
         input.setText(initial);
-        input.setMinHeight(layout.u.dp(48));
         String fieldName = input.getResources().getResourceEntryName(label).substring("pv_".length());
         input.setTag("puntivia.guide." + fieldName);
         group.addView(input);

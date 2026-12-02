@@ -59,7 +59,7 @@ final class InspectorTools {
     private final InspectorMapDirectory directory;
     final InspectorLocationServices services;
     final InspectorMapLab maps;
-    private InspectorToolLayout.Row singleRow, watchRow, base, area, overseas, address, sampleAccuracy,
+    private InspectorToolLayout.Row singleRow, watchRow, base, area, address, sampleAccuracy,
             sampleSystem, cold;
     private InspectorToolLayout.Row[] access;
     private TextView consentButton, requestStatus, restartNotice;
@@ -109,6 +109,7 @@ final class InspectorTools {
     void openCallbacks() {
         settings.enter(Page.CALLBACKS);
     }
+    void openProfile(boolean once) { settings.openProfile(once); }
     void openSettings() {
         settings.enter(Page.SETTINGS);
     }
@@ -177,15 +178,8 @@ final class InspectorTools {
         layout.section(pv_nearby_places);
         LinearLayout list = layout.panel();
         for (com.sandrox.puntivia.map.PlaceAddress.Place place : lookupResult.nearby) {
-            InspectorToolLayout.Row row =
-                    layout.row(list, "nearby." + list.getChildCount(), place.name, "", R.drawable.pv_down, null);
-            layout.tap(row.view, "nearby." + list.getChildCount(),
-                    ()
-                            -> row.hint(row.hint.getVisibility() == View.VISIBLE
-                                            ? ""
-                                            : String.join(" · ",
-                                                      Arrays.asList(Objects.toString(place.id, ""),
-                                                              Objects.toString(place.address, "")))));
+            layout.row(list, "nearby." + list.getChildCount(), place.name,
+                String.join("\n", Arrays.asList(Objects.toString(place.address, ""), Objects.toString(place.id, ""))), 0, null);
         }
         if (lookupResult.nearby.isEmpty())
             layout.note(s(pv_no_places));
@@ -267,7 +261,6 @@ final class InspectorTools {
         access = null;
         consentButton = null;
         cold = null;
-        overseas = null;
         switch (page) {
             case HOME:
                 homePage();
@@ -396,7 +389,7 @@ final class InspectorTools {
                 : page == Page.REQUESTS      ? pv_requests
                 : maps.handles(page)         ? maps.title(page)
                 : services.handles(page)     ? services.title(page)
-                : page == Page.SETTINGS      ? pv_settings_title
+                : page == Page.SETTINGS      ? settings.profileTitle()
                 : page == Page.CATALOG       ? pv_catalog
                 : page == Page.FIELD         ? pv_edit_setting
                 : page == Page.SNAPSHOT      ? pv_snapshot
@@ -454,10 +447,9 @@ final class InspectorTools {
         }
         layout.section(pv_map_check);
         LinearLayout points = layout.panel();
-        layout.row(points, "reference", s(pv_reference),
-                (bd ? "39.91510, 116.40390" : "39.90882, 116.39747") + " · "
-                        + crs(host.runtime.coordinateSystem),
-                R.drawable.pv_chevron, () -> host.showReference(false));
+        layout.row(points, "reference", s(pv_current_reference),
+                host.displayedFix() == null ? s(pv_no_fix) : host.fmt.point(host.displayedFix().coordinate),
+                R.drawable.pv_target, () -> host.showReference(false));
         if (host.runtime.allowsOverseas)
             layout.row(points, "tokyo", s(pv_tokyo), "35.68124, 139.76712 · WGS-84", R.drawable.pv_chevron,
                     () -> host.showReference(true));
@@ -466,12 +458,11 @@ final class InspectorTools {
         layout.row(map, "overseas", s(pv_overseas), "", 0, null)
                 .value(s(host.runtime.allowsOverseas ? pv_on : pv_service_off));
         if (host.preferredOverseas() != null)
-            overseas = layout.row(map, "nextOverseas", s(pv_next_overseas), "", 0, () -> {
-                host.selectOverseas(!host.preferredOverseas());
-                update();
+            layout.toggle(map, s(pv_next_overseas), s(pv_next_hint), "nextOverseas", host.preferredOverseas(), value -> {
+                host.selectOverseas(value); update();
             });
         layout.section(pv_address_search);
-        address = layout.row(layout.panel(), "lookup", s(pv_reference_address), "", R.drawable.pv_target,
+        address = layout.row(layout.panel(), "lookup", s(pv_current_address), "", R.drawable.pv_target,
                 this::lookupReference);
         address.hint.setTag("puntivia.referenceAddress");
     }
@@ -585,8 +576,6 @@ final class InspectorTools {
             if (restartNotice != null) restartNotice.setText(host.preferredSystem() == host.runtime.coordinateSystem ? pv_next_hint : pv_restart_pending);
             if (choices != null)
                 choices.select(host.preferredSystem() == CoordinateSystem.GCJ02 ? 0 : 1);
-            if (overseas != null)
-                overseas.value(s(Boolean.TRUE.equals(host.preferredOverseas()) ? pv_on : pv_service_off));
             address.hint(addressRequest != null        ? s(pv_address_loading)
                             : referenceAddress == null ? ""
                                                        : referenceAddress);
@@ -739,9 +728,9 @@ final class InspectorTools {
             return;
         }
         stopSearch();
-        boolean bd = host.runtime.coordinateSystem == CoordinateSystem.BD09LL;
-        GeoPoint point = new GeoPoint(
-                bd ? 39.91510 : 39.90882, bd ? 116.40390 : 116.39747, host.runtime.coordinateSystem);
+        GeoPoint point = host.selectedCoordinate();
+        if (point == null && host.displayedFix() != null) point = host.displayedFix().coordinate;
+        if (point == null) { referenceAddress = s(pv_endpoint_missing); update(); return; }
         try {
             geocoder = new PuntiviaGeocoder(host, host.runtime);
             addressRequest = geocoder.lookup(point, new PuntiviaGeocoder.Listener() {

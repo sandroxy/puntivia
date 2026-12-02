@@ -4,6 +4,8 @@ A new provider applies the selected profile. A subscriber joining an existing wa
 
 Start with `initial` or `vendorDefaults`. Set one value with `with`, omit an individual setter with Android `followingSdk` or iOS `followingSDK`, and remove an override with `with(key, null)` or `with(key, nil)`. The request snapshot separates redacted submitted `arguments` from client `values`. Required call arguments, locally handled indoor requests and the iOS heading calibration delegate have no independent SDK getter.
 
+Inspector edits are saved to a draft and then applied to the corresponding profile. Returning to the standalone map or recentering naturally creates the appropriate new request. An embedded inspector observes the host by default and requires the host to enable configuration tests.
+
 ## Requests and observations
 
 Each admitted location request has a process-local `Subscription.requestId()` on Android or `Subscription.requestID` on iOS. A map may pass `MAP` or `.map` as the origin. Request kind records one-shot or watch independently. Look up the ID in `runtime.requestHistory()` or `runtime.requestHistory` for its start, deadline, end, state, error stage and native code. A preflight error thrown before admission has no request ID.
