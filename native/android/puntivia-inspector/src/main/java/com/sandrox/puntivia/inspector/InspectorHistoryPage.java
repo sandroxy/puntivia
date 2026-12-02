@@ -133,7 +133,8 @@ final class InspectorHistoryPage {
         });
         if (point != null) layout.row(position, "historyCopy", s(pv_history_copy), "", R.drawable.pv_copy,
                 () -> host.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText(s(pv_history_position), point)));
-        fact(position, pv_history_accuracy, fields.containsKey("accuracyMeters") ? fields.get("accuracyMeters") + " m" : s(pv_field_absent));
+        fact(position, pv_history_accuracy, fields.containsKey("accuracyMeters")
+                ? String.format(locale(), "%.1f m", Double.parseDouble(fields.get("accuracyMeters"))) : s(pv_field_absent));
         String permission = fields.get("permission");
         fact(position, pv_history_permission, s("PRECISE".equals(permission) ? pv_precise : "APPROXIMATE".equals(permission) ? pv_approx : "DENIED".equals(permission) ? pv_denied : pv_field_absent));
         layout.section(pv_history_times);

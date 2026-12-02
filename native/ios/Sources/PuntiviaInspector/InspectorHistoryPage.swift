@@ -119,7 +119,8 @@ import SwiftUI
                             .accessibilityIdentifier("puntivia.historyCopy")
                     }
                     UI.rule
-                    UI.row(t("history_accuracy"), value: record.fields["accuracyMeters"].map { $0 + " m" } ?? t("field_absent"))
+                    UI.row(t("history_accuracy"), value: record.fields["accuracyMeters"].flatMap(Double.init)
+                        .map { String(format: "%.1f m", locale: t.locale, $0) } ?? t("field_absent"))
                     UI.rule
                     UI.row(t("history_permission"), value: permission)
                 }.toolPanel()
