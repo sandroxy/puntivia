@@ -12,6 +12,12 @@ import UIKit
     private let deviceMarker = UIView(), selectedMarker = UIView()
     private var headingWatch: Subscription?, bearing: Double?
     private let recenter = UIButton(type: .system), north = UIButton(type: .system)
+    private var recenterPresentation: RecenterPresentation?
+    private struct RecenterPresentation: Equatable {
+        let title: String?
+        let symbol: String
+        let loading: Bool
+    }
     private let deviceAddress = InspectorAddress(), pickedAddress = InspectorAddress()
     private(set) var map: PuntiviaMap?
     private var timer: Timer?
@@ -825,9 +831,12 @@ import UIKit
         sheet.contentChanged()
         let refreshing = requests.phase == .refreshing
         let label = t(refreshing ? "refreshing_location" : usableFix ? "return_device" : "end_selection")
-        InspectorStyle.capsule(recenter, title: picked ? t(usableFix ? "return_device" : "end_selection") : nil, symbol: picked && !usableFix ? "pin" : "target")
-        recenter.configuration?.showsActivityIndicator = refreshing
-        recenter.isEnabled = !refreshing
+        let presentation = RecenterPresentation(title: picked ? t(usableFix ? "return_device" : "end_selection") : nil,
+            symbol: picked && !usableFix ? "pin" : "target", loading: refreshing)
+        if presentation != recenterPresentation {
+            recenterPresentation = presentation
+            InspectorStyle.capsule(recenter, title: presentation.title, symbol: presentation.symbol, loading: refreshing)
+        }
         recenter.accessibilityLabel = refreshing || picked ? label : t("recenter")
         let cta: String? =
             route != nil ? "remove_route" : !allowed
@@ -841,8 +850,8 @@ import UIKit
             picked || cta == nil
             || (!missingKey && (!allowed || !owner.authorized || owner.services == false)
                 && !owner.providesAccessControls)
-        if let cta {
-            var action = UIButton.Configuration.filled(); action.title = t(cta)
+        if let cta, sheet.primary.configuration?.title != t(cta) {
+            var action = UIButton.Configuration.plain(); action.title = t(cta)
             action.titleTextAttributesTransformer = .init { a in var b = a; b.font = InspectorStyle.text(13, .semibold); return b }; sheet.primary.configuration = action
             InspectorStyle.action(sheet.primary, primary: true, fontSize: 13)
         }

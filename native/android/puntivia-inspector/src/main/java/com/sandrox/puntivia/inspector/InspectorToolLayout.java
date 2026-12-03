@@ -165,25 +165,22 @@ final class InspectorToolLayout {
         r.setMinimumHeight(u.dp(52));
         r.setPadding(u.dp(16), u.dp(13), u.dp(16), u.dp(13));
         TextView name = text(title, 15, u.ink, false), sub = text("", 12, u.sub, false),
-                 value = text("", 12, u.sub, false);
+                 value = text("", 13, u.sub, false);
         name.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         words.addView(name);
         words.addView(sub);
         flexible(r, words);
         value.setGravity(Gravity.END);
+        value.setPadding(u.dp(12), 0, 0, 0);
         value.setMaxWidth(u.context.getResources().getDisplayMetrics().widthPixels * 42 / 100);
         r.addView(value);
         ImageView icon = u.icon(symbol == 0 ? R.drawable.pv_chevron : symbol, u.sub);
         if (symbol != 0) {
             LinearLayout.LayoutParams size =
-                    lp(symbol == R.drawable.pv_chevron || symbol == R.drawable.pv_down ? 12 : 16, 16);
+                    lp(symbol == R.drawable.pv_chevron || symbol == R.drawable.pv_down || symbol == R.drawable.pv_up ? 12 : 16, 16);
             size.leftMargin = u.dp(12);
             r.addView(icon, size);
-            if (action != null) {
-                icon.setColorFilter(u.accent); icon.setBackground(u.shape(u.tint, 6, false));
-                int inset = u.dp(4); icon.setPadding(inset, inset, inset, inset);
-                size.width = u.dp(24); size.height = u.dp(24);
-            }
+            icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
         Row row = new Row(r, name, sub, value, icon);
         row.hint(hint);
@@ -194,6 +191,21 @@ final class InspectorToolLayout {
             r.setTag("puntivia." + id);
         box.addView(r);
         return row;
+    }
+    /** Commands retain whole-row feedback without implying navigation. */
+    Row command(LinearLayout box, String id, String title, String hint, int symbol, boolean destructive, Runnable action) {
+        Row item = row(box, id, title, hint, 0, action);
+        int color = destructive ? 0xffa6382c : u.accent;
+        item.name.setTextColor(color);
+        item.hint.setTextColor(0xff43594e);
+        item.view.setBackgroundColor(u.tint);
+        if (symbol != 0) {
+            ImageView icon = u.icon(symbol, color);
+            icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            LinearLayout.LayoutParams size = lp(20, 20); size.rightMargin = u.dp(12);
+            item.view.addView(icon, 0, size);
+        }
+        return item;
     }
     TextView shortcut(int title, int hint, int art, String id, Runnable action) {
         gap(page, id.equals("systems") ? 12 : 9);
@@ -216,10 +228,9 @@ final class InspectorToolLayout {
         TextView fact = text("", 10.5f, u.sub, true);
         words.addView(fact);
         flexible(row, words);
-        ImageView next = u.icon(R.drawable.pv_chevron, u.accent);
-        next.setPadding(u.dp(5), u.dp(5), u.dp(5), u.dp(5));
-        next.setBackground(u.shape(u.tint, 7, false));
-        row.addView(next, u.square(26));
+        ImageView next = u.icon(R.drawable.pv_chevron, u.sub);
+        next.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        row.addView(next, lp(12, 24));
         tap(row, id, action);
         page.addView(row);
         return fact;
@@ -350,7 +361,6 @@ final class InspectorToolLayout {
             changed.accept(value);
         });
         row.view.addView(control);
-        row.view.setOnClickListener(view -> { if (control.isEnabled()) control.setChecked(!control.isChecked()); });
         return control;
     }
     void input(EditText field) {

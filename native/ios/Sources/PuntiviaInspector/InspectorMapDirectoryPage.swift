@@ -43,7 +43,7 @@ struct InspectorMapGuide: Decodable, Identifiable {
             UI.row(
                 t(key), hint: page == .mapSearch ? t("hint_places") : page == .routes ? t("hint_routes") : nil,
                 icon: "chevron")
-        }.accessibilityIdentifier("puntivia." + page.rawValue)
+        }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia." + page.rawValue)
     }
     var body: some View {
         UI.section(t("common_operations"))
@@ -73,9 +73,9 @@ struct InspectorMapGuide: Decodable, Identifiable {
                     Button {
                         if !expanded.insert(index).inserted { expanded.remove(index) }
                     } label: {
-                        UI.row(t(InspectorMapGuide.groups[index]), value: String(items.count), icon: "down")
+                        UI.row(t(InspectorMapGuide.groups[index]), value: String(items.count), icon: !query.isEmpty || expanded.contains(index) ? "up" : "down")
                     }
-                    .accessibilityIdentifier("puntivia.mapGroup." + String(index))
+                    .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.mapGroup." + String(index))
                     if !query.isEmpty || expanded.contains(index) {
                         ForEach(items) { item in
                             UI.rule
@@ -84,7 +84,7 @@ struct InspectorMapGuide: Decodable, Identifiable {
                             } label: {
                                 UI.row(item.title(t), value: item.id, icon: "chevron")
                             }
-                            .accessibilityIdentifier("puntivia.guide." + item.id)
+                            .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.guide." + item.id)
                         }
                     }
                     UI.rule

@@ -6,7 +6,7 @@ import SwiftUI
     private func link(_ page: InspectorToolsScreen.Page, _ title: String? = nil, id: String? = nil, hint: String? = nil) -> some View {
         Button { screen.open(page) } label: {
             InspectorToolComponents.row(t(title ?? page.rawValue), hint: hint.map(t.callAsFunction), icon: "chevron")
-        }.accessibilityIdentifier("puntivia." + (id ?? page.rawValue))
+        }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia." + (id ?? page.rawValue))
     }
     private func profile(_ single: Bool) -> some View {
         Button {
@@ -15,7 +15,7 @@ import SwiftUI
         } label: {
             InspectorToolComponents.row(t(single ? "recenter_settings" : "live_settings"),
                 hint: t(single ? "recenter_settings_hint" : "live_settings_hint"), icon: "chevron")
-        }.accessibilityIdentifier("puntivia." + (single ? "recenterSettings" : "settings"))
+        }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia." + (single ? "recenterSettings" : "settings"))
     }
     @ViewBuilder var body: some View {
         if screen.page == .home {

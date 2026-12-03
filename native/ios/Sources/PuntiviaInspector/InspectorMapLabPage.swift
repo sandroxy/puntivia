@@ -13,11 +13,18 @@ import SwiftUI
     private var t: InspectorText { screen.t }
     private func action(_ key: String, _ command: @escaping () throws -> Void) -> some View {
         Button { state.perform(command) } label: {
-            InspectorToolComponents.row(t(key), icon: ["show_on_map", "nav_conditions"].contains(key) ? "chevron" : nil)
-        }.accessibilityIdentifier("puntivia." + key)
+            if key == "nav_conditions" {
+                InspectorToolComponents.row(t(key), icon: "chevron")
+            } else {
+                InspectorToolComponents.command(t(key), icon: key == "show_on_map" ? "map" : nil,
+                    destructive: ["clear_objects", "map_delete_saved"].contains(key))
+            }
+        }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia." + key)
     }
     private func commandButton(_ key: String, _ command: @escaping () throws -> Void) -> some View {
-        Button { state.perform(command) } label: { InspectorToolComponents.action(t(key)) }
+        Button { state.perform(command) } label: {
+            InspectorToolComponents.action(t(key), destructive: key == "clear_objects")
+        }
             .accessibilityIdentifier("puntivia." + key)
     }
     private func field(_ key: String, _ value: Binding<String>) -> some View {
@@ -67,15 +74,15 @@ import SwiftUI
             Button {
                 screen.openWorkspace(.draw)
             } label: {
-                InspectorToolComponents.row(t("new_object"), icon: "pin")
-            }.accessibilityIdentifier("puntivia.drawNew")
+                InspectorToolComponents.row(t("new_object"), icon: "chevron")
+            }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.drawNew")
             ForEach(drawings.objects) { shape in
                 InspectorToolComponents.rule
                 Button {
                     screen.openWorkspace(.draw, shape: shape)
                 } label: {
                     InspectorToolComponents.row(shape.name, value: shape.id, icon: "chevron")
-                }.accessibilityIdentifier("puntivia.object." + shape.id)
+                }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.object." + shape.id)
             }
             if let removed = drawings.removed {
                 Button {
@@ -83,9 +90,9 @@ import SwiftUI
                         if let map = state.map { try state.drawings.undo(on: map); screen.refreshValues() }
                     }
                 } label: {
-                    InspectorToolComponents.row(t("restore_object"), hint: removed.name, icon: "back")
+                    InspectorToolComponents.command(t("restore_object"), icon: "back", hint: removed.name)
                 }
-                .accessibilityIdentifier("puntivia.restoreObject")
+                .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.restoreObject")
             }
         }.toolPanel().padding(.bottom, 12)
         commandButton("clear_objects") { try state.clearObjects() }
@@ -177,12 +184,17 @@ import SwiftUI
         }.toolPanel()
     }
     @ViewBuilder private var offline: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            field("search_region", $state.city)
-            action("run_catalog") { try state.catalog(installed: false) }
-            InspectorToolComponents.rule
-            action("packages_installed") { try state.catalog(installed: true) }
-        }.toolPanel()
+        VStack(spacing: 12) {
+            field("search_region", $state.city).toolPanel()
+            Button { state.perform { try state.catalog(installed: false) } } label: {
+                InspectorToolComponents.primary(t("run_catalog"))
+            }.buttonStyle(InspectorPressStyle()).frame(minHeight: 48)
+                .accessibilityIdentifier("puntivia.run_catalog")
+            Button { state.perform { try state.catalog(installed: true) } } label: {
+                InspectorToolComponents.action(t("packages_installed"), icon: "layer")
+            }.buttonStyle(InspectorPressStyle()).frame(minHeight: 48)
+                .accessibilityIdentifier("puntivia.packages_installed")
+        }.fixedSize(horizontal: false, vertical: true)
         results("featured_result")
             .sheet(isPresented: Binding(get: { state.selectedCity != nil }, set: { if !$0 { state.selectedCity = nil } })) {
                 if let city = state.selectedCity {
@@ -218,9 +230,9 @@ import SwiftUI
                     } label: {
                         InspectorToolComponents.row(
                             row.title, hint: row.detail,
-                            icon: "chevron")
+                            icon: screen.page == .offline ? "more" : screen.page == .mapSearch ? "pin" : "chevron")
                     }
-                    .accessibilityIdentifier("puntivia." + row.id)
+                    .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia." + row.id)
                     if row.id != state.rows.last?.id { InspectorToolComponents.rule }
                 }
             }.toolPanel()

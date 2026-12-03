@@ -73,13 +73,13 @@ import SwiftUI
         }
         UI.section(t("choose_vertices"), aside: String(state.vertices.count)).accessibilityIdentifier("puntivia.formVertexCount").accessibilityValue(String(state.vertices.count))
         VStack(spacing: 0) {
-            Button { state.beginDrawing() } label: { UI.row(t("draw_on_map"), icon: "map") }
+            Button { state.beginDrawing() } label: { UI.command(t("draw_on_map"), icon: "map") }
                 .accessibilityIdentifier("puntivia.drawOnMap")
             UI.rule
             Button {
                 state.undoVertex()
             } label: {
-                UI.row(t("undo_vertex"), icon: "back")
+                UI.command(t("undo_vertex"), icon: "back")
             }.accessibilityIdentifier("puntivia.undoVertex")
             if let id = state.objectID {
                 UI.rule
@@ -91,10 +91,10 @@ import SwiftUI
                         }
                     }
                 } label: {
-                    UI.row(t("remove_object"), icon: "stop")
+                    UI.command(t("remove_object"), icon: "stop", destructive: true)
                 }.accessibilityIdentifier("puntivia.removeObject")
             }
-        }.toolPanel()
+        }.buttonStyle(InspectorRowStyle()).toolPanel()
     }
 }
 

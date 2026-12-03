@@ -34,7 +34,7 @@ private struct InspectorSheetSize: PreferenceKey {
     var body: some View {
         Button { pending = nil; presented = true } label: {
             UI.row(title, value: names.indices.contains(index) ? names[index] : t("unset_value"), hint: hint, icon: "down")
-        }.buttonStyle(InspectorPressStyle()).toolPanel(radius: embedded ? 0 : 16, border: !embedded).accessibilityIdentifier("puntivia." + id)
+        }.buttonStyle(InspectorRowStyle()).toolPanel(radius: embedded ? 0 : 16, border: !embedded).accessibilityIdentifier("puntivia." + id)
             .accessibilityValue(names.indices.contains(index) ? names[index] : t("unset_value"))
             .sheet(isPresented: $presented, onDismiss: {
                 if let pending { self.pending = nil; choose(pending) }
@@ -56,7 +56,7 @@ private struct InspectorSheetSize: PreferenceKey {
                                         .background(Color(uiColor: .pvButtonSurface), in: Circle())
                                 }.padding(14).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                                     .contentShape(Rectangle())
-                            }.buttonStyle(InspectorPressStyle()).disabled(enabled.indices.contains(item) && !enabled[item])
+                            }.buttonStyle(InspectorRowStyle()).disabled(enabled.indices.contains(item) && !enabled[item])
                                 .accessibilityIdentifier("puntivia." + ids[item])
                                 .accessibilityAddTraits(item == index ? .isSelected : [])
                             if item != names.count - 1 { UI.rule }

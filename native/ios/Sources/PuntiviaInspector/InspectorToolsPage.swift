@@ -65,7 +65,7 @@ import SwiftUI
     _ id: String, _ value: String? = nil, action: @escaping () -> Void,
     @ViewBuilder content: () -> V
   ) -> some View {
-    Button(action: action, label: content).accessibilityIdentifier("puntivia." + id)
+    Button(action: action, label: content).buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia." + id)
       .accessibilityValue(value ?? "")
   }
   private func note(_ text: String) -> some View {
@@ -131,15 +131,15 @@ import SwiftUI
     InspectorToolComponents.section(t("run_tests"))
     VStack(spacing: 0) {
       control("locate", action: { screen.run(once: true) }) {
-        InspectorToolComponents.row(
-          t(screen.single == nil ? "once" : "cancel_once"), hint: t("once_hint"),
-          icon: screen.single == nil ? "locate" : "stop")
+        InspectorToolComponents.command(
+          t(screen.single == nil ? "once" : "cancel_once"),
+          icon: screen.single == nil ? "locate" : "stop", hint: t("once_hint"))
       }
       InspectorToolComponents.rule
       control("watch", action: { screen.run(once: false) }) {
-        InspectorToolComponents.row(
-          t(screen.continuous == nil ? "watch" : "stop"), hint: t("watch_hint"),
-          icon: screen.continuous == nil ? "pulse" : "stop")
+        InspectorToolComponents.command(
+          t(screen.continuous == nil ? "watch" : "stop"),
+          icon: screen.continuous == nil ? "pulse" : "stop", hint: t("watch_hint"))
       }
     }.toolPanel()
     InspectorToolComponents.section(t("new_fix_deadline"))
@@ -193,13 +193,13 @@ import SwiftUI
     InspectorToolComponents.section(t("map_check"))
     VStack(spacing: 0) {
       control("reference", action: { owner.showReference() }) {
-        InspectorToolComponents.row(
-          t("current_reference"), hint: owner.mapScreen.fix.map { t.point($0.coordinate) } ?? t("no_fix"), icon: "target")
+        InspectorToolComponents.command(
+          t("current_reference"), icon: "target", hint: owner.mapScreen.fix.map { t.point($0.coordinate) } ?? t("no_fix"))
       }
       if owner.runtime.allowsOverseas {
         InspectorToolComponents.rule
         control("tokyo", action: { owner.showReference(overseas: true) }) {
-          InspectorToolComponents.row(t("tokyo"), hint: "35.68124, 139.76712 · WGS-84", icon: "chevron")
+          InspectorToolComponents.command(t("tokyo"), icon: "map", hint: "35.68124, 139.76712 · WGS-84")
         }
       }
     }.toolPanel()
@@ -214,7 +214,7 @@ import SwiftUI
     }.toolPanel()
     InspectorToolComponents.section(t("address_search"))
     control("lookup", screen.lookupText, action: screen.lookupReference) {
-      InspectorToolComponents.row(t("current_address"), hint: screen.lookupText, icon: "target")
+      InspectorToolComponents.row(t("current_address"), hint: screen.lookupText, icon: "chevron")
     }.toolPanel()
   }
   private var health: some View { history }

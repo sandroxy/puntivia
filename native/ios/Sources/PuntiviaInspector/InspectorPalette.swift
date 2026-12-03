@@ -25,7 +25,7 @@ extension UIColor {
   }
 }
 
-/// Buttons keep the exact accent. A neutral surface keeps outlined actions readable in either appearance.
+/// Buttons keep the exact accent; secondary actions use a quiet neutral boundary.
 struct InspectorButtonSurface: ViewModifier {
   @Environment(\.inspectorPalette) private var palette
   @Environment(\.isEnabled) private var enabled
@@ -39,19 +39,38 @@ struct InspectorButtonSurface: ViewModifier {
     let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
     content.foregroundColor(Color(uiColor: ink))
       .background(Color(uiColor: fill), in: shape)
-      .overlay(shape.strokeBorder(Color(uiColor: enabled ? color : .pvLine), lineWidth: primary ? 0 : 1))
+      .overlay(shape.strokeBorder(Color(uiColor: .pvLine).opacity(0.65), lineWidth: primary ? 0 : 0.5))
       .clipShape(shape).contentShape(shape)
+  }
+}
+
+/// Grouped rows highlight their full hit area without moving adjacent separators.
+struct InspectorRowStyle: ButtonStyle {
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.isEnabled) private var enabled
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .opacity(enabled ? 1 : 0.5)
+      .overlay((scheme == .dark ? Color.white : Color.black)
+        .opacity(configuration.isPressed && enabled ? 0.06 : 0).allowsHitTesting(false))
+      .contentShape(Rectangle())
   }
 }
 
 struct InspectorPressStyle: ButtonStyle {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.isEnabled) private var enabled
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label
-      .saturation(enabled ? 1 : 0)
-      .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
-      .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: configuration.isPressed)
+  @ViewBuilder func makeBody(configuration: Configuration) -> some View {
+    let scale = configuration.isPressed && !reduceMotion ? 0.98 : 1.0
+    if #available(iOS 17.0, *) {
+      configuration.label.saturation(enabled ? 1 : 0)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.14)) { content in
+          content.scaleEffect(scale)
+        }
+    } else {
+      // Keep feedback local on systems without scoped animation; never animate result-driven layout.
+      configuration.label.saturation(enabled ? 1 : 0).scaleEffect(scale)
+    }
   }
 }
 

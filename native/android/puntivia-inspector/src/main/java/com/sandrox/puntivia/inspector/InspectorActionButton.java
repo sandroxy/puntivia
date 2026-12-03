@@ -41,8 +41,9 @@ final class InspectorActionButton extends Button {
         android.graphics.drawable.GradientDrawable fill = ui.shape(primary ? color : ui.tint, radius, false);
         fill.setColor(new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled}, new int[]{}},
                 new int[]{ui.wash, primary ? color : ui.tint}));
-        fill.setStroke(ui.dp(1), new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled},
-                new int[]{android.R.attr.state_focused}, new int[]{}}, new int[]{ui.outline, foreground, color}));
+        fill.setStroke(Math.max(1, ui.dp(1) / 2), new ColorStateList(new int[][]{
+                new int[]{android.R.attr.state_enabled, android.R.attr.state_focused}, new int[]{}},
+                new int[]{foreground, primary ? Color.TRANSPARENT : ui.outline}));
         control.setBackgroundTintList(null);
         control.setBackground(fill);
         control.setForeground(new RippleDrawable(ColorStateList.valueOf(primary ? 0x28ffffff : 0x14000000),

@@ -50,7 +50,7 @@ final class InspectorDrawing {
     }
     void list(PuntiviaMap map) {
         LinearLayout group = layout.panel();
-        layout.row(group, "drawNew", layout.u.s(pv_new_object), "", R.drawable.pv_pin, () -> begin(null));
+        layout.row(group, "drawNew", layout.u.s(pv_new_object), "", R.drawable.pv_chevron, () -> begin(null));
         for (Map.Entry<String, Shape> item : objects.entrySet()) {
             String key = item.getKey();
             Shape shape = item.getValue();
@@ -58,7 +58,7 @@ final class InspectorDrawing {
                     R.drawable.pv_chevron, () -> begin(key));
         }
         if (removed != null)
-            layout.row(group, "restoreObject", layout.u.s(pv_restore_object), removed.name, R.drawable.pv_back, () -> {
+            layout.command(group, "restoreObject", layout.u.s(pv_restore_object), removed.name, R.drawable.pv_back, false, () -> {
                 plot(map, removedID, removed.type, removed.name, removed.points, false);
                 objects.put(removedID, removed);
                 removed = null;
@@ -91,12 +91,12 @@ final class InspectorDrawing {
         count = layout.note("");
         count.setTag("puntivia.vertexCount");
         LinearLayout actions = layout.panel();
-        layout.row(actions, "drawOnMap", layout.u.s(pv_draw_on_map), "", R.drawable.pv_map, () -> {
+        layout.command(actions, "drawOnMap", layout.u.s(pv_draw_on_map), "", R.drawable.pv_map, false, () -> {
             host.beginDrawing(this); if (id != null) map.objects.remove(id); refresh(map);
         });
-        layout.row(actions, "undoVertex", layout.u.s(pv_undo_vertex), "", R.drawable.pv_back, () -> undo(map));
+        layout.command(actions, "undoVertex", layout.u.s(pv_undo_vertex), "", R.drawable.pv_back, false, () -> undo(map));
         if (id != null)
-            layout.row(actions, "removeObject", layout.u.s(pv_remove_object), id, R.drawable.pv_stop, () -> {
+            layout.command(actions, "removeObject", layout.u.s(pv_remove_object), id, R.drawable.pv_stop, true, () -> {
                 removedID = id;
                 removed = objects.remove(id);
                 map.objects.remove(id);

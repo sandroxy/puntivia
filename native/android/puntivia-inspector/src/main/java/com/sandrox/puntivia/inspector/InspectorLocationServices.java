@@ -28,6 +28,9 @@ final class InspectorLocationServices {
     private TextView output;
     private LinearLayout registered;
     private InspectorToolLayout.Row backgroundRow;
+    private InspectorToolLayout.Row queryInputRow;
+    private int inputSource;
+    private static final int[] INPUT_LABELS = {pv_sample_scope, pv_beijing_input, pv_tokyo_input, pv_edit_coordinates};
     private String fenceRequest, fenceId;
     private int shape;
     private android.widget.EditText[] fenceInputs;
@@ -67,7 +70,7 @@ final class InspectorLocationServices {
         return host.ui.s(id);
     }
     private void action(LinearLayout group, int name, Runnable command) {
-        layout.row(group, host.getResources().getResourceEntryName(name).substring(3), s(name), "", R.drawable.pv_chevron, () -> invoke(command));
+        layout.command(group, host.getResources().getResourceEntryName(name).substring(3), s(name), "", 0, false, () -> invoke(command));
     }
     private void invoke(Runnable command) {
         if (!host.runtime.hasConsent()) { host.accessAction(); return; }
@@ -87,11 +90,17 @@ final class InspectorLocationServices {
             output.setVisibility(events.isEmpty() && tools.page == InspectorTools.Page.FENCE_CREATE ? View.GONE : View.VISIBLE);
         }
         if (backgroundRow != null) backgroundRow.name.setText(background == null ? pv_open_background : pv_stop_background);
+        if (queryInputRow != null) {
+            queryInputRow.value(s(INPUT_LABELS[inputSource]));
+            GeoPoint point = input != null ? input : sample == null ? null : sample.coordinate;
+            queryInputRow.hint(point == null ? s(pv_no_fix) : host.fmt.point(point));
+        }
         if (tools.page == InspectorTools.Page.FENCES) updateFences();
     }
     void render() {
         isOpen = true;
         backgroundRow = null;
+        queryInputRow = null;
         output = null; registered = null;
         LocationFix displayed = host.displayedFix();
         if (watch == null && host.runtime.hasConsent()) sample = displayed;
@@ -172,25 +181,27 @@ final class InspectorLocationServices {
         throw new LocationProblem("missingInput", "coordinate", "Choose a coordinate or acquire a fix");
     }
     private void choosePoint() {
-        layout.menu(s(pv_query_input), new String[]{s(pv_sample_scope), s(pv_beijing_input), s(pv_tokyo_input), s(pv_edit_coordinates)}, new String[]{"sample_scope", "beijing_input", "tokyo_input", "edit_coordinates"}, -2, which -> invoke(() -> {
+        layout.menu(s(pv_query_input), new String[]{s(pv_sample_scope), s(pv_beijing_input), s(pv_tokyo_input), s(pv_edit_coordinates)}, new String[]{"sample_scope", "beijing_input", "tokyo_input", "edit_coordinates"}, inputSource, which -> invoke(() -> {
             if (which == 3) {
                 layout.form(title(tools.page), new int[]{pv_edit_coordinates}, new String[]{""}, values -> {
-                    input = parse(values[0], host.runtime.coordinateSystem); record(host.fmt.point(input));
+                    input = parse(values[0], host.runtime.coordinateSystem); inputSource = which; record(host.fmt.point(input));
                 });
                 return;
             }
             if (which == 0) { input = null; }
             else if (which == 2) input = new GeoPoint(35.68124, 139.76712, CoordinateSystem.WGS84);
             else input = new GeoPoint(39.90882, 116.39747, CoordinateSystem.GCJ02);
+            inputSource = which;
             record(host.fmt.point(point()));
         }));
     }
     private void queries() {
         layout.note(s(pv_operation_client_hint));
         LocationOperations ops = host.runtime.operations;
-        layout.section(pv_query_input);
+        layout.gap(layout.page, 14);
+        queryInputRow = layout.row(layout.panel(), "query_input", s(pv_query_input), "", R.drawable.pv_down, this::choosePoint);
+        layout.gap(layout.page, 10);
         LinearLayout group = layout.panel();
-        action(group, pv_query_input, this::choosePoint);
         action(group, pv_coverage_query, () -> record(host.fmt.point(point()) + " · " + s(ops.covers(point()) ? pv_coverage_yes : pv_coverage_no)));
         action(group, pv_convert_query, () -> {
             GeoPoint from = point();
@@ -213,7 +224,7 @@ final class InspectorLocationServices {
     }
     private void services() {
         layout.note(s(pv_background_task_hint));
-        backgroundRow = layout.row(layout.panel(), "backgroundService", s(pv_open_background), "", R.drawable.pv_pulse, () -> invoke(() -> {
+        backgroundRow = layout.command(layout.panel(), "backgroundService", s(pv_open_background), "", R.drawable.pv_pulse, false, () -> invoke(() -> {
             if (background != null) { stopServices(); record(s(pv_stop_background)); return; }
             Notification notification = host.locationServiceNotification();
             if (notification == null) { record(s(pv_services_unavailable)); return; }
@@ -293,7 +304,7 @@ final class InspectorLocationServices {
         if (fences != null) {
             action(group, pv_actions_fences, () -> { fences.setActions(GeofenceMonitor.Actions.ALL); record(s(pv_actions_fences)); });
             for (int shape : new int[]{pv_circle_fence, pv_polygon_fence, pv_city_fence, pv_nearby_fence, pv_district_fence}) {
-                action(group, shape, () -> {
+                layout.row(group, host.getResources().getResourceEntryName(shape).substring(3), s(shape), "", R.drawable.pv_chevron, () -> {
                     this.shape = shape;
                     fenceRequest = null;
                     tools.open(InspectorTools.Page.FENCE_CREATE);

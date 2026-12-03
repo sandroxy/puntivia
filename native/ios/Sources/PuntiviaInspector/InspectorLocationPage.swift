@@ -7,7 +7,8 @@ import SwiftUI
     @State private var confirmRemoval = false
     private var t: InspectorText { screen.t }
     private func action(_ key: String, id: String? = nil, _ operation: @escaping () throws -> Void) -> some View {
-        Button { state.perform(operation) } label: { InspectorToolComponents.row(t(key), icon: "chevron") }
+        Button { state.perform(operation) } label: { InspectorToolComponents.command(t(key)) }
+            .buttonStyle(InspectorRowStyle())
             .accessibilityIdentifier("puntivia." + (id ?? key))
     }
     private func fields(_ key: String, _ data: [String: String]) -> some View {
@@ -63,14 +64,14 @@ import SwiftUI
     }
     @ViewBuilder private var queries: some View {
         Text(t("operation_client_hint")).font(InspectorToolComponents.font(12)).foregroundColor(InspectorToolComponents.color(.pvSub))
-        InspectorToolComponents.section(t("query_input"))
         let sources = ["sample_scope", "beijing_input", "tokyo_input"]
         InspectorChoiceField(t: t, title: t("query_input"), id: "query_input",
             names: sources.map { t($0) }, ids: sources,
             index: state.input == nil ? 0 : state.input?.coordinateSystem == .wgs84 ? 2 : 1,
-            hint: state.point.map(t.point)) { index in state.perform { try state.select(sources[index]) } }
+            hint: state.point.map(t.point)) { index in state.perform { try state.select(sources[index]) } }.padding(.top, 14)
         VStack(spacing: 0) {
             ForEach(["coverage_query", "convert_query", "project_query", "hotspot_query", "risk_query"], id: \.self) { key in
+                if key != "coverage_query" { InspectorToolComponents.rule }
                 action(key) { try state.query(key) }
             }
         }.toolPanel().padding(.top, 10)
@@ -99,7 +100,7 @@ import SwiftUI
                     } label: {
                         InspectorToolComponents.row(fence.label, hint: fence.id, icon: "chevron")
                     }
-                    .accessibilityIdentifier("puntivia.fence." + fence.id)
+                    .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.fence." + fence.id)
                 }
             }.toolPanel()
         }
@@ -195,8 +196,8 @@ import SwiftUI
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Button { state.precision() } label: {
-                InspectorToolComponents.row(screen.t("precision_temporary"), icon: "chevron")
-            }.accessibilityIdentifier("puntivia.precision_temporary").toolPanel()
+                InspectorToolComponents.command(screen.t("precision_temporary"), icon: "target")
+            }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.precision_temporary").toolPanel()
             if let result = state.events.first {
                 Text(result).font(InspectorToolComponents.font(12)).foregroundColor(InspectorToolComponents.color(.pvSub))
             }

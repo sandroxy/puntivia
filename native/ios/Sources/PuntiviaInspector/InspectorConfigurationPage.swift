@@ -62,9 +62,13 @@ import PuntiviaLocation
         let parts = key.metadata.domain.split(separator: ":")
         return parts.count == 3 && Double(raw) != nil ? raw + " " + parts[0] : textValue(raw)
     }
-    private func button(_ title: String, id: String, value: String = "", hint: String? = nil,
+    private func button(_ title: String, id: String, value: String = "", hint: String? = nil, command: Bool = false,
                         action: @escaping () -> Void) -> some View {
-        Button(action: action) { UI.row(title, value: value, hint: hint, icon: "chevron") }
+        Button(action: action) {
+            if command { UI.command(title, hint: hint) }
+            else { UI.row(title, value: value, hint: hint, icon: "chevron") }
+        }
+            .buttonStyle(InspectorRowStyle())
             .accessibilityIdentifier("puntivia." + id)
     }
     private func note(_ text: String) -> some View {
@@ -274,7 +278,7 @@ import PuntiviaLocation
             if key == .indoor {
                 note(t(runtime.indoorAvailability))
                 if runtime.indoorAvailability == "bluetoothNotDetermined", let ask = owner.policy?.requestIndoorAuthorization {
-                    button(t("authorizeBluetooth"), id: "indoorAuthorization", action: ask)
+                    button(t("authorizeBluetooth"), id: "indoorAuthorization", command: true, action: ask)
                 }
             }
             note(key.condition(chinese: t.usesChineseLabels))
@@ -297,7 +301,7 @@ import PuntiviaLocation
                        hint: last.map { "#\($0.attempt) · " + t.preciseClock($0.configuredAt) } ?? t("not_yet_read_back"))
             }.toolPanel()
             note(key.sdkName)
-            if editor.draft.overrides(key) { button(t("inherit_setting"), id: "inherit") { save(nil) } }
+            if editor.draft.overrides(key) { button(t("inherit_setting"), id: "inherit", command: true) { save(nil) } }
         }.onAppear {
             guard !initializedField else { return }
             initializedField = true

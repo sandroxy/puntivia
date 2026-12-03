@@ -51,7 +51,7 @@ import SwiftUI
                     Button { screen.openHistory(record) } label: {
                         UI.row(t.historyOutcome(record.outcome), value: accuracy(record),
                             hint: clock(record.receivedAtMs), icon: "chevron")
-                    }.accessibilityIdentifier("puntivia.historyRecord." + record.id)
+                    }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.historyRecord." + record.id)
                     if record.id != history.page.records.last?.id { UI.rule }
                 }
             }.toolPanel().padding(.top, 12)
@@ -110,13 +110,13 @@ import SwiftUI
                             do { try screen.owner.mapScreen.showHistory(record); mapProblem = nil }
                             catch let error as LocationProblem { mapProblem = error }
                             catch { mapProblem = LocationProblem("historyDisplayFailed", stage: "history") }
-                        } label: { UI.row(t("show_on_map"), icon: "map") }
-                            .accessibilityIdentifier("puntivia.historyShowMap")
+                        } label: { UI.command(t("show_on_map"), icon: "map") }
+                            .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.historyShowMap")
                     }
                     if let point {
                         UI.rule
-                        Button { UIPasteboard.general.string = point } label: { UI.row(t("history_copy"), icon: "copy") }
-                            .accessibilityIdentifier("puntivia.historyCopy")
+                        Button { UIPasteboard.general.string = point } label: { UI.command(t("history_copy"), icon: "copy") }
+                            .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.historyCopy")
                     }
                     UI.rule
                     UI.row(t("history_accuracy"), value: record.fields["accuracyMeters"].flatMap(Double.init)

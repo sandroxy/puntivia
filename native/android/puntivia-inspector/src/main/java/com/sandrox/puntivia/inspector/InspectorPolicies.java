@@ -107,7 +107,7 @@ final class InspectorPolicies {
             }
         });
         LinearLayout actions = layout.panel();
-        layout.row(actions, "resetViewport", s(pv_reset_map), "", R.drawable.pv_back, () -> {
+        layout.command(actions, "resetViewport", s(pv_reset_map), "", R.drawable.pv_back, false, () -> {
             center = null;
             zoom = null;
             customCenter = customZoom = customRadius = false;
@@ -115,7 +115,7 @@ final class InspectorPolicies {
             host.applyReferenceRing(null);
             tools.replace(InspectorTools.Page.MAP_SETTINGS);
         });
-        layout.row(actions, "applyViewport", s(pv_show_viewport), "", R.drawable.pv_map,
+        layout.command(actions, "applyViewport", s(pv_show_viewport), "", R.drawable.pv_map, false,
                 () -> host.showViewport(center, zoom));
     }
     private static String text(EditText field) {

@@ -96,7 +96,8 @@ final class InspectorMapDirectory {
             if (matches.isEmpty())
                 continue;
             InspectorToolLayout.Row row =
-                    layout.row(results, "mapGroup." + i, layout.u.s(GROUPS[i]), "", R.drawable.pv_down, () -> {
+                    layout.row(results, "mapGroup." + i, layout.u.s(GROUPS[i]), "",
+                            !query.isEmpty() || expanded.contains(i) ? R.drawable.pv_up : R.drawable.pv_down, () -> {
                         if (!expanded.add(group))
                             expanded.remove(group);
                         filter();

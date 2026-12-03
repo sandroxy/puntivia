@@ -66,8 +66,8 @@ extension UIColor {
     row.alignment = .center
     return row
   }
-  static func capsule(_ button: UIButton, title: String? = nil, symbol: String, primary: Bool = false) {
-    var config = UIButton.Configuration.filled()
+  static func capsule(_ button: UIButton, title: String? = nil, symbol: String, primary: Bool = false, loading: Bool? = nil) {
+    var config = button.configuration ?? UIButton.Configuration.plain()
     config.cornerStyle = .capsule
     config.image = icon(symbol, size: title == nil ? 23 : 18)
     config.titleTextAttributesTransformer = .init { input in
@@ -77,9 +77,11 @@ extension UIColor {
     }
     config.imagePadding = 6
     config.title = title
+    config.showsActivityIndicator = loading ?? false
     config.contentInsets = .init(
       top: 0, leading: title == nil ? 0 : 12, bottom: 0, trailing: title == nil ? 0 : 12)
     button.configuration = config
+    if let loading { button.isEnabled = !loading }
     action(button, primary: primary, radius: 24, fontSize: 13)
   }
 
@@ -87,16 +89,17 @@ extension UIColor {
     button.clipsToBounds = true; button.layer.cornerRadius = radius; button.layer.cornerCurve = .continuous
     button.configurationUpdateHandler = { control in
       let accent = control.tintColor ?? .pvAccent
-      let fill: UIColor = !control.isEnabled ? .pvWash : primary ? accent : .pvButtonSurface
-      let ink: UIColor = !control.isEnabled ? .pvMuted : primary ? accent.pvForeground : accent
+      let inactive = !control.isEnabled && control.configuration?.showsActivityIndicator != true
+      let fill: UIColor = inactive ? .pvWash : primary ? accent : .pvButtonSurface
+      let ink: UIColor = inactive ? .pvMuted : primary ? accent.pvForeground : accent
       var config = control.configuration ?? .plain()
       config.baseBackgroundColor = fill; config.baseForegroundColor = ink
       config.background = .clear()
       config.background.backgroundColor = fill
       config.background.backgroundColorTransformer = .init { _ in fill }
       config.background.cornerRadius = radius; config.cornerStyle = .fixed
-      config.background.strokeWidth = primary ? 0 : 1
-      config.background.strokeColor = control.isEnabled ? accent : .pvLine
+      config.background.strokeWidth = primary ? 0 : 0.5
+      config.background.strokeColor = UIColor.pvLine.withAlphaComponent(0.65)
       config.imageColorTransformer = .init { _ in ink }
       config.activityIndicatorColorTransformer = .init { _ in ink }
       config.titleTextAttributesTransformer = .init { attributes in
@@ -116,6 +119,6 @@ extension UIColor {
         }
       }, for: events)
     }
-    button.setNeedsUpdateConfiguration()
+    button.updateConfiguration()
   }
 }

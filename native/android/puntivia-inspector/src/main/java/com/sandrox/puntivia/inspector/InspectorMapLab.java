@@ -75,12 +75,15 @@ final class InspectorMapLab {
     }
     private String id(int key) { return host.getResources().getResourceEntryName(key).substring(3); }
     void action(LinearLayout group, int key, Runnable command) {
-        int icon = key == pv_show_on_map || key == pv_nav_conditions ? R.drawable.pv_chevron : 0;
-        layout.row(group, id(key), s(key), "", icon, () -> invoke(command));
+        if (key == pv_nav_conditions) layout.row(group, id(key), s(key), "", R.drawable.pv_chevron, () -> invoke(command));
+        else layout.command(group, id(key), s(key), "", key == pv_show_on_map ? R.drawable.pv_map : 0,
+                key == pv_clear_objects || key == pv_map_delete_saved,
+                () -> invoke(command));
     }
     private void commandButton(int key, Runnable command) {
         layout.gap(layout.page, 10);
-        layout.button(layout.page, key, id(key), 0, () -> invoke(command), false);
+        layout.button(layout.page, key, id(key), 0, () -> invoke(command), false,
+                key == pv_clear_objects);
     }
     void drawingAction(LinearLayout group, int key, Runnable command) {
         action(group, key, command);
@@ -119,6 +122,8 @@ final class InspectorMapLab {
         queryEvidence = null;
         message = messages.getOrDefault(family(tools.page), "");
         state = layout.receipt(message, "mapOutcome");
+        LinearLayout.LayoutParams outcomeSpacing = (LinearLayout.LayoutParams) state.getLayoutParams();
+        outcomeSpacing.bottomMargin = layout.u.dp(8); state.setLayoutParams(outcomeSpacing);
         state.setTag("puntivia.mapOutcome"); state.setVisibility(showOutcome(message) ? View.VISIBLE : View.GONE);
         if (!host.runtime.hasConsent()) { action(layout.panel(), pv_grant, host::accessAction); return; }
         invoke(() -> {
@@ -246,7 +251,8 @@ final class InspectorMapLab {
             status(s(pv_shown_floor) + " · " + (floor == null ? "—" : floor.displayedFloor + " " + floor.availableFloors)
                     + "\n" + s(pv_device_floor) + " · " + (fix == null || fix.details.floor == null ? "—" : fix.details.floor));
         });
-        action(group, pv_floor_change, () -> {
+        MapLayers.IndoorFloor currentFloor = map.layers.indoorFloor();
+        layout.row(group, "floor_change", s(pv_floor_change), "", R.drawable.pv_down, () -> invoke(() -> {
             MapLayers.IndoorFloor floor = map.layers.indoorFloor();
             if (floor == null || floor.availableFloors.isEmpty()) { status(s(pv_building_unknown)); return; }
             String[] floors = floor.availableFloors.toArray(new String[0]);
@@ -254,7 +260,7 @@ final class InspectorMapLab {
             for (int i = 0; i < floors.length; i++) ids[i] = "floor." + floors[i];
             layout.menu(s(pv_shown_floor), floors, ids, java.util.Arrays.asList(floors).indexOf(floor.displayedFloor),
                     i -> invoke(() -> status(map.layers.switchFloor(floor.buildingId, floors[i]))));
-        });
+        })).value(currentFloor == null || currentFloor.displayedFloor == null ? s(pv_unknown) : currentFloor.displayedFloor);
     }
     private void field(LinearLayout group, int label, String value, Consumer<String> save) {
         LinearLayout form = host.ui.column(); layout.pad(form, 14, 10);
@@ -466,22 +472,24 @@ final class InspectorMapLab {
         if (offline == null) offline = new OfflineMaps(host, host.runtime, (type, value, time) -> status(Page.OFFLINE_MAPS, host.fmt.clock(time) + " · " + type + " · " + value));
         LinearLayout group = layout.panel();
         field(group, pv_search_region, city, value -> city = value);
-        action(group, pv_run_catalog, () -> {
+        layout.gap(layout.page, 12);
+        layout.primary(layout.page, pv_run_catalog, "run_catalog", () -> invoke(() -> {
             results.removeAllViews();
             for (MKOLSearchRecord record : offline.cities(city)) {
                 final String name = record.cityName;
-                layout.row(results, "city" + record.cityID, name, s(pv_city_id) + " " + record.cityID, R.drawable.pv_chevron,
+                layout.row(results, "city" + record.cityID, name, s(pv_city_id) + " " + record.cityID, R.drawable.pv_more,
                         () -> packageMenu(name, record.cityID, false));
             }
             status(s(pv_run_catalog) + " · " + results.getChildCount());
-        });
-        action(group, pv_packages_installed, () -> {
+        }));
+        layout.gap(layout.page, 10);
+        layout.button(layout.page, pv_packages_installed, "packages_installed", R.drawable.pv_layer, () -> invoke(() -> {
             results.removeAllViews();
             for (MKOLUpdateElement record : offline.installed())
-                layout.row(results, "city" + record.cityID, record.cityName, record.cityID + " · " + record.ratio + "%", R.drawable.pv_chevron,
+                layout.row(results, "city" + record.cityID, record.cityName, record.cityID + " · " + record.ratio + "%", R.drawable.pv_more,
                         () -> packageMenu(record.cityName, record.cityID, true));
             status(s(pv_packages_installed) + " · " + results.getChildCount());
-        });
+        }), false);
         layout.section(pv_featured_result); results = layout.panel();
     }
     private void packageMenu(String cityName, int cityId, boolean installed) {

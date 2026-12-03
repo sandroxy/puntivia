@@ -97,17 +97,17 @@ import SwiftUI
                 error = ""
                 load()
             } label: {
-                UI.row(t("reset_map"), icon: "back")
+                UI.command(t("reset_map"), icon: "back")
             }
-            .accessibilityIdentifier("puntivia.resetViewport")
+            .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.resetViewport")
             UI.rule
             Button {
                 do { try map.showViewport(policy.center, zoom: policy.zoom) } catch {
                     self.error = t("invalid_viewport")
                 }
             } label: {
-                UI.row(t("show_viewport"), icon: "map")
-            }.accessibilityIdentifier("puntivia.applyViewport")
+                UI.command(t("show_viewport"), icon: "map")
+            }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.applyViewport")
         }.toolPanel()
     }
     private func apply() {

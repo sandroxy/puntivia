@@ -63,8 +63,7 @@ import SwiftUI
         Text(fact).font(font(10.5, .medium)).foregroundColor(color(.pvSub)).padding(.top, 3)
       }
       Spacer(minLength: 0)
-      icon("chevron", 16).foregroundColor(.accentColor).padding(5)
-        .background(color(.pvButtonSurface), in: RoundedRectangle(cornerRadius: 7))
+      icon("chevron", 12).foregroundColor(color(.pvSub)).frame(width: 16, height: 24)
     }.padding(13).frame(maxWidth: .infinity, alignment: .leading).frame(minHeight: 108).toolPanel()
   }
   static func row(
@@ -77,14 +76,28 @@ import SwiftUI
       }
       Spacer(minLength: 0)
       if !value.isEmpty {
-        Text(value).font(font(12)).multilineTextAlignment(.trailing).foregroundColor(color(.pvSub))
+        Text(value).font(font(13)).multilineTextAlignment(.trailing).foregroundColor(color(.pvSub))
+          .fixedSize(horizontal: false, vertical: true)
       }
       if let image {
-        icon(image, image == "chevron" || image == "down" ? 12 : 16)
-          .foregroundColor(.accentColor).frame(width: 24, height: 24)
-          .background(color(.pvButtonSurface), in: RoundedRectangle(cornerRadius: 6))
+        icon(image, ["chevron", "down", "up"].contains(image) ? 12 : 16)
+          .foregroundColor(color(.pvSub)).frame(width: 16, height: 24)
       }
     }.padding(.horizontal, 16).padding(.vertical, 13).frame(minHeight: 52).contentShape(Rectangle())
+  }
+  /// Commands share a group surface, with accent labels instead of navigation accessories.
+  static func command(_ title: String, icon image: String? = nil, hint: String? = nil,
+                      destructive: Bool = false) -> some View {
+    HStack(spacing: 12) {
+      if let image { icon(image, 18).frame(width: 20) }
+      VStack(alignment: .leading, spacing: 4) {
+        Text(title).font(font(15, .semibold))
+        if let hint { Text(hint).font(font(12)).foregroundColor(Color.black.opacity(0.65)) }
+      }
+      Spacer(minLength: 0)
+    }.foregroundColor(destructive ? color(.pvDestructive) : .accentColor)
+      .padding(.horizontal, 16).padding(.vertical, 13).frame(minHeight: 52)
+      .background(color(.pvButtonSurface)).clipShape(Rectangle()).contentShape(Rectangle())
   }
   static func primary(_ title: String) -> some View {
     Text(title).font(font(14, .semibold)).multilineTextAlignment(.center)

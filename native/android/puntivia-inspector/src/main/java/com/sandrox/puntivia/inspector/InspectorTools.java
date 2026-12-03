@@ -412,9 +412,9 @@ final class InspectorTools {
         layout.section(pv_run_tests);
         LinearLayout group = layout.panel();
         singleRow =
-                layout.row(group, "locate", s(pv_once), s(pv_once_hint), R.drawable.pv_locate, () -> run(true));
-        watchRow = layout.row(
-                group, "watch", s(pv_watch), s(pv_watch_hint), R.drawable.pv_pulse, () -> run(false));
+                layout.command(group, "locate", s(pv_once), s(pv_once_hint), R.drawable.pv_locate, false, () -> run(true));
+        watchRow = layout.command(
+                group, "watch", s(pv_watch), s(pv_watch_hint), R.drawable.pv_pulse, false, () -> run(false));
         layout.section(pv_new_fix_deadline);
         choices = layout.choice(pv_new_fix_deadline, "deadlineChoice", new String[] {"15 s", "90 s"}, new String[] {"deadline", "deadline90"}, host.requestPolicy.firstFixTimeoutMs == 15000 ? 0 : 1, i -> {
             host.requestPolicy.firstFixTimeoutMs = i == 0 ? 15000 : 90000;
@@ -447,11 +447,11 @@ final class InspectorTools {
         }
         layout.section(pv_map_check);
         LinearLayout points = layout.panel();
-        layout.row(points, "reference", s(pv_current_reference),
+        layout.command(points, "reference", s(pv_current_reference),
                 host.displayedFix() == null ? s(pv_no_fix) : host.fmt.point(host.displayedFix().coordinate),
-                R.drawable.pv_target, () -> host.showReference(false));
+                R.drawable.pv_target, false, () -> host.showReference(false));
         if (host.runtime.allowsOverseas)
-            layout.row(points, "tokyo", s(pv_tokyo), "35.68124, 139.76712 · WGS-84", R.drawable.pv_chevron,
+            layout.command(points, "tokyo", s(pv_tokyo), "35.68124, 139.76712 · WGS-84", R.drawable.pv_map, false,
                     () -> host.showReference(true));
         layout.section(pv_coverage_mode);
         LinearLayout map = layout.panel();
@@ -462,7 +462,7 @@ final class InspectorTools {
                 host.selectOverseas(value); update();
             });
         layout.section(pv_address_search);
-        address = layout.row(layout.panel(), "lookup", s(pv_current_address), "", R.drawable.pv_target,
+        address = layout.row(layout.panel(), "lookup", s(pv_current_address), "", R.drawable.pv_chevron,
                 this::lookupReference);
         address.hint.setTag("puntivia.referenceAddress");
     }

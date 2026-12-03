@@ -41,7 +41,7 @@ import UIKit
     setTitleColor(.pvMuted, for: .disabled)
     imageView?.tintColor = isEnabled ? foreground : .pvMuted
     backgroundColor = !isEnabled ? .pvWash : primary ? accent : .pvButtonSurface
-    layer.borderWidth = primary ? 0 : 1
-    layer.borderColor = (isEnabled ? accent : .pvLine).resolvedColor(with: traitCollection).cgColor
+    layer.borderWidth = primary ? 0 : 0.5
+    layer.borderColor = UIColor.pvLine.withAlphaComponent(0.65).resolvedColor(with: traitCollection).cgColor
   }
 }
