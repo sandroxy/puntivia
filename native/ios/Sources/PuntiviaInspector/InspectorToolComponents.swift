@@ -1,6 +1,7 @@
 import SwiftUI
 
 @MainActor enum InspectorToolComponents {
+  static let rowHorizontalInset: CGFloat = 16
   static func font(_ size: CGFloat, _ weight: UIFont.Weight = .regular) -> Font {
     Font(InspectorStyle.text(size, weight))
   }
@@ -83,7 +84,7 @@ import SwiftUI
         icon(image, ["chevron", "down", "up"].contains(image) ? 12 : 16)
           .foregroundColor(color(.pvSub)).frame(width: 16, height: 24)
       }
-    }.padding(.horizontal, 16).padding(.vertical, 13).frame(minHeight: 52).contentShape(Rectangle())
+    }.padding(.horizontal, rowHorizontalInset).padding(.vertical, 13).frame(minHeight: 52).contentShape(Rectangle())
   }
   /// Commands share a group surface, with accent labels instead of navigation accessories.
   static func command(_ title: String, icon image: String? = nil, hint: String? = nil,
@@ -96,7 +97,7 @@ import SwiftUI
       }
       Spacer(minLength: 0)
     }.foregroundColor(destructive ? color(.pvDestructive) : .accentColor)
-      .padding(.horizontal, 16).padding(.vertical, 13).frame(minHeight: 52)
+      .padding(.horizontal, rowHorizontalInset).padding(.vertical, 13).frame(minHeight: 52)
       .background(color(.pvButtonSurface)).clipShape(Rectangle()).contentShape(Rectangle())
   }
   static func primary(_ title: String) -> some View {
@@ -112,7 +113,7 @@ import SwiftUI
       }
       Spacer(minLength: 0)
       Text(value).font(font(14, .medium)).foregroundColor(color(.pvInk)).multilineTextAlignment(.trailing)
-    }.padding(.horizontal, 16).padding(.vertical, 11).frame(minHeight: 40)
+    }.padding(.horizontal, rowHorizontalInset).padding(.vertical, 11).frame(minHeight: 40)
   }
   static func action(_ title: String, icon image: String? = nil, destructive: Bool = false) -> some View {
     HStack(spacing: 7) {
@@ -127,11 +128,11 @@ import SwiftUI
         if index > 0 { rule }
         Text(line).font(font(13)).foregroundColor(color(.pvSub))
           .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
-          .padding(.horizontal, 16).padding(.vertical, 12)
+          .padding(.horizontal, rowHorizontalInset).padding(.vertical, 12)
       }
     }.toolPanel().accessibilityElement(children: .combine)
   }
-  static var rule: some View { separator(inset: 12) }
+  static var rule: some View { separator(inset: rowHorizontalInset) }
   static func separator(inset: CGFloat) -> some View {
     color(.pvLine).opacity(0.65).frame(height: 0.5).padding(.horizontal, inset).accessibilityHidden(true)
   }
@@ -189,7 +190,7 @@ extension View {
         Text(title).font(InspectorToolComponents.font(15, .medium))
         if let hint { Text(hint).font(InspectorToolComponents.font(12)).foregroundColor(Color(uiColor: .pvSub)) }
       }
-    }.toggleStyle(SwitchToggleStyle(tint: accent)).padding(.horizontal, 16).padding(.vertical, 12)
+    }.toggleStyle(SwitchToggleStyle(tint: accent)).padding(.horizontal, InspectorToolComponents.rowHorizontalInset).padding(.vertical, 12)
       .frame(minHeight: 52).accessibilityIdentifier("puntivia." + id)
   }
 }

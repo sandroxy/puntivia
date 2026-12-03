@@ -149,7 +149,8 @@ final class InspectorHistoryPage {
         RecordRow() {
             super(layout.u.context);
             setGravity(Gravity.CENTER_VERTICAL); setBaselineAligned(false); setMinimumHeight(layout.u.dp(52));
-            setPadding(layout.u.dp(16), layout.u.dp(13), layout.u.dp(16), layout.u.dp(13));
+            int inset = layout.u.dp(InspectorToolLayout.ROW_CONTENT_INSET_DP);
+            setPadding(inset, layout.u.dp(13), inset, layout.u.dp(13));
             setWillNotDraw(false); divider.setColor(layout.u.outline); divider.setStrokeWidth(layout.u.dp(1));
             label = layout.text("", 15, layout.u.ink, false);
             label.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
@@ -189,9 +190,8 @@ final class InspectorHistoryPage {
         }
         @Override protected void onDraw(android.graphics.Canvas canvas) {
             super.onDraw(canvas);
-            int inset = layout.u.dp(InspectorToolLayout.ROW_SEPARATOR_INSET_DP);
-            if ((boundary & 2) == 0) canvas.drawLine(inset, getHeight() - divider.getStrokeWidth() / 2,
-                    getWidth() - inset, getHeight() - divider.getStrokeWidth() / 2, divider);
+            if ((boundary & 2) == 0) canvas.drawLine(getPaddingLeft(), getHeight() - divider.getStrokeWidth() / 2,
+                    getWidth() - getPaddingRight(), getHeight() - divider.getStrokeWidth() / 2, divider);
         }
     }
     private String time(long milliseconds, boolean precise) {

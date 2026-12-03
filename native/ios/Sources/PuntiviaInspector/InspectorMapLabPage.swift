@@ -156,7 +156,7 @@ import SwiftUI
         InspectorToolComponents.section(t("source_search"))
         VStack(alignment: .leading, spacing: 0) {
             field("search_term", $state.term)
-            InspectorToolComponents.rule
+            InspectorToolComponents.separator(inset: 14)
             field("search_region", $state.city)
         }.toolPanel()
         Text(t("current_city_hint")).font(InspectorToolComponents.font(12)).foregroundColor(InspectorToolComponents.color(.pvSub)).padding(.top, 8)
@@ -179,7 +179,7 @@ import SwiftUI
                 state.perform { try state.useEndpoint(start: start, source: index) }
             }
             if (start ? state.originSource : state.destinationSource) == 0 {
-                InspectorToolComponents.rule
+                InspectorToolComponents.separator(inset: 14)
                 field("edit_coordinates", start ? $state.origin : $state.destination)
                 Text(state.endpointSystem(start: start)).font(InspectorToolComponents.font(11)).foregroundColor(InspectorToolComponents.color(.pvSub)).padding(.bottom, 10)
             }

@@ -61,7 +61,7 @@ private struct InspectorSheetSize: PreferenceKey {
                             }.buttonStyle(InspectorRowStyle()).disabled(enabled.indices.contains(item) && !enabled[item])
                                 .accessibilityIdentifier("puntivia." + ids[item])
                                 .accessibilityAddTraits(item == index ? .isSelected : [])
-                            if item != names.count - 1 { UI.rule }
+                            if item != names.count - 1 { UI.separator(inset: 0) }
                         }
                     }
                 }

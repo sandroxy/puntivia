@@ -121,7 +121,7 @@ import SwiftUI
         VStack(spacing: 0) {
             if needsCity {
                 field("search_region", $city)
-                UI.rule
+                UI.separator(inset: 13)
             }
             if needsPoint {
                 field("coord_input", $coordinate)

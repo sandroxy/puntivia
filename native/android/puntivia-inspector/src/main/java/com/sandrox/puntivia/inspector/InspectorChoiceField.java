@@ -36,7 +36,7 @@ final class InspectorChoiceField {
         for (int i = 0; i < names.length; i++) {
             final int index = i;
             InspectorToolLayout.Row item = layout.row(options, ids[i], names[i],
-                    hints != null && i < hints.length ? hints[i] : "", 0, () -> {
+                    hints != null && i < hints.length ? hints[i] : "", 0, 0, () -> {
                         sheet.dialog.dismiss(); select(index); changed.accept(index);
                     });
             item.view.setSelected(i == selected);

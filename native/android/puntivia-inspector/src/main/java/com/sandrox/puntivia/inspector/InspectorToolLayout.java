@@ -11,7 +11,7 @@ import static com.sandrox.puntivia.inspector.R.string.*;
 
 /** Native tool-page components share the same gutters, type scale and surface borders. */
 final class InspectorToolLayout {
-    static final int ROW_SEPARATOR_INSET_DP = 12;
+    static final int ROW_CONTENT_INSET_DP = 16;
     InspectorViews u;
     LinearLayout page;
     InspectorToolSurface surface;
@@ -61,9 +61,6 @@ final class InspectorToolLayout {
     }
     void gap(LinearLayout parent, int h) {
         parent.addView(new View(u.context), lp(1, h));
-    }
-    void line(LinearLayout parent) {
-        line(parent, ROW_SEPARATOR_INSET_DP);
     }
     void line(LinearLayout parent, int insetDp) {
         View v = new View(u.context);
@@ -164,11 +161,14 @@ final class InspectorToolLayout {
         }
     }
     Row row(LinearLayout box, String id, String title, String hint, int symbol, Runnable action) {
+        return row(box, id, title, hint, symbol, ROW_CONTENT_INSET_DP, action);
+    }
+    Row row(LinearLayout box, String id, String title, String hint, int symbol, int horizontalInsetDp, Runnable action) {
         if (box.getChildCount() > 0)
-            line(box);
+            line(box, horizontalInsetDp);
         LinearLayout r = u.row(), words = u.column();
         r.setMinimumHeight(u.dp(52));
-        r.setPadding(u.dp(16), u.dp(13), u.dp(16), u.dp(13));
+        r.setPadding(u.dp(horizontalInsetDp), u.dp(13), u.dp(horizontalInsetDp), u.dp(13));
         TextView name = text(title, 15, u.ink, false), sub = text("", 12, u.sub, false),
                  value = text("", 13, u.sub, false);
         name.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -309,7 +309,7 @@ final class InspectorToolLayout {
         sheet.content.addView(options);
         for (int i = 0; i < names.length; i++) {
             final int index = i;
-            Row item = row(options, ids[i], names[i], "", 0, () -> { sheet.dialog.dismiss(); change.accept(index); });
+            Row item = row(options, ids[i], names[i], "", 0, 0, () -> { sheet.dialog.dismiss(); change.accept(index); });
             item.view.setPadding(0, u.dp(14), 0, u.dp(14));
             item.name.setTextColor(i == selected && !u.dark ? u.accent : u.ink);
             if (i == selected) item.name.setTypeface(item.name.getTypeface(), Typeface.BOLD);
