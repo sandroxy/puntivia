@@ -59,7 +59,7 @@ import SwiftUI
       \.locale, t.locale
     ).frame(maxWidth: .infinity).background(InspectorToolComponents.color(.pvCanvas)).foregroundColor(
       InspectorToolComponents.color(.pvInk)
-    ).buttonStyle(InspectorPressStyle()).textFieldStyle(InspectorInputStyle())
+    ).buttonStyle(InspectorPressStyle())
   }
   private func control<V: View>(
     _ id: String, _ value: String? = nil, action: @escaping () -> Void,

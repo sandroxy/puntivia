@@ -33,7 +33,6 @@ struct InspectorMapGuide: Decodable, Identifiable {
     typealias UI = InspectorToolComponents
     unowned let screen: InspectorToolsScreen
     @State private var query = ""
-    @FocusState private var focused: Bool
     @State private var expanded: Set<Int> = []
     private var t: InspectorText { screen.t }
     private func row(_ key: String, _ page: InspectorToolsScreen.Page) -> some View {
@@ -55,13 +54,8 @@ struct InspectorMapGuide: Decodable, Identifiable {
             row("routes_planning", .routes)
         }.toolPanel()
         UI.section(t("map_catalog"), aside: String(InspectorMapGuide.entries.count))
-        TextField(t("directory_search"), text: $query).textFieldStyle(InspectorInputStyle()).textInputAutocapitalization(
-            .never
-        )
-        .disableAutocorrection(true).focused($focused).submitLabel(.search).onSubmit { focused = false }.frame(
-            minHeight: 44
-        )
-        .accessibilityIdentifier("puntivia.mapDirectorySearch")
+        InspectorInputField(t: t, title: t("directory_search"), placeholder: t("directory_search"),
+            id: "mapDirectorySearch", text: $query, kind: .search)
         VStack(spacing: 0) {
             ForEach(InspectorMapGuide.groups.indices, id: \.self) { index in
                 let items = InspectorMapGuide.entries.filter {

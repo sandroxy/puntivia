@@ -28,12 +28,11 @@ final class InspectorToolLayout {
         box.setOrientation(LinearLayout.VERTICAL);
         EditText[] fields = new EditText[names.length];
         for (int i = 0; i < names.length; i++) {
-            TextView label = text(u.s(names[i]), 12, u.sub, true);
-            pad(label, 0, 8); box.addView(label);
-            fields[i] = new EditText(u.context);
-            input(fields[i]);
-            fields[i].setContentDescription(u.s(names[i])); fields[i].setText(initial[i]); fields[i].setSingleLine(names[i] != pv_vertices);
-            box.addView(fields[i]);
+            if (i > 0) gap(box, 14);
+            InspectorInputField field = InspectorInputField.named(u, names[i]).embedded();
+            fields[i] = field.edit; fields[i].setText(initial[i]);
+            fields[i].setImeOptions(i < names.length - 1 ? android.view.inputmethod.EditorInfo.IME_ACTION_NEXT : android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+            box.addView(field);
         }
         InspectorDialog dialog = new InspectorDialog(u);
         dialog.setTitle(title); dialog.setView(box);
@@ -41,7 +40,12 @@ final class InspectorToolLayout {
         dialog.setButton(android.content.DialogInterface.BUTTON_POSITIVE, u.s(pv_apply), false, null);
         dialog.setOnShowListener(ignored -> dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener(v -> {
             String[] values = new String[names.length];
-            for (int i = 0; i < names.length; i++) values[i] = fields[i].getText().toString().trim();
+            boolean valid = true;
+            for (int i = 0; i < names.length; i++) {
+                InspectorInputField field = (InspectorInputField) fields[i].getParent().getParent();
+                valid &= field.validate(); values[i] = fields[i].getText().toString().trim();
+            }
+            if (!valid) return;
             try { confirmed.accept(values); dialog.dismiss(); }
             catch (RuntimeException error) { fields[fields.length - 1].setError(error.getMessage()); }
         }));
@@ -365,11 +369,6 @@ final class InspectorToolLayout {
         });
         row.view.addView(control);
         return control;
-    }
-    void input(EditText field) {
-        field.setTextSize(15); field.setTextColor(u.ink); field.setHintTextColor(u.muted);
-        field.setMinimumHeight(u.dp(48)); pad(field, 14, 12);
-        field.setBackground(u.shape(u.wash, 10, false));
     }
     TextView receipt(String message, String id) {
         TextView text = text(message, 13, u.sub, false);

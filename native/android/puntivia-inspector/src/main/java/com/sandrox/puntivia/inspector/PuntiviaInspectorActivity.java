@@ -368,18 +368,12 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (!mapPage) tools.maps.resume();
         refresh();
     }
+    private final InspectorKeyboardDismissal keyboardDismissal = new InspectorKeyboardDismissal();
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
-        if (event.getAction() == MotionEvent.ACTION_DOWN && getCurrentFocus() instanceof EditText) {
-            View focused = getCurrentFocus();
-            android.graphics.Rect bounds = new android.graphics.Rect();
-            focused.getGlobalVisibleRect(bounds);
-            if (!bounds.contains((int) event.getRawX(), (int) event.getRawY())) {
-                focused.clearFocus();
-                ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
-                        .hideSoftInputFromWindow(focused.getWindowToken(), 0);
-            }
-        }
-        return super.dispatchTouchEvent(event);
+        keyboardDismissal.before(event, getCurrentFocus());
+        boolean handled = super.dispatchTouchEvent(event);
+        keyboardDismissal.after(event);
+        return handled;
     }
     protected final void refreshAuthorization() {
         refresh();
@@ -658,16 +652,13 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         updateArea();
     }
     void editRadius(Runnable changed) {
-        EditText input = new EditText(this);
-        input.setTextSize(15); input.setTextColor(ui.ink); input.setHintTextColor(ui.muted);
-        input.setMinimumHeight(ui.dp(48)); input.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
-        input.setBackground(ui.shape(ui.wash, 10, false));
-        input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        InspectorInputField field = InspectorInputField.named(ui, pv_target_range).embedded().withoutLabel();
+        EditText input = field.edit; input.setTag("puntivia.radiusInput");
         if (referenceRadiusMeters != null) input.setText(String.valueOf(referenceRadiusMeters));
         input.selectAll();
         input.setContentDescription(getString(pv_target_range));
         InspectorDialog dialog = new InspectorDialog(ui);
-        dialog.setTitle(pv_target_range); dialog.setMessage(getString(pv_radius_positive)); dialog.setView(input);
+        dialog.setTitle(pv_target_range); dialog.setMessage(getString(pv_radius_positive)); dialog.setView(field);
         dialog.setButton(-2, getString(android.R.string.cancel), false, null);
         dialog.setButton(-1, getString(pv_apply), false, null);
         dialog.getButton(-1).setEnabled(referenceRadiusMeters != null);

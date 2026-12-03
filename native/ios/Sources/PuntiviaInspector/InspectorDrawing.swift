@@ -63,8 +63,9 @@ import SwiftUI
     private var t: InspectorText { screen.t }
     var body: some View {
         Text(t("geometry_notice")).font(UI.font(13)).foregroundColor(UI.color(.pvSub))
-        TextField(t("object_name"), text: $state.objectName).frame(minHeight: 44).textFieldStyle(InspectorInputStyle())
-            .padding(.vertical, 12).accessibilityIdentifier("puntivia.objectName").onChange(of: state.objectName) { _ in screen.owner.mapScreen.refreshWorkspace() }
+        InspectorInputField(t: t, title: t("object_name"), placeholder: String(format: t("input_enter"), t("object_name")),
+            id: "objectName", text: $state.objectName)
+            .padding(.vertical, 12).onChange(of: state.objectName) { _ in screen.owner.mapScreen.refreshWorkspace() }
         InspectorChoiceField(t: t, title: t("geometry_kind"), id: "shapeChoice",
             names: InspectorDrawing.Kind.allCases.map { t($0.label) },
             ids: ["shape0", "shape1", "shape2"], index: state.kind.rawValue

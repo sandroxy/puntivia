@@ -365,19 +365,16 @@ final class InspectorLocationServices {
         String[] initial = new String[names.length];
         for (int i = 0; i < names.length; i++) initial[i] = names[i] == pv_edit_coordinates ? coordinateText() : names[i] == pv_count_input ? "1" : "";
         LinearLayout panel = layout.panel();
-        layout.pad(panel, 14, 10);
+        panel.setBackground(null); panel.setClipToOutline(false);
         fenceInputs = new android.widget.EditText[names.length];
         for (int i = 0; i < names.length; i++) {
-            TextView label = layout.text(s(names[i]), 12, host.ui.sub, false);
-            if (i > 0) layout.gap(panel, 12);
-            panel.addView(label); layout.gap(panel, 6);
-            android.widget.EditText field = new android.widget.EditText(host.ui.context);
-            layout.input(field); field.setContentDescription(s(names[i]));
-            field.setText(initial[i]);
-            field.setSingleLine(names[i] != pv_vertices);
+            if (i > 0) layout.gap(panel, 14);
+            InspectorInputField input = InspectorInputField.named(host.ui, names[i]);
+            android.widget.EditText field = input.edit; field.setText(initial[i]);
             field.setTag("puntivia.fenceInput." + i);
-            panel.addView(field);
-            fenceInputs[i] = field;
+            if (names[i] != pv_vertices) field.setImeOptions(i < names.length - 1
+                    ? android.view.inputmethod.EditorInfo.IME_ACTION_NEXT : android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+            panel.addView(input); fenceInputs[i] = field;
         }
         layout.gap(layout.page, 12);
         output = layout.receipt("", "serviceEvents");
@@ -386,7 +383,13 @@ final class InspectorLocationServices {
                 ()
                         -> invoke(() -> {
                     String[] v = new String[fenceInputs.length];
-                    for (int i = 0; i < v.length; i++) v[i] = fenceInputs[i].getText().toString().trim();
+                    boolean valid = true;
+                    for (int i = 0; i < v.length; i++) {
+                        InspectorInputField field = (InspectorInputField) fenceInputs[i].getParent().getParent();
+                        valid &= field.validate(); v[i] = fenceInputs[i].getText().toString().trim();
+                        if (names[i] == pv_fence_name && v[i].isEmpty()) { field.error(s(pv_input_required)); valid = false; }
+                    }
+                    if (!valid) return;
                     CoordinateSystem crs = host.runtime.coordinateSystem;
                     if (shape == pv_circle_fence)
                         fenceRequest = fences.circle(v[0], parse(v[1], crs), Float.parseFloat(v[2]));

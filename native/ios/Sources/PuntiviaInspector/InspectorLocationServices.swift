@@ -149,10 +149,21 @@ import SwiftUI
     }
     @Published var createdFenceID: String?
     private var pendingFenceRequest: String?
+    @Published var formSubmitted = false
+    func fieldProblem(_ field: String) -> String? {
+        if field == "name" { return label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? t("input_required") : nil }
+        if field == "radius" { return Double(radius).map { $0.isFinite && $0 > 0 } == true ? nil : t("input_positive_number") }
+        if let error = (polygon ? InspectorInputKind.vertices : .coordinate).problem(coordinates, t: t) { return error }
+        if polygon && coordinates.components(separatedBy: .newlines).filter({ !$0.isEmpty }).count < 3 { return t("input_vertices_hint") }
+        return nil
+    }
     func beginForm() {
-        label = ""; coordinates = ""; radius = ""; polygon = false; createdFenceID = nil; pendingFenceRequest = nil
+        label = ""; coordinates = ""; radius = ""; polygon = false; formSubmitted = false; createdFenceID = nil; pendingFenceRequest = nil
     }
     func create() throws {
+        formSubmitted = true
+        guard fieldProblem("name") == nil, fieldProblem("coordinates") == nil, polygon || fieldProblem("radius") == nil
+        else { throw LocationProblem("invalidGeometry", stage: "geofence") }
         guard let monitor else { throw LocationProblem("closed", stage: "geofence") }
         let points = try coordinates.components(separatedBy: .newlines).filter { !$0.isEmpty }.map { line -> GeoPoint in
             let parts = line.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespaces) }

@@ -25,7 +25,6 @@ import PuntiviaLocation
     unowned let screen: InspectorToolsScreen
     @ObservedObject var editor: InspectorConfigurationEditor
     @State private var query = ""
-    @FocusState private var searching: Bool
     @State private var input = ""
     @State private var choice: String?
     private enum WriteMode { case omitted, disabled, value }
@@ -208,15 +207,27 @@ import PuntiviaLocation
         }
         return InspectorReadingView(screen: screen) {
             VStack(alignment: .leading, spacing: 6) {
-                TextField(t("setting_search"), text: $query).focused($searching).submitLabel(.search)
-                    .onSubmit { searching = false }.textInputAutocapitalization(.never).disableAutocorrection(true)
-                    .textFieldStyle(InspectorInputStyle()).accessibilityIdentifier("puntivia.settingsSearch")
+                InspectorInputField(t: t, title: t("setting_search"), placeholder: t("setting_search"),
+                    id: "settingsSearch", text: $query, kind: .search)
                 InspectorChoiceField(t: t, title: t("filter_group"), id: "filterGroup",
                     names: groups.map { t($0) }, ids: groups.map { "group." + $0 }, index: group) { group = $0 }
             }.padding(.bottom, 8)
             if options.isEmpty { note(t("empty_results")) }
             else { VStack(spacing: 0) { rows(options) }.toolPanel() }
         } action: { EmptyView() }
+    }
+    private func fieldRange(_ key: Option) -> String {
+        let bounds = key.metadata.domain.components(separatedBy: ":")
+        return bounds.count == 3 ? value(key, bounds[1]) + " – " + value(key, bounds[2]) : ""
+    }
+    private func fieldProblem(_ input: String, key: Option) -> String? {
+        if input.isEmpty && !key.metadata.choices.isEmpty { return nil }
+        if input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return t("input_required") }
+        do { _ = try editor.draft.with(key, input); return nil }
+        catch {
+            let bounds = key.metadata.domain.components(separatedBy: ":")
+            return bounds.count == 3 ? String(format: t("input_range"), value(key, bounds[1]), value(key, bounds[2])) : t("invalid_input")
+        }
     }
     private func save(_ value: String?) {
         do { editor.draft = try editor.draft.with(editor.field, value); screen.back() }
@@ -268,12 +279,14 @@ import PuntiviaLocation
                     }
             }
             if applicable && mode == .value && (meta.choices.isEmpty || key == .desiredAccuracy) {
-                Group {
-                    if meta.domain == "private" { SecureField(label(key), text: $input) }
-                    else { TextField(key == .desiredAccuracy ? t("custom_value") : label(key), text: $input).keyboardType(.numbersAndPunctuation) }
-                }.textFieldStyle(InspectorInputStyle()).accessibilityIdentifier("puntivia.settingInput")
-
-                if invalid { note(t("apply_error") + " · " + meta.domain) }
+                let unit = meta.domain.components(separatedBy: ":").first ?? ""
+                let suffix = unit == "m" ? t("input_metres") : unit == "s" ? t("input_seconds") : unit == "°" ? "°" : ""
+                InspectorInputField(t: t, title: label(key),
+                    placeholder: t(meta.domain == "private" ? "input_private" : key == .desiredAccuracy ? "custom_value" : "input_number"),
+                    id: "settingInput", text: $input, kind: meta.domain == "private" ? .secret : unit == "s" ? .integer : .number,
+                    unit: suffix, helper: fieldRange(key), error: invalid ? fieldProblem(input, key: key) : nil,
+                    validation: { fieldProblem($0, key: key) }).padding(.top, 10)
+                    .onChange(of: input) { _ in invalid = false }
             }
             if key == .indoor {
                 note(t(runtime.indoorAvailability))

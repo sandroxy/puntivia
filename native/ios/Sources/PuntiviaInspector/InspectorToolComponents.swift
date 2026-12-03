@@ -165,18 +165,6 @@ extension View {
   }
 }
 
-/// Inputs retain a visible editing surface inside grouped forms and a comfortable touch target.
-struct InspectorInputStyle: TextFieldStyle {
-  func _body(configuration: TextField<Self._Label>) -> some View { configuration.inspectorInput() }
-}
-extension View {
-  func inspectorInput() -> some View {
-    font(InspectorToolComponents.font(15)).padding(.horizontal, 14).padding(.vertical, 12)
-      .frame(minHeight: 48).background(Color(uiColor: .pvWash).opacity(0.45), in: RoundedRectangle(cornerRadius: 10))
-      .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color(uiColor: .pvLine).opacity(0.7), lineWidth: 0.5))
-  }
-}
-
 /// Binary controls act in place; default inheritance is represented separately when it exists.
 @MainActor struct InspectorToggleRow: View {
   let title: String

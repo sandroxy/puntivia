@@ -5,7 +5,7 @@ import UIKit
 
 final class ToolUpdates: ObservableObject {}
 
-@MainActor final class InspectorToolsScreen: UIViewController, UIGestureRecognizerDelegate {
+@MainActor final class InspectorToolsScreen: UIViewController {
   enum Page: String {
     case home = "tools", history, application, access = "access_tab"
     case historyDiagnostics = "history_diagnostics", historyRecord = "history_record"
@@ -68,19 +68,7 @@ final class ToolUpdates: ObservableObject {}
     content.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     view.addSubview(content.view)
     content.didMove(toParent: self)
-    let dismissKeyboard = UITapGestureRecognizer(target: self, action: #selector(endEditing))
-    dismissKeyboard.cancelsTouchesInView = false
-    dismissKeyboard.delegate = self
-    content.view.addGestureRecognizer(dismissKeyboard)
-  }
-  @objc private func endEditing() { view.endEditing(true) }
-  func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-    var target = touch.view
-    while let current = target {
-      if current is UITextField || current is UITextView { return false }
-      target = current.superview
-    }
-    return true
+    content.view.addGestureRecognizer(InspectorKeyboardDismissGesture())
   }
   override func viewWillAppear(_ animated: Bool) {
     super.viewWillAppear(animated)
@@ -90,6 +78,7 @@ final class ToolUpdates: ObservableObject {}
   }
   override func viewWillDisappear(_ animated: Bool) {
     super.viewWillDisappear(animated)
+    view.endEditing(true)
     if isMovingFromParent || isBeingDismissed {
       stopOwned()
       mapTools.leave(page); stopSearch(); if sharedLocationTools == nil { locationTools.leave() }

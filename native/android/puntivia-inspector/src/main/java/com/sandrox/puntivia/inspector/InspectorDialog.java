@@ -4,16 +4,13 @@ import android.app.Dialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.graphics.Color;
-import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
-import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -112,24 +109,11 @@ final class InspectorDialog extends Dialog {
         getWindow().setLayout(Math.min(ui.dp(360), available - ui.dp(48)), WRAP_CONTENT);
     }
 
+    private final InspectorKeyboardDismissal keyboardDismissal = new InspectorKeyboardDismissal();
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
-        View focused = getCurrentFocus();
-        boolean hideKeyboard = false;
-        if ((event.getActionMasked() == MotionEvent.ACTION_DOWN || event.getActionMasked() == MotionEvent.ACTION_OUTSIDE)
-                && focused instanceof EditText) {
-            Rect inputBounds = new Rect(), actionBounds = new Rect();
-            focused.getGlobalVisibleRect(inputBounds);
-            actions.getGlobalVisibleRect(actionBounds);
-            int x = (int) event.getRawX(), y = (int) event.getRawY();
-            hideKeyboard = !inputBounds.contains(x, y) && !actionBounds.contains(x, y);
-        }
+        keyboardDismissal.before(event, getCurrentFocus());
         boolean handled = super.dispatchTouchEvent(event);
-        View current = getCurrentFocus();
-        if (hideKeyboard && isShowing() && (!(current instanceof EditText) || current == focused)) {
-            focused.clearFocus();
-            ((InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE))
-                    .hideSoftInputFromWindow(focused.getWindowToken(), 0);
-        }
+        keyboardDismissal.after(event);
         return handled;
     }
 

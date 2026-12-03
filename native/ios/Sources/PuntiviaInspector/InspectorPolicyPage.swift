@@ -24,6 +24,7 @@ import SwiftUI
     @State private var error = ""
     @State private var satellite = false
     @State private var initialized = false
+    @State private var submitted = false
     private var t: InspectorText { screen.t }
     private var map: InspectorMapScreen { screen.owner.mapScreen }
     init(screen: InspectorToolsScreen) {
@@ -111,6 +112,10 @@ import SwiftUI
         }.toolPanel()
     }
     private func apply() {
+        submitted = true
+        guard !centerSpecified || (problem("latitude", latitude) == nil && problem("longitude", longitude) == nil),
+              !zoomSpecified || problem("camera_zoom", zoom) == nil,
+              !ringEnabled || problem("target_range", radius) == nil else { return }
         do {
             var point: GeoPoint?
             if centerSpecified {
@@ -152,6 +157,7 @@ import SwiftUI
         if !error.isEmpty { Text(error).foregroundColor(UI.color(.pvBad)) }
     }
     private func applyTiming() {
+        submitted = true
         guard let first = millis(deadline), !customSilence || millis(silence) != nil else {
             error = t("apply_error")
             return
@@ -171,7 +177,25 @@ import SwiftUI
     }
 
     private func field(_ key: String, _ binding: Binding<String>, _ id: String) -> some View {
-        TextField(t(key), text: binding).keyboardType(.numbersAndPunctuation)
-            .accessibilityIdentifier("puntivia." + id).padding(.bottom, 8)
+        let hint = key == "latitude" ? "input_latitude" : key == "longitude" ? "input_longitude" :
+            key == "camera_zoom" ? "input_zoom" : key == "target_range" ? "input_positive_integer" : "input_seconds_value"
+        let suffix = key == "latitude" || key == "longitude" ? "°" : key == "target_range" ? t("input_metres") :
+            key == "camera_zoom" ? "" : t("input_seconds")
+        return InspectorInputField(t: t, title: t(key), placeholder: t(hint), id: id, text: binding,
+            kind: key == "target_range" ? .integer : .number, unit: suffix,
+            error: submitted ? problem(key, binding.wrappedValue) : nil,
+            validation: { problem(key, $0) }).padding(.bottom, 12)
+    }
+    private func problem(_ key: String, _ value: String) -> String? {
+        switch key {
+        case "latitude", "longitude":
+            let limit = key == "latitude" ? 90.0 : 180.0
+            return Double(value).map { $0.isFinite && (-limit...limit).contains($0) } == true ? nil : t("input_" + key)
+        case "camera_zoom":
+            return Double(value).map { $0.isFinite && (4...21).contains($0) } == true ? nil : t("input_zoom")
+        case "target_range":
+            return Int(value).map { (1...Int(Int32.max)).contains($0) } == true ? nil : t("input_positive_integer")
+        default: return millis(value) == nil ? t("input_seconds_value") : nil
+        }
     }
 }

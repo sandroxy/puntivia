@@ -29,12 +29,11 @@ import SwiftUI
         }
             .accessibilityIdentifier("puntivia." + key)
     }
-    private func field(_ key: String, _ value: Binding<String>) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(t(key)).font(InspectorToolComponents.font(11)).foregroundColor(InspectorToolComponents.color(.pvMuted))
-            TextField("", text: value).accessibilityLabel(t(key)).font(InspectorToolComponents.font(15))
-                .textInputAutocapitalization(.never).disableAutocorrection(true).accessibilityIdentifier("puntivia." + key)
-        }.padding(.horizontal, 14).padding(.vertical, 10)
+    private func field(_ key: String, _ value: Binding<String>, embedded: Bool = false, next: Bool = false) -> some View {
+        InspectorInputField(t: t, title: t(key),
+            placeholder: key == "edit_coordinates" ? t("input_coordinate") : String(format: t("input_enter"), t(key)),
+            id: key, text: value, kind: key == "edit_coordinates" ? .coordinate : .text,
+            helper: key == "edit_coordinates" ? t("input_coordinates_hint") : "", embedded: embedded, next: next)
     }
     @ViewBuilder var body: some View {
         if screen.page == .navConditions {
@@ -154,11 +153,10 @@ import SwiftUI
     }
     @ViewBuilder private var placeSearch: some View {
         InspectorToolComponents.section(t("source_search"))
-        VStack(alignment: .leading, spacing: 0) {
-            field("search_term", $state.term)
-            InspectorToolComponents.separator(inset: 14)
+        VStack(alignment: .leading, spacing: 14) {
+            field("search_term", $state.term, next: true)
             field("search_region", $state.city)
-        }.toolPanel()
+        }
         Text(t("current_city_hint")).font(InspectorToolComponents.font(12)).foregroundColor(InspectorToolComponents.color(.pvSub)).padding(.top, 8)
         results("place_results")
     }
@@ -167,7 +165,7 @@ import SwiftUI
         routeEndpoint(start: false).padding(.top, 10)
         InspectorChoiceField(t: t, title: t("route_mode"), id: "routeMode", names: InspectorMapLab.routeModes.map(t.callAsFunction),
                             ids: InspectorMapLab.routeModes, index: state.routeMode) { state.routeMode = $0 }.padding(.top, 14)
-        if state.routeMode == 3 { field("search_region", $state.city).toolPanel().padding(.top, 10) }
+        if state.routeMode == 3 { field("search_region", $state.city).padding(.top, 10) }
         results("view_routes")
     }
     private func routeEndpoint(start: Bool) -> some View {
@@ -179,15 +177,15 @@ import SwiftUI
                 state.perform { try state.useEndpoint(start: start, source: index) }
             }
             if (start ? state.originSource : state.destinationSource) == 0 {
-                InspectorToolComponents.separator(inset: 14)
-                field("edit_coordinates", start ? $state.origin : $state.destination)
+                field("edit_coordinates", start ? $state.origin : $state.destination, embedded: true)
+                    .padding(.horizontal, 16).padding(.bottom, 10)
                 Text(state.endpointSystem(start: start)).font(InspectorToolComponents.font(11)).foregroundColor(InspectorToolComponents.color(.pvSub)).padding(.bottom, 10)
             }
         }.toolPanel()
     }
     @ViewBuilder private var offline: some View {
         VStack(spacing: 12) {
-            field("search_region", $state.city).toolPanel()
+            field("search_region", $state.city)
             Button { state.perform { try state.catalog(installed: false) } } label: {
                 InspectorToolComponents.primary(t("run_catalog"))
             }.buttonStyle(InspectorPressStyle()).frame(minHeight: 48)
@@ -244,6 +242,7 @@ import SwiftUI
             VStack(spacing: 0) {
                 ForEach(state.rows) { row in
                     Button {
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
                         row.action()
                     } label: {
                         InspectorToolComponents.row(

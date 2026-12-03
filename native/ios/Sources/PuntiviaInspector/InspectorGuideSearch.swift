@@ -103,7 +103,6 @@ import SwiftUI
     unowned let screen: InspectorToolsScreen
     let preset: String
     @StateObject private var query = GuideQuery()
-    @FocusState private var fieldFocused: Bool
     @State private var term = ""
     @State private var city = ""
     @State private var coordinate = ""
@@ -111,24 +110,21 @@ import SwiftUI
     private var needsCity: Bool { ["bus", "district", "suggest"].contains(preset) }
     private var t: InspectorText { screen.t }
     private func field(_ name: String, _ binding: Binding<String>) -> some View {
-        TextField(t(name), text: binding).textInputAutocapitalization(.never).disableAutocorrection(true)
-            .focused($fieldFocused).submitLabel(.done).onSubmit { fieldFocused = false }
-            .padding(.horizontal, 13).font(UI.font(15)).frame(minHeight: 44).accessibilityIdentifier(
-                "puntivia.guide." + name)
+        InspectorInputField(t: t, title: t(name),
+            placeholder: name == "coord_input" ? t("input_coordinate") : String(format: t("input_enter"), t(name)),
+            id: "guide." + name, text: binding, kind: name == "coord_input" ? .coordinate : .text,
+            next: needsCity && name == "search_region")
     }
     var body: some View {
         UI.section(t("guide_input"))
-        VStack(spacing: 0) {
-            if needsCity {
-                field("search_region", $city)
-                UI.separator(inset: 13)
-            }
+        VStack(spacing: 14) {
+            if needsCity { field("search_region", $city) }
             if needsPoint {
                 field("coord_input", $coordinate)
             } else {
                 field(preset == "bus" ? "line_uid" : preset == "weather" ? "district_code" : "search_term", $term)
             }
-        }.toolPanel()
+        }
         Button {
             UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
             query.run(preset, city: city, term: term, coordinate: coordinate, screen: screen)

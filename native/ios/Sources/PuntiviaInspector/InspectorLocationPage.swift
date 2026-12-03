@@ -111,15 +111,22 @@ import SwiftUI
                 InspectorChoiceField(t: t, title: t("fence_geometry"), id: "fenceGeometry",
                     names: [t("circle_fence"), t("polygon_fence")], ids: ["fenceCircle", "fencePolygon"],
                     index: state.polygon ? 1 : 0) { state.polygon = $0 == 1 }
-                TextField(t("fence_name"), text: $state.label).accessibilityIdentifier("puntivia.fenceName")
-                Text(t(state.polygon ? "vertices" : "edit_coordinates")).font(InspectorToolComponents.font(12))
-                TextEditor(text: $state.coordinates).frame(minHeight: state.polygon ? 90 : 48).inspectorInput().accessibilityIdentifier("puntivia.fenceCoordinates")
+                InspectorInputField(t: t, title: t("fence_name"), placeholder: String(format: t("input_enter"), t("fence_name")),
+                    id: "fenceName", text: $state.label, error: state.formSubmitted ? state.fieldProblem("name") : nil, next: true)
+                InspectorInputField(t: t, title: t(state.polygon ? "vertices" : "edit_coordinates"),
+                    placeholder: t(state.polygon ? "input_vertices" : "input_coordinate"), id: "fenceCoordinates", text: $state.coordinates,
+                    kind: state.polygon ? .vertices : .coordinate,
+                    helper: t(state.polygon ? "input_vertices_hint" : "input_coordinates_hint"),
+                    error: state.formSubmitted ? state.fieldProblem("coordinates") : nil, next: !state.polygon)
                 Button { state.seedGeometry() } label: { InspectorToolComponents.action(t("sample_scope"), icon: "target") }
                     .accessibilityIdentifier("puntivia.fenceUseSample")
                 if !state.polygon {
-                    TextField(t("radius_metres"), text: $state.radius).keyboardType(.decimalPad).accessibilityIdentifier("puntivia.fenceRadius")
+                    InspectorInputField(t: t, title: t("radius_metres"), placeholder: t("input_positive_number"),
+                        id: "fenceRadius", text: $state.radius, kind: .number, unit: t("input_metres"),
+                        error: state.formSubmitted ? state.fieldProblem("radius") : nil,
+                        validation: { value in Double(value).map { $0.isFinite && $0 > 0 } == true ? nil : t("input_positive_number") })
                 }
-            }.font(InspectorToolComponents.font(14)).padding(13).toolPanel()
+            }.font(InspectorToolComponents.font(14))
             if let event = state.events.first {
                 Text(event).font(InspectorToolComponents.font(12)).foregroundColor(
                     InspectorToolComponents.color(.pvSub))

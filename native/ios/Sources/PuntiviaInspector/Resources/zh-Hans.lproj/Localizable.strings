@@ -751,3 +751,26 @@
 
 
 "current_city_hint" = "城市留空时搜索当前或所选位置周边 2 千米";
+
+"input_enter" = "输入%1$@";
+"input_clear" = "清空输入";
+"input_show" = "显示内容";
+"input_hide" = "隐藏内容";
+"input_coordinate" = "纬度, 经度（英文逗号分隔）";
+"input_vertices" = "每行一组纬度, 经度";
+"input_coordinate_error" = "请输入纬度, 经度；纬度范围 −90～90，经度范围 −180～180";
+"input_latitude" = "输入 −90～90 之间的纬度";
+"input_longitude" = "输入 −180～180 之间的经度";
+"input_positive_integer" = "请输入大于 0 的整数";
+"input_positive_number" = "请输入大于 0 的数值";
+"input_number" = "输入数值";
+"input_integer" = "输入整数";
+"input_required" = "请填写此项";
+"input_range" = "请输入 %1$@～%2$@ 之间的值";
+"input_seconds_value" = "输入 0.001～2147483.647 秒";
+"input_zoom" = "输入 4～21 之间的级别";
+"input_metres" = "米";
+"input_seconds" = "秒";
+"input_private" = "输入私密参数";
+"input_coordinates_hint" = "填写顺序为纬度、经度；坐标系沿用当前选择。";
+"input_vertices_hint" = "每行一个顶点，至少填写 3 个点。";

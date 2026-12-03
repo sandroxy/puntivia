@@ -219,9 +219,8 @@ final class InspectorSettings {
         }
     }
     private void catalog() {
-        EditText input = new EditText(host.ui.context);
-        layout.input(input);
-        input.setSingleLine(true); input.setHint(pv_setting_search); input.setText(search);
+        InspectorInputField field = new InspectorInputField(host.ui, s(pv_setting_search), s(pv_setting_search)).search();
+        EditText input = field.edit; input.setText(search);
         input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
         input.setOnEditorActionListener((view, action, event) -> {
             if (action != android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH)
@@ -232,7 +231,9 @@ final class InspectorSettings {
             return true;
         });
         input.setTag("puntivia.settingsSearch");
-        layout.surface.pinned.addView(input);
+        layout.gap(layout.surface.pinned, 12);
+        layout.surface.pinned.addView(field);
+        layout.gap(layout.surface.pinned, 8);
         List<String> titles = new ArrayList<>(); titles.add(s(pv_all_groups));
         for (int id : GROUPS) titles.add(s(id));
         String[] groupIDs = new String[titles.size()];
@@ -291,14 +292,30 @@ final class InspectorSettings {
                     "", null, index -> selectedChoice = choices[index]);
             commit = () -> { if (selectedChoice != null && !selectedChoice.equals("—")) save(selectedChoice); };
         } else {
-            EditText input = new EditText(host.ui.context);
-            layout.input(input);
-            input.setTag("puntivia.settingInput"); input.setSingleLine(true);
+            panel.setBackground(null); panel.setClipToOutline(false);
+            InspectorInputField field = new InspectorInputField(host.ui, label(key),
+                    key.isPrivate() ? s(pv_input_private) : String.format(s(pv_input_enter), label(key)));
+            EditText input = field.edit;
+            input.setTag("puntivia.settingInput");
             boolean number = key.domain.contains(":");
             boolean seconds = key.domain.startsWith("ms:");
-            input.setInputType(number ? InputType.TYPE_CLASS_NUMBER | (seconds ? InputType.TYPE_NUMBER_FLAG_DECIMAL : 0) :
-                    InputType.TYPE_CLASS_TEXT | (key.isPrivate() ? InputType.TYPE_TEXT_VARIATION_PASSWORD : 0));
-            if (number) input.setHint(seconds ? "s" : key.domain.split(":")[0]);
+            if (number) {
+                String[] range = key.domain.split(":");
+                field.number(seconds, false, seconds ? s(pv_input_seconds) : range[0].equals("m") ? s(pv_input_metres) : "");
+                input.setHint(s(seconds ? pv_input_number : pv_input_integer));
+                field.helper(display(key, range[1]) + " – " + display(key, range[2]));
+                field.validation(text -> {
+                    try {
+                        String raw = seconds ? Integer.toString(new java.math.BigDecimal(text).movePointRight(3).intValueExact()) : text;
+                        draft.with(key, raw); return null;
+                    } catch (IllegalArgumentException | ArithmeticException error) {
+                        return String.format(s(pv_input_range), display(key, range[1]), display(key, range[2]));
+                    }
+                });
+            } else {
+                if (key.isPrivate()) field.secret();
+                field.validation(text -> text.isEmpty() ? s(pv_input_required) : null);
+            }
             if (!key.isPrivate() && draft.arguments(single).get(key) != null)
                 input.setText(seconds ? new java.math.BigDecimal(values.get(key))
                                                 .movePointLeft(3)
@@ -311,13 +328,9 @@ final class InspectorSettings {
                 public void onTextChanged(CharSequence value, int start, int before, int count) { fieldInput = value.toString(); }
                 public void afterTextChanged(Editable value) {}
             });
-            panel.addView(input); input.selectAll();
-            if (number) {
-                String[] range = key.domain.split(":");
-                TextView bounds = layout.text(display(key, range[1]) + " – " + display(key, range[2]), 12, host.ui.sub, false);
-                layout.pad(bounds, 13, 3); panel.addView(bounds);
-            }
+            panel.addView(field); input.selectAll();
             commit = () -> {
+                if (!field.validate()) return;
                 try {
                     String text = input.getText().toString().trim();
                     save(seconds ? Integer.toString(new java.math.BigDecimal(text).movePointRight(3).intValueExact()) : text);

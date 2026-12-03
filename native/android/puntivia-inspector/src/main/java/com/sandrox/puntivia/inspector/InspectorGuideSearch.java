@@ -69,6 +69,13 @@ final class InspectorGuideSearch {
                 host.accessAction();
                 return;
             }
+            boolean valid = true;
+            for (EditText input : new EditText[]{city, term, coordinate, building}) {
+                if (input == null) continue;
+                if (input.getText().toString().trim().isEmpty()) { input.setError(layout.u.s(pv_input_required)); valid = false; }
+                else valid &= InspectorInputField.validate(input);
+            }
+            if (!valid) return;
             try {
                 if (service == null)
                     service = new PuntiviaSearch(host, host.runtime);
@@ -84,16 +91,12 @@ final class InspectorGuideSearch {
     }
     private EditText field(LinearLayout group, int label, String initial) {
         if (group.getChildCount() > 0) layout.gap(group, 12);
-        group.addView(layout.text(layout.u.s(label), 12, layout.u.sub, false));
-        layout.gap(group, 6);
-        EditText input = new EditText(layout.u.context);
-        layout.input(input);
-        input.setSingleLine(true);
-        input.setContentDescription(layout.u.s(label));
-        input.setText(initial);
+        group.setBackground(null); group.setClipToOutline(false); group.setPadding(0, 0, 0, 0);
+        InspectorInputField field = InspectorInputField.named(layout.u, label);
+        EditText input = field.edit; input.setText(initial);
         String fieldName = input.getResources().getResourceEntryName(label).substring("pv_".length());
         input.setTag("puntivia.guide." + fieldName);
-        group.addView(input);
+        group.addView(field);
         return input;
     }
     private static String value(EditText input) {

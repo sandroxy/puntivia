@@ -33,7 +33,11 @@ private struct InspectorSheetSize: PreferenceKey {
     @State private var presented = false
     @State private var pending: Int?
     var body: some View {
-        Button { pending = nil; presented = true } label: {
+        Button {
+            // End editing after activation but before UIKit records a responder to restore on dismissal.
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            pending = nil; presented = true
+        } label: {
             UI.row(title, value: names.indices.contains(index) ? names[index] : t("unset_value"), hint: hint, icon: "down")
         }.buttonStyle(InspectorRowStyle()).toolPanel(radius: embedded ? 0 : 16, border: !embedded).accessibilityIdentifier("puntivia." + id)
             .accessibilityValue(names.indices.contains(index) ? names[index] : t("unset_value"))

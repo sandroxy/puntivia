@@ -262,12 +262,11 @@ final class InspectorMapLab {
         })).value(currentFloor == null || currentFloor.displayedFloor == null ? s(pv_unknown) : currentFloor.displayedFloor);
     }
     private void field(LinearLayout group, int label, String value, Consumer<String> save) {
-        LinearLayout form = host.ui.column(); layout.pad(form, 14, 10);
-        TextView name = layout.text(s(label), 12, host.ui.sub, false);
-        form.addView(name); layout.gap(form, 6);
-        android.widget.EditText input = new android.widget.EditText(host.ui.context);
-        layout.input(input); input.setSingleLine(true); input.setText(value);
-        input.setTag("puntivia." + id(label)); input.setContentDescription(s(label)); form.addView(input);
+        InspectorInputField form = InspectorInputField.named(host.ui, label);
+        android.widget.EditText input = form.edit; input.setText(value);
+        input.setTag("puntivia." + id(label));
+        if (group.getChildCount() > 0) layout.gap(group, 14);
+        group.setBackground(null); group.setClipToOutline(false);
         input.addTextChangedListener(new android.text.TextWatcher() {
             public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
             public void onTextChanged(CharSequence text, int start, int before, int count) { save.accept(text.toString()); }
@@ -349,13 +348,14 @@ final class InspectorMapLab {
                 }));
         });
         if (source == 0) {
-            android.widget.EditText input = new android.widget.EditText(host.ui.context);
-            layout.input(input); input.setSingleLine(true); input.setHint(pv_edit_coordinates);
+            InspectorInputField field = InspectorInputField.named(host.ui, pv_edit_coordinates).embedded()
+                    .helper(s(pv_input_coordinates_hint));
+            android.widget.EditText input = field.edit;
             input.setTag("puntivia." + tag + "Input"); input.setText(value);
             input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
             LinearLayout.LayoutParams margins = new LinearLayout.LayoutParams(-1, -2);
             margins.setMargins(host.ui.dp(14), 0, host.ui.dp(14), host.ui.dp(14));
-            group.addView(input, margins);
+            group.addView(field, margins);
             input.addTextChangedListener(new android.text.TextWatcher() {
                 public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
                 public void onTextChanged(CharSequence text, int offset, int before, int count) {

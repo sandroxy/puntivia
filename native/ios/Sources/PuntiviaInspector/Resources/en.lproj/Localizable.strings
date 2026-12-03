@@ -751,3 +751,26 @@
 
 
 "current_city_hint" = "Leave city empty to search within 2 km of the current or selected point";
+
+"input_enter" = "Enter %1$@";
+"input_clear" = "Clear input";
+"input_show" = "Show contents";
+"input_hide" = "Hide contents";
+"input_coordinate" = "Latitude, longitude (comma-separated)";
+"input_vertices" = "One latitude, longitude pair per line";
+"input_coordinate_error" = "Enter latitude, longitude; latitude must be −90–90 and longitude −180–180";
+"input_latitude" = "Enter a latitude from −90 to 90";
+"input_longitude" = "Enter a longitude from −180 to 180";
+"input_positive_integer" = "Enter a whole number greater than 0";
+"input_positive_number" = "Enter a number greater than 0";
+"input_number" = "Enter a number";
+"input_integer" = "Enter a whole number";
+"input_required" = "This field is required";
+"input_range" = "Enter a value from %1$@ to %2$@";
+"input_seconds_value" = "Enter 0.001–2147483.647 seconds";
+"input_zoom" = "Enter a zoom level from 4 to 21";
+"input_metres" = "m";
+"input_seconds" = "s";
+"input_private" = "Enter the private value";
+"input_coordinates_hint" = "Enter latitude before longitude, using the selected coordinate system.";
+"input_vertices_hint" = "Enter one vertex per line, with at least 3 points.";

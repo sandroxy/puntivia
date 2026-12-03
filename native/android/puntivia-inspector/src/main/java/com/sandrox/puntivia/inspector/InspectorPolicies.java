@@ -1,6 +1,5 @@
 package com.sandrox.puntivia.inspector;
 
-import android.text.InputType;
 import android.view.View;
 import android.widget.*;
 import com.sandrox.puntivia.location.*;
@@ -46,18 +45,14 @@ final class InspectorPolicies {
         return detail;
     }
     private EditText number(LinearLayout group, int label, String initial, String id) {
-        EditText field = new EditText(layout.u.context);
-        layout.input(field);
-        field.setSingleLine();
-        field.setInputType(
-                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL | InputType.TYPE_NUMBER_FLAG_SIGNED);
-        field.setMinimumHeight(layout.u.dp(48));
-        field.setHint(s(label));
-        field.setContentDescription(s(label));
+        InspectorInputField input = InspectorInputField.named(layout.u, label);
+        if (group.getParent() != layout.page) input.embedded();
+        else { group.setBackground(null); group.setClipToOutline(false); }
+        EditText field = input.edit;
         field.setTag("puntivia." + id);
         field.setText(initial);
         if (group.getChildCount() > 0) layout.gap(group, 8);
-        group.addView(field);
+        group.addView(input);
         return field;
     }
     void viewport() {
@@ -88,6 +83,11 @@ final class InspectorPolicies {
         EditText radius = number(ring, pv_target_range, fields[3], "viewport.3");
         TextView error = layout.note("");
         layout.submit(pv_apply, "saveViewport", () -> {
+            boolean valid = true;
+            if (customCenter) valid = InspectorInputField.validate(lat) & InspectorInputField.validate(lon);
+            if (customZoom) valid &= InspectorInputField.validate(level);
+            if (customRadius) valid &= InspectorInputField.validate(radius);
+            if (!valid) return;
             try {
                 String[] next = {text(lat), text(lon), text(level), text(radius)};
                 GeoPoint target = customCenter ? new GeoPoint(Double.parseDouble(next[0]), Double.parseDouble(next[1]),
@@ -153,6 +153,9 @@ final class InspectorPolicies {
         layout.note(s(pv_recovery_explain));
         TextView error = layout.note("");
         layout.submit(pv_apply, "saveTiming", () -> {
+            boolean valid = InspectorInputField.validate(first);
+            if (custom[0]) valid &= InspectorInputField.validate(silence);
+            if (!valid) return;
             try {
                 tools.setTiming(millis(first), custom[0] ? millis(silence) : null);
                 tools.replace(InspectorTools.Page.TIMING);

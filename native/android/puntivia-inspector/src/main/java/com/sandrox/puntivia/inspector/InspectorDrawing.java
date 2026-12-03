@@ -67,10 +67,8 @@ final class InspectorDrawing {
     }
     void editor(PuntiviaMap map) {
         layout.note(layout.u.s(pv_geometry_notice));
-        name = new EditText(layout.u.context);
-        layout.input(name);
-        name.setSingleLine();
-        name.setHint(pv_object_name);
+        InspectorInputField field = InspectorInputField.named(layout.u, pv_object_name);
+        name = field.edit;
         name.setText(draftName);
         name.addTextChangedListener(new android.text.TextWatcher() {
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -78,7 +76,7 @@ final class InspectorDrawing {
             public void afterTextChanged(android.text.Editable s) {}
         });
         name.setTag("puntivia.objectName");
-        layout.page.addView(name);
+        layout.page.addView(field);
         InspectorChoiceField choices =
                 layout.choice(pv_geometry_kind, "shapeChoice", new String[] {layout.u.s(TYPES[0]), layout.u.s(TYPES[1]), layout.u.s(TYPES[2])},
                         new String[] {"shape0", "shape1", "shape2"}, type, i -> {

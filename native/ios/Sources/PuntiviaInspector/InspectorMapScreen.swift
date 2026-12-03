@@ -3,7 +3,7 @@ import PuntiviaLocation
 import PuntiviaMap
 import UIKit
 
-@MainActor final class InspectorMapScreen: UIViewController, UIGestureRecognizerDelegate {
+@MainActor final class InspectorMapScreen: UIViewController {
     private unowned let owner: PuntiviaInspectorController
     private let slot = UIView(), toolbar = UIStackView(), sheet = InspectorMapSheet()
     private let toolbarFade = CAGradientLayer()
@@ -493,12 +493,14 @@ import UIKit
     }
     var showsSatellite: Bool { satellite }
     private(set) var referenceRadiusMeters: Int?
-    private weak var radiusAlert: UIAlertController?
     var radiusLabel: String { referenceRadiusMeters.map { "\($0) m" } ?? "—" }
     func editRadius(from presenter: UIViewController, changed: @escaping () -> Void) {
         let alert = UIAlertController(title: t("target_range"), message: t("radius_positive"), preferredStyle: .alert)
-        radiusAlert = alert
-        alert.addTextField { field in field.keyboardType = .numberPad; field.text = self.referenceRadiusMeters.map(String.init) }
+        alert.addTextField { field in
+            field.keyboardType = .numberPad; field.text = self.referenceRadiusMeters.map(String.init)
+            field.placeholder = self.t("input_positive_integer"); field.clearButtonMode = .whileEditing
+            field.accessibilityIdentifier = "puntivia.radiusInput"
+        }
         alert.addAction(UIAlertAction(title: t("cancel"), style: .cancel))
         let apply = UIAlertAction(title: t("apply"), style: .default) { [weak self, weak alert] _ in
             if let value = Int(alert?.textFields?.first?.text ?? "") { self?.setReferenceRadius(value); changed() }
@@ -511,30 +513,11 @@ import UIKit
             let value = Int(alert?.textFields?.first?.text ?? "") ?? 0
             apply.isEnabled = (1...Int(Int32.max)).contains(value)
         }, for: .editingChanged)
-        presenter.present(alert, animated: true) { [weak self, weak alert] in
-            guard let self, let alert else { return }
-            let tap = UITapGestureRecognizer(target: self, action: #selector(self.dismissRadiusKeyboard(_:)))
-            tap.cancelsTouchesInView = false
-            tap.delegate = self
-            (alert.presentationController?.containerView ?? alert.view).addGestureRecognizer(tap)
+        presenter.present(alert, animated: true) { [weak alert] in
+            guard let alert else { return }
+            (alert.presentationController?.containerView ?? alert.view).addGestureRecognizer(InspectorKeyboardDismissGesture())
         }
     }
-    @objc private func dismissRadiusKeyboard(_ gesture: UITapGestureRecognizer) {
-        guard let alert = radiusAlert, let field = alert.textFields?.first,
-            !field.bounds.contains(gesture.location(in: field)) else { return }
-        field.resignFirstResponder()
-    }
-    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        // Let controls finish their action before dismissal moves the alert away from the touch.
-        var view = touch.view
-        while let current = view {
-            if current is UIControl || current.accessibilityTraits.contains(.button) { return false }
-            view = current.superview
-        }
-        return true
-    }
-    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
-        shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool { true }
     func applyReferenceRing(_ meters: Int?) {
         referenceArea = meters != nil
         referenceRadiusMeters = meters
