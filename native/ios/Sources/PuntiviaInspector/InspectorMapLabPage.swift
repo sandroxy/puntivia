@@ -6,6 +6,8 @@ import SwiftUI
     @ObservedObject var state: InspectorMapLab
     @ObservedObject var drawings: InspectorDrawing
     @ObservedObject private var routeState: InspectorMapLab
+    @State private var packageToRemove: InspectorMapLab.City?
+    @State private var confirmsPackageRemoval = false
     init(screen: InspectorToolsScreen, state: InspectorMapLab) {
         self.screen = screen; self.state = state; drawings = state.drawings
         routeState = screen.owner.mapTools(for: .routes)
@@ -196,7 +198,9 @@ import SwiftUI
                 .accessibilityIdentifier("puntivia.packages_installed")
         }.fixedSize(horizontal: false, vertical: true)
         results("featured_result")
-            .sheet(isPresented: Binding(get: { state.selectedCity != nil }, set: { if !$0 { state.selectedCity = nil } })) {
+            .sheet(isPresented: Binding(get: { state.selectedCity != nil }, set: { if !$0 { state.selectedCity = nil } }), onDismiss: {
+                confirmsPackageRemoval = packageToRemove != nil
+            }) {
                 if let city = state.selectedCity {
                     InspectorSheet(t: t, title: city.name, close: { state.selectedCity = nil }) {
                         VStack(spacing: 8) {
@@ -209,11 +213,21 @@ import SwiftUI
                     }
                 }
             }
+            .alert(t("remove_package"), isPresented: $confirmsPackageRemoval, presenting: packageToRemove) { city in
+                Button(t("remove_package"), role: .destructive) {
+                    packageToRemove = nil
+                    state.perform { try state.applyPackage(.remove, to: city) }
+                }.accessibilityIdentifier("puntivia.confirmRemovePackage")
+                Button(t("cancel"), role: .cancel) { packageToRemove = nil }
+            } message: { city in
+                Text(city.name + "\n\n" + t("remove_package_confirm"))
+            }
     }
     private func packageAction(_ key: String, _ operation: OfflineMaps.Action, _ city: InspectorMapLab.City) -> some View {
         Button {
+            if operation == .remove { packageToRemove = city }
             state.selectedCity = nil
-            state.perform { try state.applyPackage(operation, to: city) }
+            if operation != .remove { state.perform { try state.applyPackage(operation, to: city) } }
         } label: { InspectorToolComponents.action(t(key), destructive: operation == .remove) }
             .buttonStyle(InspectorPressStyle()).accessibilityIdentifier("puntivia." + key)
     }

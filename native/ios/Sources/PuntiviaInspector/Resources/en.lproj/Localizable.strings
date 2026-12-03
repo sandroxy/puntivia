@@ -345,6 +345,7 @@
 "pause_package" = "Pause download";
 "update_package" = "Update package";
 "remove_package" = "Remove package";
+"remove_package_confirm" = "Removing this map means it must be downloaded again before it can be used offline.";
 "city_id" = "City ID";
 "distance_m" = "Distance (m)";
 "time_s" = "Duration (s)";

@@ -502,8 +502,9 @@ final class InspectorMapLab {
         layout.menu(cityName, options, ids, -2, index -> {
             Runnable apply = () -> invoke(() -> status(cityName + " · " + s(labels[index]) + " · " + offline.apply(actions[index], cityId)));
             if (actions[index] == OfflineMaps.Action.REMOVE)
-                InspectorActionButton.show(new AlertDialog.Builder(host.ui.context).setMessage(s(pv_remove_package) + " · " + cityName).setNegativeButton(android.R.string.cancel, null)
-                        .setPositiveButton(android.R.string.ok, (dialog, button) -> apply.run()), host.ui, true);
+                InspectorActionButton.show(new AlertDialog.Builder(host.ui.context).setTitle(pv_remove_package)
+                        .setMessage(cityName + "\n\n" + s(pv_remove_package_confirm)).setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton(pv_remove_package, (dialog, button) -> apply.run()), host.ui, true);
             else apply.run();
         }, installed ? 2 : -1);
     }

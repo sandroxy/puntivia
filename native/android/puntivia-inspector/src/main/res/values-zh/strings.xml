@@ -351,6 +351,7 @@
     <string name="pv_pause_package">暂停下载</string>
     <string name="pv_update_package">更新底图包</string>
     <string name="pv_remove_package">移除底图包</string>
+    <string name="pv_remove_package_confirm">移除后，如需再次离线使用此底图，需要重新下载。</string>
     <string name="pv_city_id">城市 ID</string>
     <string name="pv_distance_m">距离（米）</string>
     <string name="pv_time_s">用时（秒）</string>

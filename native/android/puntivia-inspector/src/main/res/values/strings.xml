@@ -352,6 +352,7 @@
     <string name="pv_pause_package">Pause download</string>
     <string name="pv_update_package">Update package</string>
     <string name="pv_remove_package">Remove package</string>
+    <string name="pv_remove_package_confirm">Removing this map means it must be downloaded again before it can be used offline.</string>
     <string name="pv_city_id">City ID</string>
     <string name="pv_distance_m">Distance (m)</string>
     <string name="pv_time_s">Duration (s)</string>

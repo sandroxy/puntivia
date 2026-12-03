@@ -345,6 +345,7 @@
 "pause_package" = "暂停下载";
 "update_package" = "更新底图包";
 "remove_package" = "移除底图包";
+"remove_package_confirm" = "移除后，如需再次离线使用此底图，需要重新下载。";
 "city_id" = "城市 ID";
 "distance_m" = "距离（米）";
 "time_s" = "用时（秒）";
