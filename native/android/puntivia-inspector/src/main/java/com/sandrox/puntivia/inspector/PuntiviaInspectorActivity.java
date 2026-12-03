@@ -198,6 +198,9 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             decor.setSystemUiVisibility(decor.getSystemUiVisibility() | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
                     | (Build.VERSION.SDK_INT >= 26 ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0));
         ui.root.setOnApplyWindowInsetsListener((v, insets) -> {
+            // Apply visibility before measuring coverage, including when the keyboard restores the dock.
+            ((View) ui.tabs.getParent()).setVisibility(Build.VERSION.SDK_INT >= 30
+                    && insets.isVisible(WindowInsets.Type.ime()) ? View.GONE : View.VISIBLE);
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets bars =
                         insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
@@ -206,10 +209,6 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             } else
                 ui.insets(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
                         insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
-            if (Build.VERSION.SDK_INT >= 30 && insets.isVisible(WindowInsets.Type.ime())) {
-                ((View) ui.tabs.getParent()).setVisibility(View.GONE);
-            } else
-                ((View) ui.tabs.getParent()).setVisibility(View.VISIBLE);
             return Build.VERSION.SDK_INT >= 30 ? WindowInsets.CONSUMED : insets.consumeSystemWindowInsets();
         });
         if (Build.VERSION.SDK_INT >= 30)
