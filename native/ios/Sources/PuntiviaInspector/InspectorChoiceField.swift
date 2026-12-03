@@ -97,10 +97,10 @@ private struct InspectorSheetSize: PreferenceKey {
             }.frame(minHeight: 44).padding(.horizontal, 20).padding(.top, 20)
                 .background(GeometryReader { geometry in Color.clear.preference(key: InspectorSheetSize.self, value: ["header": geometry.size.height]) })
             ScrollView {
-                content().padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 24)
+                content().padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 20)
                     .background(GeometryReader { geometry in Color.clear.preference(key: InspectorSheetSize.self, value: ["content": geometry.size.height]) })
             }.accessibilityIdentifier("puntivia.sheetReading")
-        }.frame(maxWidth: .infinity, maxHeight: .infinity).background(UI.color(.pvSurface))
+        }.frame(maxWidth: .infinity, maxHeight: .infinity).background(UI.color(.pvCanvas))
             .foregroundColor(UI.color(.pvInk)).accentColor(accent).tint(accent)
             .onPreferenceChange(InspectorSheetSize.self) { sizes = $0 }
     }

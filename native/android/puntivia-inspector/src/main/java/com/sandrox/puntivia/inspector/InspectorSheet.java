@@ -41,11 +41,11 @@ final class InspectorSheet {
         };
         panel = new Surface();
         backdrop.setOnClickListener(view -> panel.dismissAnimated());
-        android.graphics.drawable.GradientDrawable background = ui.shape(ui.surface, 24, false);
+        android.graphics.drawable.GradientDrawable background = ui.shape(ui.canvas, 24, false);
         float radius = ui.dp(24);
         background.setCornerRadii(new float[]{radius, radius, radius, radius, 0, 0, 0, 0});
         panel.setBackground(background);
-        panel.setPadding(ui.dp(20), 0, ui.dp(20), ui.dp(24));
+        panel.setPadding(ui.dp(20), 0, ui.dp(20), ui.dp(16));
         panel.setTag("puntivia.choiceSheet");
         panel.setClipToOutline(true);
         panel.setClickable(true);
@@ -71,7 +71,7 @@ final class InspectorSheet {
         name.setTag("puntivia.sheetHeader");
         if (Build.VERSION.SDK_INT >= 28) name.setAccessibilityHeading(true);
         panel.addView(name, new LinearLayout.LayoutParams(-1, -2));
-        content = ui.column(); content.setPadding(0, ui.dp(8), 0, ui.dp(8));
+        content = ui.column(); content.setPadding(0, ui.dp(8), 0, ui.dp(4));
         content.setClipChildren(false); content.setClipToPadding(false);
         scroll = new ScrollView(ui.context); scroll.setTag("puntivia.sheetReading");
         scroll.setPadding(ui.dp(4), 0, ui.dp(4), 0);
@@ -102,7 +102,7 @@ final class InspectorSheet {
         dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         dialog.getWindow().setDimAmount(.32f);
         dialog.getWindow().setStatusBarColor(Color.TRANSPARENT);
-        dialog.getWindow().setNavigationBarColor(ui.surface);
+        dialog.getWindow().setNavigationBarColor(ui.canvas);
         if (Build.VERSION.SDK_INT >= 28) dialog.getWindow().setNavigationBarDividerColor(Color.TRANSPARENT);
         if (Build.VERSION.SDK_INT >= 29) dialog.getWindow().setNavigationBarContrastEnforced(false);
         if (Build.VERSION.SDK_INT >= 30) dialog.getWindow().setDecorFitsSystemWindows(false);
