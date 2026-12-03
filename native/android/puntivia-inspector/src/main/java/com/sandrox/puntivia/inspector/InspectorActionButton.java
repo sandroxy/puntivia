@@ -16,6 +16,11 @@ import android.widget.Button;
 
 /** Shared action states keep the accent unchanged and clip feedback to the visible outline. */
 final class InspectorActionButton extends Button {
+    enum Elevation {
+        RAISED(3, 1), NAVIGATION(1, 0);
+        final int restingDp, pressedDp;
+        Elevation(int restingDp, int pressedDp) { this.restingDp = restingDp; this.pressedDp = pressedDp; }
+    }
     InspectorActionButton(InspectorViews ui) {
         super(ui.context);
         setAllCaps(false); setTextSize(15); setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -27,6 +32,9 @@ final class InspectorActionButton extends Button {
     }
 
     static void style(View control, InspectorViews ui, boolean primary, boolean destructive, int radius) {
+        style(control, ui, primary, destructive, radius, Elevation.RAISED);
+    }
+    static void style(View control, InspectorViews ui, boolean primary, boolean destructive, int radius, Elevation elevation) {
         int color = destructive ? 0xffa6382c : ui.accent;
         int foreground = primary ? InspectorPalette.foreground(color) : color;
         ColorStateList ink = new ColorStateList(new int[][] {new int[] {-android.R.attr.state_enabled}, new int[] {}},
@@ -53,8 +61,8 @@ final class InspectorActionButton extends Button {
         }
         StateListAnimator states = new StateListAnimator();
         states.addState(new int[]{-android.R.attr.state_enabled}, feedback(control, 1f, 0));
-        states.addState(new int[]{android.R.attr.state_enabled, android.R.attr.state_pressed}, feedback(control, .98f, ui.dp(1)));
-        states.addState(new int[]{}, feedback(control, 1f, ui.dp(3)));
+        states.addState(new int[]{android.R.attr.state_enabled, android.R.attr.state_pressed}, feedback(control, .98f, ui.dp(elevation.pressedDp)));
+        states.addState(new int[]{}, feedback(control, 1f, ui.dp(elevation.restingDp)));
         control.setStateListAnimator(states);
     }
 

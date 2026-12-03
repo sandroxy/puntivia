@@ -33,7 +33,7 @@ final class InspectorToolbarActions {
         button.setMinHeight(ui.dp(44));
         button.setMinWidth(ui.dp(44));
         button.setTextSize(14);
-        InspectorActionButton.style(button, ui, submission, destructive, 22);
+        InspectorActionButton.style(button, ui, submission, destructive, 22, InspectorActionButton.Elevation.NAVIGATION);
         if (destructive) destructiveItems.add(button);
         if (icon != 0) {
             android.graphics.drawable.Drawable drawing = ui.context.getDrawable(icon).mutate();
@@ -53,7 +53,7 @@ final class InspectorToolbarActions {
             more.setContentDescription(ui.s(pv_more_actions));
             more.setText("···");
             more.setMinHeight(ui.dp(44));
-            InspectorActionButton.style(more, ui, false, false, 22);
+            InspectorActionButton.style(more, ui, false, false, 22, InspectorActionButton.Elevation.NAVIGATION);
             append(more);
         } else for (TextView item : secondary) append(item);
         if (primary != null) {
@@ -73,7 +73,7 @@ final class InspectorToolbarActions {
         primary.setVisibility(loading ? View.INVISIBLE : View.VISIBLE);
         progress.setVisibility(loading ? View.VISIBLE : View.GONE);
         primarySlot.setBackground(loading ? ui.shape(ui.accent, 22, false) : null);
-        primarySlot.setElevation(loading ? ui.dp(3) : 0);
+        primarySlot.setElevation(loading ? ui.dp(InspectorActionButton.Elevation.NAVIGATION.restingDp) : 0);
         progress.setContentDescription((primary.getText().length() > 0 ? primary.getText() : primary.getContentDescription()) + " · " + ui.s(pv_query_loading));
     }
     private void append(View item) {

@@ -27,23 +27,28 @@ extension UIColor {
 
 /// Buttons keep the exact accent; secondary actions use a quiet neutral boundary.
 struct InspectorButtonSurface: ViewModifier {
+  enum Elevation { case raised, navigation }
   @Environment(\.inspectorPalette) private var palette
   @Environment(\.isEnabled) private var enabled
   @Environment(\.inspectorPressed) private var pressed
   var primary = false
   var destructive = false
   var radius: CGFloat = 10
+  var elevation: Elevation = .raised
   func body(content: Content) -> some View {
     let color = destructive ? UIColor.pvDestructive : palette.accent
     let fill: UIColor = !enabled ? .pvWash : primary ? color : .pvButtonSurface
     let ink: UIColor = !enabled ? .pvMuted : primary ? color.pvForeground : color
     let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+    let navigation = elevation == .navigation
     content.foregroundColor(Color(uiColor: ink))
       .clipShape(shape)
       .background {
         shape.fill(Color(uiColor: fill))
           .overlay(shape.strokeBorder(Color(uiColor: .pvLine).opacity(0.65), lineWidth: primary ? 0 : 0.5))
-          .shadow(color: .black.opacity(enabled ? 0.16 : 0), radius: pressed ? 1 : 4, x: 0, y: pressed ? 1 : 2)
+          .shadow(color: .black.opacity(enabled ? (navigation ? 0.06 : 0.16) : 0),
+                  radius: navigation ? (pressed ? 0.5 : 1.5) : (pressed ? 1 : 4),
+                  x: 0, y: navigation ? (pressed ? 0 : 0.5) : (pressed ? 1 : 2))
       }
       .contentShape(shape)
   }

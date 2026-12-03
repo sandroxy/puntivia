@@ -96,7 +96,7 @@ final class InspectorToolLayout {
             arrow.setContentDescription(parent);
             bar.addView(arrow, u.square(48));
             tap(arrow, "back", back);
-            InspectorActionButton.style(arrow, u, false, false, 14);
+            InspectorActionButton.style(arrow, u, false, false, 14, InspectorActionButton.Elevation.NAVIGATION);
         } else {
             ImageView brand = u.icon(R.drawable.pv_art_brand, u.accent);
             brand.setPadding(u.dp(5), 0, u.dp(5), 0);
