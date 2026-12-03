@@ -1,6 +1,5 @@
 package com.sandrox.puntivia.inspector;
 
-import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.view.Gravity;
@@ -49,9 +48,13 @@ final class InspectorHistoryPage {
         if (tools.page == InspectorTools.Page.HISTORY_RECORD) { detail(); return; }
         InspectorHistory history = host.history;
         layout.surface.toolbarActions.add(pv_history_diagnostics, "historyDiagnostics", false, R.drawable.pv_pulse, () -> tools.open(InspectorTools.Page.HISTORY_DIAGNOSTICS));
-        clear = layout.surface.toolbarActions.add(pv_history_clear, "historyClear", false, R.drawable.pv_trash, true, () ->
-            InspectorActionButton.show(new AlertDialog.Builder(layout.u.context).setTitle(pv_history_clear).setMessage(pv_history_clear_confirm)
-                .setNegativeButton(android.R.string.cancel, null).setPositiveButton(pv_history_clear, (dialog, button) -> history.clear()), layout.u, true));
+        clear = layout.surface.toolbarActions.add(pv_history_clear, "historyClear", false, R.drawable.pv_trash, true, () -> {
+            InspectorDialog dialog = new InspectorDialog(layout.u);
+            dialog.setTitle(pv_history_clear); dialog.setMessage(s(pv_history_clear_confirm));
+            dialog.setButton(android.content.DialogInterface.BUTTON_NEGATIVE, s(android.R.string.cancel), false, null);
+            dialog.setButton(android.content.DialogInterface.BUTTON_POSITIVE, s(pv_history_clear), true, (d, which) -> history.clear());
+            dialog.show();
+        });
         if (!host.runtime.hasConsent()) {
             layout.note(s(pv_history_consent));
             layout.button(layout.page, pv_grant, "historyGrant", 0, host::accessAction, false);

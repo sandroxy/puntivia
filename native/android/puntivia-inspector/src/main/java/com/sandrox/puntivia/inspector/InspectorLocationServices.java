@@ -2,7 +2,6 @@ package com.sandrox.puntivia.inspector;
 
 import android.view.View;
 
-import android.app.AlertDialog;
 import android.app.Notification;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -183,7 +182,7 @@ final class InspectorLocationServices {
     private void choosePoint() {
         layout.menu(s(pv_query_input), new String[]{s(pv_sample_scope), s(pv_beijing_input), s(pv_tokyo_input), s(pv_edit_coordinates)}, new String[]{"sample_scope", "beijing_input", "tokyo_input", "edit_coordinates"}, inputSource, which -> invoke(() -> {
             if (which == 3) {
-                layout.form(title(tools.page), new int[]{pv_edit_coordinates}, new String[]{""}, values -> {
+                layout.form(pv_query_input, new int[]{pv_edit_coordinates}, new String[]{""}, values -> {
                     input = parse(values[0], host.runtime.coordinateSystem); inputSource = which; record(host.fmt.point(input));
                 });
                 return;
@@ -241,7 +240,7 @@ final class InspectorLocationServices {
         action(group, pv_wifi_settings, () -> host.startActivity(LocationOperations.wifiSettings()));
         action(group, pv_alert_location, () -> {
             if (reminder != null) { reminder.close(); reminder = null; record(s(pv_stop)); return; }
-            layout.form(title(tools.page), new int[]{pv_edit_coordinates, pv_radius_metres}, new String[]{coordinateText(), ""}, values -> {
+            layout.form(pv_alert_location, new int[]{pv_edit_coordinates, pv_radius_metres}, new String[]{coordinateText(), ""}, values -> {
                 GeoPoint center = parse(values[0], host.runtime.coordinateSystem);
                 if (!ensureWatch()) return;
                 reminder = ops.remind(center, Float.parseFloat(values[1]), distance -> record(s(pv_alert_location) + " · " + Math.round(distance) + " m"));
@@ -337,18 +336,15 @@ final class InspectorLocationServices {
                 layout.row(panel, "fenceStatus", s(pv_fence_status), "", 0, null)
                         .value(Integer.toString(value.providerStatus));
                 layout.button(layout.page, pv_remove_fence, "removeFence", R.drawable.pv_stop,
-                        ()
-                                -> InspectorActionButton.show(new AlertDialog.Builder(host.ui.context)
-                                        .setTitle(s(pv_remove_confirm))
-                                        .setMessage(value.label + " · " + value.id)
-                                        .setNegativeButton(android.R.string.cancel, null)
-                                        .setPositiveButton(s(pv_remove_fence), (d, w) -> invoke(() -> {
-                                            if (fences.remove(value.id)) {
-                                                record
-                                                (s(pv_remove_fence) + " · " + value.id);
-                                                tools.back();
-                                            }
-                                        })), host.ui, true),
+                        () -> {
+                            InspectorDialog dialog = new InspectorDialog(host.ui);
+                            dialog.setTitle(s(pv_remove_confirm)); dialog.setMessage(value.label + " · " + value.id);
+                            dialog.setButton(android.content.DialogInterface.BUTTON_NEGATIVE, s(android.R.string.cancel), false, null);
+                            dialog.setButton(android.content.DialogInterface.BUTTON_POSITIVE, s(pv_remove_fence), true, (d, which) -> invoke(() -> {
+                                if (fences.remove(value.id)) { record(s(pv_remove_fence) + " · " + value.id); tools.back(); }
+                            }));
+                            dialog.show();
+                        },
                         false, true);
                 return;
             }

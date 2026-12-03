@@ -1,6 +1,5 @@
 package com.sandrox.puntivia.inspector;
 
-import android.app.AlertDialog;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -501,11 +500,13 @@ final class InspectorMapLab {
         for (int i = 0; i < ids.length; i++) ids[i] = id(labels[i]);
         layout.menu(cityName, options, ids, -2, index -> {
             Runnable apply = () -> invoke(() -> status(cityName + " · " + s(labels[index]) + " · " + offline.apply(actions[index], cityId)));
-            if (actions[index] == OfflineMaps.Action.REMOVE)
-                InspectorActionButton.show(new AlertDialog.Builder(host.ui.context).setTitle(pv_remove_package)
-                        .setMessage(cityName + "\n\n" + s(pv_remove_package_confirm)).setNegativeButton(android.R.string.cancel, null)
-                        .setPositiveButton(pv_remove_package, (dialog, button) -> apply.run()), host.ui, true);
-            else apply.run();
+            if (actions[index] == OfflineMaps.Action.REMOVE) {
+                InspectorDialog dialog = new InspectorDialog(host.ui);
+                dialog.setTitle(pv_remove_package); dialog.setMessage(cityName + "\n\n" + s(pv_remove_package_confirm));
+                dialog.setButton(android.content.DialogInterface.BUTTON_NEGATIVE, s(android.R.string.cancel), false, null);
+                dialog.setButton(android.content.DialogInterface.BUTTON_POSITIVE, s(pv_remove_package), true, (d, which) -> apply.run());
+                dialog.show();
+            } else apply.run();
         }, installed ? 2 : -1);
     }
     void surfaceClosed() { if (examples != null) examples.close(); examples = null; map = null; }

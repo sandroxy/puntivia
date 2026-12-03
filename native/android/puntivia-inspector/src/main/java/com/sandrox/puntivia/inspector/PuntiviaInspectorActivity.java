@@ -65,49 +65,14 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     /** Presents the host's own privacy copy using the standalone inspector's surface and typography. */
     protected final void showPrivacyNotice(
             String title, String message, String confirm, String later, Consumer<Boolean> decision) {
-        android.app.Dialog dialog = new android.app.Dialog(this);
-        LinearLayout panel = ui.column();
-        panel.setBackground(ui.shape(ui.surface, 20, false));
-        panel.setPadding(ui.dp(19), ui.dp(19), ui.dp(19), ui.dp(19));
-        android.widget.TextView heading = ui.text(21, ui.ink, true);
-        heading.setText(title);
-        panel.addView(heading);
-        android.widget.TextView body = ui.text(13, ui.sub, false);
-        body.setText(message);
-        body.setLineSpacing(ui.dp(3), 1);
-        body.setPadding(0, ui.dp(9), 0, ui.dp(15));
-        panel.addView(body);
-        for (boolean agree : new boolean[] {true, false}) {
-            android.widget.TextView button = ui.text(14, agree ? ui.palette.onAccent : ui.ink, true);
-            button.setGravity(android.view.Gravity.CENTER);
-            button.setText(agree ? confirm : later);
-            button.setMinimumHeight(ui.dp(48));
-            button.setFocusable(true);
-            InspectorActionButton.style(button, ui, agree, false, 10);
-            button.setTag(agree ? "puntivia.consentAllow" : "puntivia.consentLater");
-            button.setOnClickListener(v -> {
-                dialog.dismiss();
-                decision.accept(agree);
-            });
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-            if (!agree)
-                params.topMargin = ui.dp(7);
-            panel.addView(button, params);
-        }
-        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
-        scroll.addView(panel);
-        dialog.setContentView(scroll);
-        android.view.Window window = dialog.getWindow();
-        window.setBackgroundDrawableResource(android.R.color.transparent);
-        window.setDimAmount(.36f);
+        InspectorDialog dialog = new InspectorDialog(ui);
+        dialog.setTitle(title); dialog.setMessage(message);
+        dialog.setButton(android.content.DialogInterface.BUTTON_NEGATIVE, later, false, (d, which) -> decision.accept(false));
+        dialog.setButton(android.content.DialogInterface.BUTTON_POSITIVE, confirm, false, (d, which) -> decision.accept(true));
+        dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).setTag("puntivia.consentLater");
+        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setTag("puntivia.consentAllow");
         dialog.setOnCancelListener(d -> decision.accept(false));
         dialog.show();
-        window.setLayout(Math.min(ui.dp(330),
-                                 Math.max(ui.dp(160),
-                                         (ui.root.getWidth() > 0 ? ui.root.getWidth()
-                                                                 : getResources().getDisplayMetrics().widthPixels)
-                                                 - ui.dp(52))),
-                -2);
     }
     protected void changeConsent(boolean granted) {}
     protected boolean providesAccessControls() {
@@ -698,15 +663,25 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         input.setTextSize(15); input.setTextColor(ui.ink); input.setHintTextColor(ui.muted);
         input.setMinimumHeight(ui.dp(48)); input.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
         input.setBackground(ui.shape(ui.wash, 10, false));
-        LinearLayout form = ui.column(); form.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(12)); form.addView(input);
         input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         if (referenceRadiusMeters != null) input.setText(String.valueOf(referenceRadiusMeters));
         input.selectAll();
         input.setContentDescription(getString(pv_target_range));
-        InspectorFormDialog dialog = new InspectorFormDialog(ui);
-        dialog.setTitle(pv_target_range); dialog.setView(form);
-        dialog.setButton(-2, getString(android.R.string.cancel), (android.content.DialogInterface.OnClickListener) null);
-        dialog.setButton(-1, getString(android.R.string.ok), (android.content.DialogInterface.OnClickListener) null);
+        InspectorDialog dialog = new InspectorDialog(ui);
+        dialog.setTitle(pv_target_range); dialog.setMessage(getString(pv_radius_positive)); dialog.setView(input);
+        dialog.setButton(-2, getString(android.R.string.cancel), false, null);
+        dialog.setButton(-1, getString(pv_apply), false, null);
+        dialog.getButton(-1).setEnabled(referenceRadiusMeters != null);
+        input.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
+            public void onTextChanged(CharSequence text, int start, int before, int count) {}
+            public void afterTextChanged(android.text.Editable text) {
+                boolean valid;
+                try { valid = Integer.parseInt(text.toString()) > 0; }
+                catch (NumberFormatException error) { valid = false; }
+                dialog.getButton(-1).setEnabled(valid);
+            }
+        });
         dialog.setOnShowListener(ignored -> dialog.getButton(-1).setOnClickListener(view -> {
             try {
                 setReferenceRadius(Integer.parseInt(input.getText().toString()));

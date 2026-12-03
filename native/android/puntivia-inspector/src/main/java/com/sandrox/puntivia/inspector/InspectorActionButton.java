@@ -17,7 +17,7 @@ import android.widget.Button;
 /** Shared action states keep the accent unchanged and clip feedback to the visible outline. */
 final class InspectorActionButton extends Button {
     enum Elevation {
-        RAISED(3, 1), NAVIGATION(1, 0);
+        RAISED(3, 1), NAVIGATION(1, 0), EMBEDDED(0, 0);
         final int restingDp, pressedDp;
         Elevation(int restingDp, int pressedDp) { this.restingDp = restingDp; this.pressedDp = pressedDp; }
     }
@@ -74,22 +74,20 @@ final class InspectorActionButton extends Button {
         return animation;
     }
 
-    static void dialog(android.app.AlertDialog dialog, InspectorViews ui, boolean destructive) {
-        for (int which : new int[]{android.app.AlertDialog.BUTTON_POSITIVE, android.app.AlertDialog.BUTTON_NEGATIVE, android.app.AlertDialog.BUTTON_NEUTRAL}) {
-            Button button = dialog.getButton(which);
-            if (button == null) continue;
-            button.setAllCaps(false); button.setMinimumHeight(ui.dp(44));
-            style(button, ui, which == android.app.AlertDialog.BUTTON_POSITIVE,
-                    destructive && which == android.app.AlertDialog.BUTTON_POSITIVE, 10);
-            if (button.getLayoutParams() instanceof android.view.ViewGroup.MarginLayoutParams) {
-                android.view.ViewGroup.MarginLayoutParams bounds = (android.view.ViewGroup.MarginLayoutParams) button.getLayoutParams();
-                bounds.setMarginStart(ui.dp(8)); button.setLayoutParams(bounds);
-            }
-        }
-    }
-
-    static android.app.AlertDialog show(android.app.AlertDialog.Builder builder, InspectorViews ui, boolean destructive) {
-        android.app.AlertDialog dialog = builder.show(); dialog(dialog, ui, destructive); return dialog;
+    static void dialog(Button button, InspectorViews ui, boolean primary, boolean destructive) {
+        boolean filled = primary && !destructive;
+        style(button, ui, filled, destructive, 24, Elevation.EMBEDDED);
+        button.setAllCaps(false); button.setTextSize(16);
+        button.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        button.setMinWidth(0); button.setMinimumWidth(0);
+        button.setMinHeight(ui.dp(48)); button.setMinimumHeight(ui.dp(48));
+        button.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
+        int ink = destructive ? ui.bad : filled ? ui.palette.onAccent : ui.ink;
+        int[][] states = {new int[]{-android.R.attr.state_enabled}, new int[]{}};
+        button.setTextColor(new ColorStateList(states, new int[]{ui.muted, ink}));
+        android.graphics.drawable.GradientDrawable fill = ui.shape(ui.wash, 24, false);
+        fill.setColor(new ColorStateList(states, new int[]{ui.wash, filled ? ui.accent : ui.wash}));
+        button.setBackground(fill);
     }
 
 }

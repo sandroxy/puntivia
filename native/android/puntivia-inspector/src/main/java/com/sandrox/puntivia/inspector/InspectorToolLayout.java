@@ -26,7 +26,6 @@ final class InspectorToolLayout {
     void form(int title, int[] names, String[] initial, java.util.function.Consumer<String[]> confirmed) {
         LinearLayout box = new LinearLayout(u.context);
         box.setOrientation(LinearLayout.VERTICAL);
-        pad(box, 18, 5);
         EditText[] fields = new EditText[names.length];
         for (int i = 0; i < names.length; i++) {
             TextView label = text(u.s(names[i]), 12, u.sub, true);
@@ -36,12 +35,11 @@ final class InspectorToolLayout {
             fields[i].setContentDescription(u.s(names[i])); fields[i].setText(initial[i]); fields[i].setSingleLine(names[i] != pv_vertices);
             box.addView(fields[i]);
         }
-        android.widget.ScrollView scroll = new android.widget.ScrollView(u.context); scroll.addView(box);
-        InspectorFormDialog dialog = new InspectorFormDialog(u);
-        dialog.setTitle(title); dialog.setView(scroll);
-        dialog.setButton(android.app.AlertDialog.BUTTON_NEGATIVE, u.context.getString(android.R.string.cancel), (android.content.DialogInterface.OnClickListener) null);
-        dialog.setButton(android.app.AlertDialog.BUTTON_POSITIVE, u.context.getString(android.R.string.ok), (android.content.DialogInterface.OnClickListener) null);
-        dialog.setOnShowListener(ignored -> dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+        InspectorDialog dialog = new InspectorDialog(u);
+        dialog.setTitle(title); dialog.setView(box);
+        dialog.setButton(android.content.DialogInterface.BUTTON_NEGATIVE, u.s(android.R.string.cancel), false, null);
+        dialog.setButton(android.content.DialogInterface.BUTTON_POSITIVE, u.s(pv_apply), false, null);
+        dialog.setOnShowListener(ignored -> dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener(v -> {
             String[] values = new String[names.length];
             for (int i = 0; i < names.length; i++) values[i] = fields[i].getText().toString().trim();
             try { confirmed.accept(values); dialog.dismiss(); }
