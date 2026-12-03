@@ -59,6 +59,7 @@ final class InspectorToolbarActions {
         if (primary != null) {
             if (primary.getParent() instanceof ViewGroup) ((ViewGroup) primary.getParent()).removeView(primary);
             primarySlot = new android.widget.FrameLayout(ui.context);
+            primarySlot.setClipChildren(false);
             primarySlot.addView(primary, new android.widget.FrameLayout.LayoutParams(-2, -2));
             progress = new android.widget.ProgressBar(ui.context);
             progress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(ui.palette.onAccent));
@@ -72,6 +73,7 @@ final class InspectorToolbarActions {
         primary.setVisibility(loading ? View.INVISIBLE : View.VISIBLE);
         progress.setVisibility(loading ? View.VISIBLE : View.GONE);
         primarySlot.setBackground(loading ? ui.shape(ui.accent, 22, false) : null);
+        primarySlot.setElevation(loading ? ui.dp(3) : 0);
         progress.setContentDescription((primary.getText().length() > 0 ? primary.getText() : primary.getContentDescription()) + " · " + ui.s(pv_query_loading));
     }
     private void append(View item) {

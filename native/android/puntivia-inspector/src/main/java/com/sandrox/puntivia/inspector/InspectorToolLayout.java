@@ -82,6 +82,7 @@ final class InspectorToolLayout {
         view.setClipToOutline(view.getBackground() != null);
     }
     void heading(String title, String scope, Runnable back, String parent, boolean home, Runnable trailing) {
+        surface.showScroll();
         page.removeAllViews();
         surface.toolbarActions.clear();
         surface.pinned.removeAllViews();

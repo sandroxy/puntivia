@@ -256,7 +256,7 @@ final class InspectorViews {
         dockSurface = new FrameLayout(context);
         dockSurface.setTag("puntivia.dock");
         dockSurface.setPadding(dp(5), dp(5), dp(5), dp(5));
-        dockSurface.setBackground(shape(dock, 30, true));
+        dockSurface.setBackground(shape(dock, 30, false));
         dockSurface.setElevation(dp(5));
         selectionLens = new View(context);
         selectionLens.setBackground(shape(selectedColor, 25, false));

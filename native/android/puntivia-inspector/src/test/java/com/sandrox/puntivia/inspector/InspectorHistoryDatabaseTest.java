@@ -68,4 +68,38 @@ public final class InspectorHistoryDatabaseTest {
             database.clear(); assertEquals(0, database.read(null, 50, 103).total());
         }
     }
+    @Test public void tenThousandRecordsKeepFilteredPagesBoundedAcrossReopen() throws Exception {
+        File file = new File(directory.newFolder(), "history.sqlite");
+        List<InspectorHistoryDatabase.Record> batch = new ArrayList<>();
+        Map<String,String> fields = Collections.singletonMap("payload", String.join("", Collections.nCopies(1200, "x")));
+        for (int i = 0; i < 10080; i++) batch.add(record(String.format(Locale.ROOT, "%05d", i), 100000 + i / 2,
+                i % 3 == 0 ? "sampleOutOfOrder" : "fixAccepted", fields));
+        try (InspectorHistoryDatabase database = new InspectorHistoryDatabase(file)) { database.append(batch, 110000); }
+        try (InspectorHistoryDatabase database = new InspectorHistoryDatabase(file)) {
+            long start = System.nanoTime();
+            InspectorHistoryDatabase.Page page = database.read(null, 50, 110000);
+            assertEquals(10000, page.total()); assertEquals(50, page.records.size()); assertEquals("10079", page.records.get(0).id);
+            assertEquals("00080", database.read(null, 50, 9950, 110000).records.get(49).id);
+            InspectorHistoryDatabase.Page filtered = database.read("discarded", 50, 3000, 110000);
+            assertEquals(50, filtered.records.size());
+            for (InspectorHistoryDatabase.Record record : filtered.records) assertEquals("discarded", record.category());
+            database.append(batch.subList(10000, 10080), 110000);
+            InspectorHistoryDatabase.Page repeated = database.read(null, 50, 110000);
+            assertEquals(page.counts, repeated.counts); assertEquals(page.bytes, repeated.bytes);
+            System.out.println("History 10k: reopen/read/deep-page/filter/deduplicate checks ms=" + (System.nanoTime() - start) / 1000000);
+        }
+    }
+    @Test public void failedBatchRollsBackEvictionsAndCachedSummary() throws Exception {
+        try (InspectorHistoryDatabase database = new InspectorHistoryDatabase(null, 2, 2048, 100)) {
+            database.append(Arrays.asList(record("1", 100), record("2", 101)), 101);
+            InspectorHistoryDatabase.Page before = database.read(null, 50, 101);
+            InspectorHistoryDatabase.Record huge = record("huge", 102, "fixAccepted",
+                    Collections.singletonMap("payload", String.join("", Collections.nCopies(4096, "x"))));
+            assertThrows(IllegalArgumentException.class, () -> database.append(Arrays.asList(record("3", 102), huge), 102));
+            InspectorHistoryDatabase.Page after = database.read(null, 50, 102);
+            assertEquals(ids(before), ids(after)); assertEquals(before.counts, after.counts); assertEquals(before.bytes, after.bytes);
+            database.append(record("3", 102), 102);
+            assertEquals(Arrays.asList("3", "2"), ids(database.read(null, 50, 102)));
+        }
+    }
 }

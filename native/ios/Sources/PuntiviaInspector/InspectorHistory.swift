@@ -75,7 +75,7 @@ private final class InspectorHistoryWorker {
         let batch = pending; pending.removeAll(keepingCapacity: true)
         perform({ database in
             let now = Self.now()
-            for record in batch { try database.append(record, now: now) }
+            try database.append(batch, now: now)
         }, finished: { [weak self] in self?.saving = false; self?.flushSamples() })
     }
     private nonisolated static func now() -> Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
@@ -111,7 +111,7 @@ private final class InspectorHistoryWorker {
         let worker = worker, remaining = pending; pending.removeAll()
         queue.async {
             if !remaining.isEmpty {
-                do { let database = try worker.open(); for record in remaining { try database.append(record, now: Self.now()) } }
+                do { let database = try worker.open(); try database.append(remaining, now: Self.now()) }
                 catch { NSLog("Puntivia history close: %@", String(describing: error)) }
             }
             worker.database = nil

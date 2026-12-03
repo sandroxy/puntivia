@@ -85,11 +85,19 @@ extension UIColor {
     action(button, primary: primary, radius: 24, fontSize: 13)
   }
 
+  static func elevation(_ button: UIButton, active: Bool, pressed: Bool) {
+    button.layer.shadowColor = UIColor.black.cgColor
+    button.layer.shadowOpacity = active ? 0.16 : 0
+    button.layer.shadowRadius = pressed ? 1 : 4
+    button.layer.shadowOffset = CGSize(width: 0, height: pressed ? 1 : 2)
+  }
+
   static func action(_ button: UIButton, primary: Bool = false, radius: CGFloat = 10, fontSize: CGFloat = 14) {
-    button.clipsToBounds = true; button.layer.cornerRadius = radius; button.layer.cornerCurve = .continuous
+    button.clipsToBounds = false; button.layer.cornerRadius = radius; button.layer.cornerCurve = .continuous
     button.configurationUpdateHandler = { control in
       let accent = control.tintColor ?? .pvAccent
       let inactive = !control.isEnabled && control.configuration?.showsActivityIndicator != true
+      elevation(control, active: !inactive, pressed: control.isHighlighted)
       let fill: UIColor = inactive ? .pvWash : primary ? accent : .pvButtonSurface
       let ink: UIColor = inactive ? .pvMuted : primary ? accent.pvForeground : accent
       var config = control.configuration ?? .plain()

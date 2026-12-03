@@ -46,7 +46,7 @@ import SwiftUI
         if history.loading { UI.row(t("history_loading")) }
         else if history.page.records.isEmpty { UI.row(t(history.category == nil ? "history_empty" : "history_filtered_empty")) }
         else {
-            VStack(spacing: 0) {
+            LazyVStack(spacing: 0) {
                 ForEach(history.page.records) { record in
                     Button { screen.openHistory(record) } label: {
                         UI.row(t.historyOutcome(record.outcome), value: accuracy(record),
@@ -71,8 +71,8 @@ import SwiftUI
         record.fields["accuracyMeters"].flatMap(Double.init).map { String(format: "±%.1f m", $0) } ?? "—"
     }
     private func clock(_ ms: Int64) -> String {
-        let formatter = DateFormatter(); formatter.locale = t.locale; formatter.dateStyle = .short; formatter.timeStyle = .medium
-        return formatter.string(from: Date(timeIntervalSince1970: Double(ms) / 1000))
+        Date(timeIntervalSince1970: Double(ms) / 1000)
+            .formatted(Date.FormatStyle(date: .numeric, time: .standard).locale(t.locale))
     }
 }
 

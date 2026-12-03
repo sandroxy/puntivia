@@ -29,6 +29,7 @@ extension UIColor {
 struct InspectorButtonSurface: ViewModifier {
   @Environment(\.inspectorPalette) private var palette
   @Environment(\.isEnabled) private var enabled
+  @Environment(\.inspectorPressed) private var pressed
   var primary = false
   var destructive = false
   var radius: CGFloat = 10
@@ -38,9 +39,13 @@ struct InspectorButtonSurface: ViewModifier {
     let ink: UIColor = !enabled ? .pvMuted : primary ? color.pvForeground : color
     let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
     content.foregroundColor(Color(uiColor: ink))
-      .background(Color(uiColor: fill), in: shape)
-      .overlay(shape.strokeBorder(Color(uiColor: .pvLine).opacity(0.65), lineWidth: primary ? 0 : 0.5))
-      .clipShape(shape).contentShape(shape)
+      .clipShape(shape)
+      .background {
+        shape.fill(Color(uiColor: fill))
+          .overlay(shape.strokeBorder(Color(uiColor: .pvLine).opacity(0.65), lineWidth: primary ? 0 : 0.5))
+          .shadow(color: .black.opacity(enabled ? 0.16 : 0), radius: pressed ? 1 : 4, x: 0, y: pressed ? 1 : 2)
+      }
+      .contentShape(shape)
   }
 }
 
@@ -63,21 +68,29 @@ struct InspectorPressStyle: ButtonStyle {
   @ViewBuilder func makeBody(configuration: Configuration) -> some View {
     let scale = configuration.isPressed && !reduceMotion ? 0.98 : 1.0
     if #available(iOS 17.0, *) {
-      configuration.label.saturation(enabled ? 1 : 0)
+      configuration.label.environment(\.inspectorPressed, configuration.isPressed && enabled).saturation(enabled ? 1 : 0)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.14)) { content in
           content.scaleEffect(scale)
         }
     } else {
       // Keep feedback local on systems without scoped animation; never animate result-driven layout.
-      configuration.label.saturation(enabled ? 1 : 0).scaleEffect(scale)
+      configuration.label.environment(\.inspectorPressed, configuration.isPressed && enabled).saturation(enabled ? 1 : 0).scaleEffect(scale)
     }
   }
+}
+
+private struct InspectorPressedKey: EnvironmentKey {
+  static let defaultValue = false
 }
 
 private struct InspectorPaletteKey: EnvironmentKey {
   static let defaultValue = InspectorPalette(accent: .pvAccent)
 }
 extension EnvironmentValues {
+  var inspectorPressed: Bool {
+    get { self[InspectorPressedKey.self] }
+    set { self[InspectorPressedKey.self] = newValue }
+  }
   var inspectorPalette: InspectorPalette {
     get { self[InspectorPaletteKey.self] }
     set { self[InspectorPaletteKey.self] = newValue }

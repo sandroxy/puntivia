@@ -54,7 +54,7 @@ final class InspectorTools {
     private final InspectorToolLayout layout;
     private InspectorViews ui;
     private final Deque<Page> path = new ArrayDeque<>();
-    private final EnumMap<Page, Integer> positions = new EnumMap<>(Page.class);
+    private final EnumMap<Page, InspectorToolSurface.ReadingPosition> positions = new EnumMap<>(Page.class);
     private final InspectorSettings settings;
     private final InspectorMapDirectory directory;
     final InspectorLocationServices services;
@@ -221,7 +221,7 @@ final class InspectorTools {
             push = false;
         }
         if (selected != page) {
-            positions.put(page, layout.surface.scroll.getScrollY());
+            positions.put(page, layout.surface.position());
             if (push) {
                 path.addLast(page);
                 positions.remove(selected);
@@ -340,16 +340,16 @@ final class InspectorTools {
             default: settings.show(); break;
         }
         if (pendingInputs != null) { visitInputs(layout.surface, true); pendingInputs = null; }
-        int offset = positions.getOrDefault(selected, 0);
+        InspectorToolSurface.ReadingPosition position = positions.get(selected);
         layout.surface.scroll.post(() -> {
             if (page == selected)
-                layout.surface.scroll.scrollTo(0, offset);
+                layout.surface.restore(position);
         });
         update();
     }
     boolean atRoot() { return path.isEmpty(); }
     void rememberScroll() {
-        positions.put(page, layout.surface.scroll.getScrollY());
+        positions.put(page, layout.surface.position());
         pendingInputs = new HashMap<>();
         visitInputs(layout.surface, false);
     }

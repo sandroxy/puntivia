@@ -97,7 +97,7 @@ final class InspectorHistory implements AutoCloseable {
         if (closed || saving || pending.isEmpty()) return;
         saving = true;
         java.util.List<InspectorHistoryDatabase.Record> batch = new java.util.ArrayList<>(pending); pending.clear();
-        perform(db -> { long now = System.currentTimeMillis(); for (InspectorHistoryDatabase.Record record : batch) db.append(record, now); },
+        perform(db -> { db.append(batch, System.currentTimeMillis()); },
                 () -> { saving = false; flushSamples(); });
     }
     @Override public void close() {
@@ -108,7 +108,7 @@ final class InspectorHistory implements AutoCloseable {
             try {
                 if (!remaining.isEmpty()) {
                     if (database == null) database = new InspectorHistoryDatabase(file);
-                    for (InspectorHistoryDatabase.Record record : remaining) database.append(record, System.currentTimeMillis());
+                    database.append(remaining, System.currentTimeMillis());
                 }
             } catch (Exception error) { android.util.Log.e("Puntivia", "Unable to finish history writes", error); }
             finally { if (database != null) database.close(); }

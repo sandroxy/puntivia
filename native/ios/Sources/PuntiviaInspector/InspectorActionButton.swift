@@ -10,7 +10,7 @@ import UIKit
     titleLabel?.adjustsFontForContentSizeCategory = true
     titleLabel?.numberOfLines = 0; titleLabel?.textAlignment = .center
     contentEdgeInsets = .init(top: 12, left: 16, bottom: 12, right: 16)
-    layer.cornerRadius = 10; layer.cornerCurve = .continuous; clipsToBounds = true
+    layer.cornerRadius = 10; layer.cornerCurve = .continuous; clipsToBounds = false
     let minimumHeight = heightAnchor.constraint(greaterThanOrEqualToConstant: compact ? 44 : 48)
     minimumHeight.priority = .init(999); minimumHeight.isActive = true
     updateColors()
@@ -34,6 +34,10 @@ import UIKit
   override func traitCollectionDidChange(_ previous: UITraitCollection?) {
     super.traitCollectionDidChange(previous); updateColors()
   }
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: layer.cornerRadius).cgPath
+  }
   private func updateColors() {
     let accent = (tintColor ?? .pvAccent).resolvedColor(with: traitCollection)
     let foreground = primary ? accent.pvForeground : accent
@@ -41,6 +45,7 @@ import UIKit
     setTitleColor(.pvMuted, for: .disabled)
     imageView?.tintColor = isEnabled ? foreground : .pvMuted
     backgroundColor = !isEnabled ? .pvWash : primary ? accent : .pvButtonSurface
+    InspectorStyle.elevation(self, active: isEnabled, pressed: isHighlighted)
     layer.borderWidth = primary ? 0 : 0.5
     layer.borderColor = UIColor.pvLine.withAlphaComponent(0.65).resolvedColor(with: traitCollection).cgColor
   }

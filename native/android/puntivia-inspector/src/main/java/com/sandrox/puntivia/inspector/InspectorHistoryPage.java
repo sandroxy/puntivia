@@ -6,6 +6,9 @@ import android.content.ClipboardManager;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
+import android.widget.BaseAdapter;
+import android.widget.ListView;
+import android.view.ViewGroup;
 import android.widget.TextView;
 import com.sandrox.puntivia.location.BaiduLocationSettings;
 import java.text.SimpleDateFormat;
@@ -27,10 +30,18 @@ final class InspectorHistoryPage {
     private com.sandrox.puntivia.location.LocationProblem mapError;
     private InspectorHistoryDatabase.Page rendered;
     private LinearLayout records;
+    private ListView list;
+    private RecordAdapter adapter;
+    private InspectorViews renderedUI;
+    private final SimpleDateFormat compactTime, preciseTime;
+    private int renderedOffset;
+    private String renderedCategory;
     private TextView count, summary, clear;
     private boolean renderedConsent;
     InspectorHistoryPage(PuntiviaInspectorActivity host, InspectorTools tools, InspectorToolLayout layout) {
         this.host = host; this.tools = tools; this.layout = layout;
+        compactTime = new SimpleDateFormat("MM-dd HH:mm:ss", locale());
+        preciseTime = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", locale());
     }
     private String s(int key) { return layout.u.s(key); }
     void show() {
@@ -44,8 +55,14 @@ final class InspectorHistoryPage {
         if (!host.runtime.hasConsent()) {
             layout.note(s(pv_history_consent));
             layout.button(layout.page, pv_grant, "historyGrant", 0, host::accessAction, false);
-            clear.setEnabled(false); records = null; return;
+            clear.setEnabled(false); records = null; list = null; return;
         }
+        if (list != null && renderedUI == layout.u) {
+            layout.surface.showList(list); update(); return;
+        }
+        renderedUI = layout.u;
+        LinearLayout readingPage = layout.page;
+        layout.page = layout.u.column();
         LinearLayout headline = layout.u.row(); headline.setGravity(Gravity.BOTTOM); layout.page.addView(headline);
         count = layout.text("", 28, layout.u.ink, true); count.setTag("puntivia.historyCount"); headline.addView(count);
         TextView label = layout.text(s(pv_history_count), 13, layout.u.sub, false);
@@ -56,18 +73,28 @@ final class InspectorHistoryPage {
         layout.choice(pv_history_filter, "historyFilter", new String[]{s(pv_history_all), s(pv_history_accepted), s(pv_history_discarded), s(pv_history_error)},
                 new String[]{"historyFilter.all", "historyFilter.accepted", "historyFilter.discarded", "historyFilter.error"}, index,
                 choice -> history.filter(categories[choice]));
-        records = layout.u.column(); layout.page.addView(records); rendered = null;
+        layout.gap(layout.page, 12);
+        records = layout.u.column(); rendered = null;
+        adapter = new RecordAdapter(); list = layout.surface.showList(layout.page, adapter, records);
+        layout.page = readingPage;
         update();
     }
     void update() {
         if ((tools.page == InspectorTools.Page.HISTORY || tools.page == InspectorTools.Page.HISTORY_RECORD)
                 && renderedConsent != host.runtime.hasConsent()) { tools.replace(tools.page); return; }
         if (tools.page != InspectorTools.Page.HISTORY || records == null) return;
+        if (rendered != null && !layout.surface.isShown()) return;
         InspectorHistory history = host.history;
         clear.setEnabled(history.page.total() > 0 && host.runtime.hasConsent());
         if (!host.runtime.hasConsent()) { records.removeAllViews(); return; }
         if (rendered == history.page && history.error == null) return;
+        boolean resetPosition = rendered != null && (renderedOffset != history.offset
+                || !java.util.Objects.equals(renderedCategory, history.category));
+        renderedOffset = history.offset; renderedCategory = history.category;
         rendered = history.page;
+        adapter.items = history.page.records;
+        adapter.notifyDataSetChanged();
+        if (resetPosition) list.setSelection(0);
         count.setText(Integer.toString(history.page.total()));
         summary.setText(s(pv_history_accepted) + " " + history.page.counts.getOrDefault("accepted", 0) + " · "
                 + s(pv_history_discarded) + " " + history.page.counts.getOrDefault("discarded", 0) + " · "
@@ -83,15 +110,6 @@ final class InspectorHistoryPage {
         if (history.loading || history.page.records.isEmpty()) {
             layout.row(records, "historyEmpty", s(history.loading ? pv_history_loading : history.category == null ? pv_history_empty : pv_history_filtered_empty), "", 0, null);
         } else {
-            LinearLayout list = layout.u.column(); list.setBackground(layout.u.shape(layout.u.surface, 15, true)); records.addView(list);
-            for (InspectorHistoryDatabase.Record record : history.page.records) {
-                InspectorToolLayout.Row row = layout.row(list, "historyRecord." + record.id, host.fmt.historyOutcome(record.outcome),
-                        time(record.receivedAtMs, false), R.drawable.pv_chevron, () -> {
-                            selected = record; mapError = null; expanded.clear(); tools.open(InspectorTools.Page.HISTORY_RECORD);
-                        });
-                String accuracy = record.fields.get("accuracyMeters");
-                row.value(accuracy == null ? "—" : String.format(locale(), "±%.1f m", Double.parseDouble(accuracy)));
-            }
             layout.gap(records, 12);
             LinearLayout paging = layout.u.row(); paging.setGravity(Gravity.CENTER);
             TextView previous = layout.u.button(pv_history_previous, "historyPrevious", () -> history.movePage(-1));
@@ -108,8 +126,72 @@ final class InspectorHistoryPage {
         layout.gap(records, 16);
         records.addView(layout.text(s(history.persistent ? pv_history_retention : pv_history_memory), 12, layout.u.sub, false));
     }
+    private final class RecordAdapter extends BaseAdapter {
+        java.util.List<InspectorHistoryDatabase.Record> items = java.util.Collections.emptyList();
+        @Override public int getCount() { return items.size(); }
+        @Override public InspectorHistoryDatabase.Record getItem(int position) { return items.get(position); }
+        @Override public long getItemId(int position) { return position; }
+        @Override public View getView(int position, View reusable, ViewGroup parent) {
+            RecordRow row = reusable == null ? new RecordRow() : (RecordRow) reusable;
+            row.bind(getItem(position), position == 0, position == items.size() - 1);
+            return row;
+        }
+    }
+    /** Two native text views keep frequent row creation and measurement shallow. */
+    private final class RecordRow extends LinearLayout {
+        private final TextView label, value;
+        private final android.graphics.Paint divider = new android.graphics.Paint();
+        private InspectorHistoryDatabase.Record record;
+        private int boundary = -1;
+        RecordRow() {
+            super(layout.u.context);
+            setGravity(Gravity.CENTER_VERTICAL); setBaselineAligned(false); setMinimumHeight(layout.u.dp(52));
+            setPadding(layout.u.dp(16), layout.u.dp(13), layout.u.dp(16), layout.u.dp(13));
+            setWillNotDraw(false); divider.setColor(layout.u.outline); divider.setStrokeWidth(layout.u.dp(1));
+            label = layout.text("", 15, layout.u.ink, false);
+            label.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
+            label.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
+            layout.flexible(this, label);
+            value = layout.text("", 13, layout.u.sub, false);
+            value.setPadding(layout.u.dp(12), 0, 0, 0); value.setGravity(Gravity.END);
+            value.setMaxWidth(layout.u.context.getResources().getDisplayMetrics().widthPixels * 42 / 100);
+            android.graphics.drawable.Drawable chevron = layout.u.context.getDrawable(R.drawable.pv_chevron).mutate();
+            chevron.setTint(layout.u.sub); chevron.setBounds(0, 0, layout.u.dp(12), layout.u.dp(16));
+            value.setCompoundDrawablesRelative(null, null, chevron, null); value.setCompoundDrawablePadding(layout.u.dp(12));
+            addView(value);
+            layout.tap(this, "", () -> {
+                selected = record; mapError = null; expanded.clear(); tools.open(InspectorTools.Page.HISTORY_RECORD);
+            });
+            setClipToOutline(true);
+        }
+        void bind(InspectorHistoryDatabase.Record next, boolean first, boolean last) {
+            int edge = (first ? 1 : 0) | (last ? 2 : 0);
+            if (boundary != edge) {
+                boundary = edge;
+                android.graphics.drawable.GradientDrawable background = layout.u.shape(layout.u.surface, 0, false);
+                float top = first ? layout.u.dp(15) : 0, bottom = last ? layout.u.dp(15) : 0;
+                background.setCornerRadii(new float[]{top, top, top, top, bottom, bottom, bottom, bottom});
+                setBackground(background);
+            }
+            if (record != null && record.id.equals(next.id)) return;
+            record = next; setTag("puntivia.historyRecord." + record.id);
+            String title = host.fmt.historyOutcome(record.outcome);
+            android.text.SpannableString text = new android.text.SpannableString(title + "\n" + time(record.receivedAtMs, false));
+            text.setSpan(new android.text.style.TypefaceSpan("sans-serif-medium"), 0, title.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            text.setSpan(new android.text.style.RelativeSizeSpan(.8f), title.length() + 1, text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            text.setSpan(new android.text.style.ForegroundColorSpan(layout.u.sub), title.length() + 1, text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            label.setText(text);
+            String accuracy = record.fields.get("accuracyMeters");
+            value.setText(accuracy == null ? "—" : String.format(locale(), "±%.1f m", Double.parseDouble(accuracy)));
+        }
+        @Override protected void onDraw(android.graphics.Canvas canvas) {
+            super.onDraw(canvas);
+            if ((boundary & 2) == 0) canvas.drawLine(0, getHeight() - divider.getStrokeWidth() / 2,
+                    getWidth(), getHeight() - divider.getStrokeWidth() / 2, divider);
+        }
+    }
     private String time(long milliseconds, boolean precise) {
-        return new SimpleDateFormat(precise ? "yyyy-MM-dd HH:mm:ss.SSS" : "MM-dd HH:mm:ss", locale()).format(new Date(milliseconds));
+        return (precise ? preciseTime : compactTime).format(new Date(milliseconds));
     }
     private Locale locale() { return layout.u.context.getResources().getConfiguration().getLocales().get(0); }
     private void fact(LinearLayout group, int name, String value) { layout.row(group, "historyFact." + name, s(name), "", 0, null).value(value); }

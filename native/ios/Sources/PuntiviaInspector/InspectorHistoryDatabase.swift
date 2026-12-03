@@ -18,8 +18,8 @@ struct InspectorHistoryRecord: Codable, Identifiable {
 /// A connection belongs to one worker queue. Quotas apply to payload bytes, independently of SQLite page overhead.
 final class InspectorHistoryDatabase {
     struct Limits {
-        var count = 2000
-        var bytes = 4 * 1024 * 1024
+        var count = 10000
+        var bytes = 32 * 1024 * 1024
         var ageMs: Int64 = 7 * 24 * 60 * 60 * 1000
     }
     struct Page {
@@ -30,6 +30,10 @@ final class InspectorHistoryDatabase {
     }
     struct Failure: Error { let code: Int32; let message: String }
     private var connection: OpaquePointer?
+    private var counts = [String: Int]()
+    private var retainedCount = 0
+    private var retainedBytes = 0
+    private var oldest = Int64.max
     private let limits: Limits
     private let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
     init(url: URL?, limits: Limits = Limits()) throws {
@@ -46,10 +50,23 @@ final class InspectorHistoryDatabase {
         do {
             try execute("PRAGMA auto_vacuum=INCREMENTAL")
             sqlite3_busy_timeout(connection, 3000)
-            try execute("PRAGMA max_page_count=\(8 * 1024 * 1024 / (try scalar("PRAGMA page_size")))")
+            try execute("PRAGMA max_page_count=\(96 * 1024 * 1024 / (try scalar("PRAGMA page_size")))")
             try execute("PRAGMA journal_mode=DELETE")
             try execute("CREATE TABLE IF NOT EXISTS observations (id TEXT PRIMARY KEY, received INTEGER NOT NULL, category TEXT NOT NULL, bytes INTEGER NOT NULL, payload TEXT NOT NULL)")
-            try execute("CREATE INDEX IF NOT EXISTS observation_time ON observations(received DESC, id)")
+            try execute("CREATE INDEX IF NOT EXISTS observation_order ON observations(received DESC, id DESC)")
+            try execute("CREATE INDEX IF NOT EXISTS observation_category_order ON observations(category, received DESC, id DESC)")
+            try execute("DROP INDEX IF EXISTS observation_time")
+            let summary = try statement("SELECT category, COUNT(*), SUM(bytes), MIN(received) FROM observations GROUP BY category")
+            defer { sqlite3_finalize(summary) }
+            var code = sqlite3_step(summary)
+            while code == SQLITE_ROW {
+                let count = Int(sqlite3_column_int64(summary, 1))
+                counts[String(cString: sqlite3_column_text(summary, 0))] = count
+                retainedCount += count; retainedBytes += Int(sqlite3_column_int64(summary, 2))
+                oldest = min(oldest, sqlite3_column_int64(summary, 3))
+                code = sqlite3_step(summary)
+            }
+            guard code == SQLITE_DONE else { throw failure(code) }
         } catch { sqlite3_close(connection); connection = nil; throw error }
     }
     deinit { sqlite3_close(connection) }
@@ -72,26 +89,59 @@ final class InspectorHistoryDatabase {
         guard code == SQLITE_ROW else { throw failure(code) }
         return Int(sqlite3_column_int64(query, 0))
     }
-    private func prune(now: Int64) throws {
-        try execute("DELETE FROM observations WHERE received < \(now - limits.ageMs)")
-        try execute("DELETE FROM observations WHERE id IN (SELECT id FROM observations ORDER BY received DESC, id DESC LIMIT -1 OFFSET \(limits.count))")
-    }
-    func append(_ record: InspectorHistoryRecord, now: Int64) throws {
-        guard record.receivedAtMs >= now - limits.ageMs else { try prune(now: now); return }
-        let payload = try JSONEncoder().encode(record)
-        guard payload.count <= limits.bytes else { throw Failure(code: SQLITE_TOOBIG, message: "Observation exceeds the history quota") }
+    private func transaction(_ work: () throws -> Void) throws {
+        let before = (counts, retainedCount, retainedBytes, oldest)
         try execute("BEGIN IMMEDIATE")
-        do {
+        do { try work(); try execute("COMMIT") }
+        catch {
+            (counts, retainedCount, retainedBytes, oldest) = before
+            try execute("ROLLBACK")
+            throw error
+        }
+    }
+    private func needsPruning(now: Int64) -> Bool {
+        retainedCount > limits.count || retainedBytes > limits.bytes || oldest < now - limits.ageMs
+    }
+    /// Read only the expired/over-quota prefix; the worker never scans retained payloads to total them.
+    private func prune(now: Int64) throws {
+        guard needsPruning(now: now) else { return }
+        let query = try statement("SELECT id, category, bytes, received FROM observations ORDER BY received, id")
+        var removed = [String]()
+        oldest = Int64.max
+        var code = sqlite3_step(query)
+        while code == SQLITE_ROW {
+            let time = sqlite3_column_int64(query, 3)
+            if retainedCount <= limits.count && retainedBytes <= limits.bytes && time >= now - limits.ageMs {
+                oldest = time; break
+            }
+            removed.append(String(cString: sqlite3_column_text(query, 0)))
+            let category = String(cString: sqlite3_column_text(query, 1))
+            let count = counts[category, default: 0] - 1
+            if count == 0 { counts.removeValue(forKey: category) } else { counts[category] = count }
+            retainedCount -= 1; retainedBytes -= Int(sqlite3_column_int64(query, 2))
+            code = sqlite3_step(query)
+        }
+        sqlite3_finalize(query)
+        guard code == SQLITE_ROW || code == SQLITE_DONE else { throw failure(code) }
+        let delete = try statement("DELETE FROM observations WHERE id = ?")
+        defer { sqlite3_finalize(delete) }
+        for id in removed {
+            sqlite3_reset(delete); sqlite3_bind_text(delete, 1, id, -1, transient)
+            let code = sqlite3_step(delete)
+            guard code == SQLITE_DONE else { throw failure(code) }
+        }
+    }
+    func append(_ record: InspectorHistoryRecord, now: Int64) throws { try append([record], now: now) }
+    func append(_ records: [InspectorHistoryRecord], now: Int64) throws {
+        try transaction {
             try prune(now: now)
-            let existing = try statement("SELECT 1 FROM observations WHERE id = ?")
-            sqlite3_bind_text(existing, 1, record.id, -1, transient)
-            let found = sqlite3_step(existing)
-            sqlite3_finalize(existing)
-            guard found == SQLITE_ROW || found == SQLITE_DONE else { throw failure(found) }
-            let duplicate = found == SQLITE_ROW
-            if !duplicate {
-                let insert = try statement("INSERT INTO observations VALUES (?, ?, ?, ?, ?)")
-                defer { sqlite3_finalize(insert) }
+            let insert = try statement("INSERT OR IGNORE INTO observations VALUES (?, ?, ?, ?, ?)")
+            defer { sqlite3_finalize(insert) }
+            let encoder = JSONEncoder()
+            for record in records where record.receivedAtMs >= now - limits.ageMs {
+                let payload = try encoder.encode(record)
+                guard payload.count <= limits.bytes else { throw Failure(code: SQLITE_TOOBIG, message: "Observation exceeds the history quota") }
+                sqlite3_reset(insert)
                 sqlite3_bind_text(insert, 1, record.id, -1, transient)
                 sqlite3_bind_int64(insert, 2, record.receivedAtMs)
                 sqlite3_bind_text(insert, 3, record.category, -1, transient)
@@ -99,25 +149,15 @@ final class InspectorHistoryDatabase {
                 sqlite3_bind_text(insert, 5, String(decoding: payload, as: UTF8.self), -1, transient)
                 let code = sqlite3_step(insert)
                 guard code == SQLITE_DONE else { throw failure(code) }
+                guard sqlite3_changes(connection) > 0 else { continue }
+                counts[record.category, default: 0] += 1
+                retainedCount += 1; retainedBytes += payload.count; oldest = min(oldest, record.receivedAtMs)
+                try prune(now: now)
             }
-            try prune(now: now)
-            while try scalar("SELECT COALESCE(SUM(bytes),0) FROM observations") > limits.bytes {
-                try execute("DELETE FROM observations WHERE id = (SELECT id FROM observations ORDER BY received, id LIMIT 1)")
-            }
-            try execute("COMMIT")
-        } catch { try? execute("ROLLBACK"); throw error }
+        }
     }
     func read(category: String?, limit: Int, offset: Int = 0, now: Int64) throws -> Page {
-        try prune(now: now)
-        var counts = [String: Int]()
-        let summary = try statement("SELECT category, COUNT(*) FROM observations GROUP BY category")
-        defer { sqlite3_finalize(summary) }
-        var summaryCode = sqlite3_step(summary)
-        while summaryCode == SQLITE_ROW {
-            counts[String(cString: sqlite3_column_text(summary, 0))] = Int(sqlite3_column_int64(summary, 1))
-            summaryCode = sqlite3_step(summary)
-        }
-        guard summaryCode == SQLITE_DONE else { throw failure(summaryCode) }
+        if needsPruning(now: now) { try transaction { try prune(now: now) } }
         let query = try statement("SELECT payload FROM observations \(category == nil ? "" : "WHERE category = ?") ORDER BY received DESC, id DESC LIMIT ? OFFSET \(max(0, offset))")
         defer { sqlite3_finalize(query) }
         if let category { sqlite3_bind_text(query, 1, category, -1, transient) }
@@ -130,7 +170,11 @@ final class InspectorHistoryDatabase {
             code = sqlite3_step(query)
         }
         guard code == SQLITE_DONE else { throw failure(code) }
-        return Page(records: records, counts: counts, bytes: try scalar("SELECT COALESCE(SUM(bytes),0) FROM observations"))
+        return Page(records: records, counts: counts, bytes: retainedBytes)
     }
-    func clear() throws { try execute("DELETE FROM observations"); try execute("PRAGMA incremental_vacuum") }
+    func clear() throws {
+        try execute("DELETE FROM observations")
+        counts.removeAll(); retainedCount = 0; retainedBytes = 0; oldest = .max
+        try execute("PRAGMA incremental_vacuum")
+    }
 }

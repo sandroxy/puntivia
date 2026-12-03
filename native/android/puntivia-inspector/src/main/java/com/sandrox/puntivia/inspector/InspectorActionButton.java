@@ -1,6 +1,5 @@
 package com.sandrox.puntivia.inspector;
 
-import android.animation.ValueAnimator;
 import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.animation.StateListAnimator;
@@ -8,7 +7,6 @@ import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.RippleDrawable;
-import android.os.Build;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.ImageView;
@@ -49,17 +47,21 @@ final class InspectorActionButton extends Button {
         control.setForeground(new RippleDrawable(ColorStateList.valueOf(primary ? 0x28ffffff : 0x14000000),
                 null, ui.shape(Color.WHITE, radius, false)));
         control.setClipToOutline(true);
-        if (!(control instanceof InspectorActionButton)) {
-            StateListAnimator states = new StateListAnimator();
-            states.addState(new int[]{android.R.attr.state_enabled, android.R.attr.state_pressed}, scale(control, .98f));
-            states.addState(new int[]{}, scale(control, 1f));
-            control.setStateListAnimator(states);
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            control.setOutlineAmbientShadowColor(Color.BLACK);
+            control.setOutlineSpotShadowColor(Color.BLACK);
         }
+        StateListAnimator states = new StateListAnimator();
+        states.addState(new int[]{-android.R.attr.state_enabled}, feedback(control, 1f, 0));
+        states.addState(new int[]{android.R.attr.state_enabled, android.R.attr.state_pressed}, feedback(control, .98f, ui.dp(1)));
+        states.addState(new int[]{}, feedback(control, 1f, ui.dp(3)));
+        control.setStateListAnimator(states);
     }
 
-    private static AnimatorSet scale(View control, float value) {
+    private static AnimatorSet feedback(View control, float scale, float elevation) {
         AnimatorSet animation = new AnimatorSet();
-        animation.playTogether(ObjectAnimator.ofFloat(control, View.SCALE_X, value), ObjectAnimator.ofFloat(control, View.SCALE_Y, value));
+        animation.playTogether(ObjectAnimator.ofFloat(control, View.SCALE_X, scale),
+                ObjectAnimator.ofFloat(control, View.SCALE_Y, scale), ObjectAnimator.ofFloat(control, "elevation", elevation));
         animation.setDuration(140); animation.setInterpolator(new DecelerateInterpolator());
         return animation;
     }
@@ -80,19 +82,6 @@ final class InspectorActionButton extends Button {
 
     static android.app.AlertDialog show(android.app.AlertDialog.Builder builder, InspectorViews ui, boolean destructive) {
         android.app.AlertDialog dialog = builder.show(); dialog(dialog, ui, destructive); return dialog;
-    }
-
-    @Override public void setPressed(boolean pressed) {
-        boolean changed = pressed != isPressed();
-        super.setPressed(pressed);
-        if (!changed) return;
-        animate().cancel();
-        float scale = pressed && isEnabled() ? .98f : 1f;
-        if (Build.VERSION.SDK_INT >= 26 && !ValueAnimator.areAnimatorsEnabled()) {
-            setScaleX(scale); setScaleY(scale);
-        } else {
-            animate().scaleX(scale).scaleY(scale).setDuration(140).setInterpolator(new DecelerateInterpolator()).start();
-        }
     }
 
 }

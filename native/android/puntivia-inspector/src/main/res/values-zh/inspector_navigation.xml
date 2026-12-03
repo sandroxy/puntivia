@@ -29,7 +29,7 @@
     <string name="pv_history_error">未能定位</string>
     <string name="pv_history_empty">尚无定位记录。回到地图后，收到的定位结果会显示在这里。</string>
     <string name="pv_history_filtered_empty">这一类暂时没有记录。</string>
-    <string name="pv_history_retention">本机保留最近 7 天内最多 2,000 条记录，记录数据上限 4 MiB。超过上限时移除最早的记录。</string>
+    <string name="pv_history_retention">本机保留最近 7 天内最多 10,000 条记录，记录数据上限 32 MiB。超过上限时移除最早的记录。</string>
     <string name="pv_history_memory">本次巡检只在内存中保留记录，关闭后释放，不写入宿主存储。</string>
     <string name="pv_history_storage_failed">历史记录暂时无法保存或读取</string>
     <string name="pv_history_loading">正在读取记录…</string>

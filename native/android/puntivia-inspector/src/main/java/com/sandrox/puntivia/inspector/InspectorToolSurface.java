@@ -3,6 +3,8 @@ package com.sandrox.puntivia.inspector;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.ListView;
+import android.widget.ListAdapter;
 import static android.view.ViewGroup.LayoutParams.*;
 
 /** A tab retains its native views, including focus-independent input and scroll state. */
@@ -10,8 +12,16 @@ final class InspectorToolSurface extends LinearLayout {
     final LinearLayout navigation, pinned, content, actions;
     final ScrollView scroll;
     final InspectorToolbarActions toolbarActions;
+    private final InspectorViews ui;
+    private ListView list;
+    private int cover;
+    static final class ReadingPosition {
+        final int row, top;
+        ReadingPosition(int row, int top) { this.row = row; this.top = top; }
+    }
     InspectorToolSurface(InspectorViews ui) {
         super(ui.context);
+        this.ui = ui;
         setOrientation(VERTICAL);
         setBackgroundColor(ui.canvas);
         setFocusableInTouchMode(true);
@@ -33,8 +43,44 @@ final class InspectorToolSurface extends LinearLayout {
         addView(scroll, new LayoutParams(MATCH_PARENT, 0, 1));
         actions = ui.row();
         toolbarActions = new InspectorToolbarActions(ui, actions);
+        // Button shadows may extend into the gutters; grouped surfaces keep their own outline clipping.
+        for (LinearLayout group : new LinearLayout[]{navigation, pinned, content, actions}) {
+            group.setClipChildren(false); group.setClipToPadding(false);
+        }
     }
     void readingInset(InspectorViews ui, int cover) {
-        content.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), cover + ui.dp(12));
+        this.cover = cover;
+        if (list == null) content.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), cover + ui.dp(12));
+        else list.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), cover + ui.dp(12));
+    }
+    /** History uses the platform recycling viewport, never a list nested in a ScrollView. */
+    ListView showList(View header, ListAdapter adapter, View footer) {
+        ListView list = new ListView(ui.context);
+        list.setTag("puntivia.historyList");
+        list.setDivider(null); list.setSelector(android.R.color.transparent);
+        list.setClipToPadding(false); list.setScrollBarStyle(View.SCROLLBARS_OUTSIDE_OVERLAY);
+        list.addHeaderView(header, null, false); list.addFooterView(footer, null, false);
+        list.setAdapter(adapter); showList(list);
+        return list;
+    }
+    void showList(ListView retained) {
+        list = retained; scroll.setVisibility(GONE);
+        addView(list, indexOfChild(scroll) + 1, new LayoutParams(MATCH_PARENT, 0, 1));
+        readingInset(ui, cover);
+    }
+    void showScroll() {
+        if (list == null) return;
+        removeView(list); list = null;
+        scroll.setVisibility(VISIBLE); readingInset(ui, cover);
+    }
+    ReadingPosition position() {
+        if (list == null) return new ReadingPosition(-1, scroll.getScrollY());
+        View first = list.getChildAt(0);
+        return new ReadingPosition(list.getFirstVisiblePosition(), first == null ? 0 : first.getTop() - list.getPaddingTop());
+    }
+    void restore(ReadingPosition position) {
+        if (position == null) return;
+        if (list == null) scroll.scrollTo(0, position.row < 0 ? position.top : 0);
+        else list.setSelectionFromTop(Math.max(0, position.row), position.top);
     }
 }

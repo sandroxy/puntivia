@@ -29,7 +29,7 @@
     <string name="pv_history_error">No usable fix</string>
     <string name="pv_history_empty">No location records yet. Results received on Map will appear here.</string>
     <string name="pv_history_filtered_empty">No records in this category.</string>
-    <string name="pv_history_retention">This device retains up to 2,000 records from the last 7 days, with a 4 MiB payload limit. The oldest records are removed when a limit is reached.</string>
+    <string name="pv_history_retention">This device retains up to 10,000 records from the last 7 days, with a 32 MiB payload limit. The oldest records are removed when a limit is reached.</string>
     <string name="pv_history_memory">This inspection keeps records in memory only. Closing it releases them without writing to host storage.</string>
     <string name="pv_history_storage_failed">History cannot currently be saved or read</string>
     <string name="pv_history_loading">Loading records…</string>

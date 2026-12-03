@@ -49,4 +49,42 @@ final class InspectorHistoryDatabaseTests: XCTestCase {
         try database.clear()
         XCTAssertEqual(try database.read(category: nil, limit: 50, now: 103).total, 0)
     }
+    func testTenThousandRecordsKeepFilteredPagesBoundedAcrossReopen() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("history.sqlite")
+        var batch = [InspectorHistoryRecord]()
+        let fields = ["payload": String(repeating: "x", count: 1200)]
+        for index in 0..<10080 {
+            let id = String(format: "%05d", index)
+            let time = Int64(100000 + index / 2)
+            let outcome = index % 3 == 0 ? "sampleOutOfOrder" : "fixAccepted"
+            batch.append(record(id, time: time, outcome: outcome, fields: fields))
+        }
+        var database: InspectorHistoryDatabase? = try InspectorHistoryDatabase(url: file)
+        try database!.append(batch, now: 110000); database = nil
+        let reopened = try InspectorHistoryDatabase(url: file)
+        let start = Date()
+        let page = try reopened.read(category: nil, limit: 50, now: 110000)
+        XCTAssertEqual(page.total, 10000); XCTAssertEqual(page.records.count, 50); XCTAssertEqual(page.records.first?.id, "10079")
+        XCTAssertEqual(try reopened.read(category: nil, limit: 50, offset: 9950, now: 110000).records.last?.id, "00080")
+        let filtered = try reopened.read(category: "discarded", limit: 50, offset: 3000, now: 110000)
+        XCTAssertEqual(filtered.records.count, 50); XCTAssertTrue(filtered.records.allSatisfy { $0.category == "discarded" })
+        try reopened.append(Array(batch.suffix(80)), now: 110000)
+        let repeated = try reopened.read(category: nil, limit: 50, now: 110000)
+        XCTAssertEqual(page.counts, repeated.counts); XCTAssertEqual(page.bytes, repeated.bytes)
+        print("History 10k: read/deep-page/filter/deduplicate checks ms=\(Date().timeIntervalSince(start) * 1000)")
+    }
+    func testFailedBatchRollsBackEvictionsAndCachedSummary() throws {
+        let database = try InspectorHistoryDatabase(url: nil, limits: .init(count: 2, bytes: 2048, ageMs: 100))
+        try database.append([record("1", time: 100), record("2", time: 101)], now: 101)
+        let before = try database.read(category: nil, limit: 50, now: 101)
+        let huge = record("huge", time: 102, fields: ["payload": String(repeating: "x", count: 4096)])
+        XCTAssertThrowsError(try database.append([record("3", time: 102), huge], now: 102))
+        let after = try database.read(category: nil, limit: 50, now: 102)
+        XCTAssertEqual(before.records.map(\.id), after.records.map(\.id))
+        XCTAssertEqual(before.counts, after.counts); XCTAssertEqual(before.bytes, after.bytes)
+        try database.append(record("3", time: 102), now: 102)
+        XCTAssertEqual(try database.read(category: nil, limit: 50, now: 102).records.map(\.id), ["3", "2"])
+    }
 }
