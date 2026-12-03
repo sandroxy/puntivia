@@ -1,66 +1,92 @@
 package com.sandrox.puntivia.inspector;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.app.Dialog;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
+import android.os.Build;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.VelocityTracker;
 import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.WindowInsets;
+import android.view.WindowManager;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.animation.DecelerateInterpolator;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-/** A bounded bottom sheet with a fixed title and native back, backdrop and handle dismissal. */
+/** Content-sized sheets expand only when needed. Reading and dragging share the same surface. */
 final class InspectorSheet {
     final Dialog dialog;
     final LinearLayout content;
+    private final InspectorViews ui;
+    private final Surface panel;
+    private final ScrollView scroll;
+    private int availableHeight, topInset;
+
     InspectorSheet(InspectorViews ui, String title) {
-        dialog = new Dialog(ui.context);
-        int limit = (int) (ui.context.getResources().getDisplayMetrics().heightPixels * .84f);
-        LinearLayout panel = new LinearLayout(ui.context) {
+        this.ui = ui;
+        dialog = new Dialog(ui.context, R.style.PuntiviaInspectorSheetTheme);
+        FrameLayout backdrop = new FrameLayout(ui.context) {
             @Override protected void onMeasure(int width, int height) {
-                super.onMeasure(width, MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST));
+                availableHeight = MeasureSpec.getSize(height);
+                super.onMeasure(width, height);
             }
         };
-        panel.setOrientation(LinearLayout.VERTICAL);
-        android.graphics.drawable.GradientDrawable background = ui.shape(ui.canvas, 22, false);
-        float radius = ui.dp(22);
+        panel = new Surface();
+        backdrop.setOnClickListener(view -> panel.dismissAnimated());
+        android.graphics.drawable.GradientDrawable background = ui.shape(ui.surface, 24, false);
+        float radius = ui.dp(24);
         background.setCornerRadii(new float[]{radius, radius, radius, radius, 0, 0, 0, 0});
         panel.setBackground(background);
-        panel.setPadding(ui.dp(20), ui.dp(10), ui.dp(20), ui.dp(12));
+        panel.setPadding(ui.dp(20), 0, ui.dp(20), ui.dp(24));
         panel.setTag("puntivia.choiceSheet");
-        LinearLayout handle = new LinearLayout(ui.context) {
-            @Override public boolean performClick() { super.performClick(); return true; }
-        };
-        handle.setContentDescription(ui.s(R.string.pv_close));
-        handle.setOnClickListener(view -> dialog.dismiss());
-        handle.setGravity(Gravity.CENTER);
-        View grip = new View(ui.context); grip.setBackground(ui.shape(ui.outline, 3, false));
-        handle.addView(grip, new LinearLayout.LayoutParams(ui.dp(32), ui.dp(4)));
-        panel.addView(handle, new LinearLayout.LayoutParams(-1, ui.dp(16)));
-        LinearLayout header = ui.row();
-        TextView name = ui.text(21, ui.ink, true); name.setText(title);
-        if (android.os.Build.VERSION.SDK_INT >= 28) name.setAccessibilityHeading(true);
-        header.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
-        header.setMinimumHeight(ui.dp(44));
-        header.setTag("puntivia.sheetHeader");
-        panel.addView(header);
-        float[] down = {0};
-        View.OnTouchListener drag = (view, event) -> {
-            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) { down[0] = event.getRawY(); return true; }
-            if (event.getActionMasked() == MotionEvent.ACTION_UP) {
-                if (event.getRawY() - down[0] > ui.dp(64)) dialog.dismiss();
-                view.performClick(); return true;
+        panel.setClipToOutline(true);
+        panel.setClickable(true);
+        panel.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(View view, AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(view, info);
+                info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_DISMISS);
             }
-            return true;
-        };
-        handle.setOnTouchListener(drag);
-        content = ui.column(); content.setPadding(0, ui.dp(12), 0, ui.dp(12));
-        ScrollView scroll = new ScrollView(ui.context); scroll.setClipToPadding(false); scroll.addView(content);
-        panel.addView(scroll, new LinearLayout.LayoutParams(-1, -2));
-        panel.setOnApplyWindowInsetsListener((view, insets) -> {
-            int bottom = insets.getSystemWindowInsetBottom();
-            view.setPadding(ui.dp(20), ui.dp(10), ui.dp(20), Math.max(ui.dp(12), bottom));
+            @Override public boolean performAccessibilityAction(View view, int action, android.os.Bundle args) {
+                if (action == AccessibilityNodeInfo.ACTION_DISMISS) { panel.dismissAnimated(); return true; }
+                return super.performAccessibilityAction(view, action, args);
+            }
+        });
+        FrameLayout handle = new FrameLayout(ui.context);
+        handle.setTag("puntivia.sheetHandle");
+        handle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        View grip = new View(ui.context); grip.setBackground(ui.shape(ui.outline, 3, false));
+        handle.addView(grip, new FrameLayout.LayoutParams(ui.dp(32), ui.dp(4), Gravity.CENTER));
+        panel.addView(handle, new LinearLayout.LayoutParams(-1, ui.dp(28)));
+        TextView name = ui.text(21, ui.ink, true); name.setText(title);
+        name.setGravity(Gravity.CENTER_VERTICAL); name.setMinHeight(ui.dp(44));
+        name.setPadding(0, 0, 0, ui.dp(4));
+        name.setTag("puntivia.sheetHeader");
+        if (Build.VERSION.SDK_INT >= 28) name.setAccessibilityHeading(true);
+        panel.addView(name, new LinearLayout.LayoutParams(-1, -2));
+        content = ui.column(); content.setPadding(0, ui.dp(8), 0, ui.dp(8));
+        content.setClipChildren(false); content.setClipToPadding(false);
+        scroll = new ScrollView(ui.context); scroll.setTag("puntivia.sheetReading");
+        scroll.setPadding(ui.dp(4), 0, ui.dp(4), 0);
+        scroll.setClipToPadding(false); scroll.addView(content);
+        LinearLayout.LayoutParams reading = new LinearLayout.LayoutParams(-1, -2);
+        reading.leftMargin = reading.rightMargin = -ui.dp(4);
+        panel.addView(scroll, reading);
+        backdrop.addView(panel, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        backdrop.setOnApplyWindowInsetsListener((view, insets) -> {
+            int bottom;
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                topInset = bars.top; bottom = bars.bottom;
+            } else { topInset = insets.getSystemWindowInsetTop(); bottom = insets.getSystemWindowInsetBottom(); }
+            panel.setPadding(ui.dp(20), 0, ui.dp(20), bottom + ui.dp(16));
             return insets;
         });
         View.OnAttachStateChangeListener attachment = new View.OnAttachStateChangeListener() {
@@ -68,11 +94,115 @@ final class InspectorSheet {
             public void onViewDetachedFromWindow(View view) { dialog.dismiss(); }
         };
         dialog.setOnShowListener(ignored -> ui.root.addOnAttachStateChangeListener(attachment));
-        dialog.setOnDismissListener(ignored -> ui.root.removeOnAttachStateChangeListener(attachment));
-        dialog.setContentView(panel);
-        dialog.setCanceledOnTouchOutside(true);
+        dialog.setOnDismissListener(ignored -> {
+            panel.stopAnimation(); panel.releaseVelocity(); ui.root.removeOnAttachStateChangeListener(attachment);
+        });
+        dialog.setContentView(backdrop);
         dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        dialog.getWindow().setGravity(Gravity.BOTTOM);
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        dialog.getWindow().setDimAmount(.32f);
+        dialog.getWindow().setStatusBarColor(Color.TRANSPARENT);
+        dialog.getWindow().setNavigationBarColor(ui.surface);
+        if (Build.VERSION.SDK_INT >= 28) dialog.getWindow().setNavigationBarDividerColor(Color.TRANSPARENT);
+        if (Build.VERSION.SDK_INT >= 29) dialog.getWindow().setNavigationBarContrastEnforced(false);
+        if (Build.VERSION.SDK_INT >= 30) dialog.getWindow().setDecorFitsSystemWindows(false);
+        else dialog.getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        View decor = dialog.getWindow().getDecorView();
+        int lightBars = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | (Build.VERSION.SDK_INT >= 26 ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
+        decor.setSystemUiVisibility(ui.dark ? decor.getSystemUiVisibility() & ~lightBars : decor.getSystemUiVisibility() | lightBars);
+        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
     }
-    void show() { dialog.show(); dialog.getWindow().setLayout(-1, -2); }
+
+    void show() { dialog.show(); dialog.getWindow().setLayout(-1, -1); }
+
+    private final class Surface extends LinearLayout {
+        private final int slop = ViewConfiguration.get(ui.context).getScaledTouchSlop();
+        private int compactHeight, expandedHeight, heightOverride = -1;
+        private float startX, startY, startHeight;
+        private boolean expanded, dragging, startedOnHeader, startedAtTop;
+        private VelocityTracker velocity;
+        private ValueAnimator animation;
+
+        Surface() { super(ui.context); setOrientation(VERTICAL); }
+
+        @Override protected void onMeasure(int width, int height) {
+            super.onMeasure(width, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            int natural = Math.max(ui.dp(180), getMeasuredHeight());
+            int maximum = Math.max(ui.dp(180), availableHeight - topInset - ui.dp(12));
+            expandedHeight = Math.min(natural, maximum);
+            compactHeight = Math.min(expandedHeight, Math.max(ui.dp(180), Math.round(maximum * .6f)));
+            int target = heightOverride >= 0 ? Math.min(expandedHeight, heightOverride) : expanded ? expandedHeight : compactHeight;
+            super.onMeasure(width, MeasureSpec.makeMeasureSpec(target, MeasureSpec.EXACTLY));
+        }
+
+        @Override public boolean dispatchTouchEvent(MotionEvent event) {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                stopAnimation(); releaseVelocity(); velocity = VelocityTracker.obtain();
+                startX = event.getRawX(); startY = event.getRawY(); startHeight = getHeight() - getTranslationY();
+                startedOnHeader = event.getY() < scroll.getTop();
+                startedAtTop = !scroll.canScrollVertically(-1); dragging = false;
+            }
+            if (velocity != null) {
+                MotionEvent screenEvent = MotionEvent.obtain(event);
+                screenEvent.offsetLocation(event.getRawX() - event.getX(), event.getRawY() - event.getY());
+                velocity.addMovement(screenEvent); screenEvent.recycle();
+            }
+            float dy = event.getRawY() - startY;
+            if (action == MotionEvent.ACTION_MOVE && !dragging && Math.abs(dy) > slop
+                    && Math.abs(dy) > Math.abs(event.getRawX() - startX)
+                    && (startedOnHeader || startedAtTop && (dy > 0 || getHeight() < expandedHeight))) {
+                dragging = true;
+                // Cancel the row press before taking ownership; a drag must never select an option.
+                MotionEvent cancel = MotionEvent.obtain(event); cancel.setAction(MotionEvent.ACTION_CANCEL);
+                super.dispatchTouchEvent(cancel); cancel.recycle();
+            }
+            if (dragging) {
+                if (action == MotionEvent.ACTION_MOVE) effectiveHeight(startHeight - dy);
+                if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                    velocity.computeCurrentVelocity(1000);
+                    float speed = velocity.getYVelocity();
+                    float current = getHeight() - getTranslationY();
+                    boolean cancel = action == MotionEvent.ACTION_CANCEL;
+                    boolean dismiss = !cancel && (getTranslationY() > Math.max(ui.dp(64), compactHeight * .25f)
+                            || getTranslationY() > slop && speed > ui.dp(1200));
+                    boolean grow = cancel ? expanded : current - speed * .15f > (compactHeight + expandedHeight) / 2f;
+                    dragging = false; releaseVelocity();
+                    settle(dismiss ? 0 : grow ? expandedHeight : compactHeight);
+                }
+                return true;
+            }
+            boolean handled = super.dispatchTouchEvent(event);
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) releaseVelocity();
+            return handled;
+        }
+
+        private void effectiveHeight(float value) {
+            heightOverride = Math.max(compactHeight, Math.min(expandedHeight, Math.round(value)));
+            setTranslationY(Math.max(0, compactHeight - value)); requestLayout();
+        }
+        void dismissAnimated() { settle(0); }
+        private void settle(int target) {
+            stopAnimation();
+            expanded = target > compactHeight;
+            ValueAnimator movement = ValueAnimator.ofFloat(getHeight() - getTranslationY(), target);
+            animation = movement; movement.setDuration(220); movement.setInterpolator(new DecelerateInterpolator());
+            movement.addUpdateListener(value -> effectiveHeight((float) value.getAnimatedValue()));
+            movement.addListener(new AnimatorListenerAdapter() {
+                @Override public void onAnimationEnd(Animator value) {
+                    if (animation != value) return;
+                    animation = null;
+                    if (target == 0) dialog.dismiss();
+                    else { heightOverride = -1; setTranslationY(0); requestLayout(); }
+                }
+            });
+            movement.start();
+        }
+        void stopAnimation() {
+            ValueAnimator previous = animation; animation = null;
+            if (previous != null) previous.cancel();
+        }
+        void releaseVelocity() { if (velocity != null) { velocity.recycle(); velocity = null; } }
+    }
 }

@@ -89,14 +89,14 @@ final class InspectorToolbarActions {
             TextView row = ui.text(15, ui.ink, true);
             row.setMinHeight(ui.dp(48));
             row.setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8));
-            InspectorActionButton.style(row, ui, false, destructiveItems.contains(item), 10);
+            InspectorActionButton.style(row, ui, false, destructiveItems.contains(item), 10, InspectorActionButton.Elevation.NAVIGATION);
             row.setText(item.getText().length() == 0 ? item.getContentDescription() : item.getText());
             row.setTag(item.getTag());
             row.setEnabled(item.isEnabled());
             row.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
             row.setOnClickListener(ignored -> { sheet.dialog.dismiss(); item.performClick(); });
             LinearLayout.LayoutParams bounds = new LinearLayout.LayoutParams(-1, -2);
-            bounds.bottomMargin = ui.dp(6);
+            if (panel.getChildCount() > 0) bounds.topMargin = ui.dp(destructiveItems.contains(item) ? 16 : 10);
             panel.addView(row, bounds);
         }
         sheet.show();

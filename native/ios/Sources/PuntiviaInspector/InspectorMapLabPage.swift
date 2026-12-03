@@ -203,11 +203,11 @@ import SwiftUI
             }) {
                 if let city = state.selectedCity {
                     InspectorSheet(t: t, title: city.name, close: { state.selectedCity = nil }) {
-                        VStack(spacing: 8) {
+                        VStack(spacing: 10) {
                             if city.installed {
                                 packageAction("update_package", .update, city)
                                 packageAction("pause_package", .pause, city)
-                                packageAction("remove_package", .remove, city)
+                                packageAction("remove_package", .remove, city).padding(.top, 6)
                             } else { packageAction("download_package", .download, city) }
                         }
                     }
@@ -228,7 +228,11 @@ import SwiftUI
             if operation == .remove { packageToRemove = city }
             state.selectedCity = nil
             if operation != .remove { state.perform { try state.applyPackage(operation, to: city) } }
-        } label: { InspectorToolComponents.action(t(key), destructive: operation == .remove) }
+        } label: {
+            Text(t(key)).font(InspectorToolComponents.font(14, .semibold)).multilineTextAlignment(.center)
+                .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity, minHeight: 48)
+                .modifier(InspectorButtonSurface(primary: operation == .download, destructive: operation == .remove, elevation: .navigation))
+        }
             .buttonStyle(InspectorPressStyle()).accessibilityIdentifier("puntivia." + key)
     }
     @ViewBuilder private func results(_ label: String) -> some View {

@@ -32,8 +32,7 @@ final class InspectorChoiceField {
     private void show() {
         InspectorViews ui = layout.u;
         InspectorSheet sheet = new InspectorSheet(ui, title);
-        LinearLayout options = ui.column(); options.setBackground(ui.shape(ui.surface, 15, true));
-        options.setClipToOutline(true); sheet.content.addView(options);
+        LinearLayout options = ui.column(); sheet.content.addView(options);
         for (int i = 0; i < names.length; i++) {
             final int index = i;
             InspectorToolLayout.Row item = layout.row(options, ids[i], names[i],
@@ -41,11 +40,13 @@ final class InspectorChoiceField {
                         sheet.dialog.dismiss(); select(index); changed.accept(index);
                     });
             item.view.setSelected(i == selected);
-            TextView mark = ui.text(18, ui.accent, true);
-            mark.setBackground(ui.shape(ui.tint, 14, false));
-            mark.setText(i == selected ? "✓" : "○"); mark.setGravity(Gravity.CENTER);
+            item.view.setPadding(0, ui.dp(14), 0, ui.dp(14));
+            item.name.setTextColor(i == selected && !ui.dark ? ui.accent : ui.ink);
+            if (i == selected) item.name.setTypeface(item.name.getTypeface(), android.graphics.Typeface.BOLD);
+            TextView mark = ui.text(18, ui.dark ? ui.ink : ui.accent, true);
+            mark.setText(i == selected ? "✓" : ""); mark.setGravity(Gravity.CENTER);
             mark.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            item.view.addView(mark, ui.square(28));
+            item.view.addView(mark, ui.square(24));
         }
         sheet.show();
     }

@@ -29,6 +29,7 @@ private struct InspectorSheetSize: PreferenceKey {
     var embedded = false
     let choose: (Int) -> Void
     @Environment(\.inspectorAccent) private var accent
+    @Environment(\.colorScheme) private var scheme
     @State private var presented = false
     @State private var pending: Int?
     var body: some View {
@@ -46,22 +47,23 @@ private struct InspectorSheetSize: PreferenceKey {
                                 HStack(spacing: 12) {
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(names[item]).font(UI.font(15, item == index ? .semibold : .regular))
+                                            .foregroundColor(item == index && scheme != .dark ? accent : UI.color(.pvInk))
                                         if hints.indices.contains(item), !hints[item].isEmpty {
                                             Text(hints[item]).font(UI.font(12)).foregroundColor(UI.color(.pvSub))
                                         }
                                     }
                                     Spacer(minLength: 8)
-                                    Image(systemName: item == index ? "checkmark.circle.fill" : "circle")
-                                        .foregroundColor(accent).padding(3)
-                                        .background(Color(uiColor: .pvButtonSurface), in: Circle())
-                                }.padding(14).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                                    Image(systemName: "checkmark").font(.system(size: 16, weight: .semibold))
+                                        .foregroundColor(scheme == .dark ? UI.color(.pvInk) : accent).frame(width: 24, height: 24)
+                                        .opacity(item == index ? 1 : 0).accessibilityHidden(true)
+                                }.padding(.vertical, 14).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                                     .contentShape(Rectangle())
                             }.buttonStyle(InspectorRowStyle()).disabled(enabled.indices.contains(item) && !enabled[item])
                                 .accessibilityIdentifier("puntivia." + ids[item])
                                 .accessibilityAddTraits(item == index ? .isSelected : [])
                             if item != names.count - 1 { UI.rule }
                         }
-                    }.toolPanel()
+                    }
                 }
             }
     }
@@ -76,14 +78,17 @@ private struct InspectorSheetSize: PreferenceKey {
     @ViewBuilder let content: () -> Content
     @Environment(\.inspectorAccent) private var accent
     @State private var sizes: [String: CGFloat] = [:]
-    private var height: CGFloat { max(180, min((sizes["header"] ?? 64) + (sizes["content"] ?? 160) + 12, UIScreen.main.bounds.height * 0.8)) }
+    private var naturalHeight: CGFloat { (sizes["header"] ?? 64) + (sizes["content"] ?? 160) + 8 }
+    private var compactLimit: CGFloat { UIScreen.main.bounds.height * 0.6 }
+    private var height: CGFloat { max(180, min(naturalHeight, compactLimit)) }
     var body: some View {
         if #available(iOS 16.0, *) {
-            panel.presentationDetents([.height(height), .large]).presentationDragIndicator(.visible)
+            panel.presentationDetents(naturalHeight > compactLimit + 1 ? [.height(height), .large] : [.height(height)])
+                .presentationDragIndicator(.visible)
         } else { panel }
     }
     private var panel: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 8) {
             HStack(spacing: 12) {
                 Text(title).font(UI.font(21, .semibold)).accessibilityAddTraits(.isHeader)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -92,10 +97,10 @@ private struct InspectorSheetSize: PreferenceKey {
             }.frame(minHeight: 44).padding(.horizontal, 20).padding(.top, 20)
                 .background(GeometryReader { geometry in Color.clear.preference(key: InspectorSheetSize.self, value: ["header": geometry.size.height]) })
             ScrollView {
-                content().padding(.horizontal, 20).padding(.bottom, 24)
+                content().padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 24)
                     .background(GeometryReader { geometry in Color.clear.preference(key: InspectorSheetSize.self, value: ["content": geometry.size.height]) })
-            }
-        }.frame(maxWidth: .infinity, maxHeight: .infinity).background(UI.color(.pvCanvas))
+            }.accessibilityIdentifier("puntivia.sheetReading")
+        }.frame(maxWidth: .infinity, maxHeight: .infinity).background(UI.color(.pvSurface))
             .foregroundColor(UI.color(.pvInk)).accentColor(accent).tint(accent)
             .onPreferenceChange(InspectorSheetSize.self) { sizes = $0 }
     }

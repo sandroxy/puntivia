@@ -494,20 +494,27 @@ final class InspectorMapLab {
     private void packageMenu(String cityName, int cityId, boolean installed) {
         int[] labels = installed ? new int[]{pv_update_package, pv_pause_package, pv_remove_package} : new int[]{pv_download_package};
         OfflineMaps.Action[] actions = installed ? new OfflineMaps.Action[]{OfflineMaps.Action.UPDATE, OfflineMaps.Action.PAUSE, OfflineMaps.Action.REMOVE} : new OfflineMaps.Action[]{OfflineMaps.Action.DOWNLOAD};
-        String[] options = new String[labels.length];
-        for (int i = 0; i < options.length; i++) options[i] = s(labels[i]);
-        String[] ids = new String[labels.length];
-        for (int i = 0; i < ids.length; i++) ids[i] = id(labels[i]);
-        layout.menu(cityName, options, ids, -2, index -> {
-            Runnable apply = () -> invoke(() -> status(cityName + " · " + s(labels[index]) + " · " + offline.apply(actions[index], cityId)));
-            if (actions[index] == OfflineMaps.Action.REMOVE) {
-                InspectorDialog dialog = new InspectorDialog(host.ui);
-                dialog.setTitle(pv_remove_package); dialog.setMessage(cityName + "\n\n" + s(pv_remove_package_confirm));
-                dialog.setButton(android.content.DialogInterface.BUTTON_NEGATIVE, s(android.R.string.cancel), false, null);
-                dialog.setButton(android.content.DialogInterface.BUTTON_POSITIVE, s(pv_remove_package), true, (d, which) -> apply.run());
-                dialog.show();
-            } else apply.run();
-        }, installed ? 2 : -1);
+        InspectorSheet sheet = new InspectorSheet(host.ui, cityName);
+        for (int i = 0; i < labels.length; i++) {
+            final int index = i;
+            boolean removal = actions[i] == OfflineMaps.Action.REMOVE;
+            if (i > 0) layout.gap(sheet.content, removal ? 16 : 10);
+            TextView action = host.ui.button(labels[i], id(labels[i]), () -> {
+                sheet.dialog.dismiss();
+                Runnable apply = () -> invoke(() -> status(cityName + " · " + s(labels[index]) + " · " + offline.apply(actions[index], cityId)));
+                if (actions[index] == OfflineMaps.Action.REMOVE) {
+                    InspectorDialog dialog = new InspectorDialog(host.ui);
+                    dialog.setTitle(pv_remove_package); dialog.setMessage(cityName + "\n\n" + s(pv_remove_package_confirm));
+                    dialog.setButton(android.content.DialogInterface.BUTTON_NEGATIVE, s(android.R.string.cancel), false, null);
+                    dialog.setButton(android.content.DialogInterface.BUTTON_POSITIVE, s(pv_remove_package), true, (d, which) -> apply.run());
+                    dialog.show();
+                } else apply.run();
+            });
+            action.setMinHeight(host.ui.dp(48));
+            InspectorActionButton.style(action, host.ui, !installed, removal, 10, InspectorActionButton.Elevation.NAVIGATION);
+            sheet.content.addView(action, new LinearLayout.LayoutParams(-1, -2));
+        }
+        sheet.show();
     }
     void surfaceClosed() { if (examples != null) examples.close(); examples = null; map = null; }
     void onReady() {

@@ -304,19 +304,17 @@ final class InspectorToolLayout {
         return new InspectorChoiceField(this, page, u.s(title), id, names, ids, selected, "", null, change);
     }
     void menu(String title, String[] names, String[] ids, int selected, java.util.function.IntConsumer change) {
-        menu(title, names, ids, selected, change, -1);
-    }
-    void menu(String title, String[] names, String[] ids, int selected, java.util.function.IntConsumer change, int destructiveIndex) {
         InspectorSheet sheet = new InspectorSheet(u, title);
-        LinearLayout options = u.column(); options.setBackground(u.shape(u.surface, 15, true));
+        LinearLayout options = u.column();
         sheet.content.addView(options);
         for (int i = 0; i < names.length; i++) {
             final int index = i;
             Row item = row(options, ids[i], names[i], "", 0, () -> { sheet.dialog.dismiss(); change.accept(index); });
-            item.name.setTextColor(i == destructiveIndex ? u.bad : u.dark ? u.ink : u.accent);
-            if (selected >= -1) {
-                item.value(i == selected ? "✓" : "○"); item.view.setSelected(i == selected);
-            }
+            item.view.setPadding(0, u.dp(14), 0, u.dp(14));
+            item.name.setTextColor(i == selected && !u.dark ? u.accent : u.ink);
+            if (i == selected) item.name.setTypeface(item.name.getTypeface(), Typeface.BOLD);
+            item.value(i == selected ? "✓" : ""); item.value.setTextColor(u.dark ? u.ink : u.accent);
+            item.view.setSelected(i == selected);
         }
         sheet.show();
     }

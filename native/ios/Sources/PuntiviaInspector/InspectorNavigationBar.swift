@@ -92,9 +92,14 @@ import SwiftUI
                     ForEach(secondary) { item in
                         Button {
                             showsMenu = false; item.invoke()
-                        } label: { InspectorToolComponents.action(item.title, destructive: item.destructive) }
+                        } label: {
+                            Text(item.title).font(InspectorToolComponents.font(15, .semibold))
+                                .padding(.horizontal, 14).padding(.vertical, 12)
+                                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                                .modifier(InspectorButtonSurface(destructive: item.destructive, elevation: .navigation))
+                        }
                             .buttonStyle(InspectorPressStyle()).disabled(!item.enabled).accessibilityIdentifier("puntivia." + item.id)
-                        if item.id != secondary.last?.id { Color.clear.frame(height: 8) }
+                            .padding(.top, item.id == secondary.first?.id ? 0 : item.destructive ? 16 : 10)
                     }
                 }
             }
