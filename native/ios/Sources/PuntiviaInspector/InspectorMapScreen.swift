@@ -505,6 +505,8 @@ import UIKit
         }
         apply.isEnabled = referenceRadiusMeters != nil
         alert.addAction(apply)
+        alert.preferredAction = apply
+        alert.view.tintColor = owner.display.accent
         alert.textFields?.first?.addAction(UIAction { [weak alert] _ in
             let value = Int(alert?.textFields?.first?.text ?? "") ?? 0
             apply.isEnabled = (1...Int(Int32.max)).contains(value)
