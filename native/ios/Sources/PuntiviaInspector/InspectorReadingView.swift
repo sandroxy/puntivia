@@ -8,7 +8,7 @@ import SwiftUI
     var body: some View {
         VStack(spacing: 0) {
             InspectorNavigationBar(screen: screen, actions: action)
-            InspectorToolComponents.rule
+            InspectorToolComponents.separator(inset: 0)
             GeometryReader { geometry in
                 let cover = screen.owner.bottomCover(at: geometry.frame(in: .global).maxY)
                 ScrollView {

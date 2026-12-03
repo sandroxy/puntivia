@@ -522,6 +522,15 @@ import UIKit
             !field.bounds.contains(gesture.location(in: field)) else { return }
         field.resignFirstResponder()
     }
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        // Let controls finish their action before dismissal moves the alert away from the touch.
+        var view = touch.view
+        while let current = view {
+            if current is UIControl || current.accessibilityTraits.contains(.button) { return false }
+            view = current.superview
+        }
+        return true
+    }
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
         shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool { true }
     func applyReferenceRing(_ meters: Int?) {

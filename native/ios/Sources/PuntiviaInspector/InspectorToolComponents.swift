@@ -131,7 +131,10 @@ import SwiftUI
       }
     }.toolPanel().accessibilityElement(children: .combine)
   }
-  static var rule: some View { color(.pvLine).opacity(0.65).frame(height: 0.5).accessibilityHidden(true) }
+  static var rule: some View { separator(inset: 12) }
+  static func separator(inset: CGFloat) -> some View {
+    color(.pvLine).opacity(0.65).frame(height: 0.5).padding(.horizontal, inset).accessibilityHidden(true)
+  }
   static var ruler: some View {
     Canvas { ctx, size in
       for i in 0..<36 {

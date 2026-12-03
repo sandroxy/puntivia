@@ -522,7 +522,7 @@ final class InspectorSettings {
             layout.flexible(result, source); estimate = layout.text("", 18, host.ui.ink, false); result.addView(estimate); group.addView(result);
             layout.gap(group, 8);
             sampled = timeRow(pv_sampled); received = timeRow(pv_received);
-            layout.gap(group, 7); layout.line(group); layout.gap(group, 6);
+            layout.gap(group, 7); layout.line(group, 0); layout.gap(group, 6);
             lower = host.ui.column();
             outcome = layout.text("", 12, host.ui.sub, true); lower.addView(outcome);
             extra = layout.text("", 12, host.ui.muted, false); extra.setVisibility(View.GONE); lower.addView(extra);

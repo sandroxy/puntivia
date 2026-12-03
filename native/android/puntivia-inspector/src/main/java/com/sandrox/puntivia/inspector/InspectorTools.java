@@ -506,7 +506,7 @@ final class InspectorTools {
         summaryPair = ui.column();
         timeline.addView(summaryPair);
         layout.gap(summaryPair, 16);
-        layout.line(summaryPair);
+        layout.line(summaryPair, 0);
         LinearLayout pair = ui.row();
         layout.pad(pair, 1, 15);
         for (int i = 0; i < 2; i++) {
@@ -525,7 +525,7 @@ final class InspectorTools {
             layout.flexible(pair, col);
         }
         summaryPair.addView(pair);
-        layout.line(summaryPair);
+        layout.line(summaryPair, 0);
         layout.gap(timeline, 18);
         historyLabel = layout.text(s(pv_attempt_timeline), 12, ui.sub, true);
         timeline.addView(historyLabel);

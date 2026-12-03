@@ -19,7 +19,7 @@ import UIKit
   private var animator: UIViewPropertyAnimator?
   var finalExtra: CGFloat {
     guard expanded else { return 0 }
-    let width = scroll.bounds.width - 12
+    let width = scroll.bounds.width - 16
     guard width > 0 else { return maximum }
     let natural = details.systemLayoutSizeFitting(CGSize(width: width, height: 0),
       withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel).height + 16
@@ -38,7 +38,10 @@ import UIKit
     layer.shadowOpacity = 0.12
     layer.shadowOffset = CGSize(width: 0, height: 2)
     layer.borderColor = UIColor.pvLine.resolvedColor(with: traitCollection).cgColor
-    let container = UIStackView(arrangedSubviews: [header, primary, scroll])
+    let detailViewport = UIView()
+    scroll.translatesAutoresizingMaskIntoConstraints = false
+    detailViewport.addSubview(scroll)
+    let container = UIStackView(arrangedSubviews: [header, primary, detailViewport])
     container.axis = .vertical
     container.translatesAutoresizingMaskIntoConstraints = false
     addSubview(container)
@@ -132,15 +135,19 @@ import UIKit
       values.trailingAnchor.constraint(equalTo: header.trailingAnchor),
       values.bottomAnchor.constraint(equalTo: header.bottomAnchor, constant: -2), viewport,
       divider.topAnchor.constraint(equalTo: scroll.topAnchor),
-      divider.leadingAnchor.constraint(equalTo: scroll.leadingAnchor),
-      divider.trailingAnchor.constraint(equalTo: scroll.trailingAnchor),
+      scroll.leadingAnchor.constraint(equalTo: detailViewport.leadingAnchor, constant: -8),
+      scroll.trailingAnchor.constraint(equalTo: detailViewport.trailingAnchor, constant: 8),
+      scroll.topAnchor.constraint(equalTo: detailViewport.topAnchor),
+      scroll.bottomAnchor.constraint(equalTo: detailViewport.bottomAnchor),
+      divider.leadingAnchor.constraint(equalTo: detailViewport.leadingAnchor),
+      divider.trailingAnchor.constraint(equalTo: detailViewport.trailingAnchor),
       divider.heightAnchor.constraint(equalToConstant: 0.5),
-      details.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
-      details.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
+      details.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: 8),
+      details.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -8),
       details.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 12),
       details.bottomAnchor.constraint(
         equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -4),
-      details.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -12),
+      details.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -16),
     ])
     scroll.showsVerticalScrollIndicator = true
     scroll.accessibilityElementsHidden = true

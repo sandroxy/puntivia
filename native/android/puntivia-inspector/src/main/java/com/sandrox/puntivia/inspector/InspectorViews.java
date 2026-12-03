@@ -104,6 +104,8 @@ final class InspectorViews {
         deviceMarker = marker("deviceMarker", pv_device_point);
         selectedMarker = marker("selectedMarker", pv_selection);
         toolbar = row();
+        toolbar.setClipChildren(false);
+        toolbar.setClipToPadding(false);
         toolbar.setTag("puntivia.toolbar");
         toolbar.setPadding(dp(19), 0, dp(18), 0);
 
@@ -134,6 +136,7 @@ final class InspectorViews {
         card.setBackground(shape(pane, 21, true));
         card.setElevation(dp(3));
         card.setClipToOutline(true);
+        card.setClipToPadding(false);
         cardParams = new FrameLayout.LayoutParams(
                 MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         mapPage.addView(card, cardParams);
@@ -219,11 +222,15 @@ final class InspectorViews {
         floating.setVisibility(View.GONE);
         readings = new InspectorMapReadings(this);
         floating.setFillViewport(false);
-        floating.setPadding(0, 0, dp(12), 0);
-        floating.setScrollBarStyle(View.SCROLLBARS_OUTSIDE_INSET);
+        int shadowGutter = dp(8);
+        // The scroll child owns the gutters so its clipped bounds include button shadows.
+        readings.content.setPadding(shadowGutter, readings.content.getPaddingTop(), shadowGutter, readings.content.getPaddingBottom());
+        floating.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
         floating.setVerticalScrollBarEnabled(true);
         floating.addView(readings.content);
-        card.addView(floating, new LinearLayout.LayoutParams(MATCH_PARENT, 0));
+        LinearLayout.LayoutParams detailBounds = new LinearLayout.LayoutParams(MATCH_PARENT, 0);
+        detailBounds.leftMargin = detailBounds.rightMargin = -shadowGutter;
+        card.addView(floating, detailBounds);
 
         LinearLayout target = row();
         target.setGravity(Gravity.CENTER);
@@ -272,6 +279,8 @@ final class InspectorViews {
         drawingCrosshair = icon(R.drawable.pv_target, accent); drawingCrosshair.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         mapPage.addView(drawingCrosshair, new FrameLayout.LayoutParams(dp(28), dp(28)));
         drawingPanel = column(); drawingPanel.setPadding(dp(14), dp(14), dp(14), dp(14));
+        drawingPanel.setClipChildren(false);
+        drawingPanel.setClipToPadding(false);
         drawingPanel.setBackground(shape(pane, 21, true)); drawingPanel.setTag("puntivia.drawingPanel");
         drawingTitle = text(18, ink, true); drawingNote = text(12, sub, false); drawingNote.setTag("puntivia.vertexCount");
         drawingNote.setPadding(0, dp(6), 0, dp(10));
@@ -288,6 +297,7 @@ final class InspectorViews {
         toolbar.addView(drawingCancel); LinearLayout.LayoutParams saveMargin = new LinearLayout.LayoutParams(-2, -2); saveMargin.leftMargin = dp(6);
         toolbar.addView(drawingSave, saveMargin);
         LinearLayout actions = row(); actions.addView(drawingAdd, new LinearLayout.LayoutParams(0, -2, 1));
+        actions.setClipChildren(false);
         LinearLayout.LayoutParams undoMargin = new LinearLayout.LayoutParams(0, -2, 1); undoMargin.leftMargin = dp(8); actions.addView(drawingUndo, undoMargin);
         drawingPanel.addView(actions);
         drawingParams = new FrameLayout.LayoutParams(cardParams); mapPage.addView(drawingPanel, drawingParams);

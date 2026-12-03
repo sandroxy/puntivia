@@ -186,8 +186,9 @@ final class InspectorHistoryPage {
         }
         @Override protected void onDraw(android.graphics.Canvas canvas) {
             super.onDraw(canvas);
-            if ((boundary & 2) == 0) canvas.drawLine(0, getHeight() - divider.getStrokeWidth() / 2,
-                    getWidth(), getHeight() - divider.getStrokeWidth() / 2, divider);
+            int inset = layout.u.dp(InspectorToolLayout.ROW_SEPARATOR_INSET_DP);
+            if ((boundary & 2) == 0) canvas.drawLine(inset, getHeight() - divider.getStrokeWidth() / 2,
+                    getWidth() - inset, getHeight() - divider.getStrokeWidth() / 2, divider);
         }
     }
     private String time(long milliseconds, boolean precise) {

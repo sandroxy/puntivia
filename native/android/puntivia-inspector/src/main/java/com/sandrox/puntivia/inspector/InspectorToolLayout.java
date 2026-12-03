@@ -11,6 +11,7 @@ import static com.sandrox.puntivia.inspector.R.string.*;
 
 /** Native tool-page components share the same gutters, type scale and surface borders. */
 final class InspectorToolLayout {
+    static final int ROW_SEPARATOR_INSET_DP = 12;
     InspectorViews u;
     LinearLayout page;
     InspectorToolSurface surface;
@@ -64,9 +65,14 @@ final class InspectorToolLayout {
         parent.addView(new View(u.context), lp(1, h));
     }
     void line(LinearLayout parent) {
+        line(parent, ROW_SEPARATOR_INSET_DP);
+    }
+    void line(LinearLayout parent, int insetDp) {
         View v = new View(u.context);
         v.setBackgroundColor(u.outline);
-        parent.addView(v, lp(MATCH_PARENT, 1));
+        LinearLayout.LayoutParams bounds = lp(MATCH_PARENT, 1);
+        bounds.leftMargin = bounds.rightMargin = u.dp(insetDp);
+        parent.addView(v, bounds);
     }
     void flexible(LinearLayout row, View v) {
         row.addView(v, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));

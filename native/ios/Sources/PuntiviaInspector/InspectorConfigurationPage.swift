@@ -404,7 +404,7 @@ import PuntiviaLocation
                     if let coordinate = point.coordinate { timeRow("request_coords", t.point(coordinate)) }
                     timeRow("sampled", point.sampledAt.map(t.preciseClock) ?? t("unknown"))
                     timeRow("received", t.preciseClock(point.receivedAt))
-                    UI.rule
+                    UI.separator(inset: 0)
                     HStack {
                         Text(point.outcome == "fixAccepted" ? t("profile_accepted") : t.eventName(point.outcome)).font(UI.font(12, .semibold))
                         Spacer(); Image(systemName: expandedObservations.contains(key) ? "chevron.up" : "chevron.down").font(UI.font(10))

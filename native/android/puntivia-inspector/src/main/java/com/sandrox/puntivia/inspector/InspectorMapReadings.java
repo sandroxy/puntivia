@@ -42,8 +42,12 @@ final class InspectorMapReadings {
         address = u.text(13, u.ink, false); addressRow.addView(address); add(addressRow);
         essentials = new Facts(); observations = new Facts(); technical = new Facts(); add(essentials.group);
         rangeActions = u.row(); range = button(pv_area_action, "rangeToggle"); radius = button(pv_target_range, "radiusValue");
-        LinearLayout.LayoutParams left = new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1); left.rightMargin = u.dp(8);
-        rangeActions.addView(range, left); rangeActions.addView(radius, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1)); add(rangeActions);
+        LinearLayout.LayoutParams right = new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1); right.leftMargin = u.dp(8);
+        rangeActions.addView(range, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1)); rangeActions.addView(radius, right); add(rangeActions);
+        for (LinearLayout group : new LinearLayout[]{content, coordinates, rangeActions}) {
+            group.setClipChildren(false);
+            group.setClipToPadding(false);
+        }
         nearby = new InspectorActionButton(u); nearby.setText(pv_reverse_pick); nearby.setTag("puntivia.nearby"); add(nearby);
         observationTitle = heading(pv_map_observations, "mapObservations"); add(observationTitle); add(observations.group);
         technicalTitle = heading(pv_history_technical, "mapTechnical"); add(technicalTitle); add(technical.group);

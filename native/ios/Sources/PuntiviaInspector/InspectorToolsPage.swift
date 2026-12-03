@@ -267,7 +267,7 @@ import SwiftUI
     let failure = events.first(where: \.failure)
     if !events.isEmpty {
       VStack(spacing: 0) {
-        InspectorToolComponents.rule
+        InspectorToolComponents.separator(inset: 0)
         HStack(spacing: 12) {
           reading(
             t("first_failure_code"), failure?.nativeCode.map(String.init) ?? "—",
@@ -275,7 +275,7 @@ import SwiftUI
           Rectangle().fill(InspectorToolComponents.color(.pvLine)).frame(width: 1, height: 49)
           reading(t("latest_first"), first, unit: first == "—" ? "" : "s")
         }.padding(.vertical, 16)
-        InspectorToolComponents.rule
+        InspectorToolComponents.separator(inset: 0)
       }.padding(.top, 16)
     }
     InspectorToolComponents.section(
