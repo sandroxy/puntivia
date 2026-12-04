@@ -57,7 +57,6 @@ import SwiftUI
                     action("nav_conditions") { screen.openWorkspace(.navConditions) }
                 }.toolPanel().padding(.top, 12)
             case .mapLab: objects
-            case .mapLayers: layers
             case .mapExamples: examples
             case .mapSearch: placeSearch
             case .routes: routes
@@ -128,26 +127,6 @@ import SwiftUI
             ForEach(["map_measure", "map_favorites", "map_store_point", "map_delete_saved"], id: \.self) { key in
                 action(key) { try state.examples?.run(key) }
                 if key != "map_delete_saved" { InspectorToolComponents.rule }
-            }
-        }.toolPanel()
-    }
-    @ViewBuilder private var layers: some View {
-        VStack(spacing: 0) {
-            ForEach(PuntiviaMap.Layer.allCases, id: \.rawValue) { layer in
-                let enabled = try? state.map?.layerEnabled(layer)
-                InspectorToggleRow(title: t("map_" + layer.rawValue), hint: enabled == nil ? t("unknown") : nil,
-                    id: "map_" + layer.rawValue, isOn: Binding(get: { enabled ?? false }, set: { value in
-                        state.perform { try state.setLayer(layer, enabled: value) }
-                    })).disabled(enabled == nil)
-                InspectorToolComponents.rule
-            }
-            action("check_floor") { try state.readFloor() }
-            if let floor = state.floor, !floor.availableFloors.isEmpty {
-                InspectorChoiceField(t: t, title: t("floor_change"), id: "floorChoice",
-                    names: floor.availableFloors, ids: floor.availableFloors.map { "floor." + $0 },
-                    index: floor.availableFloors.firstIndex(of: floor.displayedFloor ?? "") ?? -1) { index in
-                        state.perform { try state.switchFloor(floor.availableFloors[index]) }
-                    }
             }
         }.toolPanel()
     }

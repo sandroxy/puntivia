@@ -325,14 +325,12 @@
     <string name="pv_draw_sample">Draw reference objects</string>
     <string name="pv_replace_sample">Update reference objects</string>
     <string name="pv_clear_objects">Clear drawn objects</string>
-    <string name="pv_map_layers">Basemap and gestures</string>
     <string name="pv_map_place">Basemap place</string>
     <string name="pv_map_tap_coordinate">Map coordinate</string>
     <string name="pv_object_id">Object ID</string>
     <string name="pv_shown_floor">Displayed map floor</string>
     <string name="pv_device_floor">Measured device floor</string>
     <string name="pv_floor_change">Switch map floor</string>
-    <string name="pv_check_floor">Read indoor map floor</string>
     <string name="pv_place_results">Search candidates</string>
     <string name="pv_search_term">Keyword</string>
     <string name="pv_search_region">City or region</string>
@@ -359,7 +357,7 @@
     <string name="pv_map_zoom">Zoom</string>
     <string name="pv_map_rotate">Rotate</string>
     <string name="pv_map_tilt">Tilt</string>
-    <string name="pv_map_compass">Compass</string>
+    <string name="pv_map_compass">Basemap compass</string>
     <string name="pv_map_scale">Scale bar</string>
     <string name="pv_map_buildings">3D buildings</string>
     <string name="pv_map_traffic">Traffic</string>

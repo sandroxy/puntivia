@@ -141,7 +141,6 @@ static PVMapEngine *engine;
         self.surface.updateTargetScreenPtWhenMapPaddingChanged = NO;
         self.surface.mapPadding = insets;
     }
-    self.surface.showMapScaleBar = YES;
     // The SDK positions its logo and scale independently. Reserve one line for the native attribution.
     CGFloat height = CGRectGetHeight(self.surface.bounds);
     if (height > 0) {
@@ -165,6 +164,12 @@ static PVMapEngine *engine;
         : (self.darkAppearance ? BMKMapThemeModeBasicDark : BMKMapThemeModeBasic);
     if (self.surface.mapType != type) self.surface.mapType = type;
     if (type != BMKMapTypeNone && self.surface.mapThemeMode != theme) self.surface.mapThemeMode = theme;
+}
+
+- (void)initializeCamera:(CLLocationCoordinate2D)coordinate hasCenter:(BOOL)hasCenter zoom:(NSNumber *)zoom {
+    // Set the initial view before attachment, without a zero-sized screen anchor or animation.
+    if (zoom) self.surface.zoomLevel = zoom.floatValue;
+    if (hasCenter) self.surface.centerCoordinate = coordinate;
 }
 
 - (void)move:(CLLocationCoordinate2D)coordinate zoom:(NSNumber *)zoom anchor:(NSValue *)anchor animated:(BOOL)animated {

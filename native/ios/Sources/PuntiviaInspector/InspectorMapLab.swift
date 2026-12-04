@@ -29,7 +29,6 @@ import UIKit
     @Published var queryTechnical = ""
     @Published var message = ""
     @Published private(set) var rows = [Row]()
-    @Published private(set) var floor: PuntiviaMap.IndoorFloor?
     @Published var selectedCity: City?
     @Published var term = "公园"
     @Published var city = ""
@@ -69,7 +68,7 @@ import UIKit
     func open(on screen: InspectorToolsScreen) {
         self.screen = screen; self.page = screen.page
         open()
-        if let map, examples == nil, [.mapLab, .mapExamples, .mapLayers].contains(page) {
+        if let map, examples == nil, [.mapLab, .mapExamples].contains(page) {
             perform { examples = try InspectorMapExamples(state: self, map: map) }
         }
     }
@@ -85,7 +84,7 @@ import UIKit
             }
             let surface = try owner.mapScreen.toolSurface(for: self)
             map = surface
-            if [.mapLab, .mapExamples, .mapLayers].contains(page) { examples = try InspectorMapExamples(state: self, map: surface) }
+            if [.mapLab, .mapExamples].contains(page) { examples = try InspectorMapExamples(state: self, map: surface) }
             ready = surface.isReady
             if [.routes, .mapSearch].contains(page) { search = try PuntiviaSearch(runtime: runtime) }
             if page == .routeDetail, routePath.count >= 2 { message = routeSummary }
@@ -104,10 +103,6 @@ import UIKit
             if start { origin = value; capturedOrigin = point } else { destination = value; capturedDestination = point }
         }
         if start { originSource = source } else { destinationSource = source }
-    }
-    func setLayer(_ layer: PuntiviaMap.Layer, enabled: Bool) throws {
-        try map?.setLayer(layer, enabled: enabled)
-        objectWillChange.send()
     }
     func changeKind(_ selected: InspectorDrawing.Kind) {
         kind = selected
@@ -237,15 +232,7 @@ import UIKit
         drawings.clear()
         message = t("map_objects") + " · 0"
     }
-    func readFloor() throws {
-        floor = try map?.indoorFloor()
-        message = t("shown_floor") + " · " + (floor?.displayedFloor ?? "—") + "\n"
-            + t("device_floor") + " · " + (owner.mapScreen.fix?.details.floor ?? "—")
-    }
-    func switchFloor(_ name: String) throws {
-        guard let id = floor?.buildingID, let map else { return }
-        message = name + " · " + String(try map.switchFloor(buildingID: id, floor: name))
-    }
+
     func places() throws {
         let query: MapQuery<BMKPOISearchResult>
         if city.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -390,7 +377,7 @@ import UIKit
         }
         owner.mapScreen.releaseWorkspace(self)
         map = nil
-        rows = []; floor = nil; ready = false; message = ""; selectedCity = nil
+        rows = []; ready = false; message = ""; selectedCity = nil
         queryPhase = .idle; queryTechnical = ""
         objectID = nil; objectName = ""; vertices = []; kind = .point
         routePath = []; routeSummary = ""; chosenRoute = nil; routeVisible = false

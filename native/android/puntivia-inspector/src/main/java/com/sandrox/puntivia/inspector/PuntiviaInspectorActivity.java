@@ -96,6 +96,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     final InspectorRequestPolicy requestPolicy = new InspectorRequestPolicy();
     private int selectedTab;
     private PuntiviaMap map;
+    PuntiviaMap currentMap() { return map; }
+    void mapPreferencesDidChange() { if (map == null) { failedMap = false; mapError = null; } }
     private final java.util.Set<InspectorMapLab> mapWorkspaces = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
     private InspectorDrawing drawing;
     private Runnable workspaceFocus;
@@ -111,6 +113,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             }
         }
     };
+    InspectorMapPreferences mapPreferences;
     boolean coldTools;
     private boolean foreground, mapPage, prompted, expanded, explicitWatch, fresh, failedMap;
     private boolean centerOnNextFix = true;
@@ -152,6 +155,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         });
         mapRequests = createMapRequests();
         display = new InspectorDisplay(this);
+        mapPreferences = new InspectorMapPreferences(standaloneMap() ? getSharedPreferences(InspectorMapPreferences.STORAGE, MODE_PRIVATE) : null);
         coldTools = state == null ? standaloneMap() && consumeColdLaunch() : state.getBoolean("coldTools");
         selectedTab = state == null ? (standaloneMap() && !coldTools ? 0 : 1) : state.getInt("selectedTab", 0);
         mapPage = selectedTab == 0;
@@ -466,6 +470,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                 Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
     }
     void clearPrivate() {
+        mapPreferences.clear();
         // The runtime closes the old map synchronously when consent is withdrawn.
         closeMap();
         stopMapWatch();
@@ -475,9 +480,6 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         locationError = null;
         mapError = null;
         failedMap = false;
-        viewportPending = false;
-        viewportTarget = null;
-        viewportZoom = null;
     }
     private void closeMap() {
         for (InspectorMapLab workspace : new java.util.ArrayList<>(mapWorkspaces)) workspace.surfaceClosed();
@@ -571,7 +573,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                         render();
                     }
                     public void onReady() {
-                        applyViewport(); scheduleFocus();
+                        scheduleFocus();
                         for (InspectorMapLab workspace : new java.util.ArrayList<>(mapWorkspaces)) workspace.onReady();
                         refreshDrawing(); applyWorkspaceFocus();
                     }
@@ -590,11 +592,10 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                         pendingFocus = null;
 
                     }
-                });
+                }, mapPreferences.startupCenter(runtime), mapPreferences.zoom());
                 map.setZoomControlsVisible(false);
                 positionMapControls();
-                if (satellite)
-                    map.setBasemap(PuntiviaMap.Basemap.SATELLITE);
+                mapPreferences.apply(map);
                 applyMapAppearance();
                 ui.mapSlot.addView(map.view());
             } catch (LocationProblem e) {
@@ -608,44 +609,9 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         }
 
     }
-    private GeoPoint viewportTarget;
-    private Float viewportZoom;
-    private boolean viewportPending;
-    String viewportReadback() {
-        if (map == null || !map.isReady() || map.centerPoint() == null)
-            return ui.s(pv_unknown);
-        return fmt.point(map.centerPoint()) + " · " + map.zoomLevel();
-    }
-    void showViewport(GeoPoint target, Float zoom) {
-        if (zoom != null && (!Float.isFinite(zoom) || zoom < 4 || zoom > 21))
-            throw new IllegalArgumentException("zoom");
-        viewportTarget = target;
-        viewportZoom = zoom;
-        viewportPending = target != null || zoom != null;
-        if (viewportPending) {
-            centerOnNextFix = false;
-            pendingFocus = null;
-        }
-        projectMap();
-        applyViewport();
-    }
-    private void applyViewport() {
-        if (!viewportPending || map == null || !map.isReady())
-            return;
-        GeoPoint center = viewportTarget == null ? map.centerPoint() : viewportTarget;
-        if (center == null)
-            return;
-        viewportPending = false;
-        map.moveCamera(center, viewportZoom, null, false);
-    }
-    boolean satellite, referenceArea;
+    boolean referenceArea;
     Integer referenceRadiusMeters;
     String radiusLabel() { return referenceRadiusMeters == null ? "—" : referenceRadiusMeters + " m"; }
-    void toggleBasemap() {
-        satellite = !satellite;
-        if (map != null)
-            map.setBasemap(satellite ? PuntiviaMap.Basemap.SATELLITE : PuntiviaMap.Basemap.STANDARD);
-    }
     void toggleArea() {
         if (referenceRadiusMeters == null) {
             editRadius(() -> { referenceArea = true; updateArea(); render(); });
@@ -684,12 +650,6 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         }));
         dialog.show();
         input.requestFocus();
-    }
-    void applyReferenceRing(Integer meters) {
-        referenceArea = meters != null;
-        referenceRadiusMeters = meters;
-        updateArea();
-        render();
     }
     void setReferenceRadius(int meters) {
         if (meters < 1) throw new IllegalArgumentException("Radius must be positive");
@@ -767,7 +727,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         map.setDeviceHeading(requestPolicy.acceptsAge(sampleAge(sample)) ? bearing : null);
         if (center) {
             centerOnNextFix = false;
-            pendingFocus = new CameraFocus(sample.coordinate, 19f);
+            pendingFocus = new CameraFocus(sample.coordinate, mapPreferences.zoom());
             scheduleFocus();
         }
     }
@@ -852,7 +812,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             return;
         float angle = map == null ? 0 : map.northAngle();
         GeoPoint center = map == null ? null : map.centerPoint();
-        ui.mapSlot.setContentDescription(center == null ? ui.s(pv_map) : fmt.row(pv_map, fmt.point(center)));
+        ui.mapSlot.setContentDescription(center == null ? ui.s(pv_map) : fmt.row(pv_map, fmt.point(center)) + " · " + ui.s(pv_camera_zoom) + " · " + map.zoomLevel());
         ui.placeMarker(ui.deviceMarker,
                 projected(map != null && ready() && fix != null ? fix.coordinate : null), false);
         ui.placeMarker(ui.selectedMarker, projected(context.point), true);

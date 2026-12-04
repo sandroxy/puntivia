@@ -62,7 +62,7 @@
     <string name="pv_accuracy_authorization_hint">An accuracy target controls how location is requested. It cannot grant precise access; the operating system determines precise or approximate authorization.</string>
     <string name="pv_restart_pending">Saved for next launch. This process keeps the coordinate system shown above.</string>
     <string name="pv_location_config_hint">Accuracy, update frequency, timing and coordinates</string>
-    <string name="pv_map_config_hint">Basemap, layers, viewport and reference area</string>
+    <string name="pv_map_config_hint">Startup view, layers and gestures</string>
     <string name="pv_objects_hint">Draw, edit and inspect on the main map</string>
     <string name="pv_long_tasks">Ongoing tasks &amp; resources</string>
     <string name="pv_advanced_hint">Coordinate operations, diagnostics and SDK examples</string>
@@ -80,7 +80,6 @@
     <string name="pv_use_selected_position">Selected map point</string>
     <string name="pv_endpoint_missing">This position is unavailable. Obtain a current fix or select a point on the map first.</string>
     <string name="pv_coverage_mode">Coverage</string>
-    <string name="pv_immediate_map_settings">Map display · immediate</string>
     <string name="pv_basemap_choice">Basemap</string>
     <string name="pv_background_task_hint">Keep receiving positions, including in the background. Leaving this task page ends the service; switching tabs keeps it running.</string>
     <string name="pv_operation_client_hint">Operations prepare a location session when needed and release it when you leave this page. Results appear below.</string>

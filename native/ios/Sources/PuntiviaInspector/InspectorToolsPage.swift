@@ -23,8 +23,8 @@ import SwiftUI
         InspectorHistoryPage(screen: screen, history: owner.history)
       } else if screen.page == .settings {
         InspectorConfigurationPage(screen: screen, editor: owner.configurationEditor)
-      } else if screen.page == .viewport {
-        InspectorPolicyPage(screen: screen)
+      } else if screen.page == .mapSettings {
+        InspectorMapSettingsPage(screen: screen)
       } else {
         InspectorReadingView(screen: screen) {
           switch screen.page {
@@ -34,13 +34,13 @@ import SwiftUI
           case .application: application
           case .access: access
           case .nearby: nearby
-          case .viewport: InspectorPolicyPage(screen: screen)
+          case .mapSettings: InspectorMapSettingsPage(screen: screen)
           case .preferences: InspectorPreferencesPage(screen: screen)
           case .mapDirectory: InspectorMapDirectoryPage(screen: screen)
           case .guide: if let guide = screen.guide { InspectorGuidePage(screen: screen, item: guide) }
           case .requests: requests
         case .health: health
-          case .mapLab, .mapLayers, .mapExamples, .mapSearch, .routes, .offline, .draw, .routeDetail, .navConditions:
+          case .mapLab, .mapExamples, .mapSearch, .routes, .offline, .draw, .routeDetail, .navConditions:
             InspectorMapLabPage(screen: screen, state: screen.mapTools)
           case .attached, .queries, .fences, .fenceCreate, .fenceDetail, .indoor, .weak, .components, .services:
             InspectorLocationPage(screen: screen, state: screen.locationTools)

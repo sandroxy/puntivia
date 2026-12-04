@@ -45,29 +45,12 @@ import UIKit
     private var centerOnNextFix = true
     private var pendingFocus: (point: GeoPoint, zoom: Double?)?
     private var presentedOnMap = false, focusScheduled = false
-    private var viewportRequest: (GeoPoint?, Double?)?
     private var footerHeight: CGFloat = -1, footerBottom: CGFloat = -1
-    var viewportReadback: String {
-        guard let map, map.isReady, let point = map.centerPoint, let zoom = map.zoomLevel else { return t("unknown") }
-        return t.point(point) + String(format: " · %.1f", zoom)
-    }
-    func showViewport(_ target: GeoPoint?, zoom: Double?) throws {
-        if let zoom, !zoom.isFinite || !(4...21).contains(zoom) {
-            throw LocationProblem("invalidZoom", stage: "camera")
-        }
-        if target != nil || zoom != nil {
-            viewportRequest = (target, zoom); centerOnNextFix = false; pendingFocus = nil
-        }
-        owner.projectMap(); try applyViewport()
-    }
-    private func applyViewport() throws {
-        guard let (target, zoom) = viewportRequest, let map, map.isReady, let point = target ?? map.centerPoint else {
-            return
-        }
-        try map.moveCamera(to: point, zoom: zoom); viewportRequest = nil
-    }
-    private var satellite = false, referenceArea = false
+    private var referenceArea = false
     private var mapFailed = false
+    func mapPreferencesDidChange() {
+        if map == nil { mapFailed = false; mapError = nil }
+    }
     private var t: InspectorText { owner.copy }
 
     init(owner: PuntiviaInspectorController) {
@@ -340,7 +323,6 @@ import UIKit
         pendingFocus = nil
     }
     func clearPrivate() {
-        viewportRequest = nil
         suspend()
         closeMap()
         fix = nil
@@ -424,7 +406,8 @@ import UIKit
         if map == nil && !mapFailed {
             do {
                 let surface = try PuntiviaMap(
-                    runtime: owner.runtime, onTap: { [weak self] in self?.pick($0) },
+                    runtime: owner.runtime, initialCenter: try owner.mapPreferences.startupCenter(in: owner.runtime),
+                    initialZoom: owner.mapPreferences.zoom, onTap: { [weak self] in self?.pick($0) },
                     onError: { [weak self] in
                         self?.mapError = $0
                         self?.render()
@@ -441,10 +424,10 @@ import UIKit
                 surface.onPlace = { [weak self] place in self?.pick(place.coordinate, place: place) }
                 surface.onLongPress = { [weak self] in self?.pick($0) }
                 surface.onReady = { [weak self] in
-                    try? self?.applyViewport(); self?.scheduleFocus()
+                    self?.scheduleFocus()
                     self?.workspaces.allObjects.forEach { $0.mapReady() }; self?.refreshWorkspace(); self?.applyWorkspaceFocus()
                 }
-                try surface.setBasemap(satellite ? .satellite : .standard)
+                try owner.mapPreferences.apply(to: surface)
                 surface.setLabelLanguage(t.usesChineseLabels ? .chinese : .english)
                 surface.setDarkAppearance(traitCollection.userInterfaceStyle == .dark)
                 map = surface
@@ -486,7 +469,6 @@ import UIKit
             scheduleFocus()
         } catch let error as LocationProblem { mapError = error; render() } catch {}
     }
-    var showsSatellite: Bool { satellite }
     private(set) var referenceRadiusMeters: Int?
     var radiusLabel: String { referenceRadiusMeters.map { "\($0) m" } ?? "—" }
     func editRadius(from presenter: UIViewController, changed: @escaping () -> Void) {
@@ -514,12 +496,6 @@ import UIKit
             (alert.presentationController?.containerView ?? alert.view).addGestureRecognizer(InspectorKeyboardDismissGesture())
         }
     }
-    func applyReferenceRing(_ meters: Int?) {
-        referenceArea = meters != nil
-        referenceRadiusMeters = meters
-        updateArea()
-        render()
-    }
     func setReferenceRadius(_ meters: Int) {
         guard (1...Int(Int32.max)).contains(meters) else { return }
         referenceRadiusMeters = meters
@@ -527,10 +503,6 @@ import UIKit
         render()
     }
     var showsReferenceArea: Bool { referenceArea }
-    func toggleSatellite() {
-        satellite.toggle()
-        try? map?.setBasemap(satellite ? .satellite : .standard)
-    }
     func toggleArea(from presenter: UIViewController, changed: @escaping () -> Void) {
         if referenceRadiusMeters == nil {
             editRadius(from: presenter) { [weak self] in
@@ -615,7 +587,8 @@ import UIKit
     }
     @objc private func resetNorth() { map?.resetNorth(); updateCompass() }
     private func updateCompass() {
-        slot.accessibilityValue = map?.centerPoint.map(t.point)
+        let zoom = map?.zoomLevel.map { String(format: "%g", $0) } ?? t("unknown")
+        slot.accessibilityValue = map?.centerPoint.map { t.point($0) + " · " + t("camera_zoom") + " · " + zoom }
         placeMarker(selectedMarker, point: selected, pin: true)
         placeMarker(deviceMarker, point: owner.ready ? fix?.coordinate : nil, pin: false)
         north.isHidden = map == nil || drawing != nil
@@ -665,7 +638,7 @@ import UIKit
         try map.setDeviceHeading(owner.requestPolicy.acceptsAge(seconds: age(of: sample)) ? bearing : nil)
         if centerOnNextFix && owner.requestPolicy.acceptsAge(seconds: age(of: sample)) {
             centerOnNextFix = false
-            pendingFocus = (sample.coordinate, 19)
+            pendingFocus = (sample.coordinate, owner.mapPreferences.zoom)
             scheduleFocus()
         }
     }

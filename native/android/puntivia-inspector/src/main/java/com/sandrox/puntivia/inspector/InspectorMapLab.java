@@ -32,7 +32,6 @@ final class InspectorMapLab {
     private LinearLayout results, queryEvidence;
     private final EnumMap<Page, Integer> queryPhase = new EnumMap<>(Page.class);
     private final EnumMap<Page, String> queryTechnical = new EnumMap<>(Page.class);
-    private boolean indoorRequested;
     private final InspectorDrawing drawings;
     private List<? extends RouteLine<?>> routeLines = Collections.emptyList();
     private int chosenRoute = -1;
@@ -44,10 +43,9 @@ final class InspectorMapLab {
     private int routeMode, originSource, destinationSource;
     private GeoPoint capturedOrigin, capturedDestination;
     private static final int[] ROUTE_MODES = {pv_plan_walk, pv_plan_cycle, pv_plan_drive, pv_plan_transit, pv_plan_intercity};
-    private static final Page[] PAGES = {Page.MAP_LAB, Page.MAP_SEARCH, Page.ROUTES, Page.OFFLINE_MAPS, Page.MAP_LAYERS, Page.MAP_EXAMPLES};
-    private static final int[] TITLES = {pv_map_lab, pv_map_search, pv_route_preview, pv_offline_maps, pv_map_layers, pv_map_examples};
-    private static final int[] LAYERS = {pv_map_scroll, pv_map_zoom, pv_map_rotate, pv_map_tilt, pv_map_compass,
-            pv_map_scale, pv_map_buildings, pv_map_traffic, pv_map_places, pv_map_indoor};
+    private static final Page[] PAGES = {Page.MAP_LAB, Page.MAP_SEARCH, Page.ROUTES, Page.OFFLINE_MAPS, Page.MAP_EXAMPLES};
+    private static final int[] TITLES = {pv_map_lab, pv_map_search, pv_route_preview, pv_offline_maps, pv_map_examples};
+
 
     InspectorMapLab(PuntiviaInspectorActivity host, InspectorTools tools, InspectorToolLayout layout) {
         this.host = host;
@@ -149,9 +147,8 @@ final class InspectorMapLab {
                 action(layout.panel(), pv_nav_conditions, () -> tools.open(Page.NAV_CONDITIONS));
                 return;
             }
-            if (tools.page == Page.MAP_LAB || tools.page == Page.MAP_LAYERS || tools.page == Page.MAP_EXAMPLES) {
+            if (tools.page == Page.MAP_LAB || tools.page == Page.MAP_EXAMPLES) {
                 if (tools.page == Page.MAP_LAB) objectsPage();
-                else if (tools.page == Page.MAP_LAYERS) layerPage();
                 else examplesPage();
                 return;
             }
@@ -232,34 +229,6 @@ final class InspectorMapLab {
         drawingAction(sample, pv_replace_sample, () -> draw(true));
         action(sample, pv_clear_example, this::clearExamples);
         examples.menu();
-    }
-    private void layerPage() {
-        LinearLayout group = layout.panel();
-        for (MapLayers.Option option : MapLayers.Option.values()) {
-            int key = LAYERS[option.ordinal()];
-            Boolean current = map.layers.value(option);
-            android.widget.Switch toggle = layout.toggle(group, s(key), current == null ? s(pv_unknown) : "", id(key), Boolean.TRUE.equals(current), next -> invoke(() -> {
-                map.layers.set(option, next);
-                if (option == MapLayers.Option.INDOOR) indoorRequested = next;
-                tools.replace(Page.MAP_LAYERS);
-            }));
-            toggle.setEnabled(current != null);
-        }
-        action(group, pv_check_floor, () -> {
-            MapLayers.IndoorFloor floor = map.layers.indoorFloor(); LocationFix fix = host.displayedFix();
-            status(s(pv_shown_floor) + " · " + (floor == null ? "—" : floor.displayedFloor + " " + floor.availableFloors)
-                    + "\n" + s(pv_device_floor) + " · " + (fix == null || fix.details.floor == null ? "—" : fix.details.floor));
-        });
-        MapLayers.IndoorFloor currentFloor = map.layers.indoorFloor();
-        layout.row(group, "floor_change", s(pv_floor_change), "", R.drawable.pv_down, () -> invoke(() -> {
-            MapLayers.IndoorFloor floor = map.layers.indoorFloor();
-            if (floor == null || floor.availableFloors.isEmpty()) { status(s(pv_building_unknown)); return; }
-            String[] floors = floor.availableFloors.toArray(new String[0]);
-            String[] ids = new String[floors.length];
-            for (int i = 0; i < floors.length; i++) ids[i] = "floor." + floors[i];
-            layout.menu(s(pv_shown_floor), floors, ids, java.util.Arrays.asList(floors).indexOf(floor.displayedFloor),
-                    i -> invoke(() -> status(map.layers.switchFloor(floor.buildingId, floors[i]))));
-        })).value(currentFloor == null || currentFloor.displayedFloor == null ? s(pv_unknown) : currentFloor.displayedFloor);
     }
     private void field(LinearLayout group, int label, String value, Consumer<String> save) {
         InspectorInputField form = InspectorInputField.named(host.ui, label);
@@ -547,7 +516,7 @@ final class InspectorMapLab {
         chosenRoute = -1;
         routeSummary = null; routeVisible = false;
         drawings.clear();
-        state = null; results = null; indoorRequested = false;
+        state = null; results = null;
         if (request != null) { request.close(); request = null; }
         if (search != null) { search.close(); search = null; }
         if (offline != null) { offline.close(); offline = null; }

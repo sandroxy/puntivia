@@ -82,11 +82,33 @@ public final class PuntiviaMap implements Subscription {
     private volatile boolean closed;
 
     public PuntiviaMap(Context context, PuntiviaLocation location, Listener listener) {
-        this(context, location, listener, new com.baidu.mapapi.map.BaiduMapOptions(), SurfaceKind.STANDARD);
+        this(context, location, listener, com.baidu.mapapi.map.BaiduMapOptions::new, SurfaceKind.STANDARD);
     }
 
     public PuntiviaMap(Context context, PuntiviaLocation location, Listener listener,
                        com.baidu.mapapi.map.BaiduMapOptions options, SurfaceKind surfaceKind) {
+        this(context, location, listener, () -> java.util.Objects.requireNonNull(options), surfaceKind);
+    }
+
+    /** Creates camera options after the process coordinate system is initialized, before any view is attached. */
+    public PuntiviaMap(Context context, PuntiviaLocation location, Listener listener, GeoPoint initialCenter, Float initialZoom) {
+        this(context, location, listener, () -> {
+            if (initialCenter != null) location.requireSupportedPoint(initialCenter);
+            if (initialZoom != null && (!Float.isFinite(initialZoom) || initialZoom < 4 || initialZoom > 21))
+                throw new LocationProblem("invalidZoom", "camera", "Expected zoom between 4 and 21");
+            com.baidu.mapapi.map.BaiduMapOptions options = new com.baidu.mapapi.map.BaiduMapOptions();
+            if (initialCenter != null || initialZoom != null) {
+                MapStatus.Builder status = new MapStatus.Builder();
+                if (initialCenter != null) status.target(new LatLng(initialCenter.latitude, initialCenter.longitude));
+                if (initialZoom != null) status.zoom(initialZoom);
+                options.mapStatus(status.build());
+            }
+            return options;
+        }, SurfaceKind.STANDARD);
+    }
+
+    private PuntiviaMap(Context context, PuntiviaLocation location, Listener listener,
+                       java.util.function.Supplier<com.baidu.mapapi.map.BaiduMapOptions> options, SurfaceKind surfaceKind) {
         PuntiviaLocation.requireMain();
         location.requireConsent();
         if (!MapEngine.hasAccessKey(location)) throw new LocationProblem("missingKey", "configuration", "Missing Android Baidu AK");
@@ -101,7 +123,7 @@ public final class PuntiviaMap implements Subscription {
         SDKInitializer.addAuthResultListener(authentication);
         try {
             MapEngine.prepare(context, location);
-            surface = new MapSurface(context, java.util.Objects.requireNonNull(options), java.util.Objects.requireNonNull(surfaceKind));
+            surface = new MapSurface(context, options.get(), java.util.Objects.requireNonNull(surfaceKind));
         } catch (RuntimeException | LinkageError failure) {
             SDKInitializer.removeAuthResultListener(authentication);
             if (failure instanceof LocationProblem) throw (LocationProblem) failure;

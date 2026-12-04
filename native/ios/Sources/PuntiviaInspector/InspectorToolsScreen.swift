@@ -13,11 +13,11 @@ final class ToolUpdates: ObservableObject {}
       "offline_location", components = "runtime_components"
     case nearby = "nearby_places"
     case draw = "edit_geometry", routeDetail = "route_result", navConditions = "nav_conditions"
-    case viewport = "map_settings"
+    case mapSettings = "map_settings"
     case guide = "map_feature", preferences, locationLab = "workbench_location", mapDirectory = "workbench_map"
     case requests, health, settings, snapshot, callbacks
     case attached = "attached_result", queries = "position_query", fences = "fence_monitor", services = "provider_services"
-    case mapLayers = "map_layers", mapExamples = "map_examples"
+    case mapExamples = "map_examples"
     case mapLab = "map_lab", mapSearch = "map_search", routes = "route_preview", offline = "offline_maps"
   }
   unowned let owner: PuntiviaInspectorController
@@ -70,7 +70,7 @@ final class ToolUpdates: ObservableObject {}
   override func viewWillAppear(_ animated: Bool) {
     super.viewWillAppear(animated)
     if page == .history { owner.history.reload() }
-    if [.mapLab, .mapLayers, .mapExamples, .mapSearch, .routes, .offline, .draw, .routeDetail].contains(page) { mapTools.open(on: self) }
+    if [.mapLab, .mapExamples, .mapSearch, .routes, .offline, .draw, .routeDetail].contains(page) { mapTools.open(on: self) }
     refreshValues()
   }
   override func viewWillDisappear(_ animated: Bool) {
@@ -111,7 +111,7 @@ final class ToolUpdates: ObservableObject {}
     navigationController?.pushViewController(next, animated: true)
   }
   func open(_ page: Page) {
-    if [.mapLab, .mapLayers, .mapExamples, .mapSearch, .routes, .offline].contains(page) { owner.openMapTool(page); return }
+    if [.mapLab, .mapExamples, .mapSearch, .routes, .offline].contains(page) { owner.openMapTool(page); return }
     if page == .settings {
       let editor = owner.configurationEditor
       editor.load(owner.runtime)

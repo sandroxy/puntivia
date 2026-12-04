@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pv_map_startup">启动视野</string>
+    <string name="pv_default_zoom">默认缩放</string>
+    <string name="pv_default_zoom_hint">用于地图启动、首次定位回中和手动回中。手势缩放不会修改此值。</string>
+    <string name="pv_map_display">地图显示</string>
+    <string name="pv_map_gestures">手势</string>
+    <string name="pv_map_controls">地图控件</string>
+    <string name="pv_specify_center">指定坐标</string>
+    <string name="pv_startup_center_hint">仅决定下次创建地图时的启动视野，不代表设备位置。未指定时使用 SDK 初始视野；收到自然定位后按原有规则回中。</string>
+    <string name="pv_center_coordinate_hint">境内坐标使用本次坐标系；境外使用 WGS-84。当前境内坐标系：</string>
+    <string name="pv_startup_center_context">已存坐标与本次坐标系或覆盖范围不匹配，请重新设置启动中心。</string>
+    <string name="pv_indoor_no_floor">当前视野没有可切换的楼层</string>
+    <string name="pv_indoor_map_hint">在地图中放大至有室内地图的建筑后，可在这里选择楼层。</string>
+    <string name="pv_floor_not_focused">当前地图未聚焦到该建筑，请重新选择楼层。</string>
+    <string name="pv_floor_not_found">该建筑没有此楼层，请重新选择。</string>
+    <string name="pv_floor_switch_failed">楼层切换未成功</string>
+    <string name="pv_native_compass_hint">控制底图内的指南针，不影响右下角指北按钮。</string>
+    <string name="pv_show_indoor_map">显示室内图</string>
+</resources>

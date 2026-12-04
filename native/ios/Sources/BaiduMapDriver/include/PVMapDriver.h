@@ -44,6 +44,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy, nullable) void (^loaded)(void);
 @property(nonatomic, copy, nullable) void (^longPress)(CLLocationCoordinate2D);
 - (void)move:(CLLocationCoordinate2D)coordinate zoom:(nullable NSNumber *)zoom anchor:(nullable NSValue *)anchor animated:(BOOL)animated;
+- (void)initializeCamera:(CLLocationCoordinate2D)coordinate hasCenter:(BOOL)hasCenter zoom:(nullable NSNumber *)zoom;
 - (BOOL)fit:(const CLLocationCoordinate2D *)points count:(NSUInteger)count padding:(CGFloat)padding;
 - (CGPoint)screenPosition:(CLLocationCoordinate2D)coordinate;
 - (void)setDeviceHeading:(nullable NSNumber *)heading;

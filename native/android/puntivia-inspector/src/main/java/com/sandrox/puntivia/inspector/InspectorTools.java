@@ -30,7 +30,7 @@ final class InspectorTools {
         COMPONENTS,
         REQUESTS,
         HEALTH,
-        MAP_LAB, MAP_LAYERS, MAP_EXAMPLES, HOST_SERVICES,
+        MAP_LAB, MAP_EXAMPLES, HOST_SERVICES,
         MAP_SEARCH,
         ROUTES,
         OFFLINE_MAPS,
@@ -78,7 +78,7 @@ final class InspectorTools {
     private long started;
     private Long firstFix;
     Long lastTestId;
-    private final InspectorPolicies policies;
+    private final InspectorMapSettings mapSettings;
     private final InspectorHistoryPage historyPage;
     boolean running() {
         return gettingOne || watching;
@@ -98,7 +98,7 @@ final class InspectorTools {
         services = new InspectorLocationServices(host, this, layout);
         settings = new InspectorSettings(host, this, layout);
         directory = new InspectorMapDirectory(host, this, layout);
-        policies = new InspectorPolicies(host, this, layout);
+        mapSettings = new InspectorMapSettings(host, this, layout);
         historyPage = new InspectorHistoryPage(host, this, layout);
     }
     void openCallbacks() {
@@ -204,7 +204,7 @@ final class InspectorTools {
         navigate(next, false);
     }
     void open(Page selected) {
-        if (tabIndex != 1 && (selected == Page.MAP_LAB || selected == Page.MAP_LAYERS || selected == Page.MAP_EXAMPLES || selected == Page.MAP_SEARCH || selected == Page.ROUTES || selected == Page.OFFLINE_MAPS)) {
+        if (tabIndex != 1 && (selected == Page.MAP_LAB || selected == Page.MAP_EXAMPLES || selected == Page.MAP_SEARCH || selected == Page.ROUTES || selected == Page.OFFLINE_MAPS)) {
             host.openMapTool(selected); return;
         }
         navigate(selected, true);
@@ -300,7 +300,7 @@ final class InspectorTools {
                 nearby();
                 break;
             case MAP_SETTINGS:
-                policies.viewport();
+                mapSettings.render();
                 break;
             case GUIDE:
                 directory.detail();
@@ -314,7 +314,7 @@ final class InspectorTools {
             case DRAW:
             case ROUTE_DETAIL:
             case NAV_CONDITIONS:
-            case MAP_LAB: case MAP_LAYERS: case MAP_EXAMPLES:
+            case MAP_LAB: case MAP_EXAMPLES:
             case MAP_SEARCH:
             case ROUTES:
             case OFFLINE_MAPS:
@@ -758,7 +758,6 @@ final class InspectorTools {
     }
     void clear() {
         pendingInputs = null;
-        policies.clear();
         directory.clear();
         maps.close();
         services.clear();

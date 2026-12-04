@@ -105,8 +105,6 @@
     <string name="pv_stop_and_apply">结束我的测试并以此配置新开请求</string>
     <string name="pv_camera_center">地图中心</string>
     <string name="pv_camera_zoom">缩放级别</string>
-    <string name="pv_map_actual">当前地图读回</string>
-    <string name="pv_show_viewport">在地图上看</string>
     <string name="pv_viewport_inputs">中心留空保留当前视野，缩放留空保留当前级别。</string>
     <string name="pv_longitude">经度</string>
     <string name="pv_latitude">纬度</string>
@@ -168,16 +166,9 @@
     <string name="pv_disable_filter">明确关闭过滤</string>
     <string name="pv_draft_write">已保存草稿</string>
     <string name="pv_latest_readback">最近请求实际读回</string>
-    <string name="pv_applied_map">已应用的地图配置</string>
-    <string name="pv_edit_viewport">修改视口与参考范围</string>
-    <string name="pv_initial_center">初始中心</string>
-    <string name="pv_center_unspecified">中心未指定</string>
-    <string name="pv_host_center">宿主指定坐标</string>
-    <string name="pv_keep_zoom">未指定 · 保留当前级别</string>
-    <string name="pv_custom_zoom">指定缩放级别</string>
-    <string name="pv_ring_policy">参考圈</string>
+    <string name="pv_initial_center">启动中心</string>
+    <string name="pv_center_unspecified">不指定</string>
     <string name="pv_apply_map">应用地图配置</string>
-    <string name="pv_reset_map">恢复地图初始配置</string>
     <string name="pv_stale_interval">位置过期提醒</string>
     <string name="pv_unset_value">未指定</string>
     <string name="pv_seconds_unit">秒</string>

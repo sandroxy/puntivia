@@ -26,9 +26,14 @@ import UIKit
         didSet { driver.cameraGesture = onCameraGesture }
     }
 
-    public init(runtime: PuntiviaLocation, onTap: @escaping (GeoPoint) -> Void,
+    /// Initial camera values are set before the view can be attached. Nil keeps the SDK's initial value.
+    public init(runtime: PuntiviaLocation, initialCenter: GeoPoint? = nil, initialZoom: Double? = nil, onTap: @escaping (GeoPoint) -> Void,
                 onError: @escaping (LocationProblem) -> Void) throws {
         try runtime.requireConsent()
+        if let initialCenter { try runtime.requireSupportedPoint(initialCenter) }
+        if let initialZoom, !initialZoom.isFinite || !(4...21).contains(initialZoom) {
+            throw LocationProblem("invalidZoom", stage: "camera")
+        }
         guard let key = runtime.accessKey else { throw LocationProblem("missingKey", stage: "configuration") }
         self.runtime = runtime
         try Self.preparePrivacy(runtime)
@@ -46,6 +51,9 @@ import UIKit
             }
         })
         guard opened else { throw LocationProblem("providerFailed", stage: "mapInitialize") }
+        driver.initializeCamera(CLLocationCoordinate2D(latitude: initialCenter?.latitude ?? 0,
+            longitude: initialCenter?.longitude ?? 0), hasCenter: initialCenter != nil,
+            zoom: initialZoom.map(NSNumber.init(value:)))
         view = driver.view
         Self.openMaps.add(self)
         driver.placeTap = { [weak self] coordinate, name, id, traffic in

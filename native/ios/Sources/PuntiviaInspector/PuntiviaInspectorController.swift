@@ -55,7 +55,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
 {
     public override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .allButUpsideDown }
     let configurationEditor = InspectorConfigurationEditor()
-    let viewportPolicy = InspectorViewportPolicy()
+    let mapPreferences: InspectorMapPreferences
     let requestPolicy = InspectorRequestPolicy()
     let drawings = InspectorDrawing()
     private var mapWorkspaces = [String: InspectorMapLab]()
@@ -101,6 +101,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         let environment = displayEnvironment ?? InspectorDisplayEnvironment(language: { locale })
         display = InspectorDisplay(embedded: mapHost == nil || displayEnvironment != nil, source: environment)
         history = InspectorHistory(runtime: runtime, persistent: mapHost != nil && displayEnvironment == nil)
+        mapPreferences = InspectorMapPreferences(persistent: mapHost != nil && displayEnvironment == nil)
         self.copy = InspectorText(locale: display.locale)
         super.init(nibName: nil, bundle: nil)
         if mapHost != nil {
@@ -349,7 +350,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     }
     private func clearPrivate() {
         closeMapWorkspaces(); drawings.clear()
-        viewportPolicy.center = nil; viewportPolicy.zoom = nil
+        mapPreferences.clear()
         configurationEditor.reset()
         requestScreen.clearPrivate()
         mapScreen.clearPrivate()
@@ -436,7 +437,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     func mapTools(for page: InspectorToolsScreen.Page) -> InspectorMapLab {
         let family = [.routes, .routeDetail, .navConditions].contains(page) ? "routes"
             : page == .mapSearch ? "places" : page == .offline ? "offline"
-            : page == .mapLayers ? "layers" : page == .mapExamples ? "examples" : "objects"
+            : page == .mapExamples ? "examples" : "objects"
         if let workspace = mapWorkspaces[family] { return workspace }
         let workspace = InspectorMapLab(owner: self); mapWorkspaces[family] = workspace; return workspace
     }

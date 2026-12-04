@@ -105,8 +105,6 @@
     <string name="pv_stop_and_apply">Stop my test and start with these settings</string>
     <string name="pv_camera_center">Camera center</string>
     <string name="pv_camera_zoom">Zoom level</string>
-    <string name="pv_map_actual">Current map readback</string>
-    <string name="pv_show_viewport">View on map</string>
     <string name="pv_viewport_inputs">Leave the center blank to keep the current view. An empty zoom preserves the current scale.</string>
     <string name="pv_longitude">Longitude</string>
     <string name="pv_latitude">Latitude</string>
@@ -168,16 +166,9 @@
     <string name="pv_disable_filter">Explicitly disable filtering</string>
     <string name="pv_draft_write">Saved draft</string>
     <string name="pv_latest_readback">Latest request readback</string>
-    <string name="pv_applied_map">Applied map settings</string>
-    <string name="pv_edit_viewport">Edit viewport and reference range</string>
-    <string name="pv_initial_center">Initial center</string>
-    <string name="pv_center_unspecified">Center unspecified</string>
-    <string name="pv_host_center">Host coordinate</string>
-    <string name="pv_keep_zoom">Unset · keep current level</string>
-    <string name="pv_custom_zoom">Specify zoom</string>
-    <string name="pv_ring_policy">Reference ring</string>
+    <string name="pv_initial_center">Startup center</string>
+    <string name="pv_center_unspecified">Not set</string>
     <string name="pv_apply_map">Apply map settings</string>
-    <string name="pv_reset_map">Restore initial map settings</string>
     <string name="pv_stale_interval">Stale-position indication</string>
     <string name="pv_unset_value">Unspecified</string>
     <string name="pv_seconds_unit">Seconds</string>

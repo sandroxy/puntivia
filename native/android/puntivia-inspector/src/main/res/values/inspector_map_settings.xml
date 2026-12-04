@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pv_map_startup">Startup view</string>
+    <string name="pv_default_zoom">Default zoom</string>
+    <string name="pv_default_zoom_hint">Used when the map opens, centers on its first location, or recenters. Zoom gestures do not change this value.</string>
+    <string name="pv_map_display">Map display</string>
+    <string name="pv_map_gestures">Gestures</string>
+    <string name="pv_map_controls">Map controls</string>
+    <string name="pv_specify_center">Set coordinates</string>
+    <string name="pv_startup_center_hint">Sets the view the next time the map is created, not the device location. Unset uses the SDK initial view; a natural location follows the usual centering behavior.</string>
+    <string name="pv_center_coordinate_hint">Use the process coordinate system domestically and WGS-84 overseas. Current domestic system:</string>
+    <string name="pv_startup_center_context">The saved center does not match the current coordinate system or coverage. Set the startup center again.</string>
+    <string name="pv_indoor_no_floor">No switchable floors in this view</string>
+    <string name="pv_indoor_map_hint">Zoom into a building with indoor map coverage to choose a floor here.</string>
+    <string name="pv_floor_not_focused">The map is no longer focused on this building. Select a floor again.</string>
+    <string name="pv_floor_not_found">This floor is not available in the building. Select another floor.</string>
+    <string name="pv_floor_switch_failed">Could not switch floors</string>
+    <string name="pv_native_compass_hint">Controls the basemap compass. The north reset button at the lower right remains available.</string>
+    <string name="pv_show_indoor_map">Show indoor maps</string>
+</resources>

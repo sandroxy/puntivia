@@ -62,7 +62,7 @@
     <string name="pv_accuracy_authorization_hint">精度目标决定如何请求位置，不会改变系统授予的精确或近似位置权限。实际权限以系统授权为准。</string>
     <string name="pv_restart_pending">已保存，下次启动生效。当前进程继续使用上方坐标系。</string>
     <string name="pv_location_config_hint">精度、更新频率、请求时限与坐标系</string>
-    <string name="pv_map_config_hint">底图、图层、视野与参考范围</string>
+    <string name="pv_map_config_hint">启动视野、图层与手势</string>
     <string name="pv_objects_hint">在主地图绘制、编辑和查看对象</string>
     <string name="pv_long_tasks">持续任务与资源</string>
     <string name="pv_advanced_hint">坐标计算、环境诊断和 SDK 样例</string>
@@ -80,7 +80,6 @@
     <string name="pv_use_selected_position">地图选点</string>
     <string name="pv_endpoint_missing">暂时没有这个位置。请先在地图获取当前位置或选择一个点。</string>
     <string name="pv_coverage_mode">覆盖范围</string>
-    <string name="pv_immediate_map_settings">地图显示 · 立即生效</string>
     <string name="pv_basemap_choice">底图</string>
     <string name="pv_background_task_hint">启动后将持续获取位置，包括应用退到后台。离开此任务页面会结束服务；切换底栏不会结束。</string>
     <string name="pv_operation_client_hint">需要定位会话的操作会自动准备，并在离开页面时释放。结果保留在下方。</string>
