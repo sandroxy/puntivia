@@ -71,7 +71,20 @@ import PuntiviaLocation
                 enabled: owner.allowsConfigurationTests && changeCount > 0,
                 widthReference: t("apply") + " (" + String(repeating: "8", count: String(Option.allCases.count + 4).count) + ")",
                 perform: screen.applyProfile),
-            secondary: [.init(id: "restorePreferred", title: t("restore_preferred"), perform: { editor.restorePreferred(owner.policy) })])
+            secondary: [.init(id: "restorePreferred", title: t("restore_preferred"), perform: restorePreferred)])
+    }
+    private func restorePreferred() {
+        let before = editor.workingCopy()
+        editor.restorePreferred(owner.policy)
+        let changed = !before.changedOptions(from: editor.draft).isEmpty
+            || InspectorConfigurationEditor.millis(before.deadline) != InspectorConfigurationEditor.millis(editor.deadline)
+            || before.checksStale != editor.checksStale
+            || (editor.checksStale && InspectorConfigurationEditor.millis(before.stale) != InspectorConfigurationEditor.millis(editor.stale))
+            || before.coordinate != editor.coordinate || before.overseas != editor.overseas
+        let key = changeCount > 0
+            ? (changed ? "preferences_restored_pending" : "preferences_unchanged_pending")
+            : (changed ? "preferences_restored" : "preferences_unchanged")
+        screen.notification.show(t(key), kind: changed ? .success : .info)
     }
     private func matches(_ text: String) -> Bool { query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || text.localizedCaseInsensitiveContains(query.trimmingCharacters(in: .whitespacesAndNewlines)) }
     private func sdk(_ key: Option) -> String { key == .continuousAddress ? "locatingWithReGeocode / requestLocationWithReGeocode" : key.sdkName }

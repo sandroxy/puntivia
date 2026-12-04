@@ -656,7 +656,7 @@
 "accuracy_authorization_hint" = "An accuracy target controls how location is requested. It cannot grant precise access; the operating system determines precise or approximate authorization.";
 "restart_pending" = "Saved for next launch. This process keeps the coordinate system shown above.";
 
-"location_config_hint" = "Accuracy, update frequency, timing and coordinates";
+"location_config_hint" = "Coordinates, accuracy and update policy";
 "map_config_hint" = "Startup view, layers and gestures";
 "objects_hint" = "Draw, edit and inspect on the main map";
 "long_tasks" = "Ongoing tasks & resources";
@@ -808,3 +808,8 @@
 "floor_switch_failed" = "Could not switch floors";
 "show_indoor_map" = "Show indoor maps";
 "map_trafficEvents" = "Traffic events";
+"preferences_restored" = "Preferred configuration restored";
+"preferences_unchanged" = "Already using the preferred configuration";
+"preferences_restored_pending" = "Preferred configuration restored. Apply to use it.";
+"preferences_unchanged_pending" = "Already set to preferred. Apply to use it.";
+"preferences_restore_failed" = "Could not restore. See the details on this page.";

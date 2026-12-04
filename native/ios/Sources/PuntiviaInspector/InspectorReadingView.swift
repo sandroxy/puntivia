@@ -17,7 +17,8 @@ import SwiftUI
                         .padding(.horizontal, 21).padding(.top, 12)
                         .padding(.bottom, cover + 12)
                 }.accessibilityIdentifier("puntivia.reading")
-            }
+            }.overlay(alignment: .top) { InspectorNotificationView(notification: screen.notification) }
         }
+        .onDisappear { screen.notification.clear() }
     }
 }

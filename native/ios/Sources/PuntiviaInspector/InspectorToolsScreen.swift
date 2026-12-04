@@ -26,6 +26,7 @@ final class ToolUpdates: ObservableObject {}
   var historyRecord: InspectorHistoryRecord?
   let backToMap: Bool
   let updates = ToolUpdates()
+  let notification = InspectorNotification()
   lazy var mapTools = owner.mapTools(for: page)
   private lazy var ownLocationTools = InspectorLocationServices(screen: self)
   var sharedLocationTools: InspectorLocationServices?

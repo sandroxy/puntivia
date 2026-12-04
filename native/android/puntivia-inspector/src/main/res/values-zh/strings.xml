@@ -424,4 +424,9 @@
     <string name="pv_discard_edits_message">尚未确认的修改将被丢弃，之前已确认的参数不变。</string>
     <string name="pv_discard_edits">放弃修改</string>
     <string name="pv_continue_editing">继续编辑</string>
+    <string name="pv_preferences_restored">已恢复偏好配置</string>
+    <string name="pv_preferences_unchanged">当前已是偏好配置</string>
+    <string name="pv_preferences_restored_pending">已恢复偏好配置，待应用</string>
+    <string name="pv_preferences_unchanged_pending">当前已是偏好配置，待应用</string>
+    <string name="pv_preferences_restore_failed">恢复失败，请查看页面中的原因</string>
 </resources>

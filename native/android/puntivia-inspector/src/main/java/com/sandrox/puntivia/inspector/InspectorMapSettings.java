@@ -22,9 +22,7 @@ final class InspectorMapSettings {
     private String s(int key) { return layout.u.s(key); }
     private InspectorMapPreferences preferences() { return host.mapPreferences; }
     void render() {
-        layout.secondary(pv_restore_preferred, "resetMapPreferences", () -> run(() -> {
-            preferences().restore(host.currentMap()); host.mapPreferencesDidChange(); tools.replace(InspectorTools.Page.MAP_SETTINGS);
-        }));
+        layout.secondary(pv_restore_preferred, "resetMapPreferences", this::restorePreferred);
         error = layout.note(""); error.setTextColor(host.ui.bad); error.setVisibility(View.GONE);
         layout.section(pv_map_startup);
         LinearLayout startup = layout.panel();
@@ -42,6 +40,14 @@ final class InspectorMapSettings {
         indoor = layout.panel(); run(this::renderIndoor);
     }
     private String zoomLabel() { return new java.text.DecimalFormat("0.##").format(preferences().zoom()); }
+    private void restorePreferred() {
+        boolean unchanged = preferences().matchesPreferred();
+        if (run(() -> { preferences().restore(host.currentMap()); host.mapPreferencesDidChange(); })) {
+            tools.refresh();
+            host.notification.show(layout.surface.navigation, unchanged ? InspectorNotification.Kind.INFO : InspectorNotification.Kind.SUCCESS,
+                s(unchanged ? pv_preferences_unchanged : pv_preferences_restored));
+        } else host.notification.show(layout.surface.navigation, InspectorNotification.Kind.ERROR, s(pv_preferences_restore_failed));
+    }
     private String centerLabel() {
         try { GeoPoint point = preferences().center(); return point == null ? s(pv_center_unspecified) : host.fmt.point(point); }
         catch (LocationProblem problem) { return s(pv_invalid_viewport); }

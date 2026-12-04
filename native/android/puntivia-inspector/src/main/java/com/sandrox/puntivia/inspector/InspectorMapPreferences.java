@@ -18,6 +18,11 @@ final class InspectorMapPreferences {
     float zoom() { return values.containsKey("zoom") ? ((Number) values.get("zoom")).floatValue() : 19f; }
     boolean satellite() { return Boolean.TRUE.equals(values.get("satellite")); }
     boolean hasCenter() { return values.containsKey("latitude"); }
+    boolean matchesPreferred() {
+        if (zoom() != 19f || satellite() || hasCenter()) return false;
+        for (MapLayers.Option option : MapLayers.Option.values()) if (enabled(option) != preferred(option)) return false;
+        return true;
+    }
     GeoPoint center() {
         if (!hasCenter()) return null;
         try {

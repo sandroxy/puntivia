@@ -179,11 +179,14 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         accessChanges = runtime.observeAccess(stateNow -> refresh());
     }
 
+    InspectorNotification notification;
     private void bindDisplay() {
+        if (notification != null) notification.dismiss();
         InspectorViews previous = ui;
         if (previous != null && map != null)
             previous.mapSlot.removeView(map.view());
         ui = new InspectorViews(display.context(), display.accent());
+        notification = new InspectorNotification(ui);
         fmt = new InspectorFormat(ui.context);
         if (sections == null) {
             sections = new InspectorTools[]{
@@ -300,6 +303,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
     @Override
     protected void onPause() {
+        if (notification != null) notification.dismiss();
         foreground = false;
         for (InspectorTools section : sections) {
             section.maps.pause(); section.stopSearch(); section.stopOwned();
@@ -326,6 +330,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
     @Override
     protected void onDestroy() {
+        if (notification != null) notification.dismiss();
         history.close();
         for (InspectorTools section : sections) {
             section.maps.close(); section.services.clear();

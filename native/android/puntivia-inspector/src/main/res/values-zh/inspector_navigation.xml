@@ -61,7 +61,7 @@
     <string name="pv_not_yet_read_back">尚无本类型会话的实际读回</string>
     <string name="pv_accuracy_authorization_hint">精度目标决定如何请求位置，不会改变系统授予的精确或近似位置权限。实际权限以系统授权为准。</string>
     <string name="pv_restart_pending">已保存，下次启动生效。当前进程继续使用上方坐标系。</string>
-    <string name="pv_location_config_hint">精度、更新频率、请求时限与坐标系</string>
+    <string name="pv_location_config_hint">坐标系、定位精度与更新策略</string>
     <string name="pv_map_config_hint">启动视野、图层与手势</string>
     <string name="pv_objects_hint">在主地图绘制、编辑和查看对象</string>
     <string name="pv_long_tasks">持续任务与资源</string>

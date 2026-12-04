@@ -12,7 +12,7 @@ import SwiftUI
         if screen.page == .home {
             InspectorToolComponents.section(t("parameter_configuration"))
             VStack(spacing: 0) {
-                link(.settings, "location_parameters", id: "settings"); InspectorToolComponents.rule
+                link(.settings, "location_parameters", id: "settings", hint: "location_config_hint"); InspectorToolComponents.rule
                 link(.mapSettings, id: "mapSettings", hint: "map_config_hint")
             }.toolPanel()
             InspectorToolComponents.section(t("map_tasks"))

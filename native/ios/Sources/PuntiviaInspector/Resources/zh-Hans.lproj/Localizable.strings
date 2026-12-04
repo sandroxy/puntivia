@@ -656,7 +656,7 @@
 "accuracy_authorization_hint" = "精度目标决定如何请求位置，不会改变系统授予的精确或近似位置权限。实际权限以系统授权为准。";
 "restart_pending" = "已保存，下次启动生效。当前进程继续使用上方坐标系。";
 
-"location_config_hint" = "精度、更新频率、请求时限与坐标系";
+"location_config_hint" = "坐标系、定位精度与更新策略";
 "map_config_hint" = "启动视野、图层与手势";
 "objects_hint" = "在主地图绘制、编辑和查看对象";
 "long_tasks" = "持续任务与资源";
@@ -808,3 +808,8 @@
 "floor_switch_failed" = "楼层切换未成功";
 "show_indoor_map" = "显示室内图";
 "map_trafficEvents" = "路况事件";
+"preferences_restored" = "已恢复偏好配置";
+"preferences_unchanged" = "当前已是偏好配置";
+"preferences_restored_pending" = "已恢复偏好配置，待应用";
+"preferences_unchanged_pending" = "当前已是偏好配置，待应用";
+"preferences_restore_failed" = "恢复失败，请查看页面中的原因";

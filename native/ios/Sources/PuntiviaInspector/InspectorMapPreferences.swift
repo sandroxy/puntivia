@@ -15,6 +15,9 @@ import PuntiviaMap
     var zoom: Double { values["zoom"] as? Double ?? 19 }
     var satellite: Bool { values["satellite"] as? Bool ?? false }
     var hasCenter: Bool { values["center"] != nil }
+    var matchesPreferred: Bool {
+        zoom == 19 && !satellite && !hasCenter && PuntiviaMap.Layer.allCases.allSatisfy { enabled($0) == Self.preferred($0) }
+    }
     func center() throws -> GeoPoint? {
         guard let saved = values["center"] else { return nil }
         guard let entry = saved as? [String: Any], let latitude = entry["latitude"] as? Double,

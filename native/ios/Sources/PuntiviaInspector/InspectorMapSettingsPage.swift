@@ -46,7 +46,7 @@ import SwiftUI
             }.toolPanel()
         } action: {
             InspectorNavigationActions(t: t, secondary: [.init(id: "resetMapPreferences", title: t("restore_preferred"), perform: {
-                perform { try preferences.restore(map: map); screen.owner.mapScreen.mapPreferencesDidChange(); refreshFloor() }
+                restorePreferred()
             })])
         }
         .onAppear(perform: refreshFloor)
@@ -78,6 +78,18 @@ import SwiftUI
     }
     private func refreshFloor() {
         perform { floor = preferences.enabled(.indoor) ? try map?.indoorFloor() : nil }
+    }
+    private func restorePreferred() {
+        let unchanged = preferences.matchesPreferred
+        do {
+            try preferences.restore(map: map)
+            screen.owner.mapScreen.mapPreferencesDidChange(); refreshFloor()
+            screen.notification.show(t(unchanged ? "preferences_unchanged" : "preferences_restored"), kind: unchanged ? .info : .success)
+        } catch let problem as LocationProblem {
+            error = t.problem(problem); screen.notification.show(t("preferences_restore_failed"), kind: .error)
+        } catch {
+            self.error = error.localizedDescription; screen.notification.show(t("preferences_restore_failed"), kind: .error)
+        }
     }
     private func perform(_ action: () throws -> Void) {
         do { try action(); error = "" } catch let problem as LocationProblem { error = t.problem(problem) }

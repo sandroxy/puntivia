@@ -61,7 +61,7 @@
     <string name="pv_not_yet_read_back">No readback for this request type yet</string>
     <string name="pv_accuracy_authorization_hint">An accuracy target controls how location is requested. It cannot grant precise access; the operating system determines precise or approximate authorization.</string>
     <string name="pv_restart_pending">Saved for next launch. This process keeps the coordinate system shown above.</string>
-    <string name="pv_location_config_hint">Accuracy, update frequency, timing and coordinates</string>
+    <string name="pv_location_config_hint">Coordinates, accuracy and update policy</string>
     <string name="pv_map_config_hint">Startup view, layers and gestures</string>
     <string name="pv_objects_hint">Draw, edit and inspect on the main map</string>
     <string name="pv_long_tasks">Ongoing tasks &amp; resources</string>

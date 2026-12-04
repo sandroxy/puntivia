@@ -78,9 +78,7 @@ final class InspectorSettings {
             public void onTextChanged(CharSequence s, int start, int before, int count) { search = s.toString(); renderParameters(); }
             public void afterTextChanged(Editable value) {}
         });
-        layout.surface.toolbarActions.add(pv_restore_preferred, "restorePreferred", false, () -> {
-            configuration.restorePreferred(host); renderParameters();
-        });
+        layout.surface.toolbarActions.add(pv_restore_preferred, "restorePreferred", false, this::restorePreferred);
         apply = layout.submit(pv_apply, "applyProfile", this::apply);
         String maximumCount = String.valueOf(Option.values().length + 4).replaceAll("[0-9]", "8");
         apply.setMinWidth((int) Math.ceil(apply.getPaint().measureText(s(pv_apply) + " (" + maximumCount + ")"))
@@ -88,6 +86,22 @@ final class InspectorSettings {
         renderParameters();
     }
     private boolean matches(String text) { return text.toLowerCase(Locale.ROOT).contains(search.toLowerCase(Locale.ROOT).trim()); }
+    private void restorePreferred() {
+        InspectorLocationConfiguration before = configuration.workingCopy();
+        InspectorToolSurface.ReadingPosition position = layout.surface.position();
+        configuration.restorePreferred(host);
+        boolean changed = !before.changedOptions(configuration.draft, host.runtime.coordinateSystem).isEmpty()
+            || InspectorLocationConfiguration.millis(before.deadline) != InspectorLocationConfiguration.millis(configuration.deadline)
+            || before.checksStale != configuration.checksStale
+            || configuration.checksStale && InspectorLocationConfiguration.millis(before.stale) != InspectorLocationConfiguration.millis(configuration.stale)
+            || before.recovery != configuration.recovery || before.coordinate != configuration.coordinate
+            || !Objects.equals(before.overseas, configuration.overseas);
+        boolean pending = !changedKeys().isEmpty() || !timingDifferences().isEmpty() || !launchDifferences().isEmpty();
+        renderParameters(); layout.surface.scroll.post(() -> layout.surface.restore(position));
+        int text = pending ? (changed ? pv_preferences_restored_pending : pv_preferences_unchanged_pending)
+            : (changed ? pv_preferences_restored : pv_preferences_unchanged);
+        host.notification.show(layout.surface.navigation, changed ? InspectorNotification.Kind.SUCCESS : InspectorNotification.Kind.INFO, s(text));
+    }
     private List<Option> changedKeys() {
         return new ArrayList<>(configuration.changedOptions(host.runtime.settings(false), host.runtime.coordinateSystem));
     }

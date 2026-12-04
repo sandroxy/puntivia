@@ -425,4 +425,9 @@
     <string name="pv_discard_edits_message">Unconfirmed edits will be discarded. Previously confirmed values will remain.</string>
     <string name="pv_discard_edits">Discard edits</string>
     <string name="pv_continue_editing">Keep editing</string>
+    <string name="pv_preferences_restored">Preferred configuration restored</string>
+    <string name="pv_preferences_unchanged">Already using the preferred configuration</string>
+    <string name="pv_preferences_restored_pending">Preferred configuration restored. Apply to use it.</string>
+    <string name="pv_preferences_unchanged_pending">Already set to preferred. Apply to use it.</string>
+    <string name="pv_preferences_restore_failed">Could not restore. See the details on this page.</string>
 </resources>
