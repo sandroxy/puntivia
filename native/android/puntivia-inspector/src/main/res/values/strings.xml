@@ -177,7 +177,6 @@
     <string name="pv_callbacks">Callbacks &amp; fixes</string>
     <string name="pv_snapshot">Run configuration</string>
     <string name="pv_catalog">All parameters</string>
-    <string name="pv_edit_setting">Parameter</string>
     <string name="pv_common_settings">Frequently used</string>
     <string name="pv_profile_base">Configuration base</string>
     <string name="pv_initial_profile">Puntivia initial settings</string>

@@ -176,7 +176,6 @@
     <string name="pv_callbacks">回调与采用</string>
     <string name="pv_snapshot">本轮实际配置</string>
     <string name="pv_catalog">全部参数</string>
-    <string name="pv_edit_setting">参数</string>
     <string name="pv_common_settings">常用设置</string>
     <string name="pv_profile_base">配置起点</string>
     <string name="pv_initial_profile">Puntivia 初始配置</string>

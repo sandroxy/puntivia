@@ -20,4 +20,10 @@
     <string name="pv_proxy_port_required">Enter a proxy port or clear the proxy host.</string>
     <string name="pv_notification_interval_invalid">The maximum notification interval must exceed the minimum interval.</string>
     <string name="pv_scan_interval_help">The SDK treats values below 1 second as 1 second.</string>
+    <string name="pv_network_proxy">Network proxy</string>
+    <string name="pv_enable_auto_notify">Enable automatic notifications</string>
+    <string name="pv_minimum_interval">Minimum interval</string>
+    <string name="pv_maximum_interval">Maximum interval</string>
+    <string name="pv_minimum_distance">Minimum distance</string>
+    <string name="pv_notification_sensitivity">Sensitivity</string>
 </resources>

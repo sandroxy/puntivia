@@ -28,8 +28,6 @@ private struct InspectorSheetSize: PreferenceKey {
     var enabled: [Bool] = []
     var embedded = false
     let choose: (Int) -> Void
-    @Environment(\.inspectorAccent) private var accent
-    @Environment(\.colorScheme) private var scheme
     @State private var presented = false
     @State private var pending: Int?
     var body: some View {
@@ -45,31 +43,49 @@ private struct InspectorSheetSize: PreferenceKey {
                 if let pending { self.pending = nil; choose(pending) }
             }) {
                 InspectorSheet(t: t, title: title, close: { presented = false }) {
-                    VStack(spacing: 0) {
-                        ForEach(names.indices, id: \.self) { item in
-                            Button { pending = item; presented = false } label: {
-                                HStack(spacing: 12) {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(names[item]).font(UI.font(15, item == index ? .semibold : .regular))
-                                            .foregroundColor(item == index && scheme != .dark ? accent : UI.color(.pvInk))
-                                        if hints.indices.contains(item), !hints[item].isEmpty {
-                                            Text(hints[item]).font(UI.font(12)).foregroundColor(UI.color(.pvSub))
-                                        }
-                                    }
-                                    Spacer(minLength: 8)
-                                    Image(systemName: "checkmark").font(.system(size: 16, weight: .semibold))
-                                        .foregroundColor(scheme == .dark ? UI.color(.pvInk) : accent).frame(width: 24, height: 24)
-                                        .opacity(item == index ? 1 : 0).accessibilityHidden(true)
-                                }.padding(.vertical, 14).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                                    .contentShape(Rectangle())
-                            }.buttonStyle(InspectorRowStyle()).disabled(enabled.indices.contains(item) && !enabled[item])
-                                .accessibilityIdentifier("puntivia." + ids[item])
-                                .accessibilityAddTraits(item == index ? .isSelected : [])
-                            if item != names.count - 1 { UI.separator(inset: 0) }
-                        }
+                    InspectorChoiceOptions(names: names, ids: ids, index: index, hints: hints, enabled: enabled) {
+                        pending = $0; presented = false
                     }
                 }
             }
+    }
+}
+
+/// The same choice rows support immediate menus and persistent parameter editors.
+@MainActor struct InspectorChoiceOptions: View {
+    typealias UI = InspectorToolComponents
+    let names: [String]
+    let ids: [String]
+    let index: Int
+    var hints: [String] = []
+    var enabled: [Bool] = []
+    let choose: (Int) -> Void
+    @Environment(\.inspectorAccent) private var accent
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(names.indices, id: \.self) { item in
+                Button { choose(item) } label: {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(names[item]).font(UI.font(15, item == index ? .semibold : .regular))
+                                .foregroundColor(item == index && scheme != .dark ? accent : UI.color(.pvInk))
+                            if hints.indices.contains(item), !hints[item].isEmpty {
+                                Text(hints[item]).font(UI.font(12)).foregroundColor(UI.color(.pvSub))
+                            }
+                        }
+                        Spacer(minLength: 8)
+                        Image(systemName: "checkmark").font(.system(size: 16, weight: .semibold))
+                            .foregroundColor(scheme == .dark ? UI.color(.pvInk) : accent).frame(width: 24, height: 24)
+                            .opacity(item == index ? 1 : 0).accessibilityHidden(true)
+                    }.padding(.vertical, 14).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                        .contentShape(Rectangle())
+                }.buttonStyle(InspectorRowStyle()).disabled(enabled.indices.contains(item) && !enabled[item])
+                    .accessibilityIdentifier("puntivia." + ids[item])
+                    .accessibilityAddTraits(item == index ? .isSelected : [])
+                if item != names.count - 1 { UI.separator(inset: 0) }
+            }
+        }
     }
 }
 
@@ -107,5 +123,6 @@ private struct InspectorSheetSize: PreferenceKey {
         }.frame(maxWidth: .infinity, maxHeight: .infinity).background(UI.color(.pvCanvas))
             .foregroundColor(UI.color(.pvInk)).accentColor(accent).tint(accent)
             .onPreferenceChange(InspectorSheetSize.self) { sizes = $0 }
+            .background(InspectorKeyboardDismissArea())
     }
 }

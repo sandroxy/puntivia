@@ -20,4 +20,10 @@
     <string name="pv_proxy_port_required">请填写代理端口，或清除代理主机。</string>
     <string name="pv_notification_interval_invalid">自动通知最长间隔必须大于最短间隔。</string>
     <string name="pv_scan_interval_help">小于 1 秒时，SDK 按 1 秒处理。</string>
+    <string name="pv_network_proxy">网络代理</string>
+    <string name="pv_enable_auto_notify">启用自动通知</string>
+    <string name="pv_minimum_interval">最短间隔</string>
+    <string name="pv_maximum_interval">最长间隔</string>
+    <string name="pv_minimum_distance">最短距离</string>
+    <string name="pv_notification_sensitivity">灵敏度</string>
 </resources>

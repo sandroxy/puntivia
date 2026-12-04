@@ -30,8 +30,10 @@ final class InspectorKeyboardDismissal {
         int slop = android.view.ViewConfiguration.get(prior.getContext()).getScaledTouchSlop();
         if (Math.abs(event.getRawX() - x) > slop || Math.abs(event.getRawY() - y) > slop) return;
         prior.post(() -> {
-            if (!prior.isAttachedToWindow() || !prior.hasFocus()) return;
-            prior.clearFocus();
+            if (!prior.isAttachedToWindow()) return;
+            View next = prior.getRootView().findFocus();
+            if (next instanceof EditText && next != prior) return;
+            if (prior.hasFocus()) prior.clearFocus();
             ((InputMethodManager) prior.getContext().getSystemService(android.content.Context.INPUT_METHOD_SERVICE))
                     .hideSoftInputFromWindow(prior.getWindowToken(), 0);
         });

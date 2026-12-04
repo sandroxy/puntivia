@@ -58,7 +58,6 @@
     <string name="pv_shared_map_notice">Results appear on Map. Parameters and drafts stay here.</string>
     <string name="pv_applied_timing">Applied timing</string>
     <string name="pv_timing_scope">Used during this inspector session for the map watch, recenter and inspector requests. New requests use the applied timing; existing subscriptions keep their timers. Turning off stale detection also disables age-based expiry in the map card.</string>
-    <string name="pv_applied_value">Applied argument</string>
     <string name="pv_not_yet_read_back">No readback for this request type yet</string>
     <string name="pv_accuracy_authorization_hint">An accuracy target controls how location is requested. It cannot grant precise access; the operating system determines precise or approximate authorization.</string>
     <string name="pv_restart_pending">Saved for next launch. This process keeps the coordinate system shown above.</string>

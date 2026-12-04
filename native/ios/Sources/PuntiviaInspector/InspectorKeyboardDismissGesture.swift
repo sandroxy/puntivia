@@ -1,4 +1,5 @@
 import UIKit
+import SwiftUI
 
 /// Observe taps without delaying button delivery or dismissing a newly focused editor.
 @MainActor final class InspectorKeyboardDismissGesture: UITapGestureRecognizer, UIGestureRecognizerDelegate {
@@ -15,7 +16,7 @@ import UIKit
             if current is UITextField || current is UITextView || current is InspectorEditingAccessory { return false }
             target = current.superview
         }
-        editing = view?.window.flatMap(Self.firstResponder)
+        editing = ((view as? UIWindow) ?? view?.window).flatMap(Self.firstResponder)
         return editing != nil
     }
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
@@ -41,5 +42,21 @@ import UIKit
         let fields = inputs(window)
         guard let index = fields.firstIndex(of: field), index + 1 < fields.count else { return false }
         return fields[index + 1].becomeFirstResponder()
+    }
+}
+
+/// Sheets own a separate hosting surface; observe their window for the lifetime of the presentation.
+@MainActor struct InspectorKeyboardDismissArea: UIViewRepresentable {
+    func makeUIView(context: Context) -> Surface { Surface() }
+    func updateUIView(_ view: Surface, context: Context) {}
+    final class Surface: UIView {
+        private let dismissal = InspectorKeyboardDismissGesture()
+        private weak var attachedWindow: UIWindow?
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            attachedWindow?.removeGestureRecognizer(dismissal)
+            attachedWindow = window
+            window?.addGestureRecognizer(dismissal)
+        }
     }
 }

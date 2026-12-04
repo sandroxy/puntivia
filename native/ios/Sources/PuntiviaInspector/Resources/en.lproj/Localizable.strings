@@ -161,7 +161,6 @@
 "callbacks" = "Callbacks & fixes";
 "snapshot" = "Run configuration";
 "catalog" = "All parameters";
-"edit_setting" = "Parameter";
 "common_settings" = "Frequently used";
 "profile_base" = "Configuration base";
 "initial_profile" = "Puntivia initial settings";
@@ -664,7 +663,6 @@
 
 "applied_timing" = "Applied timing";
 "timing_scope" = "Used during this inspector session for the map watch, recenter and inspector requests. New requests use the applied timing; existing subscriptions keep their timers. Turning off stale detection also disables age-based expiry in the map card.";
-"applied_value" = "Applied value";
 "not_yet_read_back" = "No readback for this request type yet";
 "accuracy_authorization_hint" = "An accuracy target controls how location is requested. It cannot grant precise access; the operating system determines precise or approximate authorization.";
 "restart_pending" = "Saved for next launch. This process keeps the coordinate system shown above.";
@@ -791,3 +789,5 @@
 "sensitivity_high" = "High";
 "sensitivity_medium" = "Medium";
 "sensitivity_low" = "Low";
+
+"editing_value" = "Current value";

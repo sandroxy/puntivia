@@ -20,9 +20,7 @@ final class InspectorSettings {
     }
     private final InspectorLocationConfiguration configuration;
     private String applyProblem;
-    private boolean restoringInput;
-    private Option field;
-    String fieldLabel() { return label(field); }
+    private InspectorSheet editingSheet;
     private int category;
     private String search = "";
     private LinearLayout results;
@@ -62,7 +60,6 @@ final class InspectorSettings {
         switch (tools.page) {
             case SETTINGS: settings(); break;
             case CATALOG: catalog(); break;
-            case FIELD: edit(); break;
             case SNAPSHOT: snapshots(); break;
             case CALLBACKS: callbacks(); break;
             default: break;
@@ -187,10 +184,27 @@ final class InspectorSettings {
         text.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), end, text.length(), 0);
         values.setText(text); cell.addView(values); parent.addView(cell);
     }
+    private static Option editorGroup(Option key) {
+        switch (key) {
+            case AUTO_MIN_MS: case AUTO_MAX_MS: case AUTO_DISTANCE_M: case AUTO_SENSITIVITY: return Option.AUTO_NOTIFY;
+            case PROXY_PORT: case PROXY_USER: case PROXY_PASSWORD: return Option.PROXY_HOST;
+            default: return key;
+        }
+    }
+    private String editorTitle(Option key) { return key == Option.PROXY_HOST ? s(pv_network_proxy) : label(key); }
+    private void refreshRows() {
+        if (tools.page == InspectorTools.Page.CATALOG) renderResults();
+        else if (tools.page == InspectorTools.Page.SETTINGS) tools.refresh();
+    }
     private void option(LinearLayout parent, Option key, Map<Option, String> values) {
-        layout.row(parent, "option." + key.name(), label(key), "", R.drawable.pv_chevron,
-                () -> { field = key; tools.open(InspectorTools.Page.FIELD); })
-            .value(configuration.invalid.contains(key) ? s(pv_invalid_input) : display(key, values.get(key)));
+        if (key.domain.equals("bool") && key != Option.AUTO_NOTIFY && ("true".equals(values.get(key)) || "false".equals(values.get(key)))) {
+            layout.toggle(parent, label(key), key.condition(chinese()), "option." + key.name(), "true".equals(values.get(key)), enabled -> {
+                configuration.edit(key, enabled ? "true" : "false"); refreshRows();
+            });
+        } else {
+            layout.row(parent, "option." + key.name(), editorTitle(key), "", R.drawable.pv_down, () -> edit(key))
+                .value(display(key, values.get(key)));
+        }
     }
     private static int group(Option key) {
         switch (key) {
@@ -235,26 +249,59 @@ final class InspectorSettings {
         results.removeAllViews();
         Map<Option,String> values = preview();
         String query = search.toLowerCase(Locale.ROOT).trim();
+        Set<Option> visible = new LinkedHashSet<>();
         for (Option key : Option.values())
             if (key != Option.ONCE && (category == 0 || group(key) == category - 1)
-                    && (key.chinese + key.english + key.sdkName() + key.name())
-                            .toLowerCase(Locale.ROOT)
-                            .contains(query))
-                option(results, key, values);
+                    && (key.chinese + key.english + key.sdkName() + key.name() + editorTitle(editorGroup(key)))
+                            .toLowerCase(Locale.ROOT).contains(query)) visible.add(editorGroup(key));
+        for (Option key : visible) option(results, key, values);
         if (results.getChildCount() == 0) layout.row(results, "noResults", s(pv_empty_results), "", 0, null);
     }
-    private void edit() {
-        Option key = field;
+    private void edit(Option key) {
+        editingSheet = new InspectorSheet(host.ui, editorTitle(key));
+        InspectorSheet sheet = editingSheet;
+        renderEditor(sheet.content, key);
+        sheet.onDismiss(() -> {
+            configuration.finishInputs(); editingSheet = null; refreshRows();
+        });
+        sheet.show();
+    }
+    private void editorNote(LinearLayout content, String text) {
+        if (text.isEmpty()) return;
+        TextView note = layout.text(text, 12, host.ui.sub, false);
+        note.setPadding(0, host.ui.dp(8), 0, host.ui.dp(8)); content.addView(note);
+    }
+    private void renderEditor(LinearLayout content, Option key) {
+        content.removeAllViews();
+        if (key == Option.AUTO_NOTIFY) {
+            boolean enabled = "true".equals(preview().get(key));
+            layout.toggle(content, s(pv_enable_auto_notify), "", "settingChoice", enabled, checked -> {
+                configuration.finishInputs(); configuration.edit(key, checked ? "true" : "false"); renderEditor(content, key);
+            });
+            if (enabled) for (Option child : new Option[]{Option.AUTO_MIN_MS, Option.AUTO_MAX_MS, Option.AUTO_DISTANCE_M, Option.AUTO_SENSITIVITY})
+                field(content, child, true);
+            else editorNote(content, s(pv_enable_notification_first));
+        } else if (key == Option.PROXY_HOST) {
+            for (Option child : new Option[]{Option.PROXY_HOST, Option.PROXY_PORT, Option.PROXY_USER, Option.PROXY_PASSWORD}) field(content, child, true);
+            editorNote(content, s(pv_proxy_port_required));
+        } else field(content, key, false);
+    }
+    private String fieldTitle(Option key, boolean grouped) {
+        if (!grouped) return label(key);
+        switch (key) {
+            case AUTO_MIN_MS: return s(pv_minimum_interval);
+            case AUTO_MAX_MS: return s(pv_maximum_interval);
+            case AUTO_DISTANCE_M: return s(pv_minimum_distance);
+            case AUTO_SENSITIVITY: return s(pv_notification_sensitivity);
+            default: return label(key);
+        }
+    }
+    private void field(LinearLayout content, Option key, boolean grouped) {
         Map<Option, String> values = preview();
-        boolean autoChild = key == Option.AUTO_MIN_MS || key == Option.AUTO_MAX_MS || key == Option.AUTO_DISTANCE_M || key == Option.AUTO_SENSITIVITY;
-        boolean proxyChild = key == Option.PROXY_PORT || key == Option.PROXY_USER || key == Option.PROXY_PASSWORD;
-        boolean available = (!autoChild || "true".equals(values.get(Option.AUTO_NOTIFY))) && (!proxyChild || !"—".equals(values.get(Option.PROXY_HOST)));
-        LinearLayout panel = layout.panel();
-        if (!available) {
-            layout.row(panel, "inactiveSetting", label(key), s(autoChild ? pv_enable_notification_first : pv_set_proxy_first), 0, null).value(display(key, values.get(key)));
-        } else if (key.domain.equals("bool")) {
-            layout.toggle(panel, label(key), "", "settingChoice", "true".equals(values.get(key)), enabled -> configuration.edit(key, enabled ? "true" : "false"));
-        } else if (key.domain.contains("|")) {
+        String title = fieldTitle(key, grouped);
+        if (grouped) layout.gap(content, 12);
+        if (key.domain.contains("|")) {
+            if (grouped) content.addView(layout.text(title, 13, host.ui.sub, true));
             String[] choices = key == Option.FIRST_FIX ? new String[]{"ACCURACY_IN_FIRST_LOC", "SPEED_IN_FIRST_LOC"} : key.choices();
             String[] names = new String[choices.length], ids = new String[choices.length];
             int selected = -1;
@@ -262,13 +309,17 @@ final class InspectorSettings {
                 names[index] = display(key, choices[index]); ids[index] = "choice." + choices[index];
                 if (choices[index].equals(values.get(key))) selected = index;
             }
-            new InspectorChoiceField(layout, panel, label(key), "settingChoice", names, ids, selected, "", null,
-                index -> configuration.edit(key, choices[index]));
-            if (key == Option.PURPOSE) layout.note(s(pv_purpose_help));
+            content.addView(new InspectorChoiceOptions(layout, names, ids, null, selected,
+                index -> configuration.edit(key, choices[index])));
+            if (key == Option.PURPOSE) editorNote(content, s(pv_purpose_help));
+        } else if (key.domain.equals("bool")) {
+            // An unreadable SDK value must not be represented as an off switch.
+            content.addView(new InspectorChoiceOptions(layout, new String[]{s(pv_on_label), s(pv_off_label)},
+                new String[]{"choice.true", "choice.false"}, null, -1, index -> configuration.edit(key, index == 0 ? "true" : "false")));
         } else {
-            panel.setBackground(null); panel.setClipToOutline(false);
-            InspectorInputField inputField = new InspectorInputField(host.ui, label(key), key.isPrivate() ? s(pv_input_private) : String.format(s(pv_input_enter), label(key)));
-            EditText input = inputField.edit; input.setTag("puntivia.settingInput");
+            InspectorInputField inputField = new InspectorInputField(host.ui, title, key.isPrivate() ? s(pv_input_private) : String.format(s(pv_input_enter), title));
+            if (!grouped) inputField.withoutLabel();
+            EditText input = inputField.edit; input.setTag("puntivia.settingInput" + (grouped ? "." + key.name() : ""));
             boolean number = key.domain.contains(":"), seconds = key.domain.startsWith("ms:");
             if (number) {
                 String[] range = key.domain.split(":");
@@ -289,25 +340,19 @@ final class InspectorSettings {
             input.setText(configuration.input(key, host.runtime.coordinateSystem));
             input.addTextChangedListener(new TextWatcher() {
                 public void beforeTextChanged(CharSequence value, int start, int count, int after) {}
-                public void onTextChanged(CharSequence value, int start, int before, int count) { if (!restoringInput) configuration.typeInput(key, value.toString()); }
+                public void onTextChanged(CharSequence value, int start, int before, int count) { configuration.typeInput(key, value.toString()); }
                 public void afterTextChanged(Editable value) {}
             });
-            panel.addView(inputField);
+            content.addView(inputField);
             if (configuration.invalid.contains(key)) inputField.validate();
         }
-        layout.note(key == Option.SCAN_MS ? s(pv_scan_interval_help) : key.condition(chinese()));
-        if (key == Option.MODE) layout.note(s(pv_accuracy_authorization_hint));
-        layout.note(s(pv_sdk_field) + ": " + key.sdkName());
+        editorNote(content, key == Option.SCAN_MS ? s(pv_scan_interval_help) : key.condition(chinese()));
+        if (key == Option.MODE) editorNote(content, s(pv_accuracy_authorization_hint));
+        editorNote(content, s(pv_sdk_field) + ": " + key.sdkName());
     }
     void finishInput() {
-        if (configuration.draft == null) return;
-        configuration.finishInputs();
-        View input = layout.page.findViewWithTag("puntivia.settingInput");
-        if (input instanceof EditText && field != null) {
-            restoringInput = true;
-            try { ((EditText) input).setText(configuration.input(field, host.runtime.coordinateSystem)); }
-            finally { restoringInput = false; }
-        }
+        if (editingSheet != null) editingSheet.dialog.dismiss();
+        else if (configuration.draft != null) configuration.finishInputs();
     }
     private void fact(LinearLayout box, int name, String value) {
         InspectorToolLayout.Row row = layout.row(box, "fact." + name, s(name), "", 0, null);

@@ -42,7 +42,6 @@ final class InspectorTools {
         SERVICES,
         SETTINGS,
         CATALOG,
-        FIELD,
         SNAPSHOT,
         CALLBACKS
     }
@@ -203,6 +202,7 @@ final class InspectorTools {
         backToMap = false;
         navigate(rootPage, false);
     }
+    void refresh() { positions.put(page, layout.surface.position()); navigate(page, false); }
     void replace(Page next) {
         navigate(next, false);
     }
@@ -244,8 +244,7 @@ final class InspectorTools {
         }
         page = selected;
         boolean home = path.isEmpty(), embedded = !host.standaloneMap();
-        String title = page == Page.FIELD ? settings.fieldLabel()
-                : page == Page.GUIDE      ? directory.title()
+        String title = page == Page.GUIDE      ? directory.title()
                                           : s(title(page));
         String parent = path.isEmpty() ? s(embedded ? pv_return_host : pv_tools) : s(title(path.peekLast()));
         layout.heading(title,
@@ -391,7 +390,7 @@ final class InspectorTools {
                 : services.handles(page)     ? services.title(page)
                 : page == Page.SETTINGS      ? settings.profileTitle()
                 : page == Page.CATALOG       ? pv_catalog
-                : page == Page.FIELD         ? pv_edit_setting
+
                 : page == Page.SNAPSHOT      ? pv_snapshot
                 : page == Page.CALLBACKS     ? pv_callbacks
                 : page == Page.SYSTEMS       ? pv_systems
@@ -787,7 +786,7 @@ final class InspectorTools {
         }
     }
     private void finishParameterEditing() {
-        if (page == Page.FIELD) settings.finishInput();
+        settings.finishInput();
         if (page == Page.TIMING) policies.finishTiming();
     }
     void stopOwned() {

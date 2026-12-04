@@ -161,7 +161,6 @@
 "callbacks" = "回调与采用";
 "snapshot" = "本轮实际配置";
 "catalog" = "全部参数";
-"edit_setting" = "参数";
 "common_settings" = "常用设置";
 "profile_base" = "配置起点";
 "initial_profile" = "Puntivia 初始配置";
@@ -664,7 +663,6 @@
 
 "applied_timing" = "已应用时限";
 "timing_scope" = "本次使用期间生效：用于地图持续定位、回到当前位置及巡检请求。应用后，新请求采用这些时限；已在运行的其他订阅不受影响。关闭停止更新提示后，不按时间将点标为过期。";
-"applied_value" = "已应用值";
 "not_yet_read_back" = "尚无本类型会话的实际读回";
 "accuracy_authorization_hint" = "精度目标决定如何请求位置，不会改变系统授予的精确或近似位置权限。实际权限以系统授权为准。";
 "restart_pending" = "已保存，下次启动生效。当前进程继续使用上方坐标系。";
@@ -791,3 +789,5 @@
 "sensitivity_high" = "高";
 "sensitivity_medium" = "中";
 "sensitivity_low" = "低";
+
+"editing_value" = "当前值";

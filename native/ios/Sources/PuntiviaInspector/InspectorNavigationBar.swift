@@ -8,10 +8,6 @@ import SwiftUI
     private var root: Bool { screen.navigationController?.viewControllers.first === screen }
     private var title: String {
         if screen.page == .settings { return t("location_parameters") }
-        if screen.page == .field {
-            let key = screen.owner.configurationEditor.field
-            return key == .continuousAddress ? t("include_address") : t.usesChineseLabels ? key.metadata.chinese : key.metadata.english
-        }
         if screen.page == .guide { return screen.guide?.title(t) ?? t("map_feature") }
         return t(screen.page == .settings ? "settings_title" : screen.page.rawValue)
     }

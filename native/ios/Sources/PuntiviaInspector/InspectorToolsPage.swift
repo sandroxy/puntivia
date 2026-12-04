@@ -21,7 +21,7 @@ import SwiftUI
     VStack(spacing: 0) {
       if screen.page == .history {
         InspectorHistoryPage(screen: screen, history: owner.history)
-      } else if [.settings, .field, .catalog].contains(screen.page) {
+      } else if [.settings, .catalog].contains(screen.page) {
         InspectorConfigurationPage(screen: screen, editor: owner.configurationEditor)
       } else if [.viewport, .timing].contains(screen.page) {
         InspectorPolicyPage(screen: screen)

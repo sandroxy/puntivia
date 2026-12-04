@@ -29,13 +29,21 @@ final class InspectorSheet {
     private final Surface panel;
     private final ScrollView scroll;
     private int availableHeight, topInset;
+    private Runnable dismissed = () -> {};
 
     InspectorSheet(InspectorViews ui, String title) {
         this.ui = ui;
-        dialog = new Dialog(ui.context, R.style.PuntiviaInspectorSheetTheme);
+        dialog = new Dialog(ui.context, R.style.PuntiviaInspectorSheetTheme) {
+            private final InspectorKeyboardDismissal keyboard = new InspectorKeyboardDismissal();
+            @Override public boolean dispatchTouchEvent(MotionEvent event) {
+                keyboard.before(event, getCurrentFocus());
+                boolean handled = super.dispatchTouchEvent(event);
+                keyboard.after(event); return handled;
+            }
+        };
         FrameLayout backdrop = new FrameLayout(ui.context) {
             @Override protected void onMeasure(int width, int height) {
-                availableHeight = MeasureSpec.getSize(height);
+                availableHeight = MeasureSpec.getSize(height) - getPaddingBottom();
                 super.onMeasure(width, height);
             }
         };
@@ -48,7 +56,7 @@ final class InspectorSheet {
         panel.setPadding(ui.dp(20), 0, ui.dp(20), ui.dp(16));
         panel.setTag("puntivia.choiceSheet");
         panel.setClipToOutline(true);
-        panel.setClickable(true);
+        panel.setClickable(true); panel.setFocusableInTouchMode(true);
         panel.setAccessibilityDelegate(new View.AccessibilityDelegate() {
             @Override public void onInitializeAccessibilityNodeInfo(View view, AccessibilityNodeInfo info) {
                 super.onInitializeAccessibilityNodeInfo(view, info);
@@ -84,7 +92,10 @@ final class InspectorSheet {
             int bottom;
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-                topInset = bars.top; bottom = bars.bottom;
+                topInset = bars.top;
+                int keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom;
+                backdrop.setPadding(0, 0, 0, keyboard);
+                bottom = keyboard > 0 ? 0 : bars.bottom;
             } else { topInset = insets.getSystemWindowInsetTop(); bottom = insets.getSystemWindowInsetBottom(); }
             panel.setPadding(ui.dp(20), 0, ui.dp(20), bottom + ui.dp(16));
             return insets;
@@ -96,6 +107,7 @@ final class InspectorSheet {
         dialog.setOnShowListener(ignored -> ui.root.addOnAttachStateChangeListener(attachment));
         dialog.setOnDismissListener(ignored -> {
             panel.stopAnimation(); panel.releaseVelocity(); ui.root.removeOnAttachStateChangeListener(attachment);
+            dismissed.run();
         });
         dialog.setContentView(backdrop);
         dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
@@ -111,9 +123,10 @@ final class InspectorSheet {
         View decor = dialog.getWindow().getDecorView();
         int lightBars = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | (Build.VERSION.SDK_INT >= 26 ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
         decor.setSystemUiVisibility(ui.dark ? decor.getSystemUiVisibility() & ~lightBars : decor.getSystemUiVisibility() | lightBars);
-        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
     }
 
+    void onDismiss(Runnable action) { dismissed = action; }
     void show() { dialog.show(); dialog.getWindow().setLayout(-1, -1); }
 
     private final class Surface extends LinearLayout {

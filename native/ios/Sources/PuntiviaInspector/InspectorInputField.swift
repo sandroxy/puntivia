@@ -142,17 +142,24 @@ private struct InspectorTextEntry: UIViewRepresentable {
             field.isSecureTextEntry = secure
             if let selection { field.selectedTextRange = selection }
         }
-        if field.markedTextRange == nil && field.text != text { field.text = text }
+        if field.markedTextRange == nil && field.text != text {
+            field.text = text; context.coordinator.lastText = text
+        }
     }
     final class Coordinator: NSObject, UITextFieldDelegate {
         var parent: InspectorTextEntry
+        var lastText = ""
         init(_ parent: InspectorTextEntry) { self.parent = parent }
         @objc func changed(_ field: UITextField) {
             parent.composing = field.markedTextRange != nil
-            parent.text = field.text ?? ""
+            lastText = field.text ?? ""; parent.text = lastText
         }
         func textFieldDidBeginEditing(_ field: UITextField) { parent.focused = true }
-        func textFieldDidEndEditing(_ field: UITextField) { parent.text = field.text ?? ""; parent.focused = false }
+        func textFieldDidEndEditing(_ field: UITextField) {
+            // Ending editing must not replay old text over a newer selection or a restored draft.
+            if (field.text ?? "") != lastText { changed(field) }
+            parent.composing = false; parent.focused = false
+        }
         func textFieldShouldReturn(_ field: UITextField) -> Bool {
             changed(field)
             if parent.onSubmit() {
@@ -186,15 +193,23 @@ private struct InspectorMultilineEntry: UIViewRepresentable {
         view.font = InspectorStyle.text(15); view.textColor = .pvInk; view.tintColor = accent
         view.inputAccessoryView?.tintColor = accent; view.isEditable = enabled
         view.accessibilityLabel = title; view.accessibilityIdentifier = "puntivia." + id
-        if view.markedTextRange == nil && view.text != text { view.text = text }
+        if view.markedTextRange == nil && view.text != text {
+            view.text = text; context.coordinator.lastText = text
+        }
     }
     final class Coordinator: NSObject, UITextViewDelegate {
         var parent: InspectorMultilineEntry
+        var lastText = ""
         weak var view: UITextView?
         init(_ parent: InspectorMultilineEntry) { self.parent = parent }
-        func textViewDidChange(_ view: UITextView) { parent.composing = view.markedTextRange != nil; parent.text = view.text }
+        func textViewDidChange(_ view: UITextView) {
+            parent.composing = view.markedTextRange != nil; lastText = view.text; parent.text = lastText
+        }
         func textViewDidBeginEditing(_ view: UITextView) { parent.focused = true }
-        func textViewDidEndEditing(_ view: UITextView) { parent.text = view.text; parent.focused = false }
+        func textViewDidEndEditing(_ view: UITextView) {
+            if view.text != lastText { textViewDidChange(view) }
+            parent.composing = false; parent.focused = false
+        }
         @objc func done() { if parent.onSubmit() { view?.resignFirstResponder() } }
     }
 }

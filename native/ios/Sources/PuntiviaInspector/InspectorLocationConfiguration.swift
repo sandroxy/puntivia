@@ -8,7 +8,6 @@ import CoreLocation
     static let options = Option.allCases.filter { $0 != .singleAddress }
     @Published var draft = BaiduLocationSettings.initial
     @Published var applied = BaiduLocationSettings.initial
-    @Published var field = Option.desiredAccuracy
     @Published var sharing = false
     @Published var error: String?
     @Published var inputs: [Option: String] = [:]

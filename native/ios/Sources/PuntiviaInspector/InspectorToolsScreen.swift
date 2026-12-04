@@ -19,7 +19,6 @@ final class ToolUpdates: ObservableObject {}
     case attached = "attached_result", queries = "position_query", fences = "fence_monitor", services = "provider_services"
     case mapLayers = "map_layers", mapExamples = "map_examples"
     case mapLab = "map_lab", mapSearch = "map_search", routes = "route_preview", offline = "offline_maps"
-    case field = "edit_setting"
   }
   unowned let owner: PuntiviaInspectorController
   let page: Page
@@ -182,7 +181,6 @@ final class ToolUpdates: ObservableObject {}
     refreshValues()
   }
   private func finishParameterEditing() {
-    if page == .field { owner.configurationEditor.finishInputs() }
     if page == .timing { owner.configurationEditor.finishTiming() }
   }
   func back() {
