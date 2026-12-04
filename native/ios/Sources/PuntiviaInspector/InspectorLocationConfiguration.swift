@@ -104,9 +104,11 @@ import CoreLocation
         stale = policy.staleAfterMs.map(Self.seconds) ?? ""
         timingLoaded = true
     }
-    func restorePreferred() {
+    func restorePreferred(_ policy: InspectorMapHost? = nil) {
         draft = .initial; inputs = [:]; invalid = []; pendingInputs = []; error = nil
         deadline = "90"; stale = "30"; checksStale = true; timingLoaded = true
+        if coordinate != nil, let baseline = policy?.preferredSystemBaseline { coordinate = baseline }
+        if overseas != nil, let baseline = policy?.preferredOverseasBaseline { overseas = baseline }
     }
     func input(_ key: Option) -> String {
         if let input = inputs[key] { return input }

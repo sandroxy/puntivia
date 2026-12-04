@@ -72,10 +72,14 @@ final class InspectorLocationConfiguration {
         recovery = runtime.recoveryPolicy();
     }
 
-    void restorePreferred() {
+    void restorePreferred() { restorePreferred(null); }
+    void restorePreferred(PuntiviaInspectorActivity host) {
         draft = BaiduLocationSettings.initial(); inputs.clear(); invalid.clear(); pendingInputs.clear(); error = null;
         deadline = "90"; stale = "30"; checksStale = true;
         recovery = PuntiviaLocation.RecoveryPolicy.PASSIVE;
+        if (host == null) return;
+        if (coordinate != null && host.preferredSystemBaseline() != null) coordinate = host.preferredSystemBaseline();
+        if (overseas != null && host.preferredOverseasBaseline() != null) overseas = host.preferredOverseasBaseline();
     }
 
     String input(Option key, CoordinateSystem system) {

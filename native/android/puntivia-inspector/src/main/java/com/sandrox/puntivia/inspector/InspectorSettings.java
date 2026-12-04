@@ -79,7 +79,7 @@ final class InspectorSettings {
             public void afterTextChanged(Editable value) {}
         });
         layout.surface.toolbarActions.add(pv_restore_preferred, "restorePreferred", false, () -> {
-            configuration.restorePreferred(); renderParameters();
+            configuration.restorePreferred(host); renderParameters();
         });
         apply = layout.submit(pv_apply, "applyProfile", this::apply);
         String maximumCount = String.valueOf(Option.values().length + 4).replaceAll("[0-9]", "8");

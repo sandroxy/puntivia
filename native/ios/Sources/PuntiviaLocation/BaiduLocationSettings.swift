@@ -41,7 +41,7 @@ public struct BaiduLocationSettings {
         }
         public func condition(chinese: Bool) -> String {
             switch self {
-            case .desiredAccuracy: return chinese ? "期望水平精度，可选择系统精度等级或输入正数米。" : "Choose a system accuracy target or specify a positive distance in meters."
+            case .desiredAccuracy: return chinese ? "选择系统提供的目标精度等级；实际精度以每次定位回包为准。" : "Choose a system accuracy target; each location result reports its actual accuracy estimate."
             case .distanceFilter: return chinese ? "最小位移米数，−1 表示不按距离过滤。系统可能合并更新。" : "Minimum movement in meters, −1 requests no filtering. System may coalesce updates."
             case .headingCalibration: return chinese ? "仅在设备需要校准方向时决定是否显示系统界面。" : "Only consulted when the handset needs heading calibration."
             case .headingFilter: return chinese ? "角度，−1 返回所有方向变化。需方向订阅及支持的硬件。" : "Degrees, −1 for all headings. Requires a heading observer and supported hardware."

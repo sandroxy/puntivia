@@ -31,6 +31,28 @@ import XCTest
         XCTAssertEqual(coordinate, .bd09ll); XCTAssertTrue(overseas)
     }
 
+    func testRestoreIncludesLaunchPreferencesWithoutApplyingThem() throws {
+        var coordinate = CoordinateSystem.bd09ll, overseas = true
+        let policy = InspectorMapHost(requestConsent: { _, reply in reply(true) }, changeConsent: { _ in },
+            preferredSystem: { coordinate }, selectSystem: { coordinate = $0 }, consumeColdLaunch: { false },
+            coldLaunchScheduled: { false }, scheduleColdLaunch: { _ in },
+            preferredOverseas: { overseas }, selectOverseas: { overseas = $0 },
+            preferredSystemBaseline: .gcj02, preferredOverseasBaseline: false)
+        let page = InspectorConfigurationEditor(); page.loadLaunch(policy)
+        page.draft = try .initial.with(.locationTimeout, "25"); page.deadline = "55"; page.checksStale = false
+        page.restorePreferred(policy)
+        XCTAssertEqual(page.draft.recordedArguments(single: true), BaiduLocationSettings.initial.recordedArguments(single: true))
+        XCTAssertEqual(page.coordinate, .gcj02); XCTAssertEqual(page.overseas, false)
+        XCTAssertEqual(coordinate, .bd09ll); XCTAssertTrue(overseas)
+        page.restorePreferred(policy); page.applyLaunch(policy)
+        XCTAssertEqual(coordinate, .gcj02); XCTAssertFalse(overseas)
+        XCTAssertEqual(page.deadline, "90"); XCTAssertEqual(page.stale, "30"); XCTAssertTrue(page.checksStale)
+        let embedded = InspectorConfigurationEditor(); embedded.restorePreferred(policy)
+        XCTAssertNil(embedded.coordinate); XCTAssertNil(embedded.overseas)
+        page.coordinate = .bd09ll; page.overseas = true; page.restorePreferred()
+        XCTAssertEqual(page.coordinate, .bd09ll); XCTAssertEqual(page.overseas, true)
+    }
+
     func testSharedValuesAndAddressIntentMatchForInitialSDKDefaultsAndOverrides() throws {
         for shared in [BaiduLocationSettings.initial, .vendorDefaults,
                        try .initial.with(.desiredAccuracy, "10").with(.continuousAddress, "true"),

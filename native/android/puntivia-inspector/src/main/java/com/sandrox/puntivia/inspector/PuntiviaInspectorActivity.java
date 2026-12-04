@@ -56,6 +56,9 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         return null;
     }
     protected void selectOverseas(boolean enabled) {}
+    /** Host-owned restore target; null preserves the corresponding launch preference. */
+    protected CoordinateSystem preferredSystemBaseline() { return null; }
+    protected Boolean preferredOverseasBaseline() { return null; }
     protected boolean offerPrivacyOnLaunch() {
         return true;
     }

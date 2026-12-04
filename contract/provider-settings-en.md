@@ -12,7 +12,7 @@ Inspector groups location parameters, coordinate preferences, coverage and waiti
 
 One Apply submits confirmed SDK values, first-position deadlines, stale indication, Android retries and host launch preferences. Ordinary parameters serve subsequent new requests; existing subscriber deadlines remain intact. Coordinate and overseas preferences are written only by Apply and never reconfigure the current process. Changed rows carry a marker; the summary below the list compares old and new values. Returning to the original value removes its difference. Saved preferences not yet used by the process appear separately under Saved for next launch, comparing process values with saved values. Starting a new location request is not described as restarting the app. The coordinate card always shows the process's system, with a short indication of an edited or saved future value.
 
-Restore preferred configuration changes SDK and waiting-policy drafts only; SDK presets do not own the host's coordinate convention. Editors omit duplicate prior values, generic custom switches, source categories and whole-profile SDK resets. Native setter omission and vendor initialization semantics are unchanged.
+Restore preferred configuration covers the whole page: SDK values, waiting policies and host-provided coordinate and overseas preferences. The standalone acceptance host supplies GCJ-02 and overseas WGS-84 off as its launch baseline. Restore only changes the draft; Apply saves it without changing the process coordinate policy. Embedded hosts can supply their own `preferredSystemBaseline` and `preferredOverseasBaseline`. Omitted baselines leave those launch preferences unchanged; SDK presets never take ownership of them. Editors omit duplicate prior values, generic custom switches, source categories and whole-profile SDK resets. Native setter omission and vendor initialization semantics are unchanged.
 
 Choosing an Android purpose preset replaces earlier overrides of the fields it controls; later individual edits remain possible. Location mode similarly updates GNSS and legacy priority. Explicitly disabling notifications wins over retained intervals. A proxy host requires a valid port and maximum notification interval must exceed minimum before Apply. The iOS accuracy menu offers the seven documented constants in the current SDK; positive-meter API pass-through is not another official level. The automatic-pause control offers on/off. Native `system` still reads a Core Location manager's default Boolean and is not a third Baidu enum.
 
@@ -31,6 +31,8 @@ Register `runtime.observeProviderObservations` on the main thread and retain its
 The SDK owns no persistent store. The standalone Inspector records through this stream; an embedded Inspector uses an in-memory database for that presentation only. History separates accepted, discarded and failed outcomes. Details retain available coordinates, sample and receipt times, accuracy, authorization at receipt, native reason codes, submitted parameters and actual configuration readback. Missing values stay absent and measured zero stays zero. Private configuration values retain their redaction; AKs and arbitrary native private dictionaries are excluded.
 
 Standalone history uses the app's no-backup directory and a serial worker. Retention is seven days, at most 10,000 records and 32 MiB of record payload; the oldest entries expire when any limit is reached. The SQLite file is separately capped at 96 MiB, excluding temporary transaction journals. Each page reads 50 records. Category/time queries use indexes, each write batch shares a transaction, and connection-local summaries update incrementally. Android recycles visible rows and iOS creates rows lazily; pending writes also retain at most the newest 2,000 samples. Withdrawing consent stops new recording and hides saved locations without silently deleting records. Clear history requires explicit confirmation. Storage failures are shown on the history page instead of appearing as an empty result. Session diagnostics keep the short-lived in-memory rules above.
+
+The parameter catalog below covers the integrated scope: 40 Android options (the SDK one-shot flag is lifecycle-owned, leaving 39 editable fields) and 16 iOS options (the two address arguments share one control, leaving 15). Coordinate type is a separate process setting. Overseas admission, first-position deadlines, stale indication and Android recovery policy belong to Puntivia, not extra SDK parameters or enum values. Grouped proxy and notification editors retain their individual fields.
 
 ## Android 9.7.0
 
@@ -69,8 +71,8 @@ Standalone history uses the app's no-backup directory and a serial worker. Reten
 | Ignore service process termination · `IGNORE_KILL_PROCESS` | true / false | true | inherit | Applies to the dedicated Baidu service process on shutdown. |
 | SDK location status flag · `LOC_STATUS` | true / false | true | inherit | Setter encodes true as 1 and false as −2. Provider legal status is not host consent. |
 | Force global service URL · `GLOBAL_URL` | true / false | false | inherit | Changes the SDK network endpoint. Independent from the coordinate contract. |
-| Product name · `PRODUCT` | nonempty text | SDK6.0 | inherit | Up to 64 characters. |
-| Service name · `SERVICE` | nonempty text | com.baidu.location.service_v2.9 | inherit | Advanced vendor service identifier. Use a supported service. |
+| Product identifier · `PRODUCT` | nonempty text, up to 64 UTF-16 code units | SDK6.0 | inherit | The `prod` identifier sent in SDK requests, not the app display name. |
+| Service name (legacy) · `SERVICE` | nonempty text | com.baidu.location.service_v2.9 | inherit | Officially deprecated. 9.7.0 still supports setting and reading it; its effect in the current runtime path is unverified. |
 | HTTP proxy host · `PROXY_HOST` | nonempty private text | unset / undocumented | inherit | Requires a reachable proxy and a valid port. Input is masked. |
 | HTTP proxy port · `PROXY_PORT` | 1…65535 port | -1 | inherit | Requires an HTTP proxy host. |
 | Proxy username · `PROXY_USER` | nonempty private text | unset / undocumented | inherit | Requires a proxy with authentication. Input is masked. |
@@ -81,12 +83,12 @@ Standalone history uses the app's no-backup directory and a serial worker. Reten
 
 | Option | Accepted value and unit | SDK default | Initial single / watch | Applies when |
 | --- | --- | --- | --- | --- |
-| Desired horizontal accuracy · `desiredAccuracy` | navigation / best / 10 / 100 / 1000 / 3000 / reduced | best | inherit | Choose a system accuracy target or specify a positive distance in meters. |
+| Desired horizontal accuracy · `desiredAccuracy` | navigation / best / 10 / 100 / 1000 / 3000 / reduced | best | inherit | The UI uses seven official constants. The native API also accepts positive-meter pass-through; it is not another official enum value. |
 | Distance filter · `distanceFilter` | -1…2147483647 m | -1 | n/a / inherit | Minimum movement in meters, −1 requests no filtering. System may coalesce updates. |
 | Display heading calibration · `headingCalibration` | true / false | undocumented | inherit | Only consulted when the handset needs heading calibration. |
 | Heading filter · `headingFilter` | -1…360 ° | 1 | inherit | Degrees, −1 for all headings. Requires a heading observer and supported hardware. |
 | Activity type · `activityType` | other / automotive / fitness / otherNavigation / airborne | automotive | other | Guides system power and motion decisions. |
-| Allow automatic pauses · `pausesAutomatically` | system / true / false | false | inherit | The system considers activity type and device state when pausing updates. |
+| Allow automatic pauses · `pausesAutomatically` | true / false | false | inherit | The SDK property is Boolean. The native compatibility value `system` reads a Core Location default Boolean, not a third SDK option. |
 | Allow background updates · `backgroundUpdates` | true / false | false | inherit | Requires host UIBackgroundModes location, authorization and an appropriate lifecycle. |
 | Background indicator · `backgroundIndicator` | true / false | false | inherit | Only meaningful with background updates and Always authorization. |
 | SDK single location timeout · `locationTimeout` | 2…2147483647 s | 10 | inherit / n/a | Single only, minimum 2 seconds. Starts after authorization is known. |
@@ -103,3 +105,5 @@ Both platforms use the host-selected domestic coordinate system for the process 
 Android 9.6.6.1 accepts an explicit `setScanSpan(0)` as zero. The linked 9.7.0 returns 1000 ms both on construction and after a zero setter. Inspect the arguments to distinguish the two. Android watch recovery defaults to observation. With `REQUEST_AND_RESTART` a 5-second check requests a fix after 15 seconds of silence and rebuilds the client at 45 seconds. Active subscriber deadlines survive the rebuild. New coarse positions remain eligible regardless of their estimated horizontal accuracy.
 
 [Android location options](https://lbsyun.baidu.com/docs/android?title=android-locsdk/guide/get-location/latlng) · [iOS continuous location](https://lbsyun.baidu.com/docs/ios?title=ios-locsdk/guide/get-location/always)
+
+Overseas WGS-84 is passed unchanged to the Baidu map marker, camera and reference area after coverage validation; it must not be converted with a domestic offset. A domestic WGS-84 input still requires explicit conversion to the process domestic system. Region/tag mismatches are rejected instead of relabeled. [Android coordinate rules](https://lbsyun.baidu.com/docs/android?title=androidsdk/guide/tool/coordinate) · [iOS coordinate rules](https://lbs.baidu.com/docs/ios?title=iossdk/guide/tool/coordinate)

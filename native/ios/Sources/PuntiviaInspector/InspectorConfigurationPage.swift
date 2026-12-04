@@ -71,7 +71,7 @@ import PuntiviaLocation
                 enabled: owner.allowsConfigurationTests && changeCount > 0,
                 widthReference: t("apply") + " (" + String(repeating: "8", count: String(Option.allCases.count + 4).count) + ")",
                 perform: screen.applyProfile),
-            secondary: [.init(id: "restorePreferred", title: t("restore_preferred"), perform: editor.restorePreferred)])
+            secondary: [.init(id: "restorePreferred", title: t("restore_preferred"), perform: { editor.restorePreferred(owner.policy) })])
     }
     private func matches(_ text: String) -> Bool { query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || text.localizedCaseInsensitiveContains(query.trimmingCharacters(in: .whitespacesAndNewlines)) }
     private func sdk(_ key: Option) -> String { key == .continuousAddress ? "locatingWithReGeocode / requestLocationWithReGeocode" : key.sdkName }

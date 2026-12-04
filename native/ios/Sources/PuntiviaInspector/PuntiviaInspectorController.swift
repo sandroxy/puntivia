@@ -14,6 +14,9 @@ import UIKit
     public let requestIndoorAuthorization: (() -> Void)?
     public let preferredOverseas: (() -> Bool)?
     public let selectOverseas: ((Bool) -> Void)?
+    /// Host-owned restore targets. Nil leaves the corresponding launch preference unchanged.
+    public let preferredSystemBaseline: CoordinateSystem?
+    public let preferredOverseasBaseline: Bool?
     public let consumeColdLaunch: () -> Bool
     public let coldLaunchScheduled: () -> Bool
     public let scheduleColdLaunch: (Bool) -> Void
@@ -25,7 +28,8 @@ import UIKit
         selectSystem: @escaping (CoordinateSystem) -> Void, consumeColdLaunch: @escaping () -> Bool,
         coldLaunchScheduled: @escaping () -> Bool, scheduleColdLaunch: @escaping (Bool) -> Void,
         preferredOverseas: (() -> Bool)? = nil, selectOverseas: ((Bool) -> Void)? = nil,
-        requestIndoorAuthorization: (() -> Void)? = nil, temporaryPrecisionPurposeKey: String? = nil
+        requestIndoorAuthorization: (() -> Void)? = nil, temporaryPrecisionPurposeKey: String? = nil,
+        preferredSystemBaseline: CoordinateSystem? = nil, preferredOverseasBaseline: Bool? = nil
     ) {
         self.temporaryPrecisionPurposeKey = temporaryPrecisionPurposeKey
         self.offerConsentOnLaunch = offerConsentOnLaunch
@@ -36,6 +40,8 @@ import UIKit
         self.requestIndoorAuthorization = requestIndoorAuthorization
         self.preferredOverseas = preferredOverseas
         self.selectOverseas = selectOverseas
+        self.preferredSystemBaseline = preferredSystemBaseline
+        self.preferredOverseasBaseline = preferredOverseasBaseline
         self.consumeColdLaunch = consumeColdLaunch
         self.coldLaunchScheduled = coldLaunchScheduled
         self.scheduleColdLaunch = scheduleColdLaunch

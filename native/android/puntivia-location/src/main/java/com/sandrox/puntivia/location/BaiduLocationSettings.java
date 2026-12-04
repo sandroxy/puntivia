@@ -42,8 +42,8 @@ public final class BaiduLocationSettings {
         IGNORE_KILL_PROCESS("忽略服务进程退出", "Ignore service process termination", "bool", "true", null, null),
         LOC_STATUS("SDK 定位状态标志", "SDK location status flag", "bool", "true", null, null),
         GLOBAL_URL("使用全球服务地址", "Force global service URL", "bool", "false", null, null),
-        PRODUCT("产品名称", "Product name", "text", "SDK6.0", null, null),
-        SERVICE("服务名称", "Service name", "text", "com.baidu.location.service_v2.9", null, null),
+        PRODUCT("产品标识", "Product identifier", "text", "SDK6.0", null, null),
+        SERVICE("服务名称（旧接口）", "Service name (legacy)", "text", "com.baidu.location.service_v2.9", null, null),
         PROXY_HOST("HTTP 代理主机", "HTTP proxy host", "private", "—", null, null),
         PROXY_PORT("HTTP 代理端口", "HTTP proxy port", "port:1:65535", "-1", null, null),
         PROXY_USER("代理用户名", "Proxy username", "private", "—", null, null),
@@ -140,8 +140,8 @@ public final class BaiduLocationSettings {
                 case IGNORE_KILL_PROCESS: return zh ? "作用于停止服务时的百度独立进程。" : "Applies to the dedicated Baidu service process on shutdown.";
                 case LOC_STATUS: return zh ? "setter 将开编码为 1、关编码为 −2。宿主隐私同意另行管理。" : "Setter encodes true as 1 and false as −2. Provider legal status is not host consent.";
                 case GLOBAL_URL: return zh ? "影响 SDK 网络服务地址，宿主坐标约定独立。" : "Changes the SDK network endpoint. Independent from the coordinate contract.";
-                case PRODUCT: return zh ? "最多 64 个字符。" : "Up to 64 characters.";
-                case SERVICE: return zh ? "高级供应商服务名称，需服务端支持。" : "Advanced vendor service identifier. Use a supported service.";
+                case PRODUCT: return zh ? "SDK 请求中的产品标识，不改变应用名称。最多 64 个字符。" : "Identifies the product in SDK requests; does not rename the app. Up to 64 characters.";
+                case SERVICE: return zh ? "SDK 已废弃此接口。可设置和读回，当前版本实际作用未验证。" : "Deprecated SDK interface. Can be set and read back; its runtime effect in this version is unverified.";
                 case PROXY_HOST: return zh ? "需要可达的代理及端口。输入脱敏。" : "Requires a reachable proxy and a valid port. Input is masked.";
                 case PROXY_PORT: return zh ? "需要同时配置 HTTP 代理主机。" : "Requires an HTTP proxy host.";
                 case PROXY_USER: return zh ? "仅认证代理需要。输入脱敏。" : "Requires a proxy with authentication. Input is masked.";

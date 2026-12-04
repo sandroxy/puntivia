@@ -40,6 +40,30 @@ public final class InspectorLocationConfigurationTest {
         page.applyLaunch(host);
         assertEquals(com.sandrox.puntivia.location.CoordinateSystem.BD09LL, host.preferredSystem()); assertTrue(host.preferredOverseas());
     }
+    @Test public void restoreIncludesLaunchPreferencesWithoutApplyingThem() {
+        PreferenceHost host = new PreferenceHost();
+        host.coordinate = com.sandrox.puntivia.location.CoordinateSystem.BD09LL; host.overseas = true;
+        InspectorLocationConfiguration page = new InspectorLocationConfiguration(); page.loadLaunch(host);
+        page.draft = BaiduLocationSettings.initial().with(Option.SCAN_MS, "5000");
+        page.deadline = "55"; page.checksStale = false;
+        page.restorePreferred(host);
+        assertEquals(BaiduLocationSettings.initial().arguments(false), page.draft.arguments(false));
+        assertEquals(com.sandrox.puntivia.location.CoordinateSystem.GCJ02, page.coordinate); assertFalse(page.overseas);
+        assertEquals(com.sandrox.puntivia.location.CoordinateSystem.BD09LL, host.coordinate); assertTrue(host.overseas);
+        page.restorePreferred(host); page.applyLaunch(host);
+        assertEquals(com.sandrox.puntivia.location.CoordinateSystem.GCJ02, host.coordinate); assertFalse(host.overseas);
+        assertEquals("90", page.deadline); assertEquals("30", page.stale); assertTrue(page.checksStale);
+        assertEquals(com.sandrox.puntivia.location.PuntiviaLocation.RecoveryPolicy.PASSIVE, page.recovery);
+    }
+
+    @Test public void restoreNeverInventsHostControlsOrOverwritesAnUnspecifiedBaseline() {
+        InspectorLocationConfiguration page = new InspectorLocationConfiguration();
+        page.restorePreferred(new PreferenceHost()); assertNull(page.coordinate); assertNull(page.overseas);
+        page.coordinate = com.sandrox.puntivia.location.CoordinateSystem.BD09LL; page.overseas = true;
+        page.restorePreferred();
+        assertEquals(com.sandrox.puntivia.location.CoordinateSystem.BD09LL, page.coordinate); assertTrue(page.overseas);
+    }
+
     public static final class PreferenceHost extends PuntiviaInspectorActivity {
         private com.sandrox.puntivia.location.CoordinateSystem coordinate = com.sandrox.puntivia.location.CoordinateSystem.GCJ02;
         private boolean overseas;
@@ -49,6 +73,8 @@ public final class InspectorLocationConfigurationTest {
         protected Boolean preferredOverseas() { return overseas; }
         protected void selectSystem(com.sandrox.puntivia.location.CoordinateSystem value) { coordinate = value; }
         protected void selectOverseas(boolean value) { overseas = value; }
+        protected com.sandrox.puntivia.location.CoordinateSystem preferredSystemBaseline() { return com.sandrox.puntivia.location.CoordinateSystem.GCJ02; }
+        protected Boolean preferredOverseasBaseline() { return false; }
     }
 
     @Test public void compoundChoiceReplacesItsFieldsWithoutChangingOtherParameters() {

@@ -16,7 +16,7 @@ Inspector 在一个页面按用途组织定位参数、坐标约定、覆盖范�
 
 右上角“应用”统一提交已确认的参数、首点等待、位置过期提醒、Android 重试策略及宿主坐标和境外偏好。普通参数用于后续新请求，已有订阅的时限不被重置。宿主启动偏好只在应用时写入，当前进程不热切换。未应用的改动在列表行标记，改前与改后集中列在列表下方；修改回原值便移除差异。已经保存但本进程尚未采用的偏好单列为“下次启动生效”，比较当前进程值与已保存值，不将下一次定位请求混称为应用重启。坐标卡片始终显示当前进程坐标系，并简要注明准备提交或下次启动采用的坐标系。
 
-恢复偏好配置只修改 SDK 参数及等待策略的草稿，宿主坐标约定不由 SDK 参数预设决定。参数编辑不重复显示旧值，不提供来源分类、额外的自定义开关或整套 SDK 默认重置；原生 API 的省略 setter 与供应商初始化语义保持不变。
+恢复偏好配置覆盖整页：SDK 参数、等待策略及宿主提供的坐标和境外偏好。独立验收宿主的启动偏好基线是 GCJ‑02、境外 WGS‑84 关闭。恢复只修改草稿，“应用”后才保存；当前进程的坐标策略不变。嵌入宿主可通过 `preferredSystemBaseline`、`preferredOverseasBaseline` 提供各自基线；未提供的启动偏好保持不变，不由 SDK 参数预设接管。参数编辑不重复显示旧值，不提供来源分类、额外的自定义开关或整套 SDK 默认重置；原生 API 的省略 setter 与供应商初始化语义保持不变。
 
 Android 在编辑场景预设时清除其涉及字段的旧覆盖，使 SDK 场景值成为当前值；之后仍可直接调整单项，待应用区显示各项最终变化。定位模式同样同步 GNSS 与旧优先级。自动通知明确关闭时优先于保留的间隔值；代理主机须有有效端口，通知最长间隔须大于最短间隔，才能应用。iOS 普通精度选单只提供当前 SDK 对应的七个官方精度常量；原生 API 的正数米透传不是额外的官方等级。自动暂停在界面中只选择开或关，原生 `system` 扩展仍表示读取 Core Location 管理器的默认布尔值，不能当作百度第三个枚举。
 
@@ -35,6 +35,8 @@ iOS 的原始回包保留接收时的精确／大致位置授权，以及 Core L
 SDK 不管理持久存储。独立 Inspector 应用通过该观察通道记录，嵌入 Inspector 仅使用本次展示的内存数据库。记录区分采用、丢弃和失败；详情保留可用坐标、采样与接收时间、精度、接收时授权和原生原因码，以及该回包对应的参数下发与实际回读。未提供的数值保持缺失，实测零保留为零；配置中的私有值沿用脱敏结果，不存 AK 或原始附加私有字典。
 
 独立历史位于应用自己的无备份目录，由串行工作队列写入。保留最近 7 天，最多 10,000 条，记录载荷合计最多 32 MiB；达到任一上限即淘汰最旧记录。SQLite 数据文件另限 96 MiB（临时事务日志不计入载荷），页面每次加载 50 条。分类与时间排序使用索引，写入批次共用事务；汇总在连接内增量维护，Android 列表复用可见行，iOS 列表按需创建行。等待写入的样本也限制为最近 2,000 条。撤回同意会停止新记录并遮蔽已存位置，不静默删除既有记录；「清空记录」需明确确认。写入失败在历史页报告，不伪装为空记录。「本次诊断」仍使用上节所述的短期内存规则。
+
+以下参数表覆盖已接入范围：Android 40 项（SDK 单次标志由操作生命周期决定，39 项可编辑），iOS 16 项（两种地址请求合用一个控件，15 项可编辑）；坐标类型另属进程设置。境外接纳、首点期限、过期提醒和 Android 恢复策略属于 Puntivia，不是额外的 SDK 参数或枚举。代理、自动通知的分组编辑仍保留各子字段。
 
 ## Android 9.7.0
 
@@ -75,8 +77,8 @@ SDK 不管理持久存储。独立 Inspector 应用通过该观察通道记录�
 | 忽略服务进程退出 · `setIgnoreKillProcess` | 开 / 关 | true | 继承 | 作用于停止服务时的百度独立进程。 |
 | SDK 定位状态标志 · `setLocStatus / locLegalStatus` | 开 / 关 | true | 继承 | setter 将开编码为 1、关编码为 −2。宿主隐私同意另行管理。 |
 | 使用全球服务地址 · `setForceGlobalUrl` | 开 / 关 | false | 继承 | 影响 SDK 网络服务地址，宿主坐标约定独立。 |
-| 产品名称 · `setProdName` | 文本 | SDK6.0 | 继承 | 最多 64 个字符。 |
-| 服务名称 · `setServiceName` | 文本 | com.baidu.location.service_v2.9 | 继承 | 高级供应商服务名称，需服务端支持。 |
+| 产品标识 · `setProdName` | 非空文本，最多 64 个 UTF-16 单元 | SDK6.0 | 继承 | SDK 请求的 `prod` 产品标识，不是应用显示名称。 |
+| 服务名称（旧接口） · `setServiceName` | 非空文本 | com.baidu.location.service_v2.9 | 继承 | 官方已废弃；9.7.0 仍可设置和读回，当前运行链路的实际作用未验证。 |
 | HTTP 代理主机 · `setProxy / mProxyHost` | 可选私密文本 | 未设 | 继承 | 需要可达的代理及端口。输入脱敏。 |
 | HTTP 代理端口 · `setProxy / mProxyPort` | 1–65535 port | -1 | 继承 | 需要同时配置 HTTP 代理主机。 |
 | 代理用户名 · `setHttpProxyUsernameAndPassword / mUsername` | 可选私密文本 | 未设 | 继承 | 仅认证代理需要。输入脱敏。 |
@@ -94,11 +96,11 @@ SDK 不管理持久存储。独立 Inspector 应用通过该观察通道记录�
 
 | 参数与公开 API | 可设值及单位 | SDK 默认 | 初始值（单次 / 持续） | 适用条件 |
 | --- | --- | --- | --- | --- |
-| 目标水平精度 · `desiredAccuracy` | `navigation` / `best` / `10` / `100` / `1000` / `3000` / `reduced` 或正数米 | best | 继承 | 选择精度等级，或输入正数米。 |
+| 目标水平精度 · `desiredAccuracy` | `navigation` / `best` / `10` / `100` / `1000` / `3000` / `reduced` | best | 继承 | 界面对应七个官方常量；原生 API 另兼容正数米透传，不构成额外官方枚举。 |
 | 最小位移 · `distanceFilter` | -1–2147483647 m | -1 | 不适用 / 继承 | 最小位移米数，−1 表示不按距离过滤。系统可能合并更新。 |
 | 朝向变化阈值 · `headingFilter` | -1–360 ° | 1 | 继承 | 角度，−1 返回所有方向变化。需方向订阅及支持的硬件。 |
 | 活动类型 · `activityType` | `other` / `automotive` / `fitness` / `otherNavigation` / `airborne` | automotive | CLActivityTypeOther | 影响系统对运动和能耗的判断。 |
-| 允许自动暂停 · `pausesLocationUpdatesAutomatically` | 系统默认 / 开 / 关 | false | 继承 | 持续定位时由系统结合活动类型决定是否暂停。 |
+| 允许自动暂停 · `pausesLocationUpdatesAutomatically` | 开 / 关 | false | 继承 | 官方属性为 BOOL。原生 API 的 `system` 兼容值读取 Core Location 默认布尔值，不是第三个 SDK 选项。 |
 | 允许后台更新 · `allowsBackgroundLocationUpdates` | 开 / 关 | false | 继承 | 需宿主声明后台定位模式、授权并管理相应生命周期。 |
 | 后台定位指示器 · `showsBackgroundLocationIndicator` | 开 / 关 | false | 继承 | 需后台更新及始终授权。 |
 | SDK 单次定位超时 · `locationTimeout` | 2–2147483647 s | 10 | 继承 / 不适用 | 仅单次，最短 2 秒。从定位授权已明确后开始。 |
@@ -121,3 +123,5 @@ Android 的 `onLocDiagnosticMessage` 保留自身接收时刻、定位类型、�
 Puntivia 初始恢复策略是被动观察。选择 Android `REQUEST_AND_RESTART` 后，持续请求每 5 秒检查一次。连续 15 秒没有采用新点时主动请求一次，此后每个检查周期可再次请求。达到 45 秒时重建供应商客户端并沿用订阅期限，时间线标记 `recoveryRequest` 和 `recoveryRestart`。首点超时、单个 watch 的 stale/recovered 通知和此策略相互独立。室内信号弱、系统休眠和移动网络延迟都可能造成沉默，自动重建会重置供应商采集过程，所以仅在宿主明确启用时执行。
 
 Android 完整包提供 libindoor 与 `startIndoorMode`。打开选项后先等有效回包提供楼层，再请求高精度室内模式并记录 SDK 是否接收。iOS 标准 SDK 继续支持 iOS 15。真机室内变体使用官方 2.1.4 室内二进制、CoreBluetooth、CoreMotion、AdSupport 及 ZipArchive 2.6.0，最低 iOS 15.5。Apple Silicon 模拟器使用标准 SDK。宿主须提供蓝牙用途并授权，再显式请求室内定位。iOS 接口仅确认已发起调用。记录建筑和楼层的现场观测后，仍需已知参考点才能判断实际定位误差。选择室内变体也会替换普通定位所用的设备二进制，需在同一宿主回归日常取点。标准包和室内包应分别验证实际移动。两种包的楼层观测均不能单独证明高精度模式生效。[Android 室内定位](https://lbsyun.baidu.com/docs/android?title=android-locsdk/guide/get-location/indoors) · [iOS 室内定位](https://lbsyun.baidu.com/docs/ios?title=ios-locsdk/guide/get-location/indoors) · [ZipArchive 2.6.0](https://github.com/ZipArchive/ZipArchive/tree/2.6.0)
+
+境外 WGS‑84 通过覆盖范围校验后，以原值交给百度地图的标记、相机及参考范围，不套用国内偏移转换。国内的外部 WGS‑84 输入仍需显式转换到当前国内坐标系。区域与坐标标记不符时拒绝使用，不伪装成另一种坐标系。[Android 坐标规则](https://lbsyun.baidu.com/docs/android?title=androidsdk/guide/tool/coordinate) · [iOS 坐标规则](https://lbs.baidu.com/docs/ios?title=iossdk/guide/tool/coordinate)
