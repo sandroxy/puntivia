@@ -203,9 +203,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
             config.image = InspectorStyle.icon(tabIcons[tab.tag], size: 18)
             config.titleTextAttributesTransformer = .init { attributes in
                 var value = attributes
-                // Keep persistent navigation on one line; page content continues scaling freely.
-                value.font = UIFontMetrics(forTextStyle: .caption1).scaledFont(
-                    for: .systemFont(ofSize: 12, weight: .semibold), maximumPointSize: 16)
+                value.font = InspectorStyle.text(12, .semibold)
                 value.foregroundColor = ink
                 return value
             }

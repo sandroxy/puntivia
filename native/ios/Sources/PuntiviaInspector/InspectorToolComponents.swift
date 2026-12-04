@@ -8,6 +8,7 @@ import SwiftUI
   static func serif(_ size: CGFloat, italic: Bool = false) -> Font {
     Font(InspectorStyle.serif(size, italic: italic))
   }
+  static func numericSerif(_ size: CGFloat) -> Font { Font(InspectorStyle.numericSerif(size)) }
   static func color(_ value: UIColor) -> Color { value === UIColor.pvAccent ? .accentColor : Color(uiColor: value) }
   static func icon(_ name: String, _ size: CGFloat) -> some View {
     Image("pv_" + name, bundle: .module).renderingMode(.template).resizable().scaledToFit()
@@ -20,7 +21,7 @@ import SwiftUI
     HStack {
       Text(name).font(font(12, .semibold))
       Spacer()
-      if let aside { Text(aside).font(.system(size: 10, design: .monospaced)) }
+      if let aside { Text(aside).font(Font(InspectorStyle.monospaced(10))) }
     }.foregroundColor(color(.pvSub)).padding(.top, 22).padding(.bottom, 9)
   }
   static func hero(_ title: String, seconds: String, caption: String, crs: String? = nil)
@@ -35,14 +36,14 @@ import SwiftUI
           Text(title).font(font(home ? 18 : 12, .semibold))
           Spacer()
           if let crs {
-            Text(crs).font(.system(size: 10, design: .monospaced))
+            Text(crs).font(Font(InspectorStyle.monospaced(10)))
           } else {
             icon("chevron", 14).frame(width: 28, height: 28).overlay(
               Circle().stroke(.white.opacity(0.34)))
           }
         }
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-          Text(seconds).font(serif(home ? 57 : 46)).tracking(-1.7)
+          Text(seconds).font(numericSerif(home ? 57 : 46)).tracking(-1.7)
           if seconds != "—" { Text("s").font(serif(21, italic: true)) }
         }.padding(.top, home ? 10 : 7)
         Text(caption).font(font(home ? 12 : 10.5)).foregroundColor(
@@ -68,11 +69,12 @@ import SwiftUI
     }.padding(13).frame(maxWidth: .infinity, alignment: .leading).frame(minHeight: 108).toolPanel()
   }
   static func row(
-    _ name: String, value: String = "", hint: String? = nil, icon image: String? = nil
+    _ name: String, value: String = "", hint: String? = nil, status: String? = nil, icon image: String? = nil
   ) -> some View {
     HStack(spacing: 12) {
       VStack(alignment: .leading, spacing: 3) {
         Text(name).font(font(15, .medium))
+        if let status { Text(status).font(font(12, .medium)).foregroundColor(.accentColor) }
         if let hint { Text(hint).font(font(12)).foregroundColor(color(.pvSub)) }
       }
       Spacer(minLength: 0)
@@ -169,6 +171,7 @@ extension View {
 @MainActor struct InspectorToggleRow: View {
   let title: String
   var hint: String? = nil
+  var status: String? = nil
   let id: String
   @Binding var isOn: Bool
   @Environment(\.inspectorAccent) private var accent
@@ -176,6 +179,7 @@ extension View {
     Toggle(isOn: $isOn) {
       VStack(alignment: .leading, spacing: 4) {
         Text(title).font(InspectorToolComponents.font(15, .medium))
+        if let status { Text(status).font(InspectorToolComponents.font(12, .medium)).foregroundColor(accent) }
         if let hint { Text(hint).font(InspectorToolComponents.font(12)).foregroundColor(Color(uiColor: .pvSub)) }
       }
     }.toggleStyle(SwitchToggleStyle(tint: accent)).padding(.horizontal, InspectorToolComponents.rowHorizontalInset).padding(.vertical, 12)

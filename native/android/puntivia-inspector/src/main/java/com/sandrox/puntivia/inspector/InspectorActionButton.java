@@ -39,7 +39,10 @@ final class InspectorActionButton extends Button {
         int foreground = primary ? InspectorPalette.foreground(color) : color;
         ColorStateList ink = new ColorStateList(new int[][] {new int[] {-android.R.attr.state_enabled}, new int[] {}},
                 new int[] {ui.muted, foreground});
-        if (control instanceof TextView) ((TextView) control).setTextColor(ink);
+        if (control instanceof TextView) {
+            ((TextView) control).setTextColor(ink);
+            ((TextView) control).setFontFeatureSettings("tnum");
+        }
         if (control instanceof ImageView) {
             ((ImageView) control).clearColorFilter();
             ((ImageView) control).setImageTintList(ink);

@@ -13,22 +13,42 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(manifest = Config.NONE, sdk = 28, instrumentedPackages = "com.baidu.location")
 public final class InspectorLocationConfigurationTest {
-    @Test public void unfinishedInputReturnsToThePreviousValidDraftWhenLeaving() {
-        InspectorLocationConfiguration editor = new InspectorLocationConfiguration();
-        editor.restorePreferred();
-        assertTrue(editor.edit(Option.SCAN_MS, "2.5"));
-        assertEquals("2500", editor.draft.arguments(false).get(Option.SCAN_MS));
-        editor.typeInput(Option.SCAN_MS, "1");
-        editor.typeInput(Option.SCAN_MS, "");
-        assertEquals("", editor.input(Option.SCAN_MS, com.sandrox.puntivia.location.CoordinateSystem.GCJ02));
-        assertEquals("2500", editor.draft.arguments(false).get(Option.SCAN_MS));
-        assertTrue(editor.invalid.contains(Option.SCAN_MS));
-        editor.finishInputs();
-        assertTrue(editor.invalid.isEmpty());
-        assertEquals("2500", editor.draft.arguments(false).get(Option.SCAN_MS));
-        editor.deadline = ""; editor.finishTiming();
-        assertEquals("90", editor.deadline); assertTrue(editor.timingValid());
-        editor.restorePreferred(); assertTrue(editor.invalid.isEmpty()); assertTrue(editor.timingValid());
+    @Test public void sheetConfirmationIsIsolatedAndCancellationPreservesAnEarlierDraft() {
+        InspectorLocationConfiguration page = new InspectorLocationConfiguration(); page.restorePreferred();
+        com.sandrox.puntivia.location.CoordinateSystem system = com.sandrox.puntivia.location.CoordinateSystem.GCJ02;
+        InspectorLocationConfiguration sheet = page.workingCopy();
+        sheet.typeInput(Option.SCAN_MS, "2.5");
+        assertFalse(page.changed(Option.SCAN_MS, BaiduLocationSettings.initial(), system));
+        assertTrue(sheet.confirmInputs()); page.accept(sheet);
+        assertEquals("2.5", page.input(Option.SCAN_MS, system));
+        InspectorLocationConfiguration cancelled = page.workingCopy(); cancelled.edit(Option.SCAN_MS, "3");
+        assertEquals("2.5", page.input(Option.SCAN_MS, system));
+        InspectorLocationConfiguration invalid = page.workingCopy(); invalid.typeInput(Option.SCAN_MS, "");
+        assertFalse(invalid.confirmInputs()); assertEquals("2.5", page.input(Option.SCAN_MS, system));
+        invalid.deadline = ""; assertFalse(invalid.timingValid()); assertEquals("90", page.deadline);
+        sheet = page.workingCopy(); sheet.typeInput(Option.SCAN_MS, "2.500");
+        assertTrue(sheet.confirmInputs()); assertFalse(sheet.changed(Option.SCAN_MS, page.draft, system));
+    }
+
+    @Test public void launchPreferencesAreWrittenOnlyByWholePageApply() {
+        PreferenceHost host = new PreferenceHost();
+        InspectorLocationConfiguration page = new InspectorLocationConfiguration(); page.restorePreferred(); page.loadLaunch(host);
+        InspectorLocationConfiguration sheet = page.workingCopy();
+        sheet.coordinate = com.sandrox.puntivia.location.CoordinateSystem.BD09LL;
+        sheet.overseas = true; page.accept(sheet);
+        assertEquals(com.sandrox.puntivia.location.CoordinateSystem.GCJ02, host.preferredSystem()); assertFalse(host.preferredOverseas());
+        page.applyLaunch(host);
+        assertEquals(com.sandrox.puntivia.location.CoordinateSystem.BD09LL, host.preferredSystem()); assertTrue(host.preferredOverseas());
+    }
+    public static final class PreferenceHost extends PuntiviaInspectorActivity {
+        private com.sandrox.puntivia.location.CoordinateSystem coordinate = com.sandrox.puntivia.location.CoordinateSystem.GCJ02;
+        private boolean overseas;
+        protected com.sandrox.puntivia.location.PuntiviaLocation provideRuntime() { throw new AssertionError("No runtime is needed to store host preferences"); }
+        protected boolean providesAccessControls() { return true; }
+        protected com.sandrox.puntivia.location.CoordinateSystem preferredSystem() { return coordinate; }
+        protected Boolean preferredOverseas() { return overseas; }
+        protected void selectSystem(com.sandrox.puntivia.location.CoordinateSystem value) { coordinate = value; }
+        protected void selectOverseas(boolean value) { overseas = value; }
     }
 
     @Test public void compoundChoiceReplacesItsFieldsWithoutChangingOtherParameters() {

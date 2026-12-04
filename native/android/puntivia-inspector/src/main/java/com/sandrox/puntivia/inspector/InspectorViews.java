@@ -45,6 +45,8 @@ final class InspectorViews {
     private final View selectionLens;
     private int activeTab = -1;
     final Typeface serif, italic;
+    // Instrument Serif has no tabular figures; reserve it for branding and use native serif measurements.
+    final Typeface numericSerif = Typeface.create("serif", Typeface.NORMAL);
     final SheetDetents sheet;
     private final FrameLayout.LayoutParams cardParams, targetParams, toolbarParams, compassParams, dockParams;
     final View deviceMarker, selectedMarker;
@@ -184,7 +186,7 @@ final class InspectorViews {
         words.addView(ageRow);
         summary.addView(words, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
         readout = text(30, ink, false);
-        readout.setTypeface(serif);
+        readout.setTypeface(numericSerif);
         readout.setGravity(Gravity.END);
         accuracyMetric = column();
         accuracyMetric.setGravity(Gravity.END);
@@ -478,6 +480,7 @@ final class InspectorViews {
     TextView text(int size, int color, boolean strong) {
         TextView label = new TextView(context);
         label.setTextSize(size);
+        label.setFontFeatureSettings("tnum");
         label.setIncludeFontPadding(false);
         label.setTextColor(color);
         if (strong) {
@@ -520,8 +523,6 @@ final class InspectorViews {
         item.addView(icon(image, dockText), square(18));
         TextView caption = text(12, ink, true);
         caption.setSingleLine(true);
-        caption.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP,
-                Math.min(16, 12 * context.getResources().getConfiguration().fontScale));
         caption.setPadding(0, dp(3), 0, 0);
         caption.setText(label);
         caption.setGravity(Gravity.CENTER);

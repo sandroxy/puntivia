@@ -85,7 +85,7 @@ import UIKit
     subtitle.numberOfLines = 0
     subtitle.lineBreakMode = .byWordWrapping
     subtitle.setContentCompressionResistancePriority(.required, for: .vertical)
-    readout.font = InspectorStyle.serif(30)
+    readout.font = InspectorStyle.numericSerif(30)
     readout.textColor = .pvInk
     readout.adjustsFontSizeToFitWidth = true
     readout.minimumScaleFactor = 0.7

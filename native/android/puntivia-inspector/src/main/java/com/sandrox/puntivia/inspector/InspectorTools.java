@@ -19,7 +19,6 @@ final class InspectorTools {
         MAP_DIRECTORY,
         GUIDE,
         MAP_SETTINGS,
-        TIMING,
         FENCE_CREATE,
         FENCE_DETAIL,
         NEARBY,
@@ -30,7 +29,6 @@ final class InspectorTools {
         WEAK,
         COMPONENTS,
         REQUESTS,
-        SYSTEMS,
         HEALTH,
         MAP_LAB, MAP_LAYERS, MAP_EXAMPLES, HOST_SERVICES,
         MAP_SEARCH,
@@ -41,7 +39,6 @@ final class InspectorTools {
         FENCES,
         SERVICES,
         SETTINGS,
-        CATALOG,
         SNAPSHOT,
         CALLBACKS
     }
@@ -61,7 +58,7 @@ final class InspectorTools {
     private InspectorToolLayout.Row singleRow, watchRow, base, area, sampleAccuracy,
             sampleSystem, cold;
     private InspectorToolLayout.Row[] access;
-    private TextView consentButton, requestStatus, restartNotice;
+    private TextView consentButton, requestStatus;
     private InspectorChoiceField choices;
     private LinearLayout timeline, samplePanel;
     private View sampleTitle;
@@ -233,8 +230,7 @@ final class InspectorTools {
             maps.leaving(page, selected);
         if (services.handles(page) && selected != page && !(services.fenceFlow(page) && services.fenceFlow(selected)))
             services.leave();
-        if (selected != Page.SYSTEMS)
-            stopSearch();
+        stopSearch();
         if (page != selected) {
             permissions = false;
             if (selected == Page.HEALTH) {
@@ -306,17 +302,11 @@ final class InspectorTools {
             case MAP_SETTINGS:
                 policies.viewport();
                 break;
-            case TIMING:
-                policies.timing(host.requestPolicy.firstFixTimeoutMs, host.requestPolicy.staleAfterMs);
-                break;
             case GUIDE:
                 directory.detail();
                 break;
             case REQUESTS:
                 requests();
-                break;
-            case SYSTEMS:
-                systems();
                 break;
             case HEALTH:
                 health();
@@ -381,7 +371,6 @@ final class InspectorTools {
                 : page == Page.PREFERENCES   ? pv_preferences
                 : page == Page.LOCATION_LAB  ? pv_workbench_location
                 : page == Page.NEARBY        ? pv_nearby_places
-                : page == Page.TIMING        ? pv_timing_recovery
                 : page == Page.MAP_SETTINGS  ? pv_map_settings
                 : page == Page.GUIDE         ? pv_map_feature
                 : page == Page.MAP_DIRECTORY ? pv_workbench_map
@@ -389,11 +378,9 @@ final class InspectorTools {
                 : maps.handles(page)         ? maps.title(page)
                 : services.handles(page)     ? services.title(page)
                 : page == Page.SETTINGS      ? settings.profileTitle()
-                : page == Page.CATALOG       ? pv_catalog
 
                 : page == Page.SNAPSHOT      ? pv_snapshot
                 : page == Page.CALLBACKS     ? pv_callbacks
-                : page == Page.SYSTEMS       ? pv_systems
                                              : pv_health;
     }
     void setTiming(long first, Long stale) {
@@ -430,28 +417,6 @@ final class InspectorTools {
         samplePanel = layout.panel();
         sampleAccuracy = layout.row(samplePanel, "accuracy", s(pv_accuracy), "", 0, null);
         sampleSystem = layout.row(samplePanel, "sampleSystem", s(pv_crs_label), "", 0, null);
-    }
-    private void editRadius() { host.editRadius(() -> open(Page.SYSTEMS)); }
-    private void systems() {
-        boolean bd = host.runtime.coordinateSystem == CoordinateSystem.BD09LL;
-        layout.systemPanel(crs(host.runtime.coordinateSystem));
-        if (host.standaloneMap()) {
-            layout.section(pv_next_launch);
-            choices = layout.choice(pv_crs_label, "coordinateChoice",
-                    new String[] {"GCJ-02", "BD-09LL"}, new String[] {"system", "systemBD"}, host.preferredSystem() == CoordinateSystem.GCJ02 ? 0 : 1, i -> {
-                        host.selectSystem(i == 0 ? CoordinateSystem.GCJ02 : CoordinateSystem.BD09LL);
-                        update();
-                    });
-            restartNotice = layout.note(s(host.preferredSystem() == host.runtime.coordinateSystem ? pv_next_hint : pv_restart_pending));
-        }
-        layout.section(pv_coverage_mode);
-        LinearLayout map = layout.panel();
-        layout.row(map, "overseas", s(pv_overseas), "", 0, null)
-                .value(s(host.runtime.allowsOverseas ? pv_on : pv_service_off));
-        if (host.preferredOverseas() != null)
-            layout.toggle(map, s(pv_next_overseas), s(pv_next_hint), "nextOverseas", host.preferredOverseas(), value -> {
-                host.selectOverseas(value); update();
-            });
     }
     private void health() {
         if (permissions) {
@@ -507,7 +472,7 @@ final class InspectorTools {
                 col.setPadding(ui.dp(13), 0, 0, 0);
             col.addView(layout.text(s(i == 0 ? pv_first_failure_code : pv_latest_first), 11, ui.sub, true));
             readings[i] = layout.text("—", 36, ui.ink, false);
-            readings[i].setTypeface(ui.serif);
+            readings[i].setTypeface(ui.numericSerif);
             col.addView(readings[i]);
             layout.flexible(pair, col);
         }
@@ -559,11 +524,6 @@ final class InspectorTools {
                 sampleAccuracy.value(host.fmt.accuracy(sample));
                 sampleSystem.value(crs(sample.coordinate.coordinateSystem));
             }
-        } else if (page == Page.SYSTEMS) {
-            if (restartNotice != null) restartNotice.setText(host.preferredSystem() == host.runtime.coordinateSystem ? pv_next_hint : pv_restart_pending);
-            if (choices != null)
-                choices.select(host.preferredSystem() == CoordinateSystem.GCJ02 ? 0 : 1);
-
         } else if (page == Page.ACCESS || page == Page.HEALTH) {
             if (access != null) {
                 access[0].value(s(host.runtime.hasConsent() ? pv_granted : pv_pending));
@@ -787,7 +747,6 @@ final class InspectorTools {
     }
     private void finishParameterEditing() {
         settings.finishInput();
-        if (page == Page.TIMING) policies.finishTiming();
     }
     void stopOwned() {
         finishParameterEditing();

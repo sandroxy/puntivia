@@ -3,27 +3,32 @@ import PuntiviaLocation
 import XCTest
 
 @MainActor final class InspectorLocationConfigurationTests: XCTestCase {
-    func testUnfinishedInputReturnsToThePreviousValidDraftWhenLeaving() {
-        let editor = InspectorConfigurationEditor()
-        editor.restorePreferred()
-        editor.edit(.locationTimeout, "12")
-        editor.typeInput(.locationTimeout, "1")
-        editor.typeInput(.locationTimeout, "")
-        XCTAssertEqual(editor.input(.locationTimeout), "")
-        XCTAssertTrue(editor.invalid.contains(.locationTimeout))
-        XCTAssertEqual(InspectorConfigurationEditor.preview(editor.draft)["locationTimeout"], "12")
-        editor.finishInputs()
-        XCTAssertEqual(editor.input(.locationTimeout), "12")
-        XCTAssertTrue(editor.invalid.isEmpty)
-        editor.deadline = "0.0001"
-        editor.finishTiming()
-        XCTAssertEqual(editor.deadline, "90")
-        XCTAssertTrue(editor.timingValid)
-        editor.restorePreferred()
-        XCTAssertTrue(editor.invalid.isEmpty)
-        XCTAssertTrue(editor.timingValid)
+    func testSheetConfirmationIsIsolatedAndCancellationPreservesEarlierDraft() {
+        let page = InspectorConfigurationEditor(); page.restorePreferred()
+        let sheet = page.workingCopy(); sheet.typeInput(.locationTimeout, "12")
+        XCTAssertFalse(page.changed(.locationTimeout, from: .initial))
+        XCTAssertTrue(sheet.confirmInputs()); page.accept(sheet)
+        XCTAssertEqual(page.input(.locationTimeout), "12")
+        let cancelled = page.workingCopy(); cancelled.edit(.locationTimeout, "20")
+        XCTAssertEqual(page.input(.locationTimeout), "12")
+        let invalid = page.workingCopy(); invalid.typeInput(.locationTimeout, "")
+        XCTAssertFalse(invalid.confirmInputs()); XCTAssertEqual(page.input(.locationTimeout), "12")
+        invalid.deadline = ""; XCTAssertFalse(invalid.timingValid); XCTAssertEqual(page.deadline, "90")
         XCTAssertEqual(InspectorConfigurationEditor.millis("1.25"), 1250)
         XCTAssertNil(InspectorConfigurationEditor.millis("1x"))
+    }
+
+    func testLaunchPreferencesAreWrittenOnlyByWholePageApply() {
+        var coordinate = CoordinateSystem.gcj02, overseas = false
+        let policy = InspectorMapHost(requestConsent: { _, reply in reply(true) }, changeConsent: { _ in },
+            preferredSystem: { coordinate }, selectSystem: { coordinate = $0 }, consumeColdLaunch: { false },
+            coldLaunchScheduled: { false }, scheduleColdLaunch: { _ in },
+            preferredOverseas: { overseas }, selectOverseas: { overseas = $0 })
+        let page = InspectorConfigurationEditor(); page.restorePreferred(); page.loadLaunch(policy)
+        let sheet = page.workingCopy(); sheet.coordinate = .bd09ll; sheet.overseas = true; page.accept(sheet)
+        XCTAssertEqual(coordinate, .gcj02); XCTAssertFalse(overseas)
+        page.applyLaunch(policy)
+        XCTAssertEqual(coordinate, .bd09ll); XCTAssertTrue(overseas)
     }
 
     func testSharedValuesAndAddressIntentMatchForInitialSDKDefaultsAndOverrides() throws {

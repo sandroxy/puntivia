@@ -51,6 +51,7 @@ import SwiftUI
     var enabled = true
     var destructive = false
     var loading = false
+    var widthReference: String? = nil
     let perform: () -> Void
     func invoke() {
         guard enabled && !loading else { return }
@@ -107,7 +108,12 @@ import SwiftUI
             ZStack {
               Group {
                 if let icon = item.icon { Image(systemName: icon).font(.system(size: 18, weight: .medium)).frame(width: 44) }
-                else { Text(item.title).font(InspectorToolComponents.font(14, .semibold)).padding(.horizontal, 14) }
+                else {
+                    ZStack {
+                        if let reference = item.widthReference { Text(reference).hidden().accessibilityHidden(true) }
+                        Text(item.title)
+                    }.font(InspectorToolComponents.font(14, .semibold)).padding(.horizontal, 14)
+                }
               }.opacity(item.loading ? 0 : 1)
               if item.loading { ProgressView().tint(Color(uiColor: primary ? palette.onAccent : palette.accent)) }
             }.frame(minHeight: 44)

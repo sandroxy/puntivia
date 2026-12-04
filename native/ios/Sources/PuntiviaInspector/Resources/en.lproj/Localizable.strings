@@ -772,7 +772,7 @@
 "address_shared" = "Used by all location requests. Address availability depends on the network and provider result.";
 "private_value_changed" = "Private value changed";
 
-"restore_preferred" = "Restore preferred configuration";
+"restore_preferred" = "Restore preferred";
 "draft_invalid" = "Complete or correct the invalid parameters before applying.";
 "optional_value" = "Optional. Existing private values are hidden; enter a replacement or clear your input to remove them.";
 "filter_threshold" = "Change threshold";
@@ -791,3 +791,15 @@
 "sensitivity_low" = "Low";
 
 "editing_value" = "Current value";
+"current_changes" = "Changes to apply";
+"parameter_modified" = "Modified";
+"launch_pending" = "Saved for next launch";
+"launch_pending_short" = "Pending next launch";
+"coordinate_apply_hint" = "Confirm adds this change to the page. Apply saves it for the next app launch.";
+"current_coordinate" = "Current coordinate system";
+"coordinate_draft" = "To apply: %@";
+"coordinate_saved" = "Next launch: %@";
+"discard_edits_title" = "Discard these edits?";
+"discard_edits_message" = "Unconfirmed edits will be discarded. Previously confirmed values will remain.";
+"discard_edits" = "Discard edits";
+"continue_editing" = "Keep editing";

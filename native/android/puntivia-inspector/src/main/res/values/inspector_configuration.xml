@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pv_restore_preferred">Restore preferred configuration</string>
+    <string name="pv_restore_preferred">Restore preferred</string>
     <string name="pv_draft_invalid">Complete or correct the invalid parameters before applying.</string>
     <string name="pv_optional_value">Optional. Existing private values are hidden; enter a replacement or clear your input to remove them.</string>
     <string name="pv_filter_threshold">Change threshold</string>

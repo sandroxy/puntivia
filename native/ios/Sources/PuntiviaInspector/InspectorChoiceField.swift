@@ -95,6 +95,7 @@ private struct InspectorSheetSize: PreferenceKey {
     let t: InspectorText
     let title: String
     let close: () -> Void
+    var confirm: (() -> Void)? = nil
     @ViewBuilder let content: () -> Content
     @Environment(\.inspectorAccent) private var accent
     @State private var sizes: [String: CGFloat] = [:]
@@ -110,10 +111,12 @@ private struct InspectorSheetSize: PreferenceKey {
     private var panel: some View {
         VStack(spacing: 8) {
             HStack(spacing: 12) {
-                Text(title).font(UI.font(21, .semibold)).accessibilityAddTraits(.isHeader)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                if confirm != nil { sheetAction(t("cancel"), id: "sheetCancel", primary: false, action: close) }
+                Text(title).font(UI.font(confirm == nil ? 21 : 17, .semibold)).accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity, alignment: confirm == nil ? .leading : .center)
                     .accessibilityIdentifier("puntivia.sheetHeader")
                     .accessibilityAction(.escape, close)
+                if let confirm { sheetAction(t("confirm"), id: "sheetConfirm", primary: true, action: confirm) }
             }.frame(minHeight: 44).padding(.horizontal, 20).padding(.top, 20)
                 .background(GeometryReader { geometry in Color.clear.preference(key: InspectorSheetSize.self, value: ["header": geometry.size.height]) })
             ScrollView {
@@ -124,5 +127,11 @@ private struct InspectorSheetSize: PreferenceKey {
             .foregroundColor(UI.color(.pvInk)).accentColor(accent).tint(accent)
             .onPreferenceChange(InspectorSheetSize.self) { sizes = $0 }
             .background(InspectorKeyboardDismissArea())
+    }
+    private func sheetAction(_ title: String, id: String, primary: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(UI.font(14, .semibold)).padding(.horizontal, 14).frame(minHeight: 44)
+                .modifier(InspectorButtonSurface(primary: primary, radius: 22, elevation: .navigation))
+        }.buttonStyle(InspectorPressStyle()).accessibilityIdentifier("puntivia." + id)
     }
 }

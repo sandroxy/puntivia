@@ -13,9 +13,9 @@ final class ToolUpdates: ObservableObject {}
       "offline_location", components = "runtime_components"
     case nearby = "nearby_places"
     case draw = "edit_geometry", routeDetail = "route_result", navConditions = "nav_conditions"
-    case timing = "timing_recovery", viewport = "map_settings"
+    case viewport = "map_settings"
     case guide = "map_feature", preferences, locationLab = "workbench_location", mapDirectory = "workbench_map"
-    case requests, systems, health, settings, catalog, snapshot, callbacks
+    case requests, health, settings, snapshot, callbacks
     case attached = "attached_result", queries = "position_query", fences = "fence_monitor", services = "provider_services"
     case mapLayers = "map_layers", mapExamples = "map_examples"
     case mapLab = "map_lab", mapSearch = "map_search", routes = "route_preview", offline = "offline_maps"
@@ -76,7 +76,6 @@ final class ToolUpdates: ObservableObject {}
   override func viewWillDisappear(_ animated: Bool) {
     super.viewWillDisappear(animated)
     view.endEditing(true)
-    finishParameterEditing()
     if isMovingFromParent || isBeingDismissed {
       stopOwned()
       mapTools.leave(page); stopSearch(); if sharedLocationTools == nil { locationTools.leave() }
@@ -117,6 +116,7 @@ final class ToolUpdates: ObservableObject {}
       let editor = owner.configurationEditor
       editor.load(owner.runtime)
       editor.loadTiming(owner.requestPolicy)
+      editor.loadLaunch(owner.policy)
     }
     let target = page == .requests ? owner.requestScreen : InspectorToolsScreen(owner: owner, page: page)
     if page == .snapshot || page == .callbacks {
@@ -173,24 +173,28 @@ final class ToolUpdates: ObservableObject {}
     let editor = owner.configurationEditor
     guard editor.invalid.isEmpty && editor.timingValid else { editor.error = t("draft_invalid"); return }
     editor.sharing = false
-    owner.stopToolRequests()
-    owner.mapScreen.suspend()
-    if owner.runtime.hasActiveRequests { editor.sharing = true; return }
-    do { try InspectorConfigurationEditor.apply(editor.draft, to: owner.runtime); editor.applyTiming(owner.requestPolicy); editor.applied = editor.draft; editor.error = nil }
-    catch { editor.error = error.localizedDescription }
+    let changesRuntime = !editor.changedOptions(from: editor.applied).isEmpty
+      || InspectorConfigurationEditor.millis(editor.deadline) != owner.requestPolicy.firstFixTimeoutMs
+      || (editor.checksStale ? InspectorConfigurationEditor.millis(editor.stale) : nil) != owner.requestPolicy.staleAfterMs
+    do {
+      if changesRuntime {
+        owner.stopToolRequests(); owner.mapScreen.suspend()
+        if owner.runtime.hasActiveRequests { editor.sharing = true; return }
+        try InspectorConfigurationEditor.apply(editor.draft, to: owner.runtime)
+        editor.applyTiming(owner.requestPolicy); editor.applied = editor.draft
+      }
+      editor.applyLaunch(owner.policy); editor.error = nil
+    } catch { editor.error = error.localizedDescription }
     refreshValues()
   }
-  private func finishParameterEditing() {
-    if page == .timing { owner.configurationEditor.finishTiming() }
-  }
   func back() {
-    view.endEditing(true); finishParameterEditing()
+    view.endEditing(true)
     navigationController?.popViewController(animated: !backToMap)
     if backToMap { showMap() }
   }
   func showMap() { owner.selectTab(0) }
   func pauseForTab() {
-    view.endEditing(true); finishParameterEditing()
+    view.endEditing(true)
     stopSearch()
     stopOwned()
   }

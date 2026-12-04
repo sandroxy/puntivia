@@ -36,6 +36,7 @@ import UIKit
     alert.addAction(allow)
     alert.preferredAction = allow
     alert.view.tintColor = presentingViewController?.view.tintColor ?? .pvAccent
+    alert.view.maximumContentSizeCategory = InspectorStyle.nativeTextSizeLimit
     notice = alert
     present(alert, animated: true)
   }

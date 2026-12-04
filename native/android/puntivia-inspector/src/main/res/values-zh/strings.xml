@@ -414,4 +414,16 @@
     <string name="pv_input_coordinates_hint">填写顺序为纬度、经度；坐标系沿用当前选择。</string>
     <string name="pv_input_vertices_hint">每行一个顶点，至少填写 3 个点。</string>
     <string name="pv_private_value_changed">私密内容已更改</string>
+    <string name="pv_current_changes">本次修改</string>
+    <string name="pv_parameter_modified">已修改</string>
+    <string name="pv_launch_pending">下次启动生效</string>
+    <string name="pv_launch_pending_short">待下次启动</string>
+    <string name="pv_coordinate_apply_hint">确认后加入本次修改，应用后保存；下次启动应用时使用新的坐标系。</string>
+    <string name="pv_current_coordinate">当前坐标系</string>
+    <string name="pv_coordinate_draft">待应用：%1$s</string>
+    <string name="pv_coordinate_saved">下次启动：%1$s</string>
+    <string name="pv_discard_edits_title">放弃本次编辑？</string>
+    <string name="pv_discard_edits_message">尚未确认的修改将被丢弃，之前已确认的参数不变。</string>
+    <string name="pv_discard_edits">放弃修改</string>
+    <string name="pv_continue_editing">继续编辑</string>
 </resources>

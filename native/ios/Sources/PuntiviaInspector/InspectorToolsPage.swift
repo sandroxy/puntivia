@@ -21,9 +21,9 @@ import SwiftUI
     VStack(spacing: 0) {
       if screen.page == .history {
         InspectorHistoryPage(screen: screen, history: owner.history)
-      } else if [.settings, .catalog].contains(screen.page) {
+      } else if screen.page == .settings {
         InspectorConfigurationPage(screen: screen, editor: owner.configurationEditor)
-      } else if [.viewport, .timing].contains(screen.page) {
+      } else if screen.page == .viewport {
         InspectorPolicyPage(screen: screen)
       } else {
         InspectorReadingView(screen: screen) {
@@ -34,12 +34,11 @@ import SwiftUI
           case .application: application
           case .access: access
           case .nearby: nearby
-          case .viewport, .timing: InspectorPolicyPage(screen: screen)
+          case .viewport: InspectorPolicyPage(screen: screen)
           case .preferences: InspectorPreferencesPage(screen: screen)
           case .mapDirectory: InspectorMapDirectoryPage(screen: screen)
           case .guide: if let guide = screen.guide { InspectorGuidePage(screen: screen, item: guide) }
           case .requests: requests
-          case .systems: systems
         case .health: health
           case .mapLab, .mapLayers, .mapExamples, .mapSearch, .routes, .offline, .draw, .routeDetail, .navConditions:
             InspectorMapLabPage(screen: screen, state: screen.mapTools)
@@ -60,6 +59,7 @@ import SwiftUI
     ).frame(maxWidth: .infinity).background(InspectorToolComponents.color(.pvCanvas)).foregroundColor(
       InspectorToolComponents.color(.pvInk)
     ).buttonStyle(InspectorPressStyle())
+      .dynamicTypeSize(...(DynamicTypeSize(InspectorStyle.nativeTextSizeLimit) ?? .large))
   }
   private func control<V: View>(
     _ id: String, _ value: String? = nil, action: @escaping () -> Void,
@@ -166,40 +166,6 @@ import SwiftUI
       }.toolPanel()
     }
   }
-  @ViewBuilder private var systems: some View {
-    VStack(alignment: .leading, spacing: 6) {
-      HStack {
-        VStack(alignment: .leading, spacing: 3) {
-          Text(t("crs_label")).font(InspectorToolComponents.font(12)).foregroundColor(
-            InspectorToolComponents.color(.pvMuted))
-          Text(crs).font(InspectorToolComponents.serif(37)).tracking(-1.3).accessibilityIdentifier("puntivia.processCoordinate")
-        }
-        Spacer()
-        InspectorToolComponents.art("illus_systems").frame(width: 47, height: 47)
-      }
-      InspectorToolComponents.ruler
-      Text(t("crs_hint")).font(InspectorToolComponents.font(12)).foregroundColor(InspectorToolComponents.color(.pvMuted))
-    }.padding(17).toolPanel()
-    if let policy = owner.policy {
-      InspectorToolComponents.section(t("next_launch"))
-      InspectorChoiceField(t: t, title: t("crs_label"), id: "coordinateChoice",
-        names: ["GCJ-02", "BD-09LL"], ids: ["system", "systemBD"],
-        index: policy.preferredSystem() == .gcj02 ? 0 : 1, hint: t(policy.preferredSystem() == owner.runtime.coordinateSystem ? "next_hint" : "restart_pending")
-      ) {
-        policy.selectSystem($0 == 0 ? .gcj02 : .bd09ll)
-        screen.refreshValues()
-      }
-    }
-    InspectorToolComponents.section(t("coverage_mode"))
-    VStack(spacing: 0) {
-      InspectorToolComponents.row(t("overseas"), value: t(owner.runtime.allowsOverseas ? "on" : "service_off"))
-      if let read = owner.policy?.preferredOverseas, let set = owner.policy?.selectOverseas {
-        InspectorToolComponents.rule
-        InspectorToggleRow(title: t("next_overseas"), hint: t("next_hint"), id: "nextOverseas", isOn: Binding(
-          get: read, set: { set($0); screen.refreshValues() }))
-      }
-    }.toolPanel()
-  }
   private var health: some View { history }
   private func accessRow(_ id: String, _ value: String) -> some View {
     InspectorToolComponents.row(t(id), value: value).accessibilityElement(children: .combine).accessibilityIdentifier(
@@ -287,7 +253,7 @@ import SwiftUI
               }
               Spacer()
               Text("#\(id)  " + t.clock(entry.recordedAt) + (open ? "  −" : "  +")).font(
-                .system(size: 10, design: .monospaced))
+                Font(InspectorStyle.monospaced(10)))
             }.frame(minHeight: 44).contentShape(Rectangle())
           }
           if open {
@@ -304,12 +270,12 @@ import SwiftUI
                 VStack(alignment: .leading) {
                   Text(t.eventName(event.stage)).font(InspectorToolComponents.font(12, .medium))
                   Text(event.stage + (event.nativeCode.map { " · \($0)" } ?? "")).font(
-                    .system(size: 10, design: .monospaced)
+                    Font(InspectorStyle.monospaced(10))
                   ).foregroundColor(InspectorToolComponents.color(.pvMuted))
                 }
                 Spacer()
                 Text(String(format: "+%.2f s", Double(event.elapsedMs) / 1000)).font(
-                  .system(size: 10, design: .monospaced))
+                  Font(InspectorStyle.monospaced(10)))
               }.padding(.bottom, 7)
             }
           } else {
@@ -332,7 +298,7 @@ import SwiftUI
     VStack(alignment: .leading, spacing: 3) {
       Text(label).font(InspectorToolComponents.font(11, .semibold)).foregroundColor(InspectorToolComponents.color(.pvSub))
       HStack(alignment: .firstTextBaseline, spacing: 2) {
-        Text(value).font(InspectorToolComponents.serif(36)).foregroundColor(InspectorToolComponents.color(failed ? .pvBad : .pvInk))
+        Text(value).font(InspectorToolComponents.numericSerif(36)).foregroundColor(InspectorToolComponents.color(failed ? .pvBad : .pvInk))
         Text(unit).font(InspectorToolComponents.serif(17, italic: true))
       }
     }.frame(maxWidth: .infinity, alignment: .leading)

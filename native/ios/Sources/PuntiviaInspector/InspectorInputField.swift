@@ -51,7 +51,8 @@ enum InspectorInputKind {
     @State private var revealed = false
     @State private var composing = false
     @State private var localError: String?
-    @ScaledMetric(relativeTo: .body) private var lineHeight: CGFloat = 24
+    @ScaledMetric(relativeTo: .body) private var scaledLineHeight: CGFloat = 24
+    private var lineHeight: CGFloat { min(scaledLineHeight, 24 * InspectorStyle.maximumTextScale) }
     private var problem: String? { error ?? localError }
 
     var body: some View {

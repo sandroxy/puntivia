@@ -281,7 +281,7 @@ final class InspectorToolLayout {
             metric.setBaselineAligned(true);
             metric.setGravity(Gravity.BOTTOM);
             value = text("—", home ? 57 : 46, u.dockText, false);
-            value.setTypeface(u.serif);
+            value.setTypeface(u.numericSerif);
             unit = text("s", 21, u.dockText, false);
             unit.setTypeface(u.italic);
             unit.setPadding(u.dp(4), 0, 0, 0);
@@ -378,18 +378,19 @@ final class InspectorToolLayout {
         text.setVisibility(message.isEmpty() ? View.GONE : View.VISIBLE);
         page.addView(text); return text;
     }
-    void systemPanel(String system) {
+    void systemPanel(String system, String hint, Runnable action) {
         LinearLayout panel = panel();
         pad(panel, 17, 15);
         LinearLayout row = u.row(), words = u.column();
-        words.addView(text(u.s(pv_session), 12, u.muted, false));
+        words.addView(text(u.s(pv_current_coordinate), 12, u.muted, false));
         TextView crs = text(system, 37, u.ink, false);
-        crs.setTypeface(u.serif);
+        crs.setTypeface(u.serif); crs.setTag("puntivia.processCoordinate");
         words.addView(crs);
         flexible(row, words);
         ImageView art = new ImageView(u.context);
         art.setImageResource(R.drawable.pv_art_systems);
         row.addView(art, u.square(47));
+        if (action != null) { row.addView(u.icon(R.drawable.pv_down, u.sub), u.square(16)); tap(panel, "configSystem", action); }
         panel.addView(row);
         View ruler = new View(u.context) {
             final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -410,6 +411,6 @@ final class InspectorToolLayout {
         gap(panel, 7);
         panel.addView(ruler, lp(MATCH_PARENT, 27));
         gap(panel, 7);
-        panel.addView(text(u.s(pv_crs_hint), 12, u.muted, false));
+        panel.addView(text(hint, 12, u.muted, false));
     }
 }

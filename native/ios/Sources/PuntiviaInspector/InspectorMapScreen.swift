@@ -504,6 +504,7 @@ import UIKit
         alert.addAction(apply)
         alert.preferredAction = apply
         alert.view.tintColor = owner.display.accent
+        alert.view.maximumContentSizeCategory = InspectorStyle.nativeTextSizeLimit
         alert.textFields?.first?.addAction(UIAction { [weak alert] _ in
             let value = Int(alert?.textFields?.first?.text ?? "") ?? 0
             apply.isEnabled = (1...Int(Int32.max)).contains(value)
@@ -784,7 +785,7 @@ import UIKit
         let accuracy = history?.fields["accuracyMeters"].flatMap(Double.init) ?? (picked || route != nil ? nil : fix?.horizontalAccuracyMeters)
         sheet.metric.isHidden = accuracy == nil || (!picked && (!owner.authorized || owner.services == false))
         if let accuracy {
-            let value = NSMutableAttributedString(string: String(format: "%.0f", locale: t.locale, accuracy), attributes: [.font: InspectorStyle.serif(30)])
+            let value = NSMutableAttributedString(string: String(format: "%.0f", locale: t.locale, accuracy), attributes: [.font: InspectorStyle.numericSerif(30)])
             value.append(NSAttributedString(string: " m", attributes: [.font: InspectorStyle.serif(15, italic: true)]))
             sheet.readout.attributedText = value
         }

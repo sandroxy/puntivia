@@ -62,7 +62,7 @@ import UIKit
       caption.text = text("geo_axes") + "  ·  " + point.coordinateSystem.displayName
       for (i, v) in [point.latitude, point.longitude].enumerated() {
         axes[i].text = i == 0 ? (v < 0 ? "S" : "N") : (v < 0 ? "W" : "E")
-        numbers[i].font = UIFontMetrics.default.scaledFont(for: .monospacedSystemFont(ofSize: 17, weight: .medium))
+        numbers[i].font = InspectorStyle.monospaced(17, .medium)
         numbers[i].text = String(format: "%.6f°", abs(v))
       }
       coordinate.arrangedSubviews[0].accessibilityIdentifier = "puntivia." + (picked ? "selection" : "sample")

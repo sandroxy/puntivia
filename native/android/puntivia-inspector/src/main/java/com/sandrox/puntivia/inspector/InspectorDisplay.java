@@ -76,6 +76,7 @@ final class InspectorDisplay {
     Context context() {
         String language = choice(Field.LANGUAGE);
         Configuration override = new Configuration();
+        override.fontScale = Math.min(1.3f, host.getResources().getConfiguration().fontScale);
         override.setLocale(language.equals("auto") ? inheritedLanguage() : Locale.forLanguageTag(language));
         override.uiMode = (host.getResources().getConfiguration().uiMode & ~Configuration.UI_MODE_NIGHT_MASK)
                 | (dark() ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO);

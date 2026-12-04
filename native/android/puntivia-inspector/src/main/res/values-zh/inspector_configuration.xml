@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pv_restore_preferred">恢复偏好配置</string>
+    <string name="pv_restore_preferred">恢复偏好</string>
     <string name="pv_draft_invalid">还有未完成或无效的参数，请修改后再应用。</string>
     <string name="pv_optional_value">可留空；已有值不会显示在私密输入框中，输入可替换，清空可移除。</string>
     <string name="pv_filter_threshold">变化阈值</string>

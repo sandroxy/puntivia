@@ -42,7 +42,7 @@ final class InspectorInputField extends LinearLayout {
             @Override public void setError(CharSequence text, android.graphics.drawable.Drawable icon) { setError(text); }
             @Override public CharSequence getError() { return problem; }
         };
-        edit.setTextSize(15); edit.setTextColor(ui.ink); edit.setHintTextColor(ui.muted);
+        edit.setTextSize(15); edit.setFontFeatureSettings("tnum"); edit.setTextColor(ui.ink); edit.setHintTextColor(ui.muted);
         edit.setBackgroundColor(Color.TRANSPARENT); edit.setPadding(0, ui.dp(12), 0, ui.dp(12));
         edit.setMinimumWidth(0); edit.setMinimumHeight(ui.dp(48)); edit.setSingleLine(true);
         edit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);

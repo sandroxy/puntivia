@@ -10,7 +10,6 @@ import SwiftUI
     typealias UI = InspectorToolComponents
     unowned let screen: InspectorToolsScreen
     @ObservedObject var policy: InspectorViewportPolicy
-    @ObservedObject var editor: InspectorConfigurationEditor
     @State private var centerSpecified = false
     @State private var zoomSpecified = false
     @State private var ringEnabled = false
@@ -27,11 +26,10 @@ import SwiftUI
     init(screen: InspectorToolsScreen) {
         self.screen = screen
         policy = screen.owner.viewportPolicy
-        editor = screen.owner.configurationEditor
     }
     var body: some View {
         InspectorReadingView(screen: screen) {
-            if screen.page == .viewport { viewport } else { timing }
+            viewport
         } action: {
             if screen.page == .viewport {
                 InspectorNavigationActions(t: t, primary: .init(id: "saveViewport", title: t("apply"), perform: apply))
@@ -51,7 +49,6 @@ import SwiftUI
         longitude = policy.center.map { String($0.longitude) } ?? ""
         zoom = policy.zoom.map { String($0) } ?? ""
         radius = map.referenceRadiusMeters.map(String.init) ?? ""
-        editor.loadTiming(screen.owner.requestPolicy)
     }
     @ViewBuilder private var viewport: some View {
         UI.section(t("immediate_map_settings"))
@@ -134,14 +131,6 @@ import SwiftUI
             error = ""
             screen.refreshValues()
         } catch { self.error = t("invalid_viewport") }
-    }
-    private var timing: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            field("new_fix_deadline", $editor.deadline, "firstDeadline")
-            Text(t("first_wait_help")).font(UI.font(13)).foregroundColor(UI.color(.pvSub))
-            InspectorToggleRow(title: t("stale_interval"), hint: t("stale_help"), id: "staleMode", isOn: $editor.checksStale).toolPanel()
-            if editor.checksStale { field("stale_duration", $editor.stale, "staleSeconds") }
-        }
     }
     private func millis(_ text: String) -> Int? { InspectorConfigurationEditor.millis(text) }
     private func choice(_ name: String, _ value: Binding<Bool>, _ off: String, _ on: String, _ id: String) -> some View

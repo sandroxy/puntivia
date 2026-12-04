@@ -415,4 +415,16 @@
     <string name="pv_input_coordinates_hint">Enter latitude before longitude, using the selected coordinate system.</string>
     <string name="pv_input_vertices_hint">Enter one vertex per line, with at least 3 points.</string>
     <string name="pv_private_value_changed">Private value changed</string>
+    <string name="pv_current_changes">Changes to apply</string>
+    <string name="pv_parameter_modified">Modified</string>
+    <string name="pv_launch_pending">Saved for next launch</string>
+    <string name="pv_launch_pending_short">Pending next launch</string>
+    <string name="pv_coordinate_apply_hint">Confirm adds this change to the page. Apply saves it for the next app launch.</string>
+    <string name="pv_current_coordinate">Current coordinate system</string>
+    <string name="pv_coordinate_draft">To apply: %1$s</string>
+    <string name="pv_coordinate_saved">Next launch: %1$s</string>
+    <string name="pv_discard_edits_title">Discard these edits?</string>
+    <string name="pv_discard_edits_message">Unconfirmed edits will be discarded. Previously confirmed values will remain.</string>
+    <string name="pv_discard_edits">Discard edits</string>
+    <string name="pv_continue_editing">Keep editing</string>
 </resources>

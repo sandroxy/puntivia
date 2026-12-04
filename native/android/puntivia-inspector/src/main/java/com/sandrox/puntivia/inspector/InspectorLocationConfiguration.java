@@ -17,13 +17,40 @@ final class InspectorLocationConfiguration {
     final EnumSet<Option> invalid = EnumSet.noneOf(Option.class);
     private final EnumSet<Option> pendingInputs = EnumSet.noneOf(Option.class);
     String deadline, stale;
-    private String savedDeadline, savedStale;
     boolean checksStale;
     PuntiviaLocation.RecoveryPolicy recovery;
+    CoordinateSystem coordinate;
+    Boolean overseas;
+    private boolean launchLoaded;
+
+    void loadLaunch(PuntiviaInspectorActivity host) {
+        if (launchLoaded) return;
+        if (host.providesAccessControls()) coordinate = host.preferredSystem();
+        overseas = host.preferredOverseas(); launchLoaded = true;
+    }
+    void applyLaunch(PuntiviaInspectorActivity host) {
+        if (coordinate != null && coordinate != host.preferredSystem()) host.selectSystem(coordinate);
+        if (overseas != null && !overseas.equals(host.preferredOverseas())) host.selectOverseas(overseas);
+    }
+    /** Sheet input is isolated until confirmation; cancellation never rewrites the page draft. */
+    InspectorLocationConfiguration workingCopy() {
+        InspectorLocationConfiguration copy = new InspectorLocationConfiguration(); copy.accept(this); return copy;
+    }
+    void accept(InspectorLocationConfiguration copy) {
+        draft = copy.draft; inputs.clear(); inputs.putAll(copy.inputs);
+        invalid.clear(); invalid.addAll(copy.invalid); pendingInputs.clear(); pendingInputs.addAll(copy.pendingInputs);
+        deadline = copy.deadline; stale = copy.stale; checksStale = copy.checksStale; recovery = copy.recovery;
+        coordinate = copy.coordinate; overseas = copy.overseas; launchLoaded = copy.launchLoaded;
+    }
+    boolean confirmInputs() {
+        if (!invalid.isEmpty()) return false;
+        finishInputs(); return invalid.isEmpty();
+    }
 
     void clear() {
         draft = null; inputs.clear(); invalid.clear(); pendingInputs.clear(); error = null;
-        deadline = stale = savedDeadline = savedStale = null;
+        deadline = stale = null;
+        coordinate = null; overseas = null; launchLoaded = false;
     }
     static java.util.Map<Option, String> values(BaiduLocationSettings settings, CoordinateSystem system) {
         java.util.Map<Option, String> values = new EnumMap<>(settings.preview(false, system));
@@ -42,14 +69,12 @@ final class InspectorLocationConfiguration {
         deadline = seconds(policy.firstFixTimeoutMs);
         checksStale = policy.staleAfterMs != null;
         stale = policy.staleAfterMs == null ? "" : seconds(policy.staleAfterMs);
-        savedDeadline = deadline; savedStale = stale;
         recovery = runtime.recoveryPolicy();
     }
 
     void restorePreferred() {
         draft = BaiduLocationSettings.initial(); inputs.clear(); invalid.clear(); pendingInputs.clear(); error = null;
         deadline = "90"; stale = "30"; checksStale = true;
-        savedDeadline = deadline; savedStale = stale;
         recovery = PuntiviaLocation.RecoveryPolicy.PASSIVE;
     }
 
@@ -95,20 +120,15 @@ final class InspectorLocationConfiguration {
         }
         pendingInputs.clear();
     }
-    void finishTiming() {
-        if (deadline == null) return;
-        try { millis(deadline); savedDeadline = deadline; }
-        catch (IllegalArgumentException | ArithmeticException problem) { deadline = savedDeadline; }
-        if (checksStale) {
-            try { millis(stale); savedStale = stale; }
-            catch (IllegalArgumentException | ArithmeticException problem) { stale = savedStale; if (stale.isEmpty()) checksStale = false; }
-        }
+    EnumSet<Option> changedOptions(BaiduLocationSettings active, CoordinateSystem system) {
+        java.util.Map<Option, String> before = values(active, system), after = values(draft, system);
+        EnumSet<Option> changed = EnumSet.noneOf(Option.class);
+        for (Option key : Option.values()) if (key != Option.ONCE && (invalid.contains(key)
+                || !Objects.equals(after.get(key), before.get(key))
+                || key.isPrivate() && "•••".equals(after.get(key)) && !draft.hasSameOverride(key, active))) changed.add(key);
+        return changed;
     }
-
-    boolean changed(Option key, BaiduLocationSettings active, CoordinateSystem system) {
-        return invalid.contains(key) || !Objects.equals(values(draft, system).get(key), values(active, system).get(key))
-                || key.isPrivate() && "•••".equals(draft.preview(false, system).get(key)) && !draft.hasSameOverride(key, active);
-    }
+    boolean changed(Option key, BaiduLocationSettings active, CoordinateSystem system) { return changedOptions(active, system).contains(key); }
 
     boolean timingValid() {
         try { millis(deadline); if (checksStale) millis(stale); return true; }

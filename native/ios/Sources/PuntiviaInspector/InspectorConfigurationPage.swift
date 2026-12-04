@@ -6,137 +6,194 @@ import PuntiviaLocation
     typealias UI = InspectorToolComponents
     unowned let screen: InspectorToolsScreen
     @ObservedObject var editor: InspectorConfigurationEditor
-    @State private var editing = false
-    @State private var field = Option.desiredAccuracy
+    @State private var editing: InspectorParameterSheet.Field?
     @State private var query = ""
-    @State private var group = 0
     @State private var expandedObservations: Set<String> = []
     private var owner: PuntiviaInspectorController { screen.owner }
     private var runtime: PuntiviaLocation { owner.runtime }
     private var t: InspectorText { screen.t }
-    private func label(_ key: Option) -> String { key == .continuousAddress ? t("include_address") : t.usesChineseLabels ? key.metadata.chinese : key.metadata.english }
-    private func textValue(_ value: String) -> String {
-        switch value {
-        case "true": return t("on_label")
-        case "false": return t("off_label")
-        case "undocumented": return t("not_published")
-        case "argument": return t("arg_required")
-        case "system": return t("system_source")
-        case "other": return t.usesChineseLabels ? "其他" : "Other"
-        case "automotive": return t.usesChineseLabels ? "驾车" : "Automotive"
-        case "fitness": return t.usesChineseLabels ? "健身" : "Fitness"
-        case "otherNavigation": return t.usesChineseLabels ? "其他导航" : "Other navigation"
-        case "airborne": return t.usesChineseLabels ? "航空" : "Airborne"
-        case "navigation": return t.usesChineseLabels ? "导航级" : "Best for navigation"
-        case "best": return t.usesChineseLabels ? "最高" : "Best"
-        case "reduced": return t.usesChineseLabels ? "近似" : "Reduced"
-        default: return value
-        }
-    }
-    private func value(_ key: Option, _ raw: String?) -> String {
-        guard let raw else { return "—" }
-        if key == .desiredAccuracy, Double(raw) != nil { return raw + " m" }
-        let parts = key.metadata.domain.split(separator: ":")
-        return parts.count == 3 && Double(raw) != nil ? raw + " " + parts[0] : textValue(raw)
-    }
+    private var copy: InspectorParameterText { .init(t: t) }
+    private func label(_ key: Option) -> String { copy.label(key) }
+    private func value(_ key: Option, _ raw: String?) -> String { copy.value(key, raw) }
+    private func textValue(_ raw: String) -> String { copy.textValue(raw) }
     private func button(_ title: String, id: String, value: String = "", hint: String? = nil, command: Bool = false,
                         action: @escaping () -> Void) -> some View {
         Button(action: action) {
             if command { UI.command(title, hint: hint) }
             else { UI.row(title, value: value, hint: hint, icon: "chevron") }
-        }
-            .buttonStyle(InspectorRowStyle())
-            .accessibilityIdentifier("puntivia." + id)
+        }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia." + id)
     }
     private func note(_ text: String) -> some View {
         Text(text).font(UI.font(12)).foregroundColor(UI.color(.pvMuted)).padding(.vertical, 8)
     }
     private var values: [String: String] { InspectorConfigurationEditor.preview(editor.draft) }
-    private func finishEditing() {
-        // Native dismissal is still updating presentation preferences during this callback.
-        DispatchQueue.main.async { editor.finishInputs() }
-    }
-    var body: some View {
-        pageContent.sheet(isPresented: $editing, onDismiss: finishEditing) {
-            InspectorSheet(t: t, title: label(field), close: { editing = false }) { edit }
-        }
-    }
-    @ViewBuilder private var pageContent: some View {
-        switch screen.page {
-        case .settings:
-            InspectorReadingView(screen: screen) {
-                settings
-            } action: {
-                navigationActions
-            }
-        case .catalog: catalog
-        case .snapshot: snapshots
-        case .callbacks: callbacks
-        default: EmptyView()
-        }
-    }
     private var active: BaiduLocationSettings { editor.applied }
+    var body: some View {
+        Group {
+            switch screen.page {
+            case .settings:
+                InspectorReadingView(screen: screen) { settings } action: { navigationActions }
+            case .snapshot: snapshots
+            case .callbacks: callbacks
+            default: EmptyView()
+            }
+        }.sheet(item: $editing) { field in
+            InspectorParameterSheet(screen: screen, parent: editor, field: field) { editing = nil }
+        }
+    }
     private var timingChanges: [(String, String, String)] {
         let policy = owner.requestPolicy
         var changes: [(String, String, String)] = []
         if InspectorConfigurationEditor.millis(editor.deadline) != policy.firstFixTimeoutMs {
             changes.append((t("new_fix_deadline"), InspectorConfigurationEditor.seconds(policy.firstFixTimeoutMs) + " s", editor.deadline + " s"))
         }
-        let next = editor.checksStale ? InspectorConfigurationEditor.millis(editor.stale) : nil
-        if next != policy.staleAfterMs || editor.checksStale && next == nil {
+        if (editor.checksStale ? InspectorConfigurationEditor.millis(editor.stale) : nil) != policy.staleAfterMs {
             changes.append((t("stale_interval"), policy.staleAfterMs.map { InspectorConfigurationEditor.seconds($0) + " s" } ?? t("off_label"), editor.checksStale ? editor.stale + " s" : t("off_label")))
         }
         return changes
     }
-    private var changed: Bool {
-        !timingChanges.isEmpty || InspectorConfigurationEditor.options.contains { editor.changed($0, from: active) }
-    }
-    @ViewBuilder private var navigationActions: some View {
-        if screen.page == .settings {
-            InspectorNavigationActions(t: t,
-                primary: .init(id: "applyProfile", title: t("apply"), enabled: owner.allowsConfigurationTests && changed && editor.invalid.isEmpty && editor.timingValid, perform: screen.applyProfile),
-                secondary: [.init(id: "restorePreferred", title: t("restore_preferred"), icon: "arrow.counterclockwise", perform: editor.restorePreferred)])
+    private var launchChanges: [(String, String, String)] {
+        guard let policy = owner.policy else { return [] }
+        var changes: [(String, String, String)] = []
+        if let coordinate = editor.coordinate, coordinate != policy.preferredSystem() {
+            changes.append((t("crs_label"), policy.preferredSystem().displayName, coordinate.displayName))
         }
+        if let overseas = editor.overseas, let saved = policy.preferredOverseas?(), overseas != saved {
+            changes.append((t("overseas"), t(saved ? "on_label" : "off_label"), t(overseas ? "on_label" : "off_label")))
+        }
+        return changes
+    }
+    private var changedKeys: [Option] { editor.changedOptions(from: active) }
+    private var changeCount: Int { changedKeys.count + timingChanges.count + launchChanges.count }
+    private var navigationActions: some View {
+        InspectorNavigationActions(t: t,
+            primary: .init(id: "applyProfile", title: t("apply") + (changeCount == 0 ? "" : " (\(changeCount))"),
+                enabled: owner.allowsConfigurationTests && changeCount > 0,
+                widthReference: t("apply") + " (" + String(repeating: "8", count: String(Option.allCases.count + 4).count) + ")",
+                perform: screen.applyProfile),
+            secondary: [.init(id: "restorePreferred", title: t("restore_preferred"), perform: editor.restorePreferred)])
+    }
+    private func matches(_ text: String) -> Bool { query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || text.localizedCaseInsensitiveContains(query.trimmingCharacters(in: .whitespacesAndNewlines)) }
+    private func sdk(_ key: Option) -> String { key == .continuousAddress ? "locatingWithReGeocode / requestLocationWithReGeocode" : key.sdkName }
+    private func matches(_ key: Option) -> Bool {
+        matches(label(key) + sdk(key) + key.metadata.english + key.metadata.chinese + key.rawValue +
+            (key == .continuousAddress ? Option.singleAddress.rawValue + Option.singleAddress.metadata.chinese + Option.singleAddress.metadata.english : ""))
     }
     private var settings: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button { screen.open(.systems) } label: {
-                UI.row(t("systems"), value: runtime.coordinateSystem.displayName,
-                    hint: t("coordinate_shared"), icon: "chevron")
-            }.buttonStyle(InspectorRowStyle()).toolPanel().accessibilityIdentifier("puntivia.configSystem")
+            InspectorInputField(t: t, title: t("setting_search"), placeholder: t("setting_search"), id: "settingsSearch", text: $query, kind: .search)
+            if matches(t("crs_label") + t("overseas") + "coordinateType allowsOverseas") {
+                UI.section(t("systems"))
+                VStack(spacing: 0) {
+                    coordinateCard
+                    if let overseas = editor.overseas {
+                        InspectorToggleRow(title: t("overseas"), status: launchStatus(overseas != owner.policy?.preferredOverseas?(), pending: owner.policy?.preferredOverseas?() != runtime.allowsOverseas),
+                            id: "nextOverseas", isOn: Binding(get: { editor.overseas ?? false }, set: { editor.overseas = $0 })).toolPanel().padding(.top, 10)
+                    }
+                }
+            }
+            ForEach(1...3, id: \.self) { group in parameterGroup(group) }
+            if matches(t("timing_recovery") + t("new_fix_deadline") + t("stale_interval") + "firstFixTimeoutMs staleAfterMs") {
+                UI.section(t("timing_recovery"))
+                VStack(spacing: 0) {
+                    parameterRow(t("new_fix_deadline"), id: "deadlineParameter", value: editor.deadline + " s",
+                        status: timingChanges.contains { $0.0 == t("new_fix_deadline") } ? t("parameter_modified") : nil, field: .deadline)
+                    UI.rule
+                    parameterRow(t("stale_interval"), id: "staleParameter", value: editor.checksStale ? editor.stale + " s" : t("off_label"),
+                        status: timingChanges.contains { $0.0 == t("stale_interval") } ? t("parameter_modified") : nil, field: .stale)
+                }.toolPanel()
+            }
+            parameterGroup(4)
+            if !query.isEmpty && !InspectorConfigurationEditor.options.contains(where: matches)
+                && !matches(t("crs_label") + t("overseas") + "coordinateType allowsOverseas")
+                && !matches(t("timing_recovery") + t("new_fix_deadline") + t("stale_interval") + "firstFixTimeoutMs staleAfterMs") { note(t("empty_results")) }
             differences
-            if !editor.invalid.isEmpty || !editor.timingValid { note(t("draft_invalid")).foregroundColor(UI.color(.pvBad)) }
+            pendingLaunch
             if editor.sharing { note(t("sharedProvider")) }
             if let error = editor.error { Text(error).font(UI.font(13)).foregroundColor(UI.color(.pvBad)).padding(.vertical, 10) }
-            Button { screen.open(.catalog) } label: {
-                HStack {
-                    Text(t("common_settings")); Spacer(); Text(t("catalog")); UI.icon("chevron", 13)
-                }.font(UI.font(12, .semibold)).foregroundColor(UI.color(.pvSub)).padding(.top, 19).padding(.bottom, 8).contentShape(Rectangle())
-            }.accessibilityIdentifier("puntivia.allParameters")
-            VStack(spacing: 0) {
-                rows([.desiredAccuracy, .distanceFilter, .activityType, .locationTimeout])
-            }.toolPanel()
-            button(t("timing_recovery"), id: "timing") { screen.open(.timing) }
-                .toolPanel().padding(.top, 16)
             if !owner.allowsConfigurationTests { note(t("settings_locked")) }
-        }.onAppear { editor.loadTiming(owner.requestPolicy) }
+        }.onAppear { editor.loadTiming(owner.requestPolicy); editor.loadLaunch(owner.policy) }
+    }
+    private var coordinateCard: some View {
+        Button { if editor.coordinate != nil { begin(.coordinate) } } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(t("current_coordinate")).font(UI.font(12)).foregroundColor(UI.color(.pvMuted))
+                        Text(runtime.coordinateSystem.displayName).font(UI.serif(37)).tracking(-1.3)
+                            .accessibilityIdentifier("puntivia.processCoordinate")
+                    }
+                    Spacer()
+                    UI.art("illus_systems").frame(width: 47, height: 47)
+                    if editor.coordinate != nil { UI.icon("down", 12).foregroundColor(UI.color(.pvSub)) }
+                }
+                UI.ruler
+                Text(coordinateStatus).font(UI.font(12)).foregroundColor(UI.color(.pvSub))
+            }.padding(17).frame(maxWidth: .infinity, alignment: .leading)
+        }.buttonStyle(InspectorRowStyle()).toolPanel().accessibilityIdentifier("puntivia.configSystem")
+            .accessibilityValue(runtime.coordinateSystem.displayName + "; " + coordinateStatus)
+            .disabled(editor.coordinate == nil)
+    }
+    private var coordinateStatus: String {
+        if let coordinate = editor.coordinate, coordinate != owner.policy?.preferredSystem() {
+            return String(format: t("coordinate_draft"), coordinate.displayName)
+        }
+        if let saved = owner.policy?.preferredSystem(), saved != runtime.coordinateSystem {
+            return String(format: t("coordinate_saved"), saved.displayName)
+        }
+        return t("coordinate_shared")
+    }
+    private func launchStatus(_ modified: Bool, pending: Bool) -> String? {
+        modified ? t("parameter_modified") : pending ? t("launch_pending_short") : nil
+    }
+    private func parameterRow(_ title: String, id: String, value: String, status: String?, field: InspectorParameterSheet.Field) -> some View {
+        Button { begin(field) } label: { UI.row(title, value: value, status: status, icon: "down") }
+            .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia." + id).accessibilityValue(value)
+    }
+    private func begin(_ field: InspectorParameterSheet.Field) {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        editing = field
+    }
+    @ViewBuilder private func parameterGroup(_ group: Int) -> some View {
+        let options = InspectorConfigurationEditor.options.filter { category($0) == group && matches($0) }
+        if !options.isEmpty {
+            UI.section(t(["acquisition", "delivery", "extras", "advanced"][group - 1]))
+            VStack(spacing: 0) { rows(options) }.toolPanel()
+        }
     }
     @ViewBuilder private var differences: some View {
         let prior = InspectorConfigurationEditor.preview(active)
-        let keys = InspectorConfigurationEditor.options.filter { editor.changed($0, from: active) }
-        if !keys.isEmpty || !timingChanges.isEmpty {
-            UI.section(String(format: t("pending_count"), keys.count + timingChanges.count))
+        let values = self.values
+        let keys = changedKeys
+        let other = timingChanges + launchChanges
+        if changeCount > 0 {
+            UI.section(t("current_changes"), aside: String(format: t("pending_count"), changeCount))
             VStack(spacing: 0) {
                 ForEach(keys, id: \.self) { key in
-                    difference(label(key), old: value(key, prior[key.rawValue]),
-                        new: editor.invalid.contains(key) ? t("invalid_input") : key.metadata.domain == "private" ? t("private_value_changed") : value(key, values[key.rawValue]))
-                    if key != keys.last || !timingChanges.isEmpty { UI.rule }
+                    difference(label(key), old: value(key, prior[key.rawValue]), new: key.metadata.domain == "private" ? t("private_value_changed") : value(key, values[key.rawValue]))
+                    if key != keys.last || !other.isEmpty { UI.rule }
                 }
-                ForEach(Array(timingChanges.enumerated()), id: \.offset) { index, change in
+                ForEach(Array(other.enumerated()), id: \.offset) { index, change in
                     difference(change.0, old: change.1, new: change.2)
-                    if index != timingChanges.count - 1 { UI.rule }
+                    if index != other.count - 1 { UI.rule }
                 }
             }.toolPanel().accessibilityIdentifier("puntivia.pendingChanges")
+        }
+    }
+    @ViewBuilder private var pendingLaunch: some View {
+        if let policy = owner.policy {
+            let coordinate = policy.preferredSystem()
+            let overseas = policy.preferredOverseas?()
+            if coordinate != runtime.coordinateSystem || overseas != nil && overseas != runtime.allowsOverseas {
+                UI.section(t("launch_pending"))
+                VStack(spacing: 0) {
+                    if coordinate != runtime.coordinateSystem { difference(t("crs_label"), old: runtime.coordinateSystem.displayName, new: coordinate.displayName) }
+                    if let overseas, overseas != runtime.allowsOverseas {
+                        if coordinate != runtime.coordinateSystem { UI.rule }
+                        difference(t("overseas"), old: t(runtime.allowsOverseas ? "on_label" : "off_label"), new: t(overseas ? "on_label" : "off_label"))
+                    }
+                }.toolPanel().accessibilityIdentifier("puntivia.pendingLaunch")
+            }
         }
     }
     private func difference(_ title: String, old: String, new: String) -> some View {
@@ -149,33 +206,27 @@ import PuntiviaLocation
             }.fixedSize(horizontal: false, vertical: true)
         }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.vertical, 13)
     }
-    private func available(_ key: Option) -> Bool {
-        !((key == .indoor && runtime.indoorAvailability != "available") ||
-          (key == .backgroundUpdates && !(Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String] ?? []).contains("location")))
-    }
     private func rows(_ options: [Option]) -> some View {
-        ForEach(options, id: \.self) { key in
+        let values = self.values
+        let changed = Set(changedKeys)
+        return ForEach(options, id: \.self) { key in
             if key != options.first { UI.rule }
             let raw = values[key.rawValue]
+            let status = changed.contains(key) ? t("parameter_modified") : nil
+            let hint = query.isEmpty ? nil : sdk(key)
             if key != .indoor && (key.metadata.domain == "bool" || key == .pausesAutomatically) && (raw == "true" || raw == "false") {
-                InspectorToggleRow(title: label(key), hint: key == .continuousAddress ? t("address_shared") : key.condition(chinese: t.usesChineseLabels),
-                    id: "option." + key.rawValue, isOn: Binding(get: { editor.input(key) == "true" },
-                        set: { editor.edit(key, $0 ? "true" : "false") }))
-                    .disabled(!available(key) && raw != "true")
+                InspectorToggleRow(title: label(key), hint: hint, status: status, id: "option." + key.rawValue,
+                    isOn: Binding(get: { editor.input(key) == "true" }, set: { editor.edit(key, $0 ? "true" : "false") }))
+                    .disabled(key == .backgroundUpdates && raw != "true" && !(Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String] ?? []).contains("location"))
             } else {
-                Button {
-                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                    field = key; editing = true
-                } label: { UI.row(label(key), value: rowValue(key), icon: "down") }
-                    .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.option." + key.rawValue)
-                    .accessibilityValue(rowValue(key))
+                Button { begin(.option(key)) } label: { UI.row(label(key), value: rowValue(key, raw: raw), hint: hint, status: status, icon: "down") }
+                    .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.option." + key.rawValue).accessibilityValue(rowValue(key, raw: raw))
             }
         }
     }
-    private func rowValue(_ key: Option) -> String {
-        if editor.invalid.contains(key) { return t("invalid_input") }
-        if (key == .distanceFilter || key == .headingFilter) && values[key.rawValue] == "-1" { return t("no_filter") }
-        return value(key, values[key.rawValue])
+    private func rowValue(_ key: Option, raw: String?) -> String {
+        if (key == .distanceFilter || key == .headingFilter) && raw == "-1" { return t("no_filter") }
+        return value(key, raw)
     }
     private func category(_ key: Option) -> Int {
         switch key {
@@ -183,82 +234,6 @@ import PuntiviaLocation
         case .distanceFilter, .headingFilter, .headingCalibration, .pausesAutomatically, .backgroundUpdates, .backgroundIndicator, .locationTimeout, .reGeocodeTimeout: return 2
         case .continuousAddress, .newReGeocode, .singleAddress, .singleNetwork: return 3
         default: return 4
-        }
-    }
-    private var catalog: some View {
-        let groups = ["all_groups", "acquisition", "delivery", "extras", "advanced"]
-        let options = InspectorConfigurationEditor.options.filter { key in
-            (group == 0 || category(key) == group) &&
-            (query.isEmpty || (label(key) + key.sdkName + key.metadata.english + key.metadata.chinese + key.rawValue +
-                (key == .continuousAddress ? Option.singleAddress.rawValue + Option.singleAddress.sdkName + Option.singleAddress.metadata.chinese + Option.singleAddress.metadata.english : "")).localizedCaseInsensitiveContains(query))
-        }
-        return InspectorReadingView(screen: screen) {
-            VStack(alignment: .leading, spacing: 6) {
-                InspectorInputField(t: t, title: t("setting_search"), placeholder: t("setting_search"),
-                    id: "settingsSearch", text: $query, kind: .search)
-                InspectorChoiceField(t: t, title: t("filter_group"), id: "filterGroup",
-                    names: groups.map { t($0) }, ids: groups.map { "group." + $0 }, index: group) { group = $0 }
-            }.padding(.bottom, 8)
-            if options.isEmpty { note(t("empty_results")) }
-            else { VStack(spacing: 0) { rows(options) }.toolPanel() }
-        } action: { EmptyView() }
-    }
-    private func fieldRange(_ key: Option) -> String {
-        let bounds = key.metadata.domain.components(separatedBy: ":")
-        return bounds.count == 3 && (Double(bounds[2]) ?? 0) <= 1_000_000 ? value(key, bounds[1]) + " – " + value(key, bounds[2]) : ""
-    }
-    private func fieldProblem(_ input: String, key: Option) -> String? {
-        if input.isEmpty && !key.metadata.choices.isEmpty { return nil }
-        if input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return t("input_required") }
-        do { _ = try editor.draft.with(key, input); return nil }
-        catch {
-            let bounds = key.metadata.domain.components(separatedBy: ":")
-            return bounds.count == 3 ? String(format: t("input_range"), value(key, bounds[1]), value(key, bounds[2])) : t("invalid_input")
-        }
-    }
-    private var edit: some View {
-        let key = field, meta = key.metadata
-        let filter = key == .distanceFilter || key == .headingFilter
-        let raw = editor.input(key)
-        let choices = key == .pausesAutomatically ? ["true", "false"] : meta.choices
-        let boolean = meta.domain == "bool" || key == .pausesAutomatically
-        let available = available(key)
-        return VStack(alignment: .leading, spacing: 12) {
-            if filter {
-                InspectorChoiceOptions(names: [t("no_filter"), t("filter_threshold")], ids: ["choice.noFilter", "choice.threshold"], index: raw == "-1" ? 0 : 1) {
-                        if $0 == 0 { editor.edit(key, "-1") } else { editor.typeInput(key, "") }
-                    }
-            } else if boolean && (raw == "true" || raw == "false") {
-                InspectorToggleRow(title: label(key), id: "settingChoice", isOn: Binding(
-                    get: { editor.input(key) == "true" }, set: { editor.edit(key, $0 ? "true" : "false") }))
-                    .disabled(!available && raw != "true")
-            } else if !choices.isEmpty {
-                InspectorChoiceOptions(names: choices.map { value(key, $0) }, ids: choices.map { "choice." + $0 },
-                    index: choices.firstIndex(of: raw) ?? -1, enabled: choices.map { $0 != "true" || available }) {
-                        editor.edit(key, choices[$0])
-                    }
-                if key == .desiredAccuracy && !choices.contains(raw) { note(t("editing_value") + ": " + value(key, raw)) }
-            }
-            if (choices.isEmpty || filter) && (!filter || raw != "-1") {
-                let unit = meta.domain.components(separatedBy: ":").first ?? ""
-                InspectorInputField(t: t, title: filter ? t("filter_threshold") : label(key),
-                    placeholder: t(meta.domain == "private" ? "input_private" : "input_number"),
-                    id: "settingInput", text: Binding(get: { editor.input(key) }, set: { editor.typeInput(key, $0) }),
-                    kind: meta.domain == "private" ? .secret : unit == "s" ? .integer : .number,
-                    unit: unit == "m" ? t("input_metres") : unit == "s" ? t("input_seconds") : unit == "°" ? "°" : "",
-                    helper: meta.domain == "private" ? t("optional_value") : fieldRange(key),
-                    error: editor.invalid.contains(key) ? fieldProblem(raw, key: key) : nil,
-                    showsLabel: filter,
-                    validation: { meta.domain == "private" && $0.isEmpty ? nil : fieldProblem($0, key: key) })
-            }
-            if key == .indoor {
-                note(t(runtime.indoorAvailability))
-                if runtime.indoorAvailability == "bluetoothNotDetermined", let ask = owner.policy?.requestIndoorAuthorization {
-                    button(t("authorizeBluetooth"), id: "indoorAuthorization", command: true, action: ask)
-                }
-            }
-            note(key == .continuousAddress ? t("address_shared") : key == .desiredAccuracy ? t("accuracy_supported") : key.condition(chinese: t.usesChineseLabels))
-            note(t("sdk_field") + "：" + (key == .continuousAddress ? "locatingWithReGeocode / requestLocationWithReGeocode" : key.sdkName))
         }
     }
     private var selectedRequest: LocationRequestSnapshot? {
@@ -347,7 +322,7 @@ import PuntiviaLocation
                         Text(t(point.source == .system ? "system_source" : "unknown")).font(UI.font(17, .semibold))
                         Spacer()
                         Text(point.accuracyMeters.map { "≈ " + $0.formatted(.number.precision(.fractionLength(0...1))) + " m" } ?? "—")
-                            .font(UI.serif(21)).accessibilityLabel(t("accuracy") + " " + (point.accuracyMeters.map { "\($0) m" } ?? t("unknown")))
+                            .font(UI.numericSerif(21)).accessibilityLabel(t("accuracy") + " " + (point.accuracyMeters.map { "\($0) m" } ?? t("unknown")))
                     }
                     if let coordinate = point.coordinate { timeRow("request_coords", t.point(coordinate)) }
                     timeRow("sampled", point.sampledAt.map(t.preciseClock) ?? t("unknown"))

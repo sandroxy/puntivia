@@ -30,6 +30,9 @@ final class InspectorSheet {
     private final ScrollView scroll;
     private int availableHeight, topInset;
     private Runnable dismissed = () -> {};
+    private Runnable dismissRequest;
+    private final LinearLayout header;
+    private final TextView titleView;
 
     InspectorSheet(InspectorViews ui, String title) {
         this.ui = ui;
@@ -40,6 +43,7 @@ final class InspectorSheet {
                 boolean handled = super.dispatchTouchEvent(event);
                 keyboard.after(event); return handled;
             }
+            @Override public void cancel() { requestDismiss(); }
         };
         FrameLayout backdrop = new FrameLayout(ui.context) {
             @Override protected void onMeasure(int width, int height) {
@@ -48,7 +52,8 @@ final class InspectorSheet {
             }
         };
         panel = new Surface();
-        backdrop.setOnClickListener(view -> panel.dismissAnimated());
+        dismissRequest = () -> panel.dismissAnimated();
+        backdrop.setOnClickListener(view -> requestDismiss());
         android.graphics.drawable.GradientDrawable background = ui.shape(ui.canvas, 24, false);
         float radius = ui.dp(24);
         background.setCornerRadii(new float[]{radius, radius, radius, radius, 0, 0, 0, 0});
@@ -63,7 +68,7 @@ final class InspectorSheet {
                 info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_DISMISS);
             }
             @Override public boolean performAccessibilityAction(View view, int action, android.os.Bundle args) {
-                if (action == AccessibilityNodeInfo.ACTION_DISMISS) { panel.dismissAnimated(); return true; }
+                if (action == AccessibilityNodeInfo.ACTION_DISMISS) { requestDismiss(); return true; }
                 return super.performAccessibilityAction(view, action, args);
             }
         });
@@ -74,11 +79,14 @@ final class InspectorSheet {
         handle.addView(grip, new FrameLayout.LayoutParams(ui.dp(32), ui.dp(4), Gravity.CENTER));
         panel.addView(handle, new LinearLayout.LayoutParams(-1, ui.dp(28)));
         TextView name = ui.text(21, ui.ink, true); name.setText(title);
+        titleView = name;
         name.setGravity(Gravity.CENTER_VERTICAL); name.setMinHeight(ui.dp(44));
         name.setPadding(0, 0, 0, ui.dp(4));
         name.setTag("puntivia.sheetHeader");
         if (Build.VERSION.SDK_INT >= 28) name.setAccessibilityHeading(true);
-        panel.addView(name, new LinearLayout.LayoutParams(-1, -2));
+        header = ui.row();
+        header.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+        panel.addView(header, new LinearLayout.LayoutParams(-1, -2));
         content = ui.column(); content.setPadding(0, ui.dp(8), 0, ui.dp(4));
         content.setClipChildren(false); content.setClipToPadding(false);
         scroll = new ScrollView(ui.context); scroll.setTag("puntivia.sheetReading");
@@ -127,6 +135,24 @@ final class InspectorSheet {
     }
 
     void onDismiss(Runnable action) { dismissed = action; }
+    void onDismissRequest(Runnable action) { dismissRequest = action; }
+    private void requestDismiss() { dismissRequest.run(); }
+    void confirmAction(Runnable confirm) {
+        titleView.setTextSize(17); titleView.setGravity(Gravity.CENTER);
+        TextView cancel = headerAction(ui.s(R.string.pv_cancel), "sheetCancel", false, dialog::dismiss);
+        TextView done = headerAction(ui.s(R.string.pv_confirm), "sheetConfirm", true, confirm);
+        LinearLayout.LayoutParams bounds = new LinearLayout.LayoutParams(-2, ui.dp(44)); bounds.rightMargin = ui.dp(12);
+        header.addView(cancel, 0, bounds);
+        LinearLayout.LayoutParams trailing = new LinearLayout.LayoutParams(-2, ui.dp(44)); trailing.leftMargin = ui.dp(12);
+        header.addView(done, trailing);
+    }
+    private TextView headerAction(String title, String id, boolean primary, Runnable action) {
+        TextView button = ui.text(14, ui.accent, true); button.setText(title); button.setGravity(Gravity.CENTER);
+        button.setPadding(ui.dp(14), 0, ui.dp(14), 0); button.setTag("puntivia." + id);
+        button.setOnClickListener(view -> action.run());
+        InspectorActionButton.style(button, ui, primary, false, 22, InspectorActionButton.Elevation.NAVIGATION);
+        return button;
+    }
     void show() { dialog.show(); dialog.getWindow().setLayout(-1, -1); }
 
     private final class Surface extends LinearLayout {
@@ -182,7 +208,8 @@ final class InspectorSheet {
                             || getTranslationY() > slop && speed > ui.dp(1200));
                     boolean grow = cancel ? expanded : current - speed * .15f > (compactHeight + expandedHeight) / 2f;
                     dragging = false; releaseVelocity();
-                    settle(dismiss ? 0 : grow ? expandedHeight : compactHeight);
+                    if (dismiss) { settle(compactHeight); requestDismiss(); }
+                    else settle(grow ? expandedHeight : compactHeight);
                 }
                 return true;
             }

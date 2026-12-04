@@ -26,6 +26,20 @@ extension UIColor {
 }
 
 @MainActor enum InspectorStyle {
+  static let maximumTextScale: CGFloat = 1.3
+  // Native alerts accept discrete categories. Keep every semantic text style below the same ceiling.
+  static let nativeTextSizeLimit: UIContentSizeCategory = {
+    let styles: [UIFont.TextStyle] = [.largeTitle, .title1, .title2, .title3, .headline, .body,
+                                     .callout, .subheadline, .footnote, .caption1, .caption2]
+    let normal = UITraitCollection(preferredContentSizeCategory: .large)
+    return [UIContentSizeCategory.extraExtraExtraLarge, .extraExtraLarge, .extraLarge].first { category in
+      let traits = UITraitCollection(preferredContentSizeCategory: category)
+      return styles.allSatisfy { style in
+        UIFont.preferredFont(forTextStyle: style, compatibleWith: traits).pointSize <=
+          UIFont.preferredFont(forTextStyle: style, compatibleWith: normal).pointSize * maximumTextScale
+      }
+    } ?? .large
+  }()
   private static let fonts: Void = {
     for name in ["InstrumentSerif-Regular", "InstrumentSerif-Italic"] {
       if let url = Bundle.module.url(forResource: name, withExtension: "ttf") {
@@ -37,7 +51,21 @@ extension UIColor {
     _ = fonts
     let name = italic ? "InstrumentSerif-Italic" : "InstrumentSerif-Regular"
     let font = UIFont(name: name, size: size) ?? .systemFont(ofSize: size)
-    return UIFontMetrics(forTextStyle: .title2).scaledFont(for: font, maximumPointSize: size * 1.45)
+    return scaled(font, style: .title2)
+  }
+  static func numericSerif(_ size: CGFloat) -> UIFont {
+    // Instrument Serif has proportional figures only; use the system serif for changing measurements.
+    let base = UIFont.monospacedDigitSystemFont(ofSize: size, weight: .regular)
+    let descriptor = base.fontDescriptor.withDesign(.serif) ?? base.fontDescriptor
+    return scaled(UIFont(descriptor: descriptor, size: size), style: .title2)
+  }
+  static func monospaced(_ size: CGFloat, _ weight: UIFont.Weight = .regular) -> UIFont {
+    scaled(.monospacedSystemFont(ofSize: size, weight: weight))
+  }
+  private static func scaled(_ font: UIFont, style: UIFont.TextStyle = .body) -> UIFont {
+    let traits = UITraitCollection(preferredContentSizeCategory: UIApplication.shared.preferredContentSizeCategory)
+    return UIFontMetrics(forTextStyle: style).scaledFont(for: font, maximumPointSize: font.pointSize * maximumTextScale,
+                                                       compatibleWith: traits)
   }
   static func art(_ name: String) -> UIImage? {
     UIImage(named: "pv_art_" + name, in: .module, compatibleWith: nil)
@@ -51,7 +79,7 @@ extension UIColor {
       .withRenderingMode(.alwaysTemplate)
   }
   static func text(_ size: CGFloat, _ weight: UIFont.Weight = .regular) -> UIFont {
-    UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: size, weight: weight))
+    scaled(.monospacedDigitSystemFont(ofSize: size, weight: weight))
   }
   static func brand(size: CGFloat = 29) -> UIStackView {
     let image = UIImageView(image: art("brand")?.withRenderingMode(.alwaysTemplate))

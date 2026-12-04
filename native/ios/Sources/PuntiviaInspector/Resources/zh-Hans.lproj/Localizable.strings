@@ -772,7 +772,7 @@
 "address_shared" = "用于所有定位请求；能否返回地址取决于网络和供应商结果。";
 "private_value_changed" = "私密内容已更改";
 
-"restore_preferred" = "恢复偏好配置";
+"restore_preferred" = "恢复偏好";
 "draft_invalid" = "还有未完成或无效的参数，请修改后再应用。";
 "optional_value" = "可留空；已有值不会显示在私密输入框中，输入可替换，清空可移除。";
 "filter_threshold" = "变化阈值";
@@ -791,3 +791,15 @@
 "sensitivity_low" = "低";
 
 "editing_value" = "当前值";
+"current_changes" = "本次修改";
+"parameter_modified" = "已修改";
+"launch_pending" = "下次启动生效";
+"launch_pending_short" = "待下次启动";
+"coordinate_apply_hint" = "确认后加入本次修改，应用后保存；下次启动应用时使用新的坐标系。";
+"current_coordinate" = "当前坐标系";
+"coordinate_draft" = "待应用：%@";
+"coordinate_saved" = "下次启动：%@";
+"discard_edits_title" = "放弃本次编辑？";
+"discard_edits_message" = "尚未确认的修改将被丢弃，之前已确认的参数不变。";
+"discard_edits" = "放弃修改";
+"continue_editing" = "继续编辑";

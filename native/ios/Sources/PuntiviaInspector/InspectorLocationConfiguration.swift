@@ -17,8 +17,40 @@ import CoreLocation
     @Published var stale = ""
     @Published var checksStale = true
     private var timingLoaded = false
-    private var savedDeadline = "", savedStale = ""
     private var loaded = false
+    @Published var coordinate: CoordinateSystem?
+    @Published var overseas: Bool?
+    private var launchLoaded = false
+
+    func loadLaunch(_ policy: InspectorMapHost?) {
+        guard !launchLoaded, let policy else { return }
+        coordinate = policy.preferredSystem()
+        overseas = policy.preferredOverseas?()
+        launchLoaded = true
+    }
+
+    /// An editor owns its unfinished input. Only confirmation replaces the shared draft.
+    func workingCopy() -> InspectorConfigurationEditor {
+        let copy = InspectorConfigurationEditor()
+        copy.accept(self)
+        return copy
+    }
+    func accept(_ copy: InspectorConfigurationEditor) {
+        draft = copy.draft; inputs = copy.inputs; invalid = copy.invalid; pendingInputs = copy.pendingInputs
+        deadline = copy.deadline; stale = copy.stale; checksStale = copy.checksStale
+        timingLoaded = copy.timingLoaded
+        coordinate = copy.coordinate; overseas = copy.overseas; launchLoaded = copy.launchLoaded
+        loaded = true
+    }
+    func confirmInputs() -> Bool {
+        guard invalid.isEmpty else { return false }
+        finishInputs()
+        return invalid.isEmpty
+    }
+    func applyLaunch(_ policy: InspectorMapHost?) {
+        if let coordinate, policy?.preferredSystem() != coordinate { policy?.selectSystem(coordinate) }
+        if let overseas, policy?.preferredOverseas?() != overseas { policy?.selectOverseas?(overseas) }
+    }
 
     static func isSingleOnly(_ key: Option) -> Bool {
         [.locationTimeout, .reGeocodeTimeout, .singleNetwork].contains(key)
@@ -70,13 +102,11 @@ import CoreLocation
         deadline = Self.seconds(policy.firstFixTimeoutMs)
         checksStale = policy.staleAfterMs != nil
         stale = policy.staleAfterMs.map(Self.seconds) ?? ""
-        savedDeadline = deadline; savedStale = stale
         timingLoaded = true
     }
     func restorePreferred() {
         draft = .initial; inputs = [:]; invalid = []; pendingInputs = []; error = nil
         deadline = "90"; stale = "30"; checksStale = true; timingLoaded = true
-        savedDeadline = deadline; savedStale = stale
     }
     func input(_ key: Option) -> String {
         if let input = inputs[key] { return input }
@@ -108,21 +138,17 @@ import CoreLocation
         }
         pendingInputs = []
     }
-    func finishTiming() {
-        guard timingLoaded else { return }
-        if Self.millis(deadline) != nil { savedDeadline = deadline } else { deadline = savedDeadline }
-        if checksStale {
-            if Self.millis(stale) != nil { savedStale = stale }
-            else { stale = savedStale; if stale.isEmpty { checksStale = false } }
+    func changedOptions(from active: BaiduLocationSettings) -> [Option] {
+        let before = Self.preview(active), after = Self.preview(draft)
+        return Self.options.filter { key in
+            let old = before[key.rawValue], new = after[key.rawValue]
+            let numeric = key.metadata.domain.contains(":") || key == .desiredAccuracy
+            let sameNumber = numeric && old.flatMap(Double.init) != nil && old.flatMap(Double.init) == new.flatMap(Double.init)
+            return invalid.contains(key) || (!sameNumber && new != old)
+                || key.metadata.domain == "private" && new == "•••" && !draft.hasSameOverride(key, as: active)
         }
     }
-    func changed(_ key: Option, from active: BaiduLocationSettings) -> Bool {
-        let before = Self.preview(active)[key.rawValue], after = Self.preview(draft)[key.rawValue]
-        let numeric = key.metadata.domain.contains(":") || key == .desiredAccuracy
-        let sameNumber = numeric && before.flatMap(Double.init) != nil && before.flatMap(Double.init) == after.flatMap(Double.init)
-        return invalid.contains(key) || (!sameNumber && after != before)
-            || key.metadata.domain == "private" && Self.preview(draft)[key.rawValue] == "•••" && !draft.hasSameOverride(key, as: active)
-    }
+    func changed(_ key: Option, from active: BaiduLocationSettings) -> Bool { changedOptions(from: active).contains(key) }
     static func seconds(_ ms: Int) -> String { NSDecimalNumber(value: ms).dividing(by: 1000).stringValue }
     static func millis(_ text: String) -> Int? {
         guard let value = Decimal(string: text, locale: Locale(identifier: "en_US_POSIX")),
@@ -144,5 +170,5 @@ import CoreLocation
         runtime.singleSettings = once
         runtime.watchSettings = shared
     }
-    func reset() { draft = .initial; applied = .initial; loaded = false; sharing = false; error = nil; inputs = [:]; invalid = []; pendingInputs = []; timingLoaded = false }
+    func reset() { draft = .initial; applied = .initial; loaded = false; sharing = false; error = nil; inputs = [:]; invalid = []; pendingInputs = []; timingLoaded = false; launchLoaded = false; coordinate = nil; overseas = nil }
 }
