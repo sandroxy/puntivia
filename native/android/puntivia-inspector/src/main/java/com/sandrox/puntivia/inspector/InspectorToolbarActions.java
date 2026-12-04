@@ -17,11 +17,12 @@ final class InspectorToolbarActions {
     private final LinearLayout bar;
     private final List<TextView> secondary = new ArrayList<>();
     private final List<TextView> destructiveItems = new ArrayList<>();
+    String menuTitle;
     private TextView primary;
     private android.widget.FrameLayout primarySlot;
     private android.widget.ProgressBar progress;
     InspectorToolbarActions(InspectorViews ui, LinearLayout bar) { this.ui = ui; this.bar = bar; }
-    void clear() { primary = null; primarySlot = null; progress = null; secondary.clear(); destructiveItems.clear(); bar.removeAllViews(); }
+    void clear() { menuTitle = null; primary = null; primarySlot = null; progress = null; secondary.clear(); destructiveItems.clear(); bar.removeAllViews(); }
     TextView add(int label, String id, boolean submission, Runnable action) {
         return add(label, id, submission, 0, action);
     }
@@ -83,7 +84,7 @@ final class InspectorToolbarActions {
         bar.addView(item, bounds);
     }
     private void showMenu() {
-        InspectorSheet sheet = new InspectorSheet(ui, ui.s(pv_more_actions));
+        InspectorSheet sheet = new InspectorSheet(ui, menuTitle == null ? ui.s(pv_more_actions) : menuTitle);
         LinearLayout panel = sheet.content;
         for (TextView item : secondary) {
             TextView row = ui.text(15, ui.ink, true);

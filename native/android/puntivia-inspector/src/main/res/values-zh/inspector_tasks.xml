@@ -2,10 +2,6 @@
 <resources>
     <string name="pv_drawn_objects">绘制的图形</string>
     <string name="pv_custom_setting">自定义此项</string>
-    <string name="pv_live_settings">实时定位参数</string>
-    <string name="pv_recenter_settings">回中取点参数</string>
-    <string name="pv_live_settings_hint">地图可见时自动更新位置，离开后暂停。</string>
-    <string name="pv_recenter_settings_hint">点击回中时重新取点，完成后自动结束。</string>
     <string name="pv_remove_route">移除地图上的路线</string>
     <string name="pv_route_removed">路线已从地图移除，可重新选择方案显示。</string>
     <string name="pv_current_reference">查看当前位置</string>

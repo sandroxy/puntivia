@@ -47,7 +47,6 @@
     <string name="pv_recent_fix">Device fix</string>
     <string name="pv_readback">SDK readback</string>
     <string name="pv_map_origin">Back to tool</string>
-    <string name="pv_current_config">Applied profile</string>
     <string name="pv_set_value">Specify a value</string>
     <string name="pv_not_set">Unspecified</string>
     <string name="pv_edit_action">Save changes</string>

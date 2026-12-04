@@ -4,7 +4,9 @@ A new provider applies the selected profile. A subscriber joining an existing wa
 
 Start with `initial` or `vendorDefaults`. Set one value with `with`, omit an individual setter with Android `followingSdk` or iOS `followingSDK`, and remove an override with `with(key, null)` or `with(key, nil)`. The request snapshot separates redacted submitted `arguments` from client `values`. Required call arguments, locally handled indoor requests and the iOS heading calibration delegate have no independent SDK getter.
 
-Inspector edits are saved to a draft and then applied to the corresponding profile. Returning to the standalone map or recentering naturally creates the appropriate new request. An embedded inspector observes the host by default and requires the host to enable configuration tests.
+Inspector uses one global draft and applies shared values to both request paths, retaining request-exclusive options in the same catalog. Returning to the standalone map or recentering naturally creates the appropriate new request. An embedded inspector observes the host by default and requires the host to enable configuration tests.
+
+The standalone inspector uses continuous shared values as its common baseline while retaining single-only arguments. Android derives the SDK one-shot flag from recentering or continuous operation and uses a common initial GNSS notification value. iOS maps one Include address preference to both native request APIs, including SDK-default and explicit settings. Independent profile APIs remain available to other SDK hosts. The configuration page previews intended values; historical submitted arguments and provider readbacks remain tied to the actual request.
 
 ## Requests and observations
 

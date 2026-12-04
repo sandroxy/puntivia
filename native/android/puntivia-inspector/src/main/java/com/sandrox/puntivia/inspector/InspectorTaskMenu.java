@@ -18,8 +18,7 @@ final class InspectorTaskMenu {
     void home() {
         layout.section(pv_parameter_configuration);
         LinearLayout config = layout.panel();
-        layout.row(config, "settings", host.ui.s(pv_live_settings), host.ui.s(pv_live_settings_hint), R.drawable.pv_chevron, () -> tools.openProfile(false));
-        layout.row(config, "recenterSettings", host.ui.s(pv_recenter_settings), host.ui.s(pv_recenter_settings_hint), R.drawable.pv_chevron, () -> tools.openProfile(true));
+        layout.row(config, "settings", host.ui.s(pv_location_parameters), "", R.drawable.pv_chevron, tools::openParameters);
         link(config, Page.MAP_SETTINGS, pv_map_settings, "mapSettings", pv_map_config_hint);
         layout.section(pv_map_tasks);
         LinearLayout tasks = layout.panel();

@@ -196,7 +196,6 @@
 "arg_required" = "调用必填参数";
 "not_published" = "供应商未公开";
 "custom_value" = "自定义值";
-"pending_profile" = "应用后用于新建定位会话";
 "sdk_field" = "SDK 字段";
 "initial_value" = "初始值";
 "requested_value" = "请求值";
@@ -230,7 +229,7 @@
 "available" = "室内包 · 可发起请求";
 "indoorRequested" = "已发起室内定位请求";
 "sharedProvider" = "其他订阅仍在使用当前会话。草稿已保留。";
-"settings_title" = "定位配置";
+"settings_title" = "定位参数";
 "profile_first" = "初始配置";
 "profile_custom" = "自定义配置";
 "profile_recent" = "最近请求";
@@ -436,7 +435,6 @@
 "recent_fix" = "设备定位";
 "readback" = "SDK 实际读回";
 "map_origin" = "返回工具";
-"current_config" = "已应用组合";
 "set_value" = "指定数值";
 "not_set" = "未指定";
 "edit_action" = "保存修改";
@@ -666,8 +664,6 @@
 
 "applied_timing" = "已应用时限";
 "timing_scope" = "本次使用期间生效：用于地图持续定位、回到当前位置及巡检请求。应用后，新请求采用这些时限；已在运行的其他订阅不受影响。关闭停止更新提示后，不按时间将点标为过期。";
-"applied_profile_hint" = "新请求使用此配置；历史记录保留每次请求实际使用的配置。";
-"runtime_coordinate" = "本次进程坐标系";
 "applied_value" = "已应用的写入值";
 "not_yet_read_back" = "尚无本类型会话的实际读回";
 "accuracy_authorization_hint" = "精度目标决定如何请求位置，不会改变系统授予的精确或近似位置权限。实际权限以系统授权为准。";
@@ -684,7 +680,6 @@
 "host_services" = "宿主协作";
 "host_services_hint" = "系统网络设置、临近提醒与 Web 定位";
 "map_examples" = "地图样例与运算";
-"request_options" = "请求与坐标";
 "route_mode" = "出行方式";
 "plan_route" = "规划";
 "search_action" = "搜索";
@@ -727,13 +722,9 @@
 
 "custom_setting" = "自定义此项";
 
-"live_settings" = "实时定位参数";
 
-"recenter_settings" = "回中取点参数";
 
-"live_settings_hint" = "地图可见时自动更新位置，离开后暂停。";
 
-"recenter_settings_hint" = "点击回中时重新取点，完成后自动结束。";
 
 "remove_route" = "移除地图上的路线";
 
@@ -774,3 +765,11 @@
 "input_private" = "输入私密参数";
 "input_coordinates_hint" = "填写顺序为纬度、经度；坐标系沿用当前选择。";
 "input_vertices_hint" = "每行一个顶点，至少填写 3 个点。";
+"location_parameters" = "定位参数";
+"reset_parameters" = "重置参数";
+"coordinate_shared" = "定位与地图共用坐标系";
+"pending_count" = "%d 项待应用";
+"parameter_source" = "默认参数来源";
+"include_address" = "返回地址";
+"address_shared" = "用于所有定位请求；能否返回地址取决于网络和供应商结果。";
+"private_value_changed" = "私密内容已更改";

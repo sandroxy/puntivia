@@ -58,8 +58,6 @@
     <string name="pv_shared_map_notice">Results appear on Map. Parameters and drafts stay here.</string>
     <string name="pv_applied_timing">Applied timing</string>
     <string name="pv_timing_scope">Used during this inspector session for the map watch, recenter and inspector requests. New requests use the applied timing; existing subscriptions keep their timers. Turning off stale detection also disables age-based expiry in the map card.</string>
-    <string name="pv_applied_profile_hint">New requests use this profile. History keeps the configuration used by each request.</string>
-    <string name="pv_runtime_coordinate">Current process coordinates</string>
     <string name="pv_applied_value">Applied argument</string>
     <string name="pv_not_yet_read_back">No readback for this request type yet</string>
     <string name="pv_accuracy_authorization_hint">An accuracy target controls how location is requested. It cannot grant precise access; the operating system determines precise or approximate authorization.</string>
@@ -75,7 +73,6 @@
     <string name="pv_host_services">Host integration</string>
     <string name="pv_host_services_hint">Network settings, proximity alerts and Web location</string>
     <string name="pv_map_examples">Map examples &amp; geometry</string>
-    <string name="pv_request_options">Requests &amp; coordinates</string>
     <string name="pv_route_mode">Travel mode</string>
     <string name="pv_plan_route">Plan</string>
     <string name="pv_search_action">Search</string>
@@ -89,4 +86,11 @@
     <string name="pv_background_task_hint">Keep receiving positions, including in the background. Leaving this task page ends the service; switching tabs keeps it running.</string>
     <string name="pv_operation_client_hint">Operations prepare a location session when needed and release it when you leave this page. Results appear below.</string>
     <string name="pv_latest_map_sample">Latest map position</string>
+    <string name="pv_location_parameters">Location parameters</string>
+    <string name="pv_reset_parameters">Reset parameters</string>
+    <string name="pv_coordinate_shared">Shared by location and maps</string>
+    <string name="pv_pending_count">%d pending changes</string>
+    <string name="pv_parameter_source">Default parameter source</string>
+    <string name="pv_include_address">Include address</string>
+    <string name="pv_address_shared">Used by all location requests. Address availability depends on the network and provider result.</string>
 </resources>

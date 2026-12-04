@@ -212,7 +212,6 @@
     <string name="pv_arg_required">Required call argument</string>
     <string name="pv_not_published">Undocumented</string>
     <string name="pv_custom_value">Custom value</string>
-    <string name="pv_pending_profile">After Apply, new location sessions use this profile</string>
     <string name="pv_sdk_field">SDK field</string>
     <string name="pv_initial_value">Initial value</string>
     <string name="pv_requested_value">Requested</string>
@@ -416,4 +415,5 @@
     <string name="pv_input_private">Enter the private value</string>
     <string name="pv_input_coordinates_hint">Enter latitude before longitude, using the selected coordinate system.</string>
     <string name="pv_input_vertices_hint">Enter one vertex per line, with at least 3 points.</string>
+    <string name="pv_private_value_changed">Private value changed</string>
 </resources>

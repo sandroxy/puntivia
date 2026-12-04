@@ -89,6 +89,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     InspectorTools tools;
     private InspectorTools[] sections;
     InspectorHistory history;
+    final InspectorLocationConfiguration configuration = new InspectorLocationConfiguration();
     final InspectorRequestPolicy requestPolicy = new InspectorRequestPolicy();
     private int selectedTab;
     private PuntiviaMap map;
@@ -136,6 +137,10 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         runtime = provideRuntime();
+        if (standaloneMap()) {
+            try { InspectorLocationConfiguration.apply(runtime, runtime.settings(false)); }
+            catch (LocationProblem error) { configuration.error = error.getMessage(); }
+        }
         if (state != null && state.containsKey("firstFixTimeoutMs")) {
             requestPolicy.firstFixTimeoutMs = state.getLong("firstFixTimeoutMs");
             requestPolicy.staleAfterMs = state.containsKey("staleAfterMs") ? state.getLong("staleAfterMs") : null;

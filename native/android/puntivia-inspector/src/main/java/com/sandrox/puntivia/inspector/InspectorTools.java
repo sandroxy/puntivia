@@ -109,7 +109,7 @@ final class InspectorTools {
     void openCallbacks() {
         settings.enter(Page.CALLBACKS);
     }
-    void openProfile(boolean once) { settings.openProfile(once); }
+    void openParameters() { settings.openParameters(); }
     void openSettings() {
         settings.enter(Page.SETTINGS);
     }

@@ -2,10 +2,6 @@
 <resources>
     <string name="pv_drawn_objects">Drawn objects</string>
     <string name="pv_custom_setting">Override SDK default</string>
-    <string name="pv_live_settings">Live location settings</string>
-    <string name="pv_recenter_settings">Recenter settings</string>
-    <string name="pv_live_settings_hint">Updates while the map is visible and pauses when you leave.</string>
-    <string name="pv_recenter_settings_hint">Requests a fresh fix when you recenter, then ends automatically.</string>
     <string name="pv_remove_route">Remove route from map</string>
     <string name="pv_route_removed">Route removed. Select an alternative to show it again.</string>
     <string name="pv_current_reference">Show current position</string>

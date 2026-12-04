@@ -1,24 +1,6 @@
 import SwiftUI
 import PuntiviaLocation
 
-@MainActor final class InspectorConfigurationEditor: ObservableObject {
-    typealias Option = BaiduLocationSettings.Option
-    @Published var single = false
-    @Published var draft = BaiduLocationSettings.initial
-    @Published var field = Option.desiredAccuracy
-    @Published var sharing = false
-    private var singleDraft: BaiduLocationSettings?, watchDraft: BaiduLocationSettings?
-    private var loaded = false
-    func select(_ once: Bool, runtime: PuntiviaLocation) {
-        if loaded { if single { singleDraft = draft } else { watchDraft = draft } }
-        single = once
-        draft = once ? singleDraft ?? runtime.singleSettings : watchDraft ?? runtime.watchSettings
-        sharing = false
-        loaded = true
-    }
-    func reset() { draft = .initial; singleDraft = nil; watchDraft = nil; loaded = false; sharing = false }
-}
-
 @MainActor struct InspectorConfigurationPage: View {
     typealias Option = BaiduLocationSettings.Option
     typealias UI = InspectorToolComponents
@@ -36,7 +18,7 @@ import PuntiviaLocation
     private var owner: PuntiviaInspectorController { screen.owner }
     private var runtime: PuntiviaLocation { owner.runtime }
     private var t: InspectorText { screen.t }
-    private func label(_ key: Option) -> String { t.usesChineseLabels ? key.metadata.chinese : key.metadata.english }
+    private func label(_ key: Option) -> String { key == .continuousAddress ? t("include_address") : t.usesChineseLabels ? key.metadata.chinese : key.metadata.english }
     private func textValue(_ value: String) -> String {
         switch value {
         case "true": return t("on_label")
@@ -73,7 +55,7 @@ import PuntiviaLocation
     private func note(_ text: String) -> some View {
         Text(text).font(UI.font(12)).foregroundColor(UI.color(.pvMuted)).padding(.vertical, 8)
     }
-    private var values: [String: String] { editor.draft.preview(single: editor.single) }
+    private var values: [String: String] { InspectorConfigurationEditor.preview(editor.draft) }
     @ViewBuilder var body: some View {
         switch screen.page {
         case .settings, .field:
@@ -91,16 +73,16 @@ import PuntiviaLocation
     private func profile(_ run: ProviderConfiguration) -> String {
         t(!run.overrides.isEmpty ? "profile_custom" : run.usesVendorDefaults ? "vendor_profile" : "profile_first")
     }
-    private var active: BaiduLocationSettings { editor.single ? runtime.singleSettings : runtime.watchSettings }
+    private var active: BaiduLocationSettings { runtime.watchSettings }
     private var changed: Bool {
         active.usesVendorDefaults != editor.draft.usesVendorDefaults
-            || Option.allCases.contains { !active.hasSameOverride($0, as: editor.draft) }
+            || InspectorConfigurationEditor.options.contains { !active.hasSameOverride($0, as: editor.draft) }
     }
     @ViewBuilder private var navigationActions: some View {
-        if screen.page == .field && editor.field.applies(single: editor.single) {
+        if screen.page == .field {
             InspectorNavigationActions(t: t, primary: .init(id: "saveSetting", title: t("save"), perform: commitField))
         } else if screen.page == .settings {
-            InspectorNavigationActions(t: t,
+            InspectorNavigationActions(t: t, menuTitle: t("reset_parameters"),
                 primary: .init(id: "applyProfile", title: t("apply"), enabled: owner.allowsConfigurationTests && changed, perform: screen.applyProfile),
                 secondary: [
                     .init(id: "vendorDefaults", title: t("vendor_profile"), perform: { editor.draft = .vendorDefaults }),
@@ -112,7 +94,7 @@ import PuntiviaLocation
         switch mode {
         case .omitted:
             if let base = try? editor.draft.with(editor.field, nil) {
-                editor.draft = base.recordedArguments(single: editor.single)[editor.field.rawValue] == nil
+                editor.draft = InspectorConfigurationEditor.arguments(base)[editor.field.rawValue] == nil
                     ? base : base.followingSDK(editor.field)
                 screen.back()
             }
@@ -125,23 +107,14 @@ import PuntiviaLocation
     }
     private var settings: some View {
         VStack(alignment: .leading, spacing: 0) {
-            note(t(editor.single ? "recenter_settings_hint" : "live_settings_hint"))
-            HStack {
-                Text(t("current_config")).font(UI.font(12, .semibold)); Spacer()
-                Text(
-                    t(
-                        Option.allCases.contains(where: active.overrides)
-                            ? "profile_custom" : active.usesVendorDefaults ? "vendor_profile" : "initial_profile")
-                ).font(UI.font(16, .semibold))
-            }.padding(15).modifier(InspectorAccentPanel()).padding(.top, 12)
-            note(t("applied_profile_hint"))
-            VStack(spacing: 0) {
-                UI.fact(t("runtime_coordinate"), value: runtime.coordinateSystem.displayName)
-                UI.rule
-                UI.fact(t("history_permission"), value: owner.authorizationText)
-            }.toolPanel().accessibilityIdentifier("puntivia.configurationRuntime")
+            Button { screen.open(.systems) } label: {
+                UI.row(t("crs_label"), value: runtime.coordinateSystem.displayName,
+                    hint: t(owner.policy.map { $0.preferredSystem() != runtime.coordinateSystem } == true
+                        ? "restart_pending" : "coordinate_shared"), icon: "chevron")
+            }.buttonStyle(InspectorRowStyle()).toolPanel().accessibilityIdentifier("puntivia.configSystem")
             differences
             if editor.sharing { note(t("sharedProvider")) }
+            if let error = editor.error { Text(error).font(UI.font(13)).foregroundColor(UI.color(.pvBad)).padding(.vertical, 10) }
             Button { screen.open(.catalog) } label: {
                 HStack {
                     Text(t("common_settings")); Spacer(); Text(t("catalog")); UI.icon("chevron", 13)
@@ -150,30 +123,49 @@ import PuntiviaLocation
             VStack(spacing: 0) {
                 rows([.desiredAccuracy, .distanceFilter, .activityType, .locationTimeout])
             }.toolPanel()
-            UI.section(t("request_options"))
-            VStack(spacing: 0) {
-                button(t("timing_recovery"), id: "timing") { screen.open(.timing) }
-                UI.rule
-                button(t("systems"), id: "configSystem", hint: runtime.coordinateSystem.displayName) { screen.open(.systems) }
-            }.toolPanel()
-            note(t(editor.draft.usesVendorDefaults ? "vendor_profile" : "initial_profile") + " · " + t("pending_profile"))
+            button(t("timing_recovery"), id: "timing") { screen.open(.timing) }
+                .toolPanel().padding(.top, 16)
             if !owner.allowsConfigurationTests { note(t("settings_locked")) }
-            note("iOS · BMKLocationKit 2.1.4")
         }
     }
     @ViewBuilder private var differences: some View {
-        let active = editor.single ? runtime.singleSettings : runtime.watchSettings
-        let prior = active.preview(single: editor.single)
-        let keys = Option.allCases.filter { prior[$0.rawValue] != values[$0.rawValue] || !active.hasSameOverride($0, as: editor.draft) }
-        if !keys.isEmpty || active.usesVendorDefaults != editor.draft.usesVendorDefaults {
-            UI.section(t("pending_settings"))
-            VStack(alignment: .leading, spacing: 3) {
-                ForEach(keys, id: \.self) { key in
-                    note(label(key) + " · " + value(key, prior[key.rawValue]) + " → " + value(key, values[key.rawValue]))
-                }
-                if keys.isEmpty { note(t(editor.draft.usesVendorDefaults ? "vendor_profile" : "initial_profile")) }
-            }
+        let prior = InspectorConfigurationEditor.preview(active)
+        let keys = InspectorConfigurationEditor.options.filter {
+            prior[$0.rawValue] != values[$0.rawValue] || !active.hasSameOverride($0, as: editor.draft)
         }
+        let sourceChanged = active.usesVendorDefaults != editor.draft.usesVendorDefaults
+        if !keys.isEmpty || sourceChanged {
+            UI.section(String(format: t("pending_count"), keys.count + (sourceChanged ? 1 : 0)))
+            VStack(spacing: 0) {
+                if sourceChanged {
+                    difference(t("parameter_source"), old: t(active.usesVendorDefaults ? "vendor_profile" : "initial_profile"),
+                        new: t(editor.draft.usesVendorDefaults ? "vendor_profile" : "initial_profile"))
+                    if !keys.isEmpty { UI.rule }
+                }
+                ForEach(keys, id: \.self) { key in
+                    let sameValue = prior[key.rawValue] == values[key.rawValue]
+                    let privateChange = sameValue && key.metadata.domain == "private" && intent(key, in: active) == intent(key, in: editor.draft)
+                    difference(label(key),
+                        old: sameValue ? intent(key, in: active) : value(key, prior[key.rawValue]),
+                        new: privateChange ? t("private_value_changed") : sameValue ? intent(key, in: editor.draft) : value(key, values[key.rawValue]))
+                    if key != keys.last { UI.rule }
+                }
+            }.toolPanel().accessibilityIdentifier("puntivia.pendingChanges")
+        }
+    }
+    private func intent(_ key: Option, in settings: BaiduLocationSettings) -> String {
+        t(settings.followsSDK(key) ? "follow_sdk" : settings.overrides(key) ? "explicit_write" :
+            settings.usesVendorDefaults ? "sdk_default" : "initial_profile")
+    }
+    private func difference(_ title: String, old: String, new: String) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(title).font(UI.font(14, .semibold)).foregroundColor(UI.color(.pvInk))
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(old).font(UI.font(13)).foregroundColor(UI.color(.pvMuted))
+                Text("→").font(UI.font(13)).foregroundColor(UI.color(.pvMuted))
+                Text(new).font(UI.font(15, .semibold)).foregroundColor(.accentColor)
+            }.fixedSize(horizontal: false, vertical: true)
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.vertical, 13)
     }
     private func rows(_ options: [Option]) -> some View {
         ForEach(options, id: \.self) { key in
@@ -184,12 +176,10 @@ import PuntiviaLocation
         }
     }
     private func rowValue(_ key: Option) -> String {
-        guard key.applies(single: editor.single) else {
-            return t(editor.single ? "applicable_single" : "only_single_path")
-        }
-        if let v = editor.draft.recordedArguments(single: editor.single)[key.rawValue] { return value(key, v) }
+        if let v = InspectorConfigurationEditor.arguments(editor.draft)[key.rawValue] { return value(key, v) }
+        if key == .singleNetwork { return value(key, values[key.rawValue]) }
         return t("follow_sdk") + " · "
-            + (key == .distanceFilter ? t("no_filter") : value(key, key.metadata.vendorDefault))
+            + (key == .distanceFilter ? t("no_filter") : value(key, values[key.rawValue]))
     }
     private func category(_ key: Option) -> Int {
         switch key {
@@ -201,9 +191,10 @@ import PuntiviaLocation
     }
     private var catalog: some View {
         let groups = ["all_groups", "acquisition", "delivery", "extras", "advanced"]
-        let options = Option.allCases.filter { key in
+        let options = InspectorConfigurationEditor.options.filter { key in
             (group == 0 || category(key) == group) &&
-            (query.isEmpty || (label(key) + key.sdkName + key.metadata.english + key.metadata.chinese + key.rawValue).localizedCaseInsensitiveContains(query))
+            (query.isEmpty || (label(key) + key.sdkName + key.metadata.english + key.metadata.chinese + key.rawValue +
+                (key == .continuousAddress ? Option.singleAddress.rawValue + Option.singleAddress.sdkName + Option.singleAddress.metadata.chinese + Option.singleAddress.metadata.english : "")).localizedCaseInsensitiveContains(query))
         }
         return InspectorReadingView(screen: screen) {
             VStack(alignment: .leading, spacing: 6) {
@@ -236,7 +227,7 @@ import PuntiviaLocation
     private var edit: some View {
         let key = editor.field, meta = key.metadata
         let filter = key == .distanceFilter || key == .headingFilter
-        let applicable = key.applies(single: editor.single)
+        let applicable = InspectorConfigurationEditor.options.contains(key)
         return VStack(alignment: .leading, spacing: 0) {
             if applicable {
                 let modes: [WriteMode] = filter ? [.omitted, .disabled, .value] : [.omitted, .value]
@@ -294,31 +285,31 @@ import PuntiviaLocation
                     button(t("authorizeBluetooth"), id: "indoorAuthorization", command: true, action: ask)
                 }
             }
-            note(key.condition(chinese: t.usesChineseLabels))
+            note(key == .continuousAddress ? t("address_shared") : key.condition(chinese: t.usesChineseLabels))
             if key == .desiredAccuracy { note(t("accuracy_authorization_hint")) }
             UI.section(t("profile_defaults"))
             VStack(spacing: 0) {
                 UI.fact(t("applies"), value: t("new_provider")); UI.rule
                 UI.fact(t("sdk_default"), value: value(key, meta.vendorDefault)); UI.rule
-                UI.fact(t("initial_value"), value: value(key, BaiduLocationSettings.initial.preview(single: editor.single)[key.rawValue]))
+                UI.fact(t("initial_value"), value: value(key, InspectorConfigurationEditor.preview(.initial)[key.rawValue]))
                 UI.rule
                 UI.fact(
                     t("draft_write"),
-                    value: editor.draft.recordedArguments(single: editor.single)[key.rawValue].map { value(key, $0) }
+                    value: InspectorConfigurationEditor.arguments(editor.draft)[key.rawValue].map { value(key, $0) }
                         ?? t("omit_write"))
                 UI.rule
-                UI.fact(t("applied_value"), value: active.recordedArguments(single: editor.single)[key.rawValue].map { value(key, $0) } ?? t("omit_write"))
+                UI.fact(t("applied_value"), value: InspectorConfigurationEditor.arguments(active)[key.rawValue].map { value(key, $0) } ?? t("omit_write"))
                 UI.rule
-                let last = runtime.configurations.last(where: { $0.single == editor.single })
+                let last = runtime.configurations.last(where: { $0.single == InspectorConfigurationEditor.isSingleOnly(key) })
                 UI.fact(t("latest_readback"), value: last?.values[key.rawValue].map { value(key, $0) } ?? t("unknown"),
                        hint: last.map { "#\($0.attempt) · " + t.preciseClock($0.configuredAt) } ?? t("not_yet_read_back"))
             }.toolPanel()
-            note(key.sdkName)
+            note(key == .continuousAddress ? "locatingWithReGeocode / requestLocationWithReGeocode" : key.sdkName)
             if editor.draft.overrides(key) { button(t("inherit_setting"), id: "inherit", command: true) { save(nil) } }
         }.onAppear {
             guard !initializedField else { return }
             initializedField = true
-            let argument = editor.draft.recordedArguments(single: editor.single)[key.rawValue]
+            let argument = InspectorConfigurationEditor.arguments(editor.draft)[key.rawValue]
             mode = argument == nil ? .omitted : filter && argument == "-1" ? .disabled : .value
             choice = argument ?? (meta.domain == "bool" ? values[key.rawValue] : nil)
             input =

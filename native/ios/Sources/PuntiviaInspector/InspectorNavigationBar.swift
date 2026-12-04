@@ -7,10 +7,10 @@ import SwiftUI
     private var t: InspectorText { screen.t }
     private var root: Bool { screen.navigationController?.viewControllers.first === screen }
     private var title: String {
-        if screen.page == .settings { return t(screen.owner.configurationEditor.single ? "recenter_settings" : "live_settings") }
+        if screen.page == .settings { return t("location_parameters") }
         if screen.page == .field {
-            let field = screen.owner.configurationEditor.field.metadata
-            return t.usesChineseLabels ? field.chinese : field.english
+            let key = screen.owner.configurationEditor.field
+            return key == .continuousAddress ? t("include_address") : t.usesChineseLabels ? key.metadata.chinese : key.metadata.english
         }
         if screen.page == .guide { return screen.guide?.title(t) ?? t("map_feature") }
         return t(screen.page == .settings ? "settings_title" : screen.page.rawValue)
@@ -66,6 +66,7 @@ import SwiftUI
 /// Submission remains visible. Secondary actions keep their identity and order in the sheet.
 @MainActor struct InspectorNavigationActions: View {
     let t: InspectorText
+    var menuTitle: String? = nil
     var primary: InspectorPageAction?
     var secondary: [InspectorPageAction] = []
     @Environment(\.inspectorPalette) private var palette
@@ -87,7 +88,7 @@ import SwiftUI
             }
             if let primary { action(primary, primary: true) }
         }.sheet(isPresented: $showsMenu) {
-            InspectorSheet(t: t, title: t("more_actions"), close: { showsMenu = false }) {
+            InspectorSheet(t: t, title: menuTitle ?? t("more_actions"), close: { showsMenu = false }) {
                 VStack(spacing: 0) {
                     ForEach(secondary) { item in
                         Button {

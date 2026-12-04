@@ -58,8 +58,6 @@
     <string name="pv_shared_map_notice">结果显示在地图页，参数和草稿留在这里。</string>
     <string name="pv_applied_timing">已应用时限</string>
     <string name="pv_timing_scope">本次使用期间生效：用于地图持续定位、回到当前位置及巡检请求。应用后，新请求采用这些时限；已在运行的其他订阅不受影响。关闭停止更新提示后，不按时间将点标为过期。</string>
-    <string name="pv_applied_profile_hint">新请求使用此配置；历史记录保留每次请求实际使用的配置。</string>
-    <string name="pv_runtime_coordinate">本次进程坐标系</string>
     <string name="pv_applied_value">已应用的写入值</string>
     <string name="pv_not_yet_read_back">尚无本类型会话的实际读回</string>
     <string name="pv_accuracy_authorization_hint">精度目标决定如何请求位置，不会改变系统授予的精确或近似位置权限。实际权限以系统授权为准。</string>
@@ -75,7 +73,6 @@
     <string name="pv_host_services">宿主协作</string>
     <string name="pv_host_services_hint">系统网络设置、临近提醒与 Web 定位</string>
     <string name="pv_map_examples">地图样例与运算</string>
-    <string name="pv_request_options">请求与坐标</string>
     <string name="pv_route_mode">出行方式</string>
     <string name="pv_plan_route">规划</string>
     <string name="pv_search_action">搜索</string>
@@ -89,4 +86,11 @@
     <string name="pv_background_task_hint">启动后将持续获取位置，包括应用退到后台。离开此任务页面会结束服务；切换底栏不会结束。</string>
     <string name="pv_operation_client_hint">需要定位会话的操作会自动准备，并在离开页面时释放。结果保留在下方。</string>
     <string name="pv_latest_map_sample">最近地图位置</string>
+    <string name="pv_location_parameters">定位参数</string>
+    <string name="pv_reset_parameters">重置参数</string>
+    <string name="pv_coordinate_shared">定位与地图共用坐标系</string>
+    <string name="pv_pending_count">%d 项待应用</string>
+    <string name="pv_parameter_source">默认参数来源</string>
+    <string name="pv_include_address">返回地址</string>
+    <string name="pv_address_shared">用于所有定位请求；能否返回地址取决于网络和供应商结果。</string>
 </resources>

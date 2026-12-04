@@ -47,7 +47,6 @@
     <string name="pv_recent_fix">设备定位</string>
     <string name="pv_readback">SDK 实际读回</string>
     <string name="pv_map_origin">返回工具</string>
-    <string name="pv_current_config">已应用组合</string>
     <string name="pv_set_value">指定数值</string>
     <string name="pv_not_set">未指定</string>
     <string name="pv_edit_action">保存修改</string>

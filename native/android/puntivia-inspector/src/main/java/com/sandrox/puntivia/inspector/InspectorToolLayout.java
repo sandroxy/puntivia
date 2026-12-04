@@ -126,9 +126,10 @@ final class InspectorToolLayout {
     void secondary(int label, String id, Runnable action) {
         surface.toolbarActions.add(label, id, false, action);
     }
-    void section(int title) {
+    void section(int title) { section(u.s(title)); }
+    void section(String title) {
         gap(page, 19);
-        page.addView(text(u.s(title), 12, u.sub, true));
+        page.addView(text(title, 12, u.sub, true));
         gap(page, 8);
     }
     LinearLayout panel() {

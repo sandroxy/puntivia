@@ -117,7 +117,7 @@ final class ToolUpdates: ObservableObject {}
     if [.mapLab, .mapLayers, .mapExamples, .mapSearch, .routes, .offline].contains(page) { owner.openMapTool(page); return }
     if page == .settings {
       let editor = owner.configurationEditor
-      editor.select(editor.single, runtime: owner.runtime)
+      editor.load(owner.runtime)
     }
     let target = page == .requests ? owner.requestScreen : InspectorToolsScreen(owner: owner, page: page)
     if page == .snapshot || page == .callbacks {
@@ -176,7 +176,8 @@ final class ToolUpdates: ObservableObject {}
     owner.stopToolRequests()
     owner.mapScreen.suspend()
     if owner.runtime.hasActiveRequests { editor.sharing = true; return }
-    if editor.single { owner.runtime.singleSettings = editor.draft } else { owner.runtime.watchSettings = editor.draft }
+    do { try InspectorConfigurationEditor.apply(editor.draft, to: owner.runtime); editor.error = nil }
+    catch { editor.error = error.localizedDescription }
     refreshValues()
   }
   func back() {

@@ -97,6 +97,10 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         history = InspectorHistory(runtime: runtime, persistent: mapHost != nil && displayEnvironment == nil)
         self.copy = InspectorText(locale: display.locale)
         super.init(nibName: nil, bundle: nil)
+        if mapHost != nil {
+            do { try InspectorConfigurationEditor.apply(InspectorConfigurationEditor.current(runtime), to: runtime) }
+            catch { configurationEditor.error = error.localizedDescription }
+        }
     }
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 

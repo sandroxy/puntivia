@@ -196,7 +196,6 @@
 "arg_required" = "Required call argument";
 "not_published" = "Undocumented";
 "custom_value" = "Custom value";
-"pending_profile" = "After Apply, new location sessions use this profile";
 "sdk_field" = "SDK field";
 "initial_value" = "Initial value";
 "requested_value" = "Requested";
@@ -230,7 +229,7 @@
 "available" = "Indoor SDK · ready to request";
 "indoorRequested" = "Indoor positioning requested";
 "sharedProvider" = "Another subscriber is using this session. Your draft is retained.";
-"settings_title" = "Location settings";
+"settings_title" = "Location parameters";
 "profile_first" = "Initial configuration";
 "profile_custom" = "Custom configuration";
 "profile_recent" = "Latest request";
@@ -436,7 +435,6 @@
 "recent_fix" = "Device fix";
 "readback" = "SDK readback";
 "map_origin" = "Back to tool";
-"current_config" = "Applied profile";
 "set_value" = "Specify a value";
 "not_set" = "Unspecified";
 "edit_action" = "Save changes";
@@ -666,8 +664,6 @@
 
 "applied_timing" = "Applied timing";
 "timing_scope" = "Used during this inspector session for the map watch, recenter and inspector requests. New requests use the applied timing; existing subscriptions keep their timers. Turning off stale detection also disables age-based expiry in the map card.";
-"applied_profile_hint" = "New requests use this profile. History keeps the configuration used by each request.";
-"runtime_coordinate" = "Current process coordinates";
 "applied_value" = "Applied argument";
 "not_yet_read_back" = "No readback for this request type yet";
 "accuracy_authorization_hint" = "An accuracy target controls how location is requested. It cannot grant precise access; the operating system determines precise or approximate authorization.";
@@ -684,7 +680,6 @@
 "host_services" = "Host integration";
 "host_services_hint" = "Network settings, proximity alerts and Web location";
 "map_examples" = "Map examples & geometry";
-"request_options" = "Requests & coordinates";
 "route_mode" = "Travel mode";
 "plan_route" = "Plan";
 "search_action" = "Search";
@@ -727,13 +722,9 @@
 
 "custom_setting" = "Override SDK default";
 
-"live_settings" = "Live location settings";
 
-"recenter_settings" = "Recenter settings";
 
-"live_settings_hint" = "Updates while the map is visible and pauses when you leave.";
 
-"recenter_settings_hint" = "Requests a fresh fix when you recenter, then ends automatically.";
 
 "remove_route" = "Remove route from map";
 
@@ -774,3 +765,11 @@
 "input_private" = "Enter the private value";
 "input_coordinates_hint" = "Enter latitude before longitude, using the selected coordinate system.";
 "input_vertices_hint" = "Enter one vertex per line, with at least 3 points.";
+"location_parameters" = "Location parameters";
+"reset_parameters" = "Reset parameters";
+"coordinate_shared" = "Shared by location and maps";
+"pending_count" = "%d pending changes";
+"parameter_source" = "Default parameter source";
+"include_address" = "Include address";
+"address_shared" = "Used by all location requests. Address availability depends on the network and provider result.";
+"private_value_changed" = "Private value changed";
