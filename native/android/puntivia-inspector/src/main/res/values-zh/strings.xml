@@ -31,7 +31,7 @@
     <string name="pv_copied">坐标已复制</string>
     <string name="pv_requests">定位请求</string>
     <string name="pv_requests_sub">单次取点、连续定位与首点时限</string>
-    <string name="pv_systems">坐标与覆盖范围</string>
+    <string name="pv_systems">坐标系与覆盖范围</string>
     <string name="pv_systems_sub">会话坐标系、参考点与地图选点</string>
     <string name="pv_health">权限与诊断</string>
     <string name="pv_health_sub">授权状态、请求耗时与原始错误</string>
@@ -198,7 +198,7 @@
     <string name="pv_indoor_mode">室内模式</string>
     <string name="pv_building">建筑回包</string>
     <string name="pv_sdk_diag">SDK 失败诊断</string>
-    <string name="pv_recovery">宿主恢复策略</string>
+    <string name="pv_recovery">无新位置时重试</string>
     <string name="pv_passive">仅观察</string>
     <string name="pv_legacy_recovery">15 秒再请求，45 秒重建</string>
     <string name="pv_sample_counts">收到 / 采用</string>

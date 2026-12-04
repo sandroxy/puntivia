@@ -68,7 +68,6 @@ import UIKit
     }
     private var satellite = false, referenceArea = false
     private var mapFailed = false
-    var pendingReference = false
     private var t: InspectorText { owner.copy }
 
     init(owner: PuntiviaInspectorController) {
@@ -349,7 +348,6 @@ import UIKit
         problem = nil
         mapError = nil
         mapFailed = false
-        pendingReference = false
         if isViewLoaded { render() }
     }
     func toolSurface(for workspace: InspectorMapLab) throws -> PuntiviaMap {
@@ -464,10 +462,7 @@ import UIKit
             map.appear()
             scheduleFocus()
         }
-        if pendingReference, map != nil {
-            pendingReference = false
-            if let point = try? GeoPoint(latitude: 35.68124, longitude: 139.76712, coordinateSystem: .wgs84) { pick(point) }
-        }
+
     }
     override func traitCollectionDidChange(_ previous: UITraitCollection?) {
         super.traitCollectionDidChange(previous)

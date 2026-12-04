@@ -30,7 +30,7 @@
 "copied" = "Coordinates copied";
 "requests" = "Location requests";
 "requests_sub" = "Single fixes, continuous updates and first-fix deadlines";
-"systems" = "Coordinates & coverage";
+"systems" = "Coordinate system & coverage";
 "systems_sub" = "Session coordinates, reference pins and map selections";
 "health" = "Access & diagnostics";
 "health_sub" = "Access state, provider attempts and native errors";
@@ -183,7 +183,7 @@
 "indoor_mode" = "Indoor mode";
 "building" = "Building evidence";
 "sdk_diag" = "SDK diagnostic";
-"recovery" = "Host recovery policy";
+"recovery" = "Retry when updates stop";
 "passive" = "Observe only";
 "legacy_recovery" = "Retry at 15 s, restart at 45 s";
 "sample_counts" = "Received / adopted";
@@ -436,14 +436,14 @@
 "readback" = "SDK readback";
 "map_origin" = "Back to tool";
 "set_value" = "Specify a value";
-"not_set" = "Unspecified";
+"not_set" = "Not set";
 "edit_action" = "Save changes";
 "map_theme_follow" = "Map labels follow the available SDK coverage.";
 "location_work_hint" = "Location results, queries and ongoing services";
 "map_work_hint" = "Layers, search and routes";
 "environment_diagnostics" = "Environment & diagnostics";
 "map_settings" = "Map configuration";
-"timing_recovery" = "Deadlines & recovery";
+"timing_recovery" = "Waiting & updates";
 "common_operations" = "Common operations";
 "indoor_service" = "Indoor location";
 "offline_location" = "Offline & last location";
@@ -466,7 +466,7 @@
 "input_label" = "Coordinates";
 "map_feature" = "Map capability";
 "config_observations" = "Configuration & observations";
-"new_fix_deadline" = "First-fix deadline";
+"new_fix_deadline" = "First-position wait limit";
 "orig_map" = "Map location";
 "orig_caller" = "Caller";
 "waiting_state" = "Waiting";
@@ -566,7 +566,7 @@
 "ring_policy" = "Reference ring";
 "apply_map" = "Apply map settings";
 "reset_map" = "Restore initial map settings";
-"stale_interval" = "Stale after";
+"stale_interval" = "Stale-position indication";
 "unset_value" = "Unspecified";
 "seconds_unit" = "Seconds";
 "save_timing" = "Apply to the next test";
@@ -664,7 +664,7 @@
 
 "applied_timing" = "Applied timing";
 "timing_scope" = "Used during this inspector session for the map watch, recenter and inspector requests. New requests use the applied timing; existing subscriptions keep their timers. Turning off stale detection also disables age-based expiry in the map card.";
-"applied_value" = "Applied argument";
+"applied_value" = "Applied value";
 "not_yet_read_back" = "No readback for this request type yet";
 "accuracy_authorization_hint" = "An accuracy target controls how location is requested. It cannot grant precise access; the operating system determines precise or approximate authorization.";
 "restart_pending" = "Saved for next launch. This process keeps the coordinate system shown above.";
@@ -773,3 +773,21 @@
 "include_address" = "Include address";
 "address_shared" = "Used by all location requests. Address availability depends on the network and provider result.";
 "private_value_changed" = "Private value changed";
+
+"restore_preferred" = "Restore preferred configuration";
+"draft_invalid" = "Complete or correct the invalid parameters before applying.";
+"optional_value" = "Optional. Existing private values are hidden; enter a replacement or clear your input to remove them.";
+"filter_threshold" = "Change threshold";
+"accuracy_supported" = "Choose an SDK accuracy level. Actual accuracy also depends on authorization and reception.";
+"effective_configuration" = "Parameters for this request";
+"submitted_value" = "Submitted value";
+"first_wait_help" = "Maximum wait for the first valid position after starting a request. The request ends on timeout.";
+"stale_help" = "Mark the position as stale after this long without a valid update. Location tracking continues.";
+"stale_duration" = "Time without a valid update";
+"recovery_help" = "During continuous tracking, request an update after 15 seconds without a valid position; restart the provider after 45 seconds.";
+"enable_notification_first" = "Enable automatic notifications to edit. Retained thresholds do not enable notifications while off.";
+"set_proxy_first" = "Set a proxy host before editing its port and credentials.";
+"purpose_help" = "A purpose preset changes several parameters. Individual settings can override them; review the changes before applying.";
+"sensitivity_high" = "High";
+"sensitivity_medium" = "Medium";
+"sensitivity_low" = "Low";

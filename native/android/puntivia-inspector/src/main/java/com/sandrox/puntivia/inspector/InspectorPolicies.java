@@ -128,41 +128,49 @@ final class InspectorPolicies {
         return value;
     }
     void timing(long deadline, Long stale) {
-        layout.section(pv_applied_timing);
-        LinearLayout applied = layout.panel(); applied.setTag("puntivia.appliedTiming");
-        fact(applied, pv_new_fix_deadline, deadline + " ms");
-        fact(applied, pv_stale_interval, stale == null ? s(pv_off_label) : stale + " ms");
-        layout.note(s(pv_timing_scope));
-        layout.section(pv_new_fix_deadline);
-        EditText first = number(layout.panel(), pv_seconds_unit, seconds(deadline), "firstDeadline");
-        boolean[] custom = {stale != null};
-        LinearLayout group = choice(
-                pv_stale_interval, pv_unset_value, pv_explicit_write, custom[0], "staleMode", v -> custom[0] = v);
-        EditText silence = number(group, pv_seconds_unit, stale == null ? "" : seconds(stale), "staleSeconds");
+        InspectorLocationConfiguration configuration = host.configuration;
+        configuration.load(host.runtime);
+        configuration.loadTiming(host.requestPolicy, host.runtime);
+        draftSeconds(layout.page, pv_new_fix_deadline, configuration.deadline, "firstDeadline", value -> configuration.deadline = value);
+        layout.note(s(pv_first_wait_help));
         layout.gap(layout.page, 16);
-        if (host.standaloneMap()) {
-            layout.choice(pv_recovery, "recoveryChoice", new String[] {s(pv_passive), s(pv_legacy_recovery)},
-                    new String[] {"passive", "legacyRecovery"}, host.runtime.recoveryPolicy() == PuntiviaLocation.RecoveryPolicy.PASSIVE ? 0 : 1, index -> {
-                        host.runtime.setRecoveryPolicy(index == 0
-                                        ? PuntiviaLocation.RecoveryPolicy.PASSIVE
-                                        : PuntiviaLocation.RecoveryPolicy.REQUEST_AND_RESTART);
-                        tools.replace(InspectorTools.Page.TIMING);
-                    });
-        } else
-            layout.note(s(pv_read_only_host));
-        layout.note(s(pv_recovery_explain));
-        TextView error = layout.note("");
-        layout.submit(pv_apply, "saveTiming", () -> {
-            boolean valid = InspectorInputField.validate(first);
-            if (custom[0]) valid &= InspectorInputField.validate(silence);
-            if (!valid) return;
-            try {
-                tools.setTiming(millis(first), custom[0] ? millis(silence) : null);
-                tools.replace(InspectorTools.Page.TIMING);
-            } catch (IllegalArgumentException | ArithmeticException ex) {
-                error.setText(pv_apply_error);
-            }
+        LinearLayout duration = layout.u.column();
+        layout.toggle(layout.panel(), s(pv_stale_interval), s(pv_stale_help), "staleMode", configuration.checksStale, enabled -> {
+            configuration.checksStale = enabled; duration.setVisibility(enabled ? View.VISIBLE : View.GONE);
         });
+        layout.page.addView(duration); duration.setVisibility(configuration.checksStale ? View.VISIBLE : View.GONE);
+        layout.gap(duration, 12);
+        draftSeconds(duration, pv_stale_duration, configuration.stale, "staleSeconds", value -> configuration.stale = value);
+        if (host.standaloneMap()) {
+            layout.gap(layout.page, 16);
+            layout.toggle(layout.panel(), s(pv_recovery), s(pv_recovery_help), "recoveryChoice",
+                configuration.recovery == PuntiviaLocation.RecoveryPolicy.REQUEST_AND_RESTART,
+                enabled -> configuration.recovery = enabled ? PuntiviaLocation.RecoveryPolicy.REQUEST_AND_RESTART : PuntiviaLocation.RecoveryPolicy.PASSIVE);
+        }
+    }
+    void finishTiming() {
+        host.configuration.finishTiming();
+        View deadline = layout.page.findViewWithTag("puntivia.firstDeadline");
+        View stale = layout.page.findViewWithTag("puntivia.staleSeconds");
+        if (deadline instanceof EditText) ((EditText) deadline).setText(host.configuration.deadline);
+        if (stale instanceof EditText) ((EditText) stale).setText(host.configuration.stale);
+        View toggle = layout.page.findViewWithTag("puntivia.staleMode");
+        if (toggle instanceof Switch) ((Switch) toggle).setChecked(host.configuration.checksStale);
+    }
+    private void draftSeconds(LinearLayout parent, int title, String value, String id, Consumer<String> change) {
+        InspectorInputField input = new InspectorInputField(layout.u, s(title), s(pv_input_seconds_value));
+        input.number(true, false, s(pv_input_seconds));
+        input.validation(text -> {
+            try { InspectorLocationConfiguration.millis(text); return null; }
+            catch (IllegalArgumentException | ArithmeticException problem) { return s(pv_input_seconds_value); }
+        });
+        input.edit.setTag("puntivia." + id); input.edit.setText(value);
+        input.edit.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence value, int start, int count, int after) {}
+            public void onTextChanged(CharSequence value, int start, int before, int count) { change.accept(value.toString()); }
+            public void afterTextChanged(android.text.Editable value) {}
+        });
+        parent.addView(input);
     }
     private String seconds(long ms) {
         return java.math.BigDecimal.valueOf(ms, 3).stripTrailingZeros().toPlainString();

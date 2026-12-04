@@ -190,19 +190,6 @@ import SwiftUI
         screen.refreshValues()
       }
     }
-    InspectorToolComponents.section(t("map_check"))
-    VStack(spacing: 0) {
-      control("reference", action: { owner.showReference() }) {
-        InspectorToolComponents.command(
-          t("current_reference"), icon: "target", hint: owner.mapScreen.fix.map { t.point($0.coordinate) } ?? t("no_fix"))
-      }
-      if owner.runtime.allowsOverseas {
-        InspectorToolComponents.rule
-        control("tokyo", action: { owner.showReference(overseas: true) }) {
-          InspectorToolComponents.command(t("tokyo"), icon: "map", hint: "35.68124, 139.76712 · WGS-84")
-        }
-      }
-    }.toolPanel()
     InspectorToolComponents.section(t("coverage_mode"))
     VStack(spacing: 0) {
       InspectorToolComponents.row(t("overseas"), value: t(owner.runtime.allowsOverseas ? "on" : "service_off"))
@@ -211,10 +198,6 @@ import SwiftUI
         InspectorToggleRow(title: t("next_overseas"), hint: t("next_hint"), id: "nextOverseas", isOn: Binding(
           get: read, set: { set($0); screen.refreshValues() }))
       }
-    }.toolPanel()
-    InspectorToolComponents.section(t("address_search"))
-    control("lookup", screen.lookupText, action: screen.lookupReference) {
-      InspectorToolComponents.row(t("current_address"), hint: screen.lookupText, icon: "chevron")
     }.toolPanel()
   }
   private var health: some View { history }

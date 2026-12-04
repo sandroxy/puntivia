@@ -30,7 +30,7 @@
 "copied" = "坐标已复制";
 "requests" = "定位请求";
 "requests_sub" = "单次取点、连续定位与首点时限";
-"systems" = "坐标与覆盖范围";
+"systems" = "坐标系与覆盖范围";
 "systems_sub" = "会话坐标系、参考点与地图选点";
 "health" = "权限与诊断";
 "health_sub" = "授权状态、请求耗时与原始错误";
@@ -183,7 +183,7 @@
 "indoor_mode" = "室内模式";
 "building" = "建筑回包";
 "sdk_diag" = "SDK 失败诊断";
-"recovery" = "宿主恢复策略";
+"recovery" = "无新位置时重试";
 "passive" = "仅观察";
 "legacy_recovery" = "15 秒再请求，45 秒重建";
 "sample_counts" = "收到 / 采用";
@@ -436,14 +436,14 @@
 "readback" = "SDK 实际读回";
 "map_origin" = "返回工具";
 "set_value" = "指定数值";
-"not_set" = "未指定";
+"not_set" = "未设置";
 "edit_action" = "保存修改";
 "map_theme_follow" = "底图标注以 SDK 实际覆盖为准。";
 "location_work_hint" = "定位结果、查询与持续服务";
 "map_work_hint" = "图层、检索与路线";
 "environment_diagnostics" = "环境与诊断";
 "map_settings" = "地图配置";
-"timing_recovery" = "时限与恢复";
+"timing_recovery" = "等待与更新";
 "common_operations" = "常用操作";
 "indoor_service" = "室内定位";
 "offline_location" = "弱网与上次位置";
@@ -466,7 +466,7 @@
 "input_label" = "坐标";
 "map_feature" = "地图能力";
 "config_observations" = "配置与观测";
-"new_fix_deadline" = "首点等待上限";
+"new_fix_deadline" = "首个位置等待上限";
 "orig_map" = "地图定位";
 "orig_caller" = "调用方";
 "waiting_state" = "等待中";
@@ -566,7 +566,7 @@
 "ring_policy" = "参考圈";
 "apply_map" = "应用地图配置";
 "reset_map" = "恢复地图初始配置";
-"stale_interval" = "停止更新判定";
+"stale_interval" = "位置过期提醒";
 "unset_value" = "未指定";
 "seconds_unit" = "秒";
 "save_timing" = "应用到下次测试";
@@ -664,7 +664,7 @@
 
 "applied_timing" = "已应用时限";
 "timing_scope" = "本次使用期间生效：用于地图持续定位、回到当前位置及巡检请求。应用后，新请求采用这些时限；已在运行的其他订阅不受影响。关闭停止更新提示后，不按时间将点标为过期。";
-"applied_value" = "已应用的写入值";
+"applied_value" = "已应用值";
 "not_yet_read_back" = "尚无本类型会话的实际读回";
 "accuracy_authorization_hint" = "精度目标决定如何请求位置，不会改变系统授予的精确或近似位置权限。实际权限以系统授权为准。";
 "restart_pending" = "已保存，下次启动生效。当前进程继续使用上方坐标系。";
@@ -773,3 +773,21 @@
 "include_address" = "返回地址";
 "address_shared" = "用于所有定位请求；能否返回地址取决于网络和供应商结果。";
 "private_value_changed" = "私密内容已更改";
+
+"restore_preferred" = "恢复偏好配置";
+"draft_invalid" = "还有未完成或无效的参数，请修改后再应用。";
+"optional_value" = "可留空；已有值不会显示在私密输入框中，输入可替换，清空可移除。";
+"filter_threshold" = "变化阈值";
+"accuracy_supported" = "选择 SDK 提供的精度等级；实际精度还取决于授权与定位环境。";
+"effective_configuration" = "本次定位参数";
+"submitted_value" = "提交值";
+"first_wait_help" = "开始定位后，最多等待多久获得首个有效位置。超时后本次请求结束。";
+"stale_help" = "超过设定时间没有收到有效位置，就标记位置已过期；定位继续运行。";
+"stale_duration" = "多久没有更新算过期";
+"recovery_help" = "持续定位 15 秒未收到有效位置时补发请求，45 秒时重启定位服务。";
+"enable_notification_first" = "开启自动通知后可调整；关闭期间保留数值但不启用通知。";
+"set_proxy_first" = "先填写代理主机，再设置端口与身份信息。";
+"purpose_help" = "场景预设会修改多个参数；单项调整可能覆盖其中的值，应用前请查看变更。";
+"sensitivity_high" = "高";
+"sensitivity_medium" = "中";
+"sensitivity_low" = "低";

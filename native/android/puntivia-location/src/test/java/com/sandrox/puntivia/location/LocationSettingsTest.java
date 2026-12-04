@@ -1,10 +1,15 @@
 package com.sandrox.puntivia.location;
 
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
 import static org.junit.Assert.*;
 import static com.sandrox.puntivia.location.BaiduLocationSettings.Option.*;
 import static com.sandrox.puntivia.location.PuntiviaLocation.RecoveryAction.*;
 
+@RunWith(RobolectricTestRunner.class)
+@Config(manifest = Config.NONE, sdk = 28, instrumentedPackages = "com.baidu.location")
 public final class LocationSettingsTest {
     @Test public void optionsValidateBeforeChangingTheProfile() {
         BaiduLocationSettings initial = BaiduLocationSettings.initial();
@@ -22,6 +27,16 @@ public final class LocationSettingsTest {
         assertFalse(initial.followingSdk(FIRST_FIX).arguments(false).containsKey(FIRST_FIX));
         assertEquals("ACCURACY_IN_FIRST_LOC", initial.followingSdk(FIRST_FIX).with(FIRST_FIX, null).arguments(false).get(FIRST_FIX));
     }
+    @Test public void disablingNotificationsWinsOverRetainedIntervals() {
+        BaiduLocationSettings settings = BaiduLocationSettings.initial().with(AUTO_NOTIFY, "true")
+                .with(AUTO_MAX_MS, "60000").with(AUTO_MIN_MS, "5000");
+        assertEquals("true", settings.preview(false, CoordinateSystem.GCJ02).get(AUTO_NOTIFY));
+        BaiduLocationSettings off = settings.with(AUTO_NOTIFY, "false");
+        assertEquals("false", off.preview(false, CoordinateSystem.GCJ02).get(AUTO_NOTIFY));
+        assertEquals("60000", off.arguments(false).get(AUTO_MAX_MS));
+        assertEquals("60000", off.with(AUTO_NOTIFY, "true").preview(false, CoordinateSystem.GCJ02).get(AUTO_MAX_MS));
+    }
+
     @Test public void freshCoarseFixRetainsItsProviderTypeAndEstimate() {
         int raw = com.baidu.location.BDLocation.TypeCoarseLocation;
         BaiduLocationResult.requireSuccess(raw);

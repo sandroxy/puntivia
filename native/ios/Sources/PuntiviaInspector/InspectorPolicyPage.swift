@@ -10,7 +10,7 @@ import SwiftUI
     typealias UI = InspectorToolComponents
     unowned let screen: InspectorToolsScreen
     @ObservedObject var policy: InspectorViewportPolicy
-    @ObservedObject var timingPolicy: InspectorRequestPolicy
+    @ObservedObject var editor: InspectorConfigurationEditor
     @State private var centerSpecified = false
     @State private var zoomSpecified = false
     @State private var ringEnabled = false
@@ -18,9 +18,6 @@ import SwiftUI
     @State private var longitude = ""
     @State private var zoom = ""
     @State private var radius = ""
-    @State private var deadline = ""
-    @State private var silence = ""
-    @State private var customSilence = false
     @State private var error = ""
     @State private var satellite = false
     @State private var initialized = false
@@ -30,15 +27,15 @@ import SwiftUI
     init(screen: InspectorToolsScreen) {
         self.screen = screen
         policy = screen.owner.viewportPolicy
-        timingPolicy = screen.owner.requestPolicy
+        editor = screen.owner.configurationEditor
     }
     var body: some View {
         InspectorReadingView(screen: screen) {
             if screen.page == .viewport { viewport } else { timing }
         } action: {
-            InspectorNavigationActions(t: t, primary: .init(
-                id: screen.page == .viewport ? "saveViewport" : "saveTiming", title: t("apply"),
-                perform: screen.page == .viewport ? apply : applyTiming))
+            if screen.page == .viewport {
+                InspectorNavigationActions(t: t, primary: .init(id: "saveViewport", title: t("apply"), perform: apply))
+            }
         }.onAppear {
             guard !initialized else { return }
             initialized = true
@@ -54,9 +51,7 @@ import SwiftUI
         longitude = policy.center.map { String($0.longitude) } ?? ""
         zoom = policy.zoom.map { String($0) } ?? ""
         radius = map.referenceRadiusMeters.map(String.init) ?? ""
-        deadline = String(Double(timingPolicy.firstFixTimeoutMs) / 1000)
-        customSilence = timingPolicy.staleAfterMs != nil
-        silence = timingPolicy.staleAfterMs.map { String(Double($0) / 1000) } ?? ""
+        editor.loadTiming(screen.owner.requestPolicy)
     }
     @ViewBuilder private var viewport: some View {
         UI.section(t("immediate_map_settings"))
@@ -140,36 +135,15 @@ import SwiftUI
             screen.refreshValues()
         } catch { self.error = t("invalid_viewport") }
     }
-    @ViewBuilder private var timing: some View {
-        UI.section(t("applied_timing"))
-        VStack(spacing: 0) {
-            UI.row(t("new_fix_deadline"), value: "\(timingPolicy.firstFixTimeoutMs) ms")
-            UI.rule
-            UI.row(t("stale_interval"), value: timingPolicy.staleAfterMs.map { "\($0) ms" } ?? t("off_label"))
-        }.toolPanel().accessibilityIdentifier("puntivia.appliedTiming")
-        Text(t("timing_scope")).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.vertical, 10)
-        UI.section(t("new_fix_deadline"))
-        field("seconds_unit", $deadline, "firstDeadline")
-        choice("stale_interval", $customSilence, "unset_value", "explicit_write", "staleMode")
-        if customSilence { field("seconds_unit", $silence, "staleSeconds") }
-        UI.section(t("recovery"))
-        UI.row(t("recovery_observe"), hint: t("recovery_explain")).toolPanel()
-        if !error.isEmpty { Text(error).foregroundColor(UI.color(.pvBad)) }
-    }
-    private func applyTiming() {
-        submitted = true
-        guard let first = millis(deadline), !customSilence || millis(silence) != nil else {
-            error = t("apply_error")
-            return
+    private var timing: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            field("new_fix_deadline", $editor.deadline, "firstDeadline")
+            Text(t("first_wait_help")).font(UI.font(13)).foregroundColor(UI.color(.pvSub))
+            InspectorToggleRow(title: t("stale_interval"), hint: t("stale_help"), id: "staleMode", isOn: $editor.checksStale).toolPanel()
+            if editor.checksStale { field("stale_duration", $editor.stale, "staleSeconds") }
         }
-        timingPolicy.firstFixTimeoutMs = first
-        timingPolicy.staleAfterMs = customSilence ? millis(silence) : nil
-        error = ""
     }
-    private func millis(_ text: String) -> Int? {
-        guard let seconds = Double(text), seconds.isFinite, (0.001...2147483.647).contains(seconds) else { return nil }
-        return Int((seconds * 1000).rounded())
-    }
+    private func millis(_ text: String) -> Int? { InspectorConfigurationEditor.millis(text) }
     private func choice(_ name: String, _ value: Binding<Bool>, _ off: String, _ on: String, _ id: String) -> some View
     {
         InspectorToggleRow(title: t(name), hint: t(value.wrappedValue ? on : off), id: id, isOn: value)

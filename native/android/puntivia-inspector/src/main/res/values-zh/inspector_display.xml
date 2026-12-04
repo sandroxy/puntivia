@@ -55,7 +55,7 @@
     <string name="pv_map_work_hint">图层、检索与路线</string>
     <string name="pv_environment_diagnostics">环境与诊断</string>
     <string name="pv_map_settings">地图配置</string>
-    <string name="pv_timing_recovery">时限与恢复</string>
+    <string name="pv_timing_recovery">等待与更新</string>
     <string name="pv_common_operations">常用操作</string>
     <string name="pv_indoor_service">室内定位</string>
     <string name="pv_offline_location">弱网与上次位置</string>
@@ -78,7 +78,7 @@
     <string name="pv_input_label">坐标</string>
     <string name="pv_map_feature">地图能力</string>
     <string name="pv_config_observations">配置与观测</string>
-    <string name="pv_new_fix_deadline">首点等待上限</string>
+    <string name="pv_new_fix_deadline">首个位置等待上限</string>
     <string name="pv_orig_map">地图定位</string>
     <string name="pv_orig_caller">调用方</string>
     <string name="pv_waiting_state">等待中</string>
@@ -178,7 +178,7 @@
     <string name="pv_ring_policy">参考圈</string>
     <string name="pv_apply_map">应用地图配置</string>
     <string name="pv_reset_map">恢复地图初始配置</string>
-    <string name="pv_stale_interval">停止更新判定</string>
+    <string name="pv_stale_interval">位置过期提醒</string>
     <string name="pv_unset_value">未指定</string>
     <string name="pv_seconds_unit">秒</string>
     <string name="pv_save_timing">应用到下次测试</string>

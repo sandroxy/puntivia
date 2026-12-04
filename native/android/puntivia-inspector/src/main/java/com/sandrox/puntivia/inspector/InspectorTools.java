@@ -59,7 +59,7 @@ final class InspectorTools {
     private final InspectorMapDirectory directory;
     final InspectorLocationServices services;
     final InspectorMapLab maps;
-    private InspectorToolLayout.Row singleRow, watchRow, base, area, address, sampleAccuracy,
+    private InspectorToolLayout.Row singleRow, watchRow, base, area, sampleAccuracy,
             sampleSystem, cold;
     private InspectorToolLayout.Row[] access;
     private TextView consentButton, requestStatus, restartNotice;
@@ -76,7 +76,6 @@ final class InspectorTools {
     private boolean gettingOne, watching;
     private PuntiviaGeocoder geocoder;
     private Subscription addressRequest;
-    private String referenceAddress;
     private GeoPoint lookupPoint;
     private com.sandrox.puntivia.map.PlaceAddress lookupResult;
     private String lookupError;
@@ -214,6 +213,7 @@ final class InspectorTools {
         navigate(selected, true);
     }
     private void navigate(Page selected, boolean push) {
+        finishParameterEditing();
         if (push && path.peekLast() == selected
                 && ((page == Page.SNAPSHOT && selected == Page.CALLBACKS)
                         || (page == Page.CALLBACKS && selected == Page.SNAPSHOT))) {
@@ -445,14 +445,6 @@ final class InspectorTools {
                     });
             restartNotice = layout.note(s(host.preferredSystem() == host.runtime.coordinateSystem ? pv_next_hint : pv_restart_pending));
         }
-        layout.section(pv_map_check);
-        LinearLayout points = layout.panel();
-        layout.command(points, "reference", s(pv_current_reference),
-                host.displayedFix() == null ? s(pv_no_fix) : host.fmt.point(host.displayedFix().coordinate),
-                R.drawable.pv_target, false, () -> host.showReference(false));
-        if (host.runtime.allowsOverseas)
-            layout.command(points, "tokyo", s(pv_tokyo), "35.68124, 139.76712 · WGS-84", R.drawable.pv_map, false,
-                    () -> host.showReference(true));
         layout.section(pv_coverage_mode);
         LinearLayout map = layout.panel();
         layout.row(map, "overseas", s(pv_overseas), "", 0, null)
@@ -461,10 +453,6 @@ final class InspectorTools {
             layout.toggle(map, s(pv_next_overseas), s(pv_next_hint), "nextOverseas", host.preferredOverseas(), value -> {
                 host.selectOverseas(value); update();
             });
-        layout.section(pv_address_search);
-        address = layout.row(layout.panel(), "lookup", s(pv_current_address), "", R.drawable.pv_chevron,
-                this::lookupReference);
-        address.hint.setTag("puntivia.referenceAddress");
     }
     private void health() {
         if (permissions) {
@@ -576,9 +564,7 @@ final class InspectorTools {
             if (restartNotice != null) restartNotice.setText(host.preferredSystem() == host.runtime.coordinateSystem ? pv_next_hint : pv_restart_pending);
             if (choices != null)
                 choices.select(host.preferredSystem() == CoordinateSystem.GCJ02 ? 0 : 1);
-            address.hint(addressRequest != null        ? s(pv_address_loading)
-                            : referenceAddress == null ? ""
-                                                       : referenceAddress);
+
         } else if (page == Page.ACCESS || page == Page.HEALTH) {
             if (access != null) {
                 access[0].value(s(host.runtime.hasConsent() ? pv_granted : pv_pending));
@@ -722,35 +708,6 @@ final class InspectorTools {
             geocoder.close();
         geocoder = null;
     }
-    private void lookupReference() {
-        if (!host.runtime.hasConsent()) {
-            host.accessAction();
-            return;
-        }
-        stopSearch();
-        GeoPoint point = host.selectedCoordinate();
-        if (point == null && host.displayedFix() != null) point = host.displayedFix().coordinate;
-        if (point == null) { referenceAddress = s(pv_endpoint_missing); update(); return; }
-        try {
-            geocoder = new PuntiviaGeocoder(host, host.runtime);
-            addressRequest = geocoder.lookup(point, new PuntiviaGeocoder.Listener() {
-                public void onAddress(PlaceAddress value) {
-                    referenceAddress = value.formatted;
-                    stopSearch();
-                    update();
-                }
-                public void onError(LocationProblem error) {
-                    referenceAddress = host.fmt.problem(error);
-                    stopSearch();
-                    update();
-                }
-            });
-        } catch (LocationProblem error) {
-            referenceAddress = host.fmt.problem(error);
-            stopSearch();
-        }
-        update();
-    }
     void run(boolean once) {
         if (once ? gettingOne : watching) {
             finish(once);
@@ -829,7 +786,12 @@ final class InspectorTools {
             watching = false;
         }
     }
+    private void finishParameterEditing() {
+        if (page == Page.FIELD) settings.finishInput();
+        if (page == Page.TIMING) policies.finishTiming();
+    }
     void stopOwned() {
+        finishParameterEditing();
         services.releaseForeground();
         if (gettingOne || watching)
             status = pv_cancelled;
@@ -844,7 +806,6 @@ final class InspectorTools {
         services.clear();
         settings.clear();
         stopSearch();
-        referenceAddress = null;
         lookupResult = null;
         lookupPoint = null;
         lookupError = null;

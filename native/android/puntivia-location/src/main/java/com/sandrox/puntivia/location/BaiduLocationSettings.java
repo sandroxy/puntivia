@@ -220,7 +220,9 @@ public final class BaiduLocationSettings {
             String value = overrides(key) ? changes.get(key) : usesVendorDefaults ? null : key.initial(single);
             if (value != null) apply(o, key, value);
         }
-        if (o.autoNotifyMaxInterval > 0) {
+        // An explicit off wins over retained notification thresholds.
+        if ("false".equals(changes.get(Option.AUTO_NOTIFY))) o.autoNotifyMaxInterval = 0;
+        else if (o.autoNotifyMaxInterval > 0) {
             int sensitivity = o.autoNotifyLocSensitivity == 0.1f ? 3 : o.autoNotifyLocSensitivity == 0.3f ? 2 : 1;
             int maximum = o.autoNotifyMaxInterval;
             o.setOpenAutoNotifyMode(o.autoNotifyMinTimeInterval, o.autoNotifyMinDistance, sensitivity);

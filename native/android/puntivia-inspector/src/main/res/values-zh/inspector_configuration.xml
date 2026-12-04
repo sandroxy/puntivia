@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pv_restore_preferred">恢复偏好配置</string>
+    <string name="pv_draft_invalid">还有未完成或无效的参数，请修改后再应用。</string>
+    <string name="pv_optional_value">可留空；已有值不会显示在私密输入框中，输入可替换，清空可移除。</string>
+    <string name="pv_filter_threshold">变化阈值</string>
+    <string name="pv_accuracy_supported">选择 SDK 提供的精度等级；实际精度还取决于授权与定位环境。</string>
+    <string name="pv_effective_configuration">本次定位参数</string>
+    <string name="pv_submitted_value">提交值</string>
+    <string name="pv_first_wait_help">开始定位后，最多等待多久获得首个有效位置。超时后本次请求结束。</string>
+    <string name="pv_stale_help">超过设定时间没有收到有效位置，就标记位置已过期；定位继续运行。</string>
+    <string name="pv_stale_duration">多久没有更新算过期</string>
+    <string name="pv_recovery_help">持续定位 15 秒未收到有效位置时补发请求，45 秒时重启定位服务。</string>
+    <string name="pv_enable_notification_first">开启自动通知后可调整；关闭期间保留数值但不启用通知。</string>
+    <string name="pv_set_proxy_first">先填写代理主机，再设置端口与身份信息。</string>
+    <string name="pv_purpose_help">场景预设会修改多个参数；单项调整可能覆盖其中的值，应用前请查看变更。</string>
+    <string name="pv_sensitivity_high">高</string>
+    <string name="pv_sensitivity_medium">中</string>
+    <string name="pv_sensitivity_low">低</string>
+    <string name="pv_proxy_port_required">请填写代理端口，或清除代理主机。</string>
+    <string name="pv_notification_interval_invalid">自动通知最长间隔必须大于最短间隔。</string>
+    <string name="pv_scan_interval_help">小于 1 秒时，SDK 按 1 秒处理。</string>
+</resources>

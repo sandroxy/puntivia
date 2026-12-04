@@ -19,7 +19,7 @@ import SwiftUI
         let stack = screen.navigationController?.viewControllers ?? []
         guard let index = stack.firstIndex(of: screen), index > 0,
               let prior = stack[index - 1] as? InspectorToolsScreen else { return t("return_host") }
-        return t(prior.page == .settings ? "settings_title" : prior.page.rawValue)
+        return t(prior.page == .settings ? "location_parameters" : prior.page.rawValue)
     }
     var body: some View {
         HStack(spacing: 8) {

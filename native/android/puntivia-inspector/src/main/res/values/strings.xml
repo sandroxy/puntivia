@@ -31,7 +31,7 @@
     <string name="pv_copied">Coordinates copied</string>
     <string name="pv_requests">Location requests</string>
     <string name="pv_requests_sub">Single fixes, continuous updates and first-fix deadlines</string>
-    <string name="pv_systems">Coordinates &amp; coverage</string>
+    <string name="pv_systems">Coordinate system &amp; coverage</string>
     <string name="pv_systems_sub">Session coordinates, reference pins and map selections</string>
     <string name="pv_health">Access &amp; diagnostics</string>
     <string name="pv_health_sub">Access state, provider attempts and native errors</string>
@@ -199,7 +199,7 @@
     <string name="pv_indoor_mode">Indoor mode</string>
     <string name="pv_building">Building evidence</string>
     <string name="pv_sdk_diag">SDK diagnostic</string>
-    <string name="pv_recovery">Host recovery policy</string>
+    <string name="pv_recovery">Retry when updates stop</string>
     <string name="pv_passive">Observe only</string>
     <string name="pv_legacy_recovery">Retry at 15 s, restart at 45 s</string>
     <string name="pv_sample_counts">Received / adopted</string>

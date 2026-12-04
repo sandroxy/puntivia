@@ -55,7 +55,7 @@
     <string name="pv_map_work_hint">Layers, search and routes</string>
     <string name="pv_environment_diagnostics">Environment &amp; diagnostics</string>
     <string name="pv_map_settings">Map configuration</string>
-    <string name="pv_timing_recovery">Deadlines &amp; recovery</string>
+    <string name="pv_timing_recovery">Waiting &amp; updates</string>
     <string name="pv_common_operations">Common operations</string>
     <string name="pv_indoor_service">Indoor location</string>
     <string name="pv_offline_location">Offline &amp; last location</string>
@@ -78,7 +78,7 @@
     <string name="pv_input_label">Coordinates</string>
     <string name="pv_map_feature">Map capability</string>
     <string name="pv_config_observations">Configuration &amp; observations</string>
-    <string name="pv_new_fix_deadline">First-fix deadline</string>
+    <string name="pv_new_fix_deadline">First-position wait limit</string>
     <string name="pv_orig_map">Map location</string>
     <string name="pv_orig_caller">Caller</string>
     <string name="pv_waiting_state">Waiting</string>
@@ -178,7 +178,7 @@
     <string name="pv_ring_policy">Reference ring</string>
     <string name="pv_apply_map">Apply map settings</string>
     <string name="pv_reset_map">Restore initial map settings</string>
-    <string name="pv_stale_interval">Stale after</string>
+    <string name="pv_stale_interval">Stale-position indication</string>
     <string name="pv_unset_value">Unspecified</string>
     <string name="pv_seconds_unit">Seconds</string>
     <string name="pv_save_timing">Apply to the next test</string>

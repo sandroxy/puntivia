@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pv_restore_preferred">Restore preferred configuration</string>
+    <string name="pv_draft_invalid">Complete or correct the invalid parameters before applying.</string>
+    <string name="pv_optional_value">Optional. Existing private values are hidden; enter a replacement or clear your input to remove them.</string>
+    <string name="pv_filter_threshold">Change threshold</string>
+    <string name="pv_accuracy_supported">Choose an SDK accuracy level. Actual accuracy also depends on authorization and reception.</string>
+    <string name="pv_effective_configuration">Parameters for this request</string>
+    <string name="pv_submitted_value">Submitted value</string>
+    <string name="pv_first_wait_help">Maximum wait for the first valid position after starting a request. The request ends on timeout.</string>
+    <string name="pv_stale_help">Mark the position as stale after this long without a valid update. Location tracking continues.</string>
+    <string name="pv_stale_duration">Time without a valid update</string>
+    <string name="pv_recovery_help">During continuous tracking, request an update after 15 seconds without a valid position; restart the provider after 45 seconds.</string>
+    <string name="pv_enable_notification_first">Enable automatic notifications to edit. Retained thresholds do not enable notifications while off.</string>
+    <string name="pv_set_proxy_first">Set a proxy host before editing its port and credentials.</string>
+    <string name="pv_purpose_help">A purpose preset changes several parameters. Individual settings can override them; review the changes before applying.</string>
+    <string name="pv_sensitivity_high">High</string>
+    <string name="pv_sensitivity_medium">Medium</string>
+    <string name="pv_sensitivity_low">Low</string>
+    <string name="pv_proxy_port_required">Enter a proxy port or clear the proxy host.</string>
+    <string name="pv_notification_interval_invalid">The maximum notification interval must exceed the minimum interval.</string>
+    <string name="pv_scan_interval_help">The SDK treats values below 1 second as 1 second.</string>
+</resources>

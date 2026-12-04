@@ -449,9 +449,5 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     func settings() {
         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
     }
-    func showReference(overseas: Bool = false) {
-        mapScreen.pendingReference = overseas
-        projectMap()
-        if !overseas { mapScreen.recenterFromTools() }
-    }
+
 }

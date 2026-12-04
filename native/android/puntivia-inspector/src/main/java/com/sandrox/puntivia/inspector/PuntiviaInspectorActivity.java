@@ -131,7 +131,6 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
     LocationFix displayedFix() { return fix; }
     private InspectorMapContext context = InspectorMapContext.device();
-    private boolean pendingReference;
     private LocationProblem locationError, mapError;
     @Override
     protected void onCreate(Bundle state) {
@@ -470,7 +469,6 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         for (InspectorTools section : sections) section.clear();
         fix = null;
         context = InspectorMapContext.device();
-        pendingReference = false;
         locationError = null;
         mapError = null;
         failedMap = false;
@@ -605,10 +603,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             mapVisible = true;
             map.onResume();
         }
-        if (pendingReference && map != null) {
-            pendingReference = false;
-            select(new GeoPoint(35.68124, 139.76712, CoordinateSystem.WGS84));
-        }
+
     }
     private GeoPoint viewportTarget;
     private Float viewportZoom;
@@ -727,11 +722,6 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             mapError = e;
         }
         render();
-    }
-    void showReference(boolean overseas) {
-        pendingReference = overseas;
-        projectMap();
-        if (!overseas) recenter();
     }
     void stopMapWatch() {
         mapRequests.stop();

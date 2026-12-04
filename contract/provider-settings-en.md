@@ -2,11 +2,15 @@
 
 A new provider applies the selected profile. A subscriber joining an existing watch shares its provider and configuration. Both subscription types require their own positive first-fix deadline in milliseconds. The Android SDK network timeout and the iOS single-fix and reverse-geocoding timeouts apply to separate operations.
 
-Start with `initial` or `vendorDefaults`. Set one value with `with`, omit an individual setter with Android `followingSdk` or iOS `followingSDK`, and remove an override with `with(key, null)` or `with(key, nil)`. The request snapshot separates redacted submitted `arguments` from client `values`. Required call arguments, locally handled indoor requests and the iOS heading calibration delegate have no independent SDK getter.
+The native API offers `initial` (the project’s preferred values) and `vendorDefaults` (SDK initialization), independently of the Inspector editing interface. Set one value with `with`, omit an individual setter with Android `followingSdk` or iOS `followingSDK`, and remove an override with `with(key, null)` or `with(key, nil)`. The request snapshot separates redacted submitted `arguments` from client `values`. Required call arguments, locally handled indoor requests and the iOS heading calibration delegate have no independent SDK getter.
 
 Inspector uses one global draft and applies shared values to both request paths, retaining request-exclusive options in the same catalog. Returning to the standalone map or recentering naturally creates the appropriate new request. An embedded inspector observes the host by default and requires the host to enable configuration tests.
 
 The standalone inspector uses continuous shared values as its common baseline while retaining single-only arguments. Android derives the SDK one-shot flag from recentering or continuous operation and uses a common initial GNSS notification value. iOS maps one Include address preference to both native request APIs, including SDK-default and explicit settings. Independent profile APIs remain available to other SDK hosts. The configuration page previews intended values; historical submitted arguments and provider readbacks remain tied to the actual request.
+
+Inspector edits parameter values directly, retaining a draft for the current application session without automatic navigation. Unfinished or invalid input reverts to the previous valid draft value when leaving the editor, without creating a pending change. Valid changes, first-position deadlines, stale indication and Android retries are applied together. Restore preferred configuration changes only the draft. Coordinate system and coverage remain host-owned next-launch preferences. The editor has no generic custom switch, source categories or whole-profile SDK reset; native setter omission semantics are unchanged.
+
+Choosing an Android purpose preset replaces earlier overrides of the fields it controls; later individual edits remain possible. Location mode similarly updates GNSS and legacy priority. Explicitly disabling notifications wins over retained intervals. A proxy host requires a valid port and maximum notification interval must exceed minimum before Apply. The iOS accuracy menu offers the seven documented constants in the current SDK; positive-meter API pass-through is not another official level. The automatic-pause control offers on/off. Native `system` still reads a Core Location manager's default Boolean and is not a third Baidu enum.
 
 ## Requests and observations
 
@@ -52,7 +56,7 @@ Standalone history uses the app's no-backup directory and a serial worker. Reten
 | Minimum notification interval · `AUTO_MIN_MS` | 0…2147482647 ms | 0 | inherit | Only with automatic notifications. Configure maximum above minimum. |
 | Minimum notification distance · `AUTO_DISTANCE_M` | 0…2147483647 m | 0 | inherit | Only with automatic notifications. |
 | Notification sensitivity · `AUTO_SENSITIVITY` | 0.5 / 0.3 / 0.1 | 0.5 | inherit | Only with automatic notifications. High 0.5, medium 0.3, low 0.1. |
-| Maximum notification interval · `AUTO_MAX_MS` | 10000…2147483647 ms | 0 | inherit | A positive maximum enables automatic notifications. Disable via automatic mode. |
+| Maximum notification interval · `AUTO_MAX_MS` | 10000…2147483647 ms | 0 | inherit | A positive maximum enables notifications unless explicitly disabled. Explicit off wins over retained intervals. |
 | Enable SDK cache · `SDK_CACHE` | true / false | true | inherit | Independent from the legacy disable-location-cache field. Added since the online SDK. |
 | Disable legacy location cache · `DISABLE_LOC_CACHE` | true / false | true | inherit | Legacy disableCache flag. The current SDK also exposes enableCache. |
 | System network fallback · `SYSTEM_FALLBACK` | true / false | true | inherit | Network fallback. Old SDK has no equivalent switch. |

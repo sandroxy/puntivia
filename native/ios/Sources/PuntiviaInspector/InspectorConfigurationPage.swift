@@ -7,12 +7,6 @@ import PuntiviaLocation
     unowned let screen: InspectorToolsScreen
     @ObservedObject var editor: InspectorConfigurationEditor
     @State private var query = ""
-    @State private var input = ""
-    @State private var choice: String?
-    private enum WriteMode { case omitted, disabled, value }
-    @State private var mode: WriteMode = .omitted
-    @State private var invalid = false
-    @State private var initializedField = false
     @State private var group = 0
     @State private var expandedObservations: Set<String> = []
     private var owner: PuntiviaInspectorController { screen.owner }
@@ -70,49 +64,37 @@ import PuntiviaLocation
         default: EmptyView()
         }
     }
-    private func profile(_ run: ProviderConfiguration) -> String {
-        t(!run.overrides.isEmpty ? "profile_custom" : run.usesVendorDefaults ? "vendor_profile" : "profile_first")
+    private var active: BaiduLocationSettings { editor.applied }
+    private var timingChanges: [(String, String, String)] {
+        let policy = owner.requestPolicy
+        var changes: [(String, String, String)] = []
+        if InspectorConfigurationEditor.millis(editor.deadline) != policy.firstFixTimeoutMs {
+            changes.append((t("new_fix_deadline"), InspectorConfigurationEditor.seconds(policy.firstFixTimeoutMs) + " s", editor.deadline + " s"))
+        }
+        let next = editor.checksStale ? InspectorConfigurationEditor.millis(editor.stale) : nil
+        if next != policy.staleAfterMs || editor.checksStale && next == nil {
+            changes.append((t("stale_interval"), policy.staleAfterMs.map { InspectorConfigurationEditor.seconds($0) + " s" } ?? t("off_label"), editor.checksStale ? editor.stale + " s" : t("off_label")))
+        }
+        return changes
     }
-    private var active: BaiduLocationSettings { runtime.watchSettings }
     private var changed: Bool {
-        active.usesVendorDefaults != editor.draft.usesVendorDefaults
-            || InspectorConfigurationEditor.options.contains { !active.hasSameOverride($0, as: editor.draft) }
+        !timingChanges.isEmpty || InspectorConfigurationEditor.options.contains { editor.changed($0, from: active) }
     }
     @ViewBuilder private var navigationActions: some View {
-        if screen.page == .field {
-            InspectorNavigationActions(t: t, primary: .init(id: "saveSetting", title: t("save"), perform: commitField))
-        } else if screen.page == .settings {
-            InspectorNavigationActions(t: t, menuTitle: t("reset_parameters"),
-                primary: .init(id: "applyProfile", title: t("apply"), enabled: owner.allowsConfigurationTests && changed, perform: screen.applyProfile),
-                secondary: [
-                    .init(id: "vendorDefaults", title: t("vendor_profile"), perform: { editor.draft = .vendorDefaults }),
-                    .init(id: "restoreInitial", title: t("initial_reset"), perform: { editor.draft = .initial })
-                ])
-        }
-    }
-    private func commitField() {
-        switch mode {
-        case .omitted:
-            if let base = try? editor.draft.with(editor.field, nil) {
-                editor.draft = InspectorConfigurationEditor.arguments(base)[editor.field.rawValue] == nil
-                    ? base : base.followingSDK(editor.field)
-                screen.back()
-            }
-        case .disabled: save("-1")
-        case .value:
-            guard let value = editor.field.metadata.choices.isEmpty || !input.isEmpty ? input : choice,
-                  !value.isEmpty else { invalid = true; return }
-            save(value)
+        if screen.page == .settings {
+            InspectorNavigationActions(t: t,
+                primary: .init(id: "applyProfile", title: t("apply"), enabled: owner.allowsConfigurationTests && changed && editor.invalid.isEmpty && editor.timingValid, perform: screen.applyProfile),
+                secondary: [.init(id: "restorePreferred", title: t("restore_preferred"), icon: "arrow.counterclockwise", perform: editor.restorePreferred)])
         }
     }
     private var settings: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button { screen.open(.systems) } label: {
-                UI.row(t("crs_label"), value: runtime.coordinateSystem.displayName,
-                    hint: t(owner.policy.map { $0.preferredSystem() != runtime.coordinateSystem } == true
-                        ? "restart_pending" : "coordinate_shared"), icon: "chevron")
+                UI.row(t("systems"), value: runtime.coordinateSystem.displayName,
+                    hint: t("coordinate_shared"), icon: "chevron")
             }.buttonStyle(InspectorRowStyle()).toolPanel().accessibilityIdentifier("puntivia.configSystem")
             differences
+            if !editor.invalid.isEmpty || !editor.timingValid { note(t("draft_invalid")).foregroundColor(UI.color(.pvBad)) }
             if editor.sharing { note(t("sharedProvider")) }
             if let error = editor.error { Text(error).font(UI.font(13)).foregroundColor(UI.color(.pvBad)).padding(.vertical, 10) }
             Button { screen.open(.catalog) } label: {
@@ -126,36 +108,25 @@ import PuntiviaLocation
             button(t("timing_recovery"), id: "timing") { screen.open(.timing) }
                 .toolPanel().padding(.top, 16)
             if !owner.allowsConfigurationTests { note(t("settings_locked")) }
-        }
+        }.onAppear { editor.loadTiming(owner.requestPolicy) }
     }
     @ViewBuilder private var differences: some View {
         let prior = InspectorConfigurationEditor.preview(active)
-        let keys = InspectorConfigurationEditor.options.filter {
-            prior[$0.rawValue] != values[$0.rawValue] || !active.hasSameOverride($0, as: editor.draft)
-        }
-        let sourceChanged = active.usesVendorDefaults != editor.draft.usesVendorDefaults
-        if !keys.isEmpty || sourceChanged {
-            UI.section(String(format: t("pending_count"), keys.count + (sourceChanged ? 1 : 0)))
+        let keys = InspectorConfigurationEditor.options.filter { editor.changed($0, from: active) }
+        if !keys.isEmpty || !timingChanges.isEmpty {
+            UI.section(String(format: t("pending_count"), keys.count + timingChanges.count))
             VStack(spacing: 0) {
-                if sourceChanged {
-                    difference(t("parameter_source"), old: t(active.usesVendorDefaults ? "vendor_profile" : "initial_profile"),
-                        new: t(editor.draft.usesVendorDefaults ? "vendor_profile" : "initial_profile"))
-                    if !keys.isEmpty { UI.rule }
-                }
                 ForEach(keys, id: \.self) { key in
-                    let sameValue = prior[key.rawValue] == values[key.rawValue]
-                    let privateChange = sameValue && key.metadata.domain == "private" && intent(key, in: active) == intent(key, in: editor.draft)
-                    difference(label(key),
-                        old: sameValue ? intent(key, in: active) : value(key, prior[key.rawValue]),
-                        new: privateChange ? t("private_value_changed") : sameValue ? intent(key, in: editor.draft) : value(key, values[key.rawValue]))
-                    if key != keys.last { UI.rule }
+                    difference(label(key), old: value(key, prior[key.rawValue]),
+                        new: editor.invalid.contains(key) ? t("invalid_input") : key.metadata.domain == "private" ? t("private_value_changed") : value(key, values[key.rawValue]))
+                    if key != keys.last || !timingChanges.isEmpty { UI.rule }
+                }
+                ForEach(Array(timingChanges.enumerated()), id: \.offset) { index, change in
+                    difference(change.0, old: change.1, new: change.2)
+                    if index != timingChanges.count - 1 { UI.rule }
                 }
             }.toolPanel().accessibilityIdentifier("puntivia.pendingChanges")
         }
-    }
-    private func intent(_ key: Option, in settings: BaiduLocationSettings) -> String {
-        t(settings.followsSDK(key) ? "follow_sdk" : settings.overrides(key) ? "explicit_write" :
-            settings.usesVendorDefaults ? "sdk_default" : "initial_profile")
     }
     private func difference(_ title: String, old: String, new: String) -> some View {
         VStack(alignment: .leading, spacing: 7) {
@@ -176,10 +147,9 @@ import PuntiviaLocation
         }
     }
     private func rowValue(_ key: Option) -> String {
-        if let v = InspectorConfigurationEditor.arguments(editor.draft)[key.rawValue] { return value(key, v) }
-        if key == .singleNetwork { return value(key, values[key.rawValue]) }
-        return t("follow_sdk") + " · "
-            + (key == .distanceFilter ? t("no_filter") : value(key, values[key.rawValue]))
+        if editor.invalid.contains(key) { return t("invalid_input") }
+        if (key == .distanceFilter || key == .headingFilter) && values[key.rawValue] == "-1" { return t("no_filter") }
+        return value(key, values[key.rawValue])
     }
     private func category(_ key: Option) -> Int {
         switch key {
@@ -209,7 +179,7 @@ import PuntiviaLocation
     }
     private func fieldRange(_ key: Option) -> String {
         let bounds = key.metadata.domain.components(separatedBy: ":")
-        return bounds.count == 3 ? value(key, bounds[1]) + " – " + value(key, bounds[2]) : ""
+        return bounds.count == 3 && (Double(bounds[2]) ?? 0) <= 1_000_000 ? value(key, bounds[1]) + " – " + value(key, bounds[2]) : ""
     }
     private func fieldProblem(_ input: String, key: Option) -> String? {
         if input.isEmpty && !key.metadata.choices.isEmpty { return nil }
@@ -220,64 +190,42 @@ import PuntiviaLocation
             return bounds.count == 3 ? String(format: t("input_range"), value(key, bounds[1]), value(key, bounds[2])) : t("invalid_input")
         }
     }
-    private func save(_ value: String?) {
-        do { editor.draft = try editor.draft.with(editor.field, value); screen.back() }
-        catch { invalid = true }
-    }
     private var edit: some View {
         let key = editor.field, meta = key.metadata
         let filter = key == .distanceFilter || key == .headingFilter
-        let applicable = InspectorConfigurationEditor.options.contains(key)
-        return VStack(alignment: .leading, spacing: 0) {
-            if applicable {
-                let modes: [WriteMode] = filter ? [.omitted, .disabled, .value] : [.omitted, .value]
-                if filter {
-                InspectorChoiceField(t: t, title: t("setting_intent"), id: "settingIntent", names:
-                    modes.map {
-                        t($0 == .omitted ? "omit_write" : $0 == .disabled ? "disable_filter" : "explicit_write")
-                    },
-                    ids: modes.map { $0 == .omitted ? "intentOmit" : $0 == .disabled ? "intentOff" : "intentWrite" },
-                    index: modes.firstIndex(of: mode) ?? 0, hint: t("draft_only")
-                ) { index in
-                    mode = modes[index]; invalid = false
-                }.padding(.bottom, 8)
-                } else {
-                    InspectorToggleRow(title: t("custom_setting"), hint: t("draft_only"), id: "settingIntent",
-                        isOn: Binding(get: { mode == .value }, set: { enabled in
-                            mode = enabled ? .value : .omitted
-                            if enabled && meta.domain == "bool" {
-                                if choice != "true" && choice != "false" { choice = "false" }
-                                input = ""
-                            } else if enabled && choice == nil { choice = values[key.rawValue] }
-                        })).toolPanel().padding(.bottom, 10)
-                }
-            }
-            if applicable && mode == .value && meta.domain == "bool" {
-                let available = !((key == .indoor && runtime.indoorAvailability != "available") ||
-                    (key == .backgroundUpdates && !(Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String] ?? []).contains("location")))
-                InspectorToggleRow(title: label(key), id: "settingChoice", isOn: Binding(
-                    get: { choice == "true" }, set: { choice = $0 ? "true" : "false"; input = "" }))
-                    .disabled(!available && choice != "true").toolPanel()
-            } else if applicable && mode == .value && !meta.choices.isEmpty {
+        let raw = editor.input(key)
+        let choices = key == .pausesAutomatically ? ["true", "false"] : meta.choices
+        let boolean = meta.domain == "bool" || key == .pausesAutomatically
+        let available = !((key == .indoor && runtime.indoorAvailability != "available") ||
+            (key == .backgroundUpdates && !(Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String] ?? []).contains("location")))
+        return VStack(alignment: .leading, spacing: 12) {
+            if filter {
                 InspectorChoiceField(t: t, title: label(key), id: "settingChoice",
-                    names: meta.choices.map { value(key, $0) }, ids: meta.choices.map { "choice." + $0 },
-                    index: meta.choices.firstIndex(of: choice ?? "") ?? -1, hint: t("draft_only"),
-                    enabled: meta.choices.map { value in
-                        value != "true" || !((key == .indoor && runtime.indoorAvailability != "available") ||
-                            (key == .backgroundUpdates && !(Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String] ?? []).contains("location")))
-                    }) {
-                        choice = meta.choices[$0]; input = ""
+                    names: [t("no_filter"), t("filter_threshold")], ids: ["choice.noFilter", "choice.threshold"], index: raw == "-1" ? 0 : 1) {
+                        if $0 == 0 { editor.edit(key, "-1") } else { editor.typeInput(key, "") }
                     }
+            } else if boolean && (raw == "true" || raw == "false") {
+                InspectorToggleRow(title: label(key), id: "settingChoice", isOn: Binding(
+                    get: { editor.input(key) == "true" }, set: { editor.edit(key, $0 ? "true" : "false") }))
+                    .disabled(!available && raw != "true").toolPanel()
+            } else if !choices.isEmpty {
+                InspectorChoiceField(t: t, title: label(key), id: "settingChoice",
+                    names: choices.map { value(key, $0) }, ids: choices.map { "choice." + $0 },
+                    index: choices.firstIndex(of: raw) ?? -1, enabled: choices.map { $0 != "true" || available }) {
+                        editor.edit(key, choices[$0])
+                    }
+                if key == .desiredAccuracy && !choices.contains(raw) { UI.fact(t("applied_value"), value: value(key, raw)).toolPanel() }
             }
-            if applicable && mode == .value && (meta.choices.isEmpty || key == .desiredAccuracy) {
+            if (choices.isEmpty || filter) && (!filter || raw != "-1") {
                 let unit = meta.domain.components(separatedBy: ":").first ?? ""
-                let suffix = unit == "m" ? t("input_metres") : unit == "s" ? t("input_seconds") : unit == "°" ? "°" : ""
-                InspectorInputField(t: t, title: label(key),
-                    placeholder: t(meta.domain == "private" ? "input_private" : key == .desiredAccuracy ? "custom_value" : "input_number"),
-                    id: "settingInput", text: $input, kind: meta.domain == "private" ? .secret : unit == "s" ? .integer : .number,
-                    unit: suffix, helper: fieldRange(key), error: invalid ? fieldProblem(input, key: key) : nil,
-                    validation: { fieldProblem($0, key: key) }).padding(.top, 10)
-                    .onChange(of: input) { _ in invalid = false }
+                InspectorInputField(t: t, title: filter ? t("filter_threshold") : label(key),
+                    placeholder: t(meta.domain == "private" ? "input_private" : "input_number"),
+                    id: "settingInput", text: Binding(get: { editor.input(key) }, set: { editor.typeInput(key, $0) }),
+                    kind: meta.domain == "private" ? .secret : unit == "s" ? .integer : .number,
+                    unit: unit == "m" ? t("input_metres") : unit == "s" ? t("input_seconds") : unit == "°" ? "°" : "",
+                    helper: meta.domain == "private" ? t("optional_value") : fieldRange(key),
+                    error: editor.invalid.contains(key) ? fieldProblem(raw, key: key) : nil,
+                    validation: { meta.domain == "private" && $0.isEmpty ? nil : fieldProblem($0, key: key) })
             }
             if key == .indoor {
                 note(t(runtime.indoorAvailability))
@@ -285,36 +233,11 @@ import PuntiviaLocation
                     button(t("authorizeBluetooth"), id: "indoorAuthorization", command: true, action: ask)
                 }
             }
-            note(key == .continuousAddress ? t("address_shared") : key.condition(chinese: t.usesChineseLabels))
-            if key == .desiredAccuracy { note(t("accuracy_authorization_hint")) }
-            UI.section(t("profile_defaults"))
-            VStack(spacing: 0) {
-                UI.fact(t("applies"), value: t("new_provider")); UI.rule
-                UI.fact(t("sdk_default"), value: value(key, meta.vendorDefault)); UI.rule
-                UI.fact(t("initial_value"), value: value(key, InspectorConfigurationEditor.preview(.initial)[key.rawValue]))
-                UI.rule
-                UI.fact(
-                    t("draft_write"),
-                    value: InspectorConfigurationEditor.arguments(editor.draft)[key.rawValue].map { value(key, $0) }
-                        ?? t("omit_write"))
-                UI.rule
-                UI.fact(t("applied_value"), value: InspectorConfigurationEditor.arguments(active)[key.rawValue].map { value(key, $0) } ?? t("omit_write"))
-                UI.rule
-                let last = runtime.configurations.last(where: { $0.single == InspectorConfigurationEditor.isSingleOnly(key) })
-                UI.fact(t("latest_readback"), value: last?.values[key.rawValue].map { value(key, $0) } ?? t("unknown"),
-                       hint: last.map { "#\($0.attempt) · " + t.preciseClock($0.configuredAt) } ?? t("not_yet_read_back"))
-            }.toolPanel()
-            note(key == .continuousAddress ? "locatingWithReGeocode / requestLocationWithReGeocode" : key.sdkName)
-            if editor.draft.overrides(key) { button(t("inherit_setting"), id: "inherit", command: true) { save(nil) } }
-        }.onAppear {
-            guard !initializedField else { return }
-            initializedField = true
-            let argument = InspectorConfigurationEditor.arguments(editor.draft)[key.rawValue]
-            mode = argument == nil ? .omitted : filter && argument == "-1" ? .disabled : .value
-            choice = argument ?? (meta.domain == "bool" ? values[key.rawValue] : nil)
-            input =
-                key == .userID || (key == .desiredAccuracy && meta.choices.contains(argument ?? "")) || argument == "-1"
-                ? "" : argument ?? ""
+            note(key == .continuousAddress ? t("address_shared") : key == .desiredAccuracy ? t("accuracy_supported") : key.condition(chinese: t.usesChineseLabels))
+            if editor.changed(key, from: active) {
+                UI.fact(t("applied_value"), value: value(key, InspectorConfigurationEditor.preview(active)[key.rawValue])).toolPanel()
+            }
+            note(t("sdk_field") + "：" + (key == .continuousAddress ? "locatingWithReGeocode / requestLocationWithReGeocode" : key.sdkName))
         }
     }
     private var selectedRequest: LocationRequestSnapshot? {
@@ -357,11 +280,11 @@ import PuntiviaLocation
         if let run = selectedRequest?.configuration {
             VStack(alignment: .leading, spacing: 7) {
                 Text(t(run.single ? "profile_once" : "profile_watch") + "   ·   #\(run.attempt)").font(UI.font(12))
-                Text(profile(run)).font(UI.font(23, .bold))
+                Text(t("effective_configuration")).font(UI.font(23, .bold))
                 Text(run.providerVersion + " · " + run.coordinateSystem.rawValue).font(UI.font(12))
             }.padding(15).frame(maxWidth: .infinity, alignment: .leading).toolPanel(.pvWash).padding(.top, 12)
             if let prior = runtime.configurations.last(where: { $0.attempt < run.attempt && $0.single == run.single }) {
-                let changed = Option.allCases.filter { prior.values[$0.rawValue] != run.values[$0.rawValue] || prior.overrides.contains($0) != run.overrides.contains($0) }
+                let changed = Option.allCases.filter { prior.values[$0.rawValue] != run.values[$0.rawValue] }
                 if !changed.isEmpty {
                     UI.section(t("profile_diff"), aside: String(changed.count))
                     VStack(spacing: 0) {
@@ -378,7 +301,7 @@ import PuntiviaLocation
                     if key != Option.allCases.first { UI.rule }
                     let written = run.arguments[key.rawValue]
                     UI.row(label(key), value: key.applies(single: run.single) ? value(key, run.values[key.rawValue]) : "—",
-                           hint: written.map { t(run.overrides.contains(key) ? "profile_explicit" : "profile_first") + " · " + value(key, $0) } ?? t("sdk_default"))
+                           hint: written.map { t("submitted_value") + " · " + value(key, $0) })
                         .accessibilityElement(children: .ignore).accessibilityLabel(label(key))
                         .accessibilityValue(key.applies(single: run.single) ? value(key, run.values[key.rawValue]) : "—")
                         .accessibilityIdentifier("puntivia.effective." + key.rawValue)
@@ -440,7 +363,7 @@ import PuntiviaLocation
             let item = selectedRequest
             let latest = item?.lastCallback
             if let run = item?.configuration {
-                Text("#\(run.attempt) · " + profile(run)).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.bottom, 12)
+                Text("#\(run.attempt) · " + t("effective_configuration")).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.bottom, 12)
             }
             UI.row(
                 t(

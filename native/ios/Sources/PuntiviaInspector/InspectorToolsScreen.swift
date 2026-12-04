@@ -35,7 +35,6 @@ final class ToolUpdates: ObservableObject {}
   private(set) var single: Subscription?, continuous: Subscription?
   private var geocoder: PuntiviaGeocoder?, addressRequest: Subscription?
   var lookupPoint: GeoPoint?, lookupResult: PlaceAddress?, lookupError: String?
-  private(set) var referenceAddress: String?
   private(set) var sample: LocationFix?, problem: LocationProblem?
   private(set) var status = "idle"
   var timeout: Int { owner.requestPolicy.firstFixTimeoutMs }
@@ -47,7 +46,6 @@ final class ToolUpdates: ObservableObject {}
   }
   private(set) var firstFixSeconds: Double?
   private var started = ProcessInfo.processInfo.systemUptime
-  var lookupText: String? { addressRequest == nil ? referenceAddress : t("address_loading") }
   var t: InspectorText { owner.copy }
   var observed: [DiagnosticEvent] { owner.runtime.recentDiagnostics }
 
@@ -79,6 +77,7 @@ final class ToolUpdates: ObservableObject {}
   override func viewWillDisappear(_ animated: Bool) {
     super.viewWillDisappear(animated)
     view.endEditing(true)
+    finishParameterEditing()
     if isMovingFromParent || isBeingDismissed {
       stopOwned()
       mapTools.leave(page); stopSearch(); if sharedLocationTools == nil { locationTools.leave() }
@@ -118,6 +117,7 @@ final class ToolUpdates: ObservableObject {}
     if page == .settings {
       let editor = owner.configurationEditor
       editor.load(owner.runtime)
+      editor.loadTiming(owner.requestPolicy)
     }
     let target = page == .requests ? owner.requestScreen : InspectorToolsScreen(owner: owner, page: page)
     if page == .snapshot || page == .callbacks {
@@ -172,20 +172,27 @@ final class ToolUpdates: ObservableObject {}
   func applyProfile() {
     guard owner.allowsConfigurationTests else { return }
     let editor = owner.configurationEditor
+    guard editor.invalid.isEmpty && editor.timingValid else { editor.error = t("draft_invalid"); return }
     editor.sharing = false
     owner.stopToolRequests()
     owner.mapScreen.suspend()
     if owner.runtime.hasActiveRequests { editor.sharing = true; return }
-    do { try InspectorConfigurationEditor.apply(editor.draft, to: owner.runtime); editor.error = nil }
+    do { try InspectorConfigurationEditor.apply(editor.draft, to: owner.runtime); editor.applyTiming(owner.requestPolicy); editor.applied = editor.draft; editor.error = nil }
     catch { editor.error = error.localizedDescription }
     refreshValues()
   }
+  private func finishParameterEditing() {
+    if page == .field { owner.configurationEditor.finishInputs() }
+    if page == .timing { owner.configurationEditor.finishTiming() }
+  }
   func back() {
+    view.endEditing(true); finishParameterEditing()
     navigationController?.popViewController(animated: !backToMap)
     if backToMap { showMap() }
   }
   func showMap() { owner.selectTab(0) }
   func pauseForTab() {
+    view.endEditing(true); finishParameterEditing()
     stopSearch()
     stopOwned()
   }
@@ -220,7 +227,7 @@ final class ToolUpdates: ObservableObject {}
   func clearPrivate() {
     locationTools.clear()
     stopSearch()
-    referenceAddress = nil; lookupPoint = nil; lookupResult = nil; lookupError = nil
+    lookupPoint = nil; lookupResult = nil; lookupError = nil
     stopOwned()
     sample = nil
     lastTestID = nil
@@ -244,33 +251,6 @@ final class ToolUpdates: ObservableObject {}
         self.stopSearch(); self.refreshValues()
       }
     } catch let e as LocationProblem { lookupError = t.problem(e); stopSearch() } catch { stopSearch() }
-    refreshValues()
-  }
-  func lookupReference() {
-    guard owner.runtime.hasConsent else {
-      owner.askConsent()
-      return
-    }
-    stopSearch()
-    do {
-      guard let point = owner.mapScreen.selectedCoordinate ?? owner.mapScreen.fix?.coordinate else {
-        referenceAddress = t("endpoint_missing"); refreshValues(); return
-      }
-      let client = try PuntiviaGeocoder(runtime: owner.runtime)
-      geocoder = client
-      addressRequest = try client.lookup(point) { [weak self] result in
-        guard let self else { return }
-        switch result {
-        case .success(let value): self.referenceAddress = value.formatted
-        case .failure(let error): self.referenceAddress = self.t.problem(error)
-        }
-        self.stopSearch()
-        self.refreshValues()
-      }
-    } catch let error as LocationProblem {
-      referenceAddress = t.problem(error)
-      stopSearch()
-    } catch { stopSearch() }
     refreshValues()
   }
   func run(once: Bool) {
