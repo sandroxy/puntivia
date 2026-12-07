@@ -14,7 +14,7 @@ import static com.sandrox.puntivia.inspector.R.string.*;
 final class InspectorTools {
     enum Page {
         HOME, HISTORY, HISTORY_RECORD, HISTORY_DIAGNOSTICS, APPLICATION, ACCESS,
-        PREFERENCES,
+        PREFERENCES, GEOCODING, REVERSE_GEOCODING, COORDINATE_CONVERSION,
         LOCATION_LAB,
         MAP_DIRECTORY,
         GUIDE,
@@ -55,6 +55,7 @@ final class InspectorTools {
     private final InspectorMapDirectory directory;
     final InspectorLocationServices services;
     final InspectorMapLab maps;
+    private final InspectorCoordinateTools coordinates;
     private InspectorToolLayout.Row singleRow, watchRow, base, area, sampleAccuracy,
             sampleSystem, cold;
     private InspectorToolLayout.Row[] access;
@@ -96,6 +97,7 @@ final class InspectorTools {
         layout = new InspectorToolLayout(ui, ui.toolPages[tabIndex - 1]);
         maps = new InspectorMapLab(host, this, layout);
         services = new InspectorLocationServices(host, this, layout);
+        coordinates = new InspectorCoordinateTools(host, this, layout);
         settings = new InspectorSettings(host, this, layout);
         directory = new InspectorMapDirectory(host, this, layout);
         mapSettings = new InspectorMapSettings(host, this, layout);
@@ -224,6 +226,7 @@ final class InspectorTools {
                 positions.remove(selected);
             }
         }
+        if (InspectorCoordinateTools.handles(page) && page != selected) coordinates.close();
         if (page == Page.GUIDE && page != selected)
             directory.clear();
         if (maps.handles(page) && page != selected)
@@ -257,6 +260,8 @@ final class InspectorTools {
         consentButton = null;
         cold = null;
         switch (page) {
+            case GEOCODING: case REVERSE_GEOCODING: case COORDINATE_CONVERSION:
+                coordinates.show(); break;
             case HOME:
                 homePage();
                 break;
@@ -362,6 +367,7 @@ final class InspectorTools {
     }
     private void homePage() { new InspectorTaskMenu(host, this, layout).home(); }
     int title(Page page) {
+        if (InspectorCoordinateTools.handles(page)) return InspectorCoordinateTools.title(page);
         return page == Page.HISTORY          ? pv_history
                 : page == Page.HISTORY_DIAGNOSTICS ? pv_history_diagnostics
                 : page == Page.HISTORY_RECORD ? pv_history_record
@@ -750,6 +756,7 @@ final class InspectorTools {
         settings.finishInput();
     }
     void stopOwned() {
+        coordinates.close();
         finishParameterEditing();
         services.releaseForeground();
         if (gettingOne || watching)

@@ -210,15 +210,15 @@ final class InspectorHistoryPage {
         Map<String,String> fields = selected.fields;
         layout.section(pv_history_position);
         LinearLayout position = layout.panel();
-        String point = fields.containsKey("latitude") ? fields.get("latitude") + ", " + fields.get("longitude") + " · " + fields.get("coordinateSystem") : null;
-        String displayPoint = point == null ? null : String.format(Locale.US, "%.6f, %.6f · %s", Double.parseDouble(fields.get("latitude")), Double.parseDouble(fields.get("longitude")), fields.get("coordinateSystem").toUpperCase(Locale.ROOT));
+        String point = fields.containsKey("latitude") ? fields.get("longitude") + "," + fields.get("latitude") : null;
+        String displayPoint = point == null ? null : String.format(Locale.US, "%.8f,%.8f · %s", Double.parseDouble(fields.get("longitude")), Double.parseDouble(fields.get("latitude")), fields.get("coordinateSystem").toUpperCase(Locale.ROOT));
         layout.row(position, "historyPosition", displayPoint == null ? s(pv_history_no_coordinate) : displayPoint, "", 0, null);
         if (point != null) layout.command(position, "historyShowMap", s(pv_show_on_map), "", R.drawable.pv_map, false, () -> {
             try { host.showHistory(selected); mapError = null; }
             catch (com.sandrox.puntivia.location.LocationProblem error) { mapError = error; tools.replace(InspectorTools.Page.HISTORY_RECORD); }
         });
         if (point != null) layout.command(position, "historyCopy", s(pv_history_copy), "", R.drawable.pv_copy, false,
-                () -> host.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText(s(pv_history_position), point)));
+                () -> { host.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText(s(pv_history_position), point)); host.notification.show(layout.surface.navigation, InspectorNotification.Kind.SUCCESS, s(pv_copied)); });
         fact(position, pv_history_accuracy, fields.containsKey("accuracyMeters")
                 ? String.format(locale(), "%.1f m", Double.parseDouble(fields.get("accuracyMeters"))) : s(pv_field_absent));
         String permission = fields.get("permission");

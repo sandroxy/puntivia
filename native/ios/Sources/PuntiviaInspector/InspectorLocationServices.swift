@@ -95,9 +95,9 @@ import SwiftUI
             let value: String
             switch key {
             case "coverage_query": value = try ops.covers(point) ? t("coverage_yes") : t("coverage_no")
-            case "convert_query": value = t.point(try ops.convert(point, to: .bd09ll))
             default:
-                let metres = try ops.project(point)
+                let bd = try CoordinateTransforms.convert(point, to: .bd09ll, region: ops.covers(point) ? .domestic : .overseas)
+                let metres = try BaiduMercator.project(bd)
                 value = String(format: "BD-09MC %.1f, %.1f m", metres.easting, metres.northing)
             }
             record(t.point(point) + " → " + value)
@@ -166,11 +166,7 @@ import SwiftUI
         else { throw LocationProblem("invalidGeometry", stage: "geofence") }
         guard let monitor else { throw LocationProblem("closed", stage: "geofence") }
         let points = try coordinates.components(separatedBy: .newlines).filter { !$0.isEmpty }.map { line -> GeoPoint in
-            let parts = line.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespaces) }
-            guard parts.count == 2, let latitude = Double(parts[0]), let longitude = Double(parts[1]) else {
-                throw LocationProblem("invalidCoordinate", stage: "geofence")
-            }
-            return try GeoPoint(latitude: latitude, longitude: longitude, coordinateSystem: runtime.coordinateSystem)
+            return try InspectorCoordinateText.parse(line, system: runtime.coordinateSystem)
         }
         let id: String
         if polygon { id = try monitor.polygon(label: label, vertices: points) }
@@ -183,7 +179,7 @@ import SwiftUI
         record(t("request_pending") + " · " + id)
     }
     func seedGeometry() {
-        if let point = fix?.coordinate { coordinates = String(format: "%.6f, %.6f", locale: Locale(identifier: "en_US_POSIX"), point.latitude, point.longitude) }
+        if let point = fix?.coordinate { coordinates = InspectorCoordinateText.format(point) }
     }
     func startTransitions() throws { try monitor?.setActions([.enter, .exit, .stay]); record(t("actions_fences")) }
     func remove(_ id: String) throws { if try monitor?.remove(id) == true { record(t("remove_fence") + " · " + id) } }

@@ -60,8 +60,8 @@ import UIKit
     nearby.isHidden = point == nil; nearby.setTitle(text("reverse_pick"), for: .normal)
     if let point {
       caption.text = text("geo_axes") + "  ·  " + point.coordinateSystem.displayName
-      for (i, v) in [point.latitude, point.longitude].enumerated() {
-        axes[i].text = i == 0 ? (v < 0 ? "S" : "N") : (v < 0 ? "W" : "E")
+      for (i, v) in [point.longitude, point.latitude].enumerated() {
+        axes[i].text = i == 0 ? (v < 0 ? "W" : "E") : (v < 0 ? "S" : "N")
         numbers[i].font = InspectorStyle.monospaced(17, .medium)
         numbers[i].text = String(format: "%.6f°", abs(v))
       }

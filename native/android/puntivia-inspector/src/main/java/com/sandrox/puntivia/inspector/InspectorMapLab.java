@@ -335,7 +335,7 @@ final class InspectorMapLab {
         }
     }
     private GeoPoint parse(String value) { return InspectorLocationServices.parse(value, host.runtime.coordinateSystem); }
-    private static String coordinates(GeoPoint point) { return String.format(Locale.ROOT, "%.6f, %.6f", point.latitude, point.longitude); }
+    private static String coordinates(GeoPoint point) { return InspectorCoordinateText.format(point); }
     private PlanNode node(String value, GeoPoint captured) {
         GeoPoint p = captured == null ? parse(value) : captured;
         host.runtime.requireSupportedPoint(p);

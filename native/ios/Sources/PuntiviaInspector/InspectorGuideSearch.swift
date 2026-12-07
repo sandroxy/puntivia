@@ -25,13 +25,7 @@ import SwiftUI
             if service == nil { service = try PuntiviaSearch(runtime: runtime) }
             guard let service else { return }
             func coordinateInput() throws -> GeoPoint {
-                let pair = coordinate.split(separator: ",", omittingEmptySubsequences: false).map {
-                    Double($0.trimmingCharacters(in: .whitespaces))
-                }
-                guard pair.count == 2, let lat = pair[0], let lon = pair[1] else {
-                    throw LocationProblem("invalidCoordinate", stage: "search")
-                }
-                return try GeoPoint(latitude: lat, longitude: lon, coordinateSystem: runtime.coordinateSystem)
+                return try InspectorCoordinateText.parse(coordinate, system: runtime.coordinateSystem)
             }
             func native(_ point: GeoPoint) -> CLLocationCoordinate2D {
                 .init(latitude: point.latitude, longitude: point.longitude)
@@ -53,15 +47,15 @@ import SwiftUI
                 values.map { t("native_result_count") + " · " + String($0.count) }
             }
             switch preset {
-            case "aoi": try submit(service.areaOfInterest(at: [coordinateInput()])) { count($0.aoiInfoList) }
+            case "aoi":
+                let point = try coordinateInput()
+                let bd = try CoordinateTransforms.convert(point, to: .bd09ll, region: runtime.operations.covers(point) ? .domestic : .overseas)
+                let options = BMKAOISearchOption(); options.locations = InspectorCoordinateText.format(bd)
+                try submit(MapQueries.areaOfInterest(options)) { count($0.aoiInfoList) }
             case "building":
                 let opt = BMKBuildingSearchOption()
                 opt.location = try native(coordinateInput())
                 try submit(MapQueries.building(opt)) { count($0.buildingList) }
-            case "reverse":
-                let opt = BMKReverseGeoCodeSearchOption()
-                opt.location = try native(coordinateInput())
-                try submit(MapQueries.reverseAddress(opt)) { $0.address }
             case "pickup":
                 let opt = BMKRecommendStopSearchOption()
                 opt.location = try native(coordinateInput())
@@ -106,7 +100,7 @@ import SwiftUI
     @State private var term = ""
     @State private var city = ""
     @State private var coordinate = ""
-    private var needsPoint: Bool { ["aoi", "building", "reverse", "pickup"].contains(preset) }
+    private var needsPoint: Bool { ["aoi", "building", "pickup"].contains(preset) }
     private var needsCity: Bool { ["bus", "district", "suggest"].contains(preset) }
     private var t: InspectorText { screen.t }
     private func field(_ name: String, _ binding: Binding<String>) -> some View {
@@ -138,7 +132,7 @@ import SwiftUI
         )
         .onAppear {
             if coordinate.isEmpty, let point = screen.owner.mapScreen.fix?.coordinate {
-                coordinate = String(point.latitude) + ", " + String(point.longitude)
+                coordinate = InspectorCoordinateText.format(point)
             }
         }
         .onDisappear { query.close() }

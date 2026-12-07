@@ -183,7 +183,7 @@
     <string name="pv_district_code">行政区划代码</string>
     <string name="pv_line_uid">公交线路 UID</string>
     <string name="pv_building_uid">建筑标识</string>
-    <string name="pv_coord_input">纬度，经度</string>
+    <string name="pv_coord_input">经度,纬度</string>
     <string name="pv_advanced_resources">通过原生绘制接口提供匹配的覆盖物数据或样式资源后，可验证这项能力。</string>
     <string name="pv_map_rights">使用宿主的凭据核对地图语言、覆盖区域和服务权限。</string>
     <string name="pv_native_result_count">结果数</string>

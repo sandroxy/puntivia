@@ -11,6 +11,7 @@ final class ToolUpdates: ObservableObject {}
     case historyDiagnostics = "history_diagnostics", historyRecord = "history_record"
     case fenceCreate = "fence_create", fenceDetail = "fence_detail", indoor = "indoor_service", weak =
       "offline_location", components = "runtime_components"
+    case geocoding, reverseGeocoding = "reverse_geocoding", coordinateConversion = "coordinate_conversion"
     case nearby = "nearby_places"
     case draw = "edit_geometry", routeDetail = "route_result", navConditions = "nav_conditions"
     case mapSettings = "map_settings"

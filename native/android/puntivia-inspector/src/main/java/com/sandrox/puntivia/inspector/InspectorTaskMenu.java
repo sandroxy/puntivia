@@ -20,6 +20,11 @@ final class InspectorTaskMenu {
         LinearLayout config = layout.panel();
         layout.row(config, "settings", host.ui.s(pv_location_parameters), host.ui.s(pv_location_config_hint), R.drawable.pv_chevron, tools::openParameters);
         link(config, Page.MAP_SETTINGS, pv_map_settings, "mapSettings", pv_map_config_hint);
+        layout.section(pv_address_coordinates);
+        LinearLayout coordinates = layout.panel();
+        link(coordinates, Page.GEOCODING, pv_geocoding, "geocoding", pv_geocoding_hint);
+        link(coordinates, Page.REVERSE_GEOCODING, pv_reverse_geocoding, "reverse_geocoding", pv_reverse_geocoding_hint);
+        link(coordinates, Page.COORDINATE_CONVERSION, pv_coordinate_conversion, "coordinate_conversion", pv_coordinate_conversion_hint);
         layout.section(pv_map_tasks);
         LinearLayout tasks = layout.panel();
         link(tasks, Page.MAP_SEARCH, pv_map_search, "map_search", pv_hint_places);

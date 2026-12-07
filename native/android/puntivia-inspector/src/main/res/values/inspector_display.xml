@@ -183,7 +183,7 @@
     <string name="pv_district_code">Administrative code</string>
     <string name="pv_line_uid">Transit line UID</string>
     <string name="pv_building_uid">Building ID</string>
-    <string name="pv_coord_input">Latitude, longitude</string>
+    <string name="pv_coord_input">Longitude,latitude</string>
     <string name="pv_advanced_resources">Supply compatible overlay data or a style resource through the native rendering API to verify this feature.</string>
     <string name="pv_map_rights">Check map language, coverage and service access with the host’s credentials.</string>
     <string name="pv_native_result_count">Results</string>

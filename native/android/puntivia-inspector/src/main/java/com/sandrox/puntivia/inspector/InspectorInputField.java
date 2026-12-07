@@ -183,9 +183,8 @@ final class InspectorInputField extends LinearLayout {
         if (text.isEmpty()) return ui.s(pv_input_required);
         String[] lines = multiple ? text.split("\n") : new String[]{text};
         for (String line : lines) {
-            String[] values = line.trim().split(",", -1);
-            if (values.length != 2 || !inRange(values[0].trim(), -90, 90, false) || !inRange(values[1].trim(), -180, 180, false))
-                return ui.s(pv_input_coordinate_error);
+            try { InspectorCoordinateText.parse(line, com.sandrox.puntivia.location.CoordinateSystem.GCJ02); }
+            catch (IllegalArgumentException error) { return ui.s(pv_input_coordinate_error); }
         }
         return null;
     }

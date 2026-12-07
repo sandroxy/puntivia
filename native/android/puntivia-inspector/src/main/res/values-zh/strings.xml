@@ -28,7 +28,7 @@
     <string name="pv_coordinates">经纬度</string>
     <string name="pv_selection">所选位置</string>
     <string name="pv_copy">复制当前位置坐标</string>
-    <string name="pv_copied">坐标已复制</string>
+    <string name="pv_copied">已复制</string>
     <string name="pv_requests">定位请求</string>
     <string name="pv_requests_sub">单次取点、连续定位与首点时限</string>
     <string name="pv_systems">坐标系与覆盖范围</string>
@@ -283,7 +283,7 @@
     <string name="pv_district_fence">按行政区创建围栏</string>
     <string name="pv_fence_name">围栏名称</string>
     <string name="pv_radius_metres">半径（米）</string>
-    <string name="pv_vertices">顶点，每行一组纬度,经度</string>
+    <string name="pv_vertices">顶点，每行一组经度,纬度</string>
     <string name="pv_city_input">城市</string>
     <string name="pv_keyword_input">关键词</string>
     <string name="pv_category_input">地点类别</string>
@@ -309,7 +309,7 @@
     <string name="pv_tokyo_input">东京参考点</string>
     <string name="pv_fence_geometry">围栏几何</string>
     <string name="pv_name_district">行政区</string>
-    <string name="pv_edit_coordinates">纬度, 经度</string>
+    <string name="pv_edit_coordinates">经度,纬度</string>
     <string name="pv_services_unavailable">宿主未配置此能力</string>
     <string name="pv_actions_fences">监听进入、离开和停留</string>
     <string name="pv_access_precise_key">宿主用途键</string>
@@ -393,9 +393,9 @@
     <string name="pv_input_clear">清空输入</string>
     <string name="pv_input_show">显示内容</string>
     <string name="pv_input_hide">隐藏内容</string>
-    <string name="pv_input_coordinate">纬度, 经度（英文逗号分隔）</string>
-    <string name="pv_input_vertices">每行一组纬度, 经度</string>
-    <string name="pv_input_coordinate_error">请输入纬度, 经度；纬度范围 −90～90，经度范围 −180～180</string>
+    <string name="pv_input_coordinate">经度,纬度（英文逗号分隔）</string>
+    <string name="pv_input_vertices">每行一组经度,纬度</string>
+    <string name="pv_input_coordinate_error">请输入经度,纬度；经度范围 −180～180，纬度范围 −90～90</string>
     <string name="pv_input_latitude">输入 −90～90 之间的纬度</string>
     <string name="pv_input_longitude">输入 −180～180 之间的经度</string>
     <string name="pv_input_positive_integer">请输入大于 0 的整数</string>
@@ -409,7 +409,7 @@
     <string name="pv_input_metres">米</string>
     <string name="pv_input_seconds">秒</string>
     <string name="pv_input_private">输入私密参数</string>
-    <string name="pv_input_coordinates_hint">填写顺序为纬度、经度；坐标系沿用当前选择。</string>
+    <string name="pv_input_coordinates_hint">填写顺序为经度、纬度；坐标系沿用当前选择。</string>
     <string name="pv_input_vertices_hint">每行一个顶点，至少填写 3 个点。</string>
     <string name="pv_private_value_changed">私密内容已更改</string>
     <string name="pv_current_changes">本次修改</string>
@@ -453,4 +453,24 @@
     <string name="pv_indoor_zoom_limit">22 需室内覆盖</string>
     <string name="pv_satellite_zoom_limit">卫星图最高 20</string>
     <string name="pv_zoom_limits">普通底图最高 21，卫星图最高 20；室内地图有覆盖时最高 22。SDK 会按底图和覆盖情况限制实际缩放，手势不会改变这里保存的偏好值。</string>
+    <string name="pv_address_coordinates">地址与坐标</string>
+    <string name="pv_geocoding">正地理编码</string>
+    <string name="pv_reverse_geocoding">逆地理编码</string>
+    <string name="pv_coordinate_conversion">坐标转换</string>
+    <string name="pv_geocoding_hint">地址转坐标</string>
+    <string name="pv_reverse_geocoding_hint">坐标转地址</string>
+    <string name="pv_coordinate_conversion_hint">经纬度坐标系转换</string>
+    <string name="pv_coordinate_source_system">来源坐标系</string>
+    <string name="pv_geocode_city_placeholder">输入地址所在城市</string>
+    <string name="pv_geocode_address_placeholder">输入区县、街道及门牌号等详细地址</string>
+    <string name="pv_query_coordinates">查询坐标</string>
+    <string name="pv_query_address">查询地址</string>
+    <string name="pv_coordinate_result">查询结果</string>
+    <string name="pv_geocode_approximate_match">此地址为模糊匹配，结果可能代表道路或区域中心。</string>
+    <string name="pv_coordinate_region_unavailable">该区域不适用此坐标系</string>
+    <string name="pv_coordinate_conversion_failed">坐标转换未收敛，请检查输入。</string>
+    <string name="pv_coordinate_query_failed">查询失败，请检查输入后重试。</string>
+    <string name="pv_coordinate_no_result">未找到结果，请补充或检查输入。</string>
+    <string name="pv_coordinate_query_timeout">查询超时，请重试。</string>
+
 </resources>

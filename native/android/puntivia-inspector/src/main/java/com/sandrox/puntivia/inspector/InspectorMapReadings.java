@@ -74,9 +74,9 @@ final class InspectorMapReadings {
         coordinates.setVisibility(point == null ? View.GONE : View.VISIBLE); empty.setVisibility(point == null ? View.VISIBLE : View.GONE);
         if (point != null) {
             axesCaption.setText(u.s(pv_geo_axes) + "   ·   " + point.coordinateSystem.identifier.toUpperCase(Locale.ROOT));
-            double[] pair = {point.latitude, point.longitude};
+            double[] pair = {point.longitude, point.latitude};
             for (int i = 0; i < 2; i++) {
-                double v = pair[i]; axes[i].setText(i == 0 ? (v < 0 ? "S" : "N") : (v < 0 ? "W" : "E"));
+                double v = pair[i]; axes[i].setText(i == 0 ? (v < 0 ? "W" : "E") : (v < 0 ? "S" : "N"));
                 values[i].setText(String.format(Locale.ROOT, "%.6f°", Math.abs(v)));
             }
         }

@@ -202,13 +202,9 @@ final class InspectorLocationServices {
         layout.gap(layout.page, 10);
         LinearLayout group = layout.panel();
         action(group, pv_coverage_query, () -> record(host.fmt.point(point()) + " · " + s(ops.covers(point()) ? pv_coverage_yes : pv_coverage_no)));
-        action(group, pv_convert_query, () -> {
-            GeoPoint from = point();
-            CoordinateSystem to = from.coordinateSystem == CoordinateSystem.BD09LL ? CoordinateSystem.GCJ02 : CoordinateSystem.BD09LL;
-            record(host.fmt.point(from) + " → " + host.fmt.point(ops.convert(from, to)));
-        });
         action(group, pv_project_query, () -> {
-            LocationOperations.MercatorPoint metres = ops.project(point());
+            GeoPoint bd = CoordinateTransforms.convert(point(), CoordinateSystem.BD09LL, ops.covers(point()) ? CoordinateTransforms.Region.DOMESTIC : CoordinateTransforms.Region.OVERSEAS);
+            BaiduMercator.Point metres = BaiduMercator.project(bd);
             record(host.fmt.point(point()) + " → BD-09MC " + Math.round(metres.easting) + ", " + Math.round(metres.northing) + " m");
         });
         action(group, pv_hotspot_query, () -> {
@@ -352,9 +348,7 @@ final class InspectorLocationServices {
     }
     private String coordinateText() { return sample == null ? "" : sample.coordinate.latitude + "," + sample.coordinate.longitude; }
     static GeoPoint parse(String text, CoordinateSystem system) {
-        String[] parts = text.trim().split(",", -1);
-        if (parts.length != 2) throw new IllegalArgumentException("latitude, longitude");
-        return new GeoPoint(Double.parseDouble(parts[0].trim()), Double.parseDouble(parts[1].trim()), system);
+        return InspectorCoordinateText.parse(text, system);
     }
     private void createFence(int shape) {
         int[] names = shape == pv_circle_fence ? new int[]{pv_fence_name, pv_edit_coordinates, pv_radius_metres}

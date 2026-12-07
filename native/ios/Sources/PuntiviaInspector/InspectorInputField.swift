@@ -18,10 +18,7 @@ enum InspectorInputKind {
         case .coordinate, .vertices:
             let lines = self == .vertices ? value.components(separatedBy: .newlines).filter { !$0.isEmpty } : [value]
             for line in lines {
-                let pair = line.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespaces) }
-                guard pair.count == 2, let lat = Double(pair[0]), let lon = Double(pair[1]),
-                      lat.isFinite, lon.isFinite, (-90...90).contains(lat), (-180...180).contains(lon)
-                else { return t("input_coordinate_error") }
+                guard (try? InspectorCoordinateText.parse(line, system: .gcj02)) != nil else { return t("input_coordinate_error") }
             }
             return nil
         default: return nil

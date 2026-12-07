@@ -119,7 +119,7 @@ final class InspectorMapDirectory {
                       layout.u.s(task.equals("navigation") ? pv_nav_notice : pv_component_conditions), 0, null)
                 .value(selected.optString("id"));
         String preset = selected.optString("preset");
-        if (task.equals("search") || preset.equals("reverse"))
+        if (task.equals("search"))
             queries.show(preset);
         Page target;
         switch (task) {
@@ -128,7 +128,7 @@ final class InspectorMapDirectory {
                 target = Page.OFFLINE_MAPS;
                 break;
             case "places":
-                target = preset.equals("reverse") ? null : Page.MAP_SEARCH;
+                target = preset.equals("reverse") ? Page.GEOCODING : Page.MAP_SEARCH;
                 break;
             case "search":
                 target = null;
@@ -150,7 +150,7 @@ final class InspectorMapDirectory {
                     layout.note(layout.u.s(pv_advanced_resources));
                 break;
             case "utilities":
-                target = preset.equals("convert") ? Page.QUERIES : Page.MAP_LAB;
+                target = preset.equals("convert") ? Page.COORDINATE_CONVERSION : Page.MAP_LAB;
                 break;
             default:
                 target = (task.equals("canvas") && preset.equals("normal"))
@@ -160,7 +160,8 @@ final class InspectorMapDirectory {
             layout.button(layout.page, pv_use_native, "guide.open", R.drawable.pv_chevron, showMap, false);
         else if (target != null)
             layout.button(
-                    layout.page, pv_use_native, "guide.open", R.drawable.pv_chevron, () -> tools.open(target), false);
+                    layout.page, preset.equals("reverse") ? pv_geocoding : pv_use_native, "guide.open", R.drawable.pv_chevron, () -> tools.open(target), false);
+        if (preset.equals("reverse")) layout.button(layout.page, pv_reverse_geocoding, "guide.reverse", R.drawable.pv_chevron, () -> tools.open(Page.REVERSE_GEOCODING), false);
         layout.button(layout.page, pv_guide_entry, "guide.provider", R.drawable.pv_chevron, () -> {
             Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(selected.optString("url")));
             if (intent.resolveActivity(layout.u.context.getPackageManager()) != null)

@@ -200,14 +200,10 @@ import UIKit
         message = t("clear_example")
     }
     private func coordinates(_ p: GeoPoint) -> String {
-        String(format: "%.6f, %.6f", locale: Locale(identifier: "en_US_POSIX"), p.latitude, p.longitude)
+        InspectorCoordinateText.format(p)
     }
     private func node(_ input: String, captured: GeoPoint?) throws -> BMKPlanNode {
-        let pieces = input.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-        guard pieces.count == 2, let lat = Double(pieces[0]), let lon = Double(pieces[1]) else {
-            throw LocationProblem("invalidCoordinate", stage: "route")
-        }
-        let point = try captured ?? GeoPoint(latitude: lat, longitude: lon, coordinateSystem: runtime.coordinateSystem)
+        let point = try captured ?? InspectorCoordinateText.parse(input, system: runtime.coordinateSystem)
         try runtime.requireSupportedPoint(point)
         let node = BMKPlanNode()
         node.pt = CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)

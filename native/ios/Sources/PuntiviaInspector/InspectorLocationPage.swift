@@ -70,7 +70,7 @@ import SwiftUI
             index: state.input == nil ? 0 : state.input?.coordinateSystem == .wgs84 ? 2 : 1,
             hint: state.point.map(t.point)) { index in state.perform { try state.select(sources[index]) } }.padding(.top, 14)
         VStack(spacing: 0) {
-            ForEach(["coverage_query", "convert_query", "project_query", "hotspot_query", "risk_query"], id: \.self) { key in
+            ForEach(["coverage_query", "project_query", "hotspot_query", "risk_query"], id: \.self) { key in
                 if key != "coverage_query" { InspectorToolComponents.rule }
                 action(key) { try state.query(key) }
             }

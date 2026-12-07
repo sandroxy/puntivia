@@ -83,12 +83,12 @@ import SwiftUI
     @State private var mapProblem: LocationProblem?
     private var t: InspectorText { screen.t }
     private var point: String? {
-        guard let lat = record.fields["latitude"], let lon = record.fields["longitude"], let system = record.fields["coordinateSystem"] else { return nil }
-        return lat + ", " + lon + " · " + system.uppercased()
+        guard let lat = record.fields["latitude"], let lon = record.fields["longitude"], record.fields["coordinateSystem"] != nil else { return nil }
+        return lon + "," + lat
     }
     private var displayPoint: String? {
         guard let lat = record.fields["latitude"].flatMap(Double.init), let lon = record.fields["longitude"].flatMap(Double.init) else { return nil }
-        return String(format: "%.6f, %.6f", locale: Locale(identifier: "en_US_POSIX"), lat, lon)
+        return String(format: "%.8f,%.8f", locale: Locale(identifier: "en_US_POSIX"), lon, lat)
             + " · " + (record.fields["coordinateSystem"] ?? "").uppercased()
     }
     var body: some View {
@@ -115,7 +115,7 @@ import SwiftUI
                     }
                     if let point {
                         UI.rule
-                        Button { UIPasteboard.general.string = point } label: { UI.command(t("history_copy"), icon: "copy") }
+                        Button { UIPasteboard.general.string = point; screen.notification.show(t("copied"), kind: .success) } label: { UI.command(t("history_copy"), icon: "copy") }
                             .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.historyCopy")
                     }
                     UI.rule

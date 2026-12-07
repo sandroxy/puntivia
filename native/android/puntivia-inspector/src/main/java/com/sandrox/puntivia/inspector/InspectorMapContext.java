@@ -37,7 +37,7 @@ final class InspectorMapContext {
         try { runtime.requireSupportedPoint(original); }
         catch (LocationProblem error) {
             if (!"coordinateSystemMismatch".equals(error.code) || original.coordinateSystem == runtime.coordinateSystem || !runtime.operations.covers(original)) throw error;
-            display = runtime.operations.convert(original, runtime.coordinateSystem);
+            display = CoordinateTransforms.convert(original, runtime.coordinateSystem, CoordinateTransforms.Region.DOMESTIC);
             runtime.requireSupportedPoint(display);
         }
         return new InspectorMapContext(Kind.HISTORY, display, original, null, null, null, null, null, record);

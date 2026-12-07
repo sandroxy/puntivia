@@ -316,9 +316,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     private boolean mapVisible, previouslyReady;
     private void copyCoordinates(GeoPoint point) {
         ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE))
-                .setPrimaryClip(ClipData.newPlainText(ui.s(pv_coordinates), fmt.point(point)));
-        if (Build.VERSION.SDK_INT < 33)
-            Toast.makeText(this, pv_copied, Toast.LENGTH_SHORT).show();
+                .setPrimaryClip(ClipData.newPlainText(ui.s(pv_coordinates), InspectorCoordinateText.format(point)));
+        notification.show(ui.toolbar, InspectorNotification.Kind.SUCCESS, ui.s(pv_copied));
     }
 
     private void pauseMap() {

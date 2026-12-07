@@ -29,6 +29,7 @@ import SwiftUI
         InspectorReadingView(screen: screen) {
           switch screen.page {
           case .home, .locationLab: InspectorTaskMenu(screen: screen)
+          case .geocoding, .reverseGeocoding, .coordinateConversion: InspectorCoordinateToolsPage(screen: screen)
           case .historyDiagnostics: historyHome
           case .historyRecord: if let record = screen.historyRecord { InspectorHistoryDetail(screen: screen, record: record) }
           case .application: application

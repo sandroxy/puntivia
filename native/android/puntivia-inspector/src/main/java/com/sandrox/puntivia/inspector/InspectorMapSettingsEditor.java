@@ -43,8 +43,8 @@ final class InspectorMapSettingsEditor {
             try {
                 point = host.mapPreferences.startupCenter(host.runtime);
             } catch (LocationProblem problem) { warning = s(pv_startup_center_context); }
-            latitude = input(coordinates, pv_latitude, "map.latitude", point == null ? "" : Double.toString(point.latitude));
             longitude = input(coordinates, pv_longitude, "map.longitude", point == null ? "" : Double.toString(point.longitude));
+            latitude = input(coordinates, pv_latitude, "map.latitude", point == null ? "" : Double.toString(point.latitude));
             TextView coordinateHint = layout.text(s(pv_center_coordinate_hint) + " " + host.runtime.coordinateSystem.name(), 12, host.ui.sub, false);
             coordinates.addView(coordinateHint);
             coordinates.setVisibility(specified ? View.VISIBLE : View.GONE); sheet.content.addView(coordinates);

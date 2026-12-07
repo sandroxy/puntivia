@@ -15,6 +15,12 @@ import SwiftUI
                 link(.settings, "location_parameters", id: "settings", hint: "location_config_hint"); InspectorToolComponents.rule
                 link(.mapSettings, id: "mapSettings", hint: "map_config_hint")
             }.toolPanel()
+            InspectorToolComponents.section(t("address_coordinates"))
+            VStack(spacing: 0) {
+                link(.geocoding, hint: "geocoding_hint"); InspectorToolComponents.rule
+                link(.reverseGeocoding, hint: "reverse_geocoding_hint"); InspectorToolComponents.rule
+                link(.coordinateConversion, hint: "coordinate_conversion_hint")
+            }.toolPanel()
             InspectorToolComponents.section(t("map_tasks"))
             VStack(spacing: 0) {
                 link(.mapSearch, hint: "hint_places"); InspectorToolComponents.rule

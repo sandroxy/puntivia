@@ -2,10 +2,13 @@ import BaiduMapAPI_Map
 import PuntiviaLocation
 import PuntiviaMap
 import UIKit
+import SwiftUI
 
 @MainActor final class InspectorMapScreen: UIViewController {
     private unowned let owner: PuntiviaInspectorController
     private let slot = UIView(), toolbar = UIStackView(), sheet = InspectorMapSheet()
+    private let notification = InspectorNotification()
+    private var notificationHost: UIHostingController<InspectorNotificationView>?
     private let toolbarFade = CAGradientLayer()
     private let blank = UIStackView(), blankTitle = UILabel(), blankNote = UILabel(), needle = UIImageView()
     private let readings = InspectorMapReadings()
@@ -268,6 +271,7 @@ import UIKit
     }
     @objc private func copyDisplayedPoint() { if selected == nil { copyPoint() } else { copySelection() } }
     override func viewWillDisappear(_ animated: Bool) {
+        notification.clear()
         super.viewWillDisappear(animated)
         presentedOnMap = false
         hideSurface()
@@ -580,10 +584,21 @@ import UIKit
         }
         render()
     }
+    private func notifyCopied() {
+        if notificationHost == nil {
+            let host = UIHostingController(rootView: InspectorNotificationView(notification: notification))
+            addChild(host); host.view.backgroundColor = .clear; host.view.isUserInteractionEnabled = false
+            host.view.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(host.view)
+            NSLayoutConstraint.activate([host.view.topAnchor.constraint(equalTo: toolbar.bottomAnchor),
+                host.view.leadingAnchor.constraint(equalTo: view.leadingAnchor), host.view.trailingAnchor.constraint(equalTo: view.trailingAnchor), host.view.heightAnchor.constraint(equalToConstant: 120)])
+            host.didMove(toParent: self); notificationHost = host
+        }
+        notification.show(t("copied"), kind: .success)
+    }
     @objc private func copySelection() {
         guard let selected else { return }
-        UIPasteboard.general.string = t.point(selected)
-        UIAccessibility.post(notification: .announcement, argument: t("copied"))
+        UIPasteboard.general.string = InspectorCoordinateText.format(selected)
+        notifyCopied()
     }
     @objc private func resetNorth() { map?.resetNorth(); updateCompass() }
     private func updateCompass() {
@@ -611,8 +626,8 @@ import UIKit
     }
     @objc private func copyPoint() {
         if let fix {
-            UIPasteboard.general.string = t.point(fix.coordinate)
-            UIAccessibility.post(notification: .announcement, argument: t("copied"))
+            UIPasteboard.general.string = InspectorCoordinateText.format(fix.coordinate)
+            notifyCopied()
         }
     }
     @objc private func primary() {

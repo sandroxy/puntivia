@@ -27,7 +27,7 @@
 "coordinates" = "Coordinates";
 "selection" = "Selected location";
 "copy" = "Copy device coordinates";
-"copied" = "Coordinates copied";
+"copied" = "Copied";
 "requests" = "Location requests";
 "requests_sub" = "Single fixes, continuous updates and first-fix deadlines";
 "systems" = "Coordinate system & coverage";
@@ -276,7 +276,7 @@
 "district_fence" = "Create district fence";
 "fence_name" = "Fence name";
 "radius_metres" = "Radius in metres";
-"vertices" = "Vertices, one latitude,longitude per line";
+"vertices" = "Vertices, one longitude,latitude per line";
 "city_input" = "City";
 "keyword_input" = "Keyword";
 "category_input" = "Place category";
@@ -302,7 +302,7 @@
 "tokyo_input" = "Tokyo reference";
 "fence_geometry" = "Fence geometry";
 "name_district" = "District";
-"edit_coordinates" = "Latitude, longitude";
+"edit_coordinates" = "Longitude,latitude";
 "services_unavailable" = "Host capability unavailable";
 "actions_fences" = "Observe enter, exit and stay";
 "access_precise_key" = "Host purpose key";
@@ -568,7 +568,7 @@
 "district_code" = "Administrative code";
 "line_uid" = "Transit line UID";
 "building_uid" = "Building ID";
-"coord_input" = "Latitude, longitude";
+"coord_input" = "Longitude,latitude";
 "advanced_resources" = "Supply compatible overlay data or a style resource through the native rendering API to verify this feature.";
 "map_rights" = "Check map language, coverage and service access with the host’s credentials.";
 "native_result_count" = "Results";
@@ -733,9 +733,9 @@
 "input_clear" = "Clear input";
 "input_show" = "Show contents";
 "input_hide" = "Hide contents";
-"input_coordinate" = "Latitude, longitude (comma-separated)";
-"input_vertices" = "One latitude, longitude pair per line";
-"input_coordinate_error" = "Enter latitude, longitude; latitude must be −90–90 and longitude −180–180";
+"input_coordinate" = "Longitude,latitude (comma-separated)";
+"input_vertices" = "One longitude,latitude pair per line";
+"input_coordinate_error" = "Enter longitude,latitude; longitude must be −180–180 and latitude −90–90";
 "input_latitude" = "Enter a latitude from −90 to 90";
 "input_longitude" = "Enter a longitude from −180 to 180";
 "input_positive_integer" = "Enter a whole number greater than 0";
@@ -749,7 +749,7 @@
 "input_metres" = "m";
 "input_seconds" = "s";
 "input_private" = "Enter the private value";
-"input_coordinates_hint" = "Enter latitude before longitude, using the selected coordinate system.";
+"input_coordinates_hint" = "Enter longitude before latitude, using the selected coordinate system.";
 "input_vertices_hint" = "Enter one vertex per line, with at least 3 points.";
 "location_parameters" = "Location parameters";
 "reset_parameters" = "Reset parameters";
@@ -861,3 +861,41 @@
 "satellite_zoom_limit" = "Satellite maximum: 20";
 
 "zoom_limits" = "Normal maps support up to 21; covered indoor maps support 22. The SDK limits actual zoom by map type and coverage. Gestures do not change this saved preference.";
+
+"address_coordinates" = "Addresses and coordinates";
+
+"geocoding" = "Geocoding";
+
+"reverse_geocoding" = "Reverse geocoding";
+
+"coordinate_conversion" = "Coordinate conversion";
+
+"geocoding_hint" = "Address to coordinates";
+
+"reverse_geocoding_hint" = "Coordinates to an address";
+
+"coordinate_conversion_hint" = "Convert between coordinate systems";
+
+"coordinate_source_system" = "Source coordinate system";
+
+"geocode_city_placeholder" = "Enter the city containing the address";
+
+"geocode_address_placeholder" = "Enter the district, street and building number";
+
+"query_coordinates" = "Find coordinates";
+
+"query_address" = "Find address";
+
+"coordinate_result" = "Results";
+
+"geocode_approximate_match" = "This is an approximate match; the result may represent a road or area center.";
+
+"coordinate_region_unavailable" = "This coordinate system is unavailable in this region";
+
+"coordinate_conversion_failed" = "The conversion did not converge. Check the input.";
+
+"coordinate_query_failed" = "The query failed. Check the input and try again.";
+
+"coordinate_no_result" = "No result found. Refine or check the input.";
+
+"coordinate_query_timeout" = "The query timed out. Try again.";

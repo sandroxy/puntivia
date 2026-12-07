@@ -28,7 +28,7 @@
     <string name="pv_coordinates">Coordinates</string>
     <string name="pv_selection">Selected location</string>
     <string name="pv_copy">Copy device coordinates</string>
-    <string name="pv_copied">Coordinates copied</string>
+    <string name="pv_copied">Copied</string>
     <string name="pv_requests">Location requests</string>
     <string name="pv_requests_sub">Single fixes, continuous updates and first-fix deadlines</string>
     <string name="pv_systems">Coordinate system &amp; coverage</string>
@@ -284,7 +284,7 @@
     <string name="pv_district_fence">Create district fence</string>
     <string name="pv_fence_name">Fence name</string>
     <string name="pv_radius_metres">Radius in metres</string>
-    <string name="pv_vertices">Vertices, one latitude,longitude per line</string>
+    <string name="pv_vertices">Vertices, one longitude,latitude per line</string>
     <string name="pv_city_input">City</string>
     <string name="pv_keyword_input">Keyword</string>
     <string name="pv_category_input">Place category</string>
@@ -310,7 +310,7 @@
     <string name="pv_tokyo_input">Tokyo reference</string>
     <string name="pv_fence_geometry">Fence geometry</string>
     <string name="pv_name_district">District</string>
-    <string name="pv_edit_coordinates">Latitude, longitude</string>
+    <string name="pv_edit_coordinates">Longitude,latitude</string>
     <string name="pv_services_unavailable">Host capability unavailable</string>
     <string name="pv_actions_fences">Observe enter, exit and stay</string>
     <string name="pv_access_precise_key">Host purpose key</string>
@@ -394,9 +394,9 @@
     <string name="pv_input_clear">Clear input</string>
     <string name="pv_input_show">Show contents</string>
     <string name="pv_input_hide">Hide contents</string>
-    <string name="pv_input_coordinate">Latitude, longitude (comma-separated)</string>
-    <string name="pv_input_vertices">One latitude, longitude pair per line</string>
-    <string name="pv_input_coordinate_error">Enter latitude, longitude; latitude must be −90–90 and longitude −180–180</string>
+    <string name="pv_input_coordinate">Longitude,latitude (comma-separated)</string>
+    <string name="pv_input_vertices">One longitude,latitude pair per line</string>
+    <string name="pv_input_coordinate_error">Enter longitude,latitude; longitude must be −180–180 and latitude −90–90</string>
     <string name="pv_input_latitude">Enter a latitude from −90 to 90</string>
     <string name="pv_input_longitude">Enter a longitude from −180 to 180</string>
     <string name="pv_input_positive_integer">Enter a whole number greater than 0</string>
@@ -410,7 +410,7 @@
     <string name="pv_input_metres">m</string>
     <string name="pv_input_seconds">s</string>
     <string name="pv_input_private">Enter the private value</string>
-    <string name="pv_input_coordinates_hint">Enter latitude before longitude, using the selected coordinate system.</string>
+    <string name="pv_input_coordinates_hint">Enter longitude before latitude, using the selected coordinate system.</string>
     <string name="pv_input_vertices_hint">Enter one vertex per line, with at least 3 points.</string>
     <string name="pv_private_value_changed">Private value changed</string>
     <string name="pv_current_changes">Changes to apply</string>
@@ -454,4 +454,24 @@
     <string name="pv_indoor_zoom_limit">22 requires indoor coverage</string>
     <string name="pv_satellite_zoom_limit">Satellite maximum: 20</string>
     <string name="pv_zoom_limits">Normal maps support up to 21, satellite maps 20, and covered indoor maps 22. The SDK limits actual zoom by map type and coverage. Gestures do not change this saved preference.</string>
+    <string name="pv_address_coordinates">Addresses and coordinates</string>
+    <string name="pv_geocoding">Geocoding</string>
+    <string name="pv_reverse_geocoding">Reverse geocoding</string>
+    <string name="pv_coordinate_conversion">Coordinate conversion</string>
+    <string name="pv_geocoding_hint">Address to coordinates</string>
+    <string name="pv_reverse_geocoding_hint">Coordinates to an address</string>
+    <string name="pv_coordinate_conversion_hint">Convert between coordinate systems</string>
+    <string name="pv_coordinate_source_system">Source coordinate system</string>
+    <string name="pv_geocode_city_placeholder">Enter the city containing the address</string>
+    <string name="pv_geocode_address_placeholder">Enter the district, street and building number</string>
+    <string name="pv_query_coordinates">Find coordinates</string>
+    <string name="pv_query_address">Find address</string>
+    <string name="pv_coordinate_result">Results</string>
+    <string name="pv_geocode_approximate_match">This is an approximate match; the result may represent a road or area center.</string>
+    <string name="pv_coordinate_region_unavailable">This coordinate system is unavailable in this region</string>
+    <string name="pv_coordinate_conversion_failed">The conversion did not converge. Check the input.</string>
+    <string name="pv_coordinate_query_failed">The query failed. Check the input and try again.</string>
+    <string name="pv_coordinate_no_result">No result found. Refine or check the input.</string>
+    <string name="pv_coordinate_query_timeout">The query timed out. Try again.</string>
+
 </resources>

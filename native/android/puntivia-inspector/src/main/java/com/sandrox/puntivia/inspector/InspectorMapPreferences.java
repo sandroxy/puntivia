@@ -103,7 +103,7 @@ final class InspectorMapPreferences {
         GeoPoint point = center();
         if (point == null) return null;
         CoordinateSystem expected = runtime.mapPoint(point.latitude, point.longitude).coordinateSystem;
-        if (point.coordinateSystem != expected) point = runtime.operations.convert(point, expected);
+        if (point.coordinateSystem != expected) point = CoordinateTransforms.convert(point, expected, runtime.operations.covers(point) ? CoordinateTransforms.Region.DOMESTIC : CoordinateTransforms.Region.OVERSEAS);
         runtime.requireSupportedPoint(point);
         return point;
     }

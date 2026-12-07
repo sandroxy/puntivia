@@ -43,12 +43,11 @@ final class InspectorGuideSearch {
         layout.pad(box, 14, 10);
         term = city = coordinate = building = null;
         switch (preset) {
-            case "reverse":
             case "aoi":
             case "pickup":
             case "building":
                 GeoPoint point = host.displayedFix() == null ? null : host.displayedFix().coordinate;
-                coordinate = field(box, pv_coord_input, point == null ? "" : point.latitude + ", " + point.longitude);
+                coordinate = field(box, pv_coord_input, point == null ? "" : InspectorCoordinateText.format(point));
                 break;
             case "weather":
                 term = field(box, pv_district_code, "");
@@ -120,9 +119,6 @@ final class InspectorGuideSearch {
             case "building":
                 submit(MapQueries.building(new BuildingSearchOption().setLatLng(point)),
                         r -> count(r.getBuildingList()));
-                break;
-            case "reverse":
-                submit(MapQueries.reverseAddress(new ReverseGeoCodeOption().location(point)), r -> r.getAddress());
                 break;
             case "pickup":
                 submit(MapQueries.pickupPoints(new RecommendStopSearchOption().location(point)),

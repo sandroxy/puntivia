@@ -27,7 +27,7 @@
 "coordinates" = "经纬度";
 "selection" = "所选位置";
 "copy" = "复制当前位置坐标";
-"copied" = "坐标已复制";
+"copied" = "已复制";
 "requests" = "定位请求";
 "requests_sub" = "单次取点、连续定位与首点时限";
 "systems" = "坐标系与覆盖范围";
@@ -276,7 +276,7 @@
 "district_fence" = "按行政区创建围栏";
 "fence_name" = "围栏名称";
 "radius_metres" = "半径（米）";
-"vertices" = "顶点，每行一组纬度,经度";
+"vertices" = "顶点，每行一组经度,纬度";
 "city_input" = "城市";
 "keyword_input" = "关键词";
 "category_input" = "地点类别";
@@ -302,7 +302,7 @@
 "tokyo_input" = "东京参考点";
 "fence_geometry" = "围栏几何";
 "name_district" = "行政区";
-"edit_coordinates" = "纬度, 经度";
+"edit_coordinates" = "经度,纬度";
 "services_unavailable" = "宿主未配置此能力";
 "actions_fences" = "监听进入、离开和停留";
 "access_precise_key" = "宿主用途键";
@@ -568,7 +568,7 @@
 "district_code" = "行政区划代码";
 "line_uid" = "公交线路 UID";
 "building_uid" = "建筑标识";
-"coord_input" = "纬度，经度";
+"coord_input" = "经度,纬度";
 "advanced_resources" = "通过原生绘制接口提供匹配的覆盖物数据或样式资源后，可验证这项能力。";
 "map_rights" = "使用宿主的凭据核对地图语言、覆盖区域和服务权限。";
 "native_result_count" = "结果数";
@@ -733,9 +733,9 @@
 "input_clear" = "清空输入";
 "input_show" = "显示内容";
 "input_hide" = "隐藏内容";
-"input_coordinate" = "纬度, 经度（英文逗号分隔）";
-"input_vertices" = "每行一组纬度, 经度";
-"input_coordinate_error" = "请输入纬度, 经度；纬度范围 −90～90，经度范围 −180～180";
+"input_coordinate" = "经度,纬度（英文逗号分隔）";
+"input_vertices" = "每行一组经度,纬度";
+"input_coordinate_error" = "请输入经度,纬度；经度范围 −180～180，纬度范围 −90～90";
 "input_latitude" = "输入 −90～90 之间的纬度";
 "input_longitude" = "输入 −180～180 之间的经度";
 "input_positive_integer" = "请输入大于 0 的整数";
@@ -749,7 +749,7 @@
 "input_metres" = "米";
 "input_seconds" = "秒";
 "input_private" = "输入私密参数";
-"input_coordinates_hint" = "填写顺序为纬度、经度；坐标系沿用当前选择。";
+"input_coordinates_hint" = "填写顺序为经度、纬度；坐标系沿用当前选择。";
 "input_vertices_hint" = "每行一个顶点，至少填写 3 个点。";
 "location_parameters" = "定位参数";
 "reset_parameters" = "重置参数";
@@ -861,3 +861,41 @@
 "satellite_zoom_limit" = "卫星图最高 20";
 
 "zoom_limits" = "普通底图最高 21；室内地图有覆盖时最高 22。SDK 会按底图和覆盖情况限制实际缩放，手势不会改变这里保存的偏好值。";
+
+"address_coordinates" = "地址与坐标";
+
+"geocoding" = "正地理编码";
+
+"reverse_geocoding" = "逆地理编码";
+
+"coordinate_conversion" = "坐标转换";
+
+"geocoding_hint" = "地址转坐标";
+
+"reverse_geocoding_hint" = "坐标转地址";
+
+"coordinate_conversion_hint" = "经纬度坐标系转换";
+
+"coordinate_source_system" = "来源坐标系";
+
+"geocode_city_placeholder" = "输入地址所在城市";
+
+"geocode_address_placeholder" = "输入区县、街道及门牌号等详细地址";
+
+"query_coordinates" = "查询坐标";
+
+"query_address" = "查询地址";
+
+"coordinate_result" = "查询结果";
+
+"geocode_approximate_match" = "此地址为模糊匹配，结果可能代表道路或区域中心。";
+
+"coordinate_region_unavailable" = "该区域不适用此坐标系";
+
+"coordinate_conversion_failed" = "坐标转换未收敛，请检查输入。";
+
+"coordinate_query_failed" = "查询失败，请检查输入后重试。";
+
+"coordinate_no_result" = "未找到结果，请补充或检查输入。";
+
+"coordinate_query_timeout" = "查询超时，请重试。";

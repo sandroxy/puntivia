@@ -94,9 +94,7 @@ import PuntiviaMap
         guard var point = try center() else { return nil }
         let expected = try runtime.mapPoint(latitude: point.latitude, longitude: point.longitude).coordinateSystem
         if point.coordinateSystem != expected {
-            let converter = try MapUtilities(runtime: runtime)
-            defer { converter.close() }
-            point = try converter.convert(point, to: expected)
+            point = try CoordinateTransforms.convert(point, to: expected, region: runtime.operations.covers(point) ? .domestic : .overseas)
         }
         try runtime.requireSupportedPoint(point)
         return point

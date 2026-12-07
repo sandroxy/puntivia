@@ -159,8 +159,8 @@ import SwiftUI
                 InspectorChoiceOptions(names: [t("center_unspecified"), t("specify_center")],
                     ids: ["map.center.none", "map.center.specified"], index: specified ? 1 : 0) { specified = $0 == 1 }
                 if specified {
-                    input("latitude", text: $latitude, id: "map.latitude", placeholder: "input_latitude")
                     input("longitude", text: $longitude, id: "map.longitude", placeholder: "input_longitude")
+                    input("latitude", text: $latitude, id: "map.latitude", placeholder: "input_latitude")
                     Text(t("center_coordinate_hint") + " " + screen.owner.runtime.coordinateSystem.displayName)
                         .font(UI.font(12)).foregroundColor(UI.color(.pvSub))
                 }

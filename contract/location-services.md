@@ -45,3 +45,13 @@ Android 接入百度完整定位包 9.7.0。iOS 默认使用 BMKLocationKit 2.1.
 地理围栏监测有自己的生命周期。打开监测会话不会更改地图参照圈。创建返回的请求 ID 和 SDK 注册成功后的围栏 ID 分别保存，一个 POI 请求可产生多个围栏。原生事件带收到时刻，只有有证据的状态才用于判断进入、离开或停留。状态触发策略省略时使用供应商默认的进入行为。Android 可显式设置停留秒数与触发次数。iOS 的停留条件由 SDK 定义。后台围栏还涉及宿主后台执行与系统授权。[Android 围栏](https://lbsyun.baidu.com/docs/android?title=android-locsdk/guide/addition-func/loc-geofence) · [iOS 围栏](https://lbsyun.baidu.com/docs/ios?title=ios-locsdk/guide/addition-func/geofence)
 
 显式转换保留输入及输出坐标系，宿主自行选择目标。Android 提供 WGS‑84 → GCJ‑02、GCJ‑02 ↔ BD‑09LL，以及百度墨卡托米制的投影与反投影。iOS 以 BD‑09LL 或百度墨卡托为输出。相同坐标系的输入原样返回。地图继续校验宿主配置的坐标系。真实新定位可以带有较大的水平精度值。读取上次位置或独立逆地理编码都不会替换持续定位的当前点。
+
+## 独立坐标算法
+
+`CoordinateTransforms.convert(point, to: target, region: .domestic)`（Swift）与 `CoordinateTransforms.convert(point, target, Region.DOMESTIC)`（Java）提供 WGS-84、GCJ-02、BD-09LL 六个方向的本地同步转换。无需 SDK 初始化、AK、网络或系统定位权限；包依赖仍按原生接入文档配置。官方 `operations.convert / project / unproject` 和地图 SDK 的转换入口保持原实现，宿主可明确选择。
+
+宿主必须传入实际转换区域。`domestic / DOMESTIC` 表示应用国内偏移模型；`overseas / OVERSEAS` 不把 WGS-84 伪装成 GCJ-02 或 BD-09LL，不同坐标系的转换返回 `coordinateSystemUnavailable`。相同坐标系保留原输入。算法不使用粗略矩形猜测国家边界。Inspector 沿用现有 `operations.covers` 覆盖判断，所有显式经纬度转换使用算法，不改写定位原始回包、已存历史或进程坐标配置。
+
+反算最多迭代 32 次，以正向残差不超过 `1e-11` 度为收敛条件，失败返回 `conversionDidNotConverge`，不回退成近似结果。中间值保留 Double 精度，反复转换应从原始值派生。数值往返误差不代表与供应商模型或真实地理位置的绝对误差；算法不能改善输入点本身的定位精度。
+
+`BaiduMercator.project / unproject` 单独处理 BD-09LL 与 BD-09MC 米制投影，使用 `BaiduMercator.Point` 的 `easting / northing`，不与 EPSG:3857 混用。投影接受纬度 ±74 度以内的点，超范围明确失败而不静默截断。系数来源和许可见 [第三方声明](../native/THIRD_PARTY_NOTICES.md)。
