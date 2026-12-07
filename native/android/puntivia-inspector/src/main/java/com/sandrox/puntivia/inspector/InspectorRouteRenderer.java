@@ -47,15 +47,22 @@ final class InspectorRouteRenderer {
         for (int i=0;i<segments.size();i++) {
             Segment part=segments.get(i); List<LatLng> points=new ArrayList<>();
             for (GeoPoint point:part.points) points.add(new LatLng(point.latitude,point.longitude));
-            for (boolean outline:new boolean[]{true,false}) {
-                PolylineOptions line=new PolylineOptions().points(points).color(outline?host.ui.pane:part.leg.color)
-                    .width((part.leg.walking()?(outline?7:4.5f):(outline?12:9))*density).zIndex(outline?4:5).dottedLine(part.leg.walking());
-                if (!part.leg.walking()) line.lineJoinType(PolylineOptions.LineJoinType.LineJoinRound).lineCapType(PolylineOptions.LineCapType.LineCapRound);
-                map.objects.putProviderObject(outline?"puntivia.route.case"+i:i==0?"puntivia.route":"puntivia.route.segment"+i,line);
+            if (!part.leg.walking()) {
+                for (boolean outline:new boolean[]{true,false}) {
+                    PolylineOptions line=new PolylineOptions().points(points).color(outline?host.ui.pane:part.leg.color)
+                        .width((outline?12:9)*density).zIndex(outline?4:5)
+                        .lineJoinType(PolylineOptions.LineJoinType.LineJoinRound).lineCapType(PolylineOptions.LineCapType.LineCapRound);
+                    map.objects.putProviderObject(outline?"puntivia.route.case"+i:i==0?"puntivia.route":"puntivia.route.segment"+i,line);
+                }
             }
+            BitmapDescriptor texture=part.leg.walking()?walkingTexture(part.leg.color,host.ui.pane):arrows;
+            String textureID=part.leg.walking()?(i==0?"puntivia.route":"puntivia.route.segment"+i):"puntivia.route.arrows"+i;
+            // Indexed textures preserve aspect ratio in SDK 9; its single-texture path stretches length.
+            map.objects.putProviderObject(textureID,new PolylineOptions().points(points).customTextureList(Collections.singletonList(texture))
+                .textureIndex(new ArrayList<>(Collections.nCopies(points.size()-1,0))).keepScale(true)
+                .widthType(WidthType.PixelWidth).width((part.leg.walking()?7:9)*density).zIndex(part.leg.walking()?5:6)
+                .lineJoinType(PolylineOptions.LineJoinType.LineJoinRound).lineCapType(PolylineOptions.LineCapType.LineCapRound));
             if(!part.leg.walking()) {
-                map.objects.putProviderObject("puntivia.route.arrows"+i,new PolylineOptions().points(points).customTexture(arrows).width(9*density).zIndex(6)
-                    .lineJoinType(PolylineOptions.LineJoinType.LineJoinRound).lineCapType(PolylineOptions.LineCapType.LineCapRound));
                 if(!part.leg.departure.isEmpty())station(map,"station"+i+".departure",part.points.get(0),part.leg.departure,part.leg.color,host);
                 if(!part.leg.arrival.isEmpty())station(map,"station"+i+".arrival",part.points.get(part.points.size()-1),part.leg.arrival,part.leg.color,host);
             }
@@ -76,10 +83,18 @@ final class InspectorRouteRenderer {
             if(visible!=station.labeled){station.labeled=visible;station.marker.setIcon(visible?station.label:station.dot);station.marker.setAnchor(visible?station.anchor:.5f,.5f);}
         }
     }
+    // Texture aspect ratio controls screen-space pitch: 9 dp × 4 = 36 dp.
     private BitmapDescriptor arrowTexture() {
-        Bitmap bitmap=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(bitmap);
+        Bitmap bitmap=Bitmap.createBitmap(64,256,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(bitmap);
         Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);paint.setColor(0xf2ffffff);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(7);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);
-        Path path=new Path();path.moveTo(18,39);path.lineTo(32,25);path.lineTo(46,39);canvas.drawPath(path,paint);
+        Path path=new Path();path.moveTo(18,135);path.lineTo(32,121);path.lineTo(46,135);canvas.drawPath(path,paint);
+        BitmapDescriptor image=BitmapDescriptorFactory.fromBitmap(bitmap);images.add(image);bitmap.recycle();return image;
+    }
+    // The halo and dot share one texture so their 14 dp pitch cannot drift apart.
+    private BitmapDescriptor walkingTexture(int color,int halo) {
+        Bitmap bitmap=Bitmap.createBitmap(64,128,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(bitmap);
+        Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);paint.setColor(halo);canvas.drawCircle(32,64,32,paint);
+        paint.setColor(color);canvas.drawCircle(32,64,32*4.5f/7,paint);
         BitmapDescriptor image=BitmapDescriptorFactory.fromBitmap(bitmap);images.add(image);bitmap.recycle();return image;
     }
     private void station(PuntiviaMap map,String key,GeoPoint point,String name,int color,PuntiviaInspectorActivity host) {

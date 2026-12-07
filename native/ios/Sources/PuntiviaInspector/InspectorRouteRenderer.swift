@@ -34,27 +34,30 @@ import UIKit
         for (index, segment) in segments.enumerated() {
             let points = segment.points
             var coords = points.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
-            for outline in [true, false] {
-                guard let shape = BMKPolyline(coordinates: &coords, count: UInt(coords.count)) else { throw LocationProblem("invalidGeometry", stage: "route") }
-                let id = outline ? "puntivia.route.case\(index)" : index == 0 ? "puntivia.route" : "puntivia.route.segment\(index)"
-                try map.putProviderOverlay(id, overlay: shape, order: outline ? 4 : 5) { overlay in
-                    let view = BMKPolylineView(overlay: overlay)
-                    view?.strokeColor = outline ? .pvPane : segment.color
-                    view?.lineWidth = segment.walking ? (outline ? 7 : 4.5) : (outline ? 12 : 9)
-                    if segment.walking { view?.lineDashType = kBMKLineDashTypeDot }
-                    else { view?.lineJoinType = kBMKLineJoinRound; view?.lineCapType = kBMKLineCapRound }
-                    return view
+            if !segment.walking {
+                for outline in [true, false] {
+                    guard let shape = BMKPolyline(coordinates: &coords, count: UInt(coords.count)) else { throw LocationProblem("invalidGeometry", stage: "route") }
+                    let id = outline ? "puntivia.route.case\(index)" : index == 0 ? "puntivia.route" : "puntivia.route.segment\(index)"
+                    try map.putProviderOverlay(id, overlay: shape, order: outline ? 4 : 5) { overlay in
+                        let view = BMKPolylineView(overlay: overlay)
+                        view?.strokeColor = outline ? .pvPane : segment.color
+                        view?.lineWidth = outline ? 12 : 9
+                        view?.lineJoinType = kBMKLineJoinRound; view?.lineCapType = kBMKLineCapRound
+                        return view
+                    }
                 }
             }
+            let texture = segment.walking ? Self.walkingTexture(color: segment.color) : arrows
+            let textureID = segment.walking ? (index == 0 ? "puntivia.route" : "puntivia.route.segment\(index)") : "puntivia.route.arrows\(index)"
+            guard let shape = BMKMultiPolyline(coordinates: &coords, count: UInt(coords.count), drawIndexs: Array(repeating: NSNumber(value: 0), count: coords.count - 1)) else { throw LocationProblem("invalidGeometry", stage: "route") }
+            try map.putProviderOverlay(textureID, overlay: shape, order: segment.walking ? 5 : 6) { overlay in
+                guard let shape = overlay as? BMKMultiPolyline else { return nil }
+                let view = BMKMultiTexturePolylineView(multiPolyline: shape)
+                view?.textureImages = [texture]; view?.lineWidth = segment.walking ? 7 : 9
+                view?.lineJoinType = kBMKLineJoinRound; view?.lineCapType = kBMKLineCapRound
+                return view
+            }
             if !segment.walking {
-                guard let shape = BMKMultiPolyline(coordinates: &coords, count: UInt(coords.count), drawIndexs: Array(repeating: NSNumber(value: 0), count: coords.count - 1)) else { throw LocationProblem("invalidGeometry", stage: "route") }
-                try map.putProviderOverlay("puntivia.route.arrows\(index)", overlay: shape, order: 6) { overlay in
-                    guard let shape = overlay as? BMKMultiPolyline else { return nil }
-                    let view = BMKMultiTexturePolylineView(multiPolyline: shape)
-                    view?.textureImages = [arrows]; view?.lineWidth = 9
-                    view?.lineJoinType = kBMKLineJoinRound; view?.lineCapType = kBMKLineCapRound
-                    return view
-                }
                 for (suffix, point, name) in [("departure", points.first!, segment.departure), ("arrival", points.last!, segment.arrival)] where !name.isEmpty {
                     let id = "puntivia.route.station\(index)." + suffix
                     let annotation = BMKPointAnnotation(); annotation.coordinate = CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude); annotation.title = name
@@ -98,12 +101,22 @@ import UIKit
             }
         }
     }
+    // Texture aspect ratio controls screen-space pitch: 9 pt × 4 = 36 pt.
     private static func arrowTexture() -> UIImage {
         let format = UIGraphicsImageRendererFormat(); format.scale = 1
-        return UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64), format: format).image { _ in
-            let path = UIBezierPath(); path.move(to: CGPoint(x: 18, y: 39)); path.addLine(to: CGPoint(x: 32, y: 25)); path.addLine(to: CGPoint(x: 46, y: 39))
+        return UIGraphicsImageRenderer(size: CGSize(width: 64, height: 256), format: format).image { _ in
+            let path = UIBezierPath(); path.move(to: CGPoint(x: 18, y: 135)); path.addLine(to: CGPoint(x: 32, y: 121)); path.addLine(to: CGPoint(x: 46, y: 135))
             path.lineWidth = 7; path.lineJoinStyle = .round; path.lineCapStyle = .round
             UIColor.white.withAlphaComponent(0.95).setStroke(); path.stroke()
+        }
+    }
+    // One texture keeps the 7 pt halo and 4.5 pt dot in phase, with a 14 pt pitch.
+    private static func walkingTexture(color: UIColor) -> UIImage {
+        let format = UIGraphicsImageRendererFormat(); format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: 64, height: 128), format: format).image { _ in
+            UIColor.pvPane.setFill(); UIBezierPath(ovalIn: CGRect(x: 0, y: 32, width: 64, height: 64)).fill()
+            let diameter = CGFloat(64 * 4.5 / 7)
+            color.setFill(); UIBezierPath(ovalIn: CGRect(x: 32 - diameter / 2, y: 64 - diameter / 2, width: diameter, height: diameter)).fill()
         }
     }
     private static func stationImage(_ title: String, color: UIColor) -> UIImage {
