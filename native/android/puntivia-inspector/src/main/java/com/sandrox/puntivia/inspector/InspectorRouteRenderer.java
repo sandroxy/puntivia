@@ -12,7 +12,10 @@ final class InspectorRouteRenderer {
     static final class Segment {
         final List<GeoPoint> points;
         final InspectorRoutePlan.Leg leg;
-        Segment(List<GeoPoint> points, InspectorRoutePlan.Leg leg) { this.points=points;this.leg=leg; }
+        final boolean walkingConnection;
+        Segment(List<GeoPoint> points, InspectorRoutePlan.Leg leg, boolean walkingConnection) {
+            this.points=points;this.leg=leg;this.walkingConnection=walkingConnection;
+        }
     }
     private static final class Station {
         final GeoPoint point; final Marker marker; final BitmapDescriptor dot,label; final float anchor; boolean labeled;
@@ -29,7 +32,8 @@ final class InspectorRouteRenderer {
             if (nativePoints==null || nativePoints.size()<2) continue;
             List<GeoPoint> points=new ArrayList<>();
             for (LatLng point:nativePoints) if (point!=null) points.add(search.coordinateOf(point));
-            if (points.size()>=2) values.add(new Segment(points,leg));
+            // Only walking connections within public transport routes are dotted.
+            if (points.size()>=2) values.add(new Segment(points,leg,plan.mode==pv_plan_transit && leg.walking()));
         }
         return values;
     }
@@ -47,7 +51,7 @@ final class InspectorRouteRenderer {
         for (int i=0;i<segments.size();i++) {
             Segment part=segments.get(i); List<LatLng> points=new ArrayList<>();
             for (GeoPoint point:part.points) points.add(new LatLng(point.latitude,point.longitude));
-            if (!part.leg.walking()) {
+            if (!part.walkingConnection) {
                 for (boolean outline:new boolean[]{true,false}) {
                     PolylineOptions line=new PolylineOptions().points(points).color(outline?host.ui.pane:part.leg.color)
                         .width((outline?12:9)*density).zIndex(outline?4:5)
@@ -55,12 +59,12 @@ final class InspectorRouteRenderer {
                     map.objects.putProviderObject(outline?"puntivia.route.case"+i:i==0?"puntivia.route":"puntivia.route.segment"+i,line);
                 }
             }
-            BitmapDescriptor texture=part.leg.walking()?walkingTexture(part.leg.color,host.ui.pane):arrows;
-            String textureID=part.leg.walking()?(i==0?"puntivia.route":"puntivia.route.segment"+i):"puntivia.route.arrows"+i;
+            BitmapDescriptor texture=part.walkingConnection?walkingTexture(part.leg.color,host.ui.pane):arrows;
+            String textureID=part.walkingConnection?(i==0?"puntivia.route":"puntivia.route.segment"+i):"puntivia.route.arrows"+i;
             // Indexed textures preserve aspect ratio in SDK 9; its single-texture path stretches length.
             map.objects.putProviderObject(textureID,new PolylineOptions().points(points).customTextureList(Collections.singletonList(texture))
                 .textureIndex(new ArrayList<>(Collections.nCopies(points.size()-1,0))).keepScale(true)
-                .widthType(WidthType.PixelWidth).width((part.leg.walking()?7:9)*density).zIndex(part.leg.walking()?5:6)
+                .widthType(WidthType.PixelWidth).width((part.walkingConnection?7:9)*density).zIndex(part.walkingConnection?5:6)
                 .lineJoinType(PolylineOptions.LineJoinType.LineJoinRound).lineCapType(PolylineOptions.LineCapType.LineCapRound));
             if(!part.leg.walking()) {
                 if(!part.leg.departure.isEmpty())station(map,"station"+i+".departure",part.points.get(0),part.leg.departure,part.leg.color,host);

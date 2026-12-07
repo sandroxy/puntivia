@@ -11,7 +11,7 @@ import UIKit
     struct Segment {
         let points: [GeoPoint]
         let color: UIColor
-        let walking: Bool
+        let walking, walkingConnection: Bool
         let departure, arrival: String
     }
     func clear(_ map: PuntiviaMap) throws {
@@ -23,7 +23,10 @@ import UIKit
             guard leg.step.pointsCount >= 2, let shape = BMKPolyline(points: leg.step.points, count: UInt(leg.step.pointsCount)) else { return nil }
             var values = [CLLocationCoordinate2D](repeating: CLLocationCoordinate2D(), count: Int(shape.pointCount))
             shape.getCoordinates(&values, range: NSRange(location: 0, length: values.count))
-            return Segment(points: try values.map { try search.coordinate(of: $0) }, color: leg.color, walking: leg.walking, departure: leg.departure, arrival: leg.arrival)
+            // Only walking connections within public transport routes are dotted.
+            return Segment(points: try values.map { try search.coordinate(of: $0) }, color: leg.color,
+                           walking: leg.walking, walkingConnection: route.publicTransport && leg.walking,
+                           departure: leg.departure, arrival: leg.arrival)
         }
     }
     func draw(_ segments: [Segment], on map: PuntiviaMap, t: InspectorText) throws {
@@ -34,7 +37,7 @@ import UIKit
         for (index, segment) in segments.enumerated() {
             let points = segment.points
             var coords = points.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
-            if !segment.walking {
+            if !segment.walkingConnection {
                 for outline in [true, false] {
                     guard let shape = BMKPolyline(coordinates: &coords, count: UInt(coords.count)) else { throw LocationProblem("invalidGeometry", stage: "route") }
                     let id = outline ? "puntivia.route.case\(index)" : index == 0 ? "puntivia.route" : "puntivia.route.segment\(index)"
@@ -47,13 +50,13 @@ import UIKit
                     }
                 }
             }
-            let texture = segment.walking ? Self.walkingTexture(color: segment.color) : arrows
-            let textureID = segment.walking ? (index == 0 ? "puntivia.route" : "puntivia.route.segment\(index)") : "puntivia.route.arrows\(index)"
+            let texture = segment.walkingConnection ? Self.walkingTexture(color: segment.color) : arrows
+            let textureID = segment.walkingConnection ? (index == 0 ? "puntivia.route" : "puntivia.route.segment\(index)") : "puntivia.route.arrows\(index)"
             guard let shape = BMKMultiPolyline(coordinates: &coords, count: UInt(coords.count), drawIndexs: Array(repeating: NSNumber(value: 0), count: coords.count - 1)) else { throw LocationProblem("invalidGeometry", stage: "route") }
-            try map.putProviderOverlay(textureID, overlay: shape, order: segment.walking ? 5 : 6) { overlay in
+            try map.putProviderOverlay(textureID, overlay: shape, order: segment.walkingConnection ? 5 : 6) { overlay in
                 guard let shape = overlay as? BMKMultiPolyline else { return nil }
                 let view = BMKMultiTexturePolylineView(multiPolyline: shape)
-                view?.textureImages = [texture]; view?.lineWidth = segment.walking ? 7 : 9
+                view?.textureImages = [texture]; view?.lineWidth = segment.walkingConnection ? 7 : 9
                 view?.lineJoinType = kBMKLineJoinRound; view?.lineCapType = kBMKLineCapRound
                 return view
             }
