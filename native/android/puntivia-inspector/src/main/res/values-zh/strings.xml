@@ -474,4 +474,6 @@
 
     <string name="pv_coordinate_map_hint">点坐标在地图查看</string>
     <string name="pv_coordinate_map_failed">暂时无法在地图上显示此点。</string>
+    <string name="pv_route_end">终点</string>
+    <string name="pv_route_source_details">SDK 原始路段信息</string>
 </resources>

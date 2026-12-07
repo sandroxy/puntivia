@@ -40,6 +40,7 @@ final class InspectorMapLab {
     private final InspectorRouteRenderer routeRenderer = new InspectorRouteRenderer();
     private List<InspectorRouteRenderer.Segment> routeSegments = Collections.emptyList();
     private String routeTitle = "";
+    private InspectorRoutePlan selectedPlan;
     private String routeSummary;
     private boolean routeVisible;
     private List<GeoPoint> routePath = Collections.emptyList();
@@ -372,7 +373,7 @@ final class InspectorMapLab {
             routeSegments = segments;
             List<GeoPoint> points = new ArrayList<>();
             for (InspectorRouteRenderer.Segment part : segments) points.addAll(part.points);
-            routePath = points; chosenRoute = plan.id; routeTitle = plan.title;
+            routePath = points; chosenRoute = plan.id; routeTitle = plan.title; selectedPlan = plan;
             routeSummary = host.fmt.duration(plan.line.getDuration()) + " · " + plan.summary(host);
             showRoute();
             if (segments.size() < plan.legs.size()) host.notification.show(host.ui.root, InspectorNotification.Kind.ERROR, s(pv_route_partial_geometry));
@@ -453,14 +454,14 @@ final class InspectorMapLab {
         }
         sheet.show();
     }
-    void surfaceClosed() { if (examples != null) examples.close(); examples = null; map = null; }
+    void surfaceClosed() { if (examples != null) examples.close(); examples = null; if (map != null) routeRenderer.clear(map); map = null; }
     void onReady() {
         if (map == null) { map = host.toolSurface(this); drawings.renderAll(map);
             if (routeVisible && routePath.size() >= 2) paintRoute();
         }
         if (examples != null) examples.cameraChanged();
     }
-    void onCameraChanged() { if (examples != null) examples.cameraChanged(); }
+    void onCameraChanged() { if (examples != null) examples.cameraChanged(); if (routeVisible && map != null) routeRenderer.updateLabels(map, host); }
     void onObject(String id) { String name = drawings.objectName(id); if (name != null) status(Page.MAP_LAB, name); }
     void showStar(InspectorStars.Item item, boolean focus) {
         map = host.toolSurface(this); drawings.importStar(map, item);
@@ -478,7 +479,7 @@ final class InspectorMapLab {
         paintRoute();
         routeVisible = true;
         refreshOverlayActions();
-        host.fitWorkspace(routePath, routeTitle, routeSummary);
+        host.fitWorkspace(routePath, routeTitle, routeSummary, selectedPlan);
     }
     void leaving(Page from, Page to) {
         if ((from == Page.MAP_SEARCH || from == Page.ROUTES) && from != to && request != null) {
@@ -492,7 +493,8 @@ final class InspectorMapLab {
         routePath = Collections.emptyList();
         routeLines = Collections.emptyList();
         chosenRoute = -1;
-        routeSummary = null; routeVisible = false; routeSegments = Collections.emptyList(); routeRenderer.release();
+        routeSummary = null; selectedPlan = null; routeVisible = false; routeSegments = Collections.emptyList();
+        if (map != null) routeRenderer.clear(map); else routeRenderer.release();
         drawings.clear();
         state = null; results = null;
         if (request != null) { request.close(); request = null; }

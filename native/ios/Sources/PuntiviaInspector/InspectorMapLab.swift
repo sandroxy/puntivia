@@ -55,6 +55,8 @@ import UIKit
     private var vertexHistory = [[GeoPoint]]()
     var canUndoDrawing: Bool { !vertexHistory.isEmpty }
     var routePath = [GeoPoint](), routeSummary = ""
+    private let routeRenderer = InspectorRouteRenderer()
+    private var selectedRoutePlan: InspectorRoutePlan?
     @Published private(set) var routeVisible = false
     @Published var chosenRoute: Int?
     private(set) var examples: InspectorMapExamples?
@@ -177,17 +179,17 @@ import UIKit
     }
     private func paintRoute() throws {
         guard let map else { return }
-        try InspectorRouteRenderer.draw(routeSegments, on: map, t: t)
+        try routeRenderer.draw(routeSegments, on: map, t: t)
     }
     func fitVisibleRoute() {
         guard routePath.count >= 2 else { return }
         perform {
             try paintRoute()
             routeVisible = true
-            owner.mapScreen.fitWorkspace(routePath, title: routePlans.first { $0.id == chosenRoute }?.title ?? t("selected_route"), summary: routeSummary)
+            if let route = selectedRoutePlan { owner.mapScreen.fitWorkspace(routePath, route: route) }
         }
     }
-    func surfaceClosed() { examples?.close(); examples = nil; map = nil; ready = false }
+    func surfaceClosed() { examples?.close(); examples = nil; routeRenderer.release(); map = nil; ready = false }
     func mapReady() {
         if page == .offline { return }
         if map == nil {
@@ -202,7 +204,7 @@ import UIKit
     func focusExample(_ point: GeoPoint, zoom: Double) {
         owner.mapScreen.stageWorkspace { try $0.moveCamera(to: point, zoom: zoom) }
     }
-    func cameraChanged() { examples?.cameraChanged() }
+    func cameraChanged() { examples?.cameraChanged(); if routeVisible, let map { routeRenderer.updateLabels(map) } }
     func objectSelected(_ id: String) {
         if let object = drawings.objects.first(where: { $0.id == id }) { message = object.name }
     }
@@ -261,7 +263,7 @@ import UIKit
             coordinateSystem: anchor.coordinateSystem)
     }
     func removeRoute() throws {
-        if let map { try InspectorRouteRenderer.clear(map) }
+        if let map { try routeRenderer.clear(map) }
         routeVisible = false
         owner.mapScreen.endRouteContext()
         message = t("route_removed")
@@ -314,7 +316,7 @@ import UIKit
         owner.mapScreen.endRouteContext()
         routeSummary = ""
         routePath = []
-        if let map { try InspectorRouteRenderer.clear(map) }
+        if let map { try routeRenderer.clear(map) }
         switch kind {
         case "plan_walk":
             let opt = BMKWalkingRoutePlanOption(); opt.from = from; opt.to = to
@@ -345,11 +347,11 @@ import UIKit
             guard !segments.isEmpty else { throw LocationProblem("missingGeometry", stage: "route") }
             routeSegments = segments
             routePath = segments.flatMap(\.points)
-            chosenRoute = route.id
+            chosenRoute = route.id; selectedRoutePlan = route
             routeSummary = (route.duration.map(t.duration).map { $0 + " · " } ?? "") + route.summary(t)
             try paintRoute()
             routeVisible = true
-            owner.mapScreen.fitWorkspace(routePath, title: route.title, summary: routeSummary)
+            owner.mapScreen.fitWorkspace(routePath, route: route)
             if segments.count < route.legs.count { owner.mapScreen.showNotification(t("route_partial_geometry"), kind: .error) }
         } catch {
             let description = (error as? LocationProblem).map(t.problem) ?? error.localizedDescription
@@ -408,7 +410,7 @@ import UIKit
         queryPhase = .idle; queryTechnical = ""
         editingDrawing = false; editingVertex = nil; vertexHistory = []; routePlans = []; routeSegments = []
         objectID = nil; objectName = ""; vertices = []; kind = .point
-        routePath = []; routeSummary = ""; chosenRoute = nil; routeVisible = false
+        routePath = []; routeSummary = ""; chosenRoute = nil; selectedRoutePlan = nil; routeVisible = false; routeRenderer.release()
         city = ""; origin = ""; destination = ""
         originSource = 0; destinationSource = 0; capturedOrigin = nil; capturedDestination = nil
     }

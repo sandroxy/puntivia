@@ -17,6 +17,8 @@ Android 的地图、检索和工具组件为 9.0.0，iOS 基础地图、检索�
 
 Android 可在构造时传 `BaiduMapOptions` 并选择 `SurfaceKind.STANDARD / TEXTURE`。每个容器沿用自己的原生生命周期。`configureAccessKey` 只允许在首次地图或检索初始化前设置进程级地图 AK，不写入诊断。两端支持 `Basemap.BLANK / .blank`，并分别提供背景色、加载图片、城市热力、原生路况颜色、原生定位层和自定义粒子参数。供应商定位层与 `setDevicePoint` 的自绘设备点分别控制，输入数据必须符合进程坐标约定。
 
+`fit` 可直接按四边留白适配坐标范围，无需先缩放再读回相机计算。iOS 的 `edgePadding` 使用 UIKit 点；Android 的 `Rect` 重载使用原生像素，原有统一边距重载仍使用 dp。留白只用于本次适配，不改写常驻视口设置。
+
 Android 的 `layers` 提供 Logo、指南针、缩放／比例尺控件位置、原生 `UiSettings` 与 POI 类别开关；iOS 提供 `setLogoPosition / setCompass / setScale / setGesture / setPoiCategory`。未指定的配置保持不变。TextureMapView 没有比例尺显隐 getter，`layers.value(SCALE)` 返回空值，不能把写入值当作实读值。Android 位置和视口边距使用原生像素，iOS 使用 UIKit 点。相机状态接口保留目标、缩放、旋转和俯视角，可设置四边留白、缩放范围及地理范围限制。双端都提供屏幕点反查坐标。
 
 双端支持真正的 SDK 批量增删。Android 为 `objects.putProviderObjects / removeAll`；iOS 为 `putProviderAnnotations / putProviderOverlays / removeObjects`。批量替换只影响传入的 ID，未知删除 ID 不改变其他对象。iOS 拒绝把同一原生对象登记给多个 ID，传统标注工厂可返回 `BMKPinAnnotationView`、图片帧动画视图和自定义气泡。显式覆盖物排序继续使用单对象 `putProviderOverlay`。

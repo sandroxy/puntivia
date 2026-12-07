@@ -248,8 +248,8 @@ import SwiftUI
         search.edited()
       }.padding(.top, 14)
       InspectorInputField(
-        t: t, title: t("search_radius") + " (m)", placeholder: "2000", id: "searchRadius",
-        text: $search.radius, kind: .integer
+        t: t, title: t("search_radius"), placeholder: "2000", id: "searchRadius",
+        text: $search.radius, kind: .integer, unit: "m"
       ).padding(.top, 14)
     }
     InspectorPlaceCategoryField(t: t, tag: $search.categoryTag).padding(.top, 14)

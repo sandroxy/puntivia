@@ -17,7 +17,7 @@ import SwiftUI
     }
     var body: some View {
         InspectorReadingView(screen: screen) {
-            if !error.isEmpty { UI.receipt(error) }
+            if !error.isEmpty { Text(error).font(UI.font(13)).foregroundColor(UI.color(.pvBad)).padding(.top, 9) }
             UI.section(t("map_startup"))
             VStack(spacing: 0) {
                 editRow(.zoom, title: "default_zoom", value: zoomLabel)
@@ -73,11 +73,10 @@ import SwiftUI
     }
     private func detail(_ detail: InspectorMapPreferences.Detail, title: String, hint: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            InspectorToggleRow(title: t(title), id: "map_" + detail.rawValue,
+            InspectorToggleRow(title: t(title), hint: hint.map { t($0) }, id: "map_" + detail.rawValue,
                 isOn: Binding(get: { preferences.enabled(detail) }, set: { value in
                     perform { try preferences.setDetail(detail, enabled: value, map: map) }
                 }))
-            if let hint { Text(t(hint)).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.horizontal, 16).padding(.bottom, 10) }
         }
     }
     private var centerLabel: String {
@@ -197,7 +196,7 @@ import SwiftUI
                         index: floor.availableFloors.firstIndex(of: selectedFloor) ?? -1) { selectedFloor = floor.availableFloors[$0] }
                 }
             }
-            if !error.isEmpty { UI.receipt(error) }
+            if !error.isEmpty { Text(error).font(UI.font(13)).foregroundColor(UI.color(.pvBad)).padding(.top, 9) }
         }.onAppear {
             basemap = preferences.basemap; zoom = String(format: "%g", preferences.zoom)
             categories = preferences.poiCategories; colors = preferences.trafficColors; customTraffic = preferences.customTraffic

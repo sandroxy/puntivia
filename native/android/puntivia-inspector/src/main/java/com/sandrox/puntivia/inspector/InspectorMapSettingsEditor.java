@@ -70,7 +70,7 @@ final class InspectorMapSettingsEditor {
             note(pv_poi_hint);
         } else if (field == Field.TRAFFIC) {
             customTraffic = host.mapPreferences.customTraffic();
-            LinearLayout fields = host.ui.column();
+            LinearLayout fields = host.ui.column(); fields.setPadding(0,host.ui.dp(12),0,0);
             layout.toggle(sheet.content, s(pv_custom_traffic), "", "map.customTraffic", customTraffic, value -> {
                 customTraffic = value; fields.setVisibility(value ? View.VISIBLE : View.GONE);
             });

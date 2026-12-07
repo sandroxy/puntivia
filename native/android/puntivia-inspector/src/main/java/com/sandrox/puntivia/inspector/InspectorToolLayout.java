@@ -69,8 +69,8 @@ final class InspectorToolLayout {
     }
     void line(LinearLayout parent, int insetDp) {
         View v = new View(u.context);
-        v.setBackgroundColor(u.outline);
-        LinearLayout.LayoutParams bounds = lp(MATCH_PARENT, 1);
+        v.setBackgroundColor(u.outline); v.setAlpha(.65f);
+        LinearLayout.LayoutParams bounds = new LinearLayout.LayoutParams(MATCH_PARENT, Math.max(1, Math.round(.5f * u.context.getResources().getDisplayMetrics().density)));
         bounds.leftMargin = bounds.rightMargin = u.dp(insetDp);
         parent.addView(v, bounds);
     }
@@ -128,14 +128,19 @@ final class InspectorToolLayout {
         surface.toolbarActions.add(label, id, false, action);
     }
     void section(int title) { section(u.s(title)); }
-    void section(String title) {
-        gap(page, 19);
-        page.addView(text(title, 12, u.sub, true));
-        gap(page, 8);
+    void section(String title) { section(title, ""); }
+    void section(String title, String aside) {
+        gap(page, 22);
+        LinearLayout heading=u.row(); heading.setGravity(Gravity.CENTER_VERTICAL);
+        heading.addView(text(title,12,u.sub,true),new LinearLayout.LayoutParams(0,-2,1));
+        if (!aside.isEmpty()) { TextView count=text(aside,10,u.sub,false); count.setFontFeatureSettings("tnum"); heading.addView(count); }
+        page.addView(heading); gap(page,9);
     }
     LinearLayout panel() {
         LinearLayout group = u.column();
-        group.setBackground(u.shape(u.surface, 16, false));
+        android.graphics.drawable.GradientDrawable surface=u.shape(u.surface,16,false);
+        surface.setStroke(Math.max(1,Math.round(.5f*u.context.getResources().getDisplayMetrics().density)),u.outline);
+        group.setBackground(surface);
         group.setClipToOutline(true);
         page.addView(group);
         return group;
@@ -159,15 +164,16 @@ final class InspectorToolLayout {
     }
     static final class Row {
         final LinearLayout view;
-        final TextView name, hint, value;
+        final TextView name, hint, value, status;
         final ImageView icon;
-        Row(LinearLayout view, TextView name, TextView hint, TextView value, ImageView icon) {
+        Row(LinearLayout view, TextView name, TextView hint, TextView value, TextView status, ImageView icon) {
             this.view = view;
-            this.name = name;
+            this.name = name; this.status = status;
             this.hint = hint;
             this.value = value;
             this.icon = icon;
         }
+        Row status(String text) { status.setText(text); status.setVisibility(text.trim().isEmpty() ? View.GONE : View.VISIBLE); return this; }
         void value(String s) {
             value.setText(s);
             value.setVisibility(s.isEmpty() ? View.GONE : View.VISIBLE);
@@ -190,7 +196,9 @@ final class InspectorToolLayout {
                  value = text("", 13, u.sub, false);
         name.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         words.addView(name);
-        words.addView(sub);
+        TextView status = text("", 12, u.accent, true); status.setVisibility(View.GONE);
+        status.setPadding(0, u.dp(3), 0, 0); sub.setPadding(0, u.dp(3), 0, 0);
+        words.addView(status); words.addView(sub);
         flexible(r, words);
         value.setGravity(Gravity.END);
         value.setPadding(u.dp(12), 0, 0, 0);
@@ -204,7 +212,7 @@ final class InspectorToolLayout {
             r.addView(icon, size);
             icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
-        Row row = new Row(r, name, sub, value, icon);
+        Row row = new Row(r, name, sub, value, status, icon);
         row.hint(hint);
         row.value("");
         if (action != null)
@@ -219,7 +227,7 @@ final class InspectorToolLayout {
         Row item = row(box, id, title, hint, 0, action);
         int color = destructive ? 0xffa6382c : u.accent;
         item.name.setTextColor(color);
-        item.hint.setTextColor(0xff43594e);
+        item.hint.setTextColor(u.sub);
         item.view.setBackgroundColor(u.tint);
         if (symbol != 0) {
             ImageView icon = u.icon(symbol, color);
@@ -368,8 +376,13 @@ final class InspectorToolLayout {
     Switch toggle(LinearLayout parent, String title, String offHint, String onHint, String id, boolean checked,
             java.util.function.Consumer<Boolean> changed) {
         Row row = row(parent, id + ".row", title, checked ? onHint : offHint, 0, null);
+        row.view.setPadding(u.dp(16),0,u.dp(16),0);
+        ((View)row.name.getParent()).setPadding(0,u.dp(12),0,u.dp(12));
         Switch control = new InspectorSwitch(u);
+        row.view.setOnClickListener(view -> control.performClick());
+        row.view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         control.setTag("puntivia." + id); control.setContentDescription(title);
+        control.setTag(R.id.puntivia_row, row);
         control.setChecked(checked); control.setShowText(false);
         control.setOnCheckedChangeListener((button, value) -> {
             row.hint(value ? onHint : offHint);
@@ -377,6 +390,24 @@ final class InspectorToolLayout {
         });
         row.view.addView(control);
         return control;
+    }
+    void toggleStatus(Switch control, String status) {
+        ((Row) control.getTag(R.id.puntivia_row)).status(status);
+    }
+    void technical(LinearLayout parent, String message, String id) {
+        technical(parent, message, id, pv_request_details);
+    }
+    void technical(LinearLayout parent, String message, String id, int title) {
+        LinearLayout box = u.column(); parent.addView(box);
+        TextView detail = text(message, 12, u.sub, false); detail.setTextIsSelectable(true);
+        detail.setPadding(0, u.dp(8), 0, 0); detail.setVisibility(View.GONE);
+        Row[] entry = new Row[1];
+        entry[0] = row(box, id, u.s(title), "", R.drawable.pv_down, 0, () -> {
+            boolean open = detail.getVisibility() != View.VISIBLE;
+            detail.setVisibility(open ? View.VISIBLE : View.GONE);
+            entry[0].icon.setImageResource(open ? R.drawable.pv_up : R.drawable.pv_down);
+        });
+        entry[0].name.setTextSize(12); entry[0].name.setTextColor(u.sub); box.addView(detail);
     }
     TextView receipt(String message, String id) {
         TextView text = text(message, 13, u.sub, false);

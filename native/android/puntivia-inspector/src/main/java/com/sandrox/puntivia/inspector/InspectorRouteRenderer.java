@@ -14,6 +14,13 @@ final class InspectorRouteRenderer {
         final InspectorRoutePlan.Leg leg;
         Segment(List<GeoPoint> points, InspectorRoutePlan.Leg leg) { this.points=points;this.leg=leg; }
     }
+    private static final class Station {
+        final GeoPoint point; final Marker marker; final BitmapDescriptor dot,label; final float anchor; boolean labeled;
+        Station(GeoPoint point,Marker marker,BitmapDescriptor dot,BitmapDescriptor label,float anchor) {
+            this.point=point;this.marker=marker;this.dot=dot;this.label=label;this.anchor=anchor;
+        }
+    }
+    private final List<Station> stations=new ArrayList<>();
     private final List<BitmapDescriptor> images=new ArrayList<>();
     List<Segment> segments(InspectorRoutePlan plan, PuntiviaSearch search) {
         List<Segment> values=new ArrayList<>();
@@ -31,21 +38,68 @@ final class InspectorRouteRenderer {
         for (String name:map.objects.identifiers()) if (name.equals("puntivia.route")||name.startsWith("puntivia.route.")) names.add(name);
         map.objects.removeAll(names); release();
     }
-    void release() { for (BitmapDescriptor image:images) image.recycle(); images.clear(); }
+    void release() { stations.clear(); for (BitmapDescriptor image:images) image.recycle(); images.clear(); }
     void draw(PuntiviaMap map,List<Segment> segments, PuntiviaInspectorActivity host) {
         if (segments.isEmpty()) throw new LocationProblem("missingGeometry","route","No route geometry");
         clear(map);
         float density=host.getResources().getDisplayMetrics().density;
+        BitmapDescriptor arrows=arrowTexture();
         for (int i=0;i<segments.size();i++) {
             Segment part=segments.get(i); List<LatLng> points=new ArrayList<>();
             for (GeoPoint point:part.points) points.add(new LatLng(point.latitude,point.longitude));
-            map.objects.line("puntivia.route.case"+i,part.points,host.ui.pane,9,4);
-            map.objects.putProviderObject(i==0?"puntivia.route":"puntivia.route.segment"+i,
-                new PolylineOptions().points(points).color(part.leg.color).width(Math.round((part.leg.walking()?4:6)*density)).dottedLine(part.leg.walking()).zIndex(5));
+            for (boolean outline:new boolean[]{true,false}) {
+                PolylineOptions line=new PolylineOptions().points(points).color(outline?host.ui.pane:part.leg.color)
+                    .width((part.leg.walking()?(outline?7:4.5f):(outline?12:9))*density).zIndex(outline?4:5).dottedLine(part.leg.walking());
+                if (!part.leg.walking()) line.lineJoinType(PolylineOptions.LineJoinType.LineJoinRound).lineCapType(PolylineOptions.LineCapType.LineCapRound);
+                map.objects.putProviderObject(outline?"puntivia.route.case"+i:i==0?"puntivia.route":"puntivia.route.segment"+i,line);
+            }
+            if(!part.leg.walking()) {
+                map.objects.putProviderObject("puntivia.route.arrows"+i,new PolylineOptions().points(points).customTexture(arrows).width(9*density).zIndex(6)
+                    .lineJoinType(PolylineOptions.LineJoinType.LineJoinRound).lineCapType(PolylineOptions.LineCapType.LineCapRound));
+                if(!part.leg.departure.isEmpty())station(map,"station"+i+".departure",part.points.get(0),part.leg.departure,part.leg.color,host);
+                if(!part.leg.arrival.isEmpty())station(map,"station"+i+".arrival",part.points.get(part.points.size()-1),part.leg.arrival,part.leg.color,host);
+            }
         }
         marker(map,"start",segments.get(0).points.get(0),host.getString(pv_route_start_marker),0xff31845e,host);
         List<GeoPoint> last=segments.get(segments.size()-1).points;
         marker(map,"end",last.get(last.size()-1),host.getString(pv_route_end_marker),host.ui.bad,host);
+    }
+    void updateLabels(PuntiviaMap map,PuntiviaInspectorActivity host) {
+        java.util.List<RectF> occupied=new ArrayList<>();
+        float density=host.getResources().getDisplayMetrics().density;
+        for(Station station:stations) {
+            Point point=map.screenPosition(station.point);
+            RectF bounds=point==null?null:new RectF(point.x+12*density,point.y-14*density,point.x+12*density+station.label.getBitmap().getWidth(),point.y+14*density);
+            boolean visible=map.zoomLevel()>=15&&bounds!=null&&RectF.intersects(bounds,new RectF(0,0,host.ui.mapSlot.getWidth(),host.ui.mapSlot.getHeight()));
+            if(visible)for(RectF old:occupied)if(RectF.intersects(old,bounds)){visible=false;break;}
+            if(visible)occupied.add(bounds);
+            if(visible!=station.labeled){station.labeled=visible;station.marker.setIcon(visible?station.label:station.dot);station.marker.setAnchor(visible?station.anchor:.5f,.5f);}
+        }
+    }
+    private BitmapDescriptor arrowTexture() {
+        Bitmap bitmap=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(bitmap);
+        Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);paint.setColor(0xf2ffffff);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(7);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);
+        Path path=new Path();path.moveTo(18,39);path.lineTo(32,25);path.lineTo(46,39);canvas.drawPath(path,paint);
+        BitmapDescriptor image=BitmapDescriptorFactory.fromBitmap(bitmap);images.add(image);bitmap.recycle();return image;
+    }
+    private void station(PuntiviaMap map,String key,GeoPoint point,String name,int color,PuntiviaInspectorActivity host) {
+        BitmapDescriptor dot=stationImage("",color,host),label=stationImage(name,color,host);
+        String id="puntivia.route."+key;
+        map.objects.putProviderObject(id,new MarkerOptions().position(new LatLng(point.latitude,point.longitude)).icon(dot).anchor(.5f,.5f).zIndex(7));
+        stations.add(new Station(point,(Marker)map.objects.providerObject(id),dot,label,8*host.getResources().getDisplayMetrics().density/label.getBitmap().getWidth()));
+    }
+    private BitmapDescriptor stationImage(String title,int color,PuntiviaInspectorActivity host) {
+        float scale=host.getResources().getDisplayMetrics().density;
+        Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);paint.setTextSize(12*Math.min(1.3f,host.getResources().getConfiguration().fontScale));paint.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        float width=title.isEmpty()?16:Math.min(200,paint.measureText(title)+30);
+        Bitmap bitmap=Bitmap.createBitmap(Math.round(width*scale),Math.round(26*scale),Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(bitmap);canvas.scale(scale,scale);
+        if(!title.isEmpty()) {
+            paint.setColor(host.ui.pane);canvas.drawRoundRect(15,0,width,26,5,5,paint);
+            paint.setColor(host.ui.ink);String label=android.text.TextUtils.ellipsize(title,new android.text.TextPaint(paint),width-26,android.text.TextUtils.TruncateAt.END).toString();
+            canvas.drawText(label,21,13-(paint.ascent()+paint.descent())/2,paint);
+        }
+        paint.setColor(Color.WHITE);canvas.drawCircle(8,13,6,paint);paint.setColor(color);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(2);canvas.drawCircle(8,13,6,paint);
+        BitmapDescriptor image=BitmapDescriptorFactory.fromBitmap(bitmap);images.add(image);bitmap.recycle();return image;
     }
     private void marker(PuntiviaMap map,String key,GeoPoint point,String label,int color,PuntiviaInspectorActivity host) {
         float scale=host.getResources().getDisplayMetrics().density;

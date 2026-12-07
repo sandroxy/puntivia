@@ -72,7 +72,7 @@ final class InspectorSettings {
         configuration.load(host.runtime); configuration.loadTiming(host.requestPolicy, host.runtime); configuration.loadLaunch(host);
         InspectorInputField field = new InspectorInputField(host.ui, s(pv_setting_search), s(pv_setting_search)).search();
         field.edit.setTag("puntivia.settingsSearch"); field.edit.setText(search);
-        layout.gap(layout.surface.pinned, 12); layout.surface.pinned.addView(field); layout.gap(layout.surface.pinned, 8);
+        layout.page.addView(field);
         field.edit.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             public void onTextChanged(CharSequence s, int start, int before, int count) { search = s.toString(); renderParameters(); }
@@ -115,7 +115,7 @@ final class InspectorSettings {
     }
     private void renderParameters() {
         if (tools.page != InspectorTools.Page.SETTINGS) return;
-        layout.page.removeAllViews();
+        while (layout.page.getChildCount() > 1) layout.page.removeViewAt(1);
         Map<Option, String> values = preview();
         List<Option> differences = changedKeys();
         Set<Option> changed = new HashSet<>(differences);
@@ -134,8 +134,9 @@ final class InspectorSettings {
                 configuration.coordinate == null ? null : () -> edit(null, InspectorParameterEditor.Field.COORDINATE));
             if (configuration.overseas != null) {
                 layout.gap(layout.page, 10);
-                layout.toggle(layout.panel(), s(pv_overseas), launchStatus(!configuration.overseas.equals(host.preferredOverseas()), !Objects.equals(host.preferredOverseas(), host.runtime.allowsOverseas)),
-                    "nextOverseas", configuration.overseas, enabled -> { configuration.overseas = enabled; renderParameters(); });
+                layout.toggleStatus(layout.toggle(layout.panel(), s(pv_overseas), "",
+                    "nextOverseas", configuration.overseas, enabled -> { configuration.overseas = enabled; renderParameters(); }),
+                    launchStatus(!configuration.overseas.equals(host.preferredOverseas()), !Objects.equals(host.preferredOverseas(), host.runtime.allowsOverseas)));
             }
         }
         Set<Option> visible = new LinkedHashSet<>();
@@ -153,14 +154,13 @@ final class InspectorSettings {
                 if (panel == null) { layout.section(GROUPS[index]); panel = layout.panel(); shown = true; }
                 boolean modified = changed.contains(key);
                 for (Option child : changed) if (editorGroup(child) == key) modified = true;
-                String hint = modified ? s(pv_parameter_modified) : "";
-                if (matchedFields.containsKey(key)) hint += (hint.isEmpty() ? "" : " · ") + matchedFields.get(key);
-                option(panel, key, values, hint);
+                String hint = matchedFields.getOrDefault(key, "");
+                option(panel, key, values, hint, modified ? s(pv_parameter_modified) : "");
             }
         }
         if (!shown) layout.note(s(pv_empty_results));
         if (count > 0) {
-            layout.section(s(pv_current_changes) + " · " + String.format(s(pv_pending_count), count));
+            layout.section(s(pv_current_changes), String.format(s(pv_pending_count), count));
             LinearLayout changes = layout.panel(); changes.setTag("puntivia.pendingChanges");
             Map<Option, String> prior = InspectorLocationConfiguration.values(host.runtime.settings(false), host.runtime.coordinateSystem);
             for (Option key : differences) difference(changes, label(key), display(key, prior.get(key)), key.isPrivate() ? s(pv_private_value_changed) : display(key, values.get(key)));
@@ -176,13 +176,13 @@ final class InspectorSettings {
     private boolean timingRows(List<String[]> changes) {
         if (!matches(s(pv_timing_recovery) + s(pv_new_fix_deadline) + s(pv_stale_interval) + s(pv_recovery) + "firstFixTimeoutMs staleAfterMs recoveryPolicy")) return false;
         layout.section(pv_timing_recovery); LinearLayout panel = layout.panel();
-        layout.row(panel, "deadlineParameter", s(pv_new_fix_deadline), timingChanged(changes, pv_new_fix_deadline), R.drawable.pv_down,
-            () -> edit(null, InspectorParameterEditor.Field.DEADLINE)).value(configuration.deadline + " s");
-        layout.row(panel, "staleParameter", s(pv_stale_interval), timingChanged(changes, pv_stale_interval), R.drawable.pv_down,
-            () -> edit(null, InspectorParameterEditor.Field.STALE)).value(configuration.checksStale ? configuration.stale + " s" : s(pv_off_label));
-        layout.toggle(panel, s(pv_recovery), timingChanged(changes, pv_recovery), "recoveryChoice", configuration.recovery != PuntiviaLocation.RecoveryPolicy.PASSIVE, enabled -> {
+        layout.row(panel, "deadlineParameter", s(pv_new_fix_deadline), "", R.drawable.pv_down,
+            () -> edit(null, InspectorParameterEditor.Field.DEADLINE)).status(timingChanged(changes, pv_new_fix_deadline)).value(configuration.deadline + " s");
+        layout.row(panel, "staleParameter", s(pv_stale_interval), "", R.drawable.pv_down,
+            () -> edit(null, InspectorParameterEditor.Field.STALE)).status(timingChanged(changes, pv_stale_interval)).value(configuration.checksStale ? configuration.stale + " s" : s(pv_off_label));
+        layout.toggleStatus(layout.toggle(panel, s(pv_recovery), "", "recoveryChoice", configuration.recovery != PuntiviaLocation.RecoveryPolicy.PASSIVE, enabled -> {
             configuration.recovery = enabled ? PuntiviaLocation.RecoveryPolicy.REQUEST_AND_RESTART : PuntiviaLocation.RecoveryPolicy.PASSIVE; renderParameters();
-        });
+        }), timingChanged(changes, pv_recovery));
         return true;
     }
     private String timingChanged(List<String[]> changes, int title) {
@@ -214,12 +214,12 @@ final class InspectorSettings {
         } catch (LocationProblem error) { applyProblem = host.fmt.problem(error); }
         renderParameters();
     }
-    private void option(LinearLayout parent, Option key, Map<Option, String> values, String hint) {
+    private void option(LinearLayout parent, Option key, Map<Option, String> values, String hint, String status) {
         if (key.domain.equals("bool") && key != Option.AUTO_NOTIFY && ("true".equals(values.get(key)) || "false".equals(values.get(key)))) {
-            layout.toggle(parent, label(key), hint, "option." + key.name(), "true".equals(values.get(key)), enabled -> {
+            layout.toggleStatus(layout.toggle(parent, label(key), hint, "option." + key.name(), "true".equals(values.get(key)), enabled -> {
                 configuration.edit(key, enabled ? "true" : "false"); renderParameters();
-            });
-        } else layout.row(parent, "option." + key.name(), editorTitle(key), hint, R.drawable.pv_down, () -> edit(key, null)).value(display(key, values.get(key)));
+            }), status);
+        } else layout.row(parent, "option." + key.name(), editorTitle(key), hint, R.drawable.pv_down, () -> edit(key, null)).status(status).value(display(key, values.get(key)));
     }
     private void edit(Option key, InspectorParameterEditor.Field field) {
         parameterEditor = new InspectorParameterEditor(host, layout, key, field, () -> { boolean confirmed = parameterEditor != null && parameterEditor.confirmed; parameterEditor = null; if (confirmed) renderParameters(); });

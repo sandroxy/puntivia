@@ -28,7 +28,7 @@ final class InspectorViews {
     final FrameLayout root, body, mapPage, mapSlot;
     final InspectorToolSurface[] toolPages = new InspectorToolSurface[3];
     private int navigationBottom, keyboardBottom;
-    final LinearLayout tabs, card, header, toolbar;
+    final LinearLayout tabs, card, header, toolbar, routeJourney, routeTimeline;
     final ScrollView floating;
     final TextView title, subtitle, primary, readout, mode, recenterLabel;
     final InspectorMapReadings readings;
@@ -214,6 +214,7 @@ final class InspectorViews {
         makeAction(header, "details", 12, pane);
         disclosure = header;
         card.addView(header);
+        routeJourney=column(); routeJourney.setPadding(0,dp(10),0,dp(10)); routeJourney.setVisibility(View.GONE); card.addView(routeJourney);
         primary = button(pv_enable, "primary", null);
         InspectorActionButton.style(primary, this, true, false, 10);
         card.addView(primary);
@@ -229,7 +230,9 @@ final class InspectorViews {
         readings.content.setPadding(shadowGutter, readings.content.getPaddingTop(), shadowGutter, readings.content.getPaddingBottom());
         floating.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
         floating.setVerticalScrollBarEnabled(true);
-        floating.addView(readings.content);
+        LinearLayout detailContent=column(); detailContent.addView(readings.content);
+        routeTimeline=column(); routeTimeline.setPadding(shadowGutter,dp(12),shadowGutter,dp(4)); routeTimeline.setVisibility(View.GONE);
+        detailContent.addView(routeTimeline); floating.addView(detailContent);
         LinearLayout.LayoutParams detailBounds = new LinearLayout.LayoutParams(MATCH_PARENT, 0);
         detailBounds.leftMargin = detailBounds.rightMargin = -shadowGutter;
         card.addView(floating, detailBounds);
@@ -381,6 +384,7 @@ final class InspectorViews {
     int mapDetailBudget() {
         int summary = Math.max(header.getHeight(), header.getMinimumHeight()) + card.getPaddingTop() + card.getPaddingBottom();
         if (primary.getVisibility() == View.VISIBLE) summary += primary.getHeight();
+        if (routeJourney.getVisibility() == View.VISIBLE) summary += routeJourney.getHeight();
         int controls = mapPage.getWidth() > mapPage.getHeight() ? dp(12) : dp(70);
         return Math.max(dp(32), mapPage.getHeight() - cardParams.bottomMargin - toolbar.getBottom() - controls - summary);
     }

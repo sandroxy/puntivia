@@ -475,4 +475,6 @@
 
     <string name="pv_coordinate_map_hint">Tap coordinates to view on map</string>
     <string name="pv_coordinate_map_failed">Unable to show this point on the map.</string>
+    <string name="pv_route_end">Destination</string>
+    <string name="pv_route_source_details">Original SDK leg information</string>
 </resources>

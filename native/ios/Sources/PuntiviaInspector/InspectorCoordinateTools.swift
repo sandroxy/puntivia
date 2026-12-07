@@ -140,7 +140,7 @@ import SwiftUI
             screen.notification.show(t("copied"), kind: .success)
         } label: {
             UI.icon("copy", 17).frame(width: 44, height: 44)
-                .modifier(InspectorButtonSurface(elevation: .navigation))
+                .modifier(InspectorButtonSurface(elevation: .embedded))
         }.accessibilityLabel(t("copy")).accessibilityIdentifier("puntivia.coordinateCopy." + id)
     }
     private func coordinateLabel(_ row: CoordinateTask.Row, interactive: Bool) -> some View {

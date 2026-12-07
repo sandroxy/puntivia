@@ -292,7 +292,10 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             }
         });
         ui.mapSlot.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> applyWorkspaceFocus());
-        ui.card.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> positionMapControls());
+        ui.card.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            positionMapControls();
+            ui.card.post(this::applyWorkspaceFocus);
+        });
         ui.primary.setOnClickListener(v -> primary());
         ui.retry.setOnClickListener(v -> primary());
         ui.drawingSave.setOnClickListener(v -> { if (drawing != null && map != null) drawing.save(map); });
@@ -556,7 +559,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     void showWorkspace(Runnable focus) {
         if (drawing != null) drawing.hideDraft(map);
         drawing = null; refreshDrawing(); centerOnNextFix = false; pendingFocus = null;
-        workspaceFocus = focus; projectMap(); applyWorkspaceFocus();
+        workspaceFocus = focus; projectMap(); ui.mapPage.post(this::applyWorkspaceFocus);
     }
     GeoPoint selectedCoordinate() { return runtime.hasConsent() ? context.point : null; }
     void showWorkspacePoint(GeoPoint point, String name, String identifier, String address) {
@@ -581,20 +584,22 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         for (InspectorMapLab workspace : new java.util.ArrayList<>(mapWorkspaces)) workspace.removeRoute();
     }
     void fitWorkspace(java.util.List<GeoPoint> points, String title, String summary) {
-        context = InspectorMapContext.route(title, summary); pickedAddress.clear();
+        fitWorkspace(points, title, summary, null);
+    }
+    void fitWorkspace(java.util.List<GeoPoint> points, String title, String summary, InspectorRoutePlan plan) {
+        ui.sheet.collapse();
+        context = InspectorMapContext.route(title, summary, plan); pickedAddress.clear();
         if (map != null) map.clearPoint(); updateArea();
         showWorkspace(() -> {
-            map.fit(points, 24);
-            GeoPoint center = map.centerPoint(); Float zoom = map.zoomLevel();
-            if (center == null || zoom == null) return;
-            android.graphics.Point anchor = ui.focusAnchor();
-            int usable = Math.max(ui.dp(80), (anchor.y - ui.toolbar.getBottom()) * 2 - ui.dp(32));
-            double adjustment = Math.log(Math.max(1.0, (double) ui.mapSlot.getHeight() / usable)) / Math.log(2);
-            map.moveCamera(center, Math.max(4, zoom - (float) adjustment), anchor, false);
+            int[] slot=new int[2], card=new int[2], toolbar=new int[2];
+            ui.mapSlot.getLocationOnScreen(slot); ui.card.getLocationOnScreen(card); ui.toolbar.getLocationOnScreen(toolbar);
+            int top=toolbar[1]-slot[1]+ui.toolbar.getHeight()+ui.dp(32);
+            int bottom=ui.mapSlot.getHeight()-(card[1]-slot[1])+ui.dp(24);
+            map.fit(points,new android.graphics.Rect(ui.dp(32),Math.max(0,top),ui.dp(32),Math.max(0,bottom)));
         });
     }
     private void applyWorkspaceFocus() {
-        if (workspaceFocus == null || map == null || !map.isReady() || !mapPage || ui.mapSlot.getWidth() == 0) return;
+        if (workspaceFocus == null || map == null || !map.isReady() || !mapPage || ui.mapSlot.getWidth() == 0 || ui.card.isLayoutRequested()) return;
         Runnable focus = workspaceFocus; workspaceFocus = null;
         try { focus.run(); } catch (LocationProblem error) { mapError = error; render(); }
     }
@@ -895,6 +900,22 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         label.setClickable(state.failed);
     }
 
+    private InspectorRoutePlan displayedRoute;
+    private InspectorViews routeViewsOwner;
+    private void renderRoute(InspectorRoutePlan route) {
+        ui.readings.content.setVisibility(route == null ? View.VISIBLE : View.GONE);
+        if (displayedRoute == route && routeViewsOwner == ui) return;
+        displayedRoute = route; routeViewsOwner = ui;
+        ui.routeJourney.removeAllViews(); ui.routeTimeline.removeAllViews();
+        ui.routeJourney.setVisibility(route != null && route.mode == pv_plan_transit ? View.VISIBLE : View.GONE);
+        ui.routeTimeline.setVisibility(route == null ? View.GONE : View.VISIBLE);
+        InspectorActionButton.style(ui.primary, ui, route == null, false, 10, InspectorActionButton.Elevation.EMBEDDED);
+        if (route == null) return;
+        InspectorRouteCards views = new InspectorRouteCards(this, new InspectorToolLayout(ui, ui.toolPages[0]));
+        ui.routeJourney.addView(views.journey(route)); ui.routeTimeline.addView(views.timeline(route));
+        ui.floating.scrollTo(0, 0);
+    }
+
     private void render() {
         refreshDrawing();
         if (!mapPage)
@@ -925,7 +946,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (record != null) {
             title = fmt.historyOutcome(record.outcome);
             subtitle = fmt.historyTime(record.fields.containsKey("sampledAtMs") ? Long.parseLong(record.fields.get("sampledAtMs")) : record.receivedAtMs);
-        } else if (route) { title = context.name; subtitle = context.summary;
+        } else if (route) { title = fmt.duration(context.route.line.getDuration()); subtitle = context.route.summary(this);
         } else if (picked) {
             title = context.name != null ? context.name : addressTitle != null ? addressTitle : ui.s(pv_selection);
             subtitle = context.address != null ? context.address : address.result != null && address.result.description != null ? address.result.description : ui.s(pv_manual_selection);
@@ -936,7 +957,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             if (ready() && addressTitle != null) title = addressTitle;
             if (permission && !precise()) subtitle += " · " + ui.s(pv_approx);
         }
-        ui.title.setText(title); ui.subtitle.setText(subtitle);
+        ui.title.setText(title); ui.subtitle.setText(subtitle); ui.title.setTextSize(route ? 25 : 18);
+        renderRoute(route ? context.route : null);
         ui.blank.setVisibility(map == null ? View.VISIBLE : View.GONE);
         ui.blankTitle.setText(allowed ? pv_map_error : pv_map_blank); ui.blankNote.setText(allowed ? pv_no_fix : pv_map_notice);
         ui.mode.setText(record != null ? pv_history_position : route ? pv_route_preview : picked ? pv_manual_selection
@@ -945,7 +967,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         ui.liveDot.setVisibility(picked || route ? View.GONE : View.VISIBLE);
         ui.liveDot.setBackground(ui.shape(usableFix() ? ui.success : ui.muted, 3, false));
         ui.subtitle.setPadding(picked || route ? 0 : ui.dp(6), 0, 0, 0);
-        boolean details = allowed && (shown != null || mapError != null || locationError != null);
+        boolean details = allowed && (route || shown != null || mapError != null || locationError != null);
         ui.header.setEnabled(details); ui.arrow.setVisibility(details ? View.VISIBLE : View.GONE);
         Double accuracy = record != null ? record.fields.containsKey("accuracyMeters") ? Double.valueOf(record.fields.get("accuracyMeters")) : null
                 : picked || route || fix == null ? null : fix.horizontalAccuracyMeters;
@@ -953,7 +975,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (accuracy != null) ui.readout.setText(ui.measurement(String.format(java.util.Locale.getDefault(), "%.0f", accuracy), "m", 15));
         ui.disclosure.setContentDescription(ui.s(expanded ? pv_collapse : pv_expand) + ". " + title + ". " + subtitle + (shown == null ? "" : ". " + fmt.point(shown)));
         ui.disclosure(expanded); ui.disclosureHint.setVisibility(details ? View.VISIBLE : View.GONE);
-        if (!details) ui.sheet.collapseEmpty();
+        if (!details) ui.sheet.collapse();
         java.util.List<android.util.Pair<Integer,String>> fields = new java.util.ArrayList<>(), technical = new java.util.ArrayList<>();
         if (record != null) {
             fields.add(android.util.Pair.create(pv_history_result, fmt.historyOutcome(record.outcome)));

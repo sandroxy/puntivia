@@ -23,7 +23,7 @@ final class InspectorMapSettings {
     private InspectorMapPreferences preferences() { return host.mapPreferences; }
     void render() {
         layout.secondary(pv_restore_preferred, "resetMapPreferences", this::restorePreferred);
-        error = layout.note(""); error.setTextColor(host.ui.bad); error.setVisibility(View.GONE);
+        error = layout.text("",13,host.ui.bad,false); error.setPadding(0,host.ui.dp(9),0,0); error.setVisibility(View.GONE); layout.page.addView(error);
         layout.section(pv_map_startup);
         LinearLayout startup = layout.panel();
         editRow(startup, InspectorMapSettingsEditor.Field.ZOOM, pv_default_zoom, zoomLabel());

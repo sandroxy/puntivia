@@ -12,6 +12,7 @@ final class InspectorMapContext {
     final PuntiviaMap.BasemapPlace place;
     final InspectorHistoryDatabase.Record record;
     InspectorStars.Item star;
+    InspectorRoutePlan route;
     private InspectorMapContext(Kind kind, GeoPoint point, GeoPoint original, String name, String identifier,
             String address, String summary, PuntiviaMap.BasemapPlace place, InspectorHistoryDatabase.Record record) {
         this.kind = kind; this.point = point; this.original = original; this.name = name; this.identifier = identifier;
@@ -27,8 +28,9 @@ final class InspectorMapContext {
                 item.detail().isEmpty() ? null : item.detail(), null, null, null);
         context.star = item; return context;
     }
-    static InspectorMapContext route(String title, String summary) {
-        return new InspectorMapContext(Kind.ROUTE, null, null, title, null, null, summary, null, null);
+    static InspectorMapContext route(String title, String summary, InspectorRoutePlan plan) {
+        InspectorMapContext context = new InspectorMapContext(Kind.ROUTE, null, null, title, null, null, summary, null, null);
+        context.route = plan; return context;
     }
     static GeoPoint coordinate(InspectorHistoryDatabase.Record record) {
         String system = record.fields.get("coordinateSystem"), latitude = record.fields.get("latitude"), longitude = record.fields.get("longitude");

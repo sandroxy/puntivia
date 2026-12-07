@@ -3,6 +3,7 @@ import UIKit
 /// The summary stays reachable while the detail scroll view owns its own pan gesture.
 @MainActor final class InspectorMapSheet: UIView {
   let header = InspectorMapHeader(), details = UIStackView(), scroll = UIScrollView()
+  let routeJourney = UIStackView()
   let mode = UILabel(), hint = UILabel(), title = UILabel(), subtitle = UILabel(),
     readout = UILabel()
   let metric = UIStackView(), unit = UILabel()
@@ -42,7 +43,8 @@ import UIKit
     let detailViewport = UIView()
     scroll.translatesAutoresizingMaskIntoConstraints = false
     detailViewport.addSubview(scroll)
-    let container = UIStackView(arrangedSubviews: [header, primary, detailViewport])
+    routeJourney.axis = .vertical; routeJourney.isHidden = true
+    let container = UIStackView(arrangedSubviews: [header, routeJourney, primary, detailViewport])
     container.axis = .vertical
     container.translatesAutoresizingMaskIntoConstraints = false
     addSubview(container)
@@ -178,7 +180,7 @@ import UIKit
   }
   func resize(available: CGFloat) {
     // Measure the summary independently of the changing detail viewport to avoid layout feedback.
-    let summary = max(86, header.bounds.height) + 20 + (primary.isHidden ? 0 : primary.bounds.height)
+    let summary = max(86, header.bounds.height) + 20 + (primary.isHidden ? 0 : primary.bounds.height) + (routeJourney.isHidden ? 0 : routeJourney.bounds.height)
     let compact = (superview?.bounds.width ?? 0) > (superview?.bounds.height ?? 0)
     let budget = available - 112 - 52 - (compact ? 12 : 70) - summary
     let scale = max(1, traitCollection.displayScale)
@@ -200,14 +202,17 @@ import UIKit
     disclosureImage.isHidden = !allowed
     if !allowed && expanded { settle(false) }
   }
+  func collapse() { if expanded { settle(false, animated: false) } }
   @objc private func toggle() { settle(!expanded) }
-  private func settle(_ next: Bool) {
+  private func settle(_ next: Bool, animated: Bool = true) {
+    animator?.stopAnimation(true)
+    animator = nil
     expanded = next
     divider.isHidden = !next
     scroll.accessibilityElementsHidden = !next
     onDetent?()
     viewport.constant = finalExtra
-    if UIAccessibility.isReduceMotionEnabled {
+    if !animated || UIAccessibility.isReduceMotionEnabled {
       superview?.layoutIfNeeded()
       return
     }

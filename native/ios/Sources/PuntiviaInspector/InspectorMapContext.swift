@@ -6,7 +6,7 @@ enum InspectorMapContext {
     case device
     case point(GeoPoint, name: String?, identifier: String?, address: String?, place: BasemapPlace?, star: InspectorStar? = nil)
     case history(InspectorHistoryRecord, original: GeoPoint, display: GeoPoint)
-    case route(title: String, summary: String)
+    case route(title: String, summary: String, plan: InspectorRoutePlan)
 
     var point: GeoPoint? {
         switch self { case .point(let point, _, _, _, _, _): return point; case .history(_, _, let point): return point; default: return nil }
@@ -18,8 +18,9 @@ enum InspectorMapContext {
     var record: InspectorHistoryRecord? { if case .history(let record, _, _) = self { return record }; return nil }
     var original: GeoPoint? { if case .history(_, let original, _) = self { return original }; return try? star?.points.first?.point() }
     var star: InspectorStar? { if case .point(_, _, _, _, _, let star) = self { return star }; return nil }
-    var routeSummary: String? { if case .route(_, let summary) = self { return summary }; return nil }
-    var routeTitle: String? { if case .route(let title, _) = self { return title }; return nil }
+    var routePlan: InspectorRoutePlan? { if case .route(_, _, let plan) = self { return plan }; return nil }
+    var routeSummary: String? { if case .route(_, let summary, _) = self { return summary }; return nil }
+    var routeTitle: String? { if case .route(let title, _, _) = self { return title }; return nil }
 }
 
 extension InspectorHistoryRecord {

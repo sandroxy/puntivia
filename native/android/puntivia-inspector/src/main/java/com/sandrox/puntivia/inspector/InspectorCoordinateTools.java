@@ -212,9 +212,9 @@ final class InspectorCoordinateTools {
     }
     private void resultRow(LinearLayout panel, String label, String value, String copied, String id) {
         if (panel.getChildCount() > 0) layout.line(panel, 14);
-        LinearLayout row = layout.u.row(), words = layout.u.column(); row.setGravity(Gravity.CENTER_VERTICAL); row.setPadding(layout.u.dp(14), layout.u.dp(14), layout.u.dp(14), layout.u.dp(14));
+        LinearLayout row = layout.u.row(), words = layout.u.column(); row.setGravity(id.equals("address") ? Gravity.TOP : Gravity.CENTER_VERTICAL); row.setPadding(layout.u.dp(14), layout.u.dp(14), layout.u.dp(14), layout.u.dp(14));
         if (!label.isEmpty()) { TextView name = layout.u.text(13, layout.u.sub, true); name.setText(label); words.addView(name); layout.gap(words, 7); }
-        TextView text = layout.u.text(15, layout.u.ink, id.equals("address")); text.setFontFeatureSettings("tnum"); text.setText(value);
+        TextView text = layout.u.text(id.equals("address") ? 16 : 15, layout.u.ink, id.equals("address")); text.setFontFeatureSettings("tnum"); text.setText(value);
         text.setTag(id.equals("address") ? "puntivia.addressResult" : "puntivia.coordinateResult." + id); words.addView(text);
         if (mode == Page.GEOCODING && draft.geocodedPoint != null && copied != null) {
             text.setTextColor(layout.u.accent);

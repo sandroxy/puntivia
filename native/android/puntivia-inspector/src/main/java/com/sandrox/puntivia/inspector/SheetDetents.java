@@ -31,7 +31,7 @@ final class SheetDetents {
         resized();
     }
 
-    void collapseEmpty() {
+    void collapse() {
         if (expanded)
             settle(false, false);
     }
@@ -39,9 +39,9 @@ final class SheetDetents {
         if (!expanded) return 0;
         int width = ui.floating.getWidth() - ui.floating.getPaddingRight() - ui.floating.getPaddingLeft();
         if (width <= 0) return maxHeight();
-        ui.readings.content.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+        ui.floating.getChildAt(0).measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        return Math.min(maxHeight(), ui.readings.content.getMeasuredHeight());
+        return Math.min(maxHeight(), ui.floating.getChildAt(0).getMeasuredHeight());
     }
     private int maxHeight() { return Math.min(ui.mapDetailBudget(), Math.max(ui.dp(52), Math.min(ui.dp(280), (int)(ui.mapPage.getHeight() * .36f)))); }
     void resized() {

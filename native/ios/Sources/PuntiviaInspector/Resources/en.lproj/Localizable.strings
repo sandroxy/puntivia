@@ -1002,3 +1002,5 @@
 "object_removed" = "Removed from map";
 
 "drawing_finish_first" = "Finish or cancel the current drawing first";
+"route_end" = "Destination";
+"route_source_details" = "Original SDK leg information";

@@ -9,11 +9,13 @@ import java.util.*;
 final class InspectorRoutePlan {
     static final class Leg {
         final RouteStep step;
-        final String title, detail;
+        final String title, detail, departure, arrival, direction, instruction;
+        final Integer stops;
         final int mode, color;
         final List<String> alternatives;
-        Leg(RouteStep step, int mode, String title, String detail, List<String> alternatives) {
+        Leg(RouteStep step, int mode, String title, String detail, List<String> alternatives, String departure, String arrival, String direction, String instruction, Integer stops) {
             this.step=step; this.mode=mode; this.title=title; this.detail=detail; this.alternatives=alternatives;
+            this.departure=departure; this.arrival=arrival; this.direction=direction; this.instruction=instruction; this.stops=stops;
             color = mode == pv_plan_walk ? 0xff4d6e96 : mode == pv_plan_cycle ? 0xff2e8c66 : mode == pv_route_rail ? 0xff7a5cb8 : mode == pv_route_plane ? 0xff3d87b0 : 0xff3375c4;
         }
         boolean walking() { return mode == pv_plan_walk; }
@@ -58,7 +60,7 @@ final class InspectorRoutePlan {
         return step.getCoachInfo();
     }
     private void add(RouteStep step, List<String> alternatives, PuntiviaInspectorActivity host) {
-        int type=mode; String title="", detail="";
+        int type=mode; String title="", detail="", departure="", arrival="", direction="", instruction=""; Integer stopCount=null;
         if (step instanceof MassTransitRouteLine.TransitStep) {
             MassTransitRouteLine.TransitStep leg=(MassTransitRouteLine.TransitStep)step;
             if (leg.getVehileType()!=null) switch (leg.getVehileType()) {
@@ -68,9 +70,17 @@ final class InspectorRoutePlan {
                 case ESTEP_PLANE: type=pv_route_plane; break;
                 default: type=pv_plan_transit;
             }
+            if (leg.getBusInfo()!=null) {
+                int busType=leg.getBusInfo().getType();
+                if (busType==1 || busType==3 || busType>=12 && busType<=14) type=pv_route_rail;
+                direction=clean(leg.getBusInfo().getDirectText());
+                if (leg.getBusInfo().getStopNum()>0) stopCount=leg.getBusInfo().getStopNum();
+            }
+            instruction=clean(leg.getInstructions());
             TransitBaseInfo info=vehicle(leg);
             if (info!=null) {
                 title=clean(info.getName());
+                departure=clean(info.getDepartureStation()); arrival=clean(info.getArriveStation());
                 List<String> stops=new ArrayList<>();
                 if (!clean(info.getDepartureStation()).isEmpty()) stops.add(clean(info.getDepartureStation()));
                 if (!clean(info.getArriveStation()).isEmpty()) stops.add(clean(info.getArriveStation()));
@@ -83,7 +93,7 @@ final class InspectorRoutePlan {
             title=clean(leg.getRoadName()); detail=clean(leg.getInstructions());
         } else if (step instanceof WalkingRouteLine.WalkingStep) detail=clean(((WalkingRouteLine.WalkingStep)step).getInstructions());
         else if (step instanceof BikingRouteLine.BikingStep) detail=clean(((BikingRouteLine.BikingStep)step).getInstructions());
-        legs.add(new Leg(step,type,title.isEmpty()?host.getString(type):title,detail,alternatives));
+        legs.add(new Leg(step,type,title.isEmpty()?host.getString(type):title,detail,alternatives, departure, arrival, direction, instruction.isEmpty()?detail:instruction, stopCount));
     }
     String summary(PuntiviaInspectorActivity host) {
         String text=host.fmt.distance(line.getDistance());
@@ -96,15 +106,18 @@ final class InspectorRoutePlan {
         return text;
     }
     static String clean(String value) { return value==null?"":value.replaceAll("<[^>]+>","").replace("&nbsp;"," ").replace("&amp;","&"); }
-    private static final java.util.regex.Pattern DISTANCE_INSTRUCTION = java.util.regex.Pattern.compile(
-        "^(?:步行|骑行|骑车|驾车|行驶|walk(?:ing)?|cycl(?:e|ing)|rid(?:e|ing)|driv(?:e|ing))?\\s*([0-9]+(?:\\.[0-9]+)?)\\s*(公里|千米|米|km|m|kilometers?|kilometres?|meters?|metres?)[。.]?$",
-        java.util.regex.Pattern.CASE_INSENSITIVE);
-    /** Only a complete instruction matching the SDK distance is redundant; directions and entrances remain. */
-    static boolean isDistanceOnly(String instruction, int metres, java.util.function.DoubleFunction<String> format) {
-        java.util.regex.Matcher match = DISTANCE_INSTRUCTION.matcher(instruction.trim());
-        if (!match.matches()) return false;
-        String unit = match.group(2).toLowerCase(Locale.ROOT);
-        double factor = unit.equals("公里") || unit.equals("千米") || unit.startsWith("k") ? 1000 : 1;
-        return format.apply(Double.parseDouble(match.group(1)) * factor).equals(format.apply(metres));
+    private static final java.util.regex.Pattern ACTION_DISTANCE = java.util.regex.Pattern.compile(
+        "(?:步行|骑行|骑车|驾车|行驶|walk(?:ing)?|cycl(?:e|ing)|rid(?:e|ing)|driv(?:e|ing))\\s*(?:约|大约|about\\s+|approximately\\s+)?[0-9]+(?:\\.[0-9]+)?\\s*(?:公里|千米|米|kilometers?|kilometres?|meters?|metres?|km|m)", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern DISTANCE_QUANTITY = java.util.regex.Pattern.compile(
+        "[0-9]+(?:\\.[0-9]+)?\\s*(?:公里|千米|米|kilometers?|kilometres?|meters?|metres?|km|m)", java.util.regex.Pattern.CASE_INSENSITIVE);
+    /** One structured leg distance owns the headline; ambiguous multi-action instructions remain intact. */
+    static String instructionDetail(String instruction) {
+        String text=clean(instruction).trim();
+        java.util.regex.Matcher quantities=DISTANCE_QUANTITY.matcher(text); int count=0;
+        while (quantities.find()) count++;
+        if (count>1) return null;
+        java.util.regex.Matcher match=ACTION_DISTANCE.matcher(text);
+        if (!match.find()) return count==1?null:text;
+        return (text.substring(0,match.start())+text.substring(match.end())).replaceAll("^[ ，,。.;；:：\\s]+|[ ，,。.;；:：\\s]+$", "");
     }
 }

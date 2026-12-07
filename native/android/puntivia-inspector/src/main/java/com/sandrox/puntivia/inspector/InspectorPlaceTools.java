@@ -257,7 +257,7 @@ final class InspectorPlaceTools {
             resultView.addView(group);
             for (int i = 0; i < state.rows.size(); i++) {
                 InspectorPlaceSearch.Candidate row = state.rows.get(i);
-                layout.row(group, "place" + i, (state == picker && row.place != null && row.place.id().equals(draft.selectedID) ? "✓  " : "") + row.title, state.detail(row), R.drawable.pv_pin, () -> {
+                layout.row(group, "place" + i, row.title, state.detail(row), state == picker && row.place != null && row.place.id().equals(draft.selectedID) ? R.drawable.pv_check : R.drawable.pv_pin, () -> {
                     if (row.place != null)
                         choose.accept(row.place);
                     else {
@@ -276,11 +276,8 @@ final class InspectorPlaceTools {
         } else if (state.searched && !state.busy && state.error.isEmpty())
             resultView.addView(layout.text(s(pv_place_results_empty), 13, layout.u.sub, false));
         if (!state.error.isEmpty() && !state.technical.isEmpty()) {
-            TextView raw = layout.text(state.technical, 11, layout.u.muted, false);
-            raw.setTag("puntivia.queryTechnical");
-            raw.setText(s(pv_request_details) + "\n" + state.technical);
-            layout.gap(resultView, 10);
-            resultView.addView(raw);
+            layout.gap(resultView, 12);
+            layout.technical(resultView, state.technical, "queryTechnical");
         }
     }
     void distancePage() {
@@ -313,7 +310,7 @@ final class InspectorPlaceTools {
             layout.note(s(pv_distance_explanation));
         }
         if (!measureError.isEmpty())
-            layout.note(measureError);
+            layout.note(measureError).setTextColor(layout.u.bad);
     }
     void starsPage() {
         input(pv_stars, pv_star_search_hint, "starsSearch", starQuery, value -> {

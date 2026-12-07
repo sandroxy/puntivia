@@ -12,6 +12,8 @@ import SwiftUI
     private let toolbarFade = CAGradientLayer()
     private let blank = UIStackView(), blankTitle = UILabel(), blankNote = UILabel(), needle = UIImageView()
     private let readings = InspectorMapReadings()
+    private var routeJourneyHost: InspectorRouteHostingController?, routeTimelineHost: InspectorRouteHostingController?
+    private var displayedRoute: InspectorRoutePlan?
     private let deviceMarker = UIView(), selectedMarker = UIView()
     private var headingWatch: Subscription?, bearing: Double?
     private let recenter = UIButton(type: .system), north = UIButton(type: .system)
@@ -399,8 +401,11 @@ import SwiftUI
     }
     func showWorkspace(_ action: @escaping (PuntiviaMap) throws -> Void) {
         drawing?.hideDraft(); drawing = nil; render()
-        centerOnNextFix = false; pendingFocus = nil; workspaceFocus = action
-        owner.projectMap(); applyWorkspaceFocus()
+        centerOnNextFix = false; pendingFocus = nil
+        owner.projectMap(); workspaceFocus = action
+        DispatchQueue.main.async { [weak self] in
+            self?.view.layoutIfNeeded(); self?.applyWorkspaceFocus()
+        }
     }
     func showWorkspacePoint(_ point: GeoPoint, name: String? = nil, identifier: String? = nil, address: String? = nil, star: InspectorStar? = nil) {
         let selected = InspectorMapContext.point(point, name: name, identifier: identifier, address: address?.isEmpty == true ? nil : address, place: nil, star: star)
@@ -423,19 +428,16 @@ import SwiftUI
     private func removeRoute() {
         for workspace in workspaces.allObjects { workspace.perform { try workspace.removeRoute() } }
     }
-    func fitWorkspace(_ points: [GeoPoint], title: String, summary: String) {
-        context = .route(title: title, summary: summary); pickedAddress.clear(); map?.clearPoint(); updateArea()
+    func fitWorkspace(_ points: [GeoPoint], route: InspectorRoutePlan) {
+        sheet.collapse()
+        context = .route(title: route.title, summary: route.summary(t), plan: route); pickedAddress.clear(); map?.clearPoint(); updateArea()
         showWorkspace { [weak self] map in
             guard let self else { return }
             self.view.layoutIfNeeded()
-            try map.fit(points, padding: 24)
-            guard let center = map.centerPoint, let zoom = map.zoomLevel else { return }
-            let top = self.toolbar.frame.maxY + 16
-            let bottom = (self.drawing == nil ? self.sheet.settledTop : self.drawingPanel.frame.minY) - 16
-            let height = max(80, bottom - top)
-            let adjustment = log2(max(1, map.view.bounds.height / height))
-            let anchor = self.slot.convert(CGPoint(x: self.view.bounds.midX, y: (top + bottom) / 2), from: self.view)
-            try map.moveCamera(to: center, zoom: max(4, zoom - adjustment), anchor: anchor)
+            let top = self.slot.convert(CGPoint(x: 0, y: self.toolbar.frame.maxY + 32), from: self.view).y
+            let bottom = self.slot.convert(CGPoint(x: 0, y: self.sheet.frame.minY - 24), from: self.view).y
+            try map.fit(points, edgePadding: UIEdgeInsets(top: max(0, top), left: 32,
+                bottom: max(0, map.view.bounds.height - bottom), right: 32))
         }
     }
     private func applyWorkspaceFocus() {
@@ -727,6 +729,24 @@ import SwiftUI
         north.accessibilityLabel = t("north_reset")
         render()
     }
+    private func renderRoute(_ route: InspectorRoutePlan?) {
+        readings.content.isHidden = route != nil
+        guard displayedRoute?.line !== route?.line else { return }
+        displayedRoute = route
+        for host in [routeJourneyHost, routeTimelineHost].compactMap({ $0 }) {
+            host.willMove(toParent: nil); host.view.removeFromSuperview(); host.removeFromParent()
+        }
+        routeJourneyHost = nil; routeTimelineHost = nil; sheet.routeJourney.isHidden = route == nil || route?.publicTransport == false
+        guard let route else { return }
+        let journey = InspectorRouteHostingController(rootView: AnyView(InspectorRouteJourney(route: route, t: t).padding(.vertical, 10)))
+        let timeline = InspectorRouteHostingController(rootView: AnyView(InspectorRouteTimeline(route: route, t: t)))
+        for (host, stack) in [(journey, sheet.routeJourney), (timeline, sheet.details)] {
+            addChild(host); stack.addArrangedSubview(host.view); host.didMove(toParent: self)
+        }
+        routeJourneyHost = journey; routeTimelineHost = timeline
+        sheet.scroll.setContentOffset(.zero, animated: false)
+    }
+
     private func render() {
         guard isViewLoaded else { return }
         let editing = drawing != nil && owner.runtime.hasConsent
@@ -792,7 +812,7 @@ import SwiftUI
         if let history {
             title = t.historyOutcome(history.outcome); subtitle = t.historyTime(history.fields["sampledAtMs"].flatMap(Int64.init) ?? history.receivedAtMs)
         } else if let route {
-            title = context.routeTitle ?? t("route_preview"); subtitle = route
+            title = context.routePlan?.duration.map(t.duration) ?? t("route_duration_unknown"); subtitle = route
         } else if picked {
             title = context.name ?? addressTitle ?? t("selection")
             subtitle = context.address ?? address.result?.description ?? t("manual_selection")
@@ -805,7 +825,9 @@ import SwiftUI
             if owner.authorized && !owner.precise { subtitle += " · " + t("approx") }
         }
         sheet.title.text = title; sheet.subtitle.text = subtitle
-        sheet.allowsDetails(allowed && (shown != nil || mapError != nil || problem != nil))
+        sheet.title.font = InspectorStyle.text(route == nil ? 18 : 25, .semibold)
+        renderRoute(allowed ? context.routePlan : nil)
+        sheet.allowsDetails(allowed && (route != nil || shown != nil || mapError != nil || problem != nil))
         sheet.hint.text = t(expanded ? "collapse_short" : "expand_short")
         sheet.disclosureImage.image = InspectorStyle.icon(expanded ? "down" : "up", size: 12)
         sheet.unit.text = t("accuracy")
@@ -875,7 +897,7 @@ import SwiftUI
         if let cta, sheet.primary.configuration?.title != t(cta) {
             var action = UIButton.Configuration.plain(); action.title = t(cta)
             action.titleTextAttributesTransformer = .init { a in var b = a; b.font = InspectorStyle.text(13, .semibold); return b }; sheet.primary.configuration = action
-            InspectorStyle.action(sheet.primary, primary: true, fontSize: 13)
+            InspectorStyle.action(sheet.primary, primary: route == nil, fontSize: 13, elevated: false)
         }
         updateCompass()
     }

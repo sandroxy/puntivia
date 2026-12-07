@@ -4,15 +4,17 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public final class InspectorRoutePlanTest {
-    @Test public void onlyMatchingStandaloneDistancesAreRedundant() {
-        java.util.function.DoubleFunction<String> format = value -> String.format(java.util.Locale.ROOT, value >= 1000 ? "%.1f km" : "%.0f m", value >= 1000 ? value / 1000 : value);
-        assertTrue(InspectorRoutePlan.isDistanceOnly("步行587米", 587, format));
-        assertTrue(InspectorRoutePlan.isDistanceOnly("骑行 1.2 公里。", 1200, format));
-        assertTrue(InspectorRoutePlan.isDistanceOnly("Walk 587 metres.", 587, format));
-        assertTrue(InspectorRoutePlan.isDistanceOnly("Driving 1.2 km", 1200, format));
-        assertTrue(InspectorRoutePlan.isDistanceOnly("步行1.1公里", 1096, format));
-        assertFalse(InspectorRoutePlan.isDistanceOnly("步行1.2公里", 1096, format));
-        for (String instruction : new String[]{"步行约587米", "步行587米到2号出口", "沿站内通道步行587米", "向北骑行587米", "向右转后行驶587米", "步行588米", ""})
-            assertFalse(instruction, InspectorRoutePlan.isDistanceOnly(instruction, 587, format));
+    @Test public void structuredDistanceDoesNotDuplicateTheInstruction() {
+        for (String value : new String[]{"步行20米", "步行约20米", "骑行 1.2 公里。", "Walk 20 metres.", "Driving 1.2 km"})
+            assertEquals(value, "", InspectorRoutePlan.instructionDetail(value));
+        assertEquals("到2号出口", InspectorRoutePlan.instructionDetail("步行20米到2号出口"));
+        assertEquals("沿站内通道", InspectorRoutePlan.instructionDetail("沿站内通道步行351米"));
+        assertEquals("向北", InspectorRoutePlan.instructionDetail("向北骑行587米"));
+        assertEquals("向右转后", InspectorRoutePlan.instructionDetail("向右转后行驶587米"));
+        assertEquals("从2号出口进入7号线", InspectorRoutePlan.instructionDetail("从2号出口进入7号线"));
+    }
+    @Test public void ambiguousInstructionsKeepTheirOwnDistances() {
+        assertNull(InspectorRoutePlan.instructionDetail("步行20米后右转，再步行30米"));
+        assertNull(InspectorRoutePlan.instructionDetail("站内通道长度351米"));
     }
 }

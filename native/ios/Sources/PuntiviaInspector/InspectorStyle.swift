@@ -120,12 +120,13 @@ extension UIColor {
     button.layer.shadowOffset = CGSize(width: 0, height: pressed ? 1 : 2)
   }
 
-  static func action(_ button: UIButton, primary: Bool = false, radius: CGFloat = 10, fontSize: CGFloat = 14) {
+  static func action(_ button: UIButton, primary: Bool = false, radius: CGFloat = 10, fontSize: CGFloat = 14, elevated: Bool = true) {
     button.clipsToBounds = false; button.layer.cornerRadius = radius; button.layer.cornerCurve = .continuous
     button.configurationUpdateHandler = { control in
       let accent = control.tintColor ?? .pvAccent
       let inactive = !control.isEnabled && control.configuration?.showsActivityIndicator != true
       elevation(control, active: !inactive, pressed: control.isHighlighted)
+      if !elevated { control.layer.shadowOpacity = 0 }
       let fill: UIColor = inactive ? .pvWash : primary ? accent : .pvButtonSurface
       let ink: UIColor = inactive ? .pvMuted : primary ? accent.pvForeground : accent
       var config = control.configuration ?? .plain()

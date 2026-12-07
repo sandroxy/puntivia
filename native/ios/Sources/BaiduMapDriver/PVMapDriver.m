@@ -180,11 +180,11 @@ static PVMapEngine *engine;
     [self.surface setMapStatus:status withAnimation:animated withAnimationTime:300];
 }
 
-- (BOOL)fit:(const CLLocationCoordinate2D *)points count:(NSUInteger)count padding:(CGFloat)padding {
-    if (!count || CGRectGetWidth(self.surface.bounds) <= padding * 2 || CGRectGetHeight(self.surface.bounds) <= padding * 2) return NO;
+- (BOOL)fit:(const CLLocationCoordinate2D *)points count:(NSUInteger)count padding:(UIEdgeInsets)padding {
+    if (!count || CGRectGetWidth(self.surface.bounds) <= padding.left + padding.right || CGRectGetHeight(self.surface.bounds) <= padding.top + padding.bottom) return NO;
     BMKPolyline *line = [BMKPolyline polylineWithCoordinates:(CLLocationCoordinate2D *)points count:count];
     if (!line) return NO;
-    [self.surface setVisibleMapRect:line.boundingMapRect edgePadding:UIEdgeInsetsMake(padding, padding, padding, padding) animated:NO];
+    [self.surface fitVisibleMapRect:line.boundingMapRect edgePadding:padding withAnimated:NO];
     return YES;
 }
 

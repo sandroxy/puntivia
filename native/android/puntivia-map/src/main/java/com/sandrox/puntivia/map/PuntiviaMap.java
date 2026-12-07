@@ -206,16 +206,23 @@ public final class PuntiviaMap implements Subscription {
     /** Fits host points to the laid-out view. Padding is in density-independent pixels. */
     public void fit(java.util.List<GeoPoint> points, int paddingDp) {
         requireOpen();
-        if (points == null || points.isEmpty() || paddingDp < 0) throw new IllegalArgumentException("Invalid map bounds");
+        if (paddingDp < 0) throw new IllegalArgumentException("Invalid map bounds");
+        int padding = dp(paddingDp);
+        fit(points, new android.graphics.Rect(padding,padding,padding,padding));
+    }
+    /** Fits inside an unobscured viewport. Each Rect edge is an inset in native pixels, not a coordinate. */
+    public void fit(java.util.List<GeoPoint> points, android.graphics.Rect insets) {
+        requireOpen();
+        if (points == null || points.isEmpty() || insets == null || Math.min(Math.min(insets.left,insets.top),Math.min(insets.right,insets.bottom)) < 0)
+            throw new IllegalArgumentException("Invalid map bounds");
         com.baidu.mapapi.model.LatLngBounds.Builder bounds = new com.baidu.mapapi.model.LatLngBounds.Builder();
         for (GeoPoint point : points) {
             location.requireSupportedPoint(point);
             bounds.include(new LatLng(point.latitude, point.longitude));
         }
-        int padding = dp(paddingDp);
-        if (surface.view.getWidth() <= 2 * padding || surface.view.getHeight() <= 2 * padding)
+        if ((long)surface.view.getWidth() <= (long)insets.left + insets.right || (long)surface.view.getHeight() <= (long)insets.top + insets.bottom)
             throw new LocationProblem("invalidViewport", "map", "Map has insufficient visible area");
-        surface.getMap().setMapStatus(MapStatusUpdateFactory.newLatLngBounds(bounds.build(), padding, padding, padding, padding));
+        surface.getMap().setMapStatus(MapStatusUpdateFactory.newLatLngBounds(bounds.build(), insets.left,insets.top,insets.right,insets.bottom));
     }
 
     /** Actual camera zoom after the supplier has applied its bounds and constraints. */

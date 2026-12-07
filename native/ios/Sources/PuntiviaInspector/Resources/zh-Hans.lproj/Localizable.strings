@@ -1002,3 +1002,5 @@
 "object_removed" = "已从地图移除";
 
 "drawing_finish_first" = "先完成或取消当前绘制";
+"route_end" = "终点";
+"route_source_details" = "SDK 原始路段信息";

@@ -10,6 +10,8 @@ struct InspectorRoutePlan: Identifiable {
         let step: BMKRouteStep
         let mode, title, detail: String
         let alternatives: [String]
+        let departure, arrival, direction, instruction: String
+        let stops: Int?
         let officialColor: UIColor?
         var walking: Bool { mode == "plan_walk" }
         var color: UIColor {
@@ -42,7 +44,7 @@ struct InspectorRoutePlan: Identifiable {
     var publicTransport: Bool { mode == "plan_transit" }
     var walkingDistance: Int { legs.filter(\.walking).reduce(0) { $0 + Int($1.step.distance) } }
     var transfers: Int { max(0, legs.filter { !$0.walking }.count - 1) }
-    var badges: [Leg] { publicTransport ? legs.filter { !$0.walking } : Array(legs.prefix(1)) }
+    var badges: [Leg] { publicTransport ? legs : [] }
     init(id: Int, line: BMKRouteLine, mode: String, t: InspectorText) {
         self.id = id; self.line = line; self.mode = mode
         if let value = line.duration as BMKTime? { duration = ((Int(value.dates) * 24 + Int(value.hours)) * 60 + Int(value.minutes)) * 60 + Int(value.seconds) }
@@ -59,6 +61,7 @@ struct InspectorRoutePlan: Identifiable {
         legs = values.enumerated().map { index, item in
             let step = item.0
             var kind = mode, name = "", detail = "", color: UIColor?
+            var departure = "", arrival = "", direction = "", instruction = "", stops: Int?
             if let leg = step as? BMKMassTransitSubStep {
                 switch Int(leg.stepType.rawValue) {
                 case 0, 1: kind = "route_rail"
@@ -68,10 +71,13 @@ struct InspectorRoutePlan: Identifiable {
                 case 7: kind = "plan_cycle"
                 default: kind = "plan_transit"
                 }
+                instruction = Self.clean(leg.instructions)
                 name = (leg.vehicleInfo as BMKBaseVehicleInfo?)?.name ?? ""
                 if let vehicle = leg.vehicleInfo as BMKBaseVehicleInfo? {
+                    departure = Self.clean(vehicle.departureStation); arrival = Self.clean(vehicle.arriveStation)
                     detail = [vehicle.departureStation, vehicle.arriveStation].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " → ")
                     if let bus = vehicle as? BMKBusVehicleInfo {
+                        direction = Self.clean(bus.directText); stops = bus.passStationNum > 0 ? Int(bus.passStationNum) : nil
                         if bus.passStationNum > 0 { detail += " · " + String(format: t("route_stops"), bus.passStationNum) }
                         for station in bus.passStationList ?? [] {
                             if let match = (station.subways as [BMKBusSubways]?)?.first(where: { $0.name == vehicle.name }), let raw = match.backgroundColor as String? {
@@ -85,7 +91,8 @@ struct InspectorRoutePlan: Identifiable {
                 name = leg.roadName ?? ""; detail = Self.clean(leg.instruction)
             } else if let leg = step as? BMKWalkingStep { detail = Self.clean(leg.instruction) }
             else if let leg = step as? BMKRidingStep { name = leg.name ?? ""; detail = Self.clean(leg.instruction) }
-            return Leg(id: index, step: step, mode: kind, title: name.isEmpty ? t(kind) : name, detail: detail, alternatives: item.1, officialColor: color)
+            return Leg(id: index, step: step, mode: kind, title: name.isEmpty ? t(kind) : name, detail: detail, alternatives: item.1,
+                departure: departure, arrival: arrival, direction: direction, instruction: instruction.isEmpty ? detail : instruction, stops: stops, officialColor: color)
         }
         if mode == "plan_transit" {
             title = legs.filter { !$0.walking }.map(\.title).joined(separator: " → ")
@@ -110,86 +117,27 @@ struct InspectorRoutePlan: Identifiable {
         (value ?? "").replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
             .replacingOccurrences(of: "&nbsp;", with: " ").replacingOccurrences(of: "&amp;", with: "&")
     }
-    /// Collapse only a whole distance instruction that agrees with the SDK distance.
-    /// Directions, entrances, station names and visibly different distances stay visible.
-    private static let distanceInstruction = try! NSRegularExpression(
-        pattern: #"^(?:步行|骑行|骑车|驾车|行驶|walk(?:ing)?|cycl(?:e|ing)|rid(?:e|ing)|driv(?:e|ing))?\s*([0-9]+(?:\.[0-9]+)?)\s*(公里|千米|米|km|m|kilometers?|kilometres?|meters?|metres?)[。.]?$"#,
+    private static let actionDistance = try! NSRegularExpression(
+        pattern: #"(?:步行|骑行|骑车|驾车|行驶|walk(?:ing)?|cycl(?:e|ing)|rid(?:e|ing)|driv(?:e|ing))\s*(?:约|大约|about\s+|approximately\s+)?[0-9]+(?:\.[0-9]+)?\s*(?:公里|千米|米|kilometers?|kilometres?|meters?|metres?|km|m)"#,
         options: .caseInsensitive)
-    static func isDistanceOnly(_ instruction: String, metres: Int, format: (Double) -> String) -> Bool {
-        let text = instruction.trimmingCharacters(in: .whitespacesAndNewlines) as NSString
-        guard let match = distanceInstruction.firstMatch(in: text as String, range: NSRange(location: 0, length: text.length)),
-              let value = Double(text.substring(with: match.range(at: 1))) else { return false }
-        let unit = text.substring(with: match.range(at: 2)).lowercased()
-        let factor = unit == "公里" || unit == "千米" || unit.hasPrefix("k") ? 1000.0 : 1.0
-        return format(value * factor) == format(Double(metres))
+    private static let distanceQuantity = try! NSRegularExpression(
+        pattern: #"[0-9]+(?:\.[0-9]+)?\s*(?:公里|千米|米|kilometers?|kilometres?|meters?|metres?|km|m)"#, options: .caseInsensitive)
+    /// Structured leg distance owns the headline. Preserve the original instruction in route source details.
+    /// Multiple distance clauses cannot safely be reduced to a single action.
+    static func instructionDetail(_ instruction: String) -> String? {
+        let text = clean(instruction).trimmingCharacters(in: .whitespacesAndNewlines)
+        let range = NSRange(text.startIndex..., in: text)
+        let quantities = distanceQuantity.matches(in: text, range: range)
+        guard quantities.count <= 1 else { return nil }
+        guard let match = actionDistance.firstMatch(in: text, range: range), let span = Range(match.range, in: text) else {
+            if quantities.count == 1 { return nil }
+            return text
+        }
+        return text.replacingCharacters(in: span, with: "").trimmingCharacters(in: CharacterSet(charactersIn: " ，,。.;；:：\n\t"))
     }
     private static func color(_ value: String) -> UIColor? {
         let hex = value.hasPrefix("#") ? String(value.dropFirst()) : value
         guard hex.count == 6, let n = UInt32(hex, radix: 16) else { return nil }
         return UIColor(red: CGFloat((n >> 16) & 255) / 255, green: CGFloat((n >> 8) & 255) / 255, blue: CGFloat(n & 255) / 255, alpha: 1)
-    }
-}
-
-@MainActor struct InspectorRouteCards: View {
-    typealias UI = InspectorToolComponents
-    let screen: InspectorToolsScreen
-    @ObservedObject var state: InspectorMapLab
-    @State private var details: InspectorRoutePlan?
-    var body: some View {
-        VStack(spacing: 12) {
-            ForEach(state.routePlans) { route in
-                VStack(alignment: .leading, spacing: 12) {
-                    Button { state.previewRoute(route) } label: {
-                        VStack(alignment: .leading, spacing: 9) {
-                            HStack(alignment: .firstTextBaseline) {
-                                Text(route.duration.map(screen.t.duration) ?? screen.t("route_duration_unknown"))
-                                    .font(UI.font(25, .semibold)).monospacedDigit().foregroundColor(UI.color(.pvInk))
-                                Spacer()
-                                Text(state.chosenRoute == route.id && state.routeVisible ? screen.t("selected_route") : screen.t("show_on_map"))
-                                    .font(UI.font(12, .semibold)).foregroundColor(Color(uiColor: screen.owner.display.accent))
-                            }
-                            Text(screen.t(route.mode) + " · " + route.summary(screen.t)).font(UI.font(13)).foregroundColor(UI.color(.pvSub)).monospacedDigit()
-                            if !route.title.isEmpty { Text(route.title).font(UI.font(15, .semibold)).foregroundColor(UI.color(.pvInk)).fixedSize(horizontal: false, vertical: true) }
-                            if route.publicTransport {
-                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 115), alignment: .leading)], alignment: .leading, spacing: 6) {
-                                    ForEach(route.badges) { leg in
-                                        Label(leg.title, systemImage: leg.symbol).font(UI.font(12, .semibold))
-                                            .foregroundColor(Color(uiColor: leg.color)).padding(.horizontal, 8).padding(.vertical, 5)
-                                            .background(Color(uiColor: leg.color).opacity(0.12)).clipShape(RoundedRectangle(cornerRadius: 6))
-                                    }
-                                }
-                            }
-                        }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                    }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.route\(route.id)")
-                    UI.separator(inset: 0)
-                    Button { details = route } label: { UI.command(screen.t("route_details"), icon: "down") }
-                        .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.routeDetails\(route.id)")
-                }.padding(16).toolPanel()
-            }
-        }.sheet(item: $details) { route in
-            InspectorSheet(t: screen.t, title: screen.t("route_details"), close: { details = nil }) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(route.title).font(UI.font(17, .semibold))
-                    Text(screen.t(route.mode) + " · " + route.summary(screen.t)).font(UI.font(13)).foregroundColor(UI.color(.pvSub))
-                }.frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 12)
-                ForEach(route.legs) { leg in
-                    let compactDistance = ["plan_walk", "plan_cycle", "plan_drive"].contains(leg.mode) && leg.title == screen.t(leg.mode)
-                    let distance = screen.t.distance(Double(leg.step.distance))
-                    let redundantDetail = compactDistance && (leg.detail == leg.title || InspectorRoutePlan.isDistanceOnly(leg.detail, metres: Int(leg.step.distance), format: screen.t.distance))
-                    HStack(alignment: .top, spacing: 12) {
-                        Image(systemName: leg.symbol).foregroundColor(Color(uiColor: leg.color)).frame(width: 24)
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(compactDistance ? leg.title + " " + distance : leg.title).font(UI.font(15, .semibold)).monospacedDigit()
-                            if !leg.detail.isEmpty && !redundantDetail { Text(leg.detail).font(UI.font(13)).foregroundColor(UI.color(.pvSub)) }
-                            if !compactDistance { Text(distance).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).monospacedDigit() }
-                            if !leg.alternatives.isEmpty {
-                                Text(screen.t("route_segment_alternatives") + " " + leg.alternatives.joined(separator: " / ")).font(UI.font(12)).foregroundColor(UI.color(.pvSub))
-                            }
-                        }.frame(maxWidth: .infinity, alignment: .leading)
-                    }.padding(.vertical, 12).accessibilityElement(children: .combine).accessibilityIdentifier("puntivia.routeLeg\(leg.id)")
-                    UI.separator(inset: 0)
-                }
-            }
-        }
     }
 }

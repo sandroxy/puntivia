@@ -95,7 +95,7 @@ import SwiftUI
       if let image { icon(image, 18).frame(width: 20) }
       VStack(alignment: .leading, spacing: 4) {
         Text(title).font(font(15, .semibold))
-        if let hint { Text(hint).font(font(12)).foregroundColor(Color.black.opacity(0.65)) }
+        if let hint { Text(hint).font(font(12)).foregroundColor(color(.pvSub)) }
       }
       Spacer(minLength: 0)
     }.foregroundColor(destructive ? color(.pvDestructive) : .accentColor)

@@ -46,13 +46,19 @@ extension PuntiviaMap {
     }
     /// Fits coordinates after the map view has been laid out. Insets use UIKit points.
     public func fit(_ points: [GeoPoint], padding: CGFloat) throws {
+        try fit(points, edgePadding: UIEdgeInsets(top: padding, left: padding, bottom: padding, right: padding))
+    }
+    /// Fits directly inside an unobscured viewport. Insets are UIKit points; the operation does not change persistent padding.
+    public func fit(_ points: [GeoPoint], edgePadding: UIEdgeInsets) throws {
         try requireOpen()
-        guard !points.isEmpty, padding >= 0, padding.isFinite else { throw LocationProblem("invalidBounds", stage: "map") }
+        guard !points.isEmpty, [edgePadding.top, edgePadding.left, edgePadding.bottom, edgePadding.right].allSatisfy({ $0.isFinite && $0 >= 0 }) else {
+            throw LocationProblem("invalidBounds", stage: "map")
+        }
         let coordinates = try points.map { point -> CLLocationCoordinate2D in
             try runtime.requireSupportedPoint(point)
             return CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
         }
-        guard driver.fit(coordinates, count: UInt(coordinates.count), padding: padding) else { throw LocationProblem("invalidViewport", stage: "map") }
+        guard driver.fit(coordinates, count: UInt(coordinates.count), padding: edgePadding) else { throw LocationProblem("invalidViewport", stage: "map") }
     }
     public var objectIdentifiers: [String] { closed ? [] : driver.objectIdentifiers() }
     public func putObject(_ id: String, _ drawing: MapDrawing, order: Int = 0) throws {
