@@ -17,6 +17,7 @@ import SwiftUI
     screen.back()
   }
   var body: some View {
+    if screen.owner.mapScreen.currentPlace != nil || screen.owner.mapScreen.resolvedSelectedPlace != nil {
       VStack(spacing: 0) {
         if let place = screen.owner.mapScreen.currentPlace {
           Button {
@@ -26,14 +27,15 @@ import SwiftUI
           }.accessibilityIdentifier("puntivia.pickerCurrent")
         }
         if let place = screen.owner.mapScreen.resolvedSelectedPlace {
-          UI.rule
+          if screen.owner.mapScreen.currentPlace != nil { UI.rule }
           Button {
             choose(place)
           } label: {
             UI.row(t("place_pick_selected"), hint: place.title, icon: "pin")
           }.accessibilityIdentifier("puntivia.pickerSelected")
         }
-      }.buttonStyle(InspectorRowStyle()).toolPanel().padding(.top, 14)
+      }.buttonStyle(InspectorRowStyle()).toolPanel().padding(.vertical, 14)
+    }
     InspectorChoiceField(
       t: t, title: t("place_source"), id: "placeSource",
       names: [t("place_by_name"), t("stars"), t("place_by_coordinate")],
@@ -136,14 +138,12 @@ import SwiftUI
   let screen: InspectorToolsScreen
   @ObservedObject var pair: InspectorPointPair
   var body: some View {
-    HStack(spacing: 8) {
-      VStack(spacing: 10) {
-        InspectorPlaceRow(screen: screen, title: screen.t("point_a"), id: "distanceFirst", place: pair.first) { pair.first = $0; pair.edited() }
-        InspectorPlaceRow(screen: screen, title: screen.t("point_b"), id: "distanceSecond", place: pair.second) { pair.second = $0; pair.edited() }
-      }
+    VStack(spacing: 0) {
+      InspectorPlaceRow(screen: screen, title: screen.t("point_a"), id: "distanceFirst", place: pair.first) { pair.first = $0; pair.edited() }
       InspectorPlaceSwap(screen: screen, id: "distanceSwap") {
         screen.owner.swapPlaceDrafts("distanceFirst", "distanceSecond"); pair.swap()
       }
+      InspectorPlaceRow(screen: screen, title: screen.t("point_b"), id: "distanceSecond", place: pair.second) { pair.second = $0; pair.edited() }
     }
     if let metres = pair.metres {
       InspectorToolComponents.section(screen.t("straight_distance"))

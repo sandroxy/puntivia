@@ -82,12 +82,10 @@ import SwiftUI
         }.toolPanel()
     }
     @ViewBuilder private var routes: some View {
-        HStack(spacing: 8) {
-            VStack(spacing: 10) {
-                InspectorPlaceRow(screen: screen, title: t("choose_start"), id: "routeOrigin", place: state.originPlace) { place in state.perform { try state.setEndpoint(start: true, place: place) } }
-                InspectorPlaceRow(screen: screen, title: t("choose_end"), id: "routeDestination", place: state.destinationPlace) { place in state.perform { try state.setEndpoint(start: false, place: place) } }
-            }
+        VStack(spacing: 0) {
+            InspectorPlaceRow(screen: screen, title: t("choose_start"), id: "routeOrigin", place: state.originPlace) { place in state.perform { try state.setEndpoint(start: true, place: place) } }
             InspectorPlaceSwap(screen: screen, id: "routeSwap") { state.swapEndpoints() }
+            InspectorPlaceRow(screen: screen, title: t("choose_end"), id: "routeDestination", place: state.destinationPlace) { place in state.perform { try state.setEndpoint(start: false, place: place) } }
         }
         InspectorChoiceField(t: t, title: t("route_mode"), id: "routeMode", names: InspectorMapLab.routeModes.map(t.callAsFunction), ids: InspectorMapLab.routeModes, index: state.routeMode) { state.routeMode = $0 }.padding(.top, 14)
         if state.routePlans.isEmpty { results("view_routes") }

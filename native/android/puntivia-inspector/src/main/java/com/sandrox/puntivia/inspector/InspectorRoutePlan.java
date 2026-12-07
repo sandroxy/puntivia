@@ -96,4 +96,15 @@ final class InspectorRoutePlan {
         return text;
     }
     static String clean(String value) { return value==null?"":value.replaceAll("<[^>]+>","").replace("&nbsp;"," ").replace("&amp;","&"); }
+    private static final java.util.regex.Pattern DISTANCE_INSTRUCTION = java.util.regex.Pattern.compile(
+        "^(?:步行|骑行|骑车|驾车|行驶|walk(?:ing)?|cycl(?:e|ing)|rid(?:e|ing)|driv(?:e|ing))?\\s*([0-9]+(?:\\.[0-9]+)?)\\s*(公里|千米|米|km|m|kilometers?|kilometres?|meters?|metres?)[。.]?$",
+        java.util.regex.Pattern.CASE_INSENSITIVE);
+    /** Only a complete instruction matching the SDK distance is redundant; directions and entrances remain. */
+    static boolean isDistanceOnly(String instruction, int metres, java.util.function.DoubleFunction<String> format) {
+        java.util.regex.Matcher match = DISTANCE_INSTRUCTION.matcher(instruction.trim());
+        if (!match.matches()) return false;
+        String unit = match.group(2).toLowerCase(Locale.ROOT);
+        double factor = unit.equals("公里") || unit.equals("千米") || unit.startsWith("k") ? 1000 : 1;
+        return format.apply(Double.parseDouble(match.group(1)) * factor).equals(format.apply(metres));
+    }
 }

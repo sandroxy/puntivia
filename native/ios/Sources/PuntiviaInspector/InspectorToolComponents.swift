@@ -74,8 +74,8 @@ import SwiftUI
     HStack(spacing: 12) {
       VStack(alignment: .leading, spacing: 3) {
         Text(name).font(font(15, .medium))
-        if let status { Text(status).font(font(12, .medium)).foregroundColor(.accentColor) }
-        if let hint { Text(hint).font(font(12)).foregroundColor(color(.pvSub)) }
+        if let status, !status.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { Text(status).font(font(12, .medium)).foregroundColor(.accentColor) }
+        if let hint, !hint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { Text(hint).font(font(12)).foregroundColor(color(.pvSub)) }
       }
       Spacer(minLength: 0)
       if !value.isEmpty {

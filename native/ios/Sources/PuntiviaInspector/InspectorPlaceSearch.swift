@@ -257,7 +257,7 @@ import SwiftUI
   var body: some View {
     Button(action: action) {
       Image(systemName: "arrow.up.arrow.down").font(InspectorToolComponents.font(21, .medium))
-        .frame(width: 44, height: 52)
+        .frame(width: 44, height: 44).contentShape(Rectangle())
     }.buttonStyle(InspectorRowStyle()).foregroundColor(Color(uiColor: screen.owner.display.accent))
       .accessibilityLabel(screen.t("swap_endpoints")).accessibilityIdentifier("puntivia." + id)
   }

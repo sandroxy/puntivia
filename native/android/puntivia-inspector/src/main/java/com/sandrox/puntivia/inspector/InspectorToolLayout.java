@@ -142,13 +142,13 @@ final class InspectorToolLayout {
     }
     void placePair(LinearLayout first, LinearLayout second, String id, Runnable swap) {
         page.removeView(first); page.removeView(second);
-        LinearLayout pair=u.row(), points=u.column();
-        points.addView(first); gap(points,10); points.addView(second);
-        pair.addView(points,new LinearLayout.LayoutParams(0,-2,1));
+        LinearLayout pair=u.column();
+        pair.addView(first);
         ImageView button=u.icon(R.drawable.pv_swap,u.accent);
-        button.setPadding(u.dp(10),u.dp(14),u.dp(10),u.dp(14));
+        button.setPadding(u.dp(10),u.dp(10),u.dp(10),u.dp(10));
         button.setContentDescription(u.s(pv_swap_endpoints)); tap(button,id,swap);
-        LinearLayout.LayoutParams size=lp(44,52);size.leftMargin=u.dp(8);pair.addView(button,size);
+        LinearLayout.LayoutParams size=lp(44,44);size.gravity=Gravity.CENTER_HORIZONTAL;pair.addView(button,size);
+        pair.addView(second);
         page.addView(pair);
     }
     TextView note(String message) {
@@ -174,7 +174,7 @@ final class InspectorToolLayout {
         }
         void hint(String s) {
             hint.setText(s);
-            hint.setVisibility(s.isEmpty() ? View.GONE : View.VISIBLE);
+            hint.setVisibility(s.trim().isEmpty() ? View.GONE : View.VISIBLE);
         }
     }
     Row row(LinearLayout box, String id, String title, String hint, int symbol, Runnable action) {

@@ -59,6 +59,7 @@ private struct InspectorSheetSize: PreferenceKey {
     let index: Int
     var hints: [String] = []
     var enabled: [Bool] = []
+    var navigationIndices: Set<Int> = []
     let choose: (Int) -> Void
     @Environment(\.inspectorAccent) private var accent
     @Environment(\.colorScheme) private var scheme
@@ -75,9 +76,11 @@ private struct InspectorSheetSize: PreferenceKey {
                             }
                         }
                         Spacer(minLength: 8)
-                        Image(systemName: "checkmark").font(.system(size: 16, weight: .semibold))
-                            .foregroundColor(scheme == .dark ? UI.color(.pvInk) : accent).frame(width: 24, height: 24)
-                            .opacity(item == index ? 1 : 0).accessibilityHidden(true)
+                        Image(systemName: navigationIndices.contains(item) ? "chevron.right" : "checkmark")
+                            .font(.system(size: navigationIndices.contains(item) ? 12 : 16, weight: .semibold))
+                            .foregroundColor(navigationIndices.contains(item) ? UI.color(.pvSub) : (scheme == .dark ? UI.color(.pvInk) : accent))
+                            .frame(width: 24, height: 24)
+                            .opacity(navigationIndices.contains(item) || item == index ? 1 : 0).accessibilityHidden(true)
                     }.padding(.vertical, 14).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                         .contentShape(Rectangle())
                 }.buttonStyle(InspectorRowStyle()).disabled(enabled.indices.contains(item) && !enabled[item])

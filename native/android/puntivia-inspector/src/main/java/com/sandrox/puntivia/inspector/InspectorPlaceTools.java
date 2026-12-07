@@ -160,8 +160,9 @@ final class InspectorPlaceTools {
         search.changed.run();
     }
     void pickerPage() {
+        InspectorPlace current = host.currentPlace(), picked = host.selectedPlace();
+        if (current != null || picked != null) {
             LinearLayout quick = layout.panel();
-            InspectorPlace current = host.currentPlace(), picked = host.selectedPlace();
             if (current != null)
                 layout.row(quick, "pickerCurrent", s(pv_place_pick_current), current.detail(), R.drawable.pv_locate,
                     () -> choose(host.currentPlace(), true));
@@ -169,6 +170,7 @@ final class InspectorPlaceTools {
                 layout.row(quick, "pickerSelected", s(pv_place_pick_selected), picked.title(), R.drawable.pv_pin,
                     () -> choose(picked));
             gap();
+        }
         layout.choice(pv_place_source, "placeSource",
             new String[] {s(pv_place_by_name), s(pv_stars), s(pv_place_by_coordinate)},
             new String[] {"placeSource.search", "placeSource.stars", "placeSource.coordinate"}, draft.source, index -> {

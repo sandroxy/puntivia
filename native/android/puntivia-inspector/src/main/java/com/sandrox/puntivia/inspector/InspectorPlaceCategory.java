@@ -51,15 +51,26 @@ final class InspectorPlaceCategory {
     private void root(InspectorSheet sheet) {
         sheet.content.removeAllViews();
         sheet.content.addView(layout.text(layout.u.s(pv_category_preference_hint), 12, layout.u.sub, false));
-        layout.row(sheet.content, "category.all", layout.u.s(pv_category_all), "", 0, () -> select(sheet, ""));
+        layout.gap(sheet.content, 8);
+        String[] names = new String[groups.length()+1], ids = new String[names.length];
+        boolean[] navigation = new boolean[names.length];
+        names[0] = layout.u.s(pv_category_all); ids[0] = "category.all";
         for (int i = 0; i < groups.length(); i++) {
             JSONObject group = groups.optJSONObject(i);
-            layout.row(sheet.content, "category." + group.optString("tag"), name(group), "", R.drawable.pv_chevron, () -> children(sheet, group));
+            names[i+1] = name(group); ids[i+1] = "category." + group.optString("tag"); navigation[i+1] = true;
         }
+        sheet.content.addView(new InspectorChoiceOptions(layout, names, ids, null,
+            search.categoryTag.isEmpty() ? 0 : -1, navigation, index -> {
+                if (index == 0) select(sheet, "");
+                else children(sheet, groups.optJSONObject(index-1));
+            }));
     }
     private void children(InspectorSheet sheet, JSONObject group) {
         sheet.content.removeAllViews();
-        layout.command(sheet.content, "categoryBack", layout.u.s(pv_category_back), "", R.drawable.pv_back, false, () -> root(sheet));
+        InspectorToolLayout.Row back = layout.command(sheet.content, "categoryBack", layout.u.s(pv_category_back), "", R.drawable.pv_back, false, () -> root(sheet));
+        back.view.setPadding(0, layout.u.dp(14), 0, layout.u.dp(14));
+        back.view.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        layout.gap(sheet.content, 8);
         JSONArray children = group.optJSONArray("children");
         String[] names = new String[children.length()+1], ids = new String[names.length], tags = new String[names.length];
         tags[0] = group.optString("tag"); names[0] = layout.u.s(pv_category_entire) + " · " + name(group);

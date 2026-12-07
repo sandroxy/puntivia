@@ -46,6 +46,10 @@ final class InspectorChoiceOptions extends LinearLayout {
     private final java.util.List<TextView> marks = new java.util.ArrayList<>();
     InspectorChoiceOptions(InspectorToolLayout layout, String[] names, String[] ids, String[] hints,
             int selected, IntConsumer changed) {
+        this(layout, names, ids, hints, selected, null, changed);
+    }
+    InspectorChoiceOptions(InspectorToolLayout layout, String[] names, String[] ids, String[] hints,
+            int selected, boolean[] navigation, IntConsumer changed) {
         super(layout.u.context); this.layout = layout; setOrientation(VERTICAL);
         InspectorViews ui = layout.u;
         for (int i = 0; i < names.length; i++) {
@@ -55,7 +59,13 @@ final class InspectorChoiceOptions extends LinearLayout {
             row.view.setPadding(0, ui.dp(14), 0, ui.dp(14));
             TextView mark = ui.text(18, ui.dark ? ui.ink : ui.accent, true);
             mark.setGravity(Gravity.CENTER); mark.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            row.view.addView(mark, ui.square(24)); rows.add(row); marks.add(mark);
+            if (navigation != null && navigation[i]) {
+                android.widget.ImageView arrow = ui.icon(R.drawable.pv_chevron, ui.sub);
+                arrow.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6));
+                arrow.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                row.view.addView(arrow, ui.square(24));
+            } else row.view.addView(mark, ui.square(24));
+            rows.add(row); marks.add(mark);
         }
         select(selected);
     }

@@ -110,6 +110,19 @@ struct InspectorRoutePlan: Identifiable {
         (value ?? "").replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
             .replacingOccurrences(of: "&nbsp;", with: " ").replacingOccurrences(of: "&amp;", with: "&")
     }
+    /// Collapse only a whole distance instruction that agrees with the SDK distance.
+    /// Directions, entrances, station names and visibly different distances stay visible.
+    private static let distanceInstruction = try! NSRegularExpression(
+        pattern: #"^(?:步行|骑行|骑车|驾车|行驶|walk(?:ing)?|cycl(?:e|ing)|rid(?:e|ing)|driv(?:e|ing))?\s*([0-9]+(?:\.[0-9]+)?)\s*(公里|千米|米|km|m|kilometers?|kilometres?|meters?|metres?)[。.]?$"#,
+        options: .caseInsensitive)
+    static func isDistanceOnly(_ instruction: String, metres: Int, format: (Double) -> String) -> Bool {
+        let text = instruction.trimmingCharacters(in: .whitespacesAndNewlines) as NSString
+        guard let match = distanceInstruction.firstMatch(in: text as String, range: NSRange(location: 0, length: text.length)),
+              let value = Double(text.substring(with: match.range(at: 1))) else { return false }
+        let unit = text.substring(with: match.range(at: 2)).lowercased()
+        let factor = unit == "公里" || unit == "千米" || unit.hasPrefix("k") ? 1000.0 : 1.0
+        return format(value * factor) == format(Double(metres))
+    }
     private static func color(_ value: String) -> UIColor? {
         let hex = value.hasPrefix("#") ? String(value.dropFirst()) : value
         guard hex.count == 6, let n = UInt32(hex, radix: 16) else { return nil }
@@ -158,12 +171,15 @@ struct InspectorRoutePlan: Identifiable {
                 Text(route.title).font(UI.font(17, .semibold))
                 Text(screen.t(route.mode) + " · " + route.summary(screen.t)).font(UI.font(13)).foregroundColor(UI.color(.pvSub)).padding(.bottom, 12)
                 ForEach(route.legs) { leg in
+                    let compactDistance = ["plan_walk", "plan_cycle", "plan_drive"].contains(leg.mode) && leg.title == screen.t(leg.mode)
+                    let distance = screen.t.distance(Double(leg.step.distance))
+                    let redundantDetail = compactDistance && (leg.detail == leg.title || InspectorRoutePlan.isDistanceOnly(leg.detail, metres: Int(leg.step.distance), format: screen.t.distance))
                     HStack(alignment: .top, spacing: 12) {
                         Image(systemName: leg.symbol).foregroundColor(Color(uiColor: leg.color)).frame(width: 24)
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(leg.title).font(UI.font(15, .semibold))
-                            if !leg.detail.isEmpty { Text(leg.detail).font(UI.font(13)).foregroundColor(UI.color(.pvSub)) }
-                            Text(screen.t.distance(Double(leg.step.distance))).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).monospacedDigit()
+                            Text(compactDistance ? leg.title + " " + distance : leg.title).font(UI.font(15, .semibold)).monospacedDigit()
+                            if !leg.detail.isEmpty && !redundantDetail { Text(leg.detail).font(UI.font(13)).foregroundColor(UI.color(.pvSub)) }
+                            if !compactDistance { Text(distance).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).monospacedDigit() }
                             if !leg.alternatives.isEmpty {
                                 Text(screen.t("route_segment_alternatives") + " " + leg.alternatives.joined(separator: " / ")).font(UI.font(12)).foregroundColor(UI.color(.pvSub))
                             }

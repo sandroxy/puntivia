@@ -37,9 +37,18 @@ final class InspectorRouteCards {
         sheet.content.addView(layout.text(layout.u.s(plan.mode)+" · "+plan.summary(host),13,layout.u.sub,false));
         for (int i=0;i<plan.legs.size();i++) {
             InspectorRoutePlan.Leg leg=plan.legs.get(i);
-            String detail=leg.detail+(leg.detail.isEmpty()?"":"\n")+host.fmt.distance(leg.step.getDistance());
-            if (!leg.alternatives.isEmpty()) detail+="\n"+layout.u.s(pv_route_segment_alternatives)+" "+String.join(" / ",leg.alternatives);
-            InspectorToolLayout.Row row=layout.row(sheet.content,"routeLeg"+i,leg.title,detail,0,0,null);
+            boolean compactDistance = (leg.mode == pv_plan_walk || leg.mode == pv_plan_cycle || leg.mode == pv_plan_drive)
+                && leg.title.equals(layout.u.s(leg.mode));
+            String distance = host.fmt.distance(leg.step.getDistance());
+            boolean redundantDetail = compactDistance && (leg.detail.equals(leg.title)
+                || InspectorRoutePlan.isDistanceOnly(leg.detail, leg.step.getDistance(), host.fmt::distance));
+            java.util.List<String> lines = new java.util.ArrayList<>();
+            if (!leg.detail.isEmpty() && !redundantDetail) lines.add(leg.detail);
+            if (!compactDistance) lines.add(distance);
+            if (!leg.alternatives.isEmpty()) lines.add(layout.u.s(pv_route_segment_alternatives)+" "+String.join(" / ",leg.alternatives));
+            InspectorToolLayout.Row row=layout.row(sheet.content,"routeLeg"+i,
+                compactDistance ? leg.title+" "+distance : leg.title, String.join("\n", lines),0,0,null);
+            row.name.setFontFeatureSettings("tnum");
             row.name.setTextColor(leg.color);
         }
         sheet.show();

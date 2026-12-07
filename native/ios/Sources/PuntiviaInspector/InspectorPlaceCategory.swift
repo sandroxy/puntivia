@@ -38,21 +38,27 @@ struct InspectorPlaceCategory: Decodable {
             InspectorSheet(t: t, title: t("place_category"), close: { presented = false }) {
                 if let group {
                     let category = InspectorPlaceCategory.all[group]
-                    Button { self.group = nil } label: { UI.command(t("category_back"), icon: "back") }
+                    Button { self.group = nil } label: {
+                        Label(t("category_back"), systemImage: "chevron.left").font(UI.font(15, .medium))
+                            .foregroundColor(.accentColor)
+                            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading).contentShape(Rectangle())
+                    }.padding(.bottom, 8).accessibilityIdentifier("puntivia.categoryBack")
                     InspectorChoiceOptions(
                         names: [t("category_entire") + " · " + (t.usesChineseLabels ? category.tag : category.en)] + category.children.map { t.usesChineseLabels ? $0.tag : $0.en },
                         ids: ["category." + category.tag] + category.children.map { "category." + $0.tag },
                         index: ([category.tag] + category.children.map(\.tag)).firstIndex(of: tag) ?? -1
                     ) { index in tag = ([category.tag] + category.children.map(\.tag))[index]; presented = false }
                 } else {
-                    Text(t("category_preference_hint")).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.bottom, 8)
-                    Button { tag = ""; presented = false } label: { UI.row(t("category_all"), icon: tag.isEmpty ? "check" : nil) }
-                        .accessibilityIdentifier("puntivia.category.all")
-                    ForEach(InspectorPlaceCategory.all.indices, id: \.self) { index in
-                        UI.separator(inset: 0)
-                        let category = InspectorPlaceCategory.all[index]
-                        Button { group = index } label: { UI.row(t.usesChineseLabels ? category.tag : category.en, icon: "chevron") }
-                            .accessibilityIdentifier("puntivia.category." + category.tag)
+                    Text(t("category_preference_hint")).font(UI.font(12)).foregroundColor(UI.color(.pvSub))
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 8)
+                    InspectorChoiceOptions(
+                        names: [t("category_all")] + InspectorPlaceCategory.all.map { t.usesChineseLabels ? $0.tag : $0.en },
+                        ids: ["category.all"] + InspectorPlaceCategory.all.map { "category." + $0.tag },
+                        index: tag.isEmpty ? 0 : -1,
+                        navigationIndices: Set(1...InspectorPlaceCategory.all.count)
+                    ) { index in
+                        if index == 0 { tag = ""; presented = false }
+                        else { group = index - 1 }
                     }
                 }
             }.buttonStyle(InspectorRowStyle())
