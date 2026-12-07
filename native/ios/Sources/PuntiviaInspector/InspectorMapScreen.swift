@@ -26,6 +26,7 @@ import SwiftUI
     private var timer: Timer?
     private let workspaces = NSHashTable<InspectorMapLab>.weakObjects()
     private weak var drawing: InspectorMapLab?
+    private var drawingControls: UIHostingController<AnyView>?
     private let drawingCrosshair = UIImageView()
     private let drawingPanel = UIStackView(), drawingTitle = UILabel(), drawingNote = UILabel()
     private let drawingSave = UIButton(type: .system), drawingCancel = UIButton(type: .system)
@@ -373,6 +374,14 @@ import SwiftUI
     func beginDrawing(_ workspace: InspectorMapLab) {
         if drawing !== workspace { drawing?.hideDraft() }
         workspaceFocus = nil
+        if drawing !== workspace || drawingControls == nil {
+            drawingControls?.willMove(toParent: nil); drawingControls?.view.removeFromSuperview(); drawingControls?.removeFromParent()
+            let content = InspectorDrawingControls(owner: owner, state: workspace)
+                .environment(\.inspectorPalette, owner.display.palette).environment(\.inspectorAccent, Color(uiColor: owner.display.accent))
+            let host = UIHostingController(rootView: AnyView(content)); host.view.backgroundColor = .clear
+            addChild(host); drawingPanel.addArrangedSubview(host.view); host.view.heightAnchor.constraint(equalToConstant: 44).isActive = true; host.didMove(toParent: self)
+            drawingControls = host
+        }
         drawing = workspace; centerOnNextFix = false; pendingFocus = nil
         context = .device; map?.clearPoint()
         owner.projectMap(); refreshWorkspace(); becomeFirstResponder()
@@ -727,17 +736,18 @@ import SwiftUI
         sheet.isHidden = editing; north.isHidden = editing
         positionRecenter(editing: editing)
         if let drawing, editing {
-            drawingTitle.text = drawing.objectName.isEmpty ? t("new_object") : drawing.objectName
+            drawingTitle.text = drawing.objectName.isEmpty ? t(drawing.kind.label) : drawing.objectName
             drawingNote.text = t(drawing.kind.label) + " · " + t("choose_vertices") + " " + String(drawing.vertices.count)
                 + "\n" + t("drawing_map_hint")
-            InspectorStyle.capsule(drawingSave, title: t("save"), symbol: "check", primary: true)
+            InspectorStyle.capsule(drawingSave, title: t(drawing.starID == nil ? "drawing_done" : "save"), symbol: "check", primary: true)
             InspectorStyle.capsule(drawingCancel, title: t("cancel"), symbol: "close")
-            InspectorStyle.capsule(drawingAdd, title: t("add_center"), symbol: "target")
+            InspectorStyle.capsule(drawingAdd, title: t(drawing.editingVertex == nil ? "add_center" : "drawing_replace_vertex"), symbol: "target")
             InspectorStyle.capsule(drawingUndo, title: t("undo_vertex"), symbol: "back")
             drawingSave.isEnabled = !drawing.savingDrawing && drawing.vertices.count >= drawing.kind.rawValue + 1
-            drawingAdd.isEnabled = map?.isReady == true && map?.centerPoint != nil
+            drawingCancel.isEnabled = !drawing.savingDrawing
+            drawingAdd.isEnabled = !drawing.savingDrawing && map?.isReady == true && map?.centerPoint != nil
             drawingAdd.alpha = drawingAdd.isEnabled ? 1 : 0.4
-            drawingUndo.isEnabled = !drawing.vertices.isEmpty
+            drawingUndo.isEnabled = !drawing.savingDrawing && drawing.canUndoDrawing
             drawingSave.alpha = drawingSave.isEnabled ? 1 : 0.4; drawingUndo.alpha = drawingUndo.isEnabled ? 1 : 0.4
             drawingPanel.layer.borderColor = UIColor.pvLine.resolvedColor(with: traitCollection).cgColor
         }

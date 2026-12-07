@@ -19,8 +19,8 @@ import SwiftUI
   @Published var city = "" {
     didSet { if oldValue != city { edited(suggest: suggestionsEnabled) } }
   }
-  @Published var category = 0 {
-    didSet { if oldValue != category { edited(suggest: suggestionsEnabled) } }
+  @Published var categoryTag = "" {
+    didSet { if oldValue != categoryTag { edited(suggest: suggestionsEnabled) } }
   }
   @Published var scope = 0 {
     didSet { if oldValue != scope { edited(suggest: suggestionsEnabled) } }
@@ -39,11 +39,6 @@ import SwiftUI
   var suggestionsEnabled = false
   private var submittedKeyword = ""
   private var revision = 0, nextPage = 0
-  static let categories = [
-    "category_all", "category_food", "category_hotel", "category_shopping", "category_sight",
-    "category_transport",
-  ]
-  static let tags = ["", "美食", "酒店", "购物", "旅游景点", "交通设施"]
   init(owner: PuntiviaInspectorController) {
     self.owner = owner
     city = owner.mapScreen.inspectedAddress?.city ?? ""
@@ -139,7 +134,7 @@ import SwiftUI
       let keyword = (append ? submittedKeyword : selectedKeyword ?? term).trimmingCharacters(
         in: .whitespacesAndNewlines)
       submittedKeyword = keyword
-      let tags = category == 0 ? [] : [Self.tags[category]]
+      let tags = categoryTag.isEmpty ? [] : [categoryTag]
       if scope == 1 {
         let o = BMKPOICitySearchOption()
         o.city = city.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -150,7 +145,7 @@ import SwiftUI
         o.pageSize = 20
         query = MapQueries.placesInCity(o)
       } else {
-        guard let center else { throw LocationProblem("missingCoordinate", stage: "placeSearch") }
+        guard let center = try owner.resolvedPlace("searchCenter", fallback: center) else { throw LocationProblem("missingCoordinate", stage: "placeSearch") }
         let point = try center.mapPoint(owner.runtime)
         let o = BMKPOINearbySearchOption()
         o.location = CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
@@ -240,11 +235,7 @@ import SwiftUI
         text: $search.radius, kind: .integer
       ).padding(.top, 14)
     }
-    InspectorChoiceField(
-      t: t, title: t("place_category"), id: "placeCategory",
-      names: InspectorPlaceSearch.categories.map(t.callAsFunction),
-      ids: InspectorPlaceSearch.categories, index: search.category
-    ) { search.category = $0 }.padding(.top, 14)
+    InspectorPlaceCategoryField(t: t, tag: $search.categoryTag).padding(.top, 14)
     InspectorPlaceResults(screen: screen, search: search) { place in
       do {
         screen.owner.mapScreen.showWorkspacePoint(
@@ -253,9 +244,22 @@ import SwiftUI
       } catch { screen.notification.show(error.localizedDescription, kind: .error) }
     }
     Color.clear.frame(height: 1).onAppear {
-      if search.center == nil { search.center = screen.owner.mapScreen.currentPlace }
+      if search.center == nil { search.center = screen.owner.mapScreen.currentPlace; screen.owner.placeDraft("searchCenter", place: search.center).usesCurrentLocation = true }
     }
     .onDisappear { search.close() }
+  }
+}
+
+@MainActor struct InspectorPlaceSwap: View {
+  let screen: InspectorToolsScreen
+  let id: String
+  let action: () -> Void
+  var body: some View {
+    Button(action: action) {
+      Image(systemName: "arrow.up.arrow.down").font(InspectorToolComponents.font(21, .medium))
+        .frame(width: 44, height: 52)
+    }.buttonStyle(InspectorRowStyle()).foregroundColor(Color(uiColor: screen.owner.display.accent))
+      .accessibilityLabel(screen.t("swap_endpoints")).accessibilityIdentifier("puntivia." + id)
   }
 }
 
@@ -265,7 +269,7 @@ import SwiftUI
   let choose: (InspectorPlace) -> Void
   var body: some View {
     Button {
-      screen.pickPlace(title: title, choose: choose)
+      screen.pickPlace(id: id, title: title, place: place, choose: choose)
     } label: {
       InspectorToolComponents.row(
         title,
@@ -300,7 +304,7 @@ import SwiftUI
               search.run(keyword: item.title)
             }
           } label: {
-            InspectorToolComponents.row(item.title, hint: search.detail(item), icon: "pin")
+            InspectorToolComponents.row(item.title, hint: search.detail(item), icon: screen.pickerDraft?.selectedID != nil && screen.pickerDraft?.selectedID == item.place?.id ? "check" : "pin")
           }
           .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.place\(index)")
         }
@@ -316,10 +320,11 @@ import SwiftUI
     } else if search.searched && !search.busy && search.error == nil {
       Text(screen.t("place_results_empty")).font(InspectorToolComponents.font(13)).padding(.top, 16)
     }
-    if let technical = search.technical {
-      Text(technical).font(InspectorToolComponents.font(11)).foregroundColor(
-        InspectorToolComponents.color(.pvMuted)
-      ).padding(.top, 10).accessibilityIdentifier("puntivia.queryTechnical")
+    if search.error != nil, let technical = search.technical {
+      DisclosureGroup(screen.t("request_details")) {
+        Text(technical).font(InspectorToolComponents.font(12)).textSelection(.enabled)
+          .accessibilityIdentifier("puntivia.queryTechnical")
+      }.padding(.top, 12)
     }
   }
 }

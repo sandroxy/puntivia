@@ -28,9 +28,8 @@ import SwiftUI
       } else {
         InspectorReadingView(screen: screen) {
           switch screen.page {
-          case .placePicker: InspectorPlacePicker(screen: screen, search: screen.placeSearch, stars: owner.stars)
+          case .placePicker: if let draft = screen.pickerDraft { InspectorPlacePicker(screen: screen, draft: draft, search: draft.search, stars: owner.stars) }
           case .stars: InspectorStarsPage(screen: screen, stars: owner.stars)
-          case .starDetail: if let item = screen.star { InspectorStarDetail(screen: screen, item: item) }
           case .twoPointDistance: InspectorDistancePage(screen: screen, pair: screen.distancePair)
           case .mapSearch: InspectorPlaceSearchPage(screen: screen, search: screen.placeSearch)
           case .home, .locationLab: InspectorTaskMenu(screen: screen)
@@ -46,14 +45,13 @@ import SwiftUI
           case .guide: if let guide = screen.guide { InspectorGuidePage(screen: screen, item: guide) }
           case .requests: requests
         case .health: health
-          case .mapLab, .mapExamples, .routes, .offline, .draw, .navConditions:
+          case .mapLab, .mapExamples, .routes, .offline, .navConditions:
             InspectorMapLabPage(screen: screen, state: screen.mapTools)
           case .attached, .queries, .fences, .fenceCreate, .fenceDetail, .indoor, .weak, .components, .services:
             InspectorLocationPage(screen: screen, state: screen.locationTools)
           default: InspectorConfigurationPage(screen: screen, editor: owner.configurationEditor)
           }
         } action: {
-          if screen.page == .draw { InspectorDrawingSave(screen: screen, state: screen.mapTools) }
           if screen.page == .routes { InspectorMapTaskActions(screen: screen, state: screen.mapTools) }
           if screen.page == .mapSearch { InspectorPlaceSearchAction(screen: screen, search: screen.placeSearch) }
           if screen.page == .twoPointDistance { InspectorDistanceAction(screen: screen, pair: screen.distancePair) }

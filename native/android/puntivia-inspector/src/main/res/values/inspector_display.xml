@@ -190,7 +190,7 @@
     <string name="pv_source_reverse">Reverse geocoding</string>
     <string name="pv_source_tap">Basemap tap</string>
     <string name="pv_source_search">Keyword search</string>
-    <string name="pv_plan_transit">Transit</string>
+    <string name="pv_plan_transit">Public transport</string>
     <string name="pv_plan_intercity">Intercity</string>
     <string name="pv_hint_callback_android">Compare location codes, sources and timestamps</string>
     <string name="pv_hint_callback_ios">Compare reduced and full accuracy</string>

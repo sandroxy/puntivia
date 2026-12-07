@@ -190,7 +190,7 @@
     <string name="pv_source_reverse">按坐标逆查</string>
     <string name="pv_source_tap">底图点击</string>
     <string name="pv_source_search">关键词检索</string>
-    <string name="pv_plan_transit">公交</string>
+    <string name="pv_plan_transit">公共交通</string>
     <string name="pv_plan_intercity">跨城交通</string>
     <string name="pv_hint_callback_android">对照回包类型、定位来源和采样时间</string>
     <string name="pv_hint_callback_ios">对照系统定位的精度授权与采样时间</string>

@@ -16,16 +16,32 @@ final class InspectorPlaceTools {
     final PuntiviaInspectorActivity host;
     final InspectorTools tools;
     final InspectorToolLayout layout;
-    final InspectorPlaceSearch search, picker;
+    final InspectorPlaceSearch search;
+    private InspectorPlaceSearch picker;
+    private static final class PickerDraft {
+        final InspectorPlaceSearch search;
+        int source;
+        String coordinate = "", selectedID;
+        CoordinateSystem system;
+        boolean current;
+        PickerDraft(PuntiviaInspectorActivity host, InspectorPlace place) {
+            search = new InspectorPlaceSearch(host); search.scope = 1;
+            system = host.runtime.coordinateSystem;
+            if (place != null) {
+                selectedID = place.id();
+                if (!place.name.isEmpty()) search.term = place.name;
+                else { source = 2; system = place.point.coordinateSystem; coordinate = InspectorCoordinateText.format(place.point); }
+            }
+        }
+    }
+    private final Map<String, PickerDraft> drafts = new HashMap<>();
+    private PickerDraft draft;
     String pickerTitle = "";
     private Consumer<InspectorPlace> selection;
-    private int source;
-    private CoordinateSystem system;
-    private String coordinate = "", starQuery = "";
+    private String starQuery = "";
     private InspectorPlace first, second;
     private Double metres;
     private String measureError = "";
-    private InspectorStars.Item detail;
     private LinearLayout resultView, starRows;
     private TextView action;
     private final List<InspectorStars.Item> loadedStars = new ArrayList<>();
@@ -36,33 +52,47 @@ final class InspectorPlaceTools {
         this.tools = tools;
         this.layout = layout;
         search = new InspectorPlaceSearch(host);
-        picker = new InspectorPlaceSearch(host);
-        system = host.runtime.coordinateSystem;
+        search.resolveCenter = () -> resolved("searchCenter", search.center);
+
     }
     private String s(int key) {
         return layout.u.s(key);
     }
-    void pick(String title, Consumer<InspectorPlace> callback) {
+    void pick(String id, String title, InspectorPlace place, Consumer<InspectorPlace> callback) {
         pickerTitle = title;
         selection = callback;
-        source = 0;
-        coordinate = "";
-        system = host.runtime.coordinateSystem;
-        picker.term = "";
-        picker.scope = 1;
-        picker.edited(false);
+        draft = drafts.computeIfAbsent(id, key -> new PickerDraft(host, place));
+        picker = draft.search;
         tools.open(Page.PLACE_PICKER);
     }
-    private void choose(InspectorPlace place) {
+    void markCurrent(String id, InspectorPlace value) { drafts.computeIfAbsent(id, key -> new PickerDraft(host, value)).current = true; }
+    void swapDrafts(String first, String second) {
+        PickerDraft value = drafts.remove(first), other = drafts.remove(second);
+        if (other != null) drafts.put(first, other);
+        if (value != null) drafts.put(second, value);
+    }
+    InspectorPlace resolved(String id, InspectorPlace value) {
+        PickerDraft saved = drafts.get(id);
+        if (saved == null || !saved.current) return value;
+        InspectorPlace current = host.currentPlace();
+        if (current == null) throw new LocationProblem("missingCoordinate", "currentPlace", "Current location is unavailable");
+        return current;
+    }
+    private void choose(InspectorPlace place) { choose(place, false); }
+    private void choose(InspectorPlace place, boolean current) {
+        if (place == null) { notice(new LocationProblem("missingCoordinate", "currentPlace", s(pv_place_unavailable))); return; }
+        draft.selectedID = place.id(); draft.current = current;
         Consumer<InspectorPlace> selected = selection;
         selection = null;
         if (selected != null)
             selected.accept(place);
         tools.back();
     }
-    void placeRow(int title, String id, InspectorPlace place, Consumer<InspectorPlace> callback) {
-        layout.row(layout.panel(), id, s(title), place == null ? s(pv_place_choose) : place.title() + (place.detail().isEmpty() ? "" : "\n" + place.detail()),
-            R.drawable.pv_chevron, () -> pick(s(title), callback));
+    LinearLayout placeRow(int title, String id, InspectorPlace place, Consumer<InspectorPlace> callback) {
+        LinearLayout group=layout.panel();
+        layout.row(group, id, s(title), place == null ? s(pv_place_choose) : place.title() + (place.detail().isEmpty() ? "" : "\n" + place.detail()),
+            R.drawable.pv_chevron, () -> pick(id, s(title), place, callback));
+        return group;
     }
     private InspectorInputField input(int label, int hint, String id, String value, Consumer<String> changed) {
         InspectorInputField field = new InspectorInputField(layout.u, s(label), s(hint));
@@ -82,8 +112,7 @@ final class InspectorPlaceTools {
         layout.gap(layout.page, 14);
     }
     void searchPage() {
-        if (search.center == null)
-            search.center = host.currentPlace();
+        if (search.center == null) { search.center = host.currentPlace(); markCurrent("searchCenter", search.center); }
         input(pv_search_term, pv_place_keyword_placeholder, "search_term", search.term, value -> {
             search.term = value;
             search.edited(false);
@@ -113,15 +142,7 @@ final class InspectorPlaceTools {
             }).number(false, false, "m");
         }
         gap();
-        String[] names = new String[InspectorPlaceSearch.CATEGORIES.length], ids = new String[names.length];
-        for (int i = 0; i < names.length; i++) {
-            names[i] = s(InspectorPlaceSearch.CATEGORIES[i]);
-            ids[i] = "placeCategory" + i;
-        }
-        layout.choice(pv_place_category, "placeCategory", names, ids, search.category, index -> {
-            search.category = index;
-            search.edited(false);
-        });
+        new InspectorPlaceCategory(layout, search, () -> tools.replace(Page.MAP_SEARCH)).render();
         action = layout.submit(pv_search_action, "run_places", () -> search.run(false));
         gap();
         resultView = layout.u.column();
@@ -139,15 +160,24 @@ final class InspectorPlaceTools {
         search.changed.run();
     }
     void pickerPage() {
+            LinearLayout quick = layout.panel();
+            InspectorPlace current = host.currentPlace(), picked = host.selectedPlace();
+            if (current != null)
+                layout.row(quick, "pickerCurrent", s(pv_place_pick_current), current.detail(), R.drawable.pv_locate,
+                    () -> choose(host.currentPlace(), true));
+            if (picked != null)
+                layout.row(quick, "pickerSelected", s(pv_place_pick_selected), picked.title(), R.drawable.pv_pin,
+                    () -> choose(picked));
+            gap();
         layout.choice(pv_place_source, "placeSource",
             new String[] {s(pv_place_by_name), s(pv_stars), s(pv_place_by_coordinate)},
-            new String[] {"placeSource.search", "placeSource.stars", "placeSource.coordinate"}, source, index -> {
-                source = index;
-                picker.close();
+            new String[] {"placeSource.search", "placeSource.stars", "placeSource.coordinate"}, draft.source, index -> {
+                draft.source = index;
+                if (picker != null) picker.close();
                 tools.replace(Page.PLACE_PICKER);
             });
         gap();
-        if (source == 0) {
+        if (draft.source == 0) {
             input(pv_search_region, pv_place_city_hint, "pickerCity", picker.city, value -> {
                 picker.city = value;
                 picker.edited(true);
@@ -158,24 +188,15 @@ final class InspectorPlaceTools {
                 picker.edited(true);
             });
             gap();
-            LinearLayout quick = layout.panel();
-            InspectorPlace current = host.currentPlace(), picked = host.selectedPlace();
-            if (current != null)
-                layout.row(quick, "pickerCurrent", s(pv_place_pick_current), current.detail(), R.drawable.pv_locate,
-                    () -> choose(current));
-            if (picked != null)
-                layout.row(quick, "pickerSelected", s(pv_place_pick_selected), picked.title(), R.drawable.pv_pin,
-                    () -> choose(picked));
-            gap();
             resultView = layout.u.column();
             layout.page.addView(resultView);
             action = layout.submit(pv_search_action, "pickerSearch", () -> picker.run(false));
             picker.changed = () -> {
-                if (tools.page == Page.PLACE_PICKER && source == 0)
+                if (tools.page == Page.PLACE_PICKER && draft.source == 0)
                     renderResults(picker, this::choose);
             };
             picker.changed.run();
-        } else if (source == 1) {
+        } else if (draft.source == 1) {
             starQuery = "";
             starRows = layout.u.column();
             layout.page.addView(starRows);
@@ -185,18 +206,18 @@ final class InspectorPlaceTools {
             String[] names = Arrays.stream(systems).map(InspectorCoordinateText::systemName).toArray(String[] ::new);
             layout.choice(pv_coordinate_source_system, "pickerSystem", names,
                 new String[] {"pickerSystem.wgs84", "pickerSystem.gcj02", "pickerSystem.bd09ll"},
-                Arrays.asList(systems).indexOf(system), index -> {
-                    system = systems[index];
+                Arrays.asList(systems).indexOf(draft.system), index -> {
+                    draft.system = systems[index];
                     updateCoordinate();
                 });
             gap();
-            input(pv_coord_input, pv_input_coordinate, "pickerCoordinate", coordinate, value -> {
-                coordinate = value;
+            input(pv_coord_input, pv_input_coordinate, "pickerCoordinate", draft.coordinate, value -> {
+                draft.coordinate = value;
                 updateCoordinate();
             });
             action = layout.submit(pv_confirm, "pickerConfirm", () -> {
                 try {
-                    choose(new InspectorPlace(InspectorCoordinateText.parse(coordinate, system)));
+                    choose(new InspectorPlace(InspectorCoordinateText.parse(draft.coordinate, draft.system)));
                 } catch (RuntimeException error) {
                     notice(error);
                 }
@@ -208,7 +229,7 @@ final class InspectorPlaceTools {
         if (action == null)
             return;
         try {
-            InspectorCoordinateText.parse(coordinate, system);
+            InspectorCoordinateText.parse(draft.coordinate, draft.system);
             action.setEnabled(true);
         } catch (RuntimeException error) {
             action.setEnabled(false);
@@ -234,7 +255,7 @@ final class InspectorPlaceTools {
             resultView.addView(group);
             for (int i = 0; i < state.rows.size(); i++) {
                 InspectorPlaceSearch.Candidate row = state.rows.get(i);
-                layout.row(group, "place" + i, row.title, state.detail(row), R.drawable.pv_pin, () -> {
+                layout.row(group, "place" + i, (state == picker && row.place != null && row.place.id().equals(draft.selectedID) ? "✓  " : "") + row.title, state.detail(row), R.drawable.pv_pin, () -> {
                     if (row.place != null)
                         choose.accept(row.place);
                     else {
@@ -252,39 +273,27 @@ final class InspectorPlaceTools {
             }
         } else if (state.searched && !state.busy && state.error.isEmpty())
             resultView.addView(layout.text(s(pv_place_results_empty), 13, layout.u.sub, false));
-        if (!state.technical.isEmpty()) {
+        if (!state.error.isEmpty() && !state.technical.isEmpty()) {
             TextView raw = layout.text(state.technical, 11, layout.u.muted, false);
             raw.setTag("puntivia.queryTechnical");
+            raw.setText(s(pv_request_details) + "\n" + state.technical);
             layout.gap(resultView, 10);
             resultView.addView(raw);
         }
     }
     void distancePage() {
-        placeRow(pv_point_a, "distanceFirst", first, place -> {
-            first = place;
-            metres = null;
-            measureError = "";
-        });
-        gap();
-        layout.button(layout.page, pv_swap_endpoints, "distanceSwap", 0, () -> {
-            InspectorPlace saved = first;
-            first = second;
-            second = saved;
-            metres = null;
-            measureError = "";
+        LinearLayout firstRow=placeRow(pv_point_a, "distanceFirst", first, place -> { first=place;metres=null;measureError=""; });
+        LinearLayout secondRow=placeRow(pv_point_b, "distanceSecond", second, place -> { second=place;metres=null;measureError=""; });
+        layout.placePair(firstRow,secondRow,"distanceSwap",() -> {
+            swapDrafts("distanceFirst","distanceSecond");
+            InspectorPlace saved=first;first=second;second=saved;metres=null;measureError="";
             tools.replace(Page.TWO_POINT_DISTANCE);
-        }, false);
-        gap();
-        placeRow(pv_point_b, "distanceSecond", second, place -> {
-            second = place;
-            metres = null;
-            measureError = "";
         });
         layout
             .submit(pv_measure_distance, "measureDistance",
                 () -> {
                     try (MapUtilities utility = new MapUtilities(host, host.runtime)) {
-                        metres = utility.distanceMeters(first.mapPoint(host.runtime), second.mapPoint(host.runtime));
+                        metres = utility.distanceMeters(resolved("distanceFirst", first).mapPoint(host.runtime), resolved("distanceSecond", second).mapPoint(host.runtime));
                         measureError = "";
                     } catch (RuntimeException error) {
                         metres = null;
@@ -342,58 +351,59 @@ final class InspectorPlaceTools {
             starRows.addView(layout.text(s(pv_stars_empty), 13, layout.u.sub, false));
         for (int i = 0; i < loadedStars.size(); i++) {
             InspectorStars.Item item = loadedStars.get(i);
-            layout.row(starRows, "star" + i, item.title(),
-                item.kind == 0 ? item.detail()
-                               : s(item.kind == 1 ? pv_line_shape : pv_polygon_shape) + " · "
-                        + host.getString(pv_geometry_point_count, item.points.size()),
-                R.drawable.pv_chevron, () -> {
+            InspectorToolLayout.Row row = layout.row(starRows, "star" + i, item.title(),
+                item.kind == 0 ? item.detail() : s(item.kind == 1 ? pv_line_shape : pv_polygon_shape),
+                pointsOnly ? R.drawable.pv_pin : R.drawable.pv_map, () -> {
                     if (pointsOnly) {
                         InspectorPlace point = item.points.get(0);
                         choose(new InspectorPlace(point.point, item.title(), point.address, point.uid));
-                    } else {
-                        detail = item;
-                        tools.open(Page.STAR_DETAIL);
-                    }
+                    } else host.showStar(item, true);
                 });
+            if (!pointsOnly) {
+                TextView more = layout.u.button(pv_drawing_options, "starActions" + i, () -> starActions(item));
+                more.setText("•••"); more.setContentDescription(s(pv_drawing_options));
+                row.view.addView(more, layout.lp(44,44));
+            }
         }
         if (starMore) {
             layout.gap(starRows, 12);
             layout.button(starRows, pv_places_more, "starsMore", 0, () -> loadStars(true, pointsOnly), false);
         }
     }
-    void updatedStar(InspectorStars.Item item) {
-        if (detail != null && detail.id.equals(item.id))
-            detail = item;
-    }
-    void starDetail() {
-        if (detail == null)
-            return;
-        layout.row(layout.panel(), "starIdentity", detail.title(), detail.detail(), 0, null);
-        gap();
-        layout.primary(layout.page, pv_star_show, "starShow", () -> host.showStar(detail, true));
-        gap();
-        layout.button(layout.page, pv_star_edit, "starEdit", 0, () -> tools.maps.editStar(detail), false);
-        gap();
-        layout.button(layout.page, pv_unstar, "starRemove", 0, () -> {
+    private void starActions(InspectorStars.Item item) {
+        InspectorSheet sheet = new InspectorSheet(layout.u, item.title());
+        layout.command(sheet.content, "starRename", s(pv_drawing_rename), "", 0, false, () -> {
+            sheet.dialog.dismiss();
+            layout.form(pv_drawing_rename, new int[]{pv_object_name}, new String[]{item.name}, values -> {
+                InspectorStars.Item renamed = new InspectorStars.Item(item.id, values[0], item.kind, item.points);
+                host.stars().save(renamed, error -> {
+                    if (error != null) notice(error);
+                    else {
+                        if (tools.maps.drawings.containsStar(item.id)) host.showStar(renamed, false);
+                        loadStars(false, false);
+                        host.notification.show(layout.surface.navigation, InspectorNotification.Kind.SUCCESS, s(pv_star_renamed));
+                    }
+                });
+            });
+        });
+        layout.command(sheet.content, "starEdit", s(item.kind == 0 ? pv_star_edit_point : pv_drawing_edit), "", R.drawable.pv_map, false, () -> { sheet.dialog.dismiss(); tools.maps.editStar(item); });
+        layout.command(sheet.content, "starRemove", s(pv_unstar), "", R.drawable.pv_stop, true, () -> {
+            sheet.dialog.dismiss();
             InspectorDialog confirm = new InspectorDialog(layout.u);
-            confirm.setTitle(pv_unstar);
-            confirm.setMessage(s(pv_star_delete_confirm));
+            confirm.setTitle(pv_unstar); confirm.setMessage(s(pv_star_delete_confirm));
             confirm.setButton(android.content.DialogInterface.BUTTON_NEGATIVE, s(pv_cancel), false, null);
             confirm.setButton(android.content.DialogInterface.BUTTON_POSITIVE, s(pv_unstar), true,
-                (dialog, which) -> host.stars().remove(detail, error -> {
-                    if (error != null)
-                        notice(error);
-                    else {
-                        tools.maps.detachStar(detail.id);
-                        tools.back();
-                    }
+                (dialog, which) -> host.stars().remove(item, error -> {
+                    if (error != null) notice(error);
+                    else { tools.maps.detachStar(item.id); loadStars(false, false); host.notification.show(layout.surface.navigation, InspectorNotification.Kind.SUCCESS, s(pv_star_removed)); }
                 }));
             confirm.show();
-        }, false, true);
+        });
+        sheet.show();
     }
     void leave() {
         search.close();
-        picker.close();
+        if (picker != null) picker.close();
         starRevision++;
         starBusy = false;
         resultView = null;

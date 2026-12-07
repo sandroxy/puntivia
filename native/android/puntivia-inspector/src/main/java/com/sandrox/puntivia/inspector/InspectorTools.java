@@ -14,7 +14,7 @@ import static com.sandrox.puntivia.inspector.R.string.*;
 final class InspectorTools {
     enum Page {
         HOME, HISTORY, HISTORY_RECORD, HISTORY_DIAGNOSTICS, APPLICATION, ACCESS,
-        PLACE_PICKER, TWO_POINT_DISTANCE, STARS, STAR_DETAIL,
+        PLACE_PICKER, TWO_POINT_DISTANCE, STARS,
         PREFERENCES, GEOCODING, REVERSE_GEOCODING, COORDINATE_CONVERSION,
         LOCATION_LAB,
         MAP_DIRECTORY,
@@ -23,7 +23,6 @@ final class InspectorTools {
         FENCE_CREATE,
         FENCE_DETAIL,
         NEARBY,
-        DRAW,
         NAV_CONDITIONS,
         INDOOR,
         WEAK,
@@ -264,7 +263,6 @@ final class InspectorTools {
             case PLACE_PICKER: places.pickerPage(); break;
             case TWO_POINT_DISTANCE: places.distancePage(); break;
             case STARS: places.starsPage(); break;
-            case STAR_DETAIL: places.starDetail(); break;
             case HOME:
                 homePage();
                 break;
@@ -319,7 +317,6 @@ final class InspectorTools {
             case HEALTH:
                 health();
                 break;
-            case DRAW:
             case NAV_CONDITIONS:
             case MAP_LAB: case MAP_EXAMPLES:
             case ROUTES:
@@ -372,7 +369,6 @@ final class InspectorTools {
         if (page == Page.PLACE_PICKER) return pv_place_picker;
         if (page == Page.TWO_POINT_DISTANCE) return pv_two_point_distance;
         if (page == Page.STARS) return pv_stars;
-        if (page == Page.STAR_DETAIL) return pv_star_details;
         return page == Page.HISTORY          ? pv_history
                 : page == Page.HISTORY_DIAGNOSTICS ? pv_history_diagnostics
                 : page == Page.HISTORY_RECORD ? pv_history_record

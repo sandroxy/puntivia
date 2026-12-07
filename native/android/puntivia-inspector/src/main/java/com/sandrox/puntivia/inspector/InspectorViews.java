@@ -52,7 +52,7 @@ final class InspectorViews {
     final View deviceMarker, selectedMarker;
     final LinearLayout drawingPanel;
     final ImageView drawingCrosshair;
-    final TextView drawingTitle, drawingNote, drawingSave, drawingCancel, drawingAdd, drawingUndo;
+    final TextView drawingTitle, drawingNote, drawingSave, drawingCancel, drawingAdd, drawingUndo, drawingRename, drawingVertices;
     private final FrameLayout.LayoutParams drawingParams;
 
     InspectorViews(Context context, int accentColor) {
@@ -287,7 +287,7 @@ final class InspectorViews {
         drawingTitle = text(18, ink, true); drawingNote = text(12, sub, false); drawingNote.setTag("puntivia.vertexCount");
         drawingNote.setPadding(0, dp(6), 0, dp(10));
         drawingPanel.addView(drawingTitle); drawingPanel.addView(drawingNote);
-        drawingSave = button(pv_save, "mapSaveGeometry", () -> {});
+        drawingSave = button(pv_drawing_done, "mapSaveGeometry", () -> {});
         drawingCancel = button(pv_cancel, "mapCancelGeometry", () -> {});
         drawingAdd = button(pv_add_center, "addCenter", () -> {});
         drawingUndo = button(pv_undo_vertex, "undoVertex", () -> {});
@@ -302,6 +302,12 @@ final class InspectorViews {
         actions.setClipChildren(false);
         LinearLayout.LayoutParams undoMargin = new LinearLayout.LayoutParams(0, -2, 1); undoMargin.leftMargin = dp(8); actions.addView(drawingUndo, undoMargin);
         drawingPanel.addView(actions);
+        LinearLayout properties = row();
+        drawingRename = button(pv_drawing_rename, "drawingRename", () -> {});
+        drawingVertices = button(pv_drawing_adjust_vertex, "drawingVertices", () -> {});
+        properties.addView(drawingRename,new LinearLayout.LayoutParams(0,-2,1));
+        properties.addView(drawingVertices,new LinearLayout.LayoutParams(0,-2,1));
+        drawingPanel.addView(properties);
         drawingParams = new FrameLayout.LayoutParams(cardParams); mapPage.addView(drawingPanel, drawingParams);
         drawingPanel.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> positionControl());
         renderDrawing(null);
@@ -417,8 +423,10 @@ final class InspectorViews {
         toolbar.getChildAt(1).setVisibility(editing ? View.GONE : View.VISIBLE);
         if (editing) {
             north.setVisibility(View.GONE); drawingTitle.setText(editor.title()); drawingNote.setText(editor.detail());
-            drawingSave.setEnabled(editor.canSave()); drawingUndo.setEnabled(editor.hasVertices());
-            drawingSave.setAlpha(editor.canSave() ? 1 : .4f); drawingUndo.setAlpha(editor.hasVertices() ? 1 : .4f);
+            drawingSave.setText(s(editor.editsStar()?pv_save:pv_drawing_done)); drawingSave.setEnabled(editor.canSave()); drawingUndo.setEnabled(editor.canUndo());
+            drawingCancel.setEnabled(editor.canEdit()); drawingRename.setEnabled(editor.canEdit());
+            drawingVertices.setEnabled(editor.canEdit() && editor.hasVertices()); drawingAdd.setText(s(editor.replacingVertex()?pv_drawing_replace_vertex:pv_add_center));
+            drawingSave.setAlpha(editor.canSave() ? 1 : .4f); drawingUndo.setAlpha(editor.canUndo() ? 1 : .4f);
         }
         positionControl();
     }

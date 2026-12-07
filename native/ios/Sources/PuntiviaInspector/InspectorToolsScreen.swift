@@ -11,10 +11,10 @@ final class ToolUpdates: ObservableObject {}
     case historyDiagnostics = "history_diagnostics", historyRecord = "history_record"
     case fenceCreate = "fence_create", fenceDetail = "fence_detail", indoor = "indoor_service", weak =
       "offline_location", components = "runtime_components"
-    case placePicker = "place_picker", stars, starDetail = "star_details", twoPointDistance = "two_point_distance"
+    case placePicker = "place_picker", stars, twoPointDistance = "two_point_distance"
     case geocoding, reverseGeocoding = "reverse_geocoding", coordinateConversion = "coordinate_conversion"
     case nearby = "nearby_places"
-    case draw = "edit_geometry", navConditions = "nav_conditions"
+    case navConditions = "nav_conditions"
     case mapSettings = "map_settings"
     case guide = "map_feature", preferences, locationLab = "workbench_location", mapDirectory = "workbench_map"
     case requests, health, settings, snapshot, callbacks
@@ -34,7 +34,7 @@ final class ToolUpdates: ObservableObject {}
   let distancePair = InspectorPointPair()
   var selectionTitle: String?
   var placeSelection: ((InspectorPlace) -> Void)?
-  var star: InspectorStar?
+  var pickerDraft: InspectorPlaceDraft?
   private lazy var ownLocationTools = InspectorLocationServices(screen: self)
   var sharedLocationTools: InspectorLocationServices?
   var locationTools: InspectorLocationServices { sharedLocationTools ?? ownLocationTools }
@@ -78,7 +78,7 @@ final class ToolUpdates: ObservableObject {}
   override func viewWillAppear(_ animated: Bool) {
     super.viewWillAppear(animated)
     if page == .history { owner.history.reload() }
-    if [.mapLab, .mapExamples, .routes, .offline, .draw].contains(page) { mapTools.open(on: self) }
+    if [.mapLab, .mapExamples, .routes, .offline].contains(page) { mapTools.open(on: self) }
     refreshValues()
   }
   override func viewWillDisappear(_ animated: Bool) {
@@ -89,37 +89,11 @@ final class ToolUpdates: ObservableObject {}
       mapTools.leave(page); stopSearch(); if sharedLocationTools == nil { locationTools.leave() }
     }
   }
-  override var canBecomeFirstResponder: Bool { page == .draw || super.canBecomeFirstResponder }
-  override var keyCommands: [UIKeyCommand]? {
-    guard page == .draw else { return super.keyCommands }
-    return [
-      UIKeyCommand.inputLeftArrow, UIKeyCommand.inputRightArrow, UIKeyCommand.inputUpArrow,
-      UIKeyCommand.inputDownArrow, "\r", "\u{8}",
-    ].map {
-      UIKeyCommand(input: $0, modifierFlags: [], action: #selector(editMapWithKey(_:)))
-    }
-  }
-  @objc private func editMapWithKey(_ command: UIKeyCommand) {
-    guard page == .draw, let map = mapTools.map, let point = map.centerPoint, let key = command.input else { return }
-    var anchor = CGPoint(x: map.view.bounds.midX, y: map.view.bounds.midY)
-    switch key {
-    case "\r": mapTools.vertex(point); return
-    case "\u{8}": mapTools.undoVertex(); return
-    case UIKeyCommand.inputLeftArrow: anchor.x += 16
-    case UIKeyCommand.inputRightArrow: anchor.x -= 16
-    case UIKeyCommand.inputUpArrow: anchor.y += 16
-    case UIKeyCommand.inputDownArrow: anchor.y -= 16
-    default: return
-    }
-    mapTools.perform { try map.moveCamera(to: point, anchor: anchor) }
-  }
-  func pickPlace(title: String, choose: @escaping (InspectorPlace) -> Void) {
+  func pickPlace(id: String, title: String, place: InspectorPlace?, choose: @escaping (InspectorPlace) -> Void) {
     let next = InspectorToolsScreen(owner: owner, page: .placePicker)
+    next.pickerDraft = owner.placeDraft(id, place: place)
+    next.placeSearch = next.pickerDraft!.search
     next.selectionTitle = title; next.placeSelection = choose
-    navigationController?.pushViewController(next, animated: true)
-  }
-  func openStar(_ item: InspectorStar) {
-    let next = InspectorToolsScreen(owner: owner, page: .starDetail); next.star = item
     navigationController?.pushViewController(next, animated: true)
   }
   func openHistory(_ record: InspectorHistoryRecord) {
@@ -155,19 +129,8 @@ final class ToolUpdates: ObservableObject {}
       navigationController?.pushViewController(target, animated: true)
     }
   }
-  func openWorkspace(_ page: Page, shape: InspectorDrawing.Shape? = nil) {
+  func openWorkspace(_ page: Page) {
     let next = InspectorToolsScreen(owner: owner, page: page)
-    if page == .draw, shape == nil {
-      next.mapTools.savedStar = nil; next.mapTools.starID = nil; next.mapTools.objectID = nil; next.mapTools.objectName = ""; next.mapTools.kind = .point; next.mapTools.vertices = []
-    }
-    if let shape {
-      next.mapTools.savedStar = shape.saved
-      next.mapTools.starID = shape.starID
-      next.mapTools.objectID = shape.id
-      next.mapTools.objectName = shape.name
-      next.mapTools.kind = shape.kind
-      next.mapTools.vertices = shape.points
-    }
     next.mapTools.routePath = mapTools.routePath
     next.mapTools.routeSummary = mapTools.routeSummary
     navigationController?.pushViewController(next, animated: true)

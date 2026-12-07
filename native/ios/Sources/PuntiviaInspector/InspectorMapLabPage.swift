@@ -7,7 +7,6 @@ import SwiftUI
     @ObservedObject var drawings: InspectorDrawing
     @State private var packageToRemove: InspectorMapLab.City?
     @State private var confirmsPackageRemoval = false
-    @State private var clearsDrawings = false
     init(screen: InspectorToolsScreen, state: InspectorMapLab) {
         self.screen = screen; self.state = state; drawings = state.drawings
     }
@@ -46,53 +45,18 @@ import SwiftUI
             if !state.message.isEmpty && (!([.mapSearch, .routes].contains(screen.page)) || state.queryPhase != .loading && state.queryPhase != .loaded && state.message != t("query_failed")) { InspectorToolComponents.receipt(state.message)
                 .accessibilityIdentifier("puntivia.mapOutcome").padding(.bottom, 8) }
             switch screen.page {
-            case .draw: InspectorDrawingPage(screen: screen, state: state)
             case .mapLab: objects
             case .mapExamples: examples
             case .routes: routes
             default: offline
             }
-            if screen.page == .routes, !state.queryTechnical.isEmpty {
-                InspectorToolComponents.section(t("history_technical"))
+            if screen.page == .routes, state.queryPhase == .failed, !state.queryTechnical.isEmpty {
+                InspectorToolComponents.section(t("request_details"))
                 InspectorToolComponents.receipt(state.queryTechnical).accessibilityIdentifier("puntivia.queryTechnical")
             }
         }
     }
-    @ViewBuilder private var objects: some View {
-        InspectorToolComponents.section(t("drawn_objects"))
-        VStack(spacing: 0) {
-            Button {
-                screen.openWorkspace(.draw)
-            } label: {
-                InspectorToolComponents.row(t("new_object"), icon: "chevron")
-            }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.drawNew")
-            ForEach(drawings.objects) { shape in
-                InspectorToolComponents.rule
-                Button {
-                    screen.openWorkspace(.draw, shape: shape)
-                } label: {
-                    InspectorToolComponents.row(shape.name, hint: t(shape.kind.label) + " · " + String(format: t("geometry_point_count"), shape.points.count), icon: "chevron")
-                }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.object." + shape.id)
-            }
-            if let removed = drawings.removed {
-                Button {
-                    state.perform {
-                        if let map = state.map { try state.drawings.undo(on: map); screen.refreshValues() }
-                    }
-                } label: {
-                    InspectorToolComponents.command(t("restore_object"), icon: "back", hint: removed.name)
-                }
-                .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.restoreObject")
-            }
-        }.toolPanel().padding(.bottom, 12)
-        Button { clearsDrawings = true } label: { InspectorToolComponents.action(t("clear_objects"), destructive: true) }.disabled(drawings.objects.isEmpty)
-            .accessibilityIdentifier("puntivia.clear_objects")
-            .alert(t("clear_objects"), isPresented: $clearsDrawings) {
-                Button(t("clear_objects"), role: .destructive) { state.perform { try state.clearObjects() } }.accessibilityIdentifier("puntivia.confirmClearObjects")
-                Button(t("cancel"), role: .cancel) {}
-            } message: { Text(t("drawings_clear_confirm")) }
-
-    }
+    private var objects: some View { InspectorDrawingList(screen: screen, state: state, drawings: drawings) }
     @ViewBuilder private var examples: some View {
         Text(t("examples_current_hint")).font(InspectorToolComponents.font(12)).foregroundColor(InspectorToolComponents.color(.pvSub)).padding(.bottom, 10)
         VStack(spacing: 0) {
@@ -118,12 +82,16 @@ import SwiftUI
         }.toolPanel()
     }
     @ViewBuilder private var routes: some View {
-        InspectorPlaceRow(screen: screen, title: t("choose_start"), id: "routeOrigin", place: state.originPlace) { place in state.perform { try state.setEndpoint(start: true, place: place) } }
-        Button { state.swapEndpoints() } label: { Label(t("swap_endpoints"), systemImage: "arrow.up.arrow.down").font(InspectorToolComponents.font(14, .semibold)).frame(maxWidth: .infinity, minHeight: 44) }.accessibilityIdentifier("puntivia.routeSwap")
-        InspectorPlaceRow(screen: screen, title: t("choose_end"), id: "routeDestination", place: state.destinationPlace) { place in state.perform { try state.setEndpoint(start: false, place: place) } }
+        HStack(spacing: 8) {
+            VStack(spacing: 10) {
+                InspectorPlaceRow(screen: screen, title: t("choose_start"), id: "routeOrigin", place: state.originPlace) { place in state.perform { try state.setEndpoint(start: true, place: place) } }
+                InspectorPlaceRow(screen: screen, title: t("choose_end"), id: "routeDestination", place: state.destinationPlace) { place in state.perform { try state.setEndpoint(start: false, place: place) } }
+            }
+            InspectorPlaceSwap(screen: screen, id: "routeSwap") { state.swapEndpoints() }
+        }
         InspectorChoiceField(t: t, title: t("route_mode"), id: "routeMode", names: InspectorMapLab.routeModes.map(t.callAsFunction), ids: InspectorMapLab.routeModes, index: state.routeMode) { state.routeMode = $0 }.padding(.top, 14)
-        if state.routeMode == 3 { field("search_region", $state.city).padding(.top, 10) }
-        results("view_routes")
+        if state.routePlans.isEmpty { results("view_routes") }
+        else { InspectorToolComponents.section(t("view_routes"), aside: String(state.routePlans.count)); InspectorRouteCards(screen: screen, state: state) }
         if state.routeVisible {
             if state.queryPhase == .idle { Text(t("route_stale")).font(InspectorToolComponents.font(12)).foregroundColor(InspectorToolComponents.color(.pvSub)).padding(.top, 12) }
             commandButton("remove_route") { try state.removeRoute() }.padding(.top, 14)

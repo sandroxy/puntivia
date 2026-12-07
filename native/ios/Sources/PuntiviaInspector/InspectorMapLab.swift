@@ -29,18 +29,15 @@ import UIKit
     @Published var queryTechnical = ""
     @Published var message = ""
     @Published private(set) var rows = [Row]()
+    @Published private(set) var routePlans = [InspectorRoutePlan]()
+    private var routeSegments = [InspectorRouteRenderer.Segment]()
     @Published var selectedCity: City?
     @Published var city = "" { didSet { if oldValue != city { invalidateQuery() } } }
-    static let routeModes = ["plan_walk", "plan_cycle", "plan_drive", "plan_transit", "plan_intercity"]
+    static let routeModes = ["plan_walk", "plan_cycle", "plan_drive", "plan_transit"]
     @Published var routeMode = 0 { didSet { if oldValue != routeMode { invalidateQuery() } } }
     @Published var originSource = 0
     @Published var destinationSource = 0
     private var capturedOrigin: GeoPoint?, capturedDestination: GeoPoint?
-    func endpointSystem(start: Bool) -> String {
-        let captured = start ? capturedOrigin : capturedDestination
-        let source = start ? originSource : destinationSource
-        return (source == 0 ? runtime.coordinateSystem : captured?.coordinateSystem ?? runtime.coordinateSystem).displayName
-    }
     @Published var origin = "" { didSet { if oldValue != origin { invalidateQuery() } } }
     @Published var destination = "" { didSet { if oldValue != destination { invalidateQuery() } } }
     var drawings: InspectorDrawing { owner.drawings }
@@ -53,6 +50,10 @@ import UIKit
     @Published var objectName = ""
     @Published var kind = InspectorDrawing.Kind.point
     @Published var vertices = [GeoPoint]()
+    @Published var editingDrawing = false
+    @Published var editingVertex: Int?
+    private var vertexHistory = [[GeoPoint]]()
+    var canUndoDrawing: Bool { !vertexHistory.isEmpty }
     var routePath = [GeoPoint](), routeSummary = ""
     @Published private(set) var routeVisible = false
     @Published var chosenRoute: Int?
@@ -63,12 +64,12 @@ import UIKit
         guard page == .routes else { return false }
         let from = originSource == 0 ? (try? InspectorCoordinateText.parse(origin, system: runtime.coordinateSystem)) : capturedOrigin
         let to = destinationSource == 0 ? (try? InspectorCoordinateText.parse(destination, system: runtime.coordinateSystem)) : capturedDestination
-        return from != nil && to != nil && (routeMode != 3 || !city.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        return from != nil && to != nil
     }
     private func invalidateQuery() {
         guard [.mapSearch, .routes].contains(page) else { return }
         queryRevision += 1; request?.close(); request = nil
-        rows = []; queryPhase = .idle; queryTechnical = ""; message = ""
+        rows = []; routePlans = []; queryPhase = .idle; queryTechnical = ""; message = ""
     }
 
 
@@ -117,6 +118,7 @@ import UIKit
         invalidateQuery()
     }
     func swapEndpoints() {
+        owner.swapPlaceDrafts("routeOrigin", "routeDestination")
         (originPlace, destinationPlace) = (destinationPlace, originPlace)
         (origin, destination) = (destination, origin)
         (originSource, destinationSource) = (destinationSource, originSource)
@@ -124,7 +126,7 @@ import UIKit
         invalidateQuery()
     }
     func useEndpoint(start: Bool, source: Int) throws {
-        if let place = source == 1 ? owner.mapScreen.currentPlace : owner.mapScreen.resolvedSelectedPlace { try setEndpoint(start: start, place: place); return }
+        if let place = source == 1 ? owner.mapScreen.currentPlace : owner.mapScreen.resolvedSelectedPlace { try setEndpoint(start: start, place: place); owner.placeDraft(start ? "routeOrigin" : "routeDestination", place: place).usesCurrentLocation = source == 1; return }
         if source != 0 {
             guard let point = source == 1 ? owner.mapScreen.fix?.coordinate : owner.mapScreen.selectedCoordinate else {
                 message = t("endpoint_missing"); return
@@ -135,16 +137,31 @@ import UIKit
         if start { originSource = source } else { destinationSource = source }
         invalidateQuery()
     }
-    func changeKind(_ selected: InspectorDrawing.Kind) {
-        kind = selected
-        if selected == .point, let first = vertices.first { vertices = [first] }
-        paintDraft()
-    }
     func vertex(_ point: GeoPoint) {
-        if kind == .point { vertices = [point] } else { vertices.append(point) }
+        guard !savingDrawing else { return }
+        vertexHistory.append(vertices)
+        if let index = editingVertex, vertices.indices.contains(index) { vertices[index] = point; editingVertex = nil }
+        else if kind == .point { vertices = [point] } else { vertices.append(point) }
         paintDraft()
     }
-    func undoVertex() { if !vertices.isEmpty { vertices.removeLast(); paintDraft() } }
+    func undoVertex() { guard !savingDrawing else { return }; if let previous = vertexHistory.popLast() { vertices = previous; editingVertex = nil; paintDraft() } }
+    func removeVertex(_ index: Int) {
+        guard !savingDrawing, vertices.indices.contains(index) else { return }
+        vertexHistory.append(vertices); vertices.remove(at: index); editingVertex = nil; paintDraft()
+    }
+    func selectVertex(_ index: Int) {
+        guard !savingDrawing, vertices.indices.contains(index) else { return }
+        editingVertex = index
+        owner.mapScreen.stageWorkspace { try $0.moveCamera(to: self.vertices[index]) }
+        owner.mapScreen.refreshWorkspace()
+    }
+    func editDrawing(_ shape: InspectorDrawing.Shape? = nil, kind: InspectorDrawing.Kind = .point) {
+        guard !editingDrawing else { beginDrawing(); owner.mapScreen.showNotification(t("drawing_finish_first"), kind: .error); return }
+        objectID = shape?.id; starID = shape?.starID; savedStar = shape?.saved
+        objectName = shape?.name ?? ""; self.kind = shape?.kind ?? kind; vertices = shape?.points ?? []
+        vertexHistory = []; editingVertex = nil; editingDrawing = true
+        beginDrawing()
+    }
     func paintDraft() {
         owner.mapScreen.refreshWorkspace()
         guard let map else { return }
@@ -159,19 +176,15 @@ import UIKit
         }
     }
     private func paintRoute() throws {
-        guard let map, let first = routePath.first, let last = routePath.last else { return }
-        try map.putObject("puntivia.route", .line(routePath, color: .pvSuccess, width: 4), order: 5)
-        for (id, point, title, color) in [("start", first, t("route_start_marker"), UIColor.pvSuccess), ("end", last, t("route_end_marker"), UIColor.pvBad)] {
-            try map.putObject("puntivia.route." + id, .marker(point, title: title), order: 8)
-            try map.putObject("puntivia.route." + id + ".label", .text(point, title, color: color, size: 16), order: 9)
-        }
+        guard let map else { return }
+        try InspectorRouteRenderer.draw(routeSegments, on: map, t: t)
     }
     func fitVisibleRoute() {
         guard routePath.count >= 2 else { return }
         perform {
             try paintRoute()
             routeVisible = true
-            owner.mapScreen.fitWorkspace(routePath, title: t("map_select_route") + " \(chosenRoute ?? 1)", summary: routeSummary)
+            owner.mapScreen.fitWorkspace(routePath, title: routePlans.first { $0.id == chosenRoute }?.title ?? t("selected_route"), summary: routeSummary)
         }
     }
     func surfaceClosed() { examples?.close(); examples = nil; map = nil; ready = false }
@@ -180,7 +193,7 @@ import UIKit
         if map == nil {
             open()
             perform {
-                if [.mapLab, .draw].contains(page), let map { for object in drawings.objects { try object.draw(on: map) } }
+                if page == .mapLab, let map { for object in drawings.objects { try object.draw(on: map) } }
                 if routeVisible && routePath.count >= 2 { try paintRoute() }
             }
         }
@@ -218,25 +231,13 @@ import UIKit
             }
         } else { finishDrawing() }
     }
-    func starDrawing() {
-        guard !savingDrawing, vertices.count >= kind.rawValue + 1 else { return }
-        savingDrawing = true
-        let id = starID ?? UUID().uuidString
-        let item = InspectorStar(id: id, name: objectName.isEmpty ? t(kind.label) : objectName, kind: kind.rawValue, points: preservedVertices())
-        owner.stars.save(item) { [weak self] okay in
-            guard let self else { return }
-            self.savingDrawing = false
-            if okay { self.starID = id; self.savedStar = item; self.finishDrawing() }
-            else { self.message = self.owner.stars.error ?? self.t("star_error") }
-        }
-    }
     private func finishDrawing() {
         perform {
             guard let map else { throw LocationProblem("closed", stage: "drawing") }
             try drawings.save(id: objectID, starID: starID, name: objectName, unnamed: t(kind.label), kind: kind, points: vertices, map: map)
             if let savedStar { _ = try drawings.importStar(savedStar, runtime: runtime) }
             try map.removeObject("puntivia.editor.preview")
-            owner.mapScreen.endDrawing(self); page = .mapLab; screen?.back()
+            editingDrawing = false; editingVertex = nil; vertexHistory = []; owner.mapScreen.endDrawing(self); page = .mapLab; screen?.refreshValues(); owner.mapScreen.showNotification(t("drawing_saved"), kind: .success)
         }
     }
     func hideDraft() {
@@ -244,9 +245,8 @@ import UIKit
         try? map.removeObject("puntivia.editor.preview")
         if let objectID, let object = drawings.objects.first(where: { $0.id == objectID }) { try? object.draw(on: map) }
     }
-    func cancelDrawing() { hideDraft(); owner.mapScreen.endDrawing(self); page = .mapLab; screen?.back() }
+    func cancelDrawing() { guard !savingDrawing else { return }; hideDraft(); editingDrawing = false; editingVertex = nil; vertexHistory = []; owner.mapScreen.endDrawing(self); screen?.refreshValues() }
     func leave(_ page: InspectorToolsScreen.Page) {
-        if page == .draw { hideDraft(); owner.mapScreen.endDrawing(self) }
         if [.mapSearch, .routes].contains(page) {
             queryRevision += 1; request?.close(); request = nil
             if queryPhase == .loading { queryPhase = .idle; queryTechnical = ""; message = "" }
@@ -261,7 +261,7 @@ import UIKit
             coordinateSystem: anchor.coordinateSystem)
     }
     func removeRoute() throws {
-        for id in ["puntivia.route", "puntivia.route.start", "puntivia.route.end", "puntivia.route.start.label", "puntivia.route.end.label"] { try map?.removeObject(id) }
+        if let map { try InspectorRouteRenderer.clear(map) }
         routeVisible = false
         owner.mapScreen.endRouteContext()
         message = t("route_removed")
@@ -303,14 +303,18 @@ import UIKit
     }
 
     func route(_ kind: String) throws {
+        if let value = try owner.resolvedPlace("routeOrigin", fallback: originPlace) { try setEndpoint(start: true, place: value) }
+        if let value = try owner.resolvedPlace("routeDestination", fallback: destinationPlace) { try setEndpoint(start: false, place: value) }
         let from = try node(origin, captured: originSource == 0 ? nil : capturedOrigin)
         let to = try node(destination, captured: destinationSource == 0 ? nil : capturedDestination)
+        if let uid = originPlace?.uid, !uid.isEmpty { from.uid = uid }
+        if let uid = destinationPlace?.uid, !uid.isEmpty { to.uid = uid }
         chosenRoute = nil
         routeVisible = false
         owner.mapScreen.endRouteContext()
         routeSummary = ""
         routePath = []
-        for id in ["puntivia.route", "puntivia.route.start", "puntivia.route.end", "puntivia.route.start.label", "puntivia.route.end.label"] { try map?.removeObject(id) }
+        if let map { try InspectorRouteRenderer.clear(map) }
         switch kind {
         case "plan_walk":
             let opt = BMKWalkingRoutePlanOption(); opt.from = from; opt.to = to
@@ -319,65 +323,44 @@ import UIKit
             let opt = BMKRidingRoutePlanOption(); opt.from = from; opt.to = to
             try submit(MapQueries.cycling(opt)) { [weak self] in self?.alternatives($0.routes ?? []) ?? [] }
         case "plan_transit":
-            let opt = BMKTransitRoutePlanOption(); opt.city = city.trimmingCharacters(in: .whitespacesAndNewlines); opt.from = from; opt.to = to
-            try submit(MapQueries.transit(opt)) { [weak self] in self?.alternatives($0.routes ?? []) ?? [] }
-        case "plan_intercity":
             let opt = BMKMassTransitRoutePlanOption(); opt.from = from; opt.to = to
             try submit(MapQueries.intercity(opt)) { [weak self] in self?.alternatives($0.routes ?? []) ?? [] }
         default:
             let opt = BMKDrivingRouteSearchOption(); opt.origin = from; opt.destination = to
+            opt.alternatives = BMKDrivingRouteSearchAlternatives(rawValue: 1)!
+            opt.stepsInfo = 1
             try submit(MapQueries.driving(opt)) { [weak self] in self?.alternatives($0.routes ?? []) ?? [] }
         }
     }
     private func alternatives(_ lines: [BMKRouteLine]) -> [Row] {
-        lines.enumerated().map { index, line in
-            var detail = t.distance(Double(line.distance))
-            if let d = line.duration as BMKTime? {
-                let seconds = ((Int(d.dates) * 24 + Int(d.hours)) * 60 + Int(d.minutes)) * 60 + Int(d.seconds)
-                detail += " · " + t.duration(seconds)
-            }
-            return Row(id: "route\(index + 1)", title: t("map_select_route") + " \(index + 1)", detail: detail) { [weak self] in
-                guard let self else { return }
-                self.perform { try self.preview(line, index + 1) }
-            }
+        routePlans = lines.enumerated().map { InspectorRoutePlan(id: $0.offset + 1, line: $0.element, mode: Self.routeModes[routeMode], t: t) }
+        return routePlans.map { route in
+            Row(id: "route\(route.id)", title: route.title, detail: route.summary(t)) { [weak self] in self?.previewRoute(route) }
         }
     }
-    private func preview(_ line: BMKRouteLine, _ index: Int) throws {
+    func previewRoute(_ route: InspectorRoutePlan) {
         guard let search else { return }
-        var path = [GeoPoint]()
-        let steps: [BMKRouteStep]
-        if let groups = line.steps as? [BMKMassTransitStep] {
-            steps = groups.flatMap { group -> [BMKRouteStep] in
-                let legs = group.steps
-                return group.isSubStep ? legs : Array(legs.prefix(1))
-            }
-        } else {
-            steps = line.steps as? [BMKRouteStep] ?? []
+        do {
+            let segments = try InspectorRouteRenderer.segments(route, search: search)
+            guard !segments.isEmpty else { throw LocationProblem("missingGeometry", stage: "route") }
+            routeSegments = segments
+            routePath = segments.flatMap(\.points)
+            chosenRoute = route.id
+            routeSummary = (route.duration.map(t.duration).map { $0 + " · " } ?? "") + route.summary(t)
+            try paintRoute()
+            routeVisible = true
+            owner.mapScreen.fitWorkspace(routePath, title: route.title, summary: routeSummary)
+            if segments.count < route.legs.count { owner.mapScreen.showNotification(t("route_partial_geometry"), kind: .error) }
+        } catch {
+            let description = (error as? LocationProblem).map(t.problem) ?? error.localizedDescription
+            screen?.notification.show(t("route_preview_failed") + " · " + description, kind: .error)
         }
-        for step in steps where step.pointsCount > 0 {
-            guard let segment = BMKPolyline(points: step.points, count: UInt(step.pointsCount)) else { continue }
-            var out = [CLLocationCoordinate2D](repeating: CLLocationCoordinate2D(), count: Int(segment.pointCount))
-            segment.getCoordinates(&out, range: NSRange(location: 0, length: out.count))
-            path.append(contentsOf: try out.map { try search.coordinate(of: $0) })
-        }
-        guard path.count >= 2 else { throw LocationProblem("missingGeometry", stage: "route") }
-        routePath = path
-        chosenRoute = index
-        let seconds: Int?
-        if let time = line.duration as BMKTime? {
-            let days = Int(time.dates), hours = Int(time.hours)
-            let minutes = Int(time.minutes), remainder = Int(time.seconds)
-            seconds = days * 86400 + hours * 3600 + minutes * 60 + remainder
-        } else { seconds = nil }
-        routeSummary = t.distance(Double(line.distance)) + (seconds.map { " · " + t.duration($0) } ?? "")
-        message = routeSummary
-        fitVisibleRoute()
     }
     private func submit<T>(_ query: MapQuery<T>, rows makeRows: @escaping (T) -> [Row]) throws {
         guard let search else { return }
         queryRevision += 1; let revision = queryRevision
         request?.close()
-        rows = []; queryPhase = .loading; queryTechnical = ""; message = t("query_loading")
+        rows = []; routePlans = []; queryPhase = .loading; queryTechnical = ""; message = t("query_loading")
         request = try search.submit(query, timeoutMs: 30000) { [weak self] result in
             guard let self, self.queryRevision == revision else { return }
             self.request = nil
@@ -415,7 +398,7 @@ import UIKit
         request?.close(); request = nil
         search?.close(); search = nil
         packages?.close(); packages = nil
-        if page == .draw, let map {
+        if editingDrawing, let map {
             try? map.removeObject("puntivia.editor.preview")
             if let objectID, let object = drawings.objects.first(where: { $0.id == objectID }) { try? object.draw(on: map) }
         }
@@ -423,6 +406,7 @@ import UIKit
         map = nil
         rows = []; ready = false; message = ""; selectedCity = nil
         queryPhase = .idle; queryTechnical = ""
+        editingDrawing = false; editingVertex = nil; vertexHistory = []; routePlans = []; routeSegments = []
         objectID = nil; objectName = ""; vertices = []; kind = .point
         routePath = []; routeSummary = ""; chosenRoute = nil; routeVisible = false
         city = ""; origin = ""; destination = ""

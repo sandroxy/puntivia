@@ -575,7 +575,7 @@
 "source_reverse" = "Reverse geocoding";
 "source_tap" = "Basemap tap";
 "source_search" = "Keyword search";
-"plan_transit" = "Transit";
+"plan_transit" = "Public transport";
 "plan_intercity" = "Intercity";
 "hint_callback_android" = "Compare location codes, sources and timestamps";
 "hint_callback_ios" = "Compare reduced and full accuracy";
@@ -975,3 +975,31 @@
 "star_search_hint" = "Search names or addresses";
 "route_stale" = "Endpoints changed. Plan the route again";
 "star_saved" = "Starred";
+
+"request_details" = "Request details";
+"category_back" = "All categories";
+"category_entire" = "All";
+"category_preference_hint" = "The selected category guides the keyword search.";
+"route_stops" = "%d stops";
+"route_transfers" = "%d transfers";
+"route_via" = "Via";
+"route_rail" = "Rail";
+"route_plane" = "Flight";
+"route_details" = "Journey details";
+"route_duration_unknown" = "Duration unavailable";
+"route_segment_alternatives" = "Other services on this leg:";
+"route_preview_failed" = "This route cannot be drawn on the map";
+"route_partial_geometry" = "Some legs have no map geometry; only available sections are shown";
+"drawing_options" = "Drawing actions";
+"drawing_rename" = "Rename";
+"drawing_edit" = "Edit geometry";
+"star_edit_point" = "Edit location";
+"drawing_resume" = "Continue drawing";
+"drawing_adjust_vertex" = "Adjust vertex";
+"drawing_vertex" = "Vertex %d";
+"drawing_replace_vertex" = "Move to crosshair";
+"drawing_saved" = "Drawing completed";
+"star_renamed" = "Name updated";
+"object_removed" = "Removed from map";
+
+"drawing_finish_first" = "Finish or cancel the current drawing first";

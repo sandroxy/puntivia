@@ -297,6 +297,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         ui.retry.setOnClickListener(v -> primary());
         ui.drawingSave.setOnClickListener(v -> { if (drawing != null && map != null) drawing.save(map); });
         ui.drawingCancel.setOnClickListener(v -> { if (drawing != null) drawing.cancel(map); });
+        ui.drawingRename.setOnClickListener(v -> { if (drawing != null) drawing.renameDraft(); });
+        ui.drawingVertices.setOnClickListener(v -> { if (drawing != null) drawing.editVertices(); });
         ui.drawingAdd.setOnClickListener(v -> { if (drawing != null && map != null) drawing.add(map, map.coordinateAt(ui.focusAnchor())); });
         ui.drawingUndo.setOnClickListener(v -> { if (drawing != null && map != null) drawing.undo(map); });
         if (map != null) {
@@ -543,7 +545,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     void refreshDrawing() {
         if (ui != null) {
             ui.renderDrawing(drawing != null && runtime.hasConsent() ? drawing : null);
-            boolean available = map != null && map.isReady() && map.centerPoint() != null;
+            boolean available = map != null && map.isReady() && map.centerPoint() != null && (drawing == null || drawing.canEdit());
             ui.drawingAdd.setEnabled(available); ui.drawingAdd.setAlpha(available ? 1 : .4f);
         }
     }

@@ -1,0 +1,820 @@
+[
+  {
+    "tag": "美食",
+    "en": "Food",
+    "children": [
+      {
+        "tag": "中餐厅",
+        "en": "Chinese restaurants"
+      },
+      {
+        "tag": "外国餐厅",
+        "en": "International restaurants"
+      },
+      {
+        "tag": "小吃快餐店",
+        "en": "Fast food"
+      },
+      {
+        "tag": "蛋糕甜品店",
+        "en": "Bakeries and desserts"
+      },
+      {
+        "tag": "咖啡厅",
+        "en": "Cafes"
+      },
+      {
+        "tag": "茶座",
+        "en": "Tea houses"
+      },
+      {
+        "tag": "酒吧",
+        "en": "Bars"
+      }
+    ]
+  },
+  {
+    "tag": "酒店",
+    "en": "Hotels",
+    "children": [
+      {
+        "tag": "星级酒店",
+        "en": "Star-rated hotels"
+      },
+      {
+        "tag": "快捷酒店",
+        "en": "Budget hotels"
+      },
+      {
+        "tag": "公寓式酒店",
+        "en": "Serviced apartments"
+      },
+      {
+        "tag": "民宿",
+        "en": "Guesthouses"
+      }
+    ]
+  },
+  {
+    "tag": "购物",
+    "en": "Shopping",
+    "children": [
+      {
+        "tag": "购物中心",
+        "en": "Shopping centres"
+      },
+      {
+        "tag": "百货商场",
+        "en": "Department stores"
+      },
+      {
+        "tag": "超市",
+        "en": "Supermarkets"
+      },
+      {
+        "tag": "便利店",
+        "en": "Convenience stores"
+      },
+      {
+        "tag": "家居建材",
+        "en": "Home and building supplies"
+      },
+      {
+        "tag": "家电数码",
+        "en": "Electronics"
+      },
+      {
+        "tag": "商铺",
+        "en": "Shops"
+      },
+      {
+        "tag": "市场",
+        "en": "Markets"
+      }
+    ]
+  },
+  {
+    "tag": "生活服务",
+    "en": "Services",
+    "children": [
+      {
+        "tag": "通讯营业厅",
+        "en": "Telecom shops"
+      },
+      {
+        "tag": "邮局",
+        "en": "Post offices"
+      },
+      {
+        "tag": "物流公司",
+        "en": "Logistics"
+      },
+      {
+        "tag": "售票处",
+        "en": "Ticket offices"
+      },
+      {
+        "tag": "洗衣店",
+        "en": "Laundries"
+      },
+      {
+        "tag": "图文快印店",
+        "en": "Print shops"
+      },
+      {
+        "tag": "照相馆",
+        "en": "Photo studios"
+      },
+      {
+        "tag": "房产中介机构",
+        "en": "Estate agents"
+      },
+      {
+        "tag": "公用事业",
+        "en": "Public utilities"
+      },
+      {
+        "tag": "维修点",
+        "en": "Repair shops"
+      },
+      {
+        "tag": "家政服务",
+        "en": "Home services"
+      },
+      {
+        "tag": "殡葬服务",
+        "en": "Funeral services"
+      },
+      {
+        "tag": "彩票销售点",
+        "en": "Lottery shops"
+      },
+      {
+        "tag": "宠物服务",
+        "en": "Pet services"
+      },
+      {
+        "tag": "报刊亭",
+        "en": "Newsstands"
+      },
+      {
+        "tag": "公共厕所",
+        "en": "Public toilets"
+      },
+      {
+        "tag": "步骑行专用道驿站",
+        "en": "Trail rest stops"
+      }
+    ]
+  },
+  {
+    "tag": "丽人",
+    "en": "Beauty",
+    "children": [
+      {
+        "tag": "美容",
+        "en": "Beauty salons"
+      },
+      {
+        "tag": "美发",
+        "en": "Hair salons"
+      },
+      {
+        "tag": "美甲",
+        "en": "Nail salons"
+      },
+      {
+        "tag": "美体",
+        "en": "Body care"
+      }
+    ]
+  },
+  {
+    "tag": "旅游景点",
+    "en": "Attractions",
+    "children": [
+      {
+        "tag": "公园",
+        "en": "Parks"
+      },
+      {
+        "tag": "动物园",
+        "en": "Zoos"
+      },
+      {
+        "tag": "植物园",
+        "en": "Botanical gardens"
+      },
+      {
+        "tag": "游乐园",
+        "en": "Amusement parks"
+      },
+      {
+        "tag": "博物馆",
+        "en": "Museums"
+      },
+      {
+        "tag": "水族馆",
+        "en": "Aquariums"
+      },
+      {
+        "tag": "海滨浴场",
+        "en": "Beaches"
+      },
+      {
+        "tag": "文物古迹",
+        "en": "Historic sites"
+      },
+      {
+        "tag": "教堂",
+        "en": "Churches"
+      },
+      {
+        "tag": "风景区",
+        "en": "Scenic areas"
+      },
+      {
+        "tag": "景点",
+        "en": "Sights"
+      },
+      {
+        "tag": "寺庙",
+        "en": "Temples"
+      }
+    ]
+  },
+  {
+    "tag": "休闲娱乐",
+    "en": "Leisure",
+    "children": [
+      {
+        "tag": "度假村",
+        "en": "Resorts"
+      },
+      {
+        "tag": "农家院",
+        "en": "Farm stays"
+      },
+      {
+        "tag": "电影院",
+        "en": "Cinemas"
+      },
+      {
+        "tag": "ktv",
+        "en": "Karaoke"
+      },
+      {
+        "tag": "剧院",
+        "en": "Theatres"
+      },
+      {
+        "tag": "歌舞厅",
+        "en": "Dance halls"
+      },
+      {
+        "tag": "网吧",
+        "en": "Internet cafes"
+      },
+      {
+        "tag": "游戏场所",
+        "en": "Gaming venues"
+      },
+      {
+        "tag": "洗浴按摩",
+        "en": "Spas and massage"
+      },
+      {
+        "tag": "休闲广场",
+        "en": "Public squares"
+      }
+    ]
+  },
+  {
+    "tag": "运动健身",
+    "en": "Sports",
+    "children": [
+      {
+        "tag": "体育场馆",
+        "en": "Sports venues"
+      },
+      {
+        "tag": "极限运动场所",
+        "en": "Extreme sports"
+      },
+      {
+        "tag": "健身中心",
+        "en": "Fitness centres"
+      }
+    ]
+  },
+  {
+    "tag": "教育培训",
+    "en": "Education",
+    "children": [
+      {
+        "tag": "高等院校",
+        "en": "Universities"
+      },
+      {
+        "tag": "中学",
+        "en": "Secondary schools"
+      },
+      {
+        "tag": "小学",
+        "en": "Primary schools"
+      },
+      {
+        "tag": "幼儿园",
+        "en": "Kindergartens"
+      },
+      {
+        "tag": "成人教育",
+        "en": "Adult education"
+      },
+      {
+        "tag": "亲子教育",
+        "en": "Parent-child education"
+      },
+      {
+        "tag": "特殊教育学校",
+        "en": "Special education"
+      },
+      {
+        "tag": "留学中介机构",
+        "en": "Study abroad agencies"
+      },
+      {
+        "tag": "科研机构",
+        "en": "Research institutes"
+      },
+      {
+        "tag": "培训机构",
+        "en": "Training centres"
+      },
+      {
+        "tag": "图书馆",
+        "en": "Libraries"
+      },
+      {
+        "tag": "科技馆",
+        "en": "Science museums"
+      }
+    ]
+  },
+  {
+    "tag": "文化传媒",
+    "en": "Culture and media",
+    "children": [
+      {
+        "tag": "新闻出版",
+        "en": "Publishing"
+      },
+      {
+        "tag": "广播电视",
+        "en": "Broadcasting"
+      },
+      {
+        "tag": "艺术团体",
+        "en": "Arts organisations"
+      },
+      {
+        "tag": "美术馆",
+        "en": "Art galleries"
+      },
+      {
+        "tag": "展览馆",
+        "en": "Exhibition halls"
+      },
+      {
+        "tag": "文化宫",
+        "en": "Cultural centres"
+      }
+    ]
+  },
+  {
+    "tag": "医疗",
+    "en": "Healthcare",
+    "children": [
+      {
+        "tag": "综合医院",
+        "en": "General hospitals"
+      },
+      {
+        "tag": "专科医院",
+        "en": "Specialist hospitals"
+      },
+      {
+        "tag": "诊所",
+        "en": "Clinics"
+      },
+      {
+        "tag": "药店",
+        "en": "Pharmacies"
+      },
+      {
+        "tag": "体检机构",
+        "en": "Health screening"
+      },
+      {
+        "tag": "疗养院",
+        "en": "Nursing homes"
+      },
+      {
+        "tag": "急救中心",
+        "en": "Emergency centres"
+      },
+      {
+        "tag": "疾控中心",
+        "en": "Disease control"
+      },
+      {
+        "tag": "医疗器械",
+        "en": "Medical equipment"
+      },
+      {
+        "tag": "医疗保健",
+        "en": "Healthcare services"
+      },
+      {
+        "tag": "核酸检测点",
+        "en": "PCR testing"
+      },
+      {
+        "tag": "新冠疫苗接种点",
+        "en": "COVID vaccination"
+      },
+      {
+        "tag": "风险点",
+        "en": "Risk areas"
+      },
+      {
+        "tag": "方舱医院",
+        "en": "Temporary hospitals"
+      },
+      {
+        "tag": "发热门诊",
+        "en": "Fever clinics"
+      }
+    ]
+  },
+  {
+    "tag": "汽车服务",
+    "en": "Automotive",
+    "children": [
+      {
+        "tag": "汽车销售",
+        "en": "Car dealers"
+      },
+      {
+        "tag": "汽车维修",
+        "en": "Car repairs"
+      },
+      {
+        "tag": "汽车美容",
+        "en": "Car detailing"
+      },
+      {
+        "tag": "汽车配件",
+        "en": "Car parts"
+      },
+      {
+        "tag": "汽车租赁",
+        "en": "Car rental"
+      },
+      {
+        "tag": "汽车检测场",
+        "en": "Vehicle inspection"
+      }
+    ]
+  },
+  {
+    "tag": "交通设施",
+    "en": "Transport",
+    "children": [
+      {
+        "tag": "飞机场",
+        "en": "Airports"
+      },
+      {
+        "tag": "火车站",
+        "en": "Train stations"
+      },
+      {
+        "tag": "地铁站",
+        "en": "Metro stations"
+      },
+      {
+        "tag": "地铁线路",
+        "en": "Metro lines"
+      },
+      {
+        "tag": "长途汽车站",
+        "en": "Coach stations"
+      },
+      {
+        "tag": "公交车站",
+        "en": "Bus stops"
+      },
+      {
+        "tag": "港口",
+        "en": "Ports"
+      },
+      {
+        "tag": "停车场",
+        "en": "Car parks"
+      },
+      {
+        "tag": "停车区",
+        "en": "Parking areas"
+      },
+      {
+        "tag": "停车位",
+        "en": "Parking spaces"
+      },
+      {
+        "tag": "加油加气站",
+        "en": "Fuel stations"
+      },
+      {
+        "tag": "服务区",
+        "en": "Service areas"
+      },
+      {
+        "tag": "收费站",
+        "en": "Toll booths"
+      },
+      {
+        "tag": "桥",
+        "en": "Bridges"
+      },
+      {
+        "tag": "充电站",
+        "en": "Charging stations"
+      },
+      {
+        "tag": "路侧停车位",
+        "en": "On-street parking"
+      },
+      {
+        "tag": "普通停车位",
+        "en": "General parking"
+      },
+      {
+        "tag": "接送点",
+        "en": "Pick-up points"
+      },
+      {
+        "tag": "电动自行车充电站",
+        "en": "E-bike charging"
+      },
+      {
+        "tag": "高速公路停车区",
+        "en": "Highway parking"
+      }
+    ]
+  },
+  {
+    "tag": "金融",
+    "en": "Finance",
+    "children": [
+      {
+        "tag": "银行",
+        "en": "Banks"
+      },
+      {
+        "tag": "ATM",
+        "en": "ATMs"
+      },
+      {
+        "tag": "信用社",
+        "en": "Credit unions"
+      },
+      {
+        "tag": "投资理财",
+        "en": "Investment services"
+      },
+      {
+        "tag": "典当行",
+        "en": "Pawnshops"
+      }
+    ]
+  },
+  {
+    "tag": "房地产",
+    "en": "Property",
+    "children": [
+      {
+        "tag": "写字楼",
+        "en": "Office buildings"
+      },
+      {
+        "tag": "住宅区",
+        "en": "Residential areas"
+      },
+      {
+        "tag": "宿舍",
+        "en": "Dormitories"
+      },
+      {
+        "tag": "内部楼栋",
+        "en": "Building units"
+      }
+    ]
+  },
+  {
+    "tag": "公司企业",
+    "en": "Businesses",
+    "children": [
+      {
+        "tag": "公司",
+        "en": "Companies"
+      },
+      {
+        "tag": "园区",
+        "en": "Business parks"
+      },
+      {
+        "tag": "农林园艺",
+        "en": "Agriculture and forestry"
+      },
+      {
+        "tag": "厂矿",
+        "en": "Factories and mines"
+      }
+    ]
+  },
+  {
+    "tag": "政府机构",
+    "en": "Government",
+    "children": [
+      {
+        "tag": "中央机构",
+        "en": "Central government"
+      },
+      {
+        "tag": "各级政府",
+        "en": "Local government"
+      },
+      {
+        "tag": "行政单位",
+        "en": "Administration"
+      },
+      {
+        "tag": "公检法机构",
+        "en": "Police and courts"
+      },
+      {
+        "tag": "涉外机构",
+        "en": "Foreign affairs"
+      },
+      {
+        "tag": "党派团体",
+        "en": "Political organisations"
+      },
+      {
+        "tag": "福利机构",
+        "en": "Welfare services"
+      },
+      {
+        "tag": "政治教育机构",
+        "en": "Political education"
+      },
+      {
+        "tag": "社会团体",
+        "en": "Community organisations"
+      },
+      {
+        "tag": "民主党派",
+        "en": "Democratic parties"
+      },
+      {
+        "tag": "居民委员会",
+        "en": "Residents committees"
+      }
+    ]
+  },
+  {
+    "tag": "出入口",
+    "en": "Entrances and exits",
+    "children": [
+      {
+        "tag": "高速公路出口",
+        "en": "Highway exits"
+      },
+      {
+        "tag": "高速公路入口",
+        "en": "Highway entrances"
+      },
+      {
+        "tag": "机场出口",
+        "en": "Airport exits"
+      },
+      {
+        "tag": "机场入口",
+        "en": "Airport entrances"
+      },
+      {
+        "tag": "车站出口",
+        "en": "Station exits"
+      },
+      {
+        "tag": "车站入口",
+        "en": "Station entrances"
+      },
+      {
+        "tag": "门",
+        "en": "Gates"
+      },
+      {
+        "tag": "停车场出入口",
+        "en": "Car park entrances and exits"
+      },
+      {
+        "tag": "自行车高速出口",
+        "en": "Cycleway exits"
+      },
+      {
+        "tag": "自行车高速入口",
+        "en": "Cycleway entrances"
+      },
+      {
+        "tag": "自行车高速出入口",
+        "en": "Cycleway access"
+      },
+      {
+        "tag": "停车场出口",
+        "en": "Car park exits"
+      },
+      {
+        "tag": "停车场入口",
+        "en": "Car park entrances"
+      }
+    ]
+  },
+  {
+    "tag": "自然地物",
+    "en": "Natural features",
+    "children": [
+      {
+        "tag": "岛屿",
+        "en": "Islands"
+      },
+      {
+        "tag": "山峰",
+        "en": "Mountains"
+      },
+      {
+        "tag": "水系",
+        "en": "Waterways"
+      }
+    ]
+  },
+  {
+    "tag": "行政地标",
+    "en": "Administrative places",
+    "children": [
+      {
+        "tag": "省",
+        "en": "Provinces"
+      },
+      {
+        "tag": "省级城市",
+        "en": "Provincial cities"
+      },
+      {
+        "tag": "城市",
+        "en": "Cities"
+      },
+      {
+        "tag": "地级市",
+        "en": "Prefecture cities"
+      },
+      {
+        "tag": "区县",
+        "en": "Districts and counties"
+      },
+      {
+        "tag": "商圈",
+        "en": "Business districts"
+      },
+      {
+        "tag": "乡镇",
+        "en": "Townships"
+      },
+      {
+        "tag": "村庄",
+        "en": "Villages"
+      }
+    ]
+  },
+  {
+    "tag": "门址",
+    "en": "Addresses",
+    "children": [
+      {
+        "tag": "门址点",
+        "en": "Address points"
+      }
+    ]
+  }
+]

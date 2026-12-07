@@ -59,6 +59,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     let requestPolicy = InspectorRequestPolicy()
     let drawings = InspectorDrawing()
     let stars = InspectorStars()
+    var placeDrafts = [String: InspectorPlaceDraft]()
     private var mapWorkspaces = [String: InspectorMapLab]()
     let runtime: PuntiviaLocation
     let policy: InspectorMapHost?

@@ -575,7 +575,7 @@
 "source_reverse" = "按坐标逆查";
 "source_tap" = "底图点击";
 "source_search" = "关键词检索";
-"plan_transit" = "公交";
+"plan_transit" = "公共交通";
 "plan_intercity" = "跨城交通";
 "hint_callback_android" = "对照回包类型、定位来源和采样时间";
 "hint_callback_ios" = "对照系统定位的精度授权与采样时间";
@@ -975,3 +975,31 @@
 "star_search_hint" = "搜索名称或地址";
 "route_stale" = "起终点已变更，请重新规划";
 "star_saved" = "已星标";
+
+"request_details" = "请求详情";
+"category_back" = "全部类别";
+"category_entire" = "全部";
+"category_preference_hint" = "与关键词结合，优先查找所选类别。";
+"route_stops" = "%d 站";
+"route_transfers" = "换乘 %d 次";
+"route_via" = "途经";
+"route_rail" = "轨道交通";
+"route_plane" = "飞机";
+"route_details" = "行程详情";
+"route_duration_unknown" = "用时未提供";
+"route_segment_alternatives" = "同段其他可乘线路：";
+"route_preview_failed" = "暂时无法在地图绘制此路线";
+"route_partial_geometry" = "部分路段未提供路线坐标，地图仅显示已提供的部分";
+"drawing_options" = "图形操作";
+"drawing_rename" = "修改名称";
+"drawing_edit" = "调整图形";
+"star_edit_point" = "修改位置";
+"drawing_resume" = "继续绘制";
+"drawing_adjust_vertex" = "调整顶点";
+"drawing_vertex" = "第 %d 个顶点";
+"drawing_replace_vertex" = "移到准星位置";
+"drawing_saved" = "已完成绘制";
+"star_renamed" = "已修改名称";
+"object_removed" = "已从地图移除";
+
+"drawing_finish_first" = "先完成或取消当前绘制";

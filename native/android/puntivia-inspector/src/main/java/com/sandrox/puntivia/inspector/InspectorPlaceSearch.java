@@ -13,9 +13,6 @@ import java.util.*;
 
 /** One revision owns its query, pages and results. Editing or leaving cancels late callbacks. */
 final class InspectorPlaceSearch {
-    static final int[] CATEGORIES = {pv_category_all, pv_category_food, pv_category_hotel, pv_category_shopping,
-        pv_category_sight, pv_category_transport};
-    static final String[] TAGS = {"", "美食", "酒店", "购物", "旅游景点", "交通设施"};
     static final class Candidate {
         final String title, address, id;
         final InspectorPlace place;
@@ -28,8 +25,10 @@ final class InspectorPlaceSearch {
     }
     final PuntiviaInspectorActivity host;
     String term = "", city = "", radius = "2000", error = "", technical = "";
-    int scope, category;
+    int scope;
+    String categoryTag = "";
     InspectorPlace center;
+    java.util.function.Supplier<InspectorPlace> resolveCenter;
     boolean busy, searched, more;
     final List<Candidate> rows = new ArrayList<>();
     Runnable changed = () -> {};
@@ -164,17 +163,17 @@ final class InspectorPlaceSearch {
                         .city(city.trim())
                         .keyword(term.trim())
                         .cityLimit(true)
-                        .tag(TAGS[category])
+                        .tag(categoryTag)
                         .pageCapacity(20)
                         .pageNum(page));
             else {
-                GeoPoint point = center.mapPoint(host.runtime);
+                GeoPoint point = (resolveCenter == null ? center : resolveCenter.get()).mapPoint(host.runtime);
                 query = MapQueries.nearbyPlaces(new PoiNearbySearchOption()
                         .location(new LatLng(point.latitude, point.longitude))
                         .keyword(term.trim())
                         .radius(radiusValue())
                         .radiusLimit(true)
-                        .tag(TAGS[category])
+                        .tag(categoryTag)
                         .pageCapacity(20)
                         .pageNum(page));
             }

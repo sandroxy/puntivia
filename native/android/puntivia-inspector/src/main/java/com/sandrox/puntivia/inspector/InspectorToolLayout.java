@@ -31,6 +31,7 @@ final class InspectorToolLayout {
             if (i > 0) gap(box, 14);
             InspectorInputField field = InspectorInputField.named(u, names[i]).embedded();
             fields[i] = field.edit; fields[i].setText(initial[i]);
+            fields[i].setTag("puntivia.form." + u.context.getResources().getResourceEntryName(names[i]));
             fields[i].setImeOptions(i < names.length - 1 ? android.view.inputmethod.EditorInfo.IME_ACTION_NEXT : android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
             box.addView(field);
         }
@@ -138,6 +139,17 @@ final class InspectorToolLayout {
         group.setClipToOutline(true);
         page.addView(group);
         return group;
+    }
+    void placePair(LinearLayout first, LinearLayout second, String id, Runnable swap) {
+        page.removeView(first); page.removeView(second);
+        LinearLayout pair=u.row(), points=u.column();
+        points.addView(first); gap(points,10); points.addView(second);
+        pair.addView(points,new LinearLayout.LayoutParams(0,-2,1));
+        ImageView button=u.icon(R.drawable.pv_swap,u.accent);
+        button.setPadding(u.dp(10),u.dp(14),u.dp(10),u.dp(14));
+        button.setContentDescription(u.s(pv_swap_endpoints)); tap(button,id,swap);
+        LinearLayout.LayoutParams size=lp(44,52);size.leftMargin=u.dp(8);pair.addView(button,size);
+        page.addView(pair);
     }
     TextView note(String message) {
         gap(page, 9);
