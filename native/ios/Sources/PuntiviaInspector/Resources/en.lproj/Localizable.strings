@@ -899,3 +899,6 @@
 "coordinate_no_result" = "No result found. Refine or check the input.";
 
 "coordinate_query_timeout" = "The query timed out. Try again.";
+
+"coordinate_map_hint" = "Tap coordinates to view on map";
+"coordinate_map_failed" = "Unable to show this point on the map.";

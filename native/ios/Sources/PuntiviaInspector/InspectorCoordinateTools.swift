@@ -12,12 +12,30 @@ import SwiftUI
     @Published var error: String?
     @Published var technical: String?
     @Published var busy = false
+    @Published private(set) var geocodedPoint: GeoPoint?
     private var service: PuntiviaSearch?
     private var request: Subscription?
     private var revision = 0
 
     func close() { revision += 1; request?.close(); request = nil; service?.close(); service = nil; busy = false }
-    func edited() { close(); rows = []; address = nil; quality = nil; error = nil; technical = nil }
+    func edited() { close(); rows = []; address = nil; quality = nil; error = nil; technical = nil; geocodedPoint = nil }
+    func showOnMap(screen: InspectorToolsScreen) {
+        guard let original = geocodedPoint else { return }
+        do {
+            let runtime = screen.owner.runtime
+            let covered = try runtime.operations.covers(original)
+            // All result rows share the unrounded query point, never a displayed or round-tripped pair.
+            let point = try CoordinateTransforms.convert(original, to: covered ? runtime.coordinateSystem : .wgs84,
+                region: covered ? .domestic : .overseas)
+            try runtime.requireSupportedPoint(point)
+            error = nil; technical = nil
+            screen.owner.mapScreen.showWorkspacePoint(point)
+        } catch let problem as LocationProblem {
+            error = screen.t("coordinate_map_failed"); technical = screen.t.problem(problem)
+        } catch {
+            self.error = screen.t("coordinate_map_failed"); technical = error.localizedDescription
+        }
+    }
     private func failure(_ problem: LocationProblem, screen: InspectorToolsScreen) {
         let key = problem.code == "timeout" ? "coordinate_query_timeout" : ["addressUnavailable", "missingCoordinate"].contains(problem.code) ? "coordinate_no_result" : problem.code == "coordinateSystemUnavailable" ? "coordinate_region_unavailable" : "coordinate_query_failed"
         error = screen.t(key); technical = screen.t.problem(problem)
@@ -56,6 +74,7 @@ import SwiftUI
                         }
                         let point = try service.coordinate(of: value.location)
                         try self.coordinates(point, screen: screen)
+                        self.geocodedPoint = point
                         if value.precise != 1 { self.quality = screen.t("geocode_approximate_match") }
                     } catch let error as LocationProblem { self.failure(error, screen: screen) }
                     catch { self.error = error.localizedDescription }
@@ -124,6 +143,15 @@ import SwiftUI
                 .modifier(InspectorButtonSurface(elevation: .navigation))
         }.accessibilityLabel(t("copy")).accessibilityIdentifier("puntivia.coordinateCopy." + id)
     }
+    private func coordinateLabel(_ row: CoordinateTask.Row, interactive: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(row.system.displayName).font(UI.font(13, .semibold)).foregroundColor(UI.color(.pvSub))
+            Text(row.point.map(InspectorCoordinateText.format) ?? row.problem ?? "")
+                .font(UI.font(15)).monospacedDigit().fixedSize(horizontal: false, vertical: true)
+                .foregroundColor(interactive ? .accentColor : UI.color(.pvInk))
+                .accessibilityIdentifier("puntivia.coordinateResult." + row.id)
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
     var body: some View {
         VStack(spacing: 14) {
             if forward {
@@ -150,7 +178,7 @@ import SwiftUI
         }
         if let technical = task.technical { Text(technical).font(UI.font(11)).foregroundColor(UI.color(.pvMuted)).padding(.top, 5) }
         if !task.rows.isEmpty || task.address != nil {
-            UI.section(t("coordinate_result"))
+            UI.section(t("coordinate_result"), aside: forward && task.geocodedPoint != nil ? t("coordinate_map_hint") : nil)
             if let quality = task.quality {
                 Text(quality).font(UI.font(13)).foregroundColor(UI.color(.pvSub)).padding(.bottom, 10)
             }
@@ -158,12 +186,12 @@ import SwiftUI
                 ForEach(Array(task.rows.enumerated()), id: \.element.id) { index, row in
                     if index > 0 { UI.rule }
                     HStack(spacing: 10) {
-                        VStack(alignment: .leading, spacing: 7) {
-                            Text(row.system.displayName).font(UI.font(13, .semibold)).foregroundColor(UI.color(.pvSub))
-                            Text(row.point.map(InspectorCoordinateText.format) ?? row.problem ?? "")
-                                .font(UI.font(15)).monospacedDigit().fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("puntivia.coordinateResult." + row.id)
-                        }.frame(maxWidth: .infinity, alignment: .leading)
+                        if forward, let point = row.point, task.geocodedPoint != nil {
+                            Button { task.showOnMap(screen: screen) } label: { coordinateLabel(row, interactive: true) }
+                                .buttonStyle(InspectorRowStyle()).accessibilityLabel(row.system.displayName)
+                                .accessibilityValue(InspectorCoordinateText.format(point)).accessibilityHint(t("show_on_map"))
+                                .accessibilityIdentifier("puntivia.coordinateMap." + row.id)
+                        } else { coordinateLabel(row, interactive: false) }
                         if let point = row.point { copy(InspectorCoordinateText.format(point), id: row.id) }
                     }.padding(14)
                 }

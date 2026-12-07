@@ -19,18 +19,19 @@ import java.util.function.Consumer;
 import static com.sandrox.puntivia.inspector.InspectorTools.Page;
 import static com.sandrox.puntivia.inspector.R.string.*;
 
-/** Manual address/coordinate tasks; they never start positioning or change the process coordinate system. */
+/** Address/coordinate queries preserve the process profile; map selection uses the map's existing lifecycle. */
 final class InspectorCoordinateTools {
     private static final CoordinateSystem[] SYSTEMS = {CoordinateSystem.WGS84, CoordinateSystem.GCJ02, CoordinateSystem.BD09LL};
     private static final String[] NAMES = {"WGS-84", "GCJ-02", "BD-09LL"};
     private static final class Draft {
         String city = "", address = "", coordinate = "", resultAddress, quality, error, technical;
         CoordinateSystem system;
+        GeoPoint geocodedPoint;
         final Map<CoordinateSystem, GeoPoint> points = new EnumMap<>(CoordinateSystem.class);
         final Map<CoordinateSystem, String> problems = new EnumMap<>(CoordinateSystem.class);
         boolean busy;
         Draft(CoordinateSystem system) { this.system = system; }
-        void clear() { points.clear(); problems.clear(); resultAddress = quality = error = technical = null; }
+        void clear() { points.clear(); problems.clear(); resultAddress = quality = error = technical = null; geocodedPoint = null; }
     }
     private final PuntiviaInspectorActivity host;
     private final InspectorTools tools;
@@ -116,7 +117,8 @@ final class InspectorCoordinateTools {
                 submit(MapQueries.address(new GeoCodeOption().city(draft.city.trim()).address(draft.address.trim())), value -> {
                     LatLng coordinate = value.getLocation();
                     if (coordinate == null) throw new LocationProblem("missingCoordinate", "address", "No coordinate returned");
-                    coordinates(host.runtime.mapPoint(coordinate.latitude, coordinate.longitude));
+                    GeoPoint point = host.runtime.mapPoint(coordinate.latitude, coordinate.longitude);
+                    coordinates(point); draft.geocodedPoint = point;
                     if (value.getPrecise() != 1) draft.quality = layout.u.s(pv_geocode_approximate_match);
                 });
             } else {
@@ -167,6 +169,22 @@ final class InspectorCoordinateTools {
     private void updateControls() {
         run.setEnabled(valid() && !draft.busy); progress.setVisibility(draft.busy ? View.VISIBLE : View.GONE);
     }
+    private void showOnMap() {
+        GeoPoint original = draft.geocodedPoint;
+        if (original == null) return;
+        try {
+            boolean covered = host.runtime.operations.covers(original);
+            // Every row uses the same unrounded query point and the active process coordinate profile.
+            GeoPoint point = CoordinateTransforms.convert(original, covered ? host.runtime.coordinateSystem : CoordinateSystem.WGS84,
+                    covered ? CoordinateTransforms.Region.DOMESTIC : CoordinateTransforms.Region.OVERSEAS);
+            host.runtime.requireSupportedPoint(point);
+            draft.error = draft.technical = null; renderResults();
+            host.showWorkspacePoint(point, null, null, null);
+        } catch (LocationProblem error) {
+            draft.error = layout.u.s(pv_coordinate_map_failed); draft.technical = host.fmt.problem(error);
+            renderResults();
+        }
+    }
     private void renderResults() {
         updateControls();
         results.removeAllViews();
@@ -177,7 +195,11 @@ final class InspectorCoordinateTools {
         if (draft.technical != null) { TextView detail = layout.u.text(11, layout.u.muted, false); detail.setText(draft.technical); layout.gap(results, 5); results.addView(detail); }
         if (draft.points.isEmpty() && draft.problems.isEmpty() && draft.resultAddress == null) return;
         layout.gap(results, 22);
-        TextView title = layout.u.text(13, layout.u.sub, true); title.setText(pv_coordinate_result); results.addView(title);
+        LinearLayout heading = layout.u.row(); heading.setGravity(Gravity.CENTER_VERTICAL); results.addView(heading);
+        TextView title = layout.u.text(13, layout.u.sub, true); title.setText(pv_coordinate_result); layout.flexible(heading, title);
+        if (mode == Page.GEOCODING && draft.geocodedPoint != null) {
+            TextView hint = layout.u.text(10, layout.u.sub, false); hint.setText(pv_coordinate_map_hint); heading.addView(hint);
+        }
         layout.gap(results, 10);
         if (draft.quality != null) { TextView quality = layout.u.text(13, layout.u.sub, false); quality.setText(draft.quality); results.addView(quality); layout.gap(results, 10); }
         LinearLayout panel = layout.u.column(); panel.setBackground(layout.u.shape(layout.u.surface, 16, true)); results.addView(panel, new LinearLayout.LayoutParams(-1, -2));
@@ -194,6 +216,11 @@ final class InspectorCoordinateTools {
         if (!label.isEmpty()) { TextView name = layout.u.text(13, layout.u.sub, true); name.setText(label); words.addView(name); layout.gap(words, 7); }
         TextView text = layout.u.text(15, layout.u.ink, id.equals("address")); text.setFontFeatureSettings("tnum"); text.setText(value);
         text.setTag(id.equals("address") ? "puntivia.addressResult" : "puntivia.coordinateResult." + id); words.addView(text);
+        if (mode == Page.GEOCODING && draft.geocodedPoint != null && copied != null) {
+            text.setTextColor(layout.u.accent);
+            words.setContentDescription(label + ", " + value + ", " + layout.u.s(pv_show_on_map));
+            layout.tap(words, "coordinateMap." + id, this::showOnMap);
+        }
         row.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
         if (copied != null) {
             ImageButton copy = new ImageButton(host); copy.setImageResource(R.drawable.pv_copy); copy.setContentDescription(layout.u.s(pv_copy));

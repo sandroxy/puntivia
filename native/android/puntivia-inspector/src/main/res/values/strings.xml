@@ -474,4 +474,6 @@
     <string name="pv_coordinate_no_result">No result found. Refine or check the input.</string>
     <string name="pv_coordinate_query_timeout">The query timed out. Try again.</string>
 
+    <string name="pv_coordinate_map_hint">Tap coordinates to view on map</string>
+    <string name="pv_coordinate_map_failed">Unable to show this point on the map.</string>
 </resources>

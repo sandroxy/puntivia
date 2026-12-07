@@ -473,4 +473,6 @@
     <string name="pv_coordinate_no_result">未找到结果，请补充或检查输入。</string>
     <string name="pv_coordinate_query_timeout">查询超时，请重试。</string>
 
+    <string name="pv_coordinate_map_hint">点坐标在地图查看</string>
+    <string name="pv_coordinate_map_failed">暂时无法在地图上显示此点。</string>
 </resources>
