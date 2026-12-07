@@ -301,7 +301,7 @@ final class InspectorMapLab {
         String value = start ? routeFrom : routeTo;
         int source = start ? originSource : destinationSource;
         String sourceName = s(source == 0 ? pv_manual_coordinate : source == 1 ? pv_use_current_position : pv_use_selected_position);
-        String system = (source == 0 ? host.runtime.coordinateSystem : (start ? capturedOrigin : capturedDestination).coordinateSystem).identifier.toUpperCase(Locale.ROOT);
+        String system = InspectorCoordinateText.systemName(source == 0 ? host.runtime.coordinateSystem : (start ? capturedOrigin : capturedDestination).coordinateSystem);
         layout.row(group, tag, s(title), sourceName + " · " + system + (source == 0 ? "" : "\n" + value), R.drawable.pv_down, () -> {
             layout.menu(s(title), new String[]{s(pv_manual_coordinate), s(pv_use_current_position), s(pv_use_selected_position)},
                 new String[]{"endpoint.manual", "endpoint.current", "endpoint.selected"}, start ? originSource : destinationSource, index -> invoke(() -> {

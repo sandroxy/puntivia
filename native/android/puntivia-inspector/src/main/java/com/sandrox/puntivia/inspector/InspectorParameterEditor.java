@@ -30,7 +30,7 @@ final class InspectorParameterEditor {
         sheet = new InspectorSheet(host.ui, title);
         if (option != null) renderEditor(sheet.content, option);
         else if (field == Field.COORDINATE) {
-            sheet.content.addView(new InspectorChoiceOptions(layout, new String[]{"GCJ-02", "BD-09LL"}, new String[]{"system", "systemBD"}, null,
+            sheet.content.addView(new InspectorChoiceOptions(layout, new String[]{InspectorCoordinateText.systemName(CoordinateSystem.GCJ02), InspectorCoordinateText.systemName(CoordinateSystem.BD09LL)}, new String[]{"system", "systemBD"}, null,
                 working.coordinate == CoordinateSystem.GCJ02 ? 0 : 1, index -> working.coordinate = index == 0 ? CoordinateSystem.GCJ02 : CoordinateSystem.BD09LL));
             editorNote(sheet.content, s(pv_coordinate_apply_hint));
         } else if (field == Field.DEADLINE) {

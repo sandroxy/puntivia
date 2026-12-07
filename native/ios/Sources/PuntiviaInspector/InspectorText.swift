@@ -22,7 +22,7 @@ struct InspectorText {
     func callAsFunction(_ key: String) -> String { bundle.localizedString(forKey: key, value: nil, table: nil) }
     func row(_ key: String, _ value: String) -> String { self(key) + "   " + value }
     func point(_ p: GeoPoint) -> String {
-        InspectorCoordinateText.format(p) + "  ·  " + p.coordinateSystem.rawValue
+        InspectorCoordinateText.format(p) + "  ·  " + p.coordinateSystem.displayName
     }
     func clock(_ date: Date) -> String {
         date.formatted(Date.FormatStyle(date: .omitted, time: .standard).locale(locale))

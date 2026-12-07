@@ -22,7 +22,7 @@ import static com.sandrox.puntivia.inspector.R.string.*;
 /** Address/coordinate queries preserve the process profile; map selection uses the map's existing lifecycle. */
 final class InspectorCoordinateTools {
     private static final CoordinateSystem[] SYSTEMS = {CoordinateSystem.WGS84, CoordinateSystem.GCJ02, CoordinateSystem.BD09LL};
-    private static final String[] NAMES = {"WGS-84", "GCJ-02", "BD-09LL"};
+    private static final String[] NAMES = Arrays.stream(SYSTEMS).map(InspectorCoordinateText::systemName).toArray(String[]::new);
     private static final class Draft {
         String city = "", address = "", coordinate = "", resultAddress, quality, error, technical;
         CoordinateSystem system;

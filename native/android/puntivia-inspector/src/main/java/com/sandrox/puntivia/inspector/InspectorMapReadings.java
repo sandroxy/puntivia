@@ -73,7 +73,7 @@ final class InspectorMapReadings {
         rangeActions.setVisibility(picked ? View.VISIBLE : View.GONE);
         coordinates.setVisibility(point == null ? View.GONE : View.VISIBLE); empty.setVisibility(point == null ? View.VISIBLE : View.GONE);
         if (point != null) {
-            axesCaption.setText(u.s(pv_geo_axes) + "   ·   " + point.coordinateSystem.identifier.toUpperCase(Locale.ROOT));
+            axesCaption.setText(u.s(pv_geo_axes) + "   ·   " + InspectorCoordinateText.systemName(point.coordinateSystem));
             double[] pair = {point.longitude, point.latitude};
             for (int i = 0; i < 2; i++) {
                 double v = pair[i]; axes[i].setText(i == 0 ? (v < 0 ? "W" : "E") : (v < 0 ? "S" : "N"));

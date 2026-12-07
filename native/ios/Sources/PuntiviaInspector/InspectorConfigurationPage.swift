@@ -290,7 +290,7 @@ import PuntiviaLocation
             VStack(alignment: .leading, spacing: 7) {
                 Text(t(run.single ? "profile_once" : "profile_watch") + "   ·   #\(run.attempt)").font(UI.font(12))
                 Text(t("effective_configuration")).font(UI.font(23, .bold))
-                Text(run.providerVersion + " · " + run.coordinateSystem.rawValue).font(UI.font(12))
+                Text(run.providerVersion + " · " + run.coordinateSystem.displayName).font(UI.font(12))
             }.padding(15).frame(maxWidth: .infinity, alignment: .leading).toolPanel(.pvWash).padding(.top, 12)
             if let prior = runtime.configurations.last(where: { $0.attempt < run.attempt && $0.single == run.single }) {
                 let changed = Option.allCases.filter { prior.values[$0.rawValue] != run.values[$0.rawValue] }

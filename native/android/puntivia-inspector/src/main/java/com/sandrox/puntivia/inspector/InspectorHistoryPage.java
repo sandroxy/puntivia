@@ -211,7 +211,7 @@ final class InspectorHistoryPage {
         layout.section(pv_history_position);
         LinearLayout position = layout.panel();
         String point = fields.containsKey("latitude") ? fields.get("longitude") + "," + fields.get("latitude") : null;
-        String displayPoint = point == null ? null : String.format(Locale.US, "%.8f,%.8f · %s", Double.parseDouble(fields.get("longitude")), Double.parseDouble(fields.get("latitude")), fields.get("coordinateSystem").toUpperCase(Locale.ROOT));
+        String displayPoint = point == null ? null : String.format(Locale.US, "%.8f,%.8f · %s", Double.parseDouble(fields.get("longitude")), Double.parseDouble(fields.get("latitude")), InspectorCoordinateText.systemName(fields.get("coordinateSystem")));
         layout.row(position, "historyPosition", displayPoint == null ? s(pv_history_no_coordinate) : displayPoint, "", 0, null);
         if (point != null) layout.command(position, "historyShowMap", s(pv_show_on_map), "", R.drawable.pv_map, false, () -> {
             try { host.showHistory(selected); mapError = null; }
@@ -247,7 +247,10 @@ final class InspectorHistoryPage {
                 BaiduLocationSettings.Option option = BaiduLocationSettings.Option.valueOf(key);
                 name = locale().getLanguage().equals("zh") ? option.chinese : option.english;
             } catch (IllegalArgumentException ignored) { /* Preserve unfamiliar provider keys verbatim. */ }
-            layout.row(group, "historyValue." + key, name, "", 0, null).value(fields.get(key));
+            String raw = fields.get(key);
+            layout.row(group, "historyValue." + key, name, "", 0, null).value(
+                    !options && (key.equals("coordinateSystem") || key.equals("configurationSystem"))
+                            ? InspectorCoordinateText.systemName(raw) : raw);
         }
     }
 }

@@ -108,12 +108,11 @@ final class InspectorSettings {
     private List<String[]> launchDifferences() {
         List<String[]> changes = new ArrayList<>();
         if (configuration.coordinate != null && configuration.coordinate != host.preferredSystem())
-            changes.add(new String[]{s(pv_crs_label), coordinateName(host.preferredSystem()), coordinateName(configuration.coordinate)});
+            changes.add(new String[]{s(pv_crs_label), InspectorCoordinateText.systemName(host.preferredSystem()), InspectorCoordinateText.systemName(configuration.coordinate)});
         if (configuration.overseas != null && !configuration.overseas.equals(host.preferredOverseas()))
             changes.add(new String[]{s(pv_overseas), value(String.valueOf(host.preferredOverseas())), value(configuration.overseas.toString())});
         return changes;
     }
-    private String coordinateName(CoordinateSystem system) { return system == CoordinateSystem.GCJ02 ? "GCJ-02" : system == CoordinateSystem.BD09LL ? "BD-09LL" : "WGS-84"; }
     private void renderParameters() {
         if (tools.page != InspectorTools.Page.SETTINGS) return;
         layout.page.removeAllViews();
@@ -128,10 +127,10 @@ final class InspectorSettings {
         if (matches(s(pv_crs_label) + s(pv_overseas) + "coorType setCoorType allowsOverseas")) {
             shown = true; layout.section(pv_systems);
             String status = configuration.coordinate != null && configuration.coordinate != host.preferredSystem()
-                ? String.format(s(pv_coordinate_draft), coordinateName(configuration.coordinate))
+                ? String.format(s(pv_coordinate_draft), InspectorCoordinateText.systemName(configuration.coordinate))
                 : host.preferredSystem() != host.runtime.coordinateSystem
-                ? String.format(s(pv_coordinate_saved), coordinateName(host.preferredSystem())) : s(pv_coordinate_shared);
-            layout.systemPanel(coordinateName(host.runtime.coordinateSystem), status,
+                ? String.format(s(pv_coordinate_saved), InspectorCoordinateText.systemName(host.preferredSystem())) : s(pv_coordinate_shared);
+            layout.systemPanel(InspectorCoordinateText.systemName(host.runtime.coordinateSystem), status,
                 configuration.coordinate == null ? null : () -> edit(null, InspectorParameterEditor.Field.COORDINATE));
             if (configuration.overseas != null) {
                 layout.gap(layout.page, 10);
@@ -196,7 +195,7 @@ final class InspectorSettings {
         boolean overseas = saved != null && saved != host.runtime.allowsOverseas;
         if (!coordinate && !overseas) return;
         layout.section(pv_launch_pending); LinearLayout panel = layout.panel(); panel.setTag("puntivia.pendingLaunch");
-        if (coordinate) difference(panel, s(pv_crs_label), coordinateName(host.runtime.coordinateSystem), coordinateName(host.preferredSystem()));
+        if (coordinate) difference(panel, s(pv_crs_label), InspectorCoordinateText.systemName(host.runtime.coordinateSystem), InspectorCoordinateText.systemName(host.preferredSystem()));
         if (overseas) difference(panel, s(pv_overseas), value(Boolean.toString(host.runtime.allowsOverseas)), value(saved.toString()));
     }
     private void apply() {
@@ -366,7 +365,7 @@ final class InspectorSettings {
         summary.setBackground(host.ui.shape(host.ui.wash, 15, true)); layout.pad(summary, 15, 12);
         summary.addView(layout.text(s(run.single ? pv_profile_once : pv_profile_watch) + "   ·   #" + run.attempt, 12, host.ui.sub, false));
         layout.gap(summary, 8); summary.addView(layout.text(s(pv_effective_configuration), 23, host.ui.ink, true));
-        layout.gap(summary, 6); summary.addView(layout.text("BaiduMapSDK_Location_All 9.7.0 · " + run.coordinateSystem.identifier, 12, host.ui.sub, false));
+        layout.gap(summary, 6); summary.addView(layout.text("BaiduMapSDK_Location_All 9.7.0 · " + InspectorCoordinateText.systemName(run.coordinateSystem), 12, host.ui.sub, false));
         ProviderConfiguration prior = null;
         for (ProviderConfiguration priorRun : history)
             if (priorRun.attempt < run.attempt && priorRun.single == run.single)

@@ -89,7 +89,7 @@ import SwiftUI
     private var displayPoint: String? {
         guard let lat = record.fields["latitude"].flatMap(Double.init), let lon = record.fields["longitude"].flatMap(Double.init) else { return nil }
         return String(format: "%.8f,%.8f", locale: Locale(identifier: "en_US_POSIX"), lon, lat)
-            + " · " + (record.fields["coordinateSystem"] ?? "").uppercased()
+            + " · " + InspectorCoordinateText.systemName(record.fields["coordinateSystem"] ?? "")
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -132,7 +132,7 @@ import SwiftUI
                 }.toolPanel()
                 UI.section(t("history_actual"))
                 UI.row(t("configuration_scope"), value: t(record.fields["profile"] == "single" ? "profile_once" : record.fields["profile"] == "watch" ? "profile_watch" : "field_absent"),
-                       hint: record.fields["configurationSystem"]?.uppercased()).toolPanel()
+                       hint: record.fields["configurationSystem"].map(InspectorCoordinateText.systemName)).toolPanel()
                 disclosure("history_actual", record.actual, options: true)
                 disclosure("history_arguments", record.arguments, options: true)
                 disclosure("history_technical", record.fields.merging(["outcome": record.outcome, "recordID": record.id]) { _, value in value }, options: false)
@@ -158,7 +158,9 @@ import SwiftUI
             ForEach(fields.keys.sorted(), id: \.self) { name in
                 let option = options ? BaiduLocationSettings.Option(rawValue: name) : nil
                 let title = option.map { t.usesChineseLabels ? $0.metadata.chinese : $0.metadata.english } ?? name
-                UI.row(title, value: fields[name] ?? "—")
+                let raw = fields[name] ?? "—"
+                UI.row(title, value: !options && ["coordinateSystem", "configurationSystem"].contains(name)
+                    ? InspectorCoordinateText.systemName(raw) : raw)
             }
         }.font(UI.font(14, .semibold)).padding(13).toolPanel().padding(.top, 10)
     }

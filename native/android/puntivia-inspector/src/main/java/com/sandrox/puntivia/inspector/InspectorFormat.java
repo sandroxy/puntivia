@@ -23,7 +23,7 @@ final class InspectorFormat {
         return DateFormat.getTimeInstance(DateFormat.MEDIUM, context.getResources().getConfiguration().getLocales().get(0)).format(new Date(ms));
     }
     String point(GeoPoint p) {
-        return InspectorCoordinateText.format(p) + "  ·  " + p.coordinateSystem.identifier;
+        return InspectorCoordinateText.format(p) + "  ·  " + InspectorCoordinateText.systemName(p.coordinateSystem);
     }
     String accuracy(LocationFix fix) {
         return fix.horizontalAccuracyMeters == null

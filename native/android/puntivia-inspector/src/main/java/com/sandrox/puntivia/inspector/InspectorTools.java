@@ -117,11 +117,6 @@ final class InspectorTools {
     private String s(int key) {
         return ui.s(key);
     }
-    private static String crs(CoordinateSystem system) {
-        return system == CoordinateSystem.BD09LL   ? "BD-09LL"
-                : system == CoordinateSystem.GCJ02 ? "GCJ-02"
-                                                   : "WGS-84";
-    }
     private boolean backToMap;
     void openNearby(GeoPoint point, com.sandrox.puntivia.map.PlaceAddress value) {
         lookupPoint = point;
@@ -529,7 +524,7 @@ final class InspectorTools {
             sampleTitle.setVisibility(sample == null ? View.GONE : View.VISIBLE);
             if (sample != null) {
                 sampleAccuracy.value(host.fmt.accuracy(sample));
-                sampleSystem.value(crs(sample.coordinate.coordinateSystem));
+                sampleSystem.value(InspectorCoordinateText.systemName(sample.coordinate.coordinateSystem));
             }
         } else if (page == Page.ACCESS || page == Page.HEALTH) {
             if (access != null) {

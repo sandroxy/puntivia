@@ -45,7 +45,7 @@ final class InspectorMapSettingsEditor {
             } catch (LocationProblem problem) { warning = s(pv_startup_center_context); }
             longitude = input(coordinates, pv_longitude, "map.longitude", point == null ? "" : Double.toString(point.longitude));
             latitude = input(coordinates, pv_latitude, "map.latitude", point == null ? "" : Double.toString(point.latitude));
-            TextView coordinateHint = layout.text(s(pv_center_coordinate_hint) + " " + host.runtime.coordinateSystem.name(), 12, host.ui.sub, false);
+            TextView coordinateHint = layout.text(s(pv_center_coordinate_hint) + " " + InspectorCoordinateText.systemName(host.runtime.coordinateSystem), 12, host.ui.sub, false);
             coordinates.addView(coordinateHint);
             coordinates.setVisibility(specified ? View.VISIBLE : View.GONE); sheet.content.addView(coordinates);
             if (!warning.isEmpty()) sheet.content.addView(layout.text(warning, 12, host.ui.bad, false));

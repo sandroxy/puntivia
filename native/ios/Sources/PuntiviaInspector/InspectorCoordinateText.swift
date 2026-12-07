@@ -3,6 +3,9 @@ import PuntiviaLocation
 
 /// Human-facing pairs use longitude,latitude; named storage and native argument order stay unchanged.
 enum InspectorCoordinateText {
+    static func systemName(_ identifier: String) -> String {
+        CoordinateSystem(rawValue: identifier.lowercased())?.displayName ?? identifier
+    }
     static func format(_ point: GeoPoint) -> String {
         String(format: "%.8f,%.8f", locale: Locale(identifier: "en_US_POSIX"), point.longitude, point.latitude)
     }

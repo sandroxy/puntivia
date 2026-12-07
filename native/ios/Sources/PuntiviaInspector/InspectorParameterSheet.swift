@@ -45,7 +45,7 @@ import PuntiviaLocation
             switch field {
             case .option(let key): edit(key)
             case .coordinate:
-                InspectorChoiceOptions(names: ["GCJ-02", "BD-09LL"], ids: ["system", "systemBD"],
+                InspectorChoiceOptions(names: [CoordinateSystem.gcj02.displayName, CoordinateSystem.bd09ll.displayName], ids: ["system", "systemBD"],
                     index: editor.coordinate == .gcj02 ? 0 : 1) { editor.coordinate = $0 == 0 ? .gcj02 : .bd09ll }
                 note(t("coordinate_apply_hint"))
             case .deadline:
