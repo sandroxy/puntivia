@@ -147,7 +147,6 @@
     <string name="pv_route_geometry">Route geometry</string>
     <string name="pv_no_route_geometry">The provider returned no drawable geometry.</string>
     <string name="pv_place_origin">Place source</string>
-    <string name="pv_geocoder_result">Reverse geocoding</string>
     <string name="pv_basemap_place">Basemap place</string>
     <string name="pv_keyword_result">Keyword search</string>
     <string name="pv_reverse_pick">Look up this point</string>
@@ -196,7 +195,7 @@
     <string name="pv_hint_callback_android">Compare location codes, sources and timestamps</string>
     <string name="pv_hint_callback_ios">Compare reduced and full accuracy</string>
     <string name="pv_hint_attached">Address, description, nearby places and region</string>
-    <string name="pv_hint_query">Hotspot, risk, region and coordinates</string>
+    <string name="pv_hint_query">Hotspots, sample risk, coverage and metre projection</string>
     <string name="pv_hint_fence">Registered objects and events</string>
     <string name="pv_hint_service">Start, stop and authorization changes</string>
     <string name="pv_hint_indoor">Package, coverage, mode and measured floor</string>

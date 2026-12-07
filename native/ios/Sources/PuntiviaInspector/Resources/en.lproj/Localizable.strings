@@ -532,7 +532,6 @@
 "route_geometry" = "Route geometry";
 "no_route_geometry" = "The provider returned no drawable geometry.";
 "place_origin" = "Place source";
-"geocoder_result" = "Reverse geocoding";
 "basemap_place" = "Basemap place";
 "keyword_result" = "Keyword search";
 "reverse_pick" = "Look up this point";
@@ -581,7 +580,7 @@
 "hint_callback_android" = "Compare location codes, sources and timestamps";
 "hint_callback_ios" = "Compare reduced and full accuracy";
 "hint_attached" = "Address, description, nearby places and region";
-"hint_query" = "Hotspot, risk, region and coordinates";
+"hint_query" = "Hotspots, sample risk, coverage and metre projection";
 "hint_fence" = "Registered objects and events";
 "hint_service" = "Start, stop and authorization changes";
 "hint_indoor" = "Package, coverage, mode and measured floor";

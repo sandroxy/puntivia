@@ -21,13 +21,13 @@ struct InspectorMapGuide: Decodable, Identifiable {
         case "canvas" where preset == "normal": return .mapSettings
         case "controls" where ["gesture", "traffic"].contains(preset): return .mapSettings
         case "packs": return .offline
-        case "places": return preset == "reverse" ? .geocoding : .mapSearch
+        case "places": return preset == "reverse" ? nil : .mapSearch
         case "search": return nil
         case "routes": return .routes
         case "navigation": return .navConditions
         case "condition": return nil
         case "advanced": return ["cluster", "heat", "track", "trail", "motion"].contains(preset) ? .mapLab : nil
-        case "utilities": return preset == "convert" ? .coordinateConversion : .mapLab
+        case "utilities": return preset == "convert" ? nil : .mapLab
         default: return .mapLab
         }
     }
@@ -121,17 +121,13 @@ struct InspectorMapGuide: Decodable, Identifiable {
             Button {
                 screen.open(page)
             } label: {
-                UI.action(t(item.preset == "reverse" ? "geocoding" : "use_native"), icon: "chevron")
+                UI.action(t("use_native"), icon: "chevron")
             }
             .accessibilityIdentifier("puntivia.guide.open").padding(.top, 12)
         }
-        if item.preset == "reverse" {
-            Button { screen.open(.reverseGeocoding) } label: { UI.action(t("reverse_geocoding"), icon: "chevron") }
-                .accessibilityIdentifier("puntivia.guide.reverse").padding(.top, 12)
-        }
         if let url = URL(string: item.url) {
             Link(t("guide_entry"), destination: url).font(UI.font(14, .semibold)).frame(minHeight: 44).foregroundColor(
-                .accentColor)
+                .accentColor).accessibilityIdentifier("puntivia.guide.provider")
         }
     }
 }

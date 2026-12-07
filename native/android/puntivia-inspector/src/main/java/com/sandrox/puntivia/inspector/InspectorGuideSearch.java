@@ -7,7 +7,6 @@ import com.baidu.mapapi.search.building.*;
 import com.baidu.mapapi.search.busline.*;
 import com.baidu.mapapi.search.core.SearchResult;
 import com.baidu.mapapi.search.district.*;
-import com.baidu.mapapi.search.geocode.*;
 import com.baidu.mapapi.search.poi.*;
 import com.baidu.mapapi.search.sug.*;
 import com.baidu.mapapi.search.recommendstop.*;

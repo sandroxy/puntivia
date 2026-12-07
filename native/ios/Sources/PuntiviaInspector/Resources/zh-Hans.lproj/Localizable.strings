@@ -532,7 +532,6 @@
 "route_geometry" = "路线几何";
 "no_route_geometry" = "供应商未返回可绘制的路线。";
 "place_origin" = "地点来源";
-"geocoder_result" = "按坐标逆查";
 "basemap_place" = "底图地点";
 "keyword_result" = "关键词检索";
 "reverse_pick" = "查询此点周边";
@@ -581,7 +580,7 @@
 "hint_callback_android" = "对照回包类型、定位来源和采样时间";
 "hint_callback_ios" = "对照系统定位的精度授权与采样时间";
 "hint_attached" = "地址、位置描述、周边地点与区域";
-"hint_query" = "网络热点、风险、区域与坐标转换";
+"hint_query" = "网络热点、样本风险、覆盖范围与米制投影";
 "hint_fence" = "注册对象与事件记录";
 "hint_service" = "启动、停止和授权变化";
 "hint_indoor" = "包型、建筑覆盖、实际模式与设备楼层";

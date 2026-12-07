@@ -346,7 +346,7 @@ final class InspectorLocationServices {
             }
         layout.note(s(pv_none));
     }
-    private String coordinateText() { return sample == null ? "" : sample.coordinate.latitude + "," + sample.coordinate.longitude; }
+    private String coordinateText() { return sample == null ? "" : InspectorCoordinateText.format(sample.coordinate); }
     static GeoPoint parse(String text, CoordinateSystem system) {
         return InspectorCoordinateText.parse(text, system);
     }
