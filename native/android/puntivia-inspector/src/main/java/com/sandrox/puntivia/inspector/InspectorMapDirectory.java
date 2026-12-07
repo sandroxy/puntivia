@@ -19,11 +19,13 @@ final class InspectorMapDirectory {
     private final List<JSONObject> entries = new ArrayList<>();
     private final Set<Integer> expanded = new HashSet<>();
     private final InspectorGuideSearch queries;
+    private final Runnable showMap;
     private String search = "";
     private LinearLayout results;
     private JSONObject selected;
     InspectorMapDirectory(PuntiviaInspectorActivity host, InspectorTools tools, InspectorToolLayout layout) {
         queries = new InspectorGuideSearch(host, layout);
+        showMap = host::projectMap;
         this.tools = tools;
         this.layout = layout;
         try (InputStream input = layout.u.context.getAssets().open("map-guides.json");
@@ -121,6 +123,7 @@ final class InspectorMapDirectory {
             queries.show(preset);
         Page target;
         switch (task) {
+            case "mapfloor": target = Page.MAP_SETTINGS; break;
             case "packs":
                 target = Page.OFFLINE_MAPS;
                 break;
@@ -150,9 +153,12 @@ final class InspectorMapDirectory {
                 target = preset.equals("convert") ? Page.QUERIES : Page.MAP_LAB;
                 break;
             default:
-                target = Page.MAP_LAB;
+                target = (task.equals("canvas") && preset.equals("normal"))
+                    || (task.equals("controls") && (preset.equals("gesture") || preset.equals("traffic"))) ? Page.MAP_SETTINGS : Page.MAP_LAB;
         }
-        if (target != null)
+        if (selected.optString("id").equals("A01"))
+            layout.button(layout.page, pv_use_native, "guide.open", R.drawable.pv_chevron, showMap, false);
+        else if (target != null)
             layout.button(
                     layout.page, pv_use_native, "guide.open", R.drawable.pv_chevron, () -> tools.open(target), false);
         layout.button(layout.page, pv_guide_entry, "guide.provider", R.drawable.pv_chevron, () -> {

@@ -118,7 +118,7 @@ final class InspectorInputField extends LinearLayout {
             field.validation(text -> validSeconds(text) ? null : ui.s(pv_input_seconds_value));
         } else if (name == pv_camera_zoom) {
             field.number(true, false, ""); field.edit.setHint(ui.s(pv_input_zoom));
-            field.validation(text -> inRange(text, 4, 21, false) ? null : ui.s(pv_input_zoom));
+            field.validation(text -> inRange(text, 4, 22, false) ? null : ui.s(pv_input_zoom));
         }
         return field;
     }

@@ -15,7 +15,11 @@ struct InspectorMapGuide: Decodable, Identifiable {
     }()
     func title(_ text: InspectorText) -> String { text.usesChineseLabels ? name : en }
     var destination: InspectorToolsScreen.Page? {
+        if id == "I01" { return nil }
         switch task {
+        case "mapfloor": return .mapSettings
+        case "canvas" where preset == "normal": return .mapSettings
+        case "controls" where ["gesture", "traffic"].contains(preset): return .mapSettings
         case "packs": return .offline
         case "places": return preset == "reverse" ? nil : .mapSearch
         case "search": return nil
@@ -110,7 +114,10 @@ struct InspectorMapGuide: Decodable, Identifiable {
             Text(t(item.task == "condition" ? "map_rights" : "advanced_resources")).font(UI.font(13)).padding(
                 .vertical, 8)
         }
-        if let page = item.destination {
+        if item.id == "I01" {
+            Button { screen.showMap() } label: { UI.action(t("use_native"), icon: "chevron") }
+                .accessibilityIdentifier("puntivia.guide.open").padding(.top, 12)
+        } else if let page = item.destination {
             Button {
                 screen.open(page)
             } label: {

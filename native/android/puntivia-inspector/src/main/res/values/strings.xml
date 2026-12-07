@@ -354,7 +354,7 @@
     <string name="pv_time_s">Duration (s)</string>
     <string name="pv_read_options">Current map settings</string>
     <string name="pv_map_scroll">Pan</string>
-    <string name="pv_map_zoom">Zoom</string>
+    <string name="pv_map_zoom">Pinch to zoom</string>
     <string name="pv_map_rotate">Rotate</string>
     <string name="pv_map_tilt">Tilt</string>
     <string name="pv_map_compass">Basemap compass</string>
@@ -406,7 +406,7 @@
     <string name="pv_input_required">This field is required</string>
     <string name="pv_input_range">Enter a value from %1$s to %2$s</string>
     <string name="pv_input_seconds_value">Enter 0.001–2147483.647 seconds</string>
-    <string name="pv_input_zoom">Enter a zoom level from 4 to 21</string>
+    <string name="pv_input_zoom">Enter a value from 4 to 22</string>
     <string name="pv_input_metres">m</string>
     <string name="pv_input_seconds">s</string>
     <string name="pv_input_private">Enter the private value</string>
@@ -430,4 +430,28 @@
     <string name="pv_preferences_restored_pending">Preferred configuration restored. Apply to use it.</string>
     <string name="pv_preferences_unchanged_pending">Already set to preferred. Apply to use it.</string>
     <string name="pv_preferences_restore_failed">Could not restore. See the details on this page.</string>
+    <string name="pv_base_blank">Blank</string>
+    <string name="pv_basemap_hint">A blank basemap hides map tiles and keeps location, routes and other overlays.</string>
+    <string name="pv_urban_heat">City heatmap</string>
+    <string name="pv_urban_heat_hint">Baidu city activity data; visible only in supported areas and zoom levels.</string>
+    <string name="pv_poi_categories">Place label categories</string>
+    <string name="pv_poi_all">Show place labels</string>
+    <string name="pv_poi_epidemic">Epidemic labels</string>
+    <string name="pv_poi_travel">Travel labels</string>
+    <string name="pv_poi_shop">Shop labels</string>
+    <string name="pv_poi_hint">SDK categories: All, Epidemic, Travel and Shop. Availability depends on map data. Hiding places on the map also hides these labels.</string>
+    <string name="pv_custom_traffic">Custom traffic colors</string>
+    <string name="pv_traffic_colors">Traffic colors</string>
+    <string name="pv_traffic_colors_hint">Changes traffic colors only; enable traffic to see them. Turn off custom colors to use SDK colors.</string>
+    <string name="pv_traffic_smooth">Smooth</string>
+    <string name="pv_traffic_slow">Slow</string>
+    <string name="pv_traffic_congested">Congested</string>
+    <string name="pv_traffic_severe">Severely congested</string>
+    <string name="pv_color_format">Enter a six-digit color beginning with #, such as #50D27D.</string>
+    <string name="pv_tap_zoom">Double-tap zoom</string>
+    <string name="pv_two_touch_zoom">Two-finger tap to zoom out</string>
+    <string name="pv_hold_zoom">Double-tap and drag to zoom</string>
+    <string name="pv_indoor_zoom_limit">22 requires indoor coverage</string>
+    <string name="pv_satellite_zoom_limit">Satellite maximum: 20</string>
+    <string name="pv_zoom_limits">Normal maps support up to 21, satellite maps 20, and covered indoor maps 22. The SDK limits actual zoom by map type and coverage. Gestures do not change this saved preference.</string>
 </resources>

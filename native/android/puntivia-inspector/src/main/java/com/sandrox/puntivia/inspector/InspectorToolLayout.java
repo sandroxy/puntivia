@@ -356,14 +356,9 @@ final class InspectorToolLayout {
     Switch toggle(LinearLayout parent, String title, String offHint, String onHint, String id, boolean checked,
             java.util.function.Consumer<Boolean> changed) {
         Row row = row(parent, id + ".row", title, checked ? onHint : offHint, 0, null);
-        Switch control = new Switch(u.context);
+        Switch control = new InspectorSwitch(u);
         control.setTag("puntivia." + id); control.setContentDescription(title);
         control.setChecked(checked); control.setShowText(false);
-        control.setThumbTintList(new android.content.res.ColorStateList(
-            new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}}, new int[]{u.palette.onAccent, u.sub}));
-        control.setTrackTintList(new android.content.res.ColorStateList(
-            new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}}, new int[]{u.accent, u.outline}));
-        control.setMinimumHeight(u.dp(44));
         control.setOnCheckedChangeListener((button, value) -> {
             row.hint(value ? onHint : offHint);
             changed.accept(value);

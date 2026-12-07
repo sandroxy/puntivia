@@ -20,18 +20,30 @@ import SwiftUI
             if !error.isEmpty { UI.receipt(error) }
             UI.section(t("map_startup"))
             VStack(spacing: 0) {
-                editRow(.zoom, title: "default_zoom", value: String(format: "%g", preferences.zoom))
+                editRow(.zoom, title: "default_zoom", value: zoomLabel)
                 UI.rule
                 editRow(.center, title: "initial_center", value: centerLabel)
             }.toolPanel()
             UI.section(t("map_display"))
             VStack(spacing: 0) {
-                editRow(.basemap, title: "basemap_choice", value: t(preferences.satellite ? "base_satellite" : "base_standard"))
+                editRow(.basemap, title: "basemap_choice", value: t(preferences.basemap == .blank ? "base_blank" : preferences.basemap == .satellite ? "base_satellite" : "base_standard"))
                 UI.rule
                 toggles([.buildings, .places, .traffic, .trafficEvents])
+                UI.rule
+                detail(.urbanHeat, title: "urban_heat", hint: "urban_heat_hint")
+                UI.rule
+                editRow(.poi, title: "poi_categories", value: "")
+                UI.rule
+                editRow(.traffic, title: "traffic_colors", value: "")
             }.toolPanel()
             UI.section(t("map_gestures"))
-            toggles([.scroll, .zoom, .rotate, .tilt]).toolPanel()
+            VStack(spacing: 0) {
+                toggles([.scroll, .zoom, .rotate, .tilt])
+                UI.rule
+                detail(.tapZoom, title: "tap_zoom")
+                UI.rule
+                detail(.holdZoom, title: "hold_zoom")
+            }.toolPanel()
             UI.section(t("map_controls"))
             toggles([.scale]).toolPanel()
             UI.section(t("map_indoor"))
@@ -54,6 +66,18 @@ import SwiftUI
             InspectorMapSettingsSheet(screen: screen, field: field, floor: floor) {
                 editing = nil; refreshFloor()
             }
+        }
+    }
+    private var zoomLabel: String {
+        String(format: "%g", preferences.zoom) + (preferences.zoom > 21 ? " · " + t("indoor_zoom_limit") : "")
+    }
+    private func detail(_ detail: InspectorMapPreferences.Detail, title: String, hint: String? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            InspectorToggleRow(title: t(title), id: "map_" + detail.rawValue,
+                isOn: Binding(get: { preferences.enabled(detail) }, set: { value in
+                    perform { try preferences.setDetail(detail, enabled: value, map: map) }
+                }))
+            if let hint { Text(t(hint)).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.horizontal, 16).padding(.bottom, 10) }
         }
     }
     private var centerLabel: String {
@@ -100,7 +124,11 @@ import SwiftUI
 /// Choice and text edits stay local until Confirm. Startup choices never move an already visible camera.
 @MainActor struct InspectorMapSettingsSheet: View {
     typealias UI = InspectorToolComponents
-    enum Field: String, Identifiable { case zoom, center, basemap, floor; var id: String { rawValue } }
+    enum Field: String, Identifiable {
+        case zoom, center, basemap, floor, poi
+        case traffic = "trafficColors"
+        var id: String { rawValue }
+    }
     unowned let screen: InspectorToolsScreen
     let field: Field
     let floor: PuntiviaMap.IndoorFloor?
@@ -110,20 +138,23 @@ import SwiftUI
     @State private var longitude = ""
     @State private var zoom = ""
     @State private var selectedFloor = ""
-    @State private var satellite = false
+    @State private var basemap: PuntiviaMap.Basemap = .standard
+    @State private var categories = [true, true, true, true]
+    @State private var customTraffic = false
+    @State private var colors = InspectorMapPreferences.trafficColors
     @State private var submitted = false
     @State private var error = ""
     private var preferences: InspectorMapPreferences { screen.owner.mapPreferences }
     private var map: PuntiviaMap? { screen.owner.mapScreen.map }
     private var t: InspectorText { screen.t }
-    private var title: String { t(field == .zoom ? "default_zoom" : field == .center ? "initial_center" : field == .basemap ? "basemap_choice" : "shown_floor") }
+    private var title: String { t(field == .zoom ? "default_zoom" : field == .center ? "initial_center" : field == .basemap ? "basemap_choice" : field == .poi ? "poi_categories" : field == .traffic ? "traffic_colors" : "shown_floor") }
 
     var body: some View {
         InspectorSheet(t: t, title: title, close: close, confirm: confirm) {
             switch field {
             case .zoom:
                 input("default_zoom", text: $zoom, id: "map.zoomInput", placeholder: "input_zoom")
-                note("default_zoom_hint")
+                note("default_zoom_hint"); note("zoom_limits")
             case .center:
                 InspectorChoiceOptions(names: [t("center_unspecified"), t("specify_center")],
                     ids: ["map.center.none", "map.center.specified"], index: specified ? 1 : 0) { specified = $0 == 1 }
@@ -135,8 +166,31 @@ import SwiftUI
                 }
                 note("startup_center_hint")
             case .basemap:
-                InspectorChoiceOptions(names: [t("base_standard"), t("base_satellite")],
-                    ids: ["basemap.standard", "basemap.satellite"], index: satellite ? 1 : 0) { satellite = $0 == 1 }
+                InspectorChoiceOptions(names: [t("base_standard"), t("base_satellite"), t("base_blank")],
+                    ids: ["basemap.standard", "basemap.satellite", "basemap.blank"], index: basemap == .blank ? 2 : basemap == .satellite ? 1 : 0) {
+                        basemap = [.standard, .satellite, .blank][$0]
+                    }
+                note("basemap_hint")
+            case .poi:
+                InspectorToggleRow(title: t("poi_all"), id: "map.poi.0", isOn: $categories[0])
+                if categories[0] {
+                    ForEach(1..<4) { index in
+                        UI.rule
+                        InspectorToggleRow(title: t(["poi_all", "poi_epidemic", "poi_travel", "poi_shop"][index]),
+                            id: "map.poi.\(index)", isOn: $categories[index])
+                    }
+                }
+                note("poi_hint")
+            case .traffic:
+                InspectorToggleRow(title: t("custom_traffic"), id: "map.customTraffic", isOn: $customTraffic)
+                if customTraffic {
+                    ForEach(0..<4) { index in
+                        InspectorInputField(t: t, title: t(["traffic_smooth", "traffic_slow", "traffic_congested", "traffic_severe"][index]),
+                            placeholder: "#RRGGBB", id: "map.trafficColor.\(index)", text: $colors[index],
+                            error: submitted ? colorProblem(colors[index]) : nil, validation: colorProblem).padding(.top, 12)
+                    }
+                }
+                note("traffic_colors_hint")
             case .floor:
                 if let floor {
                     InspectorChoiceOptions(names: floor.availableFloors, ids: floor.availableFloors.map { "floor." + $0 },
@@ -145,20 +199,26 @@ import SwiftUI
             }
             if !error.isEmpty { UI.receipt(error) }
         }.onAppear {
-            satellite = preferences.satellite; zoom = String(format: "%g", preferences.zoom)
+            basemap = preferences.basemap; zoom = String(format: "%g", preferences.zoom)
+            categories = preferences.poiCategories; colors = preferences.trafficColors; customTraffic = preferences.customTraffic
             specified = preferences.hasCenter; selectedFloor = floor?.displayedFloor ?? ""
-            do {
-                if let point = try preferences.startupCenter(in: screen.owner.runtime) {
-                    latitude = String(point.latitude); longitude = String(point.longitude)
-                }
-            } catch { self.error = t("startup_center_context") }
+            if field == .center {
+                do {
+                    if let point = try preferences.startupCenter(in: screen.owner.runtime) {
+                        latitude = String(point.latitude); longitude = String(point.longitude)
+                    }
+                } catch { self.error = t("startup_center_context") }
+            }
         }
+    }
+    private func colorProblem(_ value: String) -> String? {
+        InspectorMapPreferences.color(value.trimmingCharacters(in: .whitespacesAndNewlines)) == nil ? t("color_format") : nil
     }
     private func note(_ key: String) -> some View {
         Text(t(key)).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.vertical, 8)
     }
     private func problem(_ key: String, _ raw: String) -> String? {
-        let range: ClosedRange<Double> = key == "latitude" ? -90...90 : key == "longitude" ? -180...180 : 4...21
+        let range: ClosedRange<Double> = key == "latitude" ? -90...90 : key == "longitude" ? -180...180 : 4...22
         return Double(raw.trimmingCharacters(in: .whitespacesAndNewlines)).map { $0.isFinite && range.contains($0) } == true
             ? nil : t(key == "default_zoom" ? "input_zoom" : "input_" + key)
     }
@@ -182,7 +242,11 @@ import SwiftUI
                           let lon = Double(longitude.trimmingCharacters(in: .whitespacesAndNewlines)) else { return }
                     preferences.setCenter(try screen.owner.runtime.mapPoint(latitude: lat, longitude: lon))
                 } else { preferences.setCenter(nil) }
-            case .basemap: try preferences.setSatellite(satellite, map: map)
+            case .basemap: try preferences.setBasemap(basemap, map: map)
+            case .poi: try preferences.setPoi(categories, map: map)
+            case .traffic:
+                guard !customTraffic || colors.allSatisfy({ colorProblem($0) == nil }) else { return }
+                try preferences.setTraffic(enabled: customTraffic, colors: colors.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }, map: map)
             case .floor:
                 guard let map, let id = floor?.buildingID, !selectedFloor.isEmpty else { error = t("indoor_no_floor"); return }
                 let result = try map.switchFloor(buildingID: id, floor: selectedFloor)

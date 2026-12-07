@@ -84,7 +84,7 @@ extension PuntiviaMap {
     public func cameraStatus() throws -> BMKMapStatus { try nativeSurface().getMapStatus() }
     /// The target is in the runtime coordinate system. Duration is milliseconds, as in the SDK.
     public func setCameraStatus(_ status: BMKMapStatus, durationMilliseconds: Int32 = 0) throws {
-        guard durationMilliseconds >= 0, (4...21).contains(status.fLevel),
+        guard durationMilliseconds >= 0, (4...22).contains(status.fLevel),
               status.fRotation.isFinite, (-79...0).contains(status.fOverlooking),
               status.targetScreenPt.x.isFinite, status.targetScreenPt.y.isFinite else {
             throw LocationProblem("invalidCamera", stage: "camera")
@@ -109,7 +109,7 @@ extension PuntiviaMap {
         try nativeSurface().limitMapRegion = region
     }
     public func setZoomRange(minimum: Float, maximum: Float) throws {
-        guard (4...21).contains(minimum), (minimum...21).contains(maximum) else { throw LocationProblem("invalidZoom", stage: "camera") }
+        guard (4...22).contains(minimum), (minimum...22).contains(maximum) else { throw LocationProblem("invalidZoom", stage: "camera") }
         let surface = try nativeSurface()
         // Widen first so changing disjoint ranges cannot be clamped by the previous opposite limit.
         if maximum > surface.maxZoomLevel { surface.maxZoomLevel = maximum }

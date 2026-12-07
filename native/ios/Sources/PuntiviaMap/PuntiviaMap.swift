@@ -31,7 +31,7 @@ import UIKit
                 onError: @escaping (LocationProblem) -> Void) throws {
         try runtime.requireConsent()
         if let initialCenter { try runtime.requireSupportedPoint(initialCenter) }
-        if let initialZoom, !initialZoom.isFinite || !(4...21).contains(initialZoom) {
+        if let initialZoom, !initialZoom.isFinite || !(4...22).contains(initialZoom) {
             throw LocationProblem("invalidZoom", stage: "camera")
         }
         guard let key = runtime.accessKey else { throw LocationProblem("missingKey", stage: "configuration") }
@@ -117,7 +117,7 @@ import UIKit
     public func moveCamera(to point: GeoPoint, zoom: Double? = nil, anchor: CGPoint? = nil, animated: Bool = false) throws {
         guard !closed else { throw LocationProblem("mapClosed", stage: "map") }
         try runtime.requireSupportedPoint(point)
-        if let zoom, !(4...21).contains(zoom) { throw LocationProblem("invalidZoom", stage: "camera") }
+        if let zoom, !(4...22).contains(zoom) { throw LocationProblem("invalidZoom", stage: "camera") }
         driver.move(CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude),
                     zoom: zoom.map(NSNumber.init(value:)), anchor: anchor.map(NSValue.init(cgPoint:)), animated: animated)
     }

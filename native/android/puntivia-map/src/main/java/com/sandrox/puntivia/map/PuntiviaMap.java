@@ -94,8 +94,8 @@ public final class PuntiviaMap implements Subscription {
     public PuntiviaMap(Context context, PuntiviaLocation location, Listener listener, GeoPoint initialCenter, Float initialZoom) {
         this(context, location, listener, () -> {
             if (initialCenter != null) location.requireSupportedPoint(initialCenter);
-            if (initialZoom != null && (!Float.isFinite(initialZoom) || initialZoom < 4 || initialZoom > 21))
-                throw new LocationProblem("invalidZoom", "camera", "Expected zoom between 4 and 21");
+            if (initialZoom != null && (!Float.isFinite(initialZoom) || initialZoom < 4 || initialZoom > 22))
+                throw new LocationProblem("invalidZoom", "camera", "Expected zoom between 4 and 22");
             com.baidu.mapapi.map.BaiduMapOptions options = new com.baidu.mapapi.map.BaiduMapOptions();
             if (initialCenter != null || initialZoom != null) {
                 MapStatus.Builder status = new MapStatus.Builder();
@@ -409,8 +409,8 @@ public final class PuntiviaMap implements Subscription {
     public void moveCamera(GeoPoint target, Float zoom, Point anchor, boolean animated) {
         requireOpen();
         location.requireSupportedPoint(target);
-        if (zoom != null && (!Float.isFinite(zoom) || zoom < 4 || zoom > 21))
-            throw new LocationProblem("invalidZoom", "camera", "Zoom must be between 4 and 21");
+        if (zoom != null && (!Float.isFinite(zoom) || zoom < 4 || zoom > 22))
+            throw new LocationProblem("invalidZoom", "camera", "Zoom must be between 4 and 22");
         BaiduMap map = surface.getMap();
         MapStatus.Builder status = new MapStatus.Builder(map.getMapStatus()).target(new LatLng(target.latitude, target.longitude));
         if (zoom != null) status.zoom(zoom);

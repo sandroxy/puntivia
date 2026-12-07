@@ -353,7 +353,7 @@
     <string name="pv_time_s">用时（秒）</string>
     <string name="pv_read_options">当前地图设置</string>
     <string name="pv_map_scroll">平移</string>
-    <string name="pv_map_zoom">缩放</string>
+    <string name="pv_map_zoom">双指缩放</string>
     <string name="pv_map_rotate">旋转</string>
     <string name="pv_map_tilt">俯仰</string>
     <string name="pv_map_compass">底图指南针</string>
@@ -405,7 +405,7 @@
     <string name="pv_input_required">请填写此项</string>
     <string name="pv_input_range">请输入 %1$s～%2$s 之间的值</string>
     <string name="pv_input_seconds_value">输入 0.001～2147483.647 秒</string>
-    <string name="pv_input_zoom">输入 4～21 之间的级别</string>
+    <string name="pv_input_zoom">输入 4–22 之间的数值</string>
     <string name="pv_input_metres">米</string>
     <string name="pv_input_seconds">秒</string>
     <string name="pv_input_private">输入私密参数</string>
@@ -429,4 +429,28 @@
     <string name="pv_preferences_restored_pending">已恢复偏好配置，待应用</string>
     <string name="pv_preferences_unchanged_pending">当前已是偏好配置，待应用</string>
     <string name="pv_preferences_restore_failed">恢复失败，请查看页面中的原因</string>
+    <string name="pv_base_blank">空白底图</string>
+    <string name="pv_basemap_hint">空白底图隐藏地图瓦片，保留定位点、路线和其他覆盖物。</string>
+    <string name="pv_urban_heat">城市热力图</string>
+    <string name="pv_urban_heat_hint">百度城市热度数据；仅在支持的地区和缩放级别显示。</string>
+    <string name="pv_poi_categories">地点标签分类</string>
+    <string name="pv_poi_all">显示地点标签</string>
+    <string name="pv_poi_epidemic">疫情标签</string>
+    <string name="pv_poi_travel">旅游出行标签</string>
+    <string name="pv_poi_shop">店铺标签</string>
+    <string name="pv_poi_hint">对应 SDK 的 All、Epidemic、Travel、Shop；是否有内容取决于当前底图数据。关闭地图上的地点显示时，这些标签也会隐藏。</string>
+    <string name="pv_custom_traffic">自定义路况颜色</string>
+    <string name="pv_traffic_colors">路况颜色</string>
+    <string name="pv_traffic_colors_hint">仅改变路况配色；查看效果需要打开路况图层。关闭自定义时使用 SDK 配色。</string>
+    <string name="pv_traffic_smooth">畅通</string>
+    <string name="pv_traffic_slow">缓行</string>
+    <string name="pv_traffic_congested">拥堵</string>
+    <string name="pv_traffic_severe">严重拥堵</string>
+    <string name="pv_color_format">请输入 # 开头的六位颜色值，例如 #50D27D。</string>
+    <string name="pv_tap_zoom">双击缩放</string>
+    <string name="pv_two_touch_zoom">双指单击缩小</string>
+    <string name="pv_hold_zoom">双击后滑动缩放</string>
+    <string name="pv_indoor_zoom_limit">22 需室内覆盖</string>
+    <string name="pv_satellite_zoom_limit">卫星图最高 20</string>
+    <string name="pv_zoom_limits">普通底图最高 21，卫星图最高 20；室内地图有覆盖时最高 22。SDK 会按底图和覆盖情况限制实际缩放，手势不会改变这里保存的偏好值。</string>
 </resources>

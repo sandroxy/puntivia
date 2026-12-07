@@ -153,7 +153,7 @@ final class InspectorHistoryPage {
             setPadding(inset, layout.u.dp(13), inset, layout.u.dp(13));
             setWillNotDraw(false); divider.setColor(layout.u.outline); divider.setStrokeWidth(layout.u.dp(1));
             label = layout.text("", 15, layout.u.ink, false);
-            label.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
+            label.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE);
             label.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
             layout.flexible(this, label);
             value = layout.text("", 13, layout.u.sub, false);

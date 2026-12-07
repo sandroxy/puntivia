@@ -9,7 +9,7 @@ import static com.sandrox.puntivia.inspector.R.string.*;
 /** Each sheet edits a local value and persists only after successful validation and confirmation. */
 final class InspectorMapSettingsEditor {
     enum Field {
-        ZOOM("zoom"), CENTER("center"), BASEMAP("basemap"), FLOOR("floor");
+        ZOOM("zoom"), CENTER("center"), BASEMAP("basemap"), FLOOR("floor"), POI("poi"), TRAFFIC("trafficColors");
         final String id; Field(String id) { this.id = id; }
     }
     private final PuntiviaInspectorActivity host;
@@ -19,16 +19,19 @@ final class InspectorMapSettingsEditor {
     private final Runnable confirmed;
     private final TextView error;
     private InspectorInputField zoom, latitude, longitude;
-    private boolean specified, satellite;
+    private boolean specified, customTraffic;
+    private PuntiviaMap.Basemap basemap;
+    private boolean[] categories;
+    private InspectorInputField[] colors;
     private String selectedFloor;
     private MapLayers.IndoorFloor floor;
     InspectorMapSettingsEditor(PuntiviaInspectorActivity host, InspectorToolLayout layout, Field field, Runnable confirmed) {
         this.host = host; this.layout = layout; this.field = field; this.confirmed = confirmed;
-        int title = field == Field.ZOOM ? pv_default_zoom : field == Field.CENTER ? pv_initial_center : field == Field.BASEMAP ? pv_basemap_choice : pv_shown_floor;
+        int title = field == Field.ZOOM ? pv_default_zoom : field == Field.CENTER ? pv_initial_center : field == Field.BASEMAP ? pv_basemap_choice : field == Field.POI ? pv_poi_categories : field == Field.TRAFFIC ? pv_traffic_colors : pv_shown_floor;
         sheet = new InspectorSheet(host.ui, s(title));
         if (field == Field.ZOOM) {
             zoom = input(sheet.content, pv_camera_zoom, "map.zoomInput", Float.toString(host.mapPreferences.zoom()));
-            zoom.withoutLabel(); note(pv_default_zoom_hint);
+            zoom.withoutLabel(); note(pv_default_zoom_hint); note(pv_zoom_limits);
         } else if (field == Field.CENTER) {
             specified = host.mapPreferences.hasCenter();
             LinearLayout coordinates = host.ui.column(); coordinates.setPadding(0, host.ui.dp(12), 0, 0);
@@ -48,9 +51,38 @@ final class InspectorMapSettingsEditor {
             if (!warning.isEmpty()) sheet.content.addView(layout.text(warning, 12, host.ui.bad, false));
             note(pv_startup_center_hint);
         } else if (field == Field.BASEMAP) {
-            satellite = host.mapPreferences.satellite();
-            sheet.content.addView(new InspectorChoiceOptions(layout, new String[]{s(pv_base_standard), s(pv_base_satellite)},
-                new String[]{"basemap.standard", "basemap.satellite"}, null, satellite ? 1 : 0, index -> satellite = index == 1));
+            basemap = host.mapPreferences.basemap();
+            sheet.content.addView(new InspectorChoiceOptions(layout, new String[]{s(pv_base_standard), s(pv_base_satellite), s(pv_base_blank)},
+                new String[]{"basemap.standard", "basemap.satellite", "basemap.blank"}, null, basemap.ordinal(), index -> basemap = PuntiviaMap.Basemap.values()[index]));
+            note(pv_basemap_hint);
+        } else if (field == Field.POI) {
+            categories = host.mapPreferences.poiCategories();
+            int[] names = {pv_poi_all, pv_poi_epidemic, pv_poi_travel, pv_poi_shop};
+            LinearLayout children = host.ui.column();
+            layout.toggle(sheet.content, s(names[0]), "", "map.poi.0", categories[0], value -> {
+                categories[0] = value; children.setVisibility(value ? View.VISIBLE : View.GONE);
+            });
+            for (int i = 1; i < names.length; i++) {
+                final int index = i;
+                layout.toggle(children, s(names[i]), "", "map.poi." + i, categories[i], value -> categories[index] = value);
+            }
+            sheet.content.addView(children); children.setVisibility(categories[0] ? View.VISIBLE : View.GONE);
+            note(pv_poi_hint);
+        } else if (field == Field.TRAFFIC) {
+            customTraffic = host.mapPreferences.customTraffic();
+            LinearLayout fields = host.ui.column();
+            layout.toggle(sheet.content, s(pv_custom_traffic), "", "map.customTraffic", customTraffic, value -> {
+                customTraffic = value; fields.setVisibility(value ? View.VISIBLE : View.GONE);
+            });
+            int[] names = {pv_traffic_smooth, pv_traffic_slow, pv_traffic_congested, pv_traffic_severe};
+            String[] saved = host.mapPreferences.trafficColors(); colors = new InspectorInputField[4];
+            for (int i = 0; i < 4; i++) {
+                if (i > 0) layout.gap(fields, 12);
+                colors[i] = new InspectorInputField(host.ui, s(names[i]), "#RRGGBB");
+                colors[i].validation(text -> InspectorMapPreferences.validColor(text) ? null : s(pv_color_format));
+                colors[i].edit.setTag("puntivia.map.trafficColor." + i); colors[i].edit.setText(saved[i]); fields.addView(colors[i]);
+            }
+            sheet.content.addView(fields); fields.setVisibility(customTraffic ? View.VISIBLE : View.GONE); note(pv_traffic_colors_hint);
         } else {
             floor = host.currentMap() == null ? null : host.currentMap().layers.indoorFloor();
             if (floor == null || floor.availableFloors.isEmpty()) note(pv_indoor_no_floor);
@@ -87,8 +119,13 @@ final class InspectorMapSettingsEditor {
                     if (!(latitude.validate() & longitude.validate())) return;
                     host.mapPreferences.setCenter(host.runtime.mapPoint(Double.parseDouble(raw(latitude)), Double.parseDouble(raw(longitude))));
                 } else host.mapPreferences.setCenter(null);
-            } else if (field == Field.BASEMAP) host.mapPreferences.setSatellite(satellite, host.currentMap());
-            else {
+            } else if (field == Field.BASEMAP) host.mapPreferences.setBasemap(basemap, host.currentMap());
+            else if (field == Field.POI) host.mapPreferences.setPoi(categories, host.currentMap());
+            else if (field == Field.TRAFFIC) {
+                if (customTraffic) { boolean valid = true; for (InspectorInputField color : colors) valid &= color.validate(); if (!valid) return; }
+                String[] values = new String[4]; for (int i = 0; i < 4; i++) values[i] = raw(colors[i]);
+                host.mapPreferences.setTraffic(customTraffic, values, host.currentMap());
+            } else {
                 if (host.currentMap() == null || floor == null || selectedFloor == null) { fail(s(pv_indoor_no_floor)); return; }
                 String result = host.currentMap().layers.switchFloor(floor.buildingId, selectedFloor);
                 if (!result.equals("SWITCH_OK")) {

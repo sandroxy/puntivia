@@ -438,7 +438,7 @@ final class InspectorTools {
                     host.scheduleColdLaunch(!host.coldLaunchScheduled());
                     update();
                 });
-                Switch toggle = new Switch(ui.context);
+                Switch toggle = new InspectorSwitch(ui);
                 toggle.setClickable(false);
                 toggle.setFocusable(false);
                 toggle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -496,6 +496,7 @@ final class InspectorTools {
         return String.format(Locale.getDefault(), "%.2f", ms / 1000.0);
     }
     void update() {
+        if (page == Page.MAP_SETTINGS) { mapSettings.refreshIndoor(); return; }
         if (page == Page.HISTORY || page == Page.HISTORY_RECORD) { historyPage.update(); return; }
         if (services.handles(page) || maps.handles(page)) return;
         if (page.ordinal() >= Page.SETTINGS.ordinal()) { settings.update(); return; }
