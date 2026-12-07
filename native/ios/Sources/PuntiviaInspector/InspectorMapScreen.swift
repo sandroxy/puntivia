@@ -34,6 +34,11 @@ import SwiftUI
     private var workspaceFocus: ((PuntiviaMap) throws -> Void)?
     private var context = InspectorMapContext.device
     var selectedPlace: BasemapPlace? { context.place }
+    var currentPlace: InspectorPlace? { fix.map { InspectorPlace($0.coordinate, name: t("use_current_position"), address: deviceAddress.result?.formatted ?? "") } }
+    var resolvedSelectedPlace: InspectorPlace? {
+        guard let point = context.original ?? context.point else { return nil }
+        return InspectorPlace(point, name: context.name ?? "", address: context.address ?? pickedAddress.result?.formatted ?? "", uid: context.identifier)
+    }
     var inspectedAddress: PlaceAddress? { selected == nil ? deviceAddress.result : pickedAddress.result }
     private(set) var fix: LocationFix?
     var selectedCoordinate: GeoPoint? { owner.runtime.hasConsent ? selected : nil }
@@ -156,9 +161,26 @@ import SwiftUI
             }, for: .touchUpInside)
         readings.range.addAction(UIAction { [weak self] _ in guard let self else { return }
             self.toggleArea(from: self) { self.render() } }, for: .touchUpInside)
+        readings.star.addAction(UIAction { [weak self] _ in
+            guard let self, let place = self.resolvedSelectedPlace ?? self.currentPlace else { return }
+            self.readings.star.isEnabled = false
+            let item = InspectorStar(id: "point:" + place.id, name: place.title, kind: 0, points: [place])
+            self.owner.stars.save(item) { [weak self] okay in
+                guard let self else { return }; self.readings.star.isEnabled = true
+                if okay {
+                    if self.resolvedSelectedPlace?.id == place.id, let point = self.selected {
+                        self.context = .point(point, name: place.name, identifier: place.uid, address: place.address.isEmpty ? nil : place.address, place: nil, star: item)
+                        self.render()
+                    }
+                    self.showNotification(self.t("starred_notice"), kind: .success)
+                    self.owner.showStar(item, focus: false)
+                } else { self.showNotification(self.owner.stars.error ?? self.t("star_error"), kind: .error) }
+            }
+        }, for: .touchUpInside)
         readings.copy.addTarget(self, action: #selector(copyDisplayedPoint), for: .touchUpInside)
         readings.address.addTarget(self, action: #selector(retryAddress), for: .touchUpInside)
         configure(sheet.primary, id: "primary", selector: #selector(primary))
+        sheet.retry.addTarget(self, action: #selector(primary), for: .touchUpInside)
         configure(recenter, id: "recenter", selector: #selector(center))
         configure(north, id: "north", selector: #selector(resetNorth))
         InspectorStyle.action(north, radius: 24.5)
@@ -371,14 +393,20 @@ import SwiftUI
         centerOnNextFix = false; pendingFocus = nil; workspaceFocus = action
         owner.projectMap(); applyWorkspaceFocus()
     }
-    func showWorkspacePoint(_ point: GeoPoint, name: String? = nil, identifier: String? = nil, address: String? = nil) {
-        let selected = InspectorMapContext.point(point, name: name, identifier: identifier, address: address, place: nil)
+    func showWorkspacePoint(_ point: GeoPoint, name: String? = nil, identifier: String? = nil, address: String? = nil, star: InspectorStar? = nil) {
+        let selected = InspectorMapContext.point(point, name: name, identifier: identifier, address: address?.isEmpty == true ? nil : address, place: nil, star: star)
         showWorkspace { [weak self] _ in self?.pick(point, context: selected) }
     }
     func showHistory(_ record: InspectorHistoryRecord) throws {
         let points = try record.mapCoordinate(in: owner.runtime)
         let history = InspectorMapContext.history(record, original: points.original, display: points.display)
         showWorkspace { [weak self] _ in self?.pick(points.display, context: history) }
+    }
+    func detachStar(_ id: String) {
+        if context.star?.id == id, let point = context.point {
+            context = .point(point, name: context.name, identifier: context.identifier, address: context.address, place: context.place)
+            render()
+        }
     }
     func endRouteContext() {
         if context.routeSummary != nil { context = .device; workspaceFocus = nil; render() }
@@ -584,7 +612,8 @@ import SwiftUI
         }
         render()
     }
-    private func notifyCopied() {
+    private func notifyCopied() { showNotification(t("copied"), kind: .success) }
+    func showNotification(_ message: String, kind: InspectorNotification.Kind) {
         if notificationHost == nil {
             let host = UIHostingController(rootView: InspectorNotificationView(notification: notification))
             addChild(host); host.view.backgroundColor = .clear; host.view.isUserInteractionEnabled = false
@@ -593,7 +622,7 @@ import SwiftUI
                 host.view.leadingAnchor.constraint(equalTo: view.leadingAnchor), host.view.trailingAnchor.constraint(equalTo: view.trailingAnchor), host.view.heightAnchor.constraint(equalToConstant: 120)])
             host.didMove(toParent: self); notificationHost = host
         }
-        notification.show(t("copied"), kind: .success)
+        notification.show(message, kind: kind)
     }
     @objc private func copySelection() {
         guard let selected else { return }
@@ -705,7 +734,7 @@ import SwiftUI
             InspectorStyle.capsule(drawingCancel, title: t("cancel"), symbol: "close")
             InspectorStyle.capsule(drawingAdd, title: t("add_center"), symbol: "target")
             InspectorStyle.capsule(drawingUndo, title: t("undo_vertex"), symbol: "back")
-            drawingSave.isEnabled = drawing.vertices.count >= drawing.kind.rawValue + 1
+            drawingSave.isEnabled = !drawing.savingDrawing && drawing.vertices.count >= drawing.kind.rawValue + 1
             drawingAdd.isEnabled = map?.isReady == true && map?.centerPoint != nil
             drawingAdd.alpha = drawingAdd.isEnabled ? 1 : 0.4
             drawingUndo.isEnabled = !drawing.vertices.isEmpty
@@ -804,6 +833,8 @@ import SwiftUI
         let spoken = picked ? ([shown.map(t.point) ?? ""] + fields.map(t.row)).joined(separator: "\n") : t.sample(fix)
         readings.radius.isHidden = !referenceArea
         readings.render(point: allowed ? shown : nil, picked: picked, label: spoken, fields: allowed ? fields : [], technical: technical, text: t)
+        readings.star.isEnabled = context.star == nil
+        if context.star != nil { readings.star.setTitle(t("star_saved"), for: .normal) }
         readings.showRange(picked && history == nil); readings.radius.isHidden = history != nil || !referenceArea
         readings.setAddress(history == nil && shown != nil ? context.address ?? address.address ?? t(address.failed ? "address_missing" : "address_loading") : nil, retry: address.failed, text: t)
         sheet.contentChanged()
@@ -825,9 +856,12 @@ import SwiftUI
                     ? "system_settings"
                     : !owner.authorized ? "enable" : mapError != nil || problem != nil ? "retry" : nil
         sheet.primary.isHidden =
-            picked || cta == nil
+            picked || cta == nil || cta == "retry"
             || (!missingKey && (!allowed || !owner.authorized || owner.services == false)
                 && !owner.providesAccessControls)
+        sheet.retry.isHidden = picked || cta != "retry"
+        sheet.retry.accessibilityLabel = t("retry")
+        sheet.header.isAccessibilityElement = sheet.retry.isHidden
         if let cta, sheet.primary.configuration?.title != t(cta) {
             var action = UIButton.Configuration.plain(); action.title = t(cta)
             action.titleTextAttributesTransformer = .init { a in var b = a; b.font = InspectorStyle.text(13, .semibold); return b }; sheet.primary.configuration = action

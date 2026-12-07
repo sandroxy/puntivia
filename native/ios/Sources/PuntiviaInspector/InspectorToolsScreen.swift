@@ -11,9 +11,10 @@ final class ToolUpdates: ObservableObject {}
     case historyDiagnostics = "history_diagnostics", historyRecord = "history_record"
     case fenceCreate = "fence_create", fenceDetail = "fence_detail", indoor = "indoor_service", weak =
       "offline_location", components = "runtime_components"
+    case placePicker = "place_picker", stars, starDetail = "star_details", twoPointDistance = "two_point_distance"
     case geocoding, reverseGeocoding = "reverse_geocoding", coordinateConversion = "coordinate_conversion"
     case nearby = "nearby_places"
-    case draw = "edit_geometry", routeDetail = "route_result", navConditions = "nav_conditions"
+    case draw = "edit_geometry", navConditions = "nav_conditions"
     case mapSettings = "map_settings"
     case guide = "map_feature", preferences, locationLab = "workbench_location", mapDirectory = "workbench_map"
     case requests, health, settings, snapshot, callbacks
@@ -29,6 +30,11 @@ final class ToolUpdates: ObservableObject {}
   let updates = ToolUpdates()
   let notification = InspectorNotification()
   lazy var mapTools = owner.mapTools(for: page)
+  lazy var placeSearch = InspectorPlaceSearch(owner: owner)
+  let distancePair = InspectorPointPair()
+  var selectionTitle: String?
+  var placeSelection: ((InspectorPlace) -> Void)?
+  var star: InspectorStar?
   private lazy var ownLocationTools = InspectorLocationServices(screen: self)
   var sharedLocationTools: InspectorLocationServices?
   var locationTools: InspectorLocationServices { sharedLocationTools ?? ownLocationTools }
@@ -72,7 +78,7 @@ final class ToolUpdates: ObservableObject {}
   override func viewWillAppear(_ animated: Bool) {
     super.viewWillAppear(animated)
     if page == .history { owner.history.reload() }
-    if [.mapLab, .mapExamples, .mapSearch, .routes, .offline, .draw, .routeDetail].contains(page) { mapTools.open(on: self) }
+    if [.mapLab, .mapExamples, .routes, .offline, .draw].contains(page) { mapTools.open(on: self) }
     refreshValues()
   }
   override func viewWillDisappear(_ animated: Bool) {
@@ -106,6 +112,15 @@ final class ToolUpdates: ObservableObject {}
     default: return
     }
     mapTools.perform { try map.moveCamera(to: point, anchor: anchor) }
+  }
+  func pickPlace(title: String, choose: @escaping (InspectorPlace) -> Void) {
+    let next = InspectorToolsScreen(owner: owner, page: .placePicker)
+    next.selectionTitle = title; next.placeSelection = choose
+    navigationController?.pushViewController(next, animated: true)
+  }
+  func openStar(_ item: InspectorStar) {
+    let next = InspectorToolsScreen(owner: owner, page: .starDetail); next.star = item
+    navigationController?.pushViewController(next, animated: true)
   }
   func openHistory(_ record: InspectorHistoryRecord) {
     let next = InspectorToolsScreen(owner: owner, page: .historyRecord)
@@ -143,9 +158,11 @@ final class ToolUpdates: ObservableObject {}
   func openWorkspace(_ page: Page, shape: InspectorDrawing.Shape? = nil) {
     let next = InspectorToolsScreen(owner: owner, page: page)
     if page == .draw, shape == nil {
-      next.mapTools.objectID = nil; next.mapTools.objectName = ""; next.mapTools.kind = .point; next.mapTools.vertices = []
+      next.mapTools.savedStar = nil; next.mapTools.starID = nil; next.mapTools.objectID = nil; next.mapTools.objectName = ""; next.mapTools.kind = .point; next.mapTools.vertices = []
     }
     if let shape {
+      next.mapTools.savedStar = shape.saved
+      next.mapTools.starID = shape.starID
       next.mapTools.objectID = shape.id
       next.mapTools.objectName = shape.name
       next.mapTools.kind = shape.kind
@@ -223,6 +240,7 @@ final class ToolUpdates: ObservableObject {}
     continuous = nil
   }
   func stopSearch() {
+    placeSearch.close()
     addressRequest?.close()
     addressRequest = nil
     geocoder?.close()

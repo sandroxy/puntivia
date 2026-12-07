@@ -14,7 +14,7 @@ import static com.sandrox.puntivia.inspector.R.string.*;
 final class InspectorMapReadings {
     final LinearLayout content, coordinates, words;
     final ImageView copy;
-    final TextView address, nearby, axesCaption;
+    final TextView address, nearby, star, axesCaption;
     final LinearLayout addressRow, rangeActions;
     final TextView radius, range;
     private final InspectorViews u;
@@ -33,9 +33,9 @@ final class InspectorMapReadings {
         }
         coordinates.addView(words, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
         copy = u.icon(R.drawable.pv_copy, u.ink); copy.setPadding(u.dp(14), u.dp(14), u.dp(14), u.dp(14));
-        InspectorActionButton.style(copy, u, false, false, 10); copy.setFocusable(true);
+        InspectorActionButton.cardIcon(copy, u); copy.setFocusable(true);
         copy.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-        coordinates.addView(copy, u.square(48)); content.addView(coordinates);
+        coordinates.addView(copy, u.square(44)); content.addView(coordinates);
         empty = u.text(13, u.muted, false); empty.setText(pv_no_fix); add(empty);
         addressRow = u.column();
         TextView addressLabel = u.text(11, u.sub, false); addressLabel.setText(pv_address); addressRow.addView(addressLabel);
@@ -48,7 +48,8 @@ final class InspectorMapReadings {
             group.setClipChildren(false);
             group.setClipToPadding(false);
         }
-        nearby = new InspectorActionButton(u); nearby.setText(pv_reverse_pick); nearby.setTag("puntivia.nearby"); add(nearby);
+        nearby = new InspectorActionButton(u); nearby.setText(pv_reverse_pick); nearby.setTag("puntivia.nearby"); InspectorActionButton.style(nearby, u, true, false, 12, InspectorActionButton.Elevation.EMBEDDED); add(nearby);
+        star = u.button(pv_star_point, "starPoint", () -> {}); InspectorActionButton.style(star, u, false, false, 12, InspectorActionButton.Elevation.EMBEDDED); add(star);
         observationTitle = heading(pv_map_observations, "mapObservations"); add(observationTitle); add(observations.group);
         technicalTitle = heading(pv_history_technical, "mapTechnical"); add(technicalTitle); add(technical.group);
     }
@@ -61,7 +62,7 @@ final class InspectorMapReadings {
         TextView button = u.text(12, u.ink, true); button.setText(text); button.setTag("puntivia." + tag);
         button.setGravity(Gravity.CENTER); button.setMinHeight(u.dp(44)); button.setFocusable(true);
         button.setPadding(u.dp(10), u.dp(9), u.dp(10), u.dp(9));
-        InspectorActionButton.style(button, u, false, false, 10);
+        InspectorActionButton.style(button, u, false, false, 10, InspectorActionButton.Elevation.EMBEDDED);
         return button;
     }
     private void add(View view) {
@@ -69,7 +70,7 @@ final class InspectorMapReadings {
     }
     void update(GeoPoint point, boolean picked, String spoken, List<Pair<Integer, String>> fields) { update(point, picked, spoken, fields, Collections.emptyList()); }
     void update(GeoPoint point, boolean picked, String spoken, List<Pair<Integer, String>> fields, List<Pair<Integer, String>> extra) {
-        nearby.setVisibility(point == null ? View.GONE : View.VISIBLE);
+        nearby.setVisibility(point == null ? View.GONE : View.VISIBLE); star.setVisibility(point == null ? View.GONE : View.VISIBLE);
         rangeActions.setVisibility(picked ? View.VISIBLE : View.GONE);
         coordinates.setVisibility(point == null ? View.GONE : View.VISIBLE); empty.setVisibility(point == null ? View.VISIBLE : View.GONE);
         if (point != null) {

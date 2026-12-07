@@ -1,0 +1,338 @@
+import BaiduMapAPI_Base
+import BaiduMapAPI_Search
+import CoreLocation
+import PuntiviaLocation
+import PuntiviaMap
+import SwiftUI
+
+@MainActor final class InspectorPlaceSearch: ObservableObject {
+  struct Candidate: Identifiable {
+    let id: String
+    let title: String
+    let address: String
+    let place: InspectorPlace?
+  }
+  unowned let owner: PuntiviaInspectorController
+  @Published var term = "" {
+    didSet { if oldValue != term { edited(suggest: suggestionsEnabled) } }
+  }
+  @Published var city = "" {
+    didSet { if oldValue != city { edited(suggest: suggestionsEnabled) } }
+  }
+  @Published var category = 0 {
+    didSet { if oldValue != category { edited(suggest: suggestionsEnabled) } }
+  }
+  @Published var scope = 0 {
+    didSet { if oldValue != scope { edited(suggest: suggestionsEnabled) } }
+  }
+  @Published var radius = "2000" {
+    didSet { if oldValue != radius { edited(suggest: suggestionsEnabled) } }
+  }
+  @Published var center: InspectorPlace?
+  @Published private(set) var rows = [Candidate]()
+  @Published private(set) var busy = false
+  @Published private(set) var searched = false
+  @Published private(set) var more = false
+  @Published private(set) var error: String?
+  @Published private(set) var technical: String?
+  private var service: PuntiviaSearch?, request: Subscription?, delay: DispatchWorkItem?
+  var suggestionsEnabled = false
+  private var submittedKeyword = ""
+  private var revision = 0, nextPage = 0
+  static let categories = [
+    "category_all", "category_food", "category_hotel", "category_shopping", "category_sight",
+    "category_transport",
+  ]
+  static let tags = ["", "美食", "酒店", "购物", "旅游景点", "交通设施"]
+  init(owner: PuntiviaInspectorController) {
+    self.owner = owner
+    city = owner.mapScreen.inspectedAddress?.city ?? ""
+  }
+  var valid: Bool {
+    !term.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+      && (scope == 1
+        ? !city.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        : center != nil && (Int(radius) ?? 0) > 0)
+  }
+  func close() {
+    revision += 1
+    delay?.cancel()
+    delay = nil
+    request?.close()
+    request = nil
+    service?.close()
+    service = nil
+    busy = false
+  }
+  func edited(suggest: Bool = false) {
+    close()
+    rows = []
+    searched = false
+    more = false
+    error = nil
+    technical = nil
+    nextPage = 0
+    guard suggest, !term.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+      !city.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    else { return }
+    let work = DispatchWorkItem { [weak self] in self?.suggest() }
+    delay = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+  }
+  private func suggest() {
+    do {
+      close()
+      let service = try PuntiviaSearch(runtime: owner.runtime)
+      self.service = service
+      let token = revision
+      busy = true
+      let option = BMKSuggestionSearchOption()
+      option.cityname = city.trimmingCharacters(in: .whitespacesAndNewlines)
+      option.keyword = term.trimmingCharacters(in: .whitespacesAndNewlines)
+      request = try service.submit(MapQueries.suggestions(option), timeoutMs: 30000) {
+        [weak self] result in
+        guard let self, self.revision == token else { return }
+        self.busy = false
+        self.searched = true
+        do {
+          let response = try result.get()
+          if response.providerCode == Int(BMK_SEARCH_RESULT_NOT_FOUND.rawValue) {
+            self.more = false
+            self.technical = "suggestions · " + String(response.providerCode)
+            return
+          }
+          guard response.providerCode == 0 else {
+            throw LocationProblem(
+              "providerFailed", stage: "suggestions", nativeCode: response.providerCode)
+          }
+          self.rows = (response.value?.suggestionList ?? []).enumerated().map { index, item in
+            let name = item.key ?? ""
+            let address = item.address ?? [item.city, item.district].compactMap { $0 }.joined()
+            let point =
+              (item.uid?.isEmpty == false) ? try? service.coordinate(of: item.location) : nil
+            return Candidate(
+              id: "suggest\(index)", title: name, address: address,
+              place: point.map { InspectorPlace($0, name: name, address: address, uid: item.uid) })
+          }
+        } catch { self.failed(error) }
+      }
+    } catch { failed(error) }
+  }
+  func run(append: Bool = false, keyword selectedKeyword: String? = nil) {
+    guard valid, !busy else { return }
+    close()
+    let token = revision
+    let page = append ? nextPage : 0
+    if !append {
+      rows = []
+      nextPage = 0
+      more = false
+    }
+    busy = true
+    searched = true
+    error = nil
+    technical = nil
+    do {
+      let service = try PuntiviaSearch(runtime: owner.runtime)
+      self.service = service
+      let query: MapQuery<BMKPOISearchResult>
+      let keyword = (append ? submittedKeyword : selectedKeyword ?? term).trimmingCharacters(
+        in: .whitespacesAndNewlines)
+      submittedKeyword = keyword
+      let tags = category == 0 ? [] : [Self.tags[category]]
+      if scope == 1 {
+        let o = BMKPOICitySearchOption()
+        o.city = city.trimmingCharacters(in: .whitespacesAndNewlines)
+        o.keyword = keyword
+        o.tags = tags
+        o.isCityLimit = true
+        o.pageIndex = page
+        o.pageSize = 20
+        query = MapQueries.placesInCity(o)
+      } else {
+        guard let center else { throw LocationProblem("missingCoordinate", stage: "placeSearch") }
+        let point = try center.mapPoint(owner.runtime)
+        let o = BMKPOINearbySearchOption()
+        o.location = CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
+        o.keywords = [keyword]
+        o.tags = tags
+        o.radius = Int(radius) ?? 0
+        o.isRadiusLimit = true
+        o.pageIndex = page
+        o.pageSize = 20
+        query = MapQueries.nearbyPlaces(o)
+      }
+      request = try service.submit(query, timeoutMs: 30000) { [weak self] result in
+        guard let self, self.revision == token else { return }
+        self.busy = false
+        do {
+          let response = try result.get()
+          if response.providerCode == Int(BMK_SEARCH_RESULT_NOT_FOUND.rawValue) {
+            self.more = false
+            self.technical = query.operation + " · " + String(response.providerCode)
+            return
+          }
+          guard response.providerCode == 0 else {
+            throw LocationProblem(
+              "providerFailed", stage: query.operation, nativeCode: response.providerCode)
+          }
+          let value = response.value
+          let items = value?.poiInfoList ?? []
+          let entries = try items.enumerated().map { i, poi -> Candidate in
+            let point = try service.coordinate(of: poi.pt)
+            let place = InspectorPlace(
+              point, name: poi.name ?? "", address: poi.address ?? "", uid: poi.uid)
+            return Candidate(id: place.id, title: place.title, address: place.detail, place: place)
+          }
+          var seen = Set(self.rows.map(\.id))
+          self.rows += entries.filter { seen.insert($0.id).inserted }
+          self.nextPage = page + 1
+          self.more = self.nextPage < (value?.totalPageNum ?? 0)
+          self.technical = query.operation + " · " + String(response.providerCode)
+        } catch { self.failed(error) }
+      }
+    } catch { failed(error) }
+  }
+  private func failed(_ error: Error) {
+    busy = false
+    self.error = owner.copy("query_failed")
+    technical = (error as? LocationProblem).map(owner.copy.problem) ?? error.localizedDescription
+  }
+  func detail(_ row: Candidate) -> String {
+    guard scope == 0, let origin = center, let place = row.place,
+      let a = try? origin.mapPoint(owner.runtime), let b = try? place.mapPoint(owner.runtime),
+      let metres = try? a.distance(to: b)
+    else { return row.address }
+    return [
+      row.address, String(format: owner.copy("places_distance"), owner.copy.distance(metres)),
+    ].filter { !$0.isEmpty }.joined(separator: " · ")
+  }
+}
+
+@MainActor struct InspectorPlaceSearchPage: View {
+  typealias UI = InspectorToolComponents
+  let screen: InspectorToolsScreen
+  @ObservedObject var search: InspectorPlaceSearch
+  private var t: InspectorText { screen.t }
+  var body: some View {
+    InspectorInputField(
+      t: t, title: t("search_term"), placeholder: t("place_keyword_placeholder"), id: "search_term",
+      text: $search.term)
+    InspectorChoiceField(
+      t: t, title: t("places_scope"), id: "searchScope",
+      names: [t("scope_nearby"), t("scope_city")], ids: ["scope.nearby", "scope.city"],
+      index: search.scope
+    ) { search.scope = $0 }.padding(.top, 14)
+    if search.scope == 1 {
+      InspectorInputField(
+        t: t, title: t("search_region"), placeholder: t("place_city_hint"), id: "search_region",
+        text: $search.city
+      ).padding(.top, 14)
+    } else {
+      InspectorPlaceRow(
+        screen: screen, title: t("search_center"), id: "searchCenter", place: search.center
+      ) {
+        search.center = $0
+        search.edited()
+      }.padding(.top, 14)
+      InspectorInputField(
+        t: t, title: t("search_radius") + " (m)", placeholder: "2000", id: "searchRadius",
+        text: $search.radius, kind: .integer
+      ).padding(.top, 14)
+    }
+    InspectorChoiceField(
+      t: t, title: t("place_category"), id: "placeCategory",
+      names: InspectorPlaceSearch.categories.map(t.callAsFunction),
+      ids: InspectorPlaceSearch.categories, index: search.category
+    ) { search.category = $0 }.padding(.top, 14)
+    InspectorPlaceResults(screen: screen, search: search) { place in
+      do {
+        screen.owner.mapScreen.showWorkspacePoint(
+          try place.mapPoint(screen.owner.runtime), name: place.name, identifier: place.uid,
+          address: place.address)
+      } catch { screen.notification.show(error.localizedDescription, kind: .error) }
+    }
+    Color.clear.frame(height: 1).onAppear {
+      if search.center == nil { search.center = screen.owner.mapScreen.currentPlace }
+    }
+    .onDisappear { search.close() }
+  }
+}
+
+@MainActor struct InspectorPlaceRow: View {
+  let screen: InspectorToolsScreen, title: String, id: String
+  let place: InspectorPlace?
+  let choose: (InspectorPlace) -> Void
+  var body: some View {
+    Button {
+      screen.pickPlace(title: title, choose: choose)
+    } label: {
+      InspectorToolComponents.row(
+        title,
+        hint: place.map { [$0.title, $0.detail].filter { !$0.isEmpty }.joined(separator: "\n") }
+          ?? screen.t("place_choose"), icon: "chevron")
+    }.buttonStyle(InspectorRowStyle()).toolPanel().accessibilityElement(children: .combine)
+      .accessibilityIdentifier("puntivia." + id)
+  }
+}
+
+@MainActor struct InspectorPlaceResults: View {
+  let screen: InspectorToolsScreen
+  @ObservedObject var search: InspectorPlaceSearch
+  let choose: (InspectorPlace) -> Void
+  var body: some View {
+    if search.busy { ProgressView().frame(maxWidth: .infinity).padding(.top, 16) }
+    if let error = search.error {
+      Text(error).font(InspectorToolComponents.font(13)).foregroundColor(
+        InspectorToolComponents.color(.pvBad)
+      ).padding(.top, 12)
+    }
+    if search.searched && !search.rows.isEmpty {
+      InspectorToolComponents.section(String(format: screen.t("places_loaded"), search.rows.count))
+      LazyVStack(spacing: 0) {
+        ForEach(Array(search.rows.enumerated()), id: \.element.id) { index, item in
+          if index > 0 { InspectorToolComponents.rule }
+          Button {
+            if let place = item.place {
+              choose(place)
+            } else {
+              search.edited()
+              search.run(keyword: item.title)
+            }
+          } label: {
+            InspectorToolComponents.row(item.title, hint: search.detail(item), icon: "pin")
+          }
+          .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.place\(index)")
+        }
+      }.toolPanel()
+      if search.more {
+        Button {
+          search.run(append: true)
+        } label: {
+          InspectorToolComponents.action(screen.t("places_more"))
+        }
+        .disabled(search.busy).padding(.top, 12).accessibilityIdentifier("puntivia.placesMore")
+      }
+    } else if search.searched && !search.busy && search.error == nil {
+      Text(screen.t("place_results_empty")).font(InspectorToolComponents.font(13)).padding(.top, 16)
+    }
+    if let technical = search.technical {
+      Text(technical).font(InspectorToolComponents.font(11)).foregroundColor(
+        InspectorToolComponents.color(.pvMuted)
+      ).padding(.top, 10).accessibilityIdentifier("puntivia.queryTechnical")
+    }
+  }
+}
+
+@MainActor struct InspectorPlaceSearchAction: View {
+  let screen: InspectorToolsScreen
+  @ObservedObject var search: InspectorPlaceSearch
+  var body: some View {
+    InspectorNavigationActions(
+      t: screen.t,
+      primary: .init(
+        id: "run_places", title: screen.t("search_action"), enabled: search.valid,
+        loading: search.busy
+      ) { search.run() })
+  }
+}

@@ -134,17 +134,6 @@ final class InspectorGuideSearch {
             case "bus":
                 submit(MapQueries.busLine(new BusLineSearchOption().uid(value(term))), r -> r.getBusLineName());
                 break;
-            case "suggest":
-                submit(MapQueries.suggestions(new SuggestionSearchOption().city(value(city)).keyword(value(term))),
-                        r -> {
-                            List<String> names = new ArrayList<>();
-                            if (r.getAllSuggestions() != null)
-                                for (SuggestionResult.SuggestionInfo item : r.getAllSuggestions())
-                                    if (item.getKey() != null)
-                                        names.add(item.getKey());
-                            return android.text.TextUtils.join("\n", names);
-                        });
-                break;
             case "indoorPoi": {
                 PoiIndoorOption options = new PoiIndoorOption();
                 options.bid = value(building);

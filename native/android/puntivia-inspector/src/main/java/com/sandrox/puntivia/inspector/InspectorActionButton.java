@@ -34,6 +34,14 @@ final class InspectorActionButton extends Button {
     static void style(View control, InspectorViews ui, boolean primary, boolean destructive, int radius) {
         style(control, ui, primary, destructive, radius, Elevation.RAISED);
     }
+    static void cardIcon(ImageView control, InspectorViews ui) {
+        style(control, ui, false, false, 12, Elevation.EMBEDDED);
+        control.setBackgroundColor(Color.TRANSPARENT);
+        control.setForeground(new RippleDrawable(ColorStateList.valueOf(ui.dark ? 0x28ffffff : 0x14000000),
+                null, new android.graphics.drawable.InsetDrawable(ui.shape(Color.WHITE, 12, false), ui.dp(6))));
+        control.setClipToOutline(false);
+        control.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
+    }
     static void style(View control, InspectorViews ui, boolean primary, boolean destructive, int radius, Elevation elevation) {
         int color = destructive ? 0xffa6382c : ui.accent;
         int foreground = primary ? InspectorPalette.foreground(color) : color;

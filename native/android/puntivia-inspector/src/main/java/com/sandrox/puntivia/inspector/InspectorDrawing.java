@@ -15,6 +15,7 @@ final class InspectorDrawing {
         final int type;
         final String name;
         final List<GeoPoint> points;
+        InspectorStars.Item star;
         Shape(int type, String name, List<GeoPoint> points) {
             this.type = type;
             this.name = name;
@@ -26,6 +27,8 @@ final class InspectorDrawing {
     private String id, removedID;
     private int sequence, type;
     private Shape removed;
+    private InspectorStars.Item star;
+    private boolean saving;
     private EditText name;
     private String draftName = "";
     private TextView submit;
@@ -41,6 +44,7 @@ final class InspectorDrawing {
     void begin(String existing) {
         id = existing;
         Shape shape = objects.get(existing);
+        star = shape == null ? null : shape.star;
         type = shape == null ? 0 : shape.type;
         draftName = shape == null ? "" : shape.name;
         vertices.clear();
@@ -101,7 +105,11 @@ final class InspectorDrawing {
                 tools.back();
             });
         if (id != null) layout.row(layout.panel(), "objectIdentifier", layout.u.s(pv_object_id), "", 0, null).value(id);
-        submit = layout.submit(pv_save, "saveGeometry", () -> save(map));
+        if (star == null) {
+            layout.gap(layout.page, 14);
+            layout.button(layout.page, pv_star, "starGeometry", 0, () -> persist(map), false);
+        }
+        submit = layout.submit(star == null ? pv_drawing_done : pv_save, "saveGeometry", () -> save(map));
         map.view().setFocusable(true);
         map.view().setOnKeyListener((v, key, event) -> {
             if (event.getAction() != KeyEvent.ACTION_DOWN)
@@ -157,11 +165,40 @@ final class InspectorDrawing {
     String title() { return draftName.isEmpty() ? layout.u.s(pv_new_object) : draftName; }
     String detail() { return layout.u.s(TYPES[type]) + " · " + layout.u.s(pv_choose_vertices) + " " + vertices.size() + "\n" + layout.u.s(pv_drawing_map_hint); }
     String objectName(String key) { Shape shape = objects.get(key); return shape == null ? null : shape.name; }
+    void importStar(PuntiviaMap map, InspectorStars.Item item) {
+        List<GeoPoint> points = new ArrayList<>(); for (InspectorPlace place : item.points) points.add(place.mapPoint(host.runtime));
+        Shape shape = new Shape(item.kind, item.title(), points); shape.star = item;
+        String key = "star." + item.id; plot(map, key, item.kind, item.title(), points, false); objects.put(key, shape);
+    }
+    void detachStar(String id) { if (removed != null && removed.star != null && removed.star.id.equals(id)) removed.star = null; for (Shape shape : objects.values()) if (shape.star != null && shape.star.id.equals(id)) shape.star = null; }
+    private void persist(PuntiviaMap map) {
+        if (!canSave() || saving) return;
+        saving = true;
+        List<InspectorPlace> points = new ArrayList<>();
+        for (int i = 0; i < vertices.size(); i++) {
+            GeoPoint vertex = vertices.get(i);
+            InspectorPlace old = star != null && i < star.points.size() ? star.points.get(i) : null;
+            GeoPoint previous = old == null ? null : old.mapPoint(host.runtime);
+            points.add(previous != null && previous.latitude == vertex.latitude && previous.longitude == vertex.longitude ? old : new InspectorPlace(vertex));
+        }
+        InspectorStars.Item item = new InspectorStars.Item(star == null ? UUID.randomUUID().toString() : star.id,
+                draftName.trim().isEmpty() ? layout.u.s(TYPES[type]) : draftName.trim(), type, points);
+        host.stars().save(item, error -> {
+            saving = false;
+            if (error != null) host.notification.show(layout.surface.navigation, InspectorNotification.Kind.ERROR, error.getMessage());
+            else { star = item; tools.places.updatedStar(item); finish(map); }
+        });
+    }
     void save(PuntiviaMap map) {
+        if (saving) return;
+        if (star != null) persist(map); else finish(map);
+    }
+    private void finish(PuntiviaMap map) {
         if (!canSave()) return;
-        String key = id == null ? "shape-" + (++sequence) : id;
-        Shape shape = new Shape(type, draftName.trim().isEmpty() ? layout.u.s(TYPES[type]) + " " + key.substring("shape-".length()) : draftName.trim(), vertices);
-        plot(map, key, type, shape.name, vertices, false); objects.put(key, shape);
+        String key = star != null ? "star." + star.id : id == null ? "shape-" + (++sequence) : id;
+        if (id != null && !id.equals(key)) { map.objects.remove(id); objects.remove(id); }
+        Shape shape = new Shape(type, draftName.trim().isEmpty() ? star != null ? star.title() : layout.u.s(TYPES[type]) + " " + sequence : draftName.trim(), vertices);
+        shape.star = star; plot(map, key, type, shape.name, vertices, false); objects.put(key, shape);
         map.objects.remove(DRAFT); host.endDrawing(this); tools.back();
     }
     void cancel(PuntiviaMap map) { hideDraft(map); host.endDrawing(this); tools.back(); }

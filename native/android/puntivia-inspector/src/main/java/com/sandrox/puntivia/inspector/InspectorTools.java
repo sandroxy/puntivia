@@ -14,6 +14,7 @@ import static com.sandrox.puntivia.inspector.R.string.*;
 final class InspectorTools {
     enum Page {
         HOME, HISTORY, HISTORY_RECORD, HISTORY_DIAGNOSTICS, APPLICATION, ACCESS,
+        PLACE_PICKER, TWO_POINT_DISTANCE, STARS, STAR_DETAIL,
         PREFERENCES, GEOCODING, REVERSE_GEOCODING, COORDINATE_CONVERSION,
         LOCATION_LAB,
         MAP_DIRECTORY,
@@ -23,7 +24,6 @@ final class InspectorTools {
         FENCE_DETAIL,
         NEARBY,
         DRAW,
-        ROUTE_DETAIL,
         NAV_CONDITIONS,
         INDOOR,
         WEAK,
@@ -55,6 +55,7 @@ final class InspectorTools {
     private final InspectorMapDirectory directory;
     final InspectorLocationServices services;
     final InspectorMapLab maps;
+    final InspectorPlaceTools places;
     private final InspectorCoordinateTools coordinates;
     private InspectorToolLayout.Row singleRow, watchRow, base, area, sampleAccuracy,
             sampleSystem, cold;
@@ -96,6 +97,7 @@ final class InspectorTools {
         ui = host.ui;
         layout = new InspectorToolLayout(ui, ui.toolPages[tabIndex - 1]);
         maps = new InspectorMapLab(host, this, layout);
+        places = new InspectorPlaceTools(host, this, layout);
         services = new InspectorLocationServices(host, this, layout);
         coordinates = new InspectorCoordinateTools(host, this, layout);
         settings = new InspectorSettings(host, this, layout);
@@ -229,6 +231,7 @@ final class InspectorTools {
         if (services.handles(page) && selected != page && !(services.fenceFlow(page) && services.fenceFlow(selected)))
             services.leave();
         stopSearch();
+        places.leave();
         if (page != selected) {
             permissions = false;
             if (selected == Page.HEALTH) {
@@ -238,7 +241,7 @@ final class InspectorTools {
         }
         page = selected;
         boolean home = path.isEmpty(), embedded = !host.standaloneMap();
-        String title = page == Page.GUIDE      ? directory.title()
+        String title = page == Page.PLACE_PICKER ? places.pickerTitle : page == Page.GUIDE      ? directory.title()
                                           : s(title(page));
         String parent = path.isEmpty() ? s(embedded ? pv_return_host : pv_tools) : s(title(path.peekLast()));
         layout.heading(title,
@@ -257,6 +260,11 @@ final class InspectorTools {
         switch (page) {
             case GEOCODING: case REVERSE_GEOCODING: case COORDINATE_CONVERSION:
                 coordinates.show(); break;
+            case MAP_SEARCH: places.searchPage(); break;
+            case PLACE_PICKER: places.pickerPage(); break;
+            case TWO_POINT_DISTANCE: places.distancePage(); break;
+            case STARS: places.starsPage(); break;
+            case STAR_DETAIL: places.starDetail(); break;
             case HOME:
                 homePage();
                 break;
@@ -312,10 +320,8 @@ final class InspectorTools {
                 health();
                 break;
             case DRAW:
-            case ROUTE_DETAIL:
             case NAV_CONDITIONS:
             case MAP_LAB: case MAP_EXAMPLES:
-            case MAP_SEARCH:
             case ROUTES:
             case OFFLINE_MAPS:
                 maps.show();
@@ -363,6 +369,10 @@ final class InspectorTools {
     private void homePage() { new InspectorTaskMenu(host, this, layout).home(); }
     int title(Page page) {
         if (InspectorCoordinateTools.handles(page)) return InspectorCoordinateTools.title(page);
+        if (page == Page.PLACE_PICKER) return pv_place_picker;
+        if (page == Page.TWO_POINT_DISTANCE) return pv_two_point_distance;
+        if (page == Page.STARS) return pv_stars;
+        if (page == Page.STAR_DETAIL) return pv_star_details;
         return page == Page.HISTORY          ? pv_history
                 : page == Page.HISTORY_DIAGNOSTICS ? pv_history_diagnostics
                 : page == Page.HISTORY_RECORD ? pv_history_record

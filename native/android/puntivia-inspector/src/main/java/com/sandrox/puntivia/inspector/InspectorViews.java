@@ -176,7 +176,7 @@ final class InspectorViews {
         retry.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         retry.setPadding(dp(12), dp(12), dp(12), dp(12));
         retry.setContentDescription(s(pv_retry)); makeAction(retry, "retryLocation", 22, pane);
-        InspectorActionButton.style(retry, this, false, false, 22);
+        InspectorActionButton.cardIcon(retry, this);
         retry.setVisibility(View.GONE); status.addView(retry, square(44)); words.addView(status);
         LinearLayout ageRow = row();
         ageRow.setPadding(0, dp(6), dp(4), 0);

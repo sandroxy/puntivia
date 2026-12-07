@@ -19,13 +19,18 @@ import SwiftUI
             VStack(spacing: 0) {
                 link(.geocoding, hint: "geocoding_hint"); InspectorToolComponents.rule
                 link(.reverseGeocoding, hint: "reverse_geocoding_hint"); InspectorToolComponents.rule
-                link(.coordinateConversion, hint: "coordinate_conversion_hint")
+                link(.coordinateConversion, hint: "coordinate_conversion_hint"); InspectorToolComponents.rule
+                link(.twoPointDistance, hint: "distance_hint")
             }.toolPanel()
-            InspectorToolComponents.section(t("map_tasks"))
+            InspectorToolComponents.section(t("places_routes"))
             VStack(spacing: 0) {
                 link(.mapSearch, hint: "hint_places"); InspectorToolComponents.rule
-                link(.routes, "routes_planning", hint: "hint_routes"); InspectorToolComponents.rule
-                link(.mapLab, hint: "objects_hint")
+                link(.routes, "routes_planning", hint: "hint_routes")
+            }.toolPanel()
+            InspectorToolComponents.section(t("map_markup"))
+            VStack(spacing: 0) {
+                link(.mapLab, hint: "objects_hint"); InspectorToolComponents.rule
+                link(.stars, hint: "stars_hint")
             }.toolPanel()
             InspectorToolComponents.section(t("long_tasks"))
             VStack(spacing: 0) {

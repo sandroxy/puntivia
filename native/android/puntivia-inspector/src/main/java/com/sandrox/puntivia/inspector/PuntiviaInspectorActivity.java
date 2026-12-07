@@ -135,6 +135,32 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     com.sandrox.puntivia.map.PlaceAddress inspectedAddress() {
         return context.point == null ? deviceAddress.result : pickedAddress.result;
     }
+    private InspectorStars starStore;
+    InspectorStars stars() { if (starStore == null) starStore = new InspectorStars(this); return starStore; }
+    InspectorPlace currentPlace() { return fix == null ? null : new InspectorPlace(fix.coordinate, ui.s(pv_use_current_position), deviceAddress.result == null ? "" : deviceAddress.result.formatted, ""); }
+    InspectorPlace selectedPlace() {
+        GeoPoint point = context.original == null ? context.point : context.original;
+        return point == null ? null : new InspectorPlace(point, context.name, context.address != null ? context.address : pickedAddress.result == null ? "" : pickedAddress.result.formatted, context.identifier);
+    }
+    void showStar(InspectorStars.Item item, boolean focus) {
+        try { tools.maps.showStar(item, focus); }
+        catch (RuntimeException error) { notification.show(ui.toolbar, InspectorNotification.Kind.ERROR, error.getMessage()); }
+    }
+    void starDisplayedPoint() {
+        InspectorPlace point = selectedPlace(); if (point == null) point = currentPlace(); if (point == null) return;
+        InspectorStars.Item item = new InspectorStars.Item("point:" + point.id(), point.title(), 0, java.util.Collections.singletonList(point));
+        ui.readings.star.setEnabled(false);
+        stars().save(item, error -> {
+            ui.readings.star.setEnabled(true);
+            if (error != null) notification.show(ui.toolbar, InspectorNotification.Kind.ERROR, error.getMessage());
+            else {
+                if (selectedPlace() != null && selectedPlace().id().equals(item.points.get(0).id())) {
+                    context = InspectorMapContext.starred(context.point, item); render();
+                }
+                notification.show(ui.toolbar, InspectorNotification.Kind.SUCCESS, ui.s(pv_starred_notice)); showStar(item, false);
+            }
+        });
+    }
     LocationFix displayedFix() { return fix; }
     private InspectorMapContext context = InspectorMapContext.device();
     private LocationProblem locationError, mapError;
@@ -252,6 +278,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         });
         ui.readings.radius.setOnClickListener(v -> editRadius(this::render));
         ui.readings.range.setOnClickListener(v -> { toggleArea(); render(); });
+        ui.readings.star.setOnClickListener(v -> starDisplayedPoint());
         ui.readings.copy.setOnClickListener(v -> {
             GeoPoint point = context.point != null ? context.point : fix != null ? fix.coordinate : null;
             if (point != null)
@@ -338,6 +365,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         diagnostics.close();
         privacyChanges.close();
         closeMap();
+        if (starStore != null) starStore.close();
         super.onDestroy();
     }
     @Override
@@ -523,15 +551,22 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         centerOnNextFix = false; pendingFocus = null;
         workspaceFocus = () -> map.moveCamera(point, zoom, null, false); applyWorkspaceFocus();
     }
-    private void showWorkspace(Runnable focus) {
+    void showWorkspace(Runnable focus) {
         if (drawing != null) drawing.hideDraft(map);
         drawing = null; refreshDrawing(); centerOnNextFix = false; pendingFocus = null;
         workspaceFocus = focus; projectMap(); applyWorkspaceFocus();
     }
     GeoPoint selectedCoordinate() { return runtime.hasConsent() ? context.point : null; }
     void showWorkspacePoint(GeoPoint point, String name, String identifier, String address) {
-        InspectorMapContext next = InspectorMapContext.point(point, name, identifier, address, null);
+        InspectorMapContext next = InspectorMapContext.point(point, name, identifier, address == null || address.isEmpty() ? null : address, null);
         showWorkspace(() -> select(next));
+    }
+    void showStarPoint(GeoPoint point, InspectorStars.Item item) {
+        InspectorMapContext next = InspectorMapContext.starred(point, item);
+        showWorkspace(() -> select(next));
+    }
+    void detachStar(String id) {
+        if (context.star != null && context.star.id.equals(id)) { context.star = null; render(); }
     }
     void showHistory(InspectorHistoryDatabase.Record record) {
         InspectorMapContext next = InspectorMapContext.history(record, runtime);
@@ -942,6 +977,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         String spoken = picked ? fmt.point(context.point) : fmt.sample(fix);
         if (picked) for (android.util.Pair<Integer,String> field : fields) spoken += "\n" + fmt.row(field.first, field.second);
         ui.readings.update(allowed ? shown : null, picked, spoken, fields, technical);
+        ui.readings.star.setEnabled(context.star == null);
+        ui.readings.star.setText(context.star == null ? pv_star_point : pv_star_saved);
         ui.readings.rangeActions.setVisibility(picked && record == null ? View.VISIBLE : View.GONE);
         ui.readings.radius.setVisibility(referenceArea ? View.VISIBLE : View.GONE);
         showAddress(ui.readings.address, address, record == null ? shown : null, !picked);

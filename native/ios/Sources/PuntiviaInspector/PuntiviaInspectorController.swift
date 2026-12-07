@@ -58,6 +58,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     let mapPreferences: InspectorMapPreferences
     let requestPolicy = InspectorRequestPolicy()
     let drawings = InspectorDrawing()
+    let stars = InspectorStars()
     private var mapWorkspaces = [String: InspectorMapLab]()
     let runtime: PuntiviaLocation
     let policy: InspectorMapHost?
@@ -435,7 +436,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         if result == nil { detail.lookupNearby() }
     }
     func mapTools(for page: InspectorToolsScreen.Page) -> InspectorMapLab {
-        let family = [.routes, .routeDetail, .navConditions].contains(page) ? "routes"
+        let family = [.routes, .navConditions].contains(page) ? "routes"
             : page == .mapSearch ? "places" : page == .offline ? "offline"
             : page == .mapExamples ? "examples" : "objects"
         if let workspace = mapWorkspaces[family] { return workspace }

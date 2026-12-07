@@ -2,13 +2,14 @@ import UIKit
 
 /// The summary stays reachable while the detail scroll view owns its own pan gesture.
 @MainActor final class InspectorMapSheet: UIView {
-  let header = UIControl(), details = UIStackView(), scroll = UIScrollView()
+  let header = InspectorMapHeader(), details = UIStackView(), scroll = UIScrollView()
   let mode = UILabel(), hint = UILabel(), title = UILabel(), subtitle = UILabel(),
     readout = UILabel()
   let metric = UIStackView(), unit = UILabel()
   private let values = UIStackView(), divider = UIView()
   let modeImage = UIImageView(), disclosureImage = UIImageView(), dot = UIView()
   let primary = UIButton(type: .system)
+  let retry = InspectorActionButton(primary: false, compact: true, elevated: false, iconOnly: true)
   var onDetent: (() -> Void)?
   private(set) var expanded = false
   private var viewport: NSLayoutConstraint!
@@ -72,7 +73,12 @@ import UIKit
     dot.widthAnchor.constraint(equalToConstant: 6).isActive = true
     dot.heightAnchor.constraint(equalToConstant: 6).isActive = true
     dot.layer.cornerRadius = 3
-    let words = UIStackView(arrangedSubviews: [title, freshness])
+    retry.setImage(UIImage(systemName: "arrow.clockwise", withConfiguration: UIImage.SymbolConfiguration(pointSize: 18)), for: .normal)
+    retry.contentEdgeInsets = .zero; retry.isHidden = true
+    retry.accessibilityIdentifier = "puntivia.retryLocation"
+    NSLayoutConstraint.activate([retry.widthAnchor.constraint(equalToConstant: 44), retry.heightAnchor.constraint(equalToConstant: 44)])
+    let status = UIStackView(arrangedSubviews: [title, retry]); status.alignment = .center
+    let words = UIStackView(arrangedSubviews: [status, freshness])
     words.axis = .vertical
     words.spacing = 7
     title.font = InspectorStyle.text(18, .semibold)
@@ -103,7 +109,7 @@ import UIKit
     readout.setContentHuggingPriority(.required, for: .horizontal)
     for sub in [grip, meta, values] {
       sub.translatesAutoresizingMaskIntoConstraints = false
-      sub.isUserInteractionEnabled = false
+      sub.isUserInteractionEnabled = sub === values
       header.addSubview(sub)
     }
     details.axis = .vertical
@@ -230,5 +236,13 @@ import UIKit
       settle(next)
     default: break
     }
+  }
+}
+
+/// Labels and stacks defer to the header action; the inline retry keeps its own touch target.
+@MainActor final class InspectorMapHeader: UIControl {
+  override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+    guard let hit = super.hitTest(point, with: event) else { return nil }
+    return hit is UIButton ? hit : self
   }
 }

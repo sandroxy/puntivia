@@ -5,12 +5,11 @@ import SwiftUI
     unowned let screen: InspectorToolsScreen
     @ObservedObject var state: InspectorMapLab
     @ObservedObject var drawings: InspectorDrawing
-    @ObservedObject private var routeState: InspectorMapLab
     @State private var packageToRemove: InspectorMapLab.City?
     @State private var confirmsPackageRemoval = false
+    @State private var clearsDrawings = false
     init(screen: InspectorToolsScreen, state: InspectorMapLab) {
         self.screen = screen; self.state = state; drawings = state.drawings
-        routeState = screen.owner.mapTools(for: .routes)
     }
     private var t: InspectorText { screen.t }
     private func action(_ key: String, _ command: @escaping () throws -> Void) -> some View {
@@ -44,25 +43,16 @@ import SwiftUI
         } else if !screen.owner.runtime.hasConsent {
             Button { screen.owner.accessAction() } label: { InspectorToolComponents.primary(t("grant")) }.accessibilityIdentifier("puntivia.grant")
         } else {
-            if !state.message.isEmpty && screen.page != .routeDetail && (!([.mapSearch, .routes].contains(screen.page)) || state.queryPhase != .loading && state.queryPhase != .loaded && state.message != t("query_failed")) { InspectorToolComponents.receipt(state.message)
+            if !state.message.isEmpty && (!([.mapSearch, .routes].contains(screen.page)) || state.queryPhase != .loading && state.queryPhase != .loaded && state.message != t("query_failed")) { InspectorToolComponents.receipt(state.message)
                 .accessibilityIdentifier("puntivia.mapOutcome").padding(.bottom, 8) }
             switch screen.page {
             case .draw: InspectorDrawingPage(screen: screen, state: state)
-            case .routeDetail:
-                InspectorToolComponents.row(t("selected_route"), hint: state.routeSummary).toolPanel()
-                VStack(spacing: 0) {
-                    action("show_on_map") { state.fitVisibleRoute() }
-                    if state.routeVisible { InspectorToolComponents.rule; action("remove_route") { try state.removeRoute() } }
-                    InspectorToolComponents.rule
-                    action("nav_conditions") { screen.openWorkspace(.navConditions) }
-                }.toolPanel().padding(.top, 12)
             case .mapLab: objects
             case .mapExamples: examples
-            case .mapSearch: placeSearch
             case .routes: routes
             default: offline
             }
-            if [.mapSearch, .routes, .routeDetail].contains(screen.page), !state.queryTechnical.isEmpty {
+            if screen.page == .routes, !state.queryTechnical.isEmpty {
                 InspectorToolComponents.section(t("history_technical"))
                 InspectorToolComponents.receipt(state.queryTechnical).accessibilityIdentifier("puntivia.queryTechnical")
             }
@@ -95,16 +85,13 @@ import SwiftUI
                 .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.restoreObject")
             }
         }.toolPanel().padding(.bottom, 12)
-        commandButton("clear_objects") { try state.clearObjects() }.disabled(drawings.objects.isEmpty)
-        if routeState.routeVisible {
-            commandButton("remove_route") {
-                try routeState.removeRoute(); state.message = t("route_removed")
-            }.padding(.top, 10)
-        }
-        commandButton("clear_example") {
-            try screen.owner.mapTools(for: .mapExamples).clearExampleObjects()
-            state.message = t("clear_example")
-        }.padding(.top, 10)
+        Button { clearsDrawings = true } label: { InspectorToolComponents.action(t("clear_objects"), destructive: true) }.disabled(drawings.objects.isEmpty)
+            .accessibilityIdentifier("puntivia.clear_objects")
+            .alert(t("clear_objects"), isPresented: $clearsDrawings) {
+                Button(t("clear_objects"), role: .destructive) { state.perform { try state.clearObjects() } }.accessibilityIdentifier("puntivia.confirmClearObjects")
+                Button(t("cancel"), role: .cancel) {}
+            } message: { Text(t("drawings_clear_confirm")) }
+
     }
     @ViewBuilder private var examples: some View {
         Text(t("examples_current_hint")).font(InspectorToolComponents.font(12)).foregroundColor(InspectorToolComponents.color(.pvSub)).padding(.bottom, 10)
@@ -130,36 +117,18 @@ import SwiftUI
             }
         }.toolPanel()
     }
-    @ViewBuilder private var placeSearch: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            field("search_term", $state.term, next: true)
-            field("search_region", $state.city)
-        }
-        Text(t("current_city_hint")).font(InspectorToolComponents.font(12)).foregroundColor(InspectorToolComponents.color(.pvSub)).padding(.top, 8)
-        results("place_results")
-    }
     @ViewBuilder private var routes: some View {
-        routeEndpoint(start: true)
-        routeEndpoint(start: false).padding(.top, 10)
-        InspectorChoiceField(t: t, title: t("route_mode"), id: "routeMode", names: InspectorMapLab.routeModes.map(t.callAsFunction),
-                            ids: InspectorMapLab.routeModes, index: state.routeMode) { state.routeMode = $0 }.padding(.top, 14)
+        InspectorPlaceRow(screen: screen, title: t("choose_start"), id: "routeOrigin", place: state.originPlace) { place in state.perform { try state.setEndpoint(start: true, place: place) } }
+        Button { state.swapEndpoints() } label: { Label(t("swap_endpoints"), systemImage: "arrow.up.arrow.down").font(InspectorToolComponents.font(14, .semibold)).frame(maxWidth: .infinity, minHeight: 44) }.accessibilityIdentifier("puntivia.routeSwap")
+        InspectorPlaceRow(screen: screen, title: t("choose_end"), id: "routeDestination", place: state.destinationPlace) { place in state.perform { try state.setEndpoint(start: false, place: place) } }
+        InspectorChoiceField(t: t, title: t("route_mode"), id: "routeMode", names: InspectorMapLab.routeModes.map(t.callAsFunction), ids: InspectorMapLab.routeModes, index: state.routeMode) { state.routeMode = $0 }.padding(.top, 14)
         if state.routeMode == 3 { field("search_region", $state.city).padding(.top, 10) }
         results("view_routes")
-    }
-    private func routeEndpoint(start: Bool) -> some View {
-        VStack(spacing: 0) {
-            InspectorChoiceField(t: t, title: t(start ? "input_start" : "input_end"), id: start ? "routeOrigin" : "routeDestination",
-                names: [t("manual_coordinate"), t("use_current_position"), t("use_selected_position")],
-                ids: ["endpoint.manual", "endpoint.current", "endpoint.selected"], index: start ? state.originSource : state.destinationSource,
-                hint: (start ? state.originSource : state.destinationSource) == 0 ? nil : (start ? state.origin : state.destination) + " · " + state.endpointSystem(start: start), embedded: true) { index in
-                state.perform { try state.useEndpoint(start: start, source: index) }
-            }
-            if (start ? state.originSource : state.destinationSource) == 0 {
-                field("edit_coordinates", start ? $state.origin : $state.destination, embedded: true)
-                    .padding(.horizontal, 16).padding(.bottom, 10)
-                Text(state.endpointSystem(start: start)).font(InspectorToolComponents.font(11)).foregroundColor(InspectorToolComponents.color(.pvSub)).padding(.bottom, 10)
-            }
-        }.toolPanel()
+        if state.routeVisible {
+            if state.queryPhase == .idle { Text(t("route_stale")).font(InspectorToolComponents.font(12)).foregroundColor(InspectorToolComponents.color(.pvSub)).padding(.top, 12) }
+            commandButton("remove_route") { try state.removeRoute() }.padding(.top, 14)
+            action("nav_conditions") { screen.openWorkspace(.navConditions) }.padding(.top, 12)
+        }
     }
     @ViewBuilder private var offline: some View {
         VStack(spacing: 12) {
@@ -246,8 +215,7 @@ import SwiftUI
             title: screen.t(screen.page == .routes ? "plan_route" : "search_action"), enabled: state.canQuery, loading: state.queryPhase == .loading
         ) {
             state.perform {
-                if screen.page == .routes { try state.route(InspectorMapLab.routeModes[state.routeMode]) }
-                else { try state.places() }
+                try state.route(InspectorMapLab.routeModes[state.routeMode])
             }
         })
     }

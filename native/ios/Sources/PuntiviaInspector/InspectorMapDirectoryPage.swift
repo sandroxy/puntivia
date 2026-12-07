@@ -107,7 +107,7 @@ struct InspectorMapGuide: Decodable, Identifiable {
         let t = screen.t
         UI.section(t(InspectorMapGuide.groups[item.group]), aside: item.id)
         UI.row(item.title(t), hint: t(item.task == "navigation" ? "nav_notice" : "component_conditions")).toolPanel()
-        if item.task == "search" {
+        if item.task == "search" && item.preset != "suggest" {
             InspectorGuideSearchPage(screen: screen, preset: item.preset)
         }
         if item.task == "condition" || (item.task == "advanced" && item.destination == nil) {

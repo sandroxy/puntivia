@@ -1,0 +1,122 @@
+package com.sandrox.puntivia.inspector;
+
+import android.content.*;
+import android.database.Cursor;
+import android.database.sqlite.*;
+import android.os.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.function.*;
+import org.json.*;
+
+/** User-authored stars never share diagnostic retention. A serial worker owns persistence. */
+final class InspectorStars implements AutoCloseable {
+    static final class Item {
+        final String id, name;
+        final int kind;
+        final List<InspectorPlace> points;
+        Item(String id, String name, int kind, List<InspectorPlace> points) {
+            this.id = id;
+            this.name = name;
+            this.kind = kind;
+            this.points = new ArrayList<>(points);
+            if (kind < 0 || kind > 2 || points.size() < kind + 1)
+                throw new IllegalArgumentException("Invalid starred geometry");
+        }
+        String title() {
+            return name.isEmpty() ? points.get(0).title() : name;
+        }
+        String detail() {
+            return points.get(0).address;
+        }
+        String json() throws JSONException {
+            JSONArray all = new JSONArray();
+            for (InspectorPlace p : points) all.put(p.json());
+            return new JSONObject().put("id", id).put("name", name).put("kind", kind).put("points", all).toString();
+        }
+        static Item read(String raw) throws JSONException {
+            JSONObject value = new JSONObject(raw);
+            JSONArray all = value.getJSONArray("points");
+            List<InspectorPlace> points = new ArrayList<>();
+            for (int i = 0; i < all.length(); i++) points.add(InspectorPlace.read(all.getJSONObject(i)));
+            return new Item(value.getString("id"), value.getString("name"), value.getInt("kind"), points);
+        }
+    }
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final SQLiteOpenHelper database;
+    private boolean closed;
+    InspectorStars(Context context) {
+        database = new SQLiteOpenHelper(context.getApplicationContext(), "puntivia-stars.sqlite", null, 1) {
+            public void onCreate(SQLiteDatabase db) {
+                db.execSQL("CREATE TABLE stars(id TEXT PRIMARY KEY, name TEXT NOT NULL,address TEXT NOT NULL,kind "
+                           + "INTEGER NOT NULL,updated INTEGER NOT NULL,payload TEXT NOT NULL)");
+                db.execSQL("CREATE INDEX stars_order ON stars(updated DESC,id)");
+            }
+            public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+                throw new IllegalStateException("Unsupported stars schema migration");
+            }
+        };
+    }
+    void load(String query, int offset, boolean pointsOnly, BiConsumer<List<Item>, Exception> callback) {
+        execute(() -> {
+            List<Item> rows = new ArrayList<>();
+            try (Cursor cursor = database.getReadableDatabase().rawQuery(
+                     "SELECT payload FROM stars WHERE (instr(lower(name),lower(?))>0 OR "
+                     + "instr(lower(address),lower(?))>0)"
+                         + (pointsOnly ? " AND kind=0" : "") + " ORDER BY updated DESC,id LIMIT 51 OFFSET ?",
+                     new String[] {query, query, Integer.toString(offset)})) {
+                while (cursor.moveToNext()) rows.add(Item.read(cursor.getString(0)));
+            }
+            return rows;
+        }, callback);
+    }
+    void save(Item item, Consumer<Exception> done) {
+        execute(() -> {
+            ContentValues values = new ContentValues();
+            values.put("id", item.id);
+            values.put("name", item.title());
+            values.put("address", item.detail());
+            values.put("kind", item.kind);
+            values.put("updated", System.currentTimeMillis());
+            values.put("payload", item.json());
+            if (database.getWritableDatabase().insertWithOnConflict(
+                    "stars", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+                == -1)
+                throw new SQLiteException("Unable to save star");
+            return true;
+        }, (value, error) -> done.accept(error));
+    }
+    void remove(Item item, Consumer<Exception> done) {
+        execute(() -> {
+            database.getWritableDatabase().delete("stars", "id=?", new String[] {item.id});
+            return true;
+        }, (value, error) -> done.accept(error));
+    }
+    private <T> void execute(Callable<T> action, BiConsumer<T, Exception> done) {
+        if (closed) {
+            done.accept(null, new IllegalStateException("Stars store is closed"));
+            return;
+        }
+        worker.execute(() -> {
+            T result = null;
+            Exception error = null;
+            try {
+                result = action.call();
+            } catch (Exception failure) {
+                error = failure;
+            }
+            T value = result;
+            Exception failure = error;
+            main.post(() -> {
+                if (!closed)
+                    done.accept(value, failure);
+            });
+        });
+    }
+    public void close() {
+        closed = true;
+        worker.execute(database::close);
+        worker.shutdown();
+    }
+}

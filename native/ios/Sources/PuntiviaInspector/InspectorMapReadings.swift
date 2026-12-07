@@ -3,9 +3,10 @@ import UIKit
 
 /// Short observations are readable without another action inside the expanded map card.
 @MainActor final class InspectorMapReadings {
-  let nearby = InspectorActionButton(), caption = UILabel()
-  let content = UIStackView(), coordinate = UIStackView(), copy = InspectorActionButton(primary: false, compact: true)
-  let address = InspectorAddressView(), radius = InspectorActionButton(primary: false, compact: true), range = InspectorActionButton(primary: false, compact: true)
+  let star = InspectorActionButton(primary: false, compact: true, elevated: false)
+  let nearby = InspectorActionButton(elevated: false), caption = UILabel()
+  let content = UIStackView(), coordinate = UIStackView(), copy = InspectorActionButton(primary: false, compact: true, elevated: false, iconOnly: true)
+  let address = InspectorAddressView(), radius = InspectorActionButton(primary: false, compact: true, elevated: false), range = InspectorActionButton(primary: false, compact: true, elevated: false)
   private let rangeActions = UIStackView()
   private let axes = [UILabel(), UILabel()], numbers = [UILabel(), UILabel()]
   private let essentials = InspectorMapFacts(), observations = InspectorMapFacts(), technical = InspectorMapFacts()
@@ -28,7 +29,7 @@ import UIKit
     coordinate.spacing = 8; coordinate.alignment = .center
     copy.setImage(InspectorStyle.icon("copy", size: 17), for: .normal)
     copy.contentEdgeInsets = .zero
-    NSLayoutConstraint.activate([copy.widthAnchor.constraint(equalToConstant: 46), copy.heightAnchor.constraint(equalToConstant: 46)])
+    NSLayoutConstraint.activate([copy.widthAnchor.constraint(equalToConstant: 44), copy.heightAnchor.constraint(equalToConstant: 44)])
     lines.isAccessibilityElement = true; lines.accessibilityTraits = .staticText
     empty.numberOfLines = 0; empty.font = InspectorStyle.text(13); empty.textColor = .pvMuted
     rangeActions.distribution = .fillEqually; rangeActions.spacing = 8
@@ -46,7 +47,7 @@ import UIKit
     }
     observationTitle.accessibilityIdentifier = "puntivia.mapObservations"
     technicalTitle.accessibilityIdentifier = "puntivia.mapTechnical"
-    [coordinate, empty, address, essentials, rangeActions, nearby,
+    [coordinate, empty, address, essentials, rangeActions, nearby, star,
       observationTitle, observations, technicalTitle, technical].forEach(content.addArrangedSubview)
     content.layoutMargins = .init(top: 0, left: 0, bottom: 8, right: 0)
     content.isLayoutMarginsRelativeArrangement = true
@@ -57,6 +58,7 @@ import UIKit
     axes.forEach { $0.textColor = content.tintColor }
     rangeActions.isHidden = !picked; coordinate.isHidden = point == nil
     empty.text = text("no_fix"); empty.isHidden = point != nil
+    star.isHidden = point == nil; star.setTitle(text("star_point"), for: .normal); star.setImage(UIImage(systemName: "star"), for: .normal); star.accessibilityIdentifier = "puntivia.starPoint"
     nearby.isHidden = point == nil; nearby.setTitle(text("reverse_pick"), for: .normal)
     if let point {
       caption.text = text("geo_axes") + "  ·  " + point.coordinateSystem.displayName

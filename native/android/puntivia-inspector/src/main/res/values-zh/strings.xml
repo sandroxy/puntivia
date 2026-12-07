@@ -315,12 +315,12 @@
     <string name="pv_access_precise_key">宿主用途键</string>
     <string name="pv_provider_condition">组件与现场证据</string>
     <string name="pv_risk_query">查看本次样本风险观测</string>
-    <string name="pv_map_lab">地图对象</string>
+    <string name="pv_map_lab">地图绘制</string>
     <string name="pv_map_search">地点检索</string>
     <string name="pv_route_preview">路线规划</string>
     <string name="pv_offline_maps">离线底图</string>
     <string name="pv_maps_section">地图能力</string>
-    <string name="pv_map_objects">地图对象</string>
+    <string name="pv_map_objects">地图绘制</string>
     <string name="pv_draw_sample">绘制参考点线面</string>
     <string name="pv_replace_sample">更新参考点线面</string>
     <string name="pv_clear_objects">清除绘制对象</string>

@@ -119,7 +119,7 @@ final class InspectorMapDirectory {
                       layout.u.s(task.equals("navigation") ? pv_nav_notice : pv_component_conditions), 0, null)
                 .value(selected.optString("id"));
         String preset = selected.optString("preset");
-        if (task.equals("search"))
+        if (task.equals("search") && !preset.equals("suggest"))
             queries.show(preset);
         Page target;
         switch (task) {

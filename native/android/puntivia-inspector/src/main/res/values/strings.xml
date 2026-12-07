@@ -316,12 +316,12 @@
     <string name="pv_access_precise_key">Host purpose key</string>
     <string name="pv_provider_condition">Availability and field evidence</string>
     <string name="pv_risk_query">Read risk from this sample</string>
-    <string name="pv_map_lab">Map objects</string>
+    <string name="pv_map_lab">Map drawing</string>
     <string name="pv_map_search">Place search</string>
     <string name="pv_route_preview">Route planning</string>
     <string name="pv_offline_maps">Offline basemaps</string>
     <string name="pv_maps_section">Map tools</string>
-    <string name="pv_map_objects">Map objects</string>
+    <string name="pv_map_objects">Map drawing</string>
     <string name="pv_draw_sample">Draw reference objects</string>
     <string name="pv_replace_sample">Update reference objects</string>
     <string name="pv_clear_objects">Clear drawn objects</string>

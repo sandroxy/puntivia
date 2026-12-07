@@ -77,13 +77,6 @@ import SwiftUI
                 opt.city = city
                 opt.district = term
                 try submit(MapQueries.district(opt)) { $0.name }
-            case "suggest":
-                let opt = BMKSuggestionSearchOption()
-                opt.cityname = city
-                opt.keyword = term
-                try submit(MapQueries.suggestions(opt)) {
-                    ($0.suggestionList ?? []).compactMap(\.key).joined(separator: "\n")
-                }
             default: break
             }
         } catch let error as LocationProblem { receipt = t.problem(error) } catch {
@@ -101,7 +94,7 @@ import SwiftUI
     @State private var city = ""
     @State private var coordinate = ""
     private var needsPoint: Bool { ["aoi", "building", "pickup"].contains(preset) }
-    private var needsCity: Bool { ["bus", "district", "suggest"].contains(preset) }
+    private var needsCity: Bool { ["bus", "district"].contains(preset) }
     private var t: InspectorText { screen.t }
     private func field(_ name: String, _ binding: Binding<String>) -> some View {
         InspectorInputField(t: t, title: t(name),

@@ -3,8 +3,10 @@ import UIKit
 /// Shared action states keep the accent unchanged and feedback inside one explicit shape.
 @MainActor final class InspectorActionButton: UIButton {
   private let primary: Bool
-  init(primary: Bool = true, compact: Bool = false) {
+  private let elevated: Bool, iconOnly: Bool
+  init(primary: Bool = true, compact: Bool = false, elevated: Bool = true, iconOnly: Bool = false) {
     self.primary = primary
+    self.elevated = elevated; self.iconOnly = iconOnly
     super.init(frame: .zero)
     titleLabel?.font = InspectorStyle.text(15, .semibold)
     titleLabel?.adjustsFontForContentSizeCategory = true
@@ -44,9 +46,9 @@ import UIKit
     setTitleColor(foreground, for: .normal); setTitleColor(foreground, for: .highlighted)
     setTitleColor(.pvMuted, for: .disabled)
     imageView?.tintColor = isEnabled ? foreground : .pvMuted
-    backgroundColor = !isEnabled ? .pvWash : primary ? accent : .pvButtonSurface
-    InspectorStyle.elevation(self, active: isEnabled, pressed: isHighlighted)
-    layer.borderWidth = primary ? 0 : 0.5
+    backgroundColor = iconOnly ? (isHighlighted ? .pvWash : .clear) : !isEnabled ? .pvWash : primary ? accent : .pvButtonSurface
+    InspectorStyle.elevation(self, active: isEnabled && elevated, pressed: isHighlighted)
+    layer.borderWidth = primary || iconOnly ? 0 : 0.5
     layer.borderColor = UIColor.pvLine.withAlphaComponent(0.65).resolvedColor(with: traitCollection).cgColor
   }
 }

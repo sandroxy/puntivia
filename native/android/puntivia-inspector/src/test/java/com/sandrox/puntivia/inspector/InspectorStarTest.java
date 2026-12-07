@@ -1,0 +1,33 @@
+package com.sandrox.puntivia.inspector;
+
+import com.sandrox.puntivia.location.*;
+import java.util.*;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+import static org.junit.Assert.*;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(manifest = Config.NONE, sdk = 28)
+public final class InspectorStarTest {
+    @Test public void persistenceKeepsTaggedCoordinatesReadableNamesAndAllGeometryKinds() throws Exception {
+        List<InspectorPlace> points = new ArrayList<>();
+        for (CoordinateSystem system : CoordinateSystem.values())
+            points.add(new InspectorPlace(new GeoPoint(31.234567891234, 121.456789012345, system), "Name", "Address", "uid"));
+        for (int kind = 0; kind < 3; kind++) {
+            InspectorStars.Item item = new InspectorStars.Item("local-id", "Shape", kind, points.subList(0, kind + 1));
+            InspectorStars.Item read = InspectorStars.Item.read(item.json());
+            assertEquals(item.id, read.id); assertEquals(kind, read.kind); assertEquals("Shape", read.title());
+            for (int i = 0; i < read.points.size(); i++) {
+                assertEquals(points.get(i).point.coordinateSystem, read.points.get(i).point.coordinateSystem);
+                assertEquals(points.get(i).point.latitude, read.points.get(i).point.latitude, 0);
+                assertEquals(points.get(i).point.longitude, read.points.get(i).point.longitude, 0);
+                assertEquals("Address", read.points.get(i).detail());
+            }
+        }
+        assertThrows(IllegalArgumentException.class, () -> new InspectorStars.Item("bad", "", 2, points.subList(0, 1)));
+        org.json.JSONObject invalid = points.get(0).json().put("system", "unknown");
+        assertThrows(org.json.JSONException.class, () -> InspectorPlace.read(invalid));
+    }
+}

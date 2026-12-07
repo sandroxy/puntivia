@@ -25,11 +25,15 @@ final class InspectorTaskMenu {
         link(coordinates, Page.GEOCODING, pv_geocoding, "geocoding", pv_geocoding_hint);
         link(coordinates, Page.REVERSE_GEOCODING, pv_reverse_geocoding, "reverse_geocoding", pv_reverse_geocoding_hint);
         link(coordinates, Page.COORDINATE_CONVERSION, pv_coordinate_conversion, "coordinate_conversion", pv_coordinate_conversion_hint);
-        layout.section(pv_map_tasks);
+        link(coordinates, Page.TWO_POINT_DISTANCE, pv_two_point_distance, "two_point_distance", pv_distance_hint);
+        layout.section(pv_places_routes);
         LinearLayout tasks = layout.panel();
         link(tasks, Page.MAP_SEARCH, pv_map_search, "map_search", pv_hint_places);
         link(tasks, Page.ROUTES, pv_routes_planning, "route_preview", pv_hint_routes);
-        link(tasks, Page.MAP_LAB, pv_map_lab, "map_lab", pv_objects_hint);
+        layout.section(pv_map_markup);
+        LinearLayout markup = layout.panel();
+        link(markup, Page.MAP_LAB, pv_map_lab, "map_lab", pv_objects_hint);
+        link(markup, Page.STARS, pv_stars, "stars", pv_stars_hint);
         layout.section(pv_long_tasks);
         LinearLayout ongoing = layout.panel();
         link(ongoing, Page.FENCES, pv_fence_monitor, "fence_monitor", 0);
