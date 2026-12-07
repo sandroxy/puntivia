@@ -150,7 +150,8 @@ final class InspectorMapDirectory {
                     layout.note(layout.u.s(pv_advanced_resources));
                 break;
             case "utilities":
-                target = preset.equals("convert") ? null : Page.MAP_LAB;
+                target = preset.equals("convert") ? null : preset.equals("measure") ? Page.TWO_POINT_DISTANCE
+                        : preset.equals("contain") ? Page.MAP_EXAMPLES : Page.MAP_LAB;
                 break;
             default:
                 target = (task.equals("canvas") && preset.equals("normal"))
@@ -160,7 +161,11 @@ final class InspectorMapDirectory {
             layout.button(layout.page, pv_use_native, "guide.open", R.drawable.pv_chevron, showMap, false);
         else if (target != null)
             layout.button(
-                    layout.page, pv_use_native, "guide.open", R.drawable.pv_chevron, () -> tools.open(target), false);
+                    layout.page, task.equals("utilities") && preset.equals("measure") ? pv_two_point_distance : pv_use_native,
+                    "guide.open", R.drawable.pv_chevron, () -> tools.open(target), false);
+        if (task.equals("utilities") && preset.equals("measure"))
+            layout.button(layout.page, pv_map_geometry_analysis, "guide.geometry", R.drawable.pv_chevron,
+                    () -> tools.open(Page.MAP_EXAMPLES), false);
         layout.button(layout.page, pv_guide_entry, "guide.provider", R.drawable.pv_chevron, () -> {
             Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(selected.optString("url")));
             if (intent.resolveActivity(layout.u.context.getPackageManager()) != null)

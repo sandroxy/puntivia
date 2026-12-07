@@ -50,7 +50,7 @@ import UIKit
             state.message = t("map_heat") + " · \(points.count)"
         case "map_run_trace": try showTrace()
         case "map_hide_render": try clear(); state.message = t(operation)
-        case "map_measure": try measure()
+        case "map_geometry_analysis": try analyzeGeometry()
         case "map_favorites": state.message = t(operation) + " · \(try utilities().favorites().count)"
         case "map_store_point": try save()
         case "map_delete_saved":
@@ -110,13 +110,12 @@ import UIKit
         trace?.delegate = nil; trace = nil
         try map.removeObject("reference-trace"); try map.setHeatmap(nil)
     }
-    private func measure() throws {
+    private func analyzeGeometry() throws {
         let u = try utilities()
         let a = try state.example(0,0), b = try state.example(0.01,0), c = try state.example(0,0.01)
-        let distance = Int(try u.distanceMeters(a,b).rounded())
         let area = Int(try u.areaSquareMeters([a,b,c]).rounded())
         let inside = try u.contains([a,b,c], point: state.example(0.002,0.002))
-        state.message = t("distance_m") + " · \(distance)\n" + t("map_area_m2") + " · \(area)\n" + t("map_contains") + " · \(inside)"
+        state.message = t("map_area_m2") + " · \(area)\n" + t("map_contains") + " · \(inside)"
     }
     private func save() throws {
         let u = try utilities()

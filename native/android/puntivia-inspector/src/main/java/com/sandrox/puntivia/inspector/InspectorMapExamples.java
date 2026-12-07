@@ -41,7 +41,7 @@ final class InspectorMapExamples {
         page.drawingAction(render, pv_map_hide_render, () -> { clear(); page.exampleStatus(host.ui.s(pv_map_hide_render)); });
         layout.section(pv_map_utilities);
         LinearLayout tools = layout.panel();
-        page.action(tools, pv_map_measure, this::measure);
+        page.action(tools, pv_map_geometry_analysis, this::analyzeGeometry);
         page.action(tools, pv_map_favorites, () -> page.exampleStatus(host.ui.s(pv_map_favorites) + " · " + utilities().favorites().size()));
         page.action(tools, pv_map_store_point, this::save);
         page.action(tools, pv_map_delete_saved, () -> {
@@ -92,12 +92,11 @@ final class InspectorMapExamples {
         for (String id : clusterIds) map.objects.remove(id);
         clusterIds.clear(); map.rendering.removeTrace("reference"); map.rendering.heatmap(null);
     }
-    private void measure() {
+    private void analyzeGeometry() {
         MapUtilities tools = utilities();
         GeoPoint a = page.example(0, 0), b = page.example(.01, 0), c = page.example(0, .01);
         List<GeoPoint> triangle = Arrays.asList(a, b, c);
-        page.exampleStatus(host.ui.s(pv_distance_m) + " · " + Math.round(tools.distanceMeters(a,b))
-                + "\n" + host.ui.s(pv_map_area_m2) + " · " + Math.round(tools.areaSquareMeters(triangle))
+        page.exampleStatus(host.ui.s(pv_map_area_m2) + " · " + Math.round(tools.areaSquareMeters(triangle))
                 + "\n" + host.ui.s(pv_map_contains) + " · " + tools.contains(triangle, page.example(.002,.002)));
     }
     private void save() {

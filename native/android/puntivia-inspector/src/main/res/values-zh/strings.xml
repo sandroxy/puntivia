@@ -349,7 +349,6 @@
     <string name="pv_remove_package">移除底图包</string>
     <string name="pv_remove_package_confirm">移除后，如需再次离线使用此底图，需要重新下载。</string>
     <string name="pv_city_id">城市 ID</string>
-    <string name="pv_distance_m">距离（米）</string>
     <string name="pv_time_s">用时（秒）</string>
     <string name="pv_read_options">当前地图设置</string>
     <string name="pv_map_scroll">平移</string>
@@ -374,7 +373,7 @@
     <string name="pv_map_select_route">路线</string>
     <string name="pv_sdk_ready">底图已就绪</string>
     <string name="pv_map_utilities">空间工具</string>
-    <string name="pv_map_measure">测量参考几何</string>
+    <string name="pv_map_geometry_analysis">面积与包含关系</string>
     <string name="pv_map_favorites">收藏地点</string>
     <string name="pv_map_store_point">收藏参考点</string>
     <string name="pv_map_delete_saved">移除本次收藏</string>

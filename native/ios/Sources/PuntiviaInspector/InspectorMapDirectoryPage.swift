@@ -27,7 +27,7 @@ struct InspectorMapGuide: Decodable, Identifiable {
         case "navigation": return .navConditions
         case "condition": return nil
         case "advanced": return ["cluster", "heat", "track", "trail", "motion"].contains(preset) ? .mapLab : nil
-        case "utilities": return preset == "convert" ? nil : .mapLab
+        case "utilities": return preset == "convert" ? nil : preset == "measure" ? .twoPointDistance : .mapLab
         default: return .mapLab
         }
     }

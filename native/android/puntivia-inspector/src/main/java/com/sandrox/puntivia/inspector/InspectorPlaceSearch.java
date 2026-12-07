@@ -28,6 +28,7 @@ final class InspectorPlaceSearch {
     int scope;
     String categoryTag = "";
     InspectorPlace center;
+    private GeoPoint submittedCenter;
     java.util.function.Supplier<InspectorPlace> resolveCenter;
     boolean busy, searched, more;
     final List<Candidate> rows = new ArrayList<>();
@@ -73,6 +74,7 @@ final class InspectorPlaceSearch {
         error = "";
         technical = "";
         nextPage = 0;
+        submittedCenter = null;
         changed.run();
         if (suggest && !term.trim().isEmpty() && !city.trim().isEmpty()) {
             delay = this::suggest;
@@ -141,18 +143,19 @@ final class InspectorPlaceSearch {
         }
     }
     void run(boolean append) {
-        if (!valid() || busy)
+        if (!valid() || busy || (append && !more))
             return;
         try {
             close();
             int token = revision, page = append ? nextPage : 0;
             if (!append) {
                 rows.clear();
+                searched = false;
                 nextPage = 0;
                 more = false;
+                submittedCenter = null;
             }
             busy = true;
-            searched = true;
             error = "";
             technical = "";
             changed.run();
@@ -167,7 +170,13 @@ final class InspectorPlaceSearch {
                         .pageCapacity(20)
                         .pageNum(page));
             else {
-                GeoPoint point = (resolveCenter == null ? center : resolveCenter.get()).mapPoint(host.runtime);
+                GeoPoint point = captureCenter(append, () -> {
+                    InspectorPlace place = resolveCenter == null ? center : resolveCenter.get();
+                    if (place == null) throw new LocationProblem("missingCoordinate", "placeSearch", "Search centre is unavailable");
+                    GeoPoint resolved = place.mapPoint(host.runtime);
+                    center = place;
+                    return resolved;
+                });
                 query = MapQueries.nearbyPlaces(new PoiNearbySearchOption()
                         .location(new LatLng(point.latitude, point.longitude))
                         .keyword(term.trim())
@@ -182,6 +191,7 @@ final class InspectorPlaceSearch {
                     if (token != revision)
                         return;
                     busy = false;
+                    searched = true;
                     technical = query.operation + " · " + result.error;
                     if (result.error == SearchResult.ERRORNO.RESULT_NOT_FOUND) {
                         more = false;
@@ -222,14 +232,23 @@ final class InspectorPlaceSearch {
         }
     }
     String detail(Candidate row) {
-        if (scope != 0 || center == null || row.place == null)
+        if (scope != 0 || submittedCenter == null || row.place == null)
             return row.address;
         try {
-            double distance = center.mapPoint(host.runtime).distanceTo(row.place.mapPoint(host.runtime));
+            double distance = submittedCenter.distanceTo(row.place.mapPoint(host.runtime));
             return (row.address.isEmpty() ? "" : row.address + " · ")
                 + host.getString(pv_places_distance, host.fmt.distance(distance));
         } catch (RuntimeException error) {
             return row.address;
         }
+    }
+    /** A fresh search resolves once; pagination, retry and resumed reading retain the same centre. */
+    GeoPoint captureCenter(boolean append, java.util.function.Supplier<GeoPoint> resolve) {
+        if (!append) {
+            submittedCenter = null;
+            submittedCenter = Objects.requireNonNull(resolve.get(), "Search centre is unavailable");
+        }
+        if (submittedCenter == null) throw new LocationProblem("missingCoordinate", "placeSearch", "Search centre is unavailable");
+        return submittedCenter;
     }
 }

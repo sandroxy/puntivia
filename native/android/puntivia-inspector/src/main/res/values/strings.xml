@@ -350,7 +350,6 @@
     <string name="pv_remove_package">Remove package</string>
     <string name="pv_remove_package_confirm">Removing this map means it must be downloaded again before it can be used offline.</string>
     <string name="pv_city_id">City ID</string>
-    <string name="pv_distance_m">Distance (m)</string>
     <string name="pv_time_s">Duration (s)</string>
     <string name="pv_read_options">Current map settings</string>
     <string name="pv_map_scroll">Pan</string>
@@ -375,7 +374,7 @@
     <string name="pv_map_select_route">Route</string>
     <string name="pv_sdk_ready">Basemap ready</string>
     <string name="pv_map_utilities">Spatial tools</string>
-    <string name="pv_map_measure">Measure reference geometry</string>
+    <string name="pv_map_geometry_analysis">Area and containment</string>
     <string name="pv_map_favorites">Saved places</string>
     <string name="pv_map_store_point">Save reference point</string>
     <string name="pv_map_delete_saved">Remove this saved point</string>

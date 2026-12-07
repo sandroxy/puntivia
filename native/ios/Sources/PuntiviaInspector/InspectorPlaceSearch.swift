@@ -29,6 +29,7 @@ import SwiftUI
     didSet { if oldValue != radius { edited(suggest: suggestionsEnabled) } }
   }
   @Published var center: InspectorPlace?
+  private var submittedCenter: GeoPoint?
   @Published private(set) var rows = [Candidate]()
   @Published private(set) var busy = false
   @Published private(set) var searched = false
@@ -67,6 +68,7 @@ import SwiftUI
     error = nil
     technical = nil
     nextPage = 0
+    submittedCenter = nil
     guard suggest, !term.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
       !city.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     else { return }
@@ -114,17 +116,18 @@ import SwiftUI
     } catch { failed(error) }
   }
   func run(append: Bool = false, keyword selectedKeyword: String? = nil) {
-    guard valid, !busy else { return }
+    guard valid, !busy, !append || more else { return }
     close()
     let token = revision
     let page = append ? nextPage : 0
     if !append {
       rows = []
+      searched = false
       nextPage = 0
       more = false
+      submittedCenter = nil
     }
     busy = true
-    searched = true
     error = nil
     technical = nil
     do {
@@ -145,8 +148,12 @@ import SwiftUI
         o.pageSize = 20
         query = MapQueries.placesInCity(o)
       } else {
-        guard let center = try owner.resolvedPlace("searchCenter", fallback: center) else { throw LocationProblem("missingCoordinate", stage: "placeSearch") }
-        let point = try center.mapPoint(owner.runtime)
+        let point = try captureCenter(append: append) {
+          guard let place = try owner.resolvedPlace("searchCenter", fallback: center) else { throw LocationProblem("missingCoordinate", stage: "placeSearch") }
+          let resolved = try place.mapPoint(owner.runtime)
+          center = place
+          return resolved
+        }
         let o = BMKPOINearbySearchOption()
         o.location = CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
         o.keywords = [keyword]
@@ -160,6 +167,7 @@ import SwiftUI
       request = try service.submit(query, timeoutMs: 30000) { [weak self] result in
         guard let self, self.revision == token else { return }
         self.busy = false
+        self.searched = true
         do {
           let response = try result.get()
           if response.providerCode == Int(BMK_SEARCH_RESULT_NOT_FOUND.rawValue) {
@@ -194,13 +202,22 @@ import SwiftUI
     technical = (error as? LocationProblem).map(owner.copy.problem) ?? error.localizedDescription
   }
   func detail(_ row: Candidate) -> String {
-    guard scope == 0, let origin = center, let place = row.place,
-      let a = try? origin.mapPoint(owner.runtime), let b = try? place.mapPoint(owner.runtime),
+    guard scope == 0, let a = submittedCenter, let place = row.place,
+      let b = try? place.mapPoint(owner.runtime),
       let metres = try? a.distance(to: b)
     else { return row.address }
     return [
       row.address, String(format: owner.copy("places_distance"), owner.copy.distance(metres)),
     ].filter { !$0.isEmpty }.joined(separator: " · ")
+  }
+  /// A fresh search resolves once; pagination, retry and resumed reading retain the same centre.
+  func captureCenter(append: Bool, resolve: () throws -> GeoPoint) throws -> GeoPoint {
+    if !append {
+      submittedCenter = nil
+      submittedCenter = try resolve()
+    }
+    guard let submittedCenter else { throw LocationProblem("missingCoordinate", stage: "placeSearch") }
+    return submittedCenter
   }
 }
 

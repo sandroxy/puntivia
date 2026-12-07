@@ -168,8 +168,10 @@ struct InspectorRoutePlan: Identifiable {
             }
         }.sheet(item: $details) { route in
             InspectorSheet(t: screen.t, title: screen.t("route_details"), close: { details = nil }) {
-                Text(route.title).font(UI.font(17, .semibold))
-                Text(screen.t(route.mode) + " · " + route.summary(screen.t)).font(UI.font(13)).foregroundColor(UI.color(.pvSub)).padding(.bottom, 12)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(route.title).font(UI.font(17, .semibold))
+                    Text(screen.t(route.mode) + " · " + route.summary(screen.t)).font(UI.font(13)).foregroundColor(UI.color(.pvSub))
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 12)
                 ForEach(route.legs) { leg in
                     let compactDistance = ["plan_walk", "plan_cycle", "plan_drive"].contains(leg.mode) && leg.title == screen.t(leg.mode)
                     let distance = screen.t.distance(Double(leg.step.distance))

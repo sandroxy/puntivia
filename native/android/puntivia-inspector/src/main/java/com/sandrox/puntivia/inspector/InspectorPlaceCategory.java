@@ -70,7 +70,6 @@ final class InspectorPlaceCategory {
         InspectorToolLayout.Row back = layout.command(sheet.content, "categoryBack", layout.u.s(pv_category_back), "", R.drawable.pv_back, false, () -> root(sheet));
         back.view.setPadding(0, layout.u.dp(14), 0, layout.u.dp(14));
         back.view.setBackgroundColor(android.graphics.Color.TRANSPARENT);
-        layout.gap(sheet.content, 8);
         JSONArray children = group.optJSONArray("children");
         String[] names = new String[children.length()+1], ids = new String[names.length], tags = new String[names.length];
         tags[0] = group.optString("tag"); names[0] = layout.u.s(pv_category_entire) + " · " + name(group);

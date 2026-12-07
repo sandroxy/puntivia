@@ -75,7 +75,7 @@ import SwiftUI
         }.toolPanel()
         InspectorToolComponents.section(t("map_utilities"))
         VStack(spacing: 0) {
-            ForEach(["map_measure", "map_favorites", "map_store_point", "map_delete_saved"], id: \.self) { key in
+            ForEach(["map_geometry_analysis", "map_favorites", "map_store_point", "map_delete_saved"], id: \.self) { key in
                 action(key) { try state.examples?.run(key) }
                 if key != "map_delete_saved" { InspectorToolComponents.rule }
             }

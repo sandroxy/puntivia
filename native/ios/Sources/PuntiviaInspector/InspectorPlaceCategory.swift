@@ -36,13 +36,14 @@ struct InspectorPlaceCategory: Decodable {
         }.buttonStyle(InspectorRowStyle()).toolPanel().accessibilityIdentifier("puntivia.placeCategory")
         .sheet(isPresented: $presented) {
             InspectorSheet(t: t, title: t("place_category"), close: { presented = false }) {
+              VStack(alignment: .leading, spacing: 0) {
                 if let group {
                     let category = InspectorPlaceCategory.all[group]
                     Button { self.group = nil } label: {
                         Label(t("category_back"), systemImage: "chevron.left").font(UI.font(15, .medium))
                             .foregroundColor(.accentColor)
                             .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading).contentShape(Rectangle())
-                    }.padding(.bottom, 8).accessibilityIdentifier("puntivia.categoryBack")
+                    }.accessibilityIdentifier("puntivia.categoryBack")
                     InspectorChoiceOptions(
                         names: [t("category_entire") + " · " + (t.usesChineseLabels ? category.tag : category.en)] + category.children.map { t.usesChineseLabels ? $0.tag : $0.en },
                         ids: ["category." + category.tag] + category.children.map { "category." + $0.tag },
@@ -61,6 +62,7 @@ struct InspectorPlaceCategory: Decodable {
                         else { group = index - 1 }
                     }
                 }
+              }
             }.buttonStyle(InspectorRowStyle())
         }
     }

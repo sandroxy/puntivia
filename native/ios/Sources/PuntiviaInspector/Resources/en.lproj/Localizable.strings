@@ -343,7 +343,6 @@
 "remove_package" = "Remove package";
 "remove_package_confirm" = "Removing this map means it must be downloaded again before it can be used offline.";
 "city_id" = "City ID";
-"distance_m" = "Distance (m)";
 "time_s" = "Duration (s)";
 "read_options" = "Current map settings";
 "map_scroll" = "Pan";
@@ -368,7 +367,7 @@
 "map_select_route" = "Route";
 "sdk_ready" = "Basemap ready";
 "map_utilities" = "Spatial tools";
-"map_measure" = "Measure reference geometry";
+"map_geometry_analysis" = "Area and containment";
 "map_favorites" = "Saved places";
 "map_store_point" = "Save reference point";
 "map_delete_saved" = "Remove this saved point";
