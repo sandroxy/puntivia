@@ -27,11 +27,12 @@ import SwiftUI
     @Published private(set) var objects = [Shape]()
     @Published var removed: Shape?
     private var sequence = 0
-    func save(id: String?, name: String, kind: Kind, points: [GeoPoint], map: PuntiviaMap) throws {
+    func save(id: String?, name: String, unnamed: String, kind: Kind, points: [GeoPoint], map: PuntiviaMap) throws {
         guard points.count >= kind.rawValue + 1 else { throw LocationProblem("missingVertices", stage: "drawing") }
         if id == nil { sequence += 1 }
         let key = id ?? "shape-\(sequence)"
-        let shape = Shape(id: key, name: name.isEmpty ? key : name, kind: kind, points: points)
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let shape = Shape(id: key, name: trimmed.isEmpty ? unnamed + " " + key.replacingOccurrences(of: "shape-", with: "") : trimmed, kind: kind, points: points)
         try shape.draw(on: map)
         if let index = objects.firstIndex(where: { $0.id == key }) {
             objects[index] = shape
@@ -63,7 +64,7 @@ import SwiftUI
     private var t: InspectorText { screen.t }
     var body: some View {
         Text(t("geometry_notice")).font(UI.font(13)).foregroundColor(UI.color(.pvSub))
-        InspectorInputField(t: t, title: t("object_name"), placeholder: String(format: t("input_enter"), t("object_name")),
+        InspectorInputField(t: t, title: t("object_name"), placeholder: t("object_name_placeholder"),
             id: "objectName", text: $state.objectName)
             .padding(.vertical, 12).onChange(of: state.objectName) { _ in screen.owner.mapScreen.refreshWorkspace() }
         InspectorChoiceField(t: t, title: t("geometry_kind"), id: "shapeChoice",
@@ -81,7 +82,7 @@ import SwiftUI
                 state.undoVertex()
             } label: {
                 UI.command(t("undo_vertex"), icon: "back")
-            }.accessibilityIdentifier("puntivia.undoVertex")
+            }.disabled(state.vertices.isEmpty).accessibilityIdentifier("puntivia.undoVertex")
             if let id = state.objectID {
                 UI.rule
                 Button {
@@ -96,6 +97,10 @@ import SwiftUI
                 }.accessibilityIdentifier("puntivia.removeObject")
             }
         }.buttonStyle(InspectorRowStyle()).toolPanel()
+        if let id = state.objectID {
+            UI.row(t("object_id"), value: id).accessibilityElement(children: .combine)
+                .accessibilityIdentifier("puntivia.objectIdentifier")
+        }
     }
 }
 

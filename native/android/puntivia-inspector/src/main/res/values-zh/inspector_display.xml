@@ -203,4 +203,10 @@
     <string name="pv_hint_places">按关键词查找附近或指定城市的地点</string>
     <string name="pv_hint_routes">算路、比较及预览路线</string>
     <string name="pv_only_single_path">仅适用于独立单次定位</string>
+    <string name="pv_place_keyword_placeholder">输入地点名称或关键词</string>
+    <string name="pv_places_no_result">未找到地点，可换个关键词或搜索范围。</string>
+    <string name="pv_routes_no_result">未找到可用路线，可调整起终点或出行方式。</string>
+    <string name="pv_object_name_placeholder">选填，留空按图形类型编号命名</string>
+    <string name="pv_geometry_point_count">%1$d 个点</string>
+    <string name="pv_drawings_cleared">已清除绘制对象</string>
 </resources>

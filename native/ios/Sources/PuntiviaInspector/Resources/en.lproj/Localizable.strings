@@ -696,7 +696,7 @@
 "history_out_of_order" = "Out-of-order sample · discarded";
 "history_map_unavailable" = "This record cannot be shown on the current map. Its original coordinates remain available to read and copy. If conversion is unsupported, choose the recorded coordinate system in Location configuration and restart the app.";
 "query_loading" = "Searching…";
-"query_failed" = "The request did not succeed. Adjust the inputs and retry; the original response is in Technical details.";
+"query_failed" = "Query failed. Check the inputs or try again later.";
 "query_cancelled" = "Request cancelled. Submit again to retry.";
 "query_count" = "Found %d results";
 "search_empty_hint" = "Enter a keyword, then tap Search at the top right.";
@@ -901,3 +901,15 @@
 
 "coordinate_map_hint" = "Tap coordinates to view on map";
 "coordinate_map_failed" = "Unable to show this point on the map.";
+
+"place_keyword_placeholder" = "Enter a place name or keyword";
+
+"places_no_result" = "No places found. Try another keyword or search area.";
+
+"routes_no_result" = "No routes found. Try different endpoints or a travel mode.";
+
+"object_name_placeholder" = "Optional; unnamed shapes use their type and number";
+
+"geometry_point_count" = "Points: %d";
+
+"drawings_cleared" = "Drawings cleared";

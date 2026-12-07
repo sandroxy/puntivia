@@ -14,7 +14,7 @@
     <string name="pv_history_out_of_order">Out-of-order sample · discarded</string>
     <string name="pv_history_map_unavailable">This record cannot be shown on the current map. Its original coordinates remain available to read and copy. If conversion is unsupported, choose the recorded coordinate system in Location configuration and restart the app.</string>
     <string name="pv_query_loading">Searching…</string>
-    <string name="pv_query_failed">The request did not succeed. Adjust the inputs and retry; the original response is in Technical details.</string>
+    <string name="pv_query_failed">Query failed. Check the inputs or try again later.</string>
     <string name="pv_query_cancelled">Request cancelled. Submit again to retry.</string>
     <string name="pv_query_count">Found %d results</string>
     <string name="pv_search_empty_hint">Enter a keyword, then tap Search at the top right.</string>

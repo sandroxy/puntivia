@@ -31,7 +31,7 @@ import SwiftUI
     }
     private func field(_ key: String, _ value: Binding<String>, embedded: Bool = false, next: Bool = false) -> some View {
         InspectorInputField(t: t, title: t(key),
-            placeholder: key == "edit_coordinates" ? t("input_coordinate") : String(format: t("input_enter"), t(key)),
+            placeholder: key == "edit_coordinates" ? t("input_coordinate") : key == "search_term" ? t("place_keyword_placeholder") : String(format: t("input_enter"), t(key)),
             id: key, text: value, kind: key == "edit_coordinates" ? .coordinate : .text,
             helper: key == "edit_coordinates" ? t("input_coordinates_hint") : "", embedded: embedded, next: next)
     }
@@ -44,7 +44,7 @@ import SwiftUI
         } else if !screen.owner.runtime.hasConsent {
             Button { screen.owner.accessAction() } label: { InspectorToolComponents.primary(t("grant")) }.accessibilityIdentifier("puntivia.grant")
         } else {
-            if !state.message.isEmpty && screen.page != .routeDetail && (!([.mapSearch, .routes].contains(screen.page)) || ![t("query_loading"), t("query_failed")].contains(state.message)) { InspectorToolComponents.receipt(state.message)
+            if !state.message.isEmpty && screen.page != .routeDetail && (!([.mapSearch, .routes].contains(screen.page)) || state.queryPhase != .loading && state.queryPhase != .loaded && state.message != t("query_failed")) { InspectorToolComponents.receipt(state.message)
                 .accessibilityIdentifier("puntivia.mapOutcome").padding(.bottom, 8) }
             switch screen.page {
             case .draw: InspectorDrawingPage(screen: screen, state: state)
@@ -81,7 +81,7 @@ import SwiftUI
                 Button {
                     screen.openWorkspace(.draw, shape: shape)
                 } label: {
-                    InspectorToolComponents.row(shape.name, value: shape.id, icon: "chevron")
+                    InspectorToolComponents.row(shape.name, hint: t(shape.kind.label) + " · " + String(format: t("geometry_point_count"), shape.points.count), icon: "chevron")
                 }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.object." + shape.id)
             }
             if let removed = drawings.removed {
@@ -95,7 +95,7 @@ import SwiftUI
                 .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.restoreObject")
             }
         }.toolPanel().padding(.bottom, 12)
-        commandButton("clear_objects") { try state.clearObjects() }
+        commandButton("clear_objects") { try state.clearObjects() }.disabled(drawings.objects.isEmpty)
         if routeState.routeVisible {
             commandButton("remove_route") {
                 try routeState.removeRoute(); state.message = t("route_removed")
@@ -131,7 +131,6 @@ import SwiftUI
         }.toolPanel()
     }
     @ViewBuilder private var placeSearch: some View {
-        InspectorToolComponents.section(t("source_search"))
         VStack(alignment: .leading, spacing: 14) {
             field("search_term", $state.term, next: true)
             field("search_region", $state.city)
@@ -213,25 +212,27 @@ import SwiftUI
             .buttonStyle(InspectorPressStyle()).accessibilityIdentifier("puntivia." + key)
     }
     @ViewBuilder private func results(_ label: String) -> some View {
-        InspectorToolComponents.section(t(label))
-        if state.rows.isEmpty {
-            Text(t(state.queryPhase == .loading ? "query_loading" : state.queryPhase == .failed ? "query_failed" : state.queryPhase == .idle && screen.page == .routes ? "routes_empty_hint" : state.queryPhase == .idle && screen.page == .mapSearch ? "search_empty_hint" : "not_registered")).font(InspectorToolComponents.font(13)).foregroundColor(InspectorToolComponents.color(.pvSub))
-                .frame(maxWidth: .infinity, alignment: .leading).padding(13).toolPanel()
-        } else {
-            VStack(spacing: 0) {
-                ForEach(state.rows) { row in
-                    Button {
-                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                        row.action()
-                    } label: {
-                        InspectorToolComponents.row(
-                            row.title, hint: row.detail,
-                            icon: screen.page == .offline ? "more" : screen.page == .mapSearch ? "pin" : "chevron")
+        if ![.mapSearch, .routes].contains(screen.page) || state.queryPhase != .idle {
+            InspectorToolComponents.section(t(label), aside: state.rows.isEmpty ? nil : String(state.rows.count))
+            if state.rows.isEmpty {
+                Text(t(state.queryPhase == .loading ? "query_loading" : state.queryPhase == .failed ? "query_failed" : state.queryPhase == .idle && screen.page == .routes ? "routes_empty_hint" : state.queryPhase == .idle && screen.page == .mapSearch ? "search_empty_hint" : screen.page == .routes ? "routes_no_result" : screen.page == .mapSearch ? "places_no_result" : "not_registered")).font(InspectorToolComponents.font(13)).foregroundColor(InspectorToolComponents.color(.pvSub))
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(13).toolPanel()
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(state.rows) { row in
+                        Button {
+                            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                            row.action()
+                        } label: {
+                            InspectorToolComponents.row(
+                                row.title, hint: row.detail,
+                                icon: screen.page == .offline ? "more" : screen.page == .mapSearch ? "pin" : "chevron")
+                        }
+                        .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia." + row.id)
+                        if row.id != state.rows.last?.id { InspectorToolComponents.rule }
                     }
-                    .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia." + row.id)
-                    if row.id != state.rows.last?.id { InspectorToolComponents.rule }
-                }
-            }.toolPanel()
+                }.toolPanel()
+            }
         }
     }
 }
@@ -242,7 +243,7 @@ import SwiftUI
     var body: some View {
         InspectorNavigationActions(t: screen.t, primary: .init(
             id: screen.page == .routes ? "planRoute" : "run_places",
-            title: screen.t(screen.page == .routes ? "plan_route" : "search_action"), loading: state.queryPhase == .loading
+            title: screen.t(screen.page == .routes ? "plan_route" : "search_action"), enabled: state.canQuery, loading: state.queryPhase == .loading
         ) {
             state.perform {
                 if screen.page == .routes { try state.route(InspectorMapLab.routeModes[state.routeMode]) }

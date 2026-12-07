@@ -30,10 +30,10 @@ import UIKit
     @Published var message = ""
     @Published private(set) var rows = [Row]()
     @Published var selectedCity: City?
-    @Published var term = "公园"
-    @Published var city = ""
+    @Published var term = "" { didSet { if oldValue != term { invalidateQuery() } } }
+    @Published var city = "" { didSet { if oldValue != city { invalidateQuery() } } }
     static let routeModes = ["plan_walk", "plan_cycle", "plan_drive", "plan_transit", "plan_intercity"]
-    @Published var routeMode = 0
+    @Published var routeMode = 0 { didSet { if oldValue != routeMode { invalidateQuery() } } }
     @Published var originSource = 0
     @Published var destinationSource = 0
     private var capturedOrigin: GeoPoint?, capturedDestination: GeoPoint?
@@ -42,8 +42,8 @@ import UIKit
         let source = start ? originSource : destinationSource
         return (source == 0 ? runtime.coordinateSystem : captured?.coordinateSystem ?? runtime.coordinateSystem).displayName
     }
-    @Published var origin = ""
-    @Published var destination = ""
+    @Published var origin = "" { didSet { if oldValue != origin { invalidateQuery() } } }
+    @Published var destination = "" { didSet { if oldValue != destination { invalidateQuery() } } }
     var drawings: InspectorDrawing { owner.drawings }
     var objectID: String?
     @Published var objectName = ""
@@ -54,6 +54,20 @@ import UIKit
     @Published var chosenRoute: Int?
     private(set) var examples: InspectorMapExamples?
     private var search: PuntiviaSearch?, request: Subscription?, packages: OfflineMaps?
+    private var queryRevision = 0
+    var canQuery: Bool {
+        if page == .mapSearch { return !term.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        guard page == .routes else { return false }
+        let from = originSource == 0 ? (try? InspectorCoordinateText.parse(origin, system: runtime.coordinateSystem)) : capturedOrigin
+        let to = destinationSource == 0 ? (try? InspectorCoordinateText.parse(destination, system: runtime.coordinateSystem)) : capturedDestination
+        return from != nil && to != nil && (routeMode != 3 || !city.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    }
+    private func invalidateQuery() {
+        guard [.mapSearch, .routes].contains(page) else { return }
+        queryRevision += 1; request?.close(); request = nil
+        rows = []; queryPhase = .idle; queryTechnical = ""; message = ""
+    }
+
 
     init(owner: PuntiviaInspectorController) { self.owner = owner }
     func perform(_ action: () throws -> Void) {
@@ -103,6 +117,7 @@ import UIKit
             if start { origin = value; capturedOrigin = point } else { destination = value; capturedDestination = point }
         }
         if start { originSource = source } else { destinationSource = source }
+        invalidateQuery()
     }
     func changeKind(_ selected: InspectorDrawing.Kind) {
         kind = selected
@@ -162,7 +177,7 @@ import UIKit
     func saveDrawing() {
         perform {
             guard let map else { throw LocationProblem("closed", stage: "drawing") }
-            try drawings.save(id: objectID, name: objectName, kind: kind, points: vertices, map: map)
+            try drawings.save(id: objectID, name: objectName, unnamed: t(kind.label), kind: kind, points: vertices, map: map)
             try map.removeObject("puntivia.editor.preview")
             owner.mapScreen.endDrawing(self); page = .mapLab; screen?.back()
         }
@@ -176,7 +191,7 @@ import UIKit
     func leave(_ page: InspectorToolsScreen.Page) {
         if page == .draw { hideDraft(); owner.mapScreen.endDrawing(self) }
         if [.mapSearch, .routes].contains(page) {
-            request?.close(); request = nil
+            queryRevision += 1; request?.close(); request = nil
             if queryPhase == .loading { queryPhase = .idle; queryTechnical = ""; message = "" }
         }
         if self.page == page { screen = nil }
@@ -223,22 +238,26 @@ import UIKit
     }
     func clearObjects() throws {
         if let map {
-            for id in drawings.objects.map(\.id) + ["area", "path", "origin", "destination"] { try map.removeObject(id) }
+            for id in drawings.objects.map(\.id) { try map.removeObject(id) }
         }
         drawings.clear()
-        message = t("map_objects") + " · 0"
+        message = ""
+        screen?.notification.show(t("drawings_cleared"), kind: .success)
     }
 
     func places() throws {
+        guard canQuery else { throw LocationProblem("missingInput", stage: "placeSearch") }
+        let keyword = term.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cityName = city.trimmingCharacters(in: .whitespacesAndNewlines)
         let query: MapQuery<BMKPOISearchResult>
-        if city.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if cityName.isEmpty {
             let point = try example(0, 0)
-            let options = BMKPOINearbySearchOption(); options.keywords = [term]
+            let options = BMKPOINearbySearchOption(); options.keywords = [keyword]
             options.location = CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
             options.radius = 2000
             query = MapQueries.nearbyPlaces(options)
         } else {
-            let options = BMKPOICitySearchOption(); options.keyword = term; options.city = city
+            let options = BMKPOICitySearchOption(); options.keyword = keyword; options.city = cityName
             query = MapQueries.placesInCity(options)
         }
         try submit(query) { [weak self] result in
@@ -272,7 +291,7 @@ import UIKit
             let opt = BMKRidingRoutePlanOption(); opt.from = from; opt.to = to
             try submit(MapQueries.cycling(opt)) { [weak self] in self?.alternatives($0.routes ?? []) ?? [] }
         case "plan_transit":
-            let opt = BMKTransitRoutePlanOption(); opt.city = city; opt.from = from; opt.to = to
+            let opt = BMKTransitRoutePlanOption(); opt.city = city.trimmingCharacters(in: .whitespacesAndNewlines); opt.from = from; opt.to = to
             try submit(MapQueries.transit(opt)) { [weak self] in self?.alternatives($0.routes ?? []) ?? [] }
         case "plan_intercity":
             let opt = BMKMassTransitRoutePlanOption(); opt.from = from; opt.to = to
@@ -329,10 +348,12 @@ import UIKit
     }
     private func submit<T>(_ query: MapQuery<T>, rows makeRows: @escaping (T) -> [Row]) throws {
         guard let search else { return }
+        queryRevision += 1; let revision = queryRevision
         request?.close()
         rows = []; queryPhase = .loading; queryTechnical = ""; message = t("query_loading")
         request = try search.submit(query, timeoutMs: 30000) { [weak self] result in
-            guard let self else { return }
+            guard let self, self.queryRevision == revision else { return }
+            self.request = nil
             switch result {
             case .failure(let e):
                 self.queryPhase = .failed; self.message = self.t("query_failed"); self.queryTechnical = self.t.problem(e)
@@ -377,7 +398,7 @@ import UIKit
         queryPhase = .idle; queryTechnical = ""
         objectID = nil; objectName = ""; vertices = []; kind = .point
         routePath = []; routeSummary = ""; chosenRoute = nil; routeVisible = false
-        term = "公园"; city = ""; origin = ""; destination = ""
+        term = ""; city = ""; origin = ""; destination = ""
         originSource = 0; destinationSource = 0; capturedOrigin = nil; capturedDestination = nil
     }
 }

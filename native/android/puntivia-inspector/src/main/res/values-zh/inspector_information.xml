@@ -14,7 +14,7 @@
     <string name="pv_history_out_of_order">采样时间倒序，未采用</string>
     <string name="pv_history_map_unavailable">此记录暂时无法在当前地图显示。原始坐标和记录仍可查看、复制；若原因为坐标转换不受支持，可在定位配置选择记录的坐标系后重新启动应用。</string>
     <string name="pv_query_loading">正在查询…</string>
-    <string name="pv_query_failed">查询未成功，可调整条件后重试；原始响应见技术详情。</string>
+    <string name="pv_query_failed">查询失败，请检查条件或稍后重试。</string>
     <string name="pv_query_cancelled">查询已取消，可重新提交。</string>
     <string name="pv_query_count">找到 %d 个结果</string>
     <string name="pv_search_empty_hint">填写关键词，再点右上角搜索。</string>

@@ -54,7 +54,7 @@ final class InspectorDrawing {
         for (Map.Entry<String, Shape> item : objects.entrySet()) {
             String key = item.getKey();
             Shape shape = item.getValue();
-            layout.row(group, "object." + key, shape.name, key + " · " + layout.u.s(TYPES[shape.type]),
+            layout.row(group, "object." + key, shape.name, layout.u.s(TYPES[shape.type]) + " · " + host.getString(pv_geometry_point_count, shape.points.size()),
                     R.drawable.pv_chevron, () -> begin(key));
         }
         if (removed != null)
@@ -67,7 +67,7 @@ final class InspectorDrawing {
     }
     void editor(PuntiviaMap map) {
         layout.note(layout.u.s(pv_geometry_notice));
-        InspectorInputField field = InspectorInputField.named(layout.u, pv_object_name);
+        InspectorInputField field = new InspectorInputField(layout.u, layout.u.s(pv_object_name), layout.u.s(pv_object_name_placeholder));
         name = field.edit;
         name.setText(draftName);
         name.addTextChangedListener(new android.text.TextWatcher() {
@@ -94,12 +94,13 @@ final class InspectorDrawing {
         });
         layout.command(actions, "undoVertex", layout.u.s(pv_undo_vertex), "", R.drawable.pv_back, false, () -> undo(map));
         if (id != null)
-            layout.command(actions, "removeObject", layout.u.s(pv_remove_object), id, R.drawable.pv_stop, true, () -> {
+            layout.command(actions, "removeObject", layout.u.s(pv_remove_object), "", R.drawable.pv_stop, true, () -> {
                 removedID = id;
                 removed = objects.remove(id);
                 map.objects.remove(id);
                 tools.back();
             });
+        if (id != null) layout.row(layout.panel(), "objectIdentifier", layout.u.s(pv_object_id), "", 0, null).value(id);
         submit = layout.submit(pv_save, "saveGeometry", () -> save(map));
         map.view().setFocusable(true);
         map.view().setOnKeyListener((v, key, event) -> {
@@ -151,6 +152,7 @@ final class InspectorDrawing {
             map.objects.polygon(key, points, FILL, STROKE, 2, 6);
     }
     boolean canSave() { return vertices.size() >= type + 1; }
+    boolean hasObjects() { return !objects.isEmpty(); }
     boolean hasVertices() { return !vertices.isEmpty(); }
     String title() { return draftName.isEmpty() ? layout.u.s(pv_new_object) : draftName; }
     String detail() { return layout.u.s(TYPES[type]) + " · " + layout.u.s(pv_choose_vertices) + " " + vertices.size() + "\n" + layout.u.s(pv_drawing_map_hint); }
@@ -158,7 +160,7 @@ final class InspectorDrawing {
     void save(PuntiviaMap map) {
         if (!canSave()) return;
         String key = id == null ? "shape-" + (++sequence) : id;
-        Shape shape = new Shape(type, draftName.trim().isEmpty() ? key : draftName.trim(), vertices);
+        Shape shape = new Shape(type, draftName.trim().isEmpty() ? layout.u.s(TYPES[type]) + " " + key.substring("shape-".length()) : draftName.trim(), vertices);
         plot(map, key, type, shape.name, vertices, false); objects.put(key, shape);
         map.objects.remove(DRAFT); host.endDrawing(this); tools.back();
     }

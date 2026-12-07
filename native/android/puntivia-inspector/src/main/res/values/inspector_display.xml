@@ -203,4 +203,10 @@
     <string name="pv_hint_places">Find places nearby or in a chosen city</string>
     <string name="pv_hint_routes">Calculate, compare and preview routes</string>
     <string name="pv_only_single_path">Only applies to an independent single fix</string>
+    <string name="pv_place_keyword_placeholder">Enter a place name or keyword</string>
+    <string name="pv_places_no_result">No places found. Try another keyword or search area.</string>
+    <string name="pv_routes_no_result">No routes found. Try different endpoints or a travel mode.</string>
+    <string name="pv_object_name_placeholder">Optional; unnamed shapes use their type and number</string>
+    <string name="pv_geometry_point_count">Points: %1$d</string>
+    <string name="pv_drawings_cleared">Drawings cleared</string>
 </resources>
