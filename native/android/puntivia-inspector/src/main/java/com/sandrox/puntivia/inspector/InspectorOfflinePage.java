@@ -86,7 +86,7 @@ final class InspectorOfflinePage {
                 layout.row(local, "offlineEmpty", s(pv_offline_empty), s(pv_offline_empty_hint), 0, null);
             for (InspectorOfflineMaps.Package value : state.packages) {
                 InspectorToolLayout.Row row = layout.row(local, "offlinePackage." + value.city.id,
-                    value.city.name, "", R.drawable.pv_down, () -> menu(value.city));
+                    state.name(value.city), "", R.drawable.pv_down, () -> menu(value.city));
                 rows.put(value.city.id, row);
                 ProgressBar bar = new ProgressBar(host, null, android.R.attr.progressBarStyleHorizontal);
                 bar.setMax(100);
@@ -175,12 +175,12 @@ final class InspectorOfflinePage {
     private void cityRows(LinearLayout parent, List<InspectorOfflineMaps.City> values) {
         for (InspectorOfflineMaps.City city : values) {
             InspectorOfflineMaps.Package pkg = state.find(city.id);
-            InspectorToolLayout.Row row = layout.row(parent, "offlineCity." + city.id, city.name,
+            InspectorToolLayout.Row row = layout.row(parent, "offlineCity." + city.id, state.name(city),
                 !city.children.isEmpty() ? ""
                     : pkg == null        ? (city.bytes > 0 ? size(city.bytes) : s(pv_offline_size_unknown))
                                          : s(pkg.statusLabel()),
                 city.children.isEmpty() ? 0 : R.drawable.pv_down, city.children.isEmpty() ? null : () -> {
-                    InspectorSheet sheet = new InspectorSheet(layout.u, city.name);
+                    InspectorSheet sheet = new InspectorSheet(layout.u, state.name(city));
                     cityRows(sheet.content, city.children);
                     sheet.show();
                 });
@@ -195,7 +195,7 @@ final class InspectorOfflinePage {
         InspectorOfflineMaps.Package pkg = state.find(city.id);
         if (pkg == null)
             return;
-        InspectorSheet sheet = new InspectorSheet(layout.u, city.name);
+        InspectorSheet sheet = new InspectorSheet(layout.u, state.name(city));
         packageSheet = sheet;
         managed = city;
         menuPrimary = layout.u.button(pkg.actionLabel(), "offlinePrimary", () -> {
@@ -229,7 +229,7 @@ final class InspectorOfflinePage {
     private void confirmRemoval(InspectorOfflineMaps.City city) {
         InspectorDialog dialog = new InspectorDialog(layout.u);
         dialog.setTitle(pv_remove_package);
-        dialog.setMessage(city.name + "\n\n" + s(pv_remove_package_confirm));
+        dialog.setMessage(state.name(city) + "\n\n" + s(pv_remove_package_confirm));
         dialog.setButton(DialogInterface.BUTTON_NEGATIVE, s(android.R.string.cancel), false, null);
         dialog.setButton(DialogInterface.BUTTON_POSITIVE, s(pv_remove_package), true,
             (d, which) -> apply(OfflineMaps.Action.REMOVE, city));

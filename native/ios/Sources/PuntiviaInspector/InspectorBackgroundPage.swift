@@ -27,7 +27,7 @@ import SwiftUI
                     UI.row(t("background_background_count"), value: String(run.background)).accessibilityElement(children: .combine).accessibilityIdentifier("puntivia.backgroundReceived").accessibilityValue(String(run.background))
                     if let end = run.ended { UI.rule; UI.row(t("background_ended"), value: clock(end)) }
                     UI.rule
-                    Button { screen.owner.showBackgroundHistory(run) } label: { UI.row(t("background_records"), icon: "chevron") }
+                    Button { screen.openBackgroundHistory(run) } label: { UI.row(t("background_records"), icon: "chevron") }
                         .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.backgroundRecords")
                 }.toolPanel()
                 if let problem = run.problem { Text(problem).font(UI.font(13)).foregroundColor(UI.color(.pvBad)).padding(.top, 10) }
@@ -37,7 +37,7 @@ import SwiftUI
                 UI.section(t("background_previous"))
                 LazyVStack(spacing: 0) {
                     ForEach(Array(state.runs.dropFirst())) { run in
-                        Button { screen.owner.showBackgroundHistory(run) } label: {
+                        Button { screen.openBackgroundHistory(run) } label: {
                             UI.row(clock(run.started), value: t(run.state), hint: counts(run), icon: "chevron")
                         }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.backgroundRun." + run.id)
                         if run.id != state.runs.last?.id { UI.rule }

@@ -620,7 +620,6 @@
     <string name="pv_background_background_count">后台期间收到</string>
     <string name="pv_background_records">本次定位记录</string>
     <string name="pv_background_previous">此前采集</string>
-    <string name="pv_background_all_records">查看全部定位记录</string>
     <string name="pv_background_observation_hint">任务进行中不代表正在收到位置，以最近收到时间为准。统计包含采纳、丢弃和失败回调；记录沿用历史页保留规则。系统可能限制后台采集，强退后不会自动续接。</string>
     <string name="pv_offline_entry_hint">按城市下载、更新和管理离线底图</string>
     <string name="pv_offline_scope">下载后地图会自动使用本地底图。地点检索和路线规划仍需网络；离开本页不取消下载，后台下载受系统限制。</string>
@@ -654,4 +653,6 @@
     <string name="pv_offline_request_sent">操作已提交</string>
     <string name="pv_offline_removed">已移除离线包</string>
     <string name="pv_offline_catalog_empty">暂未取得城市目录，可重新读取</string>
+    <string name="pv_offline_province_unknown">省级离线包</string>
+    <string name="pv_offline_province_package">%1$s离线包</string>
 </resources>

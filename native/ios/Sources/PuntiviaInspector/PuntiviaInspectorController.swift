@@ -447,10 +447,6 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         navigation.pushViewController(detail, animated: false); selectedIndex = 1; refresh()
         if result == nil { detail.lookupNearby() }
     }
-    func showBackgroundHistory(_ run: InspectorBackgroundTask.Run) {
-        history.selectTask(run.id, title: copy("provider_services") + " · " + copy.clock(Date(timeIntervalSince1970: run.started / 1000)))
-        historyNavigation.popToRootViewController(animated: false); selectTab(2)
-    }
     func mapTools(for page: InspectorToolsScreen.Page) -> InspectorMapLab {
         let family = [.routes, .navConditions].contains(page) ? "routes"
             : page == .mapSearch ? "places"

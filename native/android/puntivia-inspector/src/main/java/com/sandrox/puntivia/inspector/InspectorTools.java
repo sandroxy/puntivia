@@ -13,14 +13,27 @@ import static com.sandrox.puntivia.inspector.R.string.*;
 
 final class InspectorTools {
     enum Page {
-        HOME, HISTORY, HISTORY_RECORD, HISTORY_DIAGNOSTICS, APPLICATION, ACCESS,
-        PLACE_PICKER, TWO_POINT_DISTANCE, STARS,
-        PREFERENCES, GEOCODING, REVERSE_GEOCODING, COORDINATE_CONVERSION,
+        HOME,
+        HISTORY,
+        BACKGROUND_RECORDS,
+        HISTORY_RECORD,
+        HISTORY_DIAGNOSTICS,
+        APPLICATION,
+        ACCESS,
+        PLACE_PICKER,
+        TWO_POINT_DISTANCE,
+        STARS,
+        PREFERENCES,
+        GEOCODING,
+        REVERSE_GEOCODING,
+        COORDINATE_CONVERSION,
         LOCATION_LAB,
         MAP_DIRECTORY,
         GUIDE,
         MAP_SETTINGS,
-        FENCE_DETAIL, FENCE_ARCHIVE, FENCE_RECORD,
+        FENCE_DETAIL,
+        FENCE_ARCHIVE,
+        FENCE_RECORD,
         NEARBY,
         NAV_CONDITIONS,
         INDOOR,
@@ -28,7 +41,9 @@ final class InspectorTools {
         COMPONENTS,
         REQUESTS,
         HEALTH,
-        MAP_LAB, MAP_EXAMPLES, HOST_SERVICES,
+        MAP_LAB,
+        MAP_EXAMPLES,
+        HOST_SERVICES,
         MAP_SEARCH,
         ROUTES,
         OFFLINE_MAPS,
@@ -82,6 +97,16 @@ final class InspectorTools {
     Long lastTestId;
     private final InspectorMapSettings mapSettings;
     private final InspectorHistoryPage historyPage;
+    private InspectorHistoryQuery taskHistory;
+    InspectorHistoryQuery historyQuery() {
+        return page == Page.BACKGROUND_RECORDS ? taskHistory : host.history.all;
+    }
+    void openBackgroundHistory(InspectorBackgroundTask.Run run) {
+        taskHistory =
+            host.history.query(run.id, s(pv_background_started) + " · " + host.fmt.clock(run.started));
+        positions.remove(Page.BACKGROUND_RECORDS);
+        open(Page.BACKGROUND_RECORDS);
+    }
     private final InspectorGeofencePage fencePage;
     boolean running() {
         return gettingOne || watching;
@@ -271,6 +296,7 @@ final class InspectorTools {
             case HOME:
                 homePage();
                 break;
+            case BACKGROUND_RECORDS:
             case HISTORY:
             case HISTORY_RECORD:
                 historyPage.show();
@@ -389,26 +415,27 @@ final class InspectorTools {
         if (page == Page.STARS) return pv_stars;
         if (page == Page.OFFLINE_MAPS)
             return pv_offline_maps;
-        return page == Page.HISTORY          ? pv_history
-                : page == Page.HISTORY_DIAGNOSTICS ? pv_history_diagnostics
-                : page == Page.HISTORY_RECORD ? pv_history_record
-                : page == Page.APPLICATION   ? pv_application
-                : page == Page.ACCESS        ? pv_access_tab
-                : page == Page.HOME          ? pv_tools
-                : page == Page.PREFERENCES   ? pv_preferences
-                : page == Page.LOCATION_LAB  ? pv_workbench_location
-                : page == Page.NEARBY        ? pv_nearby_places
-                : page == Page.MAP_SETTINGS  ? pv_map_settings
-                : page == Page.GUIDE         ? pv_map_feature
-                : page == Page.MAP_DIRECTORY ? pv_workbench_map
-                : page == Page.REQUESTS      ? pv_requests
-                : maps.handles(page)         ? maps.title(page)
-                : services.handles(page)     ? services.title(page)
-                : page == Page.SETTINGS      ? settings.profileTitle()
+        return page == Page.BACKGROUND_RECORDS ? pv_background_records
+            : page == Page.HISTORY             ? pv_history
+            : page == Page.HISTORY_DIAGNOSTICS ? pv_history_diagnostics
+            : page == Page.HISTORY_RECORD      ? pv_history_record
+            : page == Page.APPLICATION         ? pv_application
+            : page == Page.ACCESS              ? pv_access_tab
+            : page == Page.HOME                ? pv_tools
+            : page == Page.PREFERENCES         ? pv_preferences
+            : page == Page.LOCATION_LAB        ? pv_workbench_location
+            : page == Page.NEARBY              ? pv_nearby_places
+            : page == Page.MAP_SETTINGS        ? pv_map_settings
+            : page == Page.GUIDE               ? pv_map_feature
+            : page == Page.MAP_DIRECTORY       ? pv_workbench_map
+            : page == Page.REQUESTS            ? pv_requests
+            : maps.handles(page)               ? maps.title(page)
+            : services.handles(page)           ? services.title(page)
+            : page == Page.SETTINGS            ? settings.profileTitle()
 
-                : page == Page.SNAPSHOT      ? pv_snapshot
-                : page == Page.CALLBACKS     ? pv_callbacks
-                                             : pv_health;
+            : page == Page.SNAPSHOT  ? pv_snapshot
+            : page == Page.CALLBACKS ? pv_callbacks
+                                     : pv_health;
     }
     void setTiming(long first, Long stale) {
         host.requestPolicy.firstFixTimeoutMs = first;
@@ -538,7 +565,10 @@ final class InspectorTools {
             return;
         }
         if (page == Page.MAP_SETTINGS) { mapSettings.refreshIndoor(); return; }
-        if (page == Page.HISTORY || page == Page.HISTORY_RECORD) { historyPage.update(); return; }
+        if (page == Page.HISTORY || page == Page.BACKGROUND_RECORDS || page == Page.HISTORY_RECORD) {
+            historyPage.update();
+            return;
+        }
         if (services.handles(page) || maps.handles(page)) return;
         if (page.ordinal() >= Page.SETTINGS.ordinal()) { settings.update(); return; }
         List<DiagnosticEvent> events = host.runtime.recentDiagnostics();

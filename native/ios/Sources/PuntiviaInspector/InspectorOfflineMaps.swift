@@ -8,11 +8,13 @@ import SwiftUI
     struct City: Identifiable {
         let id: Int32, name: String, bytes: Int64
         let children: [City]
-        init(_ value: BMKOLSearchRecord) {
+        let province: String?
+        init(_ value: BMKOLSearchRecord, province: String? = nil) {
             id = value.cityID; name = value.cityName ?? ""; bytes = value.size
-            children = (value.childCities as? [BMKOLSearchRecord] ?? []).map(City.init)
+            self.province = province
+            children = (value.childCities as? [BMKOLSearchRecord] ?? []).map { City($0, province: value.cityType == 1 ? value.cityName : province) }
         }
-        init(_ value: BMKOLUpdateElement) { id = value.cityID; name = value.cityName ?? ""; bytes = 0; children = [] }
+        init(_ value: BMKOLUpdateElement) { id = value.cityID; name = value.cityName ?? ""; bytes = 0; children = []; province = nil }
     }
     struct Package: Identifiable {
         let city: City
@@ -53,14 +55,19 @@ import SwiftUI
     private var searchWork: DispatchWorkItem?, refreshWork: DispatchWorkItem?
     private var known = [Int32: City]()
     init(owner: PuntiviaInspectorController) { self.owner = owner }
+    func name(_ city: City) -> String {
+        guard city.name.caseInsensitiveCompare("ProvinceMap") == .orderedSame else { return city.name }
+        guard let province = city.province ?? known[city.id]?.province else { return owner.copy("offline_province_unknown") }
+        return String(format: owner.copy("offline_province_package"), province)
+    }
     func open() {
         guard owner.runtime.hasConsent else { return }
         perform {
             if client == nil {
                 client = try OfflineMaps(runtime: owner.runtime) { [weak self] _ in self?.scheduleRefresh() }
             }
-            catalog = try client!.cities().map(City.init)
-                popular = try client!.hotCities().map(City.init)
+            catalog = try client!.cities().map { City($0) }
+                popular = try client!.hotCities().map { City($0) }
                 @MainActor func remember(_ cities: [City]) { for city in cities { known[city.id] = city; remember(city.children) } }
                 remember(catalog); remember(popular)
             try refresh(); search()
@@ -86,7 +93,7 @@ import SwiftUI
         guard !text.isEmpty else { results = []; return }
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
-            self.perform { self.results = try self.client?.cities(named: text).map(City.init) ?? [] }
+            self.perform { self.results = try self.client?.cities(named: text).map { City($0) } ?? [] }
         }
         searchWork = work; DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
     }

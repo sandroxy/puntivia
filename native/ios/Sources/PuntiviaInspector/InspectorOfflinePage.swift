@@ -47,10 +47,10 @@ import SwiftUI
             }
         }.onAppear { state.open() }
         .sheet(item: $region) { value in
-            InspectorSheet(t: t, title: value.name, close: { region = nil }) { cities(value.children) }
+            InspectorSheet(t: t, title: state.name(value), close: { region = nil }) { cities(value.children) }
         }
         .sheet(item: $selected, onDismiss: { confirmsRemoval = removal != nil }) { city in
-            InspectorSheet(t: t, title: city.name, close: { selected = nil }) {
+            InspectorSheet(t: t, title: state.name(city), close: { selected = nil }) {
                 VStack(spacing: 12) {
                     if let package = state.packages.first(where: { $0.id == city.id }), let action = package.primary {
                         Button { selected = nil; apply(action, city) } label: { UI.action(t(package.actionKey)) }
@@ -67,21 +67,21 @@ import SwiftUI
             Button(t("remove_package"), role: .destructive) { apply(.remove, city); removal = nil }
                 .accessibilityIdentifier("puntivia.confirmRemovePackage")
             Button(t("cancel"), role: .cancel) { removal = nil }
-        } message: { city in Text(city.name + "\n\n" + t("remove_package_confirm")) }
+        } message: { city in Text(state.name(city) + "\n\n" + t("remove_package_confirm")) }
     }
     private func cities(_ values: [InspectorOfflineMaps.City]) -> some View {
         LazyVStack(spacing: 0) {
             ForEach(values) { city in
                 HStack(spacing: 0) {
                     if !city.children.isEmpty {
-                        Button { region = city } label: { UI.row(city.name, value: String(city.children.count), icon: "down") }
+                        Button { region = city } label: { UI.row(state.name(city), value: String(city.children.count), icon: "down") }
                             .buttonStyle(InspectorRowStyle())
                     } else {
                         let package = state.packages.first { $0.id == city.id }
-                        UI.row(city.name, hint: package.map { t($0.statusKey) } ?? (city.bytes > 0 ? size(city.bytes) : t("offline_size_unknown")))
+                        UI.row(state.name(city), hint: package.map { t($0.statusKey) } ?? (city.bytes > 0 ? size(city.bytes) : t("offline_size_unknown")))
                         if package == nil {
                             Button { apply(.download, city) } label: { Image(systemName: "arrow.down.circle").font(UI.font(23)).foregroundColor(.accentColor).frame(width: 48).frame(maxHeight: .infinity).contentShape(Rectangle()) }
-                                .buttonStyle(InspectorRowStyle()).accessibilityLabel(t("download_package") + " · " + city.name)
+                                .buttonStyle(InspectorRowStyle()).accessibilityLabel(t("download_package") + " · " + state.name(city))
                                 .accessibilityIdentifier("puntivia.offlineDownload.\(city.id)")
                         }
                     }
@@ -114,7 +114,7 @@ import SwiftUI
     }
     private func packageLabel(_ package: InspectorOfflineMaps.Package, menu: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            UI.row(package.city.name, value: t(package.statusKey), hint: packageDetail(package), icon: menu ? "down" : nil)
+            UI.row(state.name(package.city), value: t(package.statusKey), hint: packageDetail(package), icon: menu ? "down" : nil)
             if [1, 2, 3, 10].contains(package.status) {
                 ProgressView(value: Double(package.progress), total: 100).padding(.horizontal, UI.rowHorizontalInset).padding(.bottom, 12)
             }

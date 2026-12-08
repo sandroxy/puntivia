@@ -13,26 +13,20 @@ private final class InspectorHistoryWorker {
 }
 
 /// The standalone inspector persists observations. Embedded inspectors own only an in-memory connection.
-@MainActor final class InspectorHistory: ObservableObject {
+@MainActor final class InspectorHistory {
     private static let session = UUID().uuidString
     let persistent: Bool
-    @Published private(set) var page = InspectorHistoryDatabase.Page(records: [], counts: [:], bytes: 0)
-    @Published private(set) var error: String?
-    @Published private(set) var loading = true
-    @Published private(set) var category: String?
-    @Published private(set) var offset = 0
+    lazy var all = query()
+    private struct Reader { weak var value: InspectorHistoryQuery? }
+    private var readers = [Reader]()
     private let queue = DispatchQueue(label: "puntivia.inspector.history", qos: .utility)
     private let worker: InspectorHistoryWorker
     var taskForObservation: ((ProviderObservation, ProviderConfiguration?) -> String?)?
-    @Published private(set) var task: String?
-    @Published private(set) var taskTitle: String?
-    func selectTask(_ id: String?, title: String? = nil) { task = id; taskTitle = title; category = nil; offset = 0; reload() }
+    private(set) var writeError: String?
     private var observer: Subscription?
-    private var revision = 0
     private var closed = false
     private var pending = [InspectorHistoryRecord]()
     private var saving = false
-    var filteredCount: Int { category.map { page.counts[$0] ?? 0 } ?? page.total }
     init(runtime: PuntiviaLocation, persistent: Bool) {
         self.persistent = persistent
         let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
@@ -40,12 +34,27 @@ private final class InspectorHistoryWorker {
         observer = runtime.observeProviderObservations { [weak self] observation, configuration in
             self?.append(observation, configuration)
         }
-        reload()
     }
-    func filter(_ value: String?) { category = value; offset = 0; reload() }
-    func movePage(_ step: Int) { offset = max(0, offset + step * 50); reload() }
-    func clear() { offset = 0; pending.removeAll(); perform { try $0.clear() } }
-    func reload() { perform { _ in } }
+    /// Independent readers share one connection, retention policy and observation subscription.
+    func query(task: String? = nil, title: String? = nil) -> InspectorHistoryQuery {
+        let reader = InspectorHistoryQuery(source: self, task: task, title: title)
+        readers.removeAll { $0.value == nil }
+        readers.append(Reader(value: reader)); reader.reload()
+        return reader
+    }
+    func clear() {
+        pending.removeAll()
+        readers.forEach { $0.value?.resetPage() }
+        perform { try $0.clear() }
+    }
+    func read(category: String?, offset: Int, task: String?, completion: @escaping (Result<InspectorHistoryDatabase.Page, Error>) -> Void) {
+        guard !closed else { return }
+        let worker = worker
+        queue.async { [weak self] in
+            let result = Result { try worker.open().read(category: category, limit: 50, offset: offset, now: Self.now(), task: task) }
+            DispatchQueue.main.async { guard let self, !self.closed else { return }; completion(result) }
+        }
+    }
     private func append(_ sample: ProviderObservation, _ configuration: ProviderConfiguration?) {
         var fields = ["attempt": String(sample.attempt), "sequence": String(sample.sequence),
             "source": sample.source.rawValue, "permission": String(describing: sample.permission)]
@@ -86,29 +95,23 @@ private final class InspectorHistoryWorker {
     private nonisolated static func now() -> Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
     private func perform(_ operation: @escaping (InspectorHistoryDatabase) throws -> Void, finished: (() -> Void)? = nil) {
         guard !closed else { return }
-        revision += 1
-        let token = revision, worker = worker, category = category, offset = offset, task = task
+        let worker = worker
         queue.async { [weak self] in
-            let result: Result<InspectorHistoryDatabase.Page, Error>
-            do {
-                let database = try worker.open(); try operation(database)
-                result = .success(try database.read(category: category, limit: 50, offset: offset, now: Self.now(), task: task))
-            } catch { result = .failure(error) }
+            let result = Result { try operation(worker.open()) }
             DispatchQueue.main.async {
-                finished?()
-                guard let self, !self.closed, self.revision == token else { return }
-                self.loading = false
+                guard let self, !self.closed else { return }
                 switch result {
-                case .success(let page):
-                    self.page = page; self.error = nil
-                    if self.offset > 0 && self.offset >= self.filteredCount {
-                        self.offset = max(0, (self.filteredCount - 1) / 50 * 50); self.reload()
-                    }
-                case .failure(let error):
-                    self.error = (error as? InspectorHistoryDatabase.Failure).map { "SQLite \($0.code): \($0.message)" } ?? error.localizedDescription
+                case .success: self.writeError = nil
+                case .failure(let error): self.writeError = Self.describe(error)
                 }
+                finished?()
+                self.readers.removeAll { $0.value == nil }
+                self.readers.forEach { $0.value?.reload() }
             }
         }
+    }
+    static func describe(_ error: Error) -> String {
+        (error as? InspectorHistoryDatabase.Failure).map { "SQLite \($0.code): \($0.message)" } ?? error.localizedDescription
     }
     func close() {
         guard !closed else { return }

@@ -20,7 +20,9 @@ import SwiftUI
   var body: some View {
     VStack(spacing: 0) {
       if screen.page == .history {
-        InspectorHistoryPage(screen: screen, history: owner.history)
+        InspectorHistoryPage(screen: screen, history: owner.history.all)
+      } else if screen.page == .backgroundRecords, let query = screen.taskHistory {
+        InspectorHistoryPage(screen: screen, history: query)
       } else if screen.page == .settings {
         InspectorConfigurationPage(screen: screen, editor: owner.configurationEditor)
       } else if screen.page == .mapSettings {

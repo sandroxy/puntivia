@@ -12,18 +12,23 @@ import java.util.*;
 final class InspectorOfflineMaps {
     static final class City {
         final int id;
-        final String name;
+        final String name, province;
         final long bytes;
         final List<City> children = new ArrayList<>();
         City(MKOLSearchRecord value) {
+            this(value, null);
+        }
+        City(MKOLSearchRecord value, String province) {
+            this.province = province;
             id = value.cityID;
             name = value.cityName;
             bytes = value.dataSize;
             if (value.childCities != null)
                 for (MKOLSearchRecord child : value.childCities)
-                    children.add(new City(child));
+                    children.add(new City(child, value.cityType == 1 ? value.cityName : province));
         }
         City(MKOLUpdateElement value) {
+            province = null;
             id = value.cityID;
             name = value.cityName;
             bytes = 0;
@@ -119,6 +124,15 @@ final class InspectorOfflineMaps {
     InspectorOfflineMaps(PuntiviaInspectorActivity host) {
         this.host = host;
         changed = host::refreshTaskPages;
+    }
+    String name(City city) {
+        if (!"ProvinceMap".equalsIgnoreCase(city.name))
+            return city.name;
+        String province = city.province;
+        if (province == null && known.containsKey(city.id))
+            province = known.get(city.id).province;
+        return province == null ? host.ui.s(pv_offline_province_unknown)
+                                : String.format(host.ui.s(pv_offline_province_package), province);
     }
     void open() {
         if (!host.runtime.hasConsent())

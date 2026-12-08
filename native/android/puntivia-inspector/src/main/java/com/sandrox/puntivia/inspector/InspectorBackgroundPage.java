@@ -55,7 +55,7 @@ final class InspectorBackgroundPage {
         ended = layout.row(details, "backgroundEnded", s(pv_background_ended), "", 0, null);
         layout.row(details, "backgroundRecords", s(pv_background_records), "", R.drawable.pv_chevron, () -> {
             if (!state.runs.isEmpty())
-                host.showBackgroundHistory(state.runs.get(0));
+                tools.openBackgroundHistory(state.runs.get(0));
         });
         error = layout.note("");
         error.setTextColor(layout.u.bad);
@@ -116,7 +116,7 @@ final class InspectorBackgroundPage {
                     InspectorBackgroundTask.Run item = state.runs.get(i);
                     layout
                         .row(rows, "backgroundRun." + item.id, clock(item.started), counts(item),
-                            R.drawable.pv_chevron, () -> host.showBackgroundHistory(item))
+                            R.drawable.pv_chevron, () -> tools.openBackgroundHistory(item))
                         .value(s(label(item.state)));
                 }
             }

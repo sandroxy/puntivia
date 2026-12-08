@@ -5,7 +5,6 @@ import android.os.Handler;
 import android.os.Looper;
 import com.sandrox.puntivia.location.*;
 import java.io.File;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -24,62 +23,105 @@ final class InspectorHistory implements AutoCloseable {
     private InspectorHistoryDatabase database;
     private boolean closed, saving;
     private final java.util.ArrayDeque<InspectorHistoryDatabase.Record> pending = new java.util.ArrayDeque<>();
-    private long revision;
     interface TaskAssociation {
         String task(ProviderObservation sample, ProviderConfiguration configuration);
     }
     TaskAssociation taskForObservation;
-    String task, taskTitle;
-    void selectTask(String id, String title) {
-        task = id;
-        taskTitle = title;
-        category = null;
-        offset = 0;
-        reload();
-    }
-    String category, error;
-    int offset;
-    boolean loading = true;
-    InspectorHistoryDatabase.Page page = new InspectorHistoryDatabase.Page(Collections.emptyList(), Collections.emptyMap(), 0);
+    final InspectorHistoryQuery all;
+    private final java.util.List<java.lang.ref.WeakReference<InspectorHistoryQuery>> readers =
+        new java.util.ArrayList<>();
+    String writeError;
     InspectorHistory(Context context, PuntiviaLocation runtime, boolean persistent, Runnable changed) {
         this.persistent = persistent; this.changed = changed;
         file = persistent ? new File(context.getNoBackupFilesDir(), "puntivia-inspector/history.sqlite") : null;
+        all = query(null, null);
         observer = runtime.observeProviderObservations(this::append);
-        reload();
     }
-    int filteredCount() { return category == null ? page.total() : page.counts.getOrDefault(category, 0); }
-    void filter(String category) { this.category = category; offset = 0; reload(); }
-    void movePage(int step) { offset = Math.max(0, offset + step * 50); reload(); }
-    void clear() { offset = 0; pending.clear(); perform(db -> db.clear()); }
-    void reload() { perform(db -> {}); }
-    private interface Work { void run(InspectorHistoryDatabase database) throws Exception; }
-    private void perform(Work operation) { perform(operation, null); }
-    private void perform(Work operation, Runnable finished) {
+    InspectorHistoryQuery query(String task, String title) {
+        InspectorHistoryQuery query = new InspectorHistoryQuery(this, task, title);
+        readers.removeIf(reader -> reader.get() == null);
+        readers.add(new java.lang.ref.WeakReference<>(query));
+        query.reload();
+        return query;
+    }
+    void clear() {
+        pending.clear();
+        for (java.lang.ref.WeakReference<InspectorHistoryQuery> reader : readers) {
+            InspectorHistoryQuery query = reader.get();
+            if (query != null)
+                query.offset = 0;
+        }
+        perform(db -> db.clear());
+    }
+    void read(InspectorHistoryQuery query) {
         if (closed) return;
-        long token = ++revision;
-        String filter = category, selectedTask = task;
-        int start = offset;
+        long token = ++query.revision;
+        String category = query.category, task = query.task;
+        int offset = query.offset;
         worker.execute(() -> {
             try {
                 if (database == null) database = new InspectorHistoryDatabase(file);
-                operation.run(database);
-                InspectorHistoryDatabase.Page result =
-                    database.read(filter, 50, start, System.currentTimeMillis(), selectedTask);
+                InspectorHistoryDatabase.Page page =
+                    database.read(category, 50, offset, System.currentTimeMillis(), task);
                 main.post(() -> {
-                    if (finished != null) finished.run();
-                    if (closed || revision != token) return;
-                    page = result; loading = false; error = null;
-                    if (offset > 0 && offset >= filteredCount()) { offset = Math.max(0, (filteredCount() - 1) / 50 * 50); reload(); }
+                    if (closed || query.revision != token)
+                        return;
+                    query.page = page;
+                    query.loading = false;
+                    query.error = writeError;
+                    if (query.offset > 0 && query.offset >= query.filteredCount()) {
+                        query.offset = Math.max(0, (query.filteredCount() - 1) / 50 * 50);
+                        query.reload();
+                    }
                     changed.run();
                 });
-            } catch (Exception failure) {
+            } catch (Exception error) {
                 main.post(() -> {
-                    if (finished != null) finished.run();
-                    if (closed || revision != token) return;
-                    loading = false; error = failure.getClass().getSimpleName() + ": " + failure.getMessage(); changed.run();
+                    if (closed || query.revision != token)
+                        return;
+                    query.loading = false;
+                    query.error = describe(error);
+                    changed.run();
                 });
             }
         });
+    }
+    private interface Work {
+        void run(InspectorHistoryDatabase database) throws Exception;
+    }
+    private void perform(Work operation) {
+        perform(operation, null);
+    }
+    private void perform(Work operation, Runnable finished) {
+        if (closed)
+            return;
+        worker.execute(() -> {
+            String failure = null;
+            try {
+                if (database == null)
+                    database = new InspectorHistoryDatabase(file);
+                operation.run(database);
+            } catch (Exception error) {
+                failure = describe(error);
+            }
+            final String problem = failure;
+            main.post(() -> {
+                if (closed)
+                    return;
+                writeError = problem;
+                if (finished != null)
+                    finished.run();
+                readers.removeIf(reader -> reader.get() == null);
+                for (java.lang.ref.WeakReference<InspectorHistoryQuery> reader : readers) {
+                    InspectorHistoryQuery query = reader.get();
+                    if (query != null)
+                        query.reload();
+                }
+            });
+        });
+    }
+    private static String describe(Exception error) {
+        return error.getClass().getSimpleName() + ": " + error.getMessage();
     }
     private static void put(Map<String,String> fields, String key, Object value) { if (value != null) fields.put(key, value.toString()); }
     private void append(ProviderObservation sample, ProviderConfiguration configuration) {

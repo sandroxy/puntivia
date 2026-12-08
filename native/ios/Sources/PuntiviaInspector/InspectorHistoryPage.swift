@@ -4,7 +4,7 @@ import SwiftUI
 @MainActor struct InspectorHistoryPage: View {
     typealias UI = InspectorToolComponents
     unowned let screen: InspectorToolsScreen
-    @ObservedObject var history: InspectorHistory
+    @ObservedObject var history: InspectorHistoryQuery
     @State private var confirmsClear = false
     private var t: InspectorText { screen.t }
     private let categories: [String?] = [nil, "accepted", "discarded", "error"]
@@ -24,6 +24,7 @@ import SwiftUI
         } message: { Text(t("history_clear_confirm")) }
     }
     private var actions: [InspectorPageAction] {
+        guard history.task == nil else { return [] }
         var result = [InspectorPageAction(id: "historyDiagnostics", title: t("history_diagnostics"), icon: "waveform.path.ecg", perform: { screen.open(.historyDiagnostics) })]
         if history.task == nil {
             result.append(.init(id: "historyClear", title: t("history_clear"), icon: "trash", enabled: screen.owner.runtime.hasConsent && history.page.total > 0,
@@ -35,8 +36,6 @@ import SwiftUI
         if let title = history.taskTitle {
             VStack(alignment: .leading, spacing: 6) {
                 Text(title).font(UI.font(15, .semibold))
-                Button { history.selectTask(nil) } label: { UI.action(t("background_all_records")) }
-                    .accessibilityIdentifier("puntivia.historyClearTaskFilter")
             }.padding(.bottom, 14)
         }
         HStack(alignment: .firstTextBaseline) {
@@ -71,6 +70,7 @@ import SwiftUI
                     .disabled(history.offset == 0).opacity(history.offset == 0 ? 0.4 : 1).accessibilityIdentifier("puntivia.historyPrevious")
                 Text("\(history.offset + 1)–\(history.offset + history.page.records.count) / \(history.filteredCount)")
                     .font(UI.font(12)).monospacedDigit().fixedSize()
+                    .accessibilityIdentifier("puntivia.historyPageRange")
                 Button { history.movePage(1) } label: { UI.action(t("history_next")) }
                     .disabled(history.offset + 50 >= history.filteredCount).opacity(history.offset + 50 >= history.filteredCount ? 0.4 : 1).accessibilityIdentifier("puntivia.historyNext")
             }.padding(.top, 12)

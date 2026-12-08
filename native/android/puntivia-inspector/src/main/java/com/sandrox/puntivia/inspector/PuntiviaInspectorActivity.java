@@ -117,11 +117,6 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         for (InspectorTools section : sections)
             section.updateTasks();
     }
-    void showBackgroundHistory(InspectorBackgroundTask.Run run) {
-        history.selectTask(run.id, ui.s(pv_provider_services) + " · " + fmt.clock(run.started));
-        selectTab(2);
-        tools.replace(InspectorTools.Page.HISTORY);
-    }
     final InspectorLocationConfiguration configuration = new InspectorLocationConfiguration();
     final InspectorRequestPolicy requestPolicy = new InspectorRequestPolicy();
     private int selectedTab;
@@ -464,7 +459,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         selectedTab = index;
         mapPage = index == 0;
         if (!mapPage) tools = sections[index - 1];
-        if (index == 2) history.reload();
+        if (index == 2)
+            history.all.reload();
         ui.select(index);
         if (mapPage) ui.mapSlot.post(this::applyWorkspaceFocus);
         if (!mapPage) tools.maps.resume();

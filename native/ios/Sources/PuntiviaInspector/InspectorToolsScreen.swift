@@ -9,6 +9,7 @@ final class ToolUpdates: ObservableObject {}
   enum Page: String {
     case home = "tools", history, application, access = "access_tab"
     case historyDiagnostics = "history_diagnostics", historyRecord = "history_record"
+    case backgroundRecords = "background_records"
     case fenceArchive = "fence_archive", fenceRecord = "fence_record"
     case fenceDetail = "fence_detail", indoor = "indoor_service", weak =
       "offline_location", components = "runtime_components"
@@ -27,6 +28,7 @@ final class ToolUpdates: ObservableObject {}
   let page: Page
   var guide: InspectorMapGuide?
   var historyRecord: InspectorHistoryRecord?
+  var taskHistory: InspectorHistoryQuery?
   let backToMap: Bool
   let updates = ToolUpdates()
   let notification = InspectorNotification()
@@ -83,7 +85,8 @@ final class ToolUpdates: ObservableObject {}
   }
   override func viewWillAppear(_ animated: Bool) {
     super.viewWillAppear(animated)
-    if page == .history { owner.history.reload() }
+    if page == .history { owner.history.all.reload() }
+    if page == .backgroundRecords { taskHistory?.reload() }
     if [.mapLab, .mapExamples, .routes].contains(page) { mapTools.open(on: self) }
     refreshValues()
   }
@@ -105,6 +108,12 @@ final class ToolUpdates: ObservableObject {}
   func openHistory(_ record: InspectorHistoryRecord) {
     let next = InspectorToolsScreen(owner: owner, page: .historyRecord)
     next.historyRecord = record
+    navigationController?.pushViewController(next, animated: true)
+  }
+  func openBackgroundHistory(_ run: InspectorBackgroundTask.Run) {
+    let next = InspectorToolsScreen(owner: owner, page: .backgroundRecords)
+    next.taskHistory = owner.history.query(task: run.id,
+      title: t("background_started") + " · " + t.clock(Date(timeIntervalSince1970: run.started / 1000)))
     navigationController?.pushViewController(next, animated: true)
   }
   func open(_ page: Page) {

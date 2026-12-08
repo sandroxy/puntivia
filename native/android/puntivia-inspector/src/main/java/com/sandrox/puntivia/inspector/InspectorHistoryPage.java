@@ -46,21 +46,32 @@ final class InspectorHistoryPage {
     void show() {
         renderedConsent = host.runtime.hasConsent();
         if (tools.page == InspectorTools.Page.HISTORY_RECORD) { detail(); return; }
-        InspectorHistory history = host.history;
-        layout.surface.toolbarActions.add(pv_history_diagnostics, "historyDiagnostics", false, R.drawable.pv_pulse, () -> tools.open(InspectorTools.Page.HISTORY_DIAGNOSTICS));
-        clear = layout.surface.toolbarActions.add(pv_history_clear, "historyClear", false, R.drawable.pv_trash, true, () -> {
-            InspectorDialog dialog = new InspectorDialog(layout.u);
-            dialog.setTitle(pv_history_clear); dialog.setMessage(s(pv_history_clear_confirm));
-            dialog.setButton(android.content.DialogInterface.BUTTON_NEGATIVE, s(android.R.string.cancel), false, null);
-            dialog.setButton(android.content.DialogInterface.BUTTON_POSITIVE, s(pv_history_clear), true, (d, which) -> history.clear());
-            dialog.show();
-        });
+        InspectorHistoryQuery history = tools.historyQuery();
+        clear = null;
+        if (history.task == null) {
+            layout.surface.toolbarActions.add(pv_history_diagnostics, "historyDiagnostics", false,
+                R.drawable.pv_pulse, () -> tools.open(InspectorTools.Page.HISTORY_DIAGNOSTICS));
+            clear = layout.surface.toolbarActions.add(
+                pv_history_clear, "historyClear", false, R.drawable.pv_trash, true, () -> {
+                    InspectorDialog dialog = new InspectorDialog(layout.u);
+                    dialog.setTitle(pv_history_clear);
+                    dialog.setMessage(s(pv_history_clear_confirm));
+                    dialog.setButton(android.content.DialogInterface.BUTTON_NEGATIVE,
+                        s(android.R.string.cancel), false, null);
+                    dialog.setButton(android.content.DialogInterface.BUTTON_POSITIVE, s(pv_history_clear),
+                        true, (d, which) -> history.clear());
+                    dialog.show();
+                });
+        }
         if (!host.runtime.hasConsent()) {
             layout.note(s(pv_history_consent));
             layout.button(layout.page, pv_grant, "historyGrant", 0, host::accessAction, false);
-            clear.setEnabled(false); records = null; list = null; return;
+            if (clear != null)
+                clear.setEnabled(false);
+            records = null;
+            list = null;
+            return;
         }
-        clear.setVisibility(history.task == null ? View.VISIBLE : View.GONE);
         if (list != null && renderedUI == layout.u && java.util.Objects.equals(renderedTask, history.task)) {
             layout.surface.showList(list); update(); return;
         }
@@ -69,11 +80,7 @@ final class InspectorHistoryPage {
         layout.page = layout.u.column();
         renderedTask = history.task;
         if (history.taskTitle != null) {
-            layout.note(history.taskTitle);
-            layout.button(layout.page, pv_background_all_records, "historyClearTaskFilter", 0, () -> {
-                history.selectTask(null, null);
-                tools.replace(InspectorTools.Page.HISTORY);
-            }, false);
+            layout.page.addView(layout.text(history.taskTitle, 15, layout.u.ink, true));
             layout.gap(layout.page, 14);
         }
         LinearLayout headline = layout.u.row(); headline.setGravity(Gravity.BOTTOM); layout.page.addView(headline);
@@ -93,15 +100,23 @@ final class InspectorHistoryPage {
         update();
     }
     void update() {
-        if ((tools.page == InspectorTools.Page.HISTORY || tools.page == InspectorTools.Page.HISTORY_RECORD)
-                && renderedConsent != host.runtime.hasConsent()) { tools.replace(tools.page); return; }
-        if (tools.page != InspectorTools.Page.HISTORY || records == null) return;
+        if ((tools.page == InspectorTools.Page.HISTORY || tools.page == InspectorTools.Page.BACKGROUND_RECORDS
+                || tools.page == InspectorTools.Page.HISTORY_RECORD)
+            && renderedConsent != host.runtime.hasConsent()) {
+            tools.replace(tools.page);
+            return;
+        }
+        if ((tools.page != InspectorTools.Page.HISTORY
+                && tools.page != InspectorTools.Page.BACKGROUND_RECORDS)
+            || records == null)
+            return;
         if (rendered != null && !layout.surface.isShown()) return;
-        InspectorHistory history = host.history;
-        clear.setEnabled(history.page.total() > 0 && host.runtime.hasConsent());
+        InspectorHistoryQuery history = tools.historyQuery();
+        if (clear != null)
+            clear.setEnabled(history.page.total() > 0 && host.runtime.hasConsent());
         if (!host.runtime.hasConsent()) { records.removeAllViews(); return; }
         if (!java.util.Objects.equals(renderedTask, history.task)) {
-            tools.replace(InspectorTools.Page.HISTORY);
+            tools.replace(tools.page);
             return;
         }
         if (rendered == history.page && history.error == null) return;
@@ -138,6 +153,7 @@ final class InspectorHistoryPage {
             previous.setAlpha(previous.isEnabled() ? 1 : .4f); next.setAlpha(next.isEnabled() ? 1 : .4f);
             paging.addView(previous);
             TextView range = layout.text((history.offset + 1) + "–" + (history.offset + history.page.records.size()) + " / " + history.filteredCount(), 12, layout.u.sub, false);
+            range.setTag("puntivia.historyPageRange");
             range.setGravity(Gravity.CENTER); layout.flexible(paging, range); paging.addView(next); records.addView(paging);
         }
         layout.gap(records, 16);
