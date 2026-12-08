@@ -29,11 +29,11 @@ public final class InspectorFenceJournalTest {
         InspectorFenceProjection.Event event=new InspectorFenceProjection.Event("session","A","enter",1000);
         AtomicBoolean done=new AtomicBoolean();AtomicReference<Exception> failure=new AtomicReference<>();
         journal.append(event,region,error->{failure.set(error);done.set(true);});await(done::get);assertNull(failure.get());
-        assertEquals("inside",page(journal,"A",event.id,0).selected.status);journal.close();
+        assertEquals("running",page(journal,"A","session:A",0).selected.status);journal.close();
         InspectorFenceJournal reopened=new InspectorFenceJournal(RuntimeEnvironment.getApplication());
         try {
-            InspectorFenceJournal.Page read=page(reopened,"A",event.id,0);
-            assertEquals("interrupted",read.selected.status);assertNull(read.selected.ended);
+            InspectorFenceJournal.Page read=page(reopened,"A","session:A",0);
+            assertEquals("interrupted",read.selected.status);assertNull(read.selected.finished);
             assertEquals("Original",read.regions.get("session:A").name);assertEquals(Double.valueOf(125),read.regions.get("session:A").radiusMeters);
             assertEquals(2,read.details.size());assertEquals("processEnded",read.details.get(1).evidence.get("reason"));
         }finally{reopened.close();}
@@ -42,12 +42,38 @@ public final class InspectorFenceJournalTest {
         InspectorFenceJournal journal=new InspectorFenceJournal(RuntimeEnvironment.getApplication());
         AtomicInteger completed=new AtomicInteger();AtomicReference<Exception> failure=new AtomicReference<>();
         try {
-            for(int i=0;i<10020;i++)journal.append(new InspectorFenceProjection.Event("long",null,"start",i),null,error->{if(error!=null)failure.set(error);completed.incrementAndGet();});
+            for(int i=0;i<10020;i++)journal.append(new InspectorFenceProjection.Event("run-"+i,null,"start",i),null,error->{if(error!=null)failure.set(error);completed.incrementAndGet();});
             await(()->completed.get()==10020);assertNull(failure.get());
             InspectorFenceJournal.Page first=page(journal,null,null,0),second=page(journal,null,null,30);
-            assertEquals(30,first.rows.size());assertTrue(first.more);assertEquals(10019,first.rows.get(0).started);
+            assertEquals(30,first.rows.size());assertTrue(first.more);assertEquals(10019,first.rows.get(0).requested.longValue());
             assertNotEquals(first.rows.get(0).id,second.rows.get(0).id);
             assertTrue(page(journal,null,null,10000).rows.isEmpty());
+        }finally{journal.close();}
+    }
+    @Test public void pagesGroupRunsByRegionAndKeepHistoricalSnapshots()throws Exception {
+        InspectorFenceJournal journal=new InspectorFenceJournal(RuntimeEnvironment.getApplication());
+        AtomicInteger completed=new AtomicInteger();AtomicReference<Exception> failure=new AtomicReference<>();
+        try {
+            for(int i=0;i<35;i++){
+                String session="visit-"+i;long time=i*1000L;
+                List<InspectorFenceProjection.Event> events=Arrays.asList(new InspectorFenceProjection.Event(session,null,"start",time),
+                    new InspectorFenceProjection.Event(session,"A","registered",time+100),new InspectorFenceProjection.Event(session,"B","registered",time+200),
+                    new InspectorFenceProjection.Event(session,null,"stop",time+900));
+                for(InspectorFenceProjection.Event event:events){
+                    InspectorFenceRegion snapshot=event.region==null?null:new InspectorFenceRegion(event.region,event.region+" name "+i,3,
+                        Arrays.asList(new InspectorPlace(new GeoPoint(31,121,CoordinateSystem.GCJ02))),125.0,"fence_drawn");
+                    journal.append(event,snapshot,error->{if(error!=null)failure.set(error);completed.incrementAndGet();});
+                }
+            }
+            await(()->completed.get()==140);assertNull(failure.get());
+            InspectorFenceJournal.Page first=page(journal,"A",null,0),second=page(journal,"A",null,30);
+            assertEquals(30,first.rows.size());assertTrue(first.more);assertEquals(5,second.rows.size());assertFalse(second.more);
+            assertEquals("visit-34:A",first.rows.get(0).id);assertEquals("visit-4:A",second.rows.get(0).id);
+            assertEquals(2,first.archive.size());for(InspectorFenceJournal.HistoryRegion area:first.archive)assertEquals(35,area.count);
+            InspectorFenceJournal.Page selected=page(journal,"A","visit-0:A",0);
+            assertEquals("A name 0",selected.regions.get("visit-0:A").name);assertEquals(3,selected.details.size());
+            assertEquals(Long.valueOf(800),selected.selected.duration());assertEquals("visit-4:A",page(journal,"A",null,30).rows.get(0).id);
+            assertTrue(page(journal,null,null,0).rows.isEmpty());
         }finally{journal.close();}
     }
 }

@@ -64,11 +64,16 @@ final class InspectorGeofences implements AutoCloseable {
         generation++;int token=generation;session=UUID.randomUUID().toString();observations.clear();transitions.clear();
         active.clear();requests.clear();sourceRequests.clear();states.clear();latest.clear();error=null;locationError=null;
         for(InspectorFenceRegion region:regions)if(selected.contains(region.id)){active.put(region.id,region);states.put(region.id,pv_fence_starting);}
-        running=true;record(new InspectorFenceProjection.Event(session,null,"start",System.currentTimeMillis()));
+        for(Source source:sources)if(selected.contains(source.id))
+            active.put(source.id,new InspectorFenceRegion(source.id,source.name,-1,Collections.emptyList(),null,"fence_other_sources"));
+        long requested=System.currentTimeMillis();
+        running=true;record(new InspectorFenceProjection.Event(session,null,"start",requested));
+        for(InspectorFenceRegion region:active.values())record(new InspectorFenceProjection.Event(session,region.id,"requested",requested));
         try{
             monitor=host.runtime.openGeofences(event->{if(running&&generation==token)receive(event);});
             monitor.setActions(GeofenceMonitor.Actions.ALL);
             for(InspectorFenceRegion region:new ArrayList<>(active.values())){
+                if(region.kind<0)continue;
                 try{
                     List<GeoPoint> points=new ArrayList<>();for(InspectorPlace p:region.points)points.add(p.mapPoint(host.runtime));
                     String request;
@@ -78,7 +83,6 @@ final class InspectorGeofences implements AutoCloseable {
                 }catch(RuntimeException failure){states.put(region.id,pv_fence_failed);failure(region.id,failure.getMessage());}
             }
             for(Source source:sources)if(selected.contains(source.id)){
-                active.put(source.id,new InspectorFenceRegion(source.id,source.name,-1,Collections.emptyList(),null,"fence_other_sources"));
                 try{states.put(source.id,pv_fence_source_pending);sourceRequests.put(source.submit(monitor),source);}
                 catch(RuntimeException failure){states.put(source.id,pv_fence_failed);failure(source.id,failure.getMessage());}
             }

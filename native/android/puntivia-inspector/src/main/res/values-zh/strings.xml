@@ -573,7 +573,7 @@
     <string name="pv_fence_location_observation">最近围栏定位回包</string>
     <string name="pv_fence_observation_independent">独立于进出事件回调，不代表该事件的触发定位。</string>
     <string name="pv_fence_observation_received">定位回包收到时间</string>
-    <string name="pv_fence_unspecified_crs">SDK 未声明坐标系</string>
+    <string name="pv_fence_unspecified_crs">未提供</string>
     <string name="pv_fence_native_crs">SDK 范围坐标系</string>
     <string name="pv_fence_geometry_readback">SDK 范围读回</string>
     <string name="pv_fence_select_region">选择%1$s</string>
@@ -585,4 +585,19 @@
     <string name="pv_fence_manual_stop">主动停止监测</string>
     <string name="pv_fence_host_closed">宿主已关闭，监测中断</string>
     <string name="pv_fence_consent_withdrawn">已撤回隐私同意，监测中断</string>
+    <string name="pv_fence_archive">历史区域</string>
+    <string name="pv_fence_archive_empty">暂无历史区域</string>
+    <string name="pv_fence_unassociated">未关联区域的记录</string>
+    <string name="pv_fence_archive_summary">%1$s · %2$d 次监测</string>
+    <string name="pv_fence_requested_time">%1$s 请求监测</string>
+    <string name="pv_fence_started_time">%1$s 开始监测</string>
+    <string name="pv_fence_finished_time">%1$s 停止监测</string>
+    <string name="pv_fence_run_duration">共监测 %1$s</string>
+    <string name="pv_fence_start_not_retained">开始监测时间未保留</string>
+    <string name="pv_fence_run_failure">%1$s 监测失败</string>
+    <string name="pv_fence_run_interrupted">%1$s 中断 · %2$s</string>
+    <string name="pv_fence_last_observation">%1$s 最后记录 · %2$s</string>
+    <string name="pv_fence_location_crs">定位回包坐标系</string>
+    <string name="pv_fence_request_event">请求开始监测</string>
+    <string name="pv_fence_no_departure_observed">停止前未检测到离开</string>
 </resources>

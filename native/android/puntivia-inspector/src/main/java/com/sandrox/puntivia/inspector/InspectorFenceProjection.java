@@ -36,6 +36,7 @@ final class InspectorFenceProjection {
         Long observationDuration(){return observationEnded!=null&&observationEnded>=started?observationEnded-started:null;}
     }
     final List<Record> records=new ArrayList<>();
+    final InspectorFenceRun.Projection runs=new InspectorFenceRun.Projection();
     final Map<String,Event> events=new LinkedHashMap<>();
     // A retained duplicate enter is not proof of arrival after older events were pruned.
     boolean historyStartsMidSession;
@@ -46,6 +47,7 @@ final class InspectorFenceProjection {
     private final Map<String,List<Long>> transitions=new HashMap<>();
     void consume(Event e){
         if(events.putIfAbsent(e.id,e)!=null)return;
+        runs.consume(e);
         if(e.kind.equals("start"))completeSessions.add(e.session);
         String key=e.session+":"+Objects.toString(e.region,"");
         if(e.region!=null&&Arrays.asList("enter","exit","stay","initialInside","initialOutside").contains(e.kind)){
@@ -79,13 +81,7 @@ final class InspectorFenceProjection {
         records.add(new Record(e,e.kind,false));
     }
     List<Event> restorationEvents(){
-        Map<String,Long> sessions=new LinkedHashMap<>();
-        for(Record r:open.values())sessions.merge(r.session,r.updated,Math::max);
-        List<Event> result=new ArrayList<>();
-        for(Map.Entry<String,Long> item:sessions.entrySet()){
-            Event e=new Event(item.getKey(),null,"interrupted",item.getValue());e.evidence.put("reason","processEnded");result.add(e);
-        }
-        return result;
+        return runs.restorationEvents();
     }
     int transitions(String session,String region,long now){int n=0;for(long time:transitions.getOrDefault(session+":"+region,Collections.emptyList()))if(time<=now&&time>=now-60000)n++;return n;}
 }

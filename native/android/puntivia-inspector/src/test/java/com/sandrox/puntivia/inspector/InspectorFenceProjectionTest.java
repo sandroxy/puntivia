@@ -61,7 +61,7 @@ public final class InspectorFenceProjectionTest {
     @Test public void interruptionRestorationAndClockRollbackAreNotExits() {
         InspectorFenceProjection model=new InspectorFenceProjection();model.consume(event("A","enter",5000));model.consume(event("B","enter",6000));model.consume(event("A","failed",7000));
         assertEquals("interrupted",model.records.get(0).status);assertNull(model.records.get(0).ended);
-        assertEquals(1,model.restorationEvents().size());InspectorFenceProjection.Event restored=model.restorationEvents().get(0);assertEquals(6000,restored.received);
+        assertEquals(1,model.restorationEvents().size());InspectorFenceProjection.Event restored=model.restorationEvents().get(0);assertEquals(7000,restored.received);
         model.consume(restored);assertTrue(model.restorationEvents().isEmpty());assertEquals("interrupted",model.records.get(1).status);
         model.consume(event("C","enter",9000));model.consume(event("C","exit",8000));assertNull(model.records.get(model.records.size()-1).duration());
     }

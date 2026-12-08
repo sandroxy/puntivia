@@ -101,12 +101,60 @@ final class InspectorFenceProjectionTests: XCTestCase {
         XCTAssertNil(model.records[0].ended)
         let restored = model.restorationEvents()
         XCTAssertEqual(restored.count, 1)
-        XCTAssertEqual(restored[0].received, 6000)
+        XCTAssertEqual(restored[0].received, 7000)
         model.consume(restored[0]); XCTAssertTrue(model.restorationEvents().isEmpty)
         XCTAssertEqual(model.records[1].status, "interrupted")
         model.consume(event("C", "enter", 9000)); model.consume(event("C", "exit", 8000))
         XCTAssertNil(model.records.last?.duration)
         let encoded = try JSONEncoder().encode(restored[0])
         XCTAssertEqual(try JSONDecoder().decode(InspectorFenceEvent.self, from: encoded).evidence["reason"], "processEnded")
+    }
+
+    func testOneRunPerRegionKeepsReentriesAndIndependentDurations() {
+        var model = InspectorFenceProjection()
+        let values = [event(nil, "start", 100), event("A", "requested", 100), event("B", "requested", 100),
+            event("A", "registered", 200), event("B", "registered", 300),
+            event("A", "enter", 400), event("A", "exit", 500), event("A", "enter", 600),
+            event("B", "initialInside", 700), event(nil, "stop", 1000)]
+        for value in values { model.consume(value) }
+        let runs = model.runs.records
+        XCTAssertEqual(runs.count, 2)
+        XCTAssertEqual(runs.map(\.duration), [800, 700])
+        XCTAssertEqual(runs.map(\.status), ["stopped", "stopped"])
+        XCTAssertEqual(runs[0].events.compactMap { model.events[$0]?.kind }, ["requested", "registered", "enter", "exit", "enter", "stop"])
+        XCTAssertEqual(model.records.filter { $0.region == "A" }.compactMap(\.observationDuration), [100, 400])
+        XCTAssertEqual(model.events.count, values.count)
+        XCTAssertTrue(model.restorationEvents().isEmpty)
+    }
+    func testOldEventsAndMissingRegistrationNeverInventRunStart() {
+        var model = InspectorFenceProjection()
+        for value in [event(nil, "start", 100), event("A", "registered", 200), event("A", "initialOutside", 300), event(nil, "stop", 900)] { model.consume(value) }
+        XCTAssertEqual(model.runs.records.count, 1)
+        XCTAssertEqual(model.runs.records[0].duration, 700)
+        XCTAssertEqual(model.runs.records[0].events.count, 4)
+        var pruned = InspectorFenceProjection(); pruned.historyStartsMidSession = true
+        pruned.consume(event("A", "initialOutside", 300)); pruned.consume(event(nil, "stop", 900))
+        XCTAssertNil(pruned.runs.records[0].started); XCTAssertNil(pruned.runs.records[0].duration)
+    }
+    func testRegistrationFailureAndOutsideRestorationStayAccessible() {
+        var model = InspectorFenceProjection()
+        for value in [event(nil, "start", 100), event("A", "requested", 100), event(nil, "failed", 200)] { model.consume(value) }
+        XCTAssertEqual(model.runs.records.count, 1); XCTAssertEqual(model.runs.records[0].region, "A")
+        XCTAssertEqual(model.runs.records[0].status, "failed"); XCTAssertNil(model.runs.records[0].started)
+        XCTAssertTrue(model.restorationEvents().isEmpty)
+        var outside = InspectorFenceProjection()
+        outside.consume(event("A", "registered", 100)); outside.consume(event("A", "initialOutside", 200))
+        let restored = outside.restorationEvents(); XCTAssertEqual(restored.count, 1)
+        outside.consume(restored[0]); XCTAssertEqual(outside.runs.records[0].reason, "processEnded")
+        XCTAssertNil(outside.runs.records[0].finished); XCTAssertNil(outside.runs.records[0].duration)
+    }
+    func testUnassociatedFailuresAndClockRollbackRemainTruthful() {
+        var model = InspectorFenceProjection()
+        model.consume(event(nil, "start", 100)); model.consume(event(nil, "failed", 200))
+        XCTAssertEqual(model.runs.records.count, 1); XCTAssertNil(model.runs.records[0].region)
+        var rollback = InspectorFenceProjection()
+        rollback.consume(event("A", "registered", 500)); rollback.consume(event(nil, "stop", 400))
+        XCTAssertNil(rollback.runs.records[0].duration)
+        XCTAssertEqual(rollback.runs.records[0].events.compactMap { rollback.events[$0]?.received }, [500, 400])
     }
 }

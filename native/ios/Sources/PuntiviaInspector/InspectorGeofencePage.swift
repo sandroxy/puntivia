@@ -7,22 +7,27 @@ import SwiftUI
     @ObservedObject var journal: InspectorFenceJournal
     @State private var event: InspectorFenceEvent?
     @State private var eventLimit = 30
+    @State private var archivePage = 0
     private var t: InspectorText { screen.t }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if screen.page == .fences { home }
+            else if screen.page == .fenceArchive { archivedRegions }
             else if screen.page == .fenceRecord, let record = screen.fenceRecord {
                 if let error = journal.error { UI.row(t("fence_record_error"), hint: error).toolPanel() }
                 else if let selected = journal.selected, selected.id == record.id { detail(selected) }
                 else { UI.row(t(journal.loading ? "history_loading" : "fence_record_expired")).toolPanel() }
             }
             else {
-                if let id = screen.fenceID, let region = state.regions.first(where: { $0.id == id }) { regionInfo(region) }
+                if let id = screen.fenceID {
+                    if let region = state.regions.first(where: { $0.id == id }) { regionInfo(region) }
+                    else if let region = journal.archive.first(where: { $0.regionID == id })?.snapshot { regionInfo(region, historical: true) }
+                }
                 records
             }
         }.onAppear {
             state.reload()
-            journal.select(region: screen.fenceID, record: screen.fenceRecord?.id)
+            journal.select(region: screen.fenceRecord?.region ?? screen.fenceID, record: screen.fenceRecord?.id)
         }.sheet(item: $event) { value in
             InspectorSheet(t: t, title: t("fence_event_detail"), close: { event = nil }) {
                 UI.row(eventTitle(value), hint: clock(value.received)); UI.separator(inset: 0)
@@ -41,8 +46,6 @@ import SwiftUI
         VStack(alignment: .leading, spacing: 0) {
             UI.row(t(state.statusTitle), value: String(format: t("fence_selected"), state.selected.count), hint: t("fence_lifetime")).toolPanel().accessibilityIdentifier("puntivia.fenceState")
             if let error = state.error ?? journal.error { Text(error).font(UI.font(13)).foregroundColor(UI.color(.pvDestructive)).padding(.top, 10) }
-            Button { screen.open(.fenceRecords) } label: { UI.row(t("fence_records"), icon: "chevron") }
-                .buttonStyle(InspectorRowStyle()).toolPanel().padding(.top, 14).accessibilityIdentifier("puntivia.fenceRecords")
             UI.section(t("fence_regions"), aside: String(state.regions.count))
             if state.regions.isEmpty {
                 UI.row(t("fence_empty"), hint: t("fence_empty_hint")).toolPanel()
@@ -69,6 +72,10 @@ import SwiftUI
                 }.toolPanel()
             }
             if !state.regions.isEmpty { Text(t(state.running ? "fence_selection_locked" : "fence_select_hint")).font(UI.font(13)).foregroundColor(UI.color(.pvSub)).padding(.top, 10) }
+            if !historyRegions.isEmpty {
+                Button { screen.open(.fenceArchive) } label: { UI.row(t("fence_archive"), icon: "chevron") }
+                    .buttonStyle(InspectorRowStyle()).toolPanel().padding(.top, 14).accessibilityIdentifier("puntivia.fenceArchive")
+            }
             Text(t("fence_background_hint")).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.top, 14)
             if !state.locationEvidence.isEmpty {
                 VStack(spacing: 0) { evidence(state.locationEvidence) }.toolPanel().padding(.top, 14)
@@ -78,7 +85,7 @@ import SwiftUI
     @ViewBuilder private func evidence(_ fields: [String: String]) -> some View {
         if fields["observationReceivedAt"] != nil {
             UI.row(t("fence_location_observation"), hint: t("fence_observation_independent"))
-            if fields["observationCoordinate"] != nil { UI.rule; UI.row(t("coordinate_source_system"), value: t("fence_unspecified_crs")) }
+            if fields["observationCoordinate"] != nil { UI.rule; UI.row(t("fence_location_crs"), value: t("fence_unspecified_crs")) }
         }
         ForEach([("observationCoordinate", "edit_coordinates"), ("observationAccuracyMeters", "fence_sample_accuracy"),
                  ("observationSampledAt", "fence_sample_time"), ("observationReceivedAt", "fence_observation_received"),
@@ -115,23 +122,23 @@ import SwiftUI
     }
     private var records: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if screen.page != .fenceRecords { UI.section(t("fence_records")) }
+            UI.section(t("fence_records"))
             if let error = journal.error { UI.row(t("fence_record_error"), hint: error).toolPanel() }
             else if journal.rows.isEmpty { UI.row(t(journal.loading ? "history_loading" : "fence_history_empty")).toolPanel() }
             else {
                 VStack(spacing: 0) {
                     ForEach(journal.rows) { record in
                         Button { screen.openFenceRecord(record) } label: {
-                            UI.row(recordName(record) + " · " + title(record), hint: times(record), icon: "chevron")
+                            UI.row(recordName(record), hint: times(record), icon: "chevron")
                         }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.fenceRecord." + record.id)
                         if record.id != journal.rows.last?.id { UI.rule }
                     }
                 }.toolPanel()
             }
             HStack {
-                if journal.canPrevious { Button(t("history_previous")) { journal.move(-1) }.padding(.vertical, 12) }
+                if journal.canPrevious { Button(t("history_previous")) { journal.move(-1) }.padding(.vertical, 12).accessibilityIdentifier("puntivia.fencePrevious") }
                 Spacer()
-                if journal.more { Button(t("history_next")) { journal.move(1) }.padding(.vertical, 12) }
+                if journal.more { Button(t("history_next")) { journal.move(1) }.padding(.vertical, 12).accessibilityIdentifier("puntivia.fenceNext") }
             }
             Text(t("fence_storage_hint")).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.top, 10)
         }
@@ -147,15 +154,15 @@ import SwiftUI
             }.toolPanel().accessibilityIdentifier("puntivia.fenceRange")
         }
     }
-    private func detail(_ record: InspectorFenceRecord) -> some View {
+    private func detail(_ record: InspectorFenceRun) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            UI.row(recordName(record) + " · " + title(record), hint: times(record)).toolPanel()
-            if record.duration != nil || record.observationDuration != nil { Text(t("fence_time_basis")).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.top, 10) }
+            UI.row(recordName(record), hint: times(record)).toolPanel()
+            if record.duration != nil || journal.visits.contains(where: { $0.duration != nil || $0.observationDuration != nil }) { Text(t("fence_time_basis")).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.top, 10) }
             if let id = record.region, let region = journal.snapshots[record.session + ":" + id] { regionInfo(region, historical: true) }
             UI.section(t("fence_events"))
             VStack(spacing: 0) {
                 ForEach(Array(journal.details.prefix(eventLimit))) { value in
-                    Button { event = value } label: { UI.row(clock(value.received) + " " + eventTitle(value), hint: value.problem, icon: "chevron") }
+                    Button { event = value } label: { UI.row(clock(value.received) + " " + eventTitle(value), hint: eventHint(value), icon: "chevron") }
                         .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.fenceEvent." + value.id)
                     if value.id != journal.details.prefix(eventLimit).last?.id { UI.rule }
                 }
@@ -163,32 +170,59 @@ import SwiftUI
             if journal.details.count > eventLimit { Button(t("places_more")) { eventLimit += 30 }.padding(.top, 12) }
         }
     }
-    private func recordName(_ record: InspectorFenceRecord) -> String {
-        record.region.flatMap { journal.snapshots[record.session + ":" + $0]?.name } ?? t("fence_monitor")
+    private func recordName(_ record: InspectorFenceRun) -> String {
+        record.region.flatMap { journal.snapshots[record.session + ":" + $0]?.name } ?? t(record.region == nil ? "fence_unassociated" : "fence_monitor")
     }
-    private func title(_ record: InspectorFenceRecord) -> String {
-        if record.status == "left" { return record.duration.map { String(format: t("fence_duration"), duration($0)) } ?? t("fence_left") }
-        return t(["outside":"fence_observed_outside", "inside":"fence_inside", "interrupted":"fence_interrupted", "stopped":"fence_completed", "start":"fence_start", "stop":"fence_completed", "registered":"fence_registered", "failed":"fence_error"][record.status] ?? "fence_unknown")
+    private func times(_ run: InspectorFenceRun) -> String {
+        var lines = [String]()
+        if let start = run.started { lines.append(String(format: t("fence_started_time"), clock(start))) }
+        else if let requested = run.requested { lines.append(String(format: t("fence_requested_time"), clock(requested))) }
+        else { lines.append(t("fence_start_not_retained")) }
+        if let finish = run.finished {
+            var end = String(format: t("fence_finished_time"), clock(finish))
+            if let value = run.duration { end += " · " + String(format: t("fence_run_duration"), duration(value)) }
+            lines.append(end)
+        } else if run.status == "failed" { lines.append(String(format: t("fence_run_failure"), clock(run.updated))) }
+        else if run.status == "interrupted" {
+            lines.append(String(format: t(run.reason == "processEnded" ? "fence_last_observation" : "fence_run_interrupted"), clock(run.updated), endReason(run.reason)))
+        } else { lines.append(t(run.status == "running" ? "fence_running" : "fence_starting")) }
+        return lines.joined(separator: "\n")
     }
-    private func times(_ record: InspectorFenceRecord) -> String {
-        let start = clock(record.started)
-        if ["inside", "left", "stopped", "interrupted"].contains(record.status), record.region != nil {
-            let beginning = String(format: t(record.arrivalKnown ? "fence_enter_time" : "fence_observed_time"), start)
-            var lines = [beginning]
-            if let ended = record.ended {
-                if record.observationEnded == nil { lines = [] }
-                lines.append(String(format: t("fence_exit_time"), clock(ended)))
-            } else if record.status == "stopped" {
-                lines.append(String(format: t("fence_stop_time"), clock(record.updated)))
-            } else if record.status == "interrupted" {
-                lines.append(String(format: t("fence_interruption_time"), clock(record.updated), endReason(record.endReason)))
-            } else { lines.append(t("fence_waiting_exit")) }
-            if record.duration == nil, let observed = record.observationDuration {
-                lines.append(String(format: t("fence_observation_duration"), duration(observed)))
-            }
-            return lines.joined(separator: "\n")
+    private func eventHint(_ value: InspectorFenceEvent) -> String? {
+        var lines = value.problem.map { [$0] } ?? []
+        for visit in journal.visits where visit.events.last == value.id {
+            if let interval = visit.duration { lines.append(String(format: t("fence_duration"), duration(interval))) }
+            else if let interval = visit.observationDuration { lines.append(String(format: t("fence_observation_duration"), duration(interval))) }
+            if visit.status == "stopped" { lines.append(t("fence_no_departure_observed")) }
         }
-        return start
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
+    }
+    private var historyRegions: [InspectorFenceHistoryRegion] {
+        let current = Set(state.regions.map(\.id))
+        return journal.archive.filter { $0.regionID.map { !current.contains($0) } ?? true }
+    }
+    private var archivedRegions: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let error = journal.error { UI.row(t("fence_record_error"), hint: error).toolPanel() }
+            else if historyRegions.isEmpty { UI.row(t(journal.loading ? "history_loading" : "fence_archive_empty")).toolPanel() }
+            else {
+                let areas = Array(historyRegions.dropFirst(archivePage * 30).prefix(30))
+                VStack(spacing: 0) {
+                    ForEach(areas) { area in
+                        Button { screen.openFence(.fenceDetail, id: area.regionID) } label: {
+                            UI.row(area.snapshot?.name ?? t(area.regionID == nil ? "fence_unassociated" : "fence_monitor"),
+                                hint: String(format: t("fence_archive_summary"), clock(area.updated), area.count), icon: "chevron")
+                        }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.fenceArchivedRegion." + area.id)
+                        if area.id != areas.last?.id { UI.rule }
+                    }
+                }.toolPanel()
+                HStack {
+                    if archivePage > 0 { Button(t("history_previous")) { archivePage -= 1 }.padding(.vertical, 12) }
+                    Spacer()
+                    if historyRegions.count > (archivePage + 1) * 30 { Button(t("history_next")) { archivePage += 1 }.padding(.vertical, 12) }
+                }
+            }
+        }
     }
     private func endReason(_ reason: String?) -> String {
         t(["manualStop":"fence_manual_stop", "hostClosed":"fence_host_closed", "consentWithdrawn":"fence_consent_withdrawn",
@@ -209,7 +243,7 @@ import SwiftUI
            let key = ["enter":"fence_enter_region", "exit":"fence_exit_region", "initialInside":"fence_initial_inside_region", "initialOutside":"fence_initial_outside_region", "stay":"fence_stay_region"][event.kind] {
             return String(format: t(key), region.name)
         }
-        return t(["enter":"fence_enter", "exit":"fence_exit", "initialInside":"fence_first_inside", "initialOutside":"fence_initial_outside", "stay":"fence_stay", "registered":"fence_registered", "failed":"fence_error", "interrupted":"fence_interrupted", "start":"fence_start_event", "stop":"fence_stop_event"][event.kind] ?? "fence_unknown_event")
+        return t(["enter":"fence_enter", "exit":"fence_exit", "initialInside":"fence_first_inside", "initialOutside":"fence_initial_outside", "stay":"fence_stay", "registered":"fence_start", "failed":"fence_error", "interrupted":"fence_interrupted", "requested":"fence_request_event", "start":"fence_request_event", "stop":"fence_stop_event"][event.kind] ?? "fence_unknown_event")
     }
 
 }

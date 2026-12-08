@@ -9,7 +9,7 @@ final class ToolUpdates: ObservableObject {}
   enum Page: String {
     case home = "tools", history, application, access = "access_tab"
     case historyDiagnostics = "history_diagnostics", historyRecord = "history_record"
-    case fenceRecords = "fence_records", fenceRecord = "fence_record"
+    case fenceArchive = "fence_archive", fenceRecord = "fence_record"
     case fenceDetail = "fence_detail", indoor = "indoor_service", weak =
       "offline_location", components = "runtime_components"
     case placePicker = "place_picker", stars, twoPointDistance = "two_point_distance"
@@ -39,9 +39,9 @@ final class ToolUpdates: ObservableObject {}
   private lazy var ownLocationTools = InspectorLocationServices(screen: self)
   var locationTools: InspectorLocationServices { ownLocationTools }
   var fenceID: String?
-  var fenceRecord: InspectorFenceRecord?
-  func openFenceRecord(_ record: InspectorFenceRecord) {
-    owner.fences.journal.select(record: record.id)
+  var fenceRecord: InspectorFenceRun?
+  func openFenceRecord(_ record: InspectorFenceRun) {
+    owner.fences.journal.select(region: record.region, record: record.id)
     let next = InspectorToolsScreen(owner: owner, page: .fenceRecord); next.fenceRecord = record
     navigationController?.pushViewController(next, animated: true)
   }

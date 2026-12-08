@@ -47,7 +47,7 @@ import SwiftUI
         case .health: health
           case .mapLab, .mapExamples, .routes, .offline, .navConditions:
             InspectorMapLabPage(screen: screen, state: screen.mapTools)
-          case .fences, .fenceDetail, .fenceRecords, .fenceRecord:
+          case .fences, .fenceDetail, .fenceArchive, .fenceRecord:
             InspectorGeofencePage(screen: screen, state: owner.fences, journal: owner.fences.journal)
           case .attached, .queries, .indoor, .weak, .components, .services:
             InspectorLocationPage(screen: screen, state: screen.locationTools)

@@ -1113,7 +1113,7 @@
 "fence_location_observation" = "Latest geofence location observation";
 "fence_observation_independent" = "Delivered independently of transitions; this is not a transition’s trigger location.";
 "fence_observation_received" = "Location observation received";
-"fence_unspecified_crs" = "Coordinate system not specified by the SDK";
+"fence_unspecified_crs" = "Not provided";
 "fence_native_crs" = "SDK region coordinate system";
 "fence_geometry_readback" = "SDK region geometry";
 "fence_select_region" = "Select %@";
@@ -1125,3 +1125,33 @@
 "fence_manual_stop" = "Monitoring stopped by the user";
 "fence_host_closed" = "Host closed; monitoring interrupted";
 "fence_consent_withdrawn" = "Privacy consent withdrawn; monitoring interrupted";
+
+"fence_archive" = "Past regions";
+
+"fence_archive_empty" = "No past regions";
+
+"fence_unassociated" = "Records without a region";
+
+"fence_archive_summary" = "%@ · %d monitoring runs";
+
+"fence_requested_time" = "%@ Monitoring requested";
+
+"fence_started_time" = "%@ Monitoring started";
+
+"fence_finished_time" = "%@ Monitoring stopped";
+
+"fence_run_duration" = "Monitored for %@";
+
+"fence_start_not_retained" = "Monitoring start time not retained";
+
+"fence_run_failure" = "%@ Monitoring failed";
+
+"fence_run_interrupted" = "%@ Interrupted · %@";
+
+"fence_last_observation" = "%@ Last record · %@";
+
+"fence_location_crs" = "Location result coordinate system";
+
+"fence_request_event" = "Monitoring requested";
+
+"fence_no_departure_observed" = "No departure observed before stopping";

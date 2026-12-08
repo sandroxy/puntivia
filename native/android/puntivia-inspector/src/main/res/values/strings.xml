@@ -574,7 +574,7 @@
     <string name="pv_fence_location_observation">Latest geofence location observation</string>
     <string name="pv_fence_observation_independent">Delivered independently of transitions; this is not a transition’s trigger location.</string>
     <string name="pv_fence_observation_received">Location observation received</string>
-    <string name="pv_fence_unspecified_crs">Coordinate system not specified by the SDK</string>
+    <string name="pv_fence_unspecified_crs">Not provided</string>
     <string name="pv_fence_native_crs">SDK region coordinate system</string>
     <string name="pv_fence_geometry_readback">SDK region geometry</string>
     <string name="pv_fence_select_region">Select %1$s</string>
@@ -586,4 +586,19 @@
     <string name="pv_fence_manual_stop">Monitoring stopped by the user</string>
     <string name="pv_fence_host_closed">Host closed; monitoring interrupted</string>
     <string name="pv_fence_consent_withdrawn">Privacy consent withdrawn; monitoring interrupted</string>
+    <string name="pv_fence_archive">Past regions</string>
+    <string name="pv_fence_archive_empty">No past regions</string>
+    <string name="pv_fence_unassociated">Records without a region</string>
+    <string name="pv_fence_archive_summary">%1$s · %2$d monitoring runs</string>
+    <string name="pv_fence_requested_time">%1$s Monitoring requested</string>
+    <string name="pv_fence_started_time">%1$s Monitoring started</string>
+    <string name="pv_fence_finished_time">%1$s Monitoring stopped</string>
+    <string name="pv_fence_run_duration">Monitored for %1$s</string>
+    <string name="pv_fence_start_not_retained">Monitoring start time not retained</string>
+    <string name="pv_fence_run_failure">%1$s Monitoring failed</string>
+    <string name="pv_fence_run_interrupted">%1$s Interrupted · %2$s</string>
+    <string name="pv_fence_last_observation">%1$s Last record · %2$s</string>
+    <string name="pv_fence_location_crs">Location result coordinate system</string>
+    <string name="pv_fence_request_event">Monitoring requested</string>
+    <string name="pv_fence_no_departure_observed">No departure observed before stopping</string>
 </resources>

@@ -11,11 +11,20 @@ import java.util.function.*;
 /** Bounded append journal. A single worker owns SQL, replay and pagination. */
 final class InspectorFenceJournal implements AutoCloseable {
     static final class Page {
-        final List<InspectorFenceProjection.Record> rows=new ArrayList<>();
+        final List<InspectorFenceRun> rows=new ArrayList<>();
         final Map<String,InspectorFenceRegion> regions=new HashMap<>();
         final List<InspectorFenceProjection.Event> details=new ArrayList<>();
+        final List<InspectorFenceProjection.Record> visits=new ArrayList<>();
+        final List<HistoryRegion> archive=new ArrayList<>();
         boolean more;
-        InspectorFenceProjection.Record selected;
+        InspectorFenceRun selected;
+    }
+    static final class HistoryRegion {
+        final String id;
+        final InspectorFenceRegion snapshot;
+        final long updated;
+        int count=1;
+        HistoryRegion(InspectorFenceRun run,InspectorFenceRegion snapshot){id=run.region;this.snapshot=snapshot;updated=run.updated;}
     }
     private final SQLiteOpenHelper database;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
@@ -64,16 +73,28 @@ final class InspectorFenceJournal implements AutoCloseable {
             Page page=new Page();Exception error=null;
             try{
                 load();int matched=0;
-                for(int i=projection.records.size()-1;i>=0;i--){
-                    InspectorFenceProjection.Record row=projection.records.get(i);
-                    if(Objects.equals(row.id,record)){page.selected=new InspectorFenceProjection.Record(row);for(String id:row.events)page.details.add(projection.events.get(id));}
-                    if(region!=null&&!region.equals(row.region))continue;
+                List<InspectorFenceRun> runs=projection.runs.records();
+                Map<String,HistoryRegion> archive=new LinkedHashMap<>();
+                for(int i=runs.size()-1;i>=0;i--){
+                    InspectorFenceRun row=runs.get(i);
+                    if(archive.containsKey(row.region))archive.get(row.region).count++;
+                    else archive.put(row.region,new HistoryRegion(row,regions.get(row.session+":"+row.region)));
+                    if(Objects.equals(row.id,record)){
+                        page.selected=new InspectorFenceRun(row);for(String id:row.events)page.details.add(projection.events.get(id));
+                        String key=row.session+":"+row.region;if(regions.containsKey(key))page.regions.put(key,regions.get(key));
+                    }
+                    if(!Objects.equals(region,row.region))continue;
                     if(matched++<offset)continue;
                     if(page.rows.size()==30){page.more=true;continue;}
-                    page.rows.add(new InspectorFenceProjection.Record(row));
+                    page.rows.add(new InspectorFenceRun(row));
                     String key=row.session+":"+row.region;if(regions.containsKey(key))page.regions.put(key,regions.get(key));
                 }
-                if(record!=null){InspectorFenceProjection.Event e=projection.events.get(record);if(e!=null&&e.region!=null){String key=e.session+":"+e.region;page.regions.put(key,regions.get(key));}}
+                if(page.selected!=null)for(InspectorFenceProjection.Record visit:projection.records){
+                    InspectorFenceProjection.Event first=projection.events.get(visit.id);
+                    if(visit.session.equals(page.selected.session)&&Objects.equals(visit.region,page.selected.region)
+                        &&Arrays.asList("enter","initialInside","stay").contains(first.kind))page.visits.add(new InspectorFenceProjection.Record(visit));
+                }
+                page.archive.addAll(archive.values());page.archive.sort(Comparator.comparingLong((HistoryRegion r)->r.updated).reversed().thenComparing(r->Objects.toString(r.id,"")));
             }catch(Exception failure){error=failure;}
             Exception failure=error;main.post(()->{if(!closed)done.accept(page,failure);});
         });

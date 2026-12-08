@@ -20,7 +20,7 @@ final class InspectorTools {
         MAP_DIRECTORY,
         GUIDE,
         MAP_SETTINGS,
-        FENCE_DETAIL, FENCE_RECORDS, FENCE_RECORD,
+        FENCE_DETAIL, FENCE_ARCHIVE, FENCE_RECORD,
         NEARBY,
         NAV_CONDITIONS,
         INDOOR,
@@ -324,7 +324,7 @@ final class InspectorTools {
             case OFFLINE_MAPS:
                 maps.show();
                 break;
-            case FENCES: case FENCE_DETAIL: case FENCE_RECORDS: case FENCE_RECORD:
+            case FENCES: case FENCE_DETAIL: case FENCE_ARCHIVE: case FENCE_RECORD:
                 fencePage.show(); break;
             case INDOOR:
             case WEAK:
@@ -367,7 +367,7 @@ final class InspectorTools {
     private void homePage() { new InspectorTaskMenu(host, this, layout).home(); }
     int title(Page page) {
         if (page == Page.FENCES) return pv_fence_monitor;
-        if (page == Page.FENCE_RECORDS) return pv_fence_records;
+        if (page == Page.FENCE_ARCHIVE) return pv_fence_archive;
         if (page == Page.FENCE_RECORD) return pv_fence_record;
         if (page == Page.FENCE_DETAIL) return pv_fence_detail;
         if (InspectorCoordinateTools.handles(page)) return InspectorCoordinateTools.title(page);

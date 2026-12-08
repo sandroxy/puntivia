@@ -37,6 +37,7 @@ struct InspectorFenceRecord: Identifiable {
 struct InspectorFenceProjection {
     private(set) var records = [InspectorFenceRecord]()
     private(set) var events = [String: InspectorFenceEvent]()
+    private(set) var runs = InspectorFenceRunProjection()
     // A retained duplicate enter is not proof of arrival after older events were pruned.
     var historyStartsMidSession = false
     private var completeSessions = Set<String>()
@@ -48,6 +49,7 @@ struct InspectorFenceProjection {
     mutating func consume(_ event: InspectorFenceEvent) {
         guard events[event.id] == nil else { return }
         events[event.id] = event
+        runs.consume(event)
         if event.kind == "start" { completeSessions.insert(event.session) }
         let key = event.session + ":" + (event.region ?? "")
         if ["enter", "exit", "stay", "initialInside", "initialOutside"].contains(event.kind), event.region != nil {
@@ -96,14 +98,7 @@ struct InspectorFenceProjection {
     }
     /// Restoration closes incomplete observations without inventing an exit or termination time.
     func restorationEvents() -> [InspectorFenceEvent] {
-        var sessions = [String: Int64]()
-        for index in open.values {
-            let record = records[index]
-            sessions[record.session] = max(sessions[record.session] ?? record.updated, record.updated)
-        }
-        return sessions.map { session, observed in
-            InspectorFenceEvent(session: session, region: nil, kind: "interrupted", received: observed, evidence: ["reason": "processEnded"])
-        }
+        runs.restorationEvents()
     }
     func transitionCount(session: String, region: String, now: Int64) -> Int {
         transitions[session + ":" + region, default: []].filter { $0 <= now && $0 >= now - 60_000 }.count

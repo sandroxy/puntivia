@@ -59,7 +59,11 @@ import SwiftUI
         guard !active.isEmpty else { return }
         running = true
         active.keys.forEach { states[$0] = "fence_starting" }
-        record(InspectorFenceEvent(session: session, region: nil, kind: "start", received: Self.now()))
+        let requested = Self.now()
+        record(InspectorFenceEvent(session: session, region: nil, kind: "start", received: requested))
+        for region in active.values {
+            record(InspectorFenceEvent(session: session, region: region.id, kind: "requested", received: requested))
+        }
         do {
             monitor = try owner.runtime.openGeofences(authenticationTimeoutMs: 15_000) { [weak self] event in
                 guard let self, self.generation == token, self.running else { return }
