@@ -445,10 +445,10 @@ final class InspectorViews {
             north.setVisibility(View.GONE); drawingTitle.setText(editor.title()); drawingNote.setText(editor.detail());
             drawingSave.setText(s(editor.editsStar()?pv_save:pv_drawing_done)); drawingSave.setEnabled(editor.canSave()); drawingUndo.setEnabled(editor.canUndo());
             drawingCancel.setEnabled(editor.canEdit()); drawingRename.setEnabled(editor.canEdit());
-            drawingVertices.setEnabled(editor.canEdit() && editor.hasVertices());
-            drawingVertices.setText(s(pv_drawing_adjust_vertex)+" · "+editor.vertexCount());
-            drawingVertices.setVisibility(editor.isPoint()||!editor.hasVertices()?View.GONE:View.VISIBLE);
-            drawingAdd.setVisibility(editor.isPoint()?View.GONE:View.VISIBLE);drawingUndo.setVisibility(editor.isPoint()?View.GONE:View.VISIBLE); drawingAdd.setText(s(editor.replacingVertex()?pv_drawing_replace_vertex:pv_add_center));
+            drawingVertices.setEnabled(editor.canEdit() && (editor.isCircle() || editor.hasVertices()));
+            drawingVertices.setText(editor.isCircle()?editor.radiusText():s(pv_drawing_adjust_vertex)+" · "+editor.vertexCount());
+            drawingVertices.setVisibility(editor.isPoint()||(!editor.isCircle()&&!editor.hasVertices())?View.GONE:View.VISIBLE);
+            drawingAdd.setVisibility(editor.isPoint()?View.GONE:View.VISIBLE);drawingUndo.setVisibility(editor.isPoint()?View.GONE:View.VISIBLE); drawingAdd.setText(s(editor.isCircle()?(editor.hasVertices()?pv_circle_move_center:pv_circle_set_center):editor.replacingVertex()?pv_drawing_replace_vertex:pv_add_center));
             drawingSave.setAlpha(editor.canSave() ? 1 : .4f); drawingUndo.setAlpha(editor.canUndo() ? 1 : .4f);
         }
         positionControl();

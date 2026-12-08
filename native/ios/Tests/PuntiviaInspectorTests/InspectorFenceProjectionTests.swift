@@ -1,0 +1,72 @@
+#if canImport(PuntiviaInspector)
+@testable import PuntiviaInspector
+#endif
+import XCTest
+
+final class InspectorFenceProjectionTests: XCTestCase {
+    private func event(_ region: String?, _ kind: String, _ time: Int64) -> InspectorFenceEvent {
+        InspectorFenceEvent(session: "walk", region: region, kind: kind, received: time)
+    }
+
+    func testOverlappingVisitsAndDwellRemainIndependent() {
+        var model = InspectorFenceProjection()
+        for e in [event("A", "enter", 1000), event("B", "enter", 2000),
+                  event("A", "stay", 3000), event("A", "exit", 4000), event("B", "exit", 6000)] { model.consume(e) }
+        XCTAssertEqual(model.records.count, 2)
+        XCTAssertEqual(model.records.map(\.duration), [3000, 4000])
+        XCTAssertEqual(model.records[0].events.count, 3)
+        XCTAssertEqual(model.events.count, 5)
+    }
+
+    func testInitialStateAndMissingArrivalNeverInventDuration() {
+        var model = InspectorFenceProjection()
+        for e in [event("A", "initialInside", 1000), event("A", "exit", 5000), event("B", "exit", 6000)] { model.consume(e) }
+        XCTAssertNil(model.records[0].duration)
+        XCTAssertFalse(model.records[0].arrivalKnown)
+        XCTAssertNil(model.records[1].duration)
+        model.consume(event("A", "enter", 7000)); model.consume(event("A", "exit", 9000))
+        XCTAssertEqual(model.records.last?.duration, 2000)
+    }
+
+    func testRepeatedCallbacksAndRapidReturnsStayObservable() {
+        var model = InspectorFenceProjection()
+        let first = event("A", "enter", 1000)
+        model.consume(first); model.consume(first)
+        model.consume(event("A", "enter", 1100))
+        model.consume(event("A", "exit", 1200)); model.consume(event("A", "exit", 1300))
+        model.consume(event("A", "enter", 1400)); model.consume(event("A", "exit", 1500))
+        XCTAssertEqual(model.events.count, 6)
+        XCTAssertEqual(model.records.count, 2)
+        XCTAssertEqual(model.records[0].duration, 200)
+        XCTAssertEqual(model.records[0].events.count, 4)
+        XCTAssertEqual(model.transitionCount(session: "walk", region: "A", now: 2000), 3)
+    }
+
+    func testTruncatedHistoryDoesNotTurnRepeatedEntryIntoKnownArrival() {
+        var model = InspectorFenceProjection(); model.historyStartsMidSession = true
+        model.consume(event("A", "enter", 1000)); model.consume(event("A", "exit", 2000))
+        XCTAssertNil(model.records[0].duration)
+        model.consume(event("A", "enter", 3000)); model.consume(event("A", "exit", 4000))
+        XCTAssertEqual(model.records[1].duration, 1000)
+        model.consume(event(nil, "start", 5000))
+        model.consume(event("B", "enter", 6000)); model.consume(event("B", "exit", 7000))
+        XCTAssertEqual(model.records.last?.duration, 1000)
+    }
+
+    func testInterruptionRestorationAndClockRollbackAreNotExits() throws {
+        var model = InspectorFenceProjection()
+        model.consume(event("A", "enter", 5000)); model.consume(event("B", "enter", 6000))
+        model.consume(event("A", "failed", 7000))
+        XCTAssertEqual(model.records[0].status, "interrupted")
+        XCTAssertNil(model.records[0].ended)
+        let restored = model.restorationEvents()
+        XCTAssertEqual(restored.count, 1)
+        XCTAssertEqual(restored[0].received, 6000)
+        model.consume(restored[0]); XCTAssertTrue(model.restorationEvents().isEmpty)
+        XCTAssertEqual(model.records[1].status, "interrupted")
+        model.consume(event("C", "enter", 9000)); model.consume(event("C", "exit", 8000))
+        XCTAssertNil(model.records.last?.duration)
+        let encoded = try JSONEncoder().encode(restored[0])
+        XCTAssertEqual(try JSONDecoder().decode(InspectorFenceEvent.self, from: encoded).evidence["reason"], "processEnded")
+    }
+}

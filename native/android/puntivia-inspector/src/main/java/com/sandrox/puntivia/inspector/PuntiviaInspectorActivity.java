@@ -104,6 +104,13 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     void mapPreferencesDidChange() { if (map == null) { failedMap = false; mapError = null; } }
     private final java.util.Set<InspectorMapLab> mapWorkspaces = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
     private InspectorDrawing drawing;
+    private InspectorGeofences fenceTask;
+    InspectorGeofences fences() { if (fenceTask == null) fenceTask = new InspectorGeofences(this); return fenceTask; }
+    java.util.List<InspectorFenceRegion> drawingRegions() {
+        java.util.List<InspectorFenceRegion> result = new java.util.ArrayList<>();
+        for (InspectorMapLab workspace : mapWorkspaces) result.addAll(workspace.drawings.regions());
+        return result;
+    }
     private Runnable workspaceFocus;
     private Subscription diagnostics, privacyChanges;
     private InspectorMapRequests mapRequests;
@@ -373,6 +380,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (notification != null) notification.dismiss();
+        if (fenceTask != null) fenceTask.close();
         history.close();
         for (InspectorTools section : sections) {
             section.maps.close(); section.services.clear();
@@ -519,6 +527,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                 Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
     }
     void clearPrivate() {
+        if (fenceTask != null) fenceTask.stop();
         mapPreferences.clear();
         // The runtime closes the old map synchronously when consent is withdrawn.
         closeMap();
@@ -575,7 +584,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         context=InspectorMapContext.drawing(source,id,shape);pickedAddress.clear();if(map!=null)map.clearPoint();updateArea();
         showWorkspace(() -> {
             render();
-            if(focus){if(context.point!=null){pendingFocus=new CameraFocus(context.point,null);scheduleFocus();}else fitGeometry(shape.points);}
+            if(focus){if(context.point!=null){pendingFocus=new CameraFocus(context.point,null);scheduleFocus();}else fitGeometry(shape.bounds());}
         });
     }
     void refreshDrawingSelection() {
@@ -1008,7 +1017,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             subtitle = fmt.historyTime(record.fields.containsKey("sampledAtMs") ? Long.parseLong(record.fields.get("sampledAtMs")) : record.receivedAtMs);
         } else if (route) { title = fmt.duration(context.route.line.getDuration()); subtitle = context.route.summary(this);
         } else if (object != null) {
-            title=object.name;subtitle=object.type==0?(context.address==null||context.address.isEmpty()?addressTitle==null?ui.s(pv_point_shape):addressTitle:context.address):ui.s(object.type==1?pv_line_shape:pv_polygon_shape)+" · "+getString(pv_geometry_point_count,object.points.size());
+            title=object.name;subtitle=object.type==0?(context.address==null||context.address.isEmpty()?addressTitle==null?ui.s(pv_point_shape):addressTitle:context.address):object.type==3?ui.s(pv_circle_shape)+" · "+java.math.BigDecimal.valueOf(object.radiusMeters).stripTrailingZeros().toPlainString()+" m":ui.s(object.type==1?pv_line_shape:pv_polygon_shape)+" · "+getString(pv_geometry_point_count,object.points.size());
         } else if (picked) {
             title = context.name != null ? context.name : addressTitle != null ? addressTitle : ui.s(pv_selection);
             subtitle = context.address != null ? context.address : address.result != null && address.result.description != null ? address.result.description : ui.s(pv_manual_selection);

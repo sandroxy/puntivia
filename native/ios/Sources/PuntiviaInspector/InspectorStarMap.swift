@@ -31,8 +31,9 @@ struct InspectorStarBounds: Sendable {
         let conversions: [InspectorPlace.MapConversion]
         func convert() throws -> Entry {
             let points = try conversions.map { try $0.convert() }
+            let bounds = item.kind == 3 ? InspectorGeometryValidation.circleBounds(points[0], radius: item.radiusMeters!) : points
             return Entry(item: item, points: points, bounds: InspectorStarBounds(
-                latitudes: points.map(\.latitude), longitudes: points.map(\.longitude)))
+                latitudes: bounds.map(\.latitude), longitudes: bounds.map(\.longitude)))
         }
     }
     private unowned let owner: PuntiviaInspectorController
@@ -82,7 +83,7 @@ struct InspectorStarBounds: Sendable {
                 repeat {
                     let item = items[offset]; offset += 1
                     do {
-                        guard (0...2).contains(item.kind), item.points.count >= item.kind + 1 else {
+                        guard let kind = InspectorDrawing.Kind(rawValue: item.kind), item.points.count >= kind.minimumPoints, kind != .circle || item.radiusMeters.map({ $0.isFinite && $0 > 0 }) == true else {
                             throw LocationProblem("invalidGeometry", stage: "star")
                         }
                         batch.append(Preparation(item: item, conversions: try item.points.map { try $0.mapConversion(owner.runtime) }))

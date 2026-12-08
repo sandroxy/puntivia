@@ -15,12 +15,18 @@ final class InspectorStars implements AutoCloseable {
         final String id, name;
         final int kind;
         final List<InspectorPlace> points;
+        final Double radiusMeters;
+        final String regionId;
         Item(String id, String name, int kind, List<InspectorPlace> points) {
+            this(id,name,kind,points,null,null);
+        }
+        Item(String id,String name,int kind,List<InspectorPlace> points,Double radiusMeters,String regionId) {
+            this.radiusMeters=radiusMeters; this.regionId=regionId;
             this.id = id;
             this.name = name;
             this.kind = kind;
             this.points = new ArrayList<>(points);
-            if (kind < 0 || kind > 2 || points.size() < kind + 1)
+            if (kind < 0 || kind > 3 || points.size() < (kind==3?1:kind+1) || (kind==3 && (radiusMeters==null || !Double.isFinite(radiusMeters) || radiusMeters<=0)))
                 throw new IllegalArgumentException("Invalid starred geometry");
         }
         String title() {
@@ -39,14 +45,14 @@ final class InspectorStars implements AutoCloseable {
         String json() throws JSONException {
             JSONArray all = new JSONArray();
             for (InspectorPlace p : points) all.put(p.json());
-            return new JSONObject().put("id", id).put("name", name).put("kind", kind).put("points", all).toString();
+            return new JSONObject().put("id", id).put("name", name).put("kind", kind).put("points", all).put("radiusMeters",radiusMeters).put("regionId",regionId).toString();
         }
         static Item read(String raw) throws JSONException {
             JSONObject value = new JSONObject(raw);
             JSONArray all = value.getJSONArray("points");
             List<InspectorPlace> points = new ArrayList<>();
             for (int i = 0; i < all.length(); i++) points.add(InspectorPlace.read(all.getJSONObject(i)));
-            return new Item(value.getString("id"), value.getString("name"), value.getInt("kind"), points);
+            return new Item(value.getString("id"), value.getString("name"), value.getInt("kind"), points, value.has("radiusMeters")?value.getDouble("radiusMeters"):null, value.has("regionId")?value.getString("regionId"):null);
         }
     }
     private final ExecutorService worker = Executors.newSingleThreadExecutor();

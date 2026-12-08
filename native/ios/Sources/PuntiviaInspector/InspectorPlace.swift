@@ -52,6 +52,8 @@ struct InspectorStar: Codable, Identifiable, Equatable, Sendable {
   var name: String
   var kind: Int
   var points: [InspectorPlace]
+  var radiusMeters: Double? = nil
+  var regionID: String? = nil
   var title: String { name.isEmpty ? points.first?.title ?? "" : name }
   var detail: String { points.first?.address ?? "" }
   var listDetail: String {

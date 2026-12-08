@@ -14,7 +14,7 @@ import SwiftUI
         LazyVStack(spacing: 0) {
             ForEach(Array(stars.entries.enumerated()), id: \.element.id) { index, item in
                 if index > 0 { UI.rule }
-                InspectorObjectRow(title: item.title, detail: item.kind == 0 ? item.listDetail : t(item.kind == 1 ? "line_shape" : "polygon_shape"),
+                InspectorObjectRow(title: item.title, detail: item.kind == 0 ? item.listDetail : t(item.kind == 1 ? "line_shape" : item.kind == 3 ? "circle_shape" : "polygon_shape"),
                     id: "star\(index)", open: { screen.owner.showStar(item) }) {
                     InspectorObjectRow<EmptyView>.action("edit", title: t("drawing_rename"), id: "starRename\(index)") { rename(item) }
                     InspectorObjectRow<EmptyView>.action("star.fill", title: t("unstar"), id: "starUnsave\(index)") { screen.owner.mapTools(for: .mapLab).unstarDrawing(item) }

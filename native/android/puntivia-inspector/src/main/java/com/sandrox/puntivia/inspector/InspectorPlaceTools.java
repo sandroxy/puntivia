@@ -352,7 +352,7 @@ final class InspectorPlaceTools {
         for (int i = 0; i < loadedStars.size(); i++) {
             InspectorStars.Item item = loadedStars.get(i);
             InspectorToolLayout.Row row = layout.row(group, "star" + i, item.title(),
-                item.kind == 0 ? item.listDetail() : s(item.kind == 1 ? pv_line_shape : pv_polygon_shape),
+                item.kind == 0 ? item.listDetail() : s(item.kind == 1 ? pv_line_shape : item.kind == 3 ? pv_circle_shape : pv_polygon_shape),
                 0, () -> {
                     if (pointsOnly) {
                         InspectorPlace point = item.points.get(0);
@@ -373,7 +373,7 @@ final class InspectorPlaceTools {
     }
     private void renameStar(InspectorStars.Item item) {
         layout.form(pv_drawing_rename,new int[]{pv_object_name},new String[]{item.name},values -> {
-            InspectorStars.Item renamed=new InspectorStars.Item(item.id,values[0],item.kind,item.points);
+            InspectorStars.Item renamed=new InspectorStars.Item(item.id,values[0],item.kind,item.points,item.radiusMeters,item.regionId);
             host.stars().save(renamed,error -> {
                 if(error!=null)notice(error);
                 else {if(tools.maps.drawings.containsStar(item.id))host.showStar(renamed,false);loadStars(false,false);host.notification.show(layout.surface.navigation,InspectorNotification.Kind.SUCCESS,s(pv_star_renamed));}

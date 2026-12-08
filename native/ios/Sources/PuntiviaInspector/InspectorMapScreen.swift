@@ -497,7 +497,7 @@ import SwiftUI
             if focus {
                 if shape.kind == .point, let point = shape.points.first {
                     self.pendingFocus = (point, nil); self.scheduleFocus()
-                } else { try self.fitGeometry(shape.points, on: map) }
+                } else { try self.fitGeometry(shape.bounds, on: map) }
             }
         }
     }
@@ -860,7 +860,7 @@ import SwiftUI
                     geometryAccent = owner.display.accent
                     try owner.drawings.render(on: map, excluding: drawing?.objectID)
                     drawingCrosshair.image = InspectorGeometryRenderer.crosshair(accent: owner.display.accent)
-                    if let drawing { try InspectorGeometryRenderer.draft(drawing.vertices, kind: drawing.kind, active: drawing.editingVertex, on: map, accent: owner.display.accent) }
+                    if let drawing { try InspectorGeometryRenderer.draft(drawing.vertices, kind: drawing.kind, active: drawing.editingVertex, radius: drawing.circleRadius, on: map, accent: owner.display.accent) }
                 }
                 let point = editing || context.shape != nil ? nil : selected
                 if point?.latitude != renderedSelection?.latitude || point?.longitude != renderedSelection?.longitude || point?.coordinateSystem != renderedSelection?.coordinateSystem {
@@ -876,16 +876,16 @@ import SwiftUI
         positionRecenter(editing: editing)
         if let drawing, editing {
             drawingTitle.text = drawing.displayName
-            drawingNote.text = drawing.kind == .point ? t("drawing_point_hint") : drawing.editingVertex.map { String(format: t("drawing_editing_vertex"), $0 + 1) + "\n" + t("drawing_point_hint") } ?? String(format: t("geometry_point_count"), drawing.vertices.count)
-            drawingControls?.view.isHidden = drawing.kind == .point || drawing.vertices.isEmpty
+            drawingNote.text = drawing.kind == .circle ? t("drawing_circle_hint") : drawing.kind == .point ? t("drawing_point_hint") : drawing.editingVertex.map { String(format: t("drawing_editing_vertex"), $0 + 1) + "\n" + t("drawing_point_hint") } ?? String(format: t("geometry_point_count"), drawing.vertices.count)
+            drawingControls?.view.isHidden = drawing.kind == .point || (drawing.kind != .circle && drawing.vertices.isEmpty)
             drawingAdd.isHidden = drawing.kind == .point; drawingUndo.isHidden = drawing.kind == .point
             drawingRename.isEnabled = !drawing.savingDrawing
             InspectorStyle.capsule(drawingSave, title: t(drawing.starID == nil ? "drawing_done" : "save"), symbol: "check", primary: true)
             InspectorStyle.capsule(drawingCancel, title: t("cancel"), symbol: "close")
-            InspectorStyle.capsule(drawingAdd, title: t(drawing.editingVertex == nil ? "add_center" : "drawing_replace_vertex"), symbol: "target")
+            InspectorStyle.capsule(drawingAdd, title: t(drawing.kind == .circle ? (drawing.vertices.isEmpty ? "circle_set_center" : "circle_move_center") : drawing.editingVertex == nil ? "add_center" : "drawing_replace_vertex"), symbol: "target")
             InspectorStyle.action(drawingAdd, radius: 10, fontSize: 13, elevated: false)
             InspectorStyle.capsule(drawingUndo, title: t("undo_vertex"), symbol: "undo")
-            drawingSave.isEnabled = !drawing.savingDrawing && (drawing.kind == .point ? map?.isReady == true : drawing.vertices.count >= drawing.kind.rawValue + 1)
+            drawingSave.isEnabled = !drawing.savingDrawing && (drawing.kind == .point ? map?.isReady == true : drawing.vertices.count >= drawing.kind.minimumPoints && (drawing.kind != .circle || drawing.circleRadius != nil))
             drawingCancel.isEnabled = !drawing.savingDrawing
             drawingAdd.isEnabled = !drawing.savingDrawing && map?.isReady == true && map?.centerPoint != nil
             drawingAdd.alpha = drawingAdd.isEnabled ? 1 : 0.4
@@ -938,7 +938,7 @@ import SwiftUI
             title = context.routePlan?.duration.map(t.duration) ?? t("route_duration_unknown"); subtitle = route
         } else if let object {
             title = object.name
-            subtitle = object.kind == .point ? context.address ?? addressTitle ?? t("point_shape") : t(object.kind.label) + " · " + String(format: t("geometry_point_count"), object.points.count)
+            subtitle = object.kind == .point ? context.address ?? addressTitle ?? t("point_shape") : t(object.kind.label) + " · " + (object.kind == .circle ? String(format: "%g m", object.radiusMeters!) : String(format: t("geometry_point_count"), object.points.count))
         } else if picked {
             title = context.name ?? addressTitle ?? t("selection")
             subtitle = context.address ?? address.result?.description ?? t("manual_selection")

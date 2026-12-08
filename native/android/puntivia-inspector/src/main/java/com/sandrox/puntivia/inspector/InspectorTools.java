@@ -20,8 +20,7 @@ final class InspectorTools {
         MAP_DIRECTORY,
         GUIDE,
         MAP_SETTINGS,
-        FENCE_CREATE,
-        FENCE_DETAIL,
+        FENCE_DETAIL, FENCE_RECORDS, FENCE_RECORD,
         NEARBY,
         NAV_CONDITIONS,
         INDOOR,
@@ -81,6 +80,7 @@ final class InspectorTools {
     Long lastTestId;
     private final InspectorMapSettings mapSettings;
     private final InspectorHistoryPage historyPage;
+    private final InspectorGeofencePage fencePage;
     boolean running() {
         return gettingOne || watching;
     }
@@ -103,6 +103,7 @@ final class InspectorTools {
         directory = new InspectorMapDirectory(host, this, layout);
         mapSettings = new InspectorMapSettings(host, this, layout);
         historyPage = new InspectorHistoryPage(host, this, layout);
+        fencePage = new InspectorGeofencePage(host, this, layout);
     }
     void openCallbacks() {
         settings.enter(Page.CALLBACKS);
@@ -227,7 +228,7 @@ final class InspectorTools {
             directory.clear();
         if (maps.handles(page) && page != selected)
             maps.leaving(page, selected);
-        if (services.handles(page) && selected != page && !(services.fenceFlow(page) && services.fenceFlow(selected)))
+        if (services.handles(page) && selected != page)
             services.leave();
         stopSearch();
         places.leave();
@@ -323,12 +324,12 @@ final class InspectorTools {
             case OFFLINE_MAPS:
                 maps.show();
                 break;
-            case FENCE_CREATE:
-            case FENCE_DETAIL:
+            case FENCES: case FENCE_DETAIL: case FENCE_RECORDS: case FENCE_RECORD:
+                fencePage.show(); break;
             case INDOOR:
             case WEAK:
             case COMPONENTS:
-            case ATTACHED: case QUERIES: case FENCES: case SERVICES: case HOST_SERVICES: services.render(); break;
+            case ATTACHED: case QUERIES: case SERVICES: case HOST_SERVICES: services.render(); break;
             default: settings.show(); break;
         }
         if (pendingInputs != null) { visitInputs(layout.surface, true); pendingInputs = null; }
@@ -365,6 +366,10 @@ final class InspectorTools {
     }
     private void homePage() { new InspectorTaskMenu(host, this, layout).home(); }
     int title(Page page) {
+        if (page == Page.FENCES) return pv_fence_monitor;
+        if (page == Page.FENCE_RECORDS) return pv_fence_records;
+        if (page == Page.FENCE_RECORD) return pv_fence_record;
+        if (page == Page.FENCE_DETAIL) return pv_fence_detail;
         if (InspectorCoordinateTools.handles(page)) return InspectorCoordinateTools.title(page);
         if (page == Page.PLACE_PICKER) return pv_place_picker;
         if (page == Page.TWO_POINT_DISTANCE) return pv_two_point_distance;

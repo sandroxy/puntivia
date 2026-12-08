@@ -8,13 +8,13 @@ import SwiftUI
     @State private var vertices = false
     private var t: InspectorText { owner.copy }
     var body: some View {
-        Button { vertices = true } label: {
+        Button { if state.kind == .circle { state.editCircleRadius() } else { vertices = true } } label: {
             HStack {
-                Text(t("drawing_adjust_vertex") + " · " + String(state.vertices.count)).font(UI.font(13, .semibold))
+                Text(state.kind == .circle ? t("circle_radius") + (state.circleRadius.map { " · " + String(format: "%g", $0) } ?? "") : t("drawing_adjust_vertex") + " · " + String(state.vertices.count)).font(UI.font(13, .semibold))
                 Spacer()
                 Image(systemName: "chevron.down").font(UI.font(12))
             }.frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
-        }.disabled(state.savingDrawing || state.vertices.isEmpty).buttonStyle(InspectorRowStyle())
+        }.disabled(state.savingDrawing || (state.kind != .circle && state.vertices.isEmpty)).buttonStyle(InspectorRowStyle())
             .foregroundColor(Color(uiColor: owner.display.accent)).accessibilityIdentifier("puntivia.drawingVertices")
         .sheet(isPresented: $vertices) {
             InspectorSheet(t: t, title: t("drawing_adjust_vertex"), close: { vertices = false }) {

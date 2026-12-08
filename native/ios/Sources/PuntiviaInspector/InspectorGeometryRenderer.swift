@@ -71,13 +71,19 @@ import UIKit
             try map.putObject(shape.id, .line(shape.points, color: accent, width: selected ? 5 : 3), order: selected ? 9 : 7)
         } else if shape.kind == .polygon {
             try map.putObject(shape.id, .polygon(shape.points, fill: accent.withAlphaComponent(0.14), stroke: accent, width: selected ? 3.5 : 2), order: selected ? 9 : 7)
+        } else if shape.kind == .circle, let center = shape.points.first, let radius = shape.radiusMeters {
+            try map.putObject(shape.id, .circle(center, radiusMeters: radius, fill: accent.withAlphaComponent(0.14), stroke: accent, width: selected ? 3.5 : 2), order: selected ? 9 : 7)
         }
     }
 
     /// Called only when vertices change, never from map movement or location callbacks.
-    static func draft(_ points: [GeoPoint], kind: InspectorDrawing.Kind, active: Int?, on map: PuntiviaMap, accent: UIColor) throws {
+    static func draft(_ points: [GeoPoint], kind: InspectorDrawing.Kind, active: Int?, radius: Double? = nil, on map: PuntiviaMap, accent: UIColor) throws {
         try clearDraft(on: map)
         guard kind != .point, !points.isEmpty else { return }
+        if kind == .circle {
+            if let radius { try map.putObject(draftID, .circle(points[0], radiusMeters: radius, fill: accent.withAlphaComponent(0.08), stroke: accent, width: 2), order: 9) }
+            return
+        }
         if points.count >= 2 { try map.putObject(draftID, .line(points, color: accent, width: 3), order: 9) }
         if kind == .polygon, points.count >= 3 {
             var closing = [points.last!, points[0]].map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }

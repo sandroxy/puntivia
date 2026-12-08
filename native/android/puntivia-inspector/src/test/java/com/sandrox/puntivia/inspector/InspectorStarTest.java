@@ -11,6 +11,15 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(manifest = Config.NONE, sdk = 28)
 public final class InspectorStarTest {
+    @Test public void circleRoundTripKeepsRadiusAndRegionIdentity() throws Exception {
+        InspectorPlace center=new InspectorPlace(new GeoPoint(31,121,CoordinateSystem.GCJ02));
+        InspectorStars.Item circle=new InspectorStars.Item("saved-circle","Park",3,Arrays.asList(center),125.5,"region-a");
+        InspectorStars.Item restored=InspectorStars.Item.read(circle.json());
+        assertEquals(3,restored.kind);assertEquals(Double.valueOf(125.5),restored.radiusMeters);assertEquals("region-a",restored.regionId);
+        assertEquals(1,restored.points.size());
+        assertThrows(IllegalArgumentException.class,()->new InspectorStars.Item("bad","",3,Arrays.asList(center),null,null));
+        assertThrows(IllegalArgumentException.class,()->new InspectorStars.Item("bad","",3,Arrays.asList(center),Double.NaN,null));
+    }
     @Test public void listUsesAddressOnceAndKeepsCoordinatesAvailableWithoutAnAddress() {
         GeoPoint coordinate = new GeoPoint(31, 121, CoordinateSystem.GCJ02);
         InspectorPlace address = new InspectorPlace(coordinate, "", "Address", "");

@@ -9,7 +9,8 @@ final class ToolUpdates: ObservableObject {}
   enum Page: String {
     case home = "tools", history, application, access = "access_tab"
     case historyDiagnostics = "history_diagnostics", historyRecord = "history_record"
-    case fenceCreate = "fence_create", fenceDetail = "fence_detail", indoor = "indoor_service", weak =
+    case fenceRecords = "fence_records", fenceRecord = "fence_record"
+    case fenceDetail = "fence_detail", indoor = "indoor_service", weak =
       "offline_location", components = "runtime_components"
     case placePicker = "place_picker", stars, twoPointDistance = "two_point_distance"
     case geocoding, reverseGeocoding = "reverse_geocoding", coordinateConversion = "coordinate_conversion"
@@ -36,9 +37,14 @@ final class ToolUpdates: ObservableObject {}
   var placeSelection: ((InspectorPlace) -> Void)?
   var pickerDraft: InspectorPlaceDraft?
   private lazy var ownLocationTools = InspectorLocationServices(screen: self)
-  var sharedLocationTools: InspectorLocationServices?
-  var locationTools: InspectorLocationServices { sharedLocationTools ?? ownLocationTools }
+  var locationTools: InspectorLocationServices { ownLocationTools }
   var fenceID: String?
+  var fenceRecord: InspectorFenceRecord?
+  func openFenceRecord(_ record: InspectorFenceRecord) {
+    owner.fences.journal.select(record: record.id)
+    let next = InspectorToolsScreen(owner: owner, page: .fenceRecord); next.fenceRecord = record
+    navigationController?.pushViewController(next, animated: true)
+  }
   private(set) var single: Subscription?, continuous: Subscription?
   private var geocoder: PuntiviaGeocoder?, addressRequest: Subscription?
   var lookupPoint: GeoPoint?, lookupResult: PlaceAddress?, lookupError: String?
@@ -86,7 +92,7 @@ final class ToolUpdates: ObservableObject {}
     view.endEditing(true)
     if isMovingFromParent || isBeingDismissed {
       stopOwned()
-      mapTools.leave(page); stopSearch(); if sharedLocationTools == nil { locationTools.leave() }
+      mapTools.leave(page); stopSearch(); locationTools.leave()
     }
   }
   func pickPlace(id: String, title: String, place: InspectorPlace?, choose: @escaping (InspectorPlace) -> Void) {
@@ -135,15 +141,10 @@ final class ToolUpdates: ObservableObject {}
     next.mapTools.routeSummary = mapTools.routeSummary
     navigationController?.pushViewController(next, animated: true)
   }
-  func openFence(_ page: Page, id: String? = nil, replacingForm: Bool = false) {
-    guard let nav = navigationController else { return }
+  func openFence(_ page: Page, id: String? = nil) {
     let next = InspectorToolsScreen(owner: owner, page: page)
-    next.sharedLocationTools = locationTools; next.fenceID = id
-    if replacingForm && nav.topViewController === self {
-      nav.setViewControllers(Array(nav.viewControllers.dropLast()) + [next], animated: true)
-    } else {
-      nav.pushViewController(next, animated: true)
-    }
+    next.fenceID = id
+    navigationController?.pushViewController(next, animated: true)
   }
   func openGuide(_ item: InspectorMapGuide) {
     let detail = InspectorToolsScreen(owner: owner, page: .guide)

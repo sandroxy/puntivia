@@ -60,7 +60,7 @@ import UIKit
         Button { choosing = true } label: { UI.primary(t("new_object")) }.accessibilityIdentifier("puntivia.drawNew").disabled(state.editingDrawing)
             .sheet(isPresented: $choosing) {
                 InspectorSheet(t: t, title: t("geometry_kind"), close: { choosing = false }) {
-                    InspectorChoiceOptions(names: InspectorDrawing.Kind.allCases.map { t($0.label) }, ids: ["shape0", "shape1", "shape2"], index: -1) { index in
+                    InspectorChoiceOptions(names: InspectorDrawing.Kind.allCases.map { t($0.label) }, ids: ["shape0", "shape1", "shape2", "shape3"], index: -1) { index in
                         choosing = false
                         state.editDrawing(kind: InspectorDrawing.Kind.allCases[index])
                     }

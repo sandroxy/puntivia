@@ -26,7 +26,7 @@ final class InspectorStarMap implements AutoCloseable {
         final InspectorStars.Item item;
         final List<GeoPoint> points;
         final Bounds bounds;
-        Entry(InspectorStars.Item item,List<GeoPoint> points){this.item=item;this.points=points;bounds=new Bounds(points,false);}
+        Entry(InspectorStars.Item item,List<GeoPoint> points){this.item=item;this.points=points;bounds=new Bounds(item.kind==3?InspectorGeometryValidation.circleBounds(points.get(0),item.radiusMeters):points,false);}
     }
     private static final class Preparation {
         final InspectorStars.Item item;

@@ -14,11 +14,6 @@ import SwiftUI
     @Published private(set) var preparingBackground = false
     private var readiness: Subscription?
     private var pendingOperation: (() throws -> Void)?
-    @Published var monitor: GeofenceMonitor?
-    @Published var label = ""
-    @Published var coordinates = ""
-    @Published var radius = ""
-    @Published var polygon = false
     private var network: Subscription?
     private var revision = 0
     init(screen: InspectorToolsScreen) { self.screen = screen }
@@ -136,54 +131,6 @@ import SwiftUI
             catch { if self.revision == generation { self.record(error.localizedDescription) } }
         }
     }
-    func toggleMonitor() throws {
-        if let monitor { monitor.close(); self.monitor = nil; record(t("close_monitor")); return }
-        monitor = try runtime.openGeofences(authenticationTimeoutMs: 15000) { [weak self] event in
-            guard let self else { return }
-            if event.requestID == self.pendingFenceRequest && event.stage == .created {
-                self.createdFenceID = event.fenceID
-            }
-            self.record([event.stage.rawValue, event.label, event.fenceID ?? event.requestID,
-                         event.providerStatus.map(String.init), event.problem.map(self.t.problem)].compactMap { $0 }.joined(separator: " · "), at: event.receivedAt)
-        }
-    }
-    @Published var createdFenceID: String?
-    private var pendingFenceRequest: String?
-    @Published var formSubmitted = false
-    func fieldProblem(_ field: String) -> String? {
-        if field == "name" { return label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? t("input_required") : nil }
-        if field == "radius" { return Double(radius).map { $0.isFinite && $0 > 0 } == true ? nil : t("input_positive_number") }
-        if let error = (polygon ? InspectorInputKind.vertices : .coordinate).problem(coordinates, t: t) { return error }
-        if polygon && coordinates.components(separatedBy: .newlines).filter({ !$0.isEmpty }).count < 3 { return t("input_vertices_hint") }
-        return nil
-    }
-    func beginForm() {
-        label = ""; coordinates = ""; radius = ""; polygon = false; formSubmitted = false; createdFenceID = nil; pendingFenceRequest = nil
-    }
-    func create() throws {
-        formSubmitted = true
-        guard fieldProblem("name") == nil, fieldProblem("coordinates") == nil, polygon || fieldProblem("radius") == nil
-        else { throw LocationProblem("invalidGeometry", stage: "geofence") }
-        guard let monitor else { throw LocationProblem("closed", stage: "geofence") }
-        let points = try coordinates.components(separatedBy: .newlines).filter { !$0.isEmpty }.map { line -> GeoPoint in
-            return try InspectorCoordinateText.parse(line, system: runtime.coordinateSystem)
-        }
-        let id: String
-        if polygon { id = try monitor.polygon(label: label, vertices: points) }
-        else {
-            guard let center = points.first, points.count == 1, let metres = Double(radius) else { throw LocationProblem("invalidGeometry", stage: "geofence") }
-            id = try monitor.circle(label: label, center: center, radiusMeters: metres)
-        }
-        pendingFenceRequest = id
-        if let registered = monitor.fences.first(where: { $0.requestID == id }) { createdFenceID = registered.id }
-        record(t("request_pending") + " · " + id)
-    }
-    func seedGeometry() {
-        if let point = fix?.coordinate { coordinates = InspectorCoordinateText.format(point) }
-    }
-    func startTransitions() throws { try monitor?.setActions([.enter, .exit, .stay]); record(t("actions_fences")) }
-    func remove(_ id: String) throws { if try monitor?.remove(id) == true { record(t("remove_fence") + " · " + id) } }
-
     private func stopServices() {
         revision += 1
         pendingOperation = nil; readiness?.close(); readiness = nil; preparingBackground = false
@@ -192,6 +139,6 @@ import SwiftUI
         watch?.close(); watch = nil
     }
     func releaseForeground() { if background == nil { stopServices() } }
-    func leave() { stopServices(); monitor?.close(); monitor = nil; events.removeAll(); input = nil }
-    func clear() { leave(); sample = nil; coordinates = ""; label = ""; radius = "" }
+    func leave() { stopServices(); events.removeAll(); input = nil }
+    func clear() { leave(); sample = nil }
 }

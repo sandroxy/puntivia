@@ -66,15 +66,17 @@ final class InspectorGeometryRenderer {
         paint.setColor(host.ui.accent); paint.setStrokeWidth(1.5f); canvas.drawCircle(14,14,9,paint);
         paint.setStyle(Paint.Style.FILL); canvas.drawCircle(14,14,2.5f,paint); return bitmap;
     }
-    void draw(PuntiviaMap map, String id, int kind, String name, List<GeoPoint> points, boolean starred, boolean selected) {
+    void draw(PuntiviaMap map, String id, int kind, String name, List<GeoPoint> points, boolean starred, boolean selected, Double radiusMeters) {
         if (kind == 0) marker(map,id,points.get(0),starred,selected,name);
         else if (kind == 1) map.objects.line(id,points,host.ui.accent,selected?5:3,selected?9:7);
+        else if(kind==3) map.objects.circle(id,points.get(0),radiusMeters,(host.ui.accent & 0x00ffffff)|0x24000000,host.ui.accent,selected?3.5f:2,selected?9:7);
         else map.objects.polygon(id,points,(host.ui.accent & 0x00ffffff) | 0x24000000,host.ui.accent,selected?3.5f:2,selected?9:7);
     }
     /** Geometry updates run on edit commands, not map-camera or natural-location frames. */
-    void draft(PuntiviaMap map, List<GeoPoint> points, int kind, int active) {
+    void draft(PuntiviaMap map, List<GeoPoint> points, int kind, int active, Double radiusMeters) {
         clearDraft(map);
         if (kind == 0 || points.isEmpty()) return;
+        if(kind==3){if(radiusMeters!=null)map.objects.circle(DRAFT,points.get(0),radiusMeters,(host.ui.accent & 0x00ffffff)|0x14000000,host.ui.accent,2,9);return;}
         if (points.size() >= 2) map.objects.line(DRAFT,points,host.ui.accent,3,9);
         if (kind == 2 && points.size() >= 3) {
             GeoPoint a=points.get(points.size()-1),b=points.get(0);

@@ -50,12 +50,13 @@ import UIKit
     @Published var objectName = ""
     @Published var kind = InspectorDrawing.Kind.point
     @Published var vertices = [GeoPoint]()
+    @Published var circleRadius: Double?
     @Published var editingDrawing = false
     @Published var editingVertex: Int?
     private var movedCursor = false
     func cursorMoved() { movedCursor = true }
     private enum VertexChange {
-        case insert(Int, GeoPoint), remove(Int), replace(Int, GeoPoint)
+        case insert(Int, GeoPoint), remove(Int), replace(Int, GeoPoint), radius(Double?)
     }
     private var vertexHistory = [VertexChange]()
     var canUndoDrawing: Bool { !vertexHistory.isEmpty }
@@ -147,6 +148,11 @@ import UIKit
     func vertex(_ coordinate: GeoPoint) {
         guard !savingDrawing else { return }
         var point = coordinate
+        if kind == .circle {
+            if let old = vertices.first { vertexHistory.append(.replace(0, old)); vertices = [point] }
+            else { vertexHistory.append(.remove(0)); vertices = [point] }
+            paintDraft(); return
+        }
         if !movedCursor, let index = editingVertex, vertices.indices.contains(index) { point = vertices[index] }
         if let index = editingVertex, vertices.indices.contains(index), InspectorGeometryValidation.same(vertices[index], point) { editingVertex = nil; paintDraft(); return }
         if editingVertex == nil, let last = vertices.last, InspectorGeometryValidation.same(last, point) {
@@ -163,6 +169,7 @@ import UIKit
         case .insert(let index, let point): vertices.insert(point, at: index)
         case .remove(let index): vertices.remove(at: index)
         case .replace(let index, let point): vertices[index] = point
+        case .radius(let radius): circleRadius = radius
         }
         editingVertex = nil; paintDraft()
     }
@@ -178,19 +185,21 @@ import UIKit
         owner.mapScreen.focusWorkspace(vertices[index])
     }
     func editDrawing(_ shape: InspectorDrawing.Shape? = nil, kind: InspectorDrawing.Kind = .point) {
+        if let shape, owner.fences.protects(shape.regionID) { geometryNotice(t("fence_locked"), error: true); return }
         guard !editingDrawing else { beginDrawing(); owner.mapScreen.showNotification(t("drawing_finish_first"), kind: .error); return }
         objectID = shape?.id; starID = shape?.starID; savedStar = shape?.saved
         objectName = shape?.saved?.name ?? shape?.name ?? ""; self.kind = shape?.kind ?? kind; vertices = shape?.points ?? []
+        circleRadius = shape?.radiusMeters
         vertexHistory = []; editingVertex = nil; editingDrawing = true
         movedCursor = false
         beginDrawing()
-        if let shape { owner.mapScreen.focusGeometry(shape.points) }
+        if let shape { owner.mapScreen.focusGeometry(shape.bounds) }
     }
     func paintDraft() {
         owner.mapScreen.refreshWorkspace()
         guard let map else { return }
         perform {
-            try InspectorGeometryRenderer.draft(vertices, kind: kind, active: editingVertex, on: map, accent: owner.display.accent)
+            try InspectorGeometryRenderer.draft(vertices, kind: kind, active: editingVertex, radius: circleRadius, on: map, accent: owner.display.accent)
         }
     }
     private func paintRoute() throws {
@@ -227,6 +236,28 @@ import UIKit
         }
     }
     var displayName: String { objectName.isEmpty ? savedStar?.title ?? drawings.defaultName(kind: kind, id: objectID, text: t) : objectName }
+    func editCircleRadius() {
+        let alert = UIAlertController(title: t("circle_radius"), message: nil, preferredStyle: .alert)
+        alert.addTextField { field in
+            field.text = self.circleRadius.map { String($0) }; field.placeholder = self.t("input_positive_number")
+            field.keyboardType = .decimalPad; field.clearButtonMode = .whileEditing
+            field.accessibilityIdentifier = "puntivia.circleRadiusInput"
+        }
+        alert.addAction(UIAlertAction(title: t("cancel"), style: .cancel))
+        let confirm = UIAlertAction(title: t("confirm"), style: .default) { [weak self, weak alert] _ in
+            guard let self, let value = Double(alert?.textFields?.first?.text ?? ""), value.isFinite, value > 0 else { return }
+            if self.circleRadius != value { self.vertexHistory.append(.radius(self.circleRadius)) }
+            self.circleRadius = value; self.paintDraft()
+        }
+        confirm.isEnabled = circleRadius != nil; alert.addAction(confirm); alert.preferredAction = confirm
+        alert.textFields?.first?.addAction(UIAction { [weak alert] _ in
+            confirm.isEnabled = Double(alert?.textFields?.first?.text ?? "").map { $0.isFinite && $0 > 0 } ?? false
+        }, for: .editingChanged)
+        alert.view.tintColor = owner.display.accent; alert.view.maximumContentSizeCategory = InspectorStyle.nativeTextSizeLimit
+        owner.mapScreen.present(alert, animated: true) { [weak alert] in
+            guard let alert else { return }; (alert.presentationController?.containerView ?? alert.view).addGestureRecognizer(InspectorKeyboardDismissGesture())
+        }
+    }
     func renameDrawing() {
         InspectorNamePrompt.show(on: owner.mapScreen, t: t, value: objectName, accent: owner.display.accent) { self.objectName = $0; self.owner.mapScreen.refreshWorkspace() }
     }
@@ -251,7 +282,7 @@ import UIKit
     func starDrawing(_ shape: InspectorDrawing.Shape) {
         guard shape.starID == nil, drawings.changing.insert(shape.id).inserted else { return }
         let identity = shape.id.hasPrefix("star.") ? String(shape.id.dropFirst(5)) : UUID().uuidString
-        let item = InspectorStar(id: identity, name: shape.name, kind: shape.kind.rawValue, points: shape.sourcePoints ?? shape.points.map { InspectorPlace($0) })
+        let item = InspectorStar(id: identity, name: shape.name, kind: shape.kind.rawValue, points: shape.sourcePoints ?? shape.points.map { InspectorPlace($0) }, radiusMeters: shape.radiusMeters, regionID: shape.regionID)
         owner.stars.save(item) { [weak self] okay in
             guard let self else { return }
             defer { self.drawings.changing.remove(shape.id) }
@@ -282,6 +313,7 @@ import UIKit
         }
     }
     func deleteDrawing(_ shape: InspectorDrawing.Shape) {
+        guard !owner.fences.protects(shape.regionID) else { geometryNotice(t("fence_locked"), error: true); return }
         if let item = shape.saved { confirmDeleteStar(item); return }
         perform {
             try drawings.remove(shape.id, on: map)
@@ -290,6 +322,7 @@ import UIKit
         }
     }
     func confirmDeleteStar(_ item: InspectorStar) {
+        guard !owner.fences.protects(item.regionID ?? item.id) else { geometryNotice(t("fence_locked"), error: true); return }
         let alert = UIAlertController(title: t("remove_object"), message: t("star_delete_confirm"), preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: t("cancel"), style: .cancel))
         alert.addAction(UIAlertAction(title: t("remove_object"), style: .destructive) { [weak self] _ in self?.deleteStar(item) })
@@ -318,6 +351,9 @@ import UIKit
         } else { owner.mapScreen.showNotification(message, kind: error ? .error : .success) }
     }
     func saveDrawing() {
+        if let objectID, let shape = drawings.objects.first(where: { $0.id == objectID }), owner.fences.protects(shape.regionID) {
+            geometryNotice(t("fence_locked"), error: true); return
+        }
         guard !savingDrawing else { return }
         if kind == .point {
             if vertices.isEmpty || movedCursor {
@@ -329,13 +365,13 @@ import UIKit
             guard let point = owner.mapScreen.drawingCoordinate() else { return }
             vertex(point)
         }
-        guard vertices.count >= kind.rawValue + 1 else { return }
-        if kind != .point, !InspectorGeometryValidation.valid(vertices, polygon: kind == .polygon) {
+        guard vertices.count >= kind.minimumPoints, kind != .circle || circleRadius != nil else { return }
+        if kind == .line || kind == .polygon, !InspectorGeometryValidation.valid(vertices, polygon: kind == .polygon) {
             owner.mapScreen.showNotification(t("drawing_invalid_geometry"), kind: .error); return
         }
         if let starID {
             savingDrawing = true
-            let item = InspectorStar(id: starID, name: objectName, kind: kind.rawValue, points: preservedVertices())
+            let item = InspectorStar(id: starID, name: objectName, kind: kind.rawValue, points: preservedVertices(), radiusMeters: circleRadius, regionID: savedStar?.regionID ?? savedStar?.id)
             owner.stars.save(item) { [weak self] okay in
                 guard let self else { return }
                 self.savingDrawing = false
@@ -347,7 +383,7 @@ import UIKit
     private func finishDrawing() {
         perform {
             guard let map else { throw LocationProblem("closed", stage: "drawing") }
-            var shape = try drawings.save(id: objectID, starID: starID, name: savedStar?.title ?? objectName, unnamed: t(kind.label), kind: kind, points: vertices, map: map)
+            var shape = try drawings.save(id: objectID, starID: starID, name: savedStar?.title ?? objectName, unnamed: t(kind.label), kind: kind, points: vertices, radiusMeters: circleRadius, map: map)
             if let savedStar { shape = try drawings.importStar(savedStar, runtime: runtime) }
             try InspectorGeometryRenderer.clearDraft(on: map)
             editingDrawing = false; editingVertex = nil; vertexHistory = []
@@ -408,6 +444,7 @@ import UIKit
         message = map.objectIdentifiers.joined(separator: " · ")
     }
     func clearObjects() throws {
+        guard !drawings.unsavedObjects.contains(where: { owner.fences.protects($0.regionID) }) else { geometryNotice(t("fence_locked"), error: true); return }
         try drawings.clearUnsaved(on: map)
         owner.mapScreen.refreshObjects()
         message = ""

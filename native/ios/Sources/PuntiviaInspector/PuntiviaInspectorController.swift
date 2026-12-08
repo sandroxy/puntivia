@@ -58,6 +58,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     let mapPreferences: InspectorMapPreferences
     let requestPolicy = InspectorRequestPolicy()
     let drawings = InspectorDrawing()
+    lazy var fences = InspectorGeofences(owner: self)
     let stars = InspectorStars()
     var placeDrafts = [String: InspectorPlaceDraft]()
     private var mapWorkspaces = [String: InspectorMapLab]()
@@ -289,6 +290,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
 
     public func disconnect() {
         sleepUI()
+        fences.stop()
         closeMapWorkspaces()
         history.close()
         toolScreens.forEach { $0.locationTools.leave() }
@@ -351,7 +353,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         }
     }
     private func clearPrivate() {
-        closeMapWorkspaces(); drawings.clear()
+        fences.stop(); closeMapWorkspaces(); drawings.clear()
         mapPreferences.clear()
         configurationEditor.reset()
         requestScreen.clearPrivate()

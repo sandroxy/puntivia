@@ -47,17 +47,17 @@ import SwiftUI
         case .health: health
           case .mapLab, .mapExamples, .routes, .offline, .navConditions:
             InspectorMapLabPage(screen: screen, state: screen.mapTools)
-          case .attached, .queries, .fences, .fenceCreate, .fenceDetail, .indoor, .weak, .components, .services:
+          case .fences, .fenceDetail, .fenceRecords, .fenceRecord:
+            InspectorGeofencePage(screen: screen, state: owner.fences, journal: owner.fences.journal)
+          case .attached, .queries, .indoor, .weak, .components, .services:
             InspectorLocationPage(screen: screen, state: screen.locationTools)
           default: InspectorConfigurationPage(screen: screen, editor: owner.configurationEditor)
           }
         } action: {
+          if screen.page == .fences { InspectorGeofenceActions(screen: screen, state: owner.fences) }
           if screen.page == .routes { InspectorMapTaskActions(screen: screen, state: screen.mapTools) }
           if screen.page == .mapSearch { InspectorPlaceSearchAction(screen: screen, search: screen.placeSearch) }
           if screen.page == .twoPointDistance { InspectorDistanceAction(screen: screen, pair: screen.distancePair) }
-          if screen.page == .fenceCreate {
-            InspectorFenceSubmit(screen: screen, state: screen.locationTools)
-          }
         }
       }
     }.environment(\.inspectorPalette, owner.display.palette).environment(\.inspectorAccent, Color(uiColor: owner.display.accent)).ignoresSafeArea(.container, edges: .bottom).accentColor(Color(uiColor: owner.display.accent)).environment(

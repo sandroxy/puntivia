@@ -22,27 +22,18 @@ final class InspectorLocationServices {
     private LocationFix sample;
     private GeoPoint input;
     private Subscription watch, background, hotspot, reminder;
-    private GeofenceMonitor fences;
     private int generation;
     private TextView output;
-    private LinearLayout registered;
     private InspectorToolLayout.Row backgroundRow;
     private InspectorToolLayout.Row queryInputRow;
     private int inputSource;
     private static final int[] INPUT_LABELS = {pv_sample_scope, pv_beijing_input, pv_tokyo_input, pv_edit_coordinates};
-    private String fenceRequest, fenceId;
-    private int shape;
-    private android.widget.EditText[] fenceInputs;
     private boolean isOpen;
     InspectorLocationServices(PuntiviaInspectorActivity host, InspectorTools tools, InspectorToolLayout layout) {
         this.host = host; this.tools = tools; this.layout = layout;
     }
-    boolean fenceFlow(InspectorTools.Page page) {
-        return page == InspectorTools.Page.FENCES || page == InspectorTools.Page.FENCE_CREATE
-                || page == InspectorTools.Page.FENCE_DETAIL;
-    }
     boolean handles(InspectorTools.Page page) {
-        return page == InspectorTools.Page.ATTACHED || page == InspectorTools.Page.QUERIES || fenceFlow(page)
+        return page == InspectorTools.Page.ATTACHED || page == InspectorTools.Page.QUERIES
                 || page == InspectorTools.Page.INDOOR || page == InspectorTools.Page.WEAK
                 || page == InspectorTools.Page.COMPONENTS || page == InspectorTools.Page.SERVICES || page == InspectorTools.Page.HOST_SERVICES;
     }
@@ -50,11 +41,6 @@ final class InspectorLocationServices {
         switch (page) {
             case ATTACHED: return pv_attached_result;
             case QUERIES: return pv_position_query;
-            case FENCES: return pv_fence_monitor;
-            case FENCE_CREATE:
-                return pv_fence_create;
-            case FENCE_DETAIL:
-                return pv_fence_detail;
             case INDOOR:
                 return pv_indoor_service;
             case WEAK:
@@ -86,7 +72,7 @@ final class InspectorLocationServices {
         if (!isOpen) return;
         if (output != null) {
             output.setText(events.isEmpty() ? s(pv_none) : android.text.TextUtils.join("\n", events));
-            output.setVisibility(events.isEmpty() && tools.page == InspectorTools.Page.FENCE_CREATE ? View.GONE : View.VISIBLE);
+            output.setVisibility(View.VISIBLE);
         }
         if (backgroundRow != null) backgroundRow.name.setText(background == null ? pv_open_background : pv_stop_background);
         if (queryInputRow != null) {
@@ -94,27 +80,19 @@ final class InspectorLocationServices {
             GeoPoint point = input != null ? input : sample == null ? null : sample.coordinate;
             queryInputRow.hint(point == null ? s(pv_no_fix) : host.fmt.point(point));
         }
-        if (tools.page == InspectorTools.Page.FENCES) updateFences();
     }
     void render() {
         isOpen = true;
         backgroundRow = null;
         queryInputRow = null;
-        output = null; registered = null;
+        output = null;
         LocationFix displayed = host.displayedFix();
         if (watch == null && host.runtime.hasConsent()) sample = displayed;
         if (tools.page == InspectorTools.Page.ATTACHED) { attached(); return; }
-        if (tools.page == InspectorTools.Page.FENCE_CREATE) {
-            createFence(shape);
-            return;
-        }
-        if (tools.page == InspectorTools.Page.FENCE_DETAIL) {
-            detail();
-        } else if (tools.page == InspectorTools.Page.INDOOR || tools.page == InspectorTools.Page.COMPONENTS
+        if (tools.page == InspectorTools.Page.INDOOR || tools.page == InspectorTools.Page.COMPONENTS
                 || tools.page == InspectorTools.Page.WEAK) {
             evidence();
-        } else if (tools.page == InspectorTools.Page.FENCES) {
-            fencePage();
+
         } else {
             if (tools.page == InspectorTools.Page.QUERIES) queries();
             else if (tools.page == InspectorTools.Page.HOST_SERVICES) hostServices();
@@ -276,132 +254,8 @@ final class InspectorLocationServices {
                                                                         : raw.coveredBuildingId);
         }
     }
-    private void fencePage() {
-        LinearLayout group = layout.panel();
-        action(group, fences == null ? pv_open_monitor : pv_close_monitor, () -> {
-            if (fences == null) {
-                fences = host.runtime.openGeofences(event -> {
-                    record
-                    (event.stage + " · " + Objects.toString(event.label, "") + " · "
-                            + (event.fenceId == null ? event.requestId : event.fenceId)
-                            + (event.providerStatus == null ? "" : " · " + event.providerStatus)
-                            + (event.errorCode == null ? "" : " · " + event.errorCode));
-                    if (tools.page == InspectorTools.Page.FENCE_CREATE && event.stage == GeofenceMonitor.Stage.CREATED
-                            && event.fenceId != null && Objects.equals(fenceRequest, event.requestId)) {
-                        fenceId = event.fenceId;
-                        tools.replace(InspectorTools.Page.FENCE_DETAIL);
-                    }
-                });
-                record(s(pv_open_monitor));
-            } else { fences.close(); fences = null; record(s(pv_close_monitor)); }
-            tools.open(tools.page);
-        });
-        if (fences != null) {
-            action(group, pv_actions_fences, () -> { fences.setActions(GeofenceMonitor.Actions.ALL); record(s(pv_actions_fences)); });
-            for (int shape : new int[]{pv_circle_fence, pv_polygon_fence, pv_city_fence, pv_nearby_fence, pv_district_fence}) {
-                layout.row(group, host.getResources().getResourceEntryName(shape).substring(3), s(shape), "", R.drawable.pv_chevron, () -> {
-                    this.shape = shape;
-                    fenceRequest = null;
-                    tools.open(InspectorTools.Page.FENCE_CREATE);
-                });
-            }
-        }
-        layout.section(pv_list_fences);
-        registered = layout.panel();
-    }
-    private void updateFences() {
-        if (registered == null) return;
-        registered.removeAllViews();
-        List<GeofenceMonitor.Fence> values = fences == null ? Collections.emptyList() : fences.fences();
-        if (values.isEmpty()) layout.row(registered, "fenceCount", s(pv_none), "", 0, null);
-        for (GeofenceMonitor.Fence value : values) {
-            layout.row(registered, "fence." + value.id, value.label, value.id, R.drawable.pv_chevron, () -> {
-                fenceId = value.id;
-                tools.open(InspectorTools.Page.FENCE_DETAIL);
-            });
-        }
-    }
-    private void detail() {
-        if (fences == null)
-            return;
-        for (GeofenceMonitor.Fence value : fences.fences())
-            if (value.id.equals(fenceId)) {
-                LinearLayout panel = layout.panel();
-                layout.row(panel, "fenceIdentity", value.label, value.id, 0, null)
-                        .value(Integer.toString(value.providerType));
-                layout.row(panel, "fenceStatus", s(pv_fence_status), "", 0, null)
-                        .value(Integer.toString(value.providerStatus));
-                layout.button(layout.page, pv_remove_fence, "removeFence", R.drawable.pv_trash,
-                        () -> {
-                            InspectorDialog dialog = new InspectorDialog(host.ui);
-                            dialog.setTitle(s(pv_remove_confirm)); dialog.setMessage(value.label + " · " + value.id);
-                            dialog.setButton(android.content.DialogInterface.BUTTON_NEGATIVE, s(android.R.string.cancel), false, null);
-                            dialog.setButton(android.content.DialogInterface.BUTTON_POSITIVE, s(pv_remove_fence), true, (d, which) -> invoke(() -> {
-                                if (fences.remove(value.id)) { record(s(pv_remove_fence) + " · " + value.id); tools.back(); }
-                            }));
-                            dialog.show();
-                        },
-                        false, true);
-                return;
-            }
-        layout.note(s(pv_none));
-    }
     private String coordinateText() { return sample == null ? "" : InspectorCoordinateText.format(sample.coordinate); }
-    static GeoPoint parse(String text, CoordinateSystem system) {
-        return InspectorCoordinateText.parse(text, system);
-    }
-    private void createFence(int shape) {
-        int[] names = shape == pv_circle_fence ? new int[]{pv_fence_name, pv_edit_coordinates, pv_radius_metres}
-                : shape == pv_polygon_fence ? new int[]{pv_fence_name, pv_vertices}
-                : shape == pv_district_fence ? new int[]{pv_fence_name, pv_name_district}
-                : shape == pv_city_fence ? new int[]{pv_fence_name, pv_keyword_input, pv_category_input, pv_city_input, pv_count_input}
-                : new int[]{pv_fence_name, pv_keyword_input, pv_category_input, pv_edit_coordinates, pv_radius_metres, pv_count_input};
-        String[] initial = new String[names.length];
-        for (int i = 0; i < names.length; i++) initial[i] = names[i] == pv_edit_coordinates ? coordinateText() : names[i] == pv_count_input ? "1" : "";
-        LinearLayout panel = layout.panel();
-        panel.setBackground(null); panel.setClipToOutline(false);
-        fenceInputs = new android.widget.EditText[names.length];
-        for (int i = 0; i < names.length; i++) {
-            if (i > 0) layout.gap(panel, 14);
-            InspectorInputField input = InspectorInputField.named(host.ui, names[i]);
-            android.widget.EditText field = input.edit; field.setText(initial[i]);
-            field.setTag("puntivia.fenceInput." + i);
-            if (names[i] != pv_vertices) field.setImeOptions(i < names.length - 1
-                    ? android.view.inputmethod.EditorInfo.IME_ACTION_NEXT : android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
-            panel.addView(input); fenceInputs[i] = field;
-        }
-        layout.gap(layout.page, 12);
-        output = layout.receipt("", "serviceEvents");
-        output.setTag("puntivia.serviceEvents");
-        layout.submit(pv_confirm, "submitFence",
-                ()
-                        -> invoke(() -> {
-                    String[] v = new String[fenceInputs.length];
-                    boolean valid = true;
-                    for (int i = 0; i < v.length; i++) {
-                        InspectorInputField field = (InspectorInputField) fenceInputs[i].getParent().getParent();
-                        valid &= field.validate(); v[i] = fenceInputs[i].getText().toString().trim();
-                        if (names[i] == pv_fence_name && v[i].isEmpty()) { field.error(s(pv_input_required)); valid = false; }
-                    }
-                    if (!valid) return;
-                    CoordinateSystem crs = host.runtime.coordinateSystem;
-                    if (shape == pv_circle_fence)
-                        fenceRequest = fences.circle(v[0], parse(v[1], crs), Float.parseFloat(v[2]));
-                    else if (shape == pv_polygon_fence) {
-                        List<GeoPoint> points = new ArrayList<>();
-                        for (String line : v[1].split("\n")) points.add(parse(line, crs));
-                        fenceRequest = fences.polygon(v[0], points);
-                    } else if (shape == pv_district_fence)
-                        fenceRequest = fences.district(v[0], v[1]);
-                    else if (shape == pv_city_fence)
-                        fenceRequest = fences.placesInCity(v[0], v[1], v[2], v[3], Integer.parseInt(v[4]));
-                    else
-                        fenceRequest = fences.nearbyPlaces(
-                                v[0], v[1], v[2], parse(v[3], crs), Float.parseFloat(v[4]), Integer.parseInt(v[5]));
-                    record
-                    (s(pv_request_pending) + " · " + fenceRequest);
-                }));
-    }
+    static GeoPoint parse(String text, CoordinateSystem system) { return InspectorCoordinateText.parse(text, system); }
     private void stopServices() {
         ++generation;
         if (background != null) background.close();
@@ -413,8 +267,7 @@ final class InspectorLocationServices {
     void releaseForeground() { if (background == null) stopServices(); }
     void leave() {
         isOpen = false;
-        output = null; registered = null;
-        if (fences != null) { fences.close(); fences = null; }
+        output = null;
         stopServices(); events.clear(); input = null;
     }
     void clear() {

@@ -5,6 +5,14 @@ import java.util.List;
 
 /** Validates on Finish without sorting vertices or replacing a concave boundary with a convex hull. */
 final class InspectorGeometryValidation {
+    static List<GeoPoint> circleBounds(GeoPoint center,double radius){
+        double d=radius/6371008.8,lat=Math.toRadians(center.latitude),lon=Math.toRadians(center.longitude);
+        java.util.ArrayList<GeoPoint> points=new java.util.ArrayList<>();
+        for(int i=0;i<4;i++){double angle=i*Math.PI/2;double y=Math.asin(Math.max(-1,Math.min(1,Math.sin(lat)*Math.cos(d)+Math.cos(lat)*Math.sin(d)*Math.cos(angle))));
+            double x=lon+Math.atan2(Math.sin(angle)*Math.sin(d)*Math.cos(lat),Math.cos(d)-Math.sin(lat)*Math.sin(y));
+            points.add(new GeoPoint(Math.toDegrees(y),(Math.toDegrees(x)+540)%360-180,center.coordinateSystem));}
+        return points;
+    }
     private static final double EPSILON = 1e-15;
 
     static boolean same(GeoPoint a, GeoPoint b) {

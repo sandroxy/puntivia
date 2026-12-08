@@ -1,0 +1,186 @@
+package com.sandrox.puntivia.inspector;
+
+import android.os.*;
+import android.view.*;
+import android.widget.*;
+import java.util.*;
+import java.text.SimpleDateFormat;
+import com.sandrox.puntivia.location.*;
+import static com.sandrox.puntivia.inspector.R.string.*;
+
+final class InspectorGeofencePage {
+    private final PuntiviaInspectorActivity host;
+    private final InspectorTools tools;
+    private final InspectorToolLayout layout;
+    private final InspectorGeofences state;
+    private final Handler main=new Handler(Looper.getMainLooper());
+    private boolean queued;
+    private int revision,offset,eventLimit=30;
+    private String regionId;
+    private final Map<String,InspectorFenceRegion> snapshots=new HashMap<>();
+    private InspectorFenceProjection.Record record;
+    InspectorGeofencePage(PuntiviaInspectorActivity host,InspectorTools tools,InspectorToolLayout layout){this.host=host;this.tools=tools;this.layout=layout;state=host.fences();}
+    static boolean handles(InspectorTools.Page page){return page==InspectorTools.Page.FENCES||page==InspectorTools.Page.FENCE_DETAIL||page==InspectorTools.Page.FENCE_RECORDS||page==InspectorTools.Page.FENCE_RECORD;}
+    private String s(int key){return host.ui.s(key);}
+    void show(){
+        state.changed=()->{if(!handles(tools.page)||queued)return;queued=true;main.postDelayed(()->{queued=false;if(handles(tools.page))tools.refresh();},80);};
+        int token=++revision;
+        if(tools.page==InspectorTools.Page.FENCES){
+            state.reload(()->{if(token==revision&&tools.page==InspectorTools.Page.FENCES)home();});
+        }else if(tools.page==InspectorTools.Page.FENCE_RECORD&&record!=null){detail(token);}
+        else records(token);
+    }
+    private void home(){
+        layout.surface.toolbarActions.add(state.running?pv_fence_stop:pv_fence_start,"fenceToggle",true,()->{if(state.running)state.stop();else state.start();tools.refresh();}).setEnabled(state.running||!state.selected.isEmpty());
+        if(!state.running)layout.surface.toolbarActions.add(state.choosing?pv_fence_confirm_selection:pv_fence_select,"fenceSelect",false,()->{state.choosing=!state.choosing;tools.refresh();}).setEnabled(!state.regions.isEmpty()||!state.sources.isEmpty());
+        layout.row(layout.panel(),"fenceState",s(state.statusTitle()),s(pv_fence_lifetime),0,null).value(host.getString(pv_fence_selected,state.selected.size()));
+        if(state.error!=null||state.locationError!=null){layout.gap(layout.page,10);layout.note(state.error!=null?state.error:state.locationError);}
+        layout.gap(layout.page,14);
+        layout.row(layout.panel(),"fenceRecords",s(pv_fence_records),"",R.drawable.pv_chevron,()->{regionId=null;record=null;offset=0;tools.open(InspectorTools.Page.FENCE_RECORDS);});
+        long generated=state.active.values().stream().filter(r->r.source.equals("fence_other_sources")&&r.kind>=0).count();
+        layout.section(s(pv_fence_regions),Long.toString(state.regions.size()+generated));
+        LinearLayout group=layout.panel();
+        if(state.regions.isEmpty()&&state.active.values().stream().noneMatch(r->r.kind>=0))layout.row(group,"fenceEmpty",s(pv_fence_empty),s(pv_fence_empty_hint),0,null);
+        for(InspectorFenceRegion region:state.regions)regionRow(group,region);
+        if(state.choosing){layout.gap(layout.page,10);layout.note(s(pv_fence_select_hint));}
+        for(InspectorFenceRegion region:state.active.values())if(region.source.equals("fence_other_sources")&&region.kind>=0)regionRow(group,region);
+        layout.section(pv_fence_other_sources);LinearLayout sources=layout.panel();
+        for(InspectorGeofences.Source source:state.sources){
+            InspectorToolLayout.Row row=layout.row(sources,"fenceSource."+source.id,source.name,s(source.type),0,()->{if(!state.running){if(state.choosing){if(!state.selected.add(source.id))state.selected.remove(source.id);tools.refresh();}else sourceForm(source.type,source);}});
+            row.value(s(state.states.getOrDefault(source.id,state.selected.contains(source.id)?pv_fence_source_added:pv_fence_stopped)));
+            if(!state.running)layout.rowAction(row,R.drawable.pv_trash,pv_remove_object,"removeFenceSource."+source.id,true,()->{state.selected.remove(source.id);state.sources.remove(source);tools.refresh();});
+        }
+        layout.row(sources,"fenceOtherSources",s(pv_fence_source_create),"",R.drawable.pv_down,()->{if(!state.running)sourceMenu();}).view.setEnabled(!state.running);
+        layout.gap(layout.page,14);layout.note(s(pv_fence_background_hint));
+    }
+    private void regionRow(LinearLayout group,InspectorFenceRegion region){
+        String hint=s(sourceKey(region.source))+" · "+s(region.kind<0?pv_fence_other_sources:region.kind==3?pv_circle_shape:pv_polygon_shape)+(region.radiusMeters==null?"":" · "+number(region.radiusMeters)+" m");
+        InspectorFenceProjection.Event event=state.latest.get(region.id);hint+="\n"+(event==null?s(pv_fence_no_events):clock(event.received)+" "+eventTitle(event));
+        int burst=state.burst(region.id);if(burst>=4)hint+="\n"+host.getString(pv_fence_burst,burst);
+        InspectorToolLayout.Row row=layout.row(group,"fenceRegion."+region.id,region.name,hint,state.choosing?0:R.drawable.pv_chevron,()->{
+            if(state.choosing){if(!state.selected.add(region.id))state.selected.remove(region.id);tools.refresh();}
+            else{regionId=region.id;record=null;offset=0;tools.open(InspectorTools.Page.FENCE_DETAIL);}
+        });
+        if(state.states.containsKey(region.id))row.value(s(state.states.get(region.id)));
+        row.view.setSelected(state.selected.contains(region.id));
+        if(state.choosing){ImageView check=host.ui.icon(state.selected.contains(region.id)?R.drawable.pv_region_checked:R.drawable.pv_region_unchecked,host.ui.accent);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(host.ui.dp(24),host.ui.dp(24));p.rightMargin=host.ui.dp(16);row.view.addView(check,0,p);}
+    }
+    private String number(double value){return java.math.BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();}
+    private int sourceKey(String source){return source.equals("fence_starred")?pv_fence_starred:source.equals("fence_other_sources")?pv_fence_other_sources:pv_fence_drawn;}
+    private void records(int token){
+        if(tools.page==InspectorTools.Page.FENCE_RECORDS)regionId=null;
+        InspectorFenceRegion current=state.active.get(regionId);
+        for(InspectorFenceRegion region:state.regions)if(region.id.equals(regionId)){current=region;break;}
+        if(current!=null)regionInfo(current);
+        if(tools.page!=InspectorTools.Page.FENCE_RECORDS)layout.section(pv_fence_records);LinearLayout rows=layout.panel();
+        layout.row(rows,"fenceLoading",s(pv_history_loading),"",0,null);
+        state.journal.page(regionId,null,offset,(page,error)->{
+            if(token!=revision||!handles(tools.page))return;rows.removeAllViews();snapshots.clear();snapshots.putAll(page.regions);
+            if(error!=null){layout.row(rows,"fenceRecordError",s(pv_fence_record_error),error.getMessage(),0,null);return;}
+            if(page.rows.isEmpty())layout.row(rows,"fenceNoRecords",s(pv_fence_history_empty),"",0,null);
+            for(InspectorFenceProjection.Record value:page.rows){
+                InspectorFenceRegion region=page.regions.get(value.session+":"+value.region);String name=region==null?s(pv_fence_monitor):region.name;
+                layout.row(rows,"fenceRecord."+value.id,name+" · "+title(value),times(value),R.drawable.pv_chevron,()->{record=value;eventLimit=30;tools.open(InspectorTools.Page.FENCE_RECORD);});
+            }
+            layout.gap(layout.page,12);
+            if(offset>0)layout.button(layout.page,pv_history_previous,"fencePrevious",0,()->{offset=Math.max(0,offset-30);tools.refresh();},false);
+            if(page.more)layout.button(layout.page,pv_history_next,"fenceNext",0,()->{offset+=30;tools.refresh();},false);
+            layout.gap(layout.page,10);layout.note(s(pv_fence_storage_hint));
+        });
+    }
+    private void detail(int token){
+        state.journal.page(record.region,record.id,0,(page,error)->{
+            if(token!=revision||tools.page!=InspectorTools.Page.FENCE_RECORD)return;
+            if(error!=null){layout.note(error.getMessage());return;}
+            snapshots.clear();snapshots.putAll(page.regions);if(page.selected==null){layout.note(s(pv_fence_record_expired));return;}record=page.selected;
+            InspectorFenceRegion region=page.regions.get(record.session+":"+record.region);
+            layout.row(layout.panel(),"fenceVisit",(region==null?s(pv_fence_monitor):region.name)+" · "+title(record),times(record),0,null);
+            if(record.duration()!=null){layout.gap(layout.page,10);layout.note(s(pv_fence_time_basis));}
+            if(region!=null)regionInfo(region);
+            layout.section(pv_fence_events);LinearLayout events=layout.panel();
+            for(int i=0;i<Math.min(eventLimit,page.details.size());i++){InspectorFenceProjection.Event event=page.details.get(i);layout.row(events,"fenceEvent."+event.id,clock(event.received)+" "+eventTitle(event),Objects.toString(event.problem,""),R.drawable.pv_chevron,()->eventDetails(event));}
+            if(eventLimit<page.details.size()){layout.gap(layout.page,12);layout.button(layout.page,pv_places_more,"fenceMoreEvents",0,()->{eventLimit+=30;tools.refresh();},false);}
+        });
+    }
+    private void regionInfo(InspectorFenceRegion region){
+        layout.section(tools.page==InspectorTools.Page.FENCE_RECORD?pv_fence_range_at_time:pv_fence_range);LinearLayout group=layout.panel();
+        layout.row(group,"fenceRangeName",region.name,"",0,null).value(s(region.kind<0?pv_fence_other_sources:region.kind==3?pv_circle_shape:pv_polygon_shape));
+        if(region.radiusMeters!=null)layout.row(group,"fenceRangeRadius",s(pv_circle_radius),"",0,null).value(number(region.radiusMeters));
+        if(region.nativeGeometry!=null)layout.row(group,"fenceNativeGeometry",s(pv_fence_native_geometry),region.nativeGeometry,0,null);
+        layout.row(group,"fenceRules",s(pv_fence_rules),s(pv_fence_rule),0,null);
+        if(!region.points.isEmpty()){
+            StringBuilder points=new StringBuilder();for(InspectorPlace p:region.points){if(points.length()>0)points.append('\n');points.append(InspectorCoordinateText.format(p.point));}
+            layout.row(group,"fenceCoordinateSystem",s(pv_coordinate_source_system),"",0,null).value(InspectorCoordinateText.systemName(region.points.get(0).point.coordinateSystem));
+            layout.row(group,"fenceCoordinates",s(pv_edit_coordinates),points.toString(),0,null);
+        }
+    }
+    private void eventDetails(InspectorFenceProjection.Event event){
+        InspectorSheet sheet=new InspectorSheet(host.ui,s(pv_fence_event_detail));
+        layout.row(sheet.content,"fenceEventTime",eventTitle(event),clock(event.received),0,null);
+        if(event.problem!=null)layout.row(sheet.content,"fenceEventError",s(pv_fence_error),event.problem,0,null);
+        if(event.providerTime!=null)layout.row(sheet.content,"fenceProviderTime",s(pv_fence_provider_time),clock((long)(event.providerTime*1000)),0,null);
+        if(!event.evidence.containsKey("coordinate"))layout.row(sheet.content,"fenceLocation",s(pv_fence_trigger_location),s(pv_fence_no_trigger),0,null);
+        for(Map.Entry<String,String> value:event.evidence.entrySet()){
+            String key=value.getKey(),text=value.getValue();
+            if(key.equals("coordinateSystem"))text=text.equals("gcj02")?"GCJ-02":text.equals("bd09ll")?"BD-09LL":text.equals("wgs84")?"WGS-84":text;
+            if(key.equals("reason")&&text.equals("processEnded"))text=s(pv_fence_process_ended);
+            layout.row(sheet.content,"fenceEvidence."+key,s(evidenceTitle(key))+(key.endsWith("TriggerCount")?" · "+s(pv_fence_trigger_counts):""),text,0,null);
+        }
+        if(event.nativeStatus!=null)layout.row(sheet.content,"fenceNativeStatus",s(pv_fence_native_status),"",0,null).value(event.nativeStatus.toString());
+        if(event.nativeId!=null)layout.row(sheet.content,"fenceNativeId",s(pv_fence_native_id),event.nativeId,0,null);
+        layout.row(sheet.content,"fenceSession",s(pv_fence_session),event.session,0,null);sheet.show();
+    }
+    private String title(InspectorFenceProjection.Record record){
+        if(record.status.equals("left")){Long duration=record.duration();return duration==null?s(record.arrivalKnown?pv_fence_duration_unknown:pv_fence_unknown_duration):host.getString(pv_fence_duration,duration(duration));}
+        return s(record.status.equals("outside")?pv_fence_observed_outside:record.status.equals("inside")?pv_fence_inside:record.status.equals("interrupted")?pv_fence_interrupted:record.status.equals("start")?pv_fence_start:record.status.equals("stop")?pv_fence_stop:record.status.equals("registered")?pv_fence_registered:record.status.equals("failed")?pv_fence_error:pv_fence_unknown);
+    }
+    private String times(InspectorFenceProjection.Record record){
+        String start=clock(record.started);
+        if(record.region!=null&&Arrays.asList("inside","left","interrupted").contains(record.status)){
+            String beginning=host.getString(record.arrivalKnown?pv_fence_enter_time:pv_fence_observed_time,start);
+            if(record.ended!=null)return (record.arrivalKnown||record.events.size()>1?beginning+"\n":"")+host.getString(pv_fence_exit_time,clock(record.ended));
+            return beginning+"\n"+s(record.status.equals("interrupted")?pv_fence_record_incomplete:pv_fence_waiting_exit);
+        }
+        return start;
+    }
+
+    private String duration(long ms){if(ms<0)return s(pv_fence_duration_unknown);if(ms<1000)return s(pv_fence_less_second);long seconds=ms/1000;return seconds<60?host.getString(pv_fence_seconds,seconds):host.getString(pv_fence_minutes,seconds/60,seconds%60);}
+    private String clock(long ms){return new SimpleDateFormat("MM-dd HH:mm:ss",Locale.getDefault()).format(new Date(ms));}
+    private String eventTitle(InspectorFenceProjection.Event event){
+        InspectorFenceRegion region=snapshots.get(event.session+":"+event.region);
+        if(region==null)region=state.active.get(event.region);
+        if(region==null)for(InspectorFenceRegion value:state.regions)if(value.id.equals(event.region)){region=value;break;}
+        if(region!=null){
+            int key=event.kind.equals("enter")?pv_fence_enter_region:event.kind.equals("exit")?pv_fence_exit_region:event.kind.equals("initialInside")?pv_fence_initial_inside_region:event.kind.equals("initialOutside")?pv_fence_initial_outside_region:event.kind.equals("stay")?pv_fence_stay_region:0;
+            if(key!=0)return host.getString(key,region.name);
+        }
+        return s(event.kind.equals("initialInside")?pv_fence_first_inside:event.kind.equals("initialOutside")?pv_fence_initial_outside:event.kind.equals("interrupted")?pv_fence_interrupted:event.kind.equals("enter")?pv_fence_enter:event.kind.equals("exit")?pv_fence_exit:event.kind.equals("stay")?pv_fence_stay:event.kind.equals("registered")?pv_fence_registered:event.kind.equals("failed")?pv_fence_error:event.kind.equals("start")?pv_fence_start_event:event.kind.equals("stop")?pv_fence_stop_event:pv_fence_unknown_event);
+    }
+    private int evidenceTitle(String key){
+        switch(key){case "coordinate":return pv_edit_coordinates;case "coordinateSystem":return pv_coordinate_source_system;case "accuracyMeters":return pv_fence_sample_accuracy;
+            case "sampledAt":return pv_fence_sample_time;case "locationType":return pv_fence_location_type;case "nativeStayTime":return pv_fence_raw_stay;case "reason":return pv_fence_reason;
+            case "enterTriggerCount":return pv_fence_enter;case "exitTriggerCount":return pv_fence_exit;case "stayTriggerCount":return pv_fence_stay;default:return pv_vendor_fields;}
+    }
+
+    private void sourceMenu(){
+        InspectorSheet sheet=new InspectorSheet(host.ui,s(pv_fence_other_sources));
+        for(int type:new int[]{pv_city_fence,pv_nearby_fence,pv_district_fence})layout.row(sheet.content,"fenceSourceType."+type,s(type),"",R.drawable.pv_chevron,()->{sheet.dialog.dismiss();sourceForm(type,null);});sheet.show();
+    }
+    private void sourceForm(int type,InspectorGeofences.Source existing){
+        int[] labels=type==pv_district_fence?new int[]{pv_name_district}:type==pv_city_fence?new int[]{pv_keyword_input,pv_category_input,pv_city_input,pv_count_input}:new int[]{pv_keyword_input,pv_category_input,pv_edit_coordinates,pv_radius_metres,pv_count_input};
+        String[] initial=new String[labels.length];Arrays.fill(initial,"");for(int i=0;i<labels.length;i++)if(labels[i]==pv_count_input)initial[i]="1";
+        if(existing!=null){
+            initial=type==pv_district_fence?new String[]{existing.city}:type==pv_city_fence?new String[]{existing.keyword,existing.category,existing.city,Integer.toString(existing.limit)}:new String[]{existing.keyword,existing.category,InspectorCoordinateText.format(existing.center),Float.toString(existing.radius),Integer.toString(existing.limit)};
+        }
+        layout.form(type,labels,initial,values->{
+            for(int i=0;i<values.length;i++)if(labels[i]!=pv_category_input&&labels[i]!=pv_keyword_input&&values[i].trim().isEmpty())throw new IllegalArgumentException(host.getString(pv_input_enter,s(labels[i])));
+            String keyword=type==pv_district_fence?"":values[0].trim(),category=type==pv_district_fence?"":values[1].trim(),city=type==pv_district_fence?values[0].trim():type==pv_city_fence?values[2].trim():"";
+            if(type!=pv_district_fence&&keyword.isEmpty()&&category.isEmpty())throw new IllegalArgumentException(host.getString(pv_input_enter,s(pv_keyword_input)));
+            GeoPoint center=type==pv_nearby_fence?InspectorCoordinateText.parse(values[2],host.runtime.coordinateSystem):null;
+            float radius=type==pv_nearby_fence?Float.parseFloat(values[3]):0;int limit=type==pv_district_fence?1:Integer.parseInt(values[values.length-1]);
+            if(limit<=0||(type==pv_nearby_fence&&(!Float.isFinite(radius)||radius<=0)))throw new IllegalArgumentException(s(pv_input_positive_number));
+            InspectorGeofences.Source source=new InspectorGeofences.Source(existing==null?null:existing.id,type,type==pv_district_fence?city:keyword.isEmpty()?category:keyword,keyword,category,city,center,radius,limit);
+            if(existing==null){state.sources.add(source);state.selected.add(source.id);}else state.sources.set(state.sources.indexOf(existing),source);tools.refresh();
+        });
+    }
+}

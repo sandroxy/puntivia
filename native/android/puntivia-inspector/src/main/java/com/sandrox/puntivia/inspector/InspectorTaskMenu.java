@@ -36,7 +36,7 @@ final class InspectorTaskMenu {
         link(markup, Page.STARS, pv_stars, "stars", pv_stars_hint);
         layout.section(pv_long_tasks);
         LinearLayout ongoing = layout.panel();
-        link(ongoing, Page.FENCES, pv_fence_monitor, "fence_monitor", 0);
+        link(ongoing, Page.FENCES, pv_fence_monitor, "fence_monitor", pv_fence_hint);
         link(ongoing, Page.SERVICES, pv_provider_services, "provider_services", 0);
         link(ongoing, Page.OFFLINE_MAPS, pv_offline_maps, "offline_maps", 0);
         layout.section(pv_specialized_checks);

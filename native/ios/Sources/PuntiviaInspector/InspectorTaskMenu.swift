@@ -34,7 +34,7 @@ import SwiftUI
             }.toolPanel()
             InspectorToolComponents.section(t("long_tasks"))
             VStack(spacing: 0) {
-                link(.fences); InspectorToolComponents.rule
+                link(.fences, hint: "fence_hint"); InspectorToolComponents.rule
                 link(.services); InspectorToolComponents.rule
                 link(.offline)
             }.toolPanel()
