@@ -116,9 +116,28 @@ import SwiftUI
     private func size(_ bytes: Int64) -> String { bytes == 0 ? "0 B" : bytes > 0 ? ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) : t("offline_size_unknown") }
     private func apply(_ action: OfflineMaps.Action, _ city: InspectorOfflineMaps.City, notification: InspectorNotification? = nil) {
         let target = notification ?? screen.notification
+        let resuming = state.packages.first { $0.id == city.id }?.status == 3
         if state.apply(action, city: city) {
-            target.show(t(action == .remove && !state.packages.contains(where: { $0.id == city.id }) ? "offline_removed" : "offline_request_sent"), kind: .success)
+            target.show(t(feedback(action, package: state.packages.first { $0.id == city.id }, resuming: resuming)), kind: .success)
         } else if let error = state.error { target.show(error, kind: .error) }
+    }
+    private func feedback(_ action: OfflineMaps.Action, package: InspectorOfflineMaps.Package?, resuming: Bool) -> String {
+        switch action {
+        case .download:
+            switch package?.status {
+            case 1: return resuming ? "offline_download_resumed" : "offline_download_started"
+            case 2: return "offline_download_queued"
+            case 4: return "offline_package_ready"
+            default: return resuming ? "offline_download_resuming" : "offline_download_preparing"
+            }
+        case .update:
+            if package?.status == 1 { return "offline_update_downloading" }
+            if package?.status == 2 { return "offline_download_queued" }
+            if package?.status == 4 && package?.update == false { return "offline_package_updated" }
+            return "offline_update_preparing"
+        case .pause: return package?.status == 3 ? "offline_download_paused" : "offline_download_pausing"
+        case .remove: return package == nil ? "offline_removed" : "offline_removing"
+        }
     }
 }
 

@@ -289,16 +289,42 @@ final class InspectorOfflinePage {
         apply(action, city, null);
     }
     private void apply(OfflineMaps.Action action, InspectorOfflineMaps.City city, InspectorSheet sheet) {
+        InspectorOfflineMaps.Package previous = state.find(city.id);
+        boolean resuming = previous != null && previous.status == 3;
         boolean accepted = state.apply(action, city);
         InspectorNotification.Kind kind =
             accepted ? InspectorNotification.Kind.SUCCESS : InspectorNotification.Kind.ERROR;
-        String message = accepted
-            ? s(action == OfflineMaps.Action.REMOVE && state.find(city.id) == null ? pv_offline_removed
-                                                                                   : pv_offline_request_sent)
-            : state.error;
+        String message = accepted ? s(feedback(action, state.find(city.id), resuming)) : state.error;
         if (sheet != null && sheet.dialog.isShowing())
             sheet.notify(kind, message);
         else
             host.notification.show(host.ui.toolbar, kind, message);
+    }
+    private int feedback(OfflineMaps.Action action, InspectorOfflineMaps.Package current, boolean resuming) {
+        int status = current == null ? -1 : current.status;
+        switch (action) {
+            case DOWNLOAD:
+                if (status == 1)
+                    return resuming ? pv_offline_download_resumed : pv_offline_download_started;
+                if (status == 2)
+                    return pv_offline_download_queued;
+                if (status == 4)
+                    return pv_offline_package_ready;
+                return resuming ? pv_offline_download_resuming : pv_offline_download_preparing;
+            case UPDATE:
+                if (status == 1)
+                    return pv_offline_update_downloading;
+                if (status == 2)
+                    return pv_offline_download_queued;
+                if (status == 4 && !current.update)
+                    return pv_offline_package_updated;
+                return pv_offline_update_preparing;
+            case PAUSE:
+                return status == 3 ? pv_offline_download_paused : pv_offline_download_pausing;
+            case REMOVE:
+                return current == null ? pv_offline_removed : pv_offline_removing;
+            default:
+                throw new IllegalArgumentException("Unsupported offline action: " + action);
+        }
     }
 }

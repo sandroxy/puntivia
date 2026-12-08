@@ -1205,7 +1205,18 @@
 "offline_update_size" = "Update package";
 "offline_unavailable" = "Offline maps are not ready. Refresh and try again.";
 "offline_rejected" = "The operation was not accepted. Check the package state and try again.";
-"offline_request_sent" = "Operation requested";
+"offline_download_preparing" = "Preparing offline package";
+"offline_download_started" = "Download started";
+"offline_download_queued" = "Download queued";
+"offline_download_resuming" = "Resuming download";
+"offline_download_resumed" = "Download resumed";
+"offline_package_ready" = "Offline basemap ready";
+"offline_update_preparing" = "Preparing update";
+"offline_update_downloading" = "Downloading update";
+"offline_package_updated" = "Offline basemap updated";
+"offline_download_pausing" = "Pausing download";
+"offline_download_paused" = "Download paused";
+"offline_removing" = "Removing offline package";
 "offline_removed" = "Offline package removed";
 "offline_catalog_empty" = "The city catalog is unavailable. Refresh to try again.";
 

@@ -1205,7 +1205,18 @@
 "offline_update_size" = "更新包";
 "offline_unavailable" = "离线底图服务未就绪，请重新读取";
 "offline_rejected" = "操作未被接受，请检查下载状态后重试";
-"offline_request_sent" = "操作已提交";
+"offline_download_preparing" = "正在准备离线包";
+"offline_download_started" = "已开始下载";
+"offline_download_queued" = "已加入下载队列";
+"offline_download_resuming" = "正在继续下载";
+"offline_download_resumed" = "已继续下载";
+"offline_package_ready" = "离线底图已可用";
+"offline_update_preparing" = "正在准备更新";
+"offline_update_downloading" = "正在下载更新";
+"offline_package_updated" = "离线底图已更新";
+"offline_download_pausing" = "正在暂停下载";
+"offline_download_paused" = "已暂停下载";
+"offline_removing" = "正在移除离线包";
 "offline_removed" = "已移除离线包";
 "offline_catalog_empty" = "暂未取得城市目录，可重新读取";
 
