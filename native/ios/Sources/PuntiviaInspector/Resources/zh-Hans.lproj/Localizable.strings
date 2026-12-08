@@ -1209,5 +1209,5 @@
 "offline_removed" = "已移除离线包";
 "offline_catalog_empty" = "暂未取得城市目录，可重新读取";
 
-"offline_province_unknown" = "省级离线包";
-"offline_province_package" = "%@离线包";
+"offline_province_unknown" = "省级合集";
+"offline_province_package" = "%@合集";

@@ -1209,5 +1209,5 @@
 "offline_removed" = "Offline package removed";
 "offline_catalog_empty" = "The city catalog is unavailable. Refresh to try again.";
 
-"offline_province_unknown" = "Province offline map";
-"offline_province_package" = "%@ offline map";
+"offline_province_unknown" = "Province collection";
+"offline_province_package" = "%@ collection";

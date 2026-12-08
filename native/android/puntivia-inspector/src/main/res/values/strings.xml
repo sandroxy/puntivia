@@ -654,6 +654,6 @@
     <string name="pv_offline_request_sent">Operation requested</string>
     <string name="pv_offline_removed">Offline package removed</string>
     <string name="pv_offline_catalog_empty">The city catalog is unavailable. Refresh to try again.</string>
-    <string name="pv_offline_province_unknown">Province offline map</string>
-    <string name="pv_offline_province_package">%1$s offline map</string>
+    <string name="pv_offline_province_unknown">Province collection</string>
+    <string name="pv_offline_province_package">%1$s collection</string>
 </resources>

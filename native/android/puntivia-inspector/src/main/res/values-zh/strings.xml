@@ -653,6 +653,6 @@
     <string name="pv_offline_request_sent">操作已提交</string>
     <string name="pv_offline_removed">已移除离线包</string>
     <string name="pv_offline_catalog_empty">暂未取得城市目录，可重新读取</string>
-    <string name="pv_offline_province_unknown">省级离线包</string>
-    <string name="pv_offline_province_package">%1$s离线包</string>
+    <string name="pv_offline_province_unknown">省级合集</string>
+    <string name="pv_offline_province_package">%1$s合集</string>
 </resources>
