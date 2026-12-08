@@ -120,8 +120,16 @@ final class InspectorGeofencePage {
         if(event.problem!=null)layout.row(sheet.content,"fenceEventError",s(pv_fence_error),event.problem,0,null);
         if(event.providerTime!=null)layout.row(sheet.content,"fenceProviderTime",s(pv_fence_provider_time),clock((long)(event.providerTime*1000)),0,null);
         if(!event.evidence.containsKey("coordinate"))layout.row(sheet.content,"fenceLocation",s(pv_fence_trigger_location),s(pv_fence_no_trigger),0,null);
+        else if(!event.evidence.containsKey("coordinateSystem"))layout.row(sheet.content,"fenceLocationCrs",s(pv_coordinate_source_system),s(pv_fence_unspecified_crs),0,null);
         for(Map.Entry<String,String> value:event.evidence.entrySet()){
             String key=value.getKey(),text=value.getValue();
+            if(key.equals("accuracyMeters")||key.equals("nativeRadiusMeters"))text=String.format(Locale.getDefault(),"%.1f",Double.parseDouble(text));
+            if(key.equals("coordinate")||key.equals("nativeGeometry")){
+                StringBuilder formatted=new StringBuilder();for(String line:text.split("\n")){
+                    String[] pair=line.split(",");if(formatted.length()>0)formatted.append('\n');
+                    formatted.append(String.format(Locale.US,"%.8f,%.8f",Double.parseDouble(pair[0]),Double.parseDouble(pair[1])));
+                }text=formatted.toString();
+            }
             if(key.equals("coordinateSystem"))text=text.equals("gcj02")?"GCJ-02":text.equals("bd09ll")?"BD-09LL":text.equals("wgs84")?"WGS-84":text;
             if(key.equals("reason")&&text.equals("processEnded"))text=s(pv_fence_process_ended);
             layout.row(sheet.content,"fenceEvidence."+key,s(evidenceTitle(key))+(key.endsWith("TriggerCount")?" · "+s(pv_fence_trigger_counts):""),text,0,null);
@@ -158,6 +166,7 @@ final class InspectorGeofencePage {
     }
     private int evidenceTitle(String key){
         switch(key){case "coordinate":return pv_edit_coordinates;case "coordinateSystem":return pv_coordinate_source_system;case "accuracyMeters":return pv_fence_sample_accuracy;
+            case "nativeGeometry":return pv_fence_native_geometry;case "nativeRadiusMeters":return pv_circle_radius;
             case "sampledAt":return pv_fence_sample_time;case "locationType":return pv_fence_location_type;case "nativeStayTime":return pv_fence_raw_stay;case "reason":return pv_fence_reason;
             case "enterTriggerCount":return pv_fence_enter;case "exitTriggerCount":return pv_fence_exit;case "stayTriggerCount":return pv_fence_stay;default:return pv_vendor_fields;}
     }

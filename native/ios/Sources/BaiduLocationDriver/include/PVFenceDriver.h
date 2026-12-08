@@ -3,6 +3,8 @@
 NS_ASSUME_NONNULL_BEGIN
 
 @interface PVFenceDriver : NSObject
+/// Independent SDK location observations; the SDK does not bind these callbacks to a fence transition or declare their CRS.
+@property(nonatomic, copy, nullable) void (^locationEvents)(CLLocation * _Nullable location, NSError * _Nullable error, NSDate *received);
 /// Copies native geometry and event state; the SDK's NSCopying implementation loses geometry.
 + (BMKGeoFenceRegion *)snapshotOfRegion:(BMKGeoFenceRegion *)region NS_SWIFT_NAME(snapshot(_:));
 - (instancetype)initWithEvents:(void (^)(NSString *stage, NSString * _Nullable request, NSString * _Nullable fence, NSNumber * _Nullable state, NSError * _Nullable error, NSDate *received, BMKGeoFenceRegion * _Nullable region))events;

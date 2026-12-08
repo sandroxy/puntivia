@@ -1114,3 +1114,9 @@
 "fence_no_registration" = "Monitoring could not start";
 "fence_range" = "Region boundary";
 "fence_record_expired" = "This record is no longer retained";
+"fence_location_observation" = "Latest geofence location observation";
+"fence_observation_independent" = "Delivered independently of transitions; this is not a transition’s trigger location.";
+"fence_observation_received" = "Location observation received";
+"fence_unspecified_crs" = "Coordinate system not specified by the SDK";
+"fence_native_crs" = "SDK region coordinate system";
+"fence_geometry_readback" = "SDK region geometry";

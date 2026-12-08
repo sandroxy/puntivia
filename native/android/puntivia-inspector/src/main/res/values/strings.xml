@@ -575,4 +575,10 @@
 <string name="pv_fence_no_registration">Monitoring could not start</string>
 <string name="pv_fence_range">Region boundary</string>
 <string name="pv_fence_record_expired">This record is no longer retained</string>
+    <string name="pv_fence_location_observation">Latest geofence location observation</string>
+    <string name="pv_fence_observation_independent">Delivered independently of transitions; this is not a transition’s trigger location.</string>
+    <string name="pv_fence_observation_received">Location observation received</string>
+    <string name="pv_fence_unspecified_crs">Coordinate system not specified by the SDK</string>
+    <string name="pv_fence_native_crs">SDK region coordinate system</string>
+    <string name="pv_fence_geometry_readback">SDK region geometry</string>
 </resources>

@@ -45,17 +45,40 @@ final class LocationOperationsTests: XCTestCase {
         var points = [CLLocationCoordinate2D(latitude: 39.9, longitude: 116.4),
                       CLLocationCoordinate2D(latitude: 39.91, longitude: 116.4),
                       CLLocationCoordinate2D(latitude: 39.9, longitude: 116.41)]
-        let region = try XCTUnwrap(BMKGeoFencePolygonRegion(customID: "request", identityID: "fence",
-            coor: &points, count: points.count, coor: .BMK09LL))
-        let copy = try XCTUnwrap(PVFenceDriver.snapshot(region) as? BMKGeoFencePolygonRegion)
+        let expectedLatitude = points[0].latitude
+        let copy = try points.withUnsafeMutableBufferPointer { buffer -> BMKGeoFencePolygonRegion in
+            let region = try XCTUnwrap(BMKGeoFencePolygonRegion(customID: "request", identityID: "fence",
+                coor: buffer.baseAddress!, count: buffer.count, coor: .BMK09LL))
+            let copy = try XCTUnwrap(PVFenceDriver.snapshot(region) as? BMKGeoFencePolygonRegion)
+            region.coordinates[0] = .init(latitude: 0, longitude: 0)
+            return copy
+        }
         XCTAssertEqual(copy.count, 3)
         XCTAssertEqual(copy.coordinateType, .BMK09LL)
-        for index in points.indices {
-            XCTAssertEqual(copy.coordinates[index].latitude, points[index].latitude)
-            XCTAssertEqual(copy.coordinates[index].longitude, points[index].longitude)
-        }
-        region.coordinates[0] = .init(latitude: 0, longitude: 0)
-        XCTAssertEqual(copy.coordinates[0].latitude, points[0].latitude)
+        points.removeAll()
+        XCTAssertEqual(copy.coordinates[0].latitude, expectedLatitude, "The expected value must not alias the SDK input")
+        let second = try XCTUnwrap(PVFenceDriver.snapshot(copy) as? BMKGeoFencePolygonRegion)
+        copy.coordinates[0] = .init(latitude: 1, longitude: 1)
+        XCTAssertEqual(second.coordinates[0].latitude, expectedLatitude)
+    }
+    func testRegisteredPolygonRetainsInputAndDetachedSnapshotSurvivesRemoval() throws {
+        let driver = PVFenceDriver { _, _, _, _, _, _, _ in }
+        let manager = PolygonFenceFixture()
+        driver.setValue(manager, forKey: "manager")
+        var points = [CLLocationCoordinate2D(latitude: 31.3, longitude: 120.6),
+                      CLLocationCoordinate2D(latitude: 31.4, longitude: 120.6),
+                      CLLocationCoordinate2D(latitude: 31.3, longitude: 120.7)]
+        driver.polygon(points, count: points.count, system: "gcj02", request: "request")
+        points[0] = .init(latitude: 0, longitude: 0)
+        points.removeAll()
+        let registered = try XCTUnwrap(manager.region)
+        XCTAssertEqual(registered.coordinates[0].latitude, 31.3)
+        let copy = try XCTUnwrap(driver.regions().first?["nativeRegion"] as? BMKGeoFencePolygonRegion)
+        driver.removeRequest("request")
+        driver.close()
+        registered.coordinates[0] = .init(latitude: 1, longitude: 1)
+        XCTAssertEqual(copy.coordinates[0].latitude, 31.3)
+        XCTAssertEqual(copy.coordinates[2].longitude, 120.7)
     }
     @MainActor func testCoverageAndProjectedCoordinatesUseNativeUnits() throws {
         let runtime = try PuntiviaLocation.configure()
@@ -95,6 +118,18 @@ final class LocationOperationsTests: XCTestCase {
         XCTAssertEqual(value.providerFields["accuracyAuthorization"], "0")
         XCTAssertNil(LocationSupplement().nativeExtras)
     }
+}
+
+@objcMembers private final class PolygonFenceFixture: NSObject {
+    var region: BMKGeoFencePolygonRegion?
+    var delegate: AnyObject?
+    @objc(addPolygonRegionForMonitoringWithCoordinates:count:coorType:customID:)
+    func add(_ points: UnsafeMutablePointer<CLLocationCoordinate2D>, count: Int, type: BMKLocationCoordinateType, customID: String) {
+        region = BMKGeoFencePolygonRegion(customID: customID, identityID: "fence", coor: points, count: count, coor: type)
+    }
+    @objc(geoFenceRegionsWithCustomID:) func regions(_ request: String?) -> [BMKGeoFenceRegion] { region.map { [$0] } ?? [] }
+    @objc(removeGeoFenceRegionsWithCustomID:) func remove(_ request: String?) { region = nil }
+    func removeAllGeoFenceRegions() { region = nil }
 }
 
 // Models the documented BMK constraint: the property reads back immediately,

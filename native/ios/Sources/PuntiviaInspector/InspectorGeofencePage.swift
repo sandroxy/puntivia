@@ -29,6 +29,7 @@ import SwiftUI
                 if let problem = value.problem { UI.row(t("fence_error"), hint: problem); UI.separator(inset: 0) }
                 if let time = value.providerTime { UI.row(t("fence_provider_time"), hint: clock(Int64(time * 1000))); UI.separator(inset: 0) }
                 UI.row(t("fence_trigger_location"), hint: t("fence_no_trigger"))
+                evidence(value.evidence)
                 if value.evidence["reason"] == "processEnded" { UI.separator(inset: 0); UI.row(t("fence_reason"), hint: t("fence_process_ended")) }
                 if let status = value.nativeStatus { UI.separator(inset: 0); UI.row(t("fence_native_status"), value: String(status)) }
                 if let id = value.nativeID { UI.separator(inset: 0); UI.row(t("fence_native_id"), hint: id) }
@@ -68,7 +69,40 @@ import SwiftUI
             }
             if state.choosing { Text(t("fence_select_hint")).font(UI.font(13)).foregroundColor(UI.color(.pvSub)).padding(.top, 10) }
             Text(t("fence_background_hint")).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.top, 14)
+            if !state.locationEvidence.isEmpty {
+                VStack(spacing: 0) { evidence(state.locationEvidence) }.toolPanel().padding(.top, 14)
+            }
         }
+    }
+    @ViewBuilder private func evidence(_ fields: [String: String]) -> some View {
+        if fields["observationReceivedAt"] != nil {
+            UI.row(t("fence_location_observation"), hint: t("fence_observation_independent"))
+            if fields["observationCoordinate"] != nil { UI.rule; UI.row(t("coordinate_source_system"), value: t("fence_unspecified_crs")) }
+        }
+        ForEach([("observationCoordinate", "edit_coordinates"), ("observationAccuracyMeters", "fence_sample_accuracy"),
+                 ("observationSampledAt", "fence_sample_time"), ("observationReceivedAt", "fence_observation_received"),
+                 ("observationError", "fence_error"), ("nativeCoordinateSystem", "fence_native_crs"),
+                 ("nativeGeometry", "fence_geometry_readback"), ("nativeRadiusMeters", "circle_radius")], id: \.0) { key, title in
+            if let raw = fields[key] {
+                UI.rule
+                UI.row(t(title), hint: evidenceValue(raw, key: key)).accessibilityIdentifier("puntivia.fenceEvidence." + key)
+            }
+        }
+    }
+    private func evidenceValue(_ raw: String, key: String) -> String {
+        if key == "nativeCoordinateSystem" { return InspectorCoordinateText.systemName(raw) }
+        if ["observationSampledAt", "observationReceivedAt"].contains(key), let time = Double(raw), time.isFinite { return clock(Int64(time * 1000)) }
+        if ["observationAccuracyMeters", "nativeRadiusMeters"].contains(key), let value = Double(raw), value.isFinite {
+            return String(format: "%.1f", locale: t.locale, value)
+        }
+        if ["observationCoordinate", "nativeGeometry"].contains(key) {
+            return raw.components(separatedBy: "\n").map { line in
+                let pair = line.split(separator: ",").compactMap { Double($0) }
+                guard pair.count == 2, pair.allSatisfy(\.isFinite) else { return line }
+                return String(format: "%.8f,%.8f", locale: Locale(identifier: "en_US_POSIX"), pair[0], pair[1])
+            }.joined(separator: "\n")
+        }
+        return raw
     }
     private func summary(_ region: InspectorFenceRegion) -> String {
         var lines = [t(region.source) + " · " + t(region.kind == 3 ? "circle_shape" : "polygon_shape") + (region.radiusMeters.map { " · " + String(format: "%g m", $0) } ?? "")]

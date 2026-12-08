@@ -10,6 +10,12 @@ import Foundation
         public let providerStatus: Int
     }
     public enum Stage: String { case ready, created, state, failed, authorizationRequired }
+    /// Independent SDK observation. Its CRS and relationship to a transition are not specified by BMKGeoFenceManager.
+    public struct LocationObservation {
+        public let location: CLLocation?
+        public let problem: LocationProblem?
+        public let receivedAt: Date
+    }
     public struct Event {
         /// Detached SDK region with geometry, coordinate type and last event time when provided.
         public let providerRegion: BMKGeoFenceRegion?
@@ -18,6 +24,8 @@ import Foundation
         public let providerStatus: Int?
         public let problem: LocationProblem?
         public let receivedAt: Date
+        /// The latest observation received before this event, not a claimed trigger location.
+        public let recentLocation: LocationObservation?
     }
     public struct Actions: OptionSet {
         public let rawValue: UInt
@@ -33,6 +41,8 @@ import Foundation
     private var driver: PVFenceDriver?
     private var labels = [String: String]()
     public var isReady: Bool { driver != nil }
+    public private(set) var latestLocation: LocationObservation?
+    public var onLocation: ((LocationObservation) -> Void)?
 
     fileprivate init(_ runtime: PuntiviaLocation, timeoutMs: Int, listener: @escaping (Event) -> Void) throws {
         try runtime.requireConsent()
@@ -60,12 +70,19 @@ import Foundation
                 self?.receive(stage, request, fence, state?.intValue, error as NSError?, received, region)
             }
         })
+        driver?.locationEvents = { [weak self] location, error, received in
+            guard let self, self.listener != nil else { return }
+            let problem = (error as NSError?).map { LocationProblem("providerFailed", stage: "geofenceLocation", nativeCode: $0.code, nativeDomain: $0.domain) }
+            let observation = LocationObservation(location: location, problem: problem, receivedAt: received)
+            self.latestLocation = observation
+            self.onLocation?(observation)
+        }
         emit(.ready)
     }
     private func authFailure(_ problem: LocationProblem) {
         let deliver = listener
         close()
-        deliver?(Event(providerRegion: nil, stage: .failed, requestID: nil, fenceID: nil, label: nil, providerStatus: nil, problem: problem, receivedAt: Date()))
+        deliver?(Event(providerRegion: nil, stage: .failed, requestID: nil, fenceID: nil, label: nil, providerStatus: nil, problem: problem, receivedAt: Date(), recentLocation: nil))
     }
     private func receive(_ raw: String, _ request: String?, _ fence: String?, _ state: Int?, _ error: NSError?, _ received: Date, _ region: BMKGeoFenceRegion?) {
         guard let stage = Stage(rawValue: raw), listener != nil else { return }
@@ -78,7 +95,8 @@ import Foundation
     private func emit(_ stage: Stage, _ request: String? = nil, _ fence: String? = nil, _ status: Int? = nil,
                       _ problem: LocationProblem? = nil, _ received: Date = Date(), _ region: BMKGeoFenceRegion? = nil) {
         listener?(Event(providerRegion: region, stage: stage, requestID: request, fenceID: fence, label: request.flatMap { labels[$0] },
-                        providerStatus: status, problem: problem, receivedAt: received))
+                        providerStatus: status, problem: problem, receivedAt: received,
+                        recentLocation: latestLocation.flatMap { $0.receivedAt <= received ? $0 : nil }))
     }
     private func active() throws -> PVFenceDriver {
         try runtime.requireConsent()
@@ -146,6 +164,8 @@ import Foundation
     }
     public func close() {
         listener = nil
+        onLocation = nil
+        latestLocation = nil
         labels.removeAll()
         authDeadline?.cancel()
         authDeadline = nil

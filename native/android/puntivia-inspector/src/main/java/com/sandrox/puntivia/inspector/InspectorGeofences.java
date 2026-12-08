@@ -120,6 +120,15 @@ final class InspectorGeofences implements AutoCloseable {
             value.evidence.put("enterTriggerCount",Integer.toString(nativeFence.getInTriggerCount()));
             value.evidence.put("exitTriggerCount",Integer.toString(nativeFence.getOutTriggerCount()));
             value.evidence.put("stayTriggerCount",Integer.toString(nativeFence.getStayTriggerCount()));
+            if(nativeFence.getPoints()!=null&&!nativeFence.getPoints().isEmpty()){
+                StringBuilder vertices=new StringBuilder();for(DPoint vertex:nativeFence.getPoints()){
+                    if(vertices.length()>0)vertices.append('\n');vertices.append(vertex.getLongitude()).append(',').append(vertex.getLatitude());
+                }
+                value.evidence.put("nativeGeometry",vertices.toString());
+            }else if(nativeFence.getCenter()!=null){
+                value.evidence.put("nativeGeometry",nativeFence.getCenter().getLongitude()+","+nativeFence.getCenter().getLatitude());
+                value.evidence.put("nativeRadiusMeters",Float.toString(nativeFence.getRadius()));
+            }
             BDLocation point=nativeFence.getCurrentLocation();
             if(point!=null){
                 value.evidence.put("coordinate",Double.toString(point.getLongitude())+","+point.getLatitude());

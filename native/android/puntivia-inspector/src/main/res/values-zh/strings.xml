@@ -574,4 +574,10 @@
 <string name="pv_fence_no_registration">未能开始监测</string>
 <string name="pv_fence_range">区域范围</string>
 <string name="pv_fence_record_expired">这条记录已超出保留范围</string>
+    <string name="pv_fence_location_observation">最近围栏定位回包</string>
+    <string name="pv_fence_observation_independent">独立于进出事件回调，不代表该事件的触发定位。</string>
+    <string name="pv_fence_observation_received">定位回包收到时间</string>
+    <string name="pv_fence_unspecified_crs">SDK 未声明坐标系</string>
+    <string name="pv_fence_native_crs">SDK 范围坐标系</string>
+    <string name="pv_fence_geometry_readback">SDK 范围读回</string>
 </resources>

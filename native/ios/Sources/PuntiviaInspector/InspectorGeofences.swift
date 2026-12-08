@@ -13,6 +13,7 @@ import SwiftUI
     @Published private(set) var states = [String: String]()
     @Published private(set) var latest = [String: InspectorFenceEvent]()
     @Published private(set) var error: String?
+    @Published private(set) var locationEvidence = [String: String]()
     private var monitor: GeofenceMonitor?
     private var active = [String: InspectorFenceRegion]()
     private var requests = [String: String]()
@@ -54,7 +55,7 @@ import SwiftUI
         guard !running, !selected.isEmpty else { return }
         guard owner.runtime.hasConsent else { owner.accessAction(); return }
         generation += 1; let token = generation
-        session = UUID().uuidString; observations = [:]; transitions = [:]; states = [:]; latest = [:]; requests = [:]; error = nil
+        session = UUID().uuidString; observations = [:]; transitions = [:]; states = [:]; latest = [:]; requests = [:]; error = nil; locationEvidence = [:]
         active = Dictionary(uniqueKeysWithValues: regions.filter { selected.contains($0.id) }.map { ($0.id, $0) })
         guard !active.isEmpty else { return }
         running = true; choosing = false
@@ -64,6 +65,10 @@ import SwiftUI
             monitor = try owner.runtime.openGeofences(authenticationTimeoutMs: 15_000) { [weak self] event in
                 guard let self, self.generation == token, self.running else { return }
                 self.receive(event)
+            }
+            monitor?.onLocation = { [weak self] observation in
+                guard let self, self.generation == token, self.running else { return }
+                self.locationEvidence = InspectorFenceEvidence.location(observation)
             }
         } catch { fail(error) }
     }
@@ -104,9 +109,11 @@ import SwiftUI
         default: break
         }
         let providerTime = event.providerRegion.map { $0.lastEventTime }.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
-        let value = InspectorFenceEvent(session: session, region: id, kind: kind, received: Int64(event.receivedAt.timeIntervalSince1970 * 1000),
+        var value = InspectorFenceEvent(session: session, region: id, kind: kind, received: Int64(event.receivedAt.timeIntervalSince1970 * 1000),
             providerTime: providerTime, nativeStatus: event.providerStatus, nativeID: event.fenceID,
             problem: event.problem.map { owner.copy.problem($0) })
+        value.evidence = InspectorFenceEvidence.geometry(event.providerRegion)
+            .merging(InspectorFenceEvidence.location(event.recentLocation)) { _, new in new }
         record(value)
         if id == nil && kind == "failed" {
             error = value.problem; running = false; monitor?.close(); monitor = nil
@@ -135,7 +142,7 @@ import SwiftUI
     func stop() {
         guard running || monitor != nil else { return }
         generation += 1; monitor?.close(); monitor = nil; running = false
-        record(InspectorFenceEvent(session: session, region: nil, kind: "stop", received: Self.now()))
+        record(InspectorFenceEvent(session: session, region: nil, kind: "stop", received: Self.now(), evidence: locationEvidence))
         active.keys.forEach { states[$0] = "fence_stopped" }; active = [:]; requests = [:]
     }
     func burst(_ id: String) -> Int { let now = Self.now(); return transitions[id, default: []].filter { $0 <= now && $0 >= now - 60_000 }.count }
