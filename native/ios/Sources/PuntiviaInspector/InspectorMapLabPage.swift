@@ -56,7 +56,7 @@ import SwiftUI
             }
         }
     }
-    private var objects: some View { InspectorDrawingList(screen: screen, state: state, drawings: drawings) }
+    private var objects: some View { InspectorDrawingList(screen: screen, state: state, drawings: drawings, stars: screen.owner.stars) }
     @ViewBuilder private var examples: some View {
         Text(t("examples_current_hint")).font(InspectorToolComponents.font(12)).foregroundColor(InspectorToolComponents.color(.pvSub)).padding(.bottom, 10)
         VStack(spacing: 0) {

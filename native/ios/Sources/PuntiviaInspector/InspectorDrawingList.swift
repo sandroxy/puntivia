@@ -47,11 +47,14 @@ import UIKit
     let screen: InspectorToolsScreen
     @ObservedObject var state: InspectorMapLab
     @ObservedObject var drawings: InspectorDrawing
+    @ObservedObject var stars: InspectorStars
     @State private var choosing = false
     @State private var clears = false
+    @State private var loadError: String?
     private var t: InspectorText { screen.t }
-    private var objects: [InspectorDrawing.Shape] { drawings.unsavedObjects }
+    private var objects: [InspectorDrawingCatalog.Entry] { drawings.catalog.entries(drawings: drawings.objects, stars: stars.catalog ?? []) }
     var body: some View {
+      let objects = self.objects
       VStack(spacing: 0) {
         if state.editingDrawing {
             Button { state.beginDrawing() } label: { UI.action(t("drawing_resume"), icon: "map") }
@@ -66,18 +69,25 @@ import UIKit
                     }
                 }
             }
-        if !objects.isEmpty { UI.section(t("drawn_objects"), aside: String(objects.count)) }
-        VStack(spacing: 0) {
-            ForEach(objects) { shape in
-                InspectorObjectRow(title: shape.name, detail: t(shape.kind.label), id: "object." + shape.id,
-                    open: { screen.owner.mapScreen.showDrawing(shape) }) {
-                    InspectorObjectRow<EmptyView>.action("edit", title: t("drawing_rename"), id: "renameObject." + shape.id) {
-                        InspectorNamePrompt.show(on: screen, t: t, value: shape.name, accent: screen.owner.display.accent) { rename(shape, name: $0) }
+        UI.section(t("drawn_objects"), aside: stars.catalog == nil ? "" : String(objects.count))
+        if let loadError { Text(loadError).font(UI.font(13)).foregroundColor(UI.color(.pvDestructive)) }
+        if stars.catalog == nil && loadError == nil { Text(t("history_loading")).font(UI.font(13)).foregroundColor(UI.color(.pvSub)) }
+        LazyVStack(spacing: 0) {
+            ForEach(objects) { entry in
+                InspectorObjectRow(title: entry.title, detail: t(entry.kindLabel), id: "object." + entry.key,
+                    open: { if let star = entry.star { screen.owner.showStar(star) } else if let shape = entry.drawing { screen.owner.mapScreen.showDrawing(shape) } }) {
+                    InspectorObjectRow<EmptyView>.action("edit", title: t("drawing_rename"), id: "renameObject." + entry.key) {
+                        if let star = entry.star { state.renameStar(star, on: screen) }
+                        else if let shape = entry.drawing { InspectorNamePrompt.show(on: screen, t: t, value: shape.name, accent: screen.owner.display.accent) { rename(shape, name: $0) } }
                     }
-                    InspectorObjectRow<EmptyView>.action("star", title: t("star"), id: "starObject." + shape.id) { state.starDrawing(shape) }
-                    InspectorObjectRow<EmptyView>.action("trash", title: t("remove_object"), id: "deleteObject." + shape.id, destructive: true) { state.deleteDrawing(shape) }
-                }.disabled(drawings.changing.contains(shape.id))
-                if shape.id != objects.last?.id { UI.rule }
+                    InspectorObjectRow<EmptyView>.action(entry.star == nil ? "star" : "star.fill", title: t(entry.star == nil ? "star" : "unstar"), id: "starObject." + entry.key) {
+                        if let star = entry.star { state.unstarDrawing(star) } else if let shape = entry.drawing { state.starDrawing(shape) }
+                    }
+                    InspectorObjectRow<EmptyView>.action("trash", title: t("remove_object"), id: "deleteObject." + entry.key, destructive: true) {
+                        if let star = entry.star { state.confirmDeleteStar(star) } else if let shape = entry.drawing { state.deleteDrawing(shape) }
+                    }
+                }.disabled(drawings.changing.contains(entry.key))
+                if entry.id != objects.last?.id { UI.rule }
             }
         }.toolPanel()
         if let removed = drawings.removed {
@@ -85,11 +95,15 @@ import UIKit
                 .padding(.top, 12).accessibilityIdentifier("puntivia.restoreObject")
         }
         Button { clears = true } label: { UI.action(t("clear_objects"), icon: "trash", destructive: true) }
-            .disabled(objects.isEmpty).padding(.top, 14).accessibilityIdentifier("puntivia.clear_objects")
+            .disabled(drawings.unsavedObjects.isEmpty).padding(.top, 14).accessibilityIdentifier("puntivia.clear_objects")
             .alert(t("clear_objects"), isPresented: $clears) {
                 Button(t("clear_objects"), role: .destructive) { state.perform { try state.clearObjects() } }.accessibilityIdentifier("puntivia.confirmClearObjects")
                 Button(t("cancel"), role: .cancel) {}
             } message: { Text(t("drawings_clear_confirm")) }
+      }.onAppear {
+          stars.snapshot { result in
+              if case .failure(let error) = result { loadError = error.localizedDescription } else { loadError = nil }
+          }
       }
     }
     private func rename(_ shape: InspectorDrawing.Shape, name: String) {

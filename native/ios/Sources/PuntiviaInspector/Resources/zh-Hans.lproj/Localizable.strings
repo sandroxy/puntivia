@@ -314,10 +314,10 @@
 "offline_maps" = "离线底图";
 "maps_section" = "地图能力";
 "map_objects" = "地图对象";
-"drawn_objects" = "绘制的图形";
+"drawn_objects" = "地图对象";
 "draw_sample" = "绘制参考点线面";
 "replace_sample" = "更新参考点线面";
-"clear_objects" = "清除绘制对象";
+"clear_objects" = "清除未星标对象";
 "map_place" = "底图地点";
 "map_tap_coordinate" = "地图坐标";
 "object_id" = "对象标识";
@@ -911,7 +911,7 @@
 
 "geometry_point_count" = "%d 个点";
 
-"drawings_cleared" = "已清除绘制对象";
+"drawings_cleared" = "已清除未星标对象";
 
 "places_routes" = "地点与路线";
 "map_markup" = "绘制与星标";
@@ -957,7 +957,7 @@
 "star" = "加星标";
 "unstar" = "取消星标";
 "starred_notice" = "已保存到星标";
-"star_removed" = "已取消星标，移至绘制";
+"star_removed" = "已取消星标，本次仍保留";
 "star_error" = "星标保存失败，请重试";
 "stars_empty" = "还没有星标，可从地图选点或绘制图形添加";
 "star_delete_confirm" = "删除此对象及其星标记录？地图上的对应图形也会移除。";
@@ -967,7 +967,7 @@
 "drawing_done" = "完成";
 "star_point" = "星标此点";
 "drawings_remove" = "移除绘制图形";
-"drawings_clear_confirm" = "删除本次绘制的全部对象？已保存的星标、路线和其他图层不受影响。";
+"drawings_clear_confirm" = "删除全部未星标对象？已保存的星标、路线和其他图层不受影响。";
 "route_start_marker" = "起";
 "route_end_marker" = "终";
 "place_unavailable" = "暂无可用地点";

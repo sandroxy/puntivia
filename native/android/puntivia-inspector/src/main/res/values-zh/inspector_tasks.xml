@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pv_drawn_objects">绘制的图形</string>
+    <string name="pv_drawn_objects">地图对象</string>
     <string name="pv_custom_setting">自定义此项</string>
     <string name="pv_remove_route">移除地图上的路线</string>
     <string name="pv_route_removed">路线已从地图移除，可重新选择方案显示。</string>

@@ -292,9 +292,25 @@ import UIKit
                 try self.drawings.remove(shape.id, on: self.map, undoable: false)
                 let saved = try self.drawings.importStar(item, runtime: self.runtime)
                 if let map = self.map { try saved.draw(on: map, accent: self.owner.display.accent) }
-                if selected { self.owner.mapScreen.showDrawing(saved, focus: false) }
+                if selected { try self.owner.mapScreen.replaceDrawingSelection(saved) }
                 self.owner.mapScreen.refreshObjects()
                 self.geometryNotice(self.t("star_saved"))
+            }
+        }
+    }
+    func renameStar(_ item: InspectorStar, on screen: InspectorToolsScreen) {
+        InspectorNamePrompt.show(on: screen, t: t, value: item.name, accent: owner.display.accent) { [weak self] name in
+            guard let self else { return }
+            var value = item; value.name = name
+            self.owner.stars.save(value) { okay in
+                guard okay else { self.geometryNotice(self.owner.stars.error ?? self.t("star_error"), error: true); return }
+                self.perform {
+                    if self.drawings.objects.contains(where: { $0.starID == item.id }) {
+                        _ = try self.drawings.importStar(value, runtime: self.runtime)
+                        self.owner.mapScreen.refreshObjects()
+                    }
+                    self.geometryNotice(self.t("star_renamed"))
+                }
             }
         }
     }

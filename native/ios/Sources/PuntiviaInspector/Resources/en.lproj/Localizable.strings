@@ -314,10 +314,10 @@
 "offline_maps" = "Offline basemaps";
 "maps_section" = "Map tools";
 "map_objects" = "Map objects";
-"drawn_objects" = "Drawn objects";
+"drawn_objects" = "Map objects";
 "draw_sample" = "Draw reference objects";
 "replace_sample" = "Update reference objects";
-"clear_objects" = "Clear drawn objects";
+"clear_objects" = "Clear unstarred objects";
 "map_place" = "Basemap place";
 "map_tap_coordinate" = "Map coordinate";
 "object_id" = "Object ID";
@@ -957,7 +957,7 @@
 "star" = "Add star";
 "unstar" = "Remove star";
 "starred_notice" = "Saved to stars";
-"star_removed" = "Unstarred and moved to drawings";
+"star_removed" = "Unstarred; kept for this session";
 "star_error" = "Unable to save the star. Try again";
 "stars_empty" = "No stars yet. Add a point from the map or a drawing";
 "star_delete_confirm" = "Delete this object and its saved star? Its shape will also be removed from the map.";
@@ -967,7 +967,7 @@
 "drawing_done" = "Done";
 "star_point" = "Star this point";
 "drawings_remove" = "Remove drawings";
-"drawings_clear_confirm" = "Delete all unsaved drawings? Saved stars, routes and other layers will remain.";
+"drawings_clear_confirm" = "Delete all unstarred objects? Saved stars, routes and other layers will remain.";
 "route_start_marker" = "Start";
 "route_end_marker" = "End";
 "place_unavailable" = "No place available";

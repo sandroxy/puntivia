@@ -28,15 +28,7 @@ import SwiftUI
     }
 
     private func rename(_ item: InspectorStar) {
-        InspectorNamePrompt.show(on: screen, t: t, value: item.name, accent: screen.owner.display.accent) { name in
-            var value = item; value.name = name
-            stars.save(value) { okay in
-                if okay {
-                    if screen.owner.drawings.objects.contains(where: { $0.starID == value.id }) { screen.owner.showStar(value, focus: false) }
-                    screen.notification.show(t("star_renamed"), kind: .success)
-                } else { screen.notification.show(stars.error ?? t("star_error"), kind: .error) }
-            }
-        }
+        screen.owner.mapTools(for: .mapLab).renameStar(item, on: screen)
     }
 
 }

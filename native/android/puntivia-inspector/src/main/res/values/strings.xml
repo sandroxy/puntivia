@@ -324,7 +324,7 @@
     <string name="pv_map_objects">Map drawing</string>
     <string name="pv_draw_sample">Draw reference objects</string>
     <string name="pv_replace_sample">Update reference objects</string>
-    <string name="pv_clear_objects">Clear drawn objects</string>
+    <string name="pv_clear_objects">Clear unstarred objects</string>
     <string name="pv_map_place">Basemap place</string>
     <string name="pv_map_tap_coordinate">Map coordinate</string>
     <string name="pv_object_id">Object ID</string>

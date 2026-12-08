@@ -593,6 +593,9 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         for(InspectorMapLab workspace:mapWorkspaces)workspace.drawings.renderAll(map);
         render();
     }
+    void replaceDrawingSelection(InspectorDrawing source,String id,InspectorDrawing.Shape shape){
+        context=InspectorMapContext.drawing(source,id,shape);source.select(id);refreshDrawingSelection();
+    }
     private void fitGeometry(java.util.List<GeoPoint> points) {
         int[] slot=new int[2], card=new int[2], toolbar=new int[2];
         ui.mapSlot.getLocationOnScreen(slot); (drawing==null?ui.card:ui.drawingPanel).getLocationOnScreen(card); ui.toolbar.getLocationOnScreen(toolbar);

@@ -323,7 +323,7 @@
     <string name="pv_map_objects">地图绘制</string>
     <string name="pv_draw_sample">绘制参考点线面</string>
     <string name="pv_replace_sample">更新参考点线面</string>
-    <string name="pv_clear_objects">清除绘制对象</string>
+    <string name="pv_clear_objects">清除未星标对象</string>
     <string name="pv_map_place">底图地点</string>
     <string name="pv_map_tap_coordinate">地图坐标</string>
     <string name="pv_object_id">对象标识</string>

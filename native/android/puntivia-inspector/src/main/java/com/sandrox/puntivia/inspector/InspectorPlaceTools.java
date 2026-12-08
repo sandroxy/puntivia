@@ -372,13 +372,7 @@ final class InspectorPlaceTools {
         }
     }
     private void renameStar(InspectorStars.Item item) {
-        layout.form(pv_drawing_rename,new int[]{pv_object_name},new String[]{item.name},values -> {
-            InspectorStars.Item renamed=new InspectorStars.Item(item.id,values[0],item.kind,item.points,item.radiusMeters,item.regionId);
-            host.stars().save(renamed,error -> {
-                if(error!=null)notice(error);
-                else {if(tools.maps.drawings.containsStar(item.id))host.showStar(renamed,false);loadStars(false,false);host.notification.show(layout.surface.navigation,InspectorNotification.Kind.SUCCESS,s(pv_star_renamed));}
-            });
-        });
+        tools.maps.drawings.renameStar(item,()->loadStars(false,false));
     }
     void leave() {
         search.close();

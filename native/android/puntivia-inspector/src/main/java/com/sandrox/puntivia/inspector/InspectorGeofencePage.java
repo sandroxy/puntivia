@@ -60,11 +60,11 @@ final class InspectorGeofencePage {
             count=layout.section(s(pv_fence_regions),"0");regions=layout.panel();
             hint=layout.text("",12,host.ui.muted,false);hint.setPadding(0,host.ui.dp(19),0,0);
             hint.setTag("puntivia.fenceSelectionHint");layout.page.addView(hint,new LinearLayout.LayoutParams(-1,-2));
-            layout.section(pv_fence_other_sources);sources=layout.panel();
             history=new LinearLayout(host);history.setOrientation(LinearLayout.VERTICAL);layout.page.addView(history);
             layout.gap(history,14);layout.row(layout.panel(history),"fenceArchive",s(pv_fence_archive),"",R.drawable.pv_chevron,()->{archiveOffset=0;tools.open(InspectorTools.Page.FENCE_ARCHIVE);});
             history.setVisibility(View.GONE);
             layout.gap(layout.page,14);layout.note(s(pv_fence_background_hint));
+            layout.section(pv_fence_other_sources);sources=layout.panel();
         }
         void update(){
             toggle.setText(s(state.running?pv_fence_stop:pv_fence_start));toggle.setEnabled(state.running||!state.selected.isEmpty());
@@ -109,7 +109,8 @@ final class InspectorGeofencePage {
             sources.findViewWithTag("puntivia.fenceOtherSources").setEnabled(!state.running);
             for(Map.Entry<String,ImageView> item:checks.entrySet()){
                 ImageView check=item.getValue();boolean selected=state.selected.contains(item.getKey());
-                if(check.isSelected()!=selected)check.setImageResource(selected?R.drawable.pv_region_checked:R.drawable.pv_region_unchecked);
+                // Row selection propagates to children before their drawable is updated.
+                check.setImageResource(selected?R.drawable.pv_region_checked:R.drawable.pv_region_unchecked);
                 check.setSelected(selected);check.setEnabled(!state.running);check.setAlpha(state.running?.5f:1f);
             }
         }

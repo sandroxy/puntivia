@@ -44,7 +44,7 @@
     <string name="pv_star">Add star</string>
     <string name="pv_unstar">Remove star</string>
     <string name="pv_starred_notice">Saved to stars</string>
-    <string name="pv_star_removed">Unstarred and moved to drawings</string>
+    <string name="pv_star_removed">Unstarred; kept for this session</string>
     <string name="pv_star_error">Unable to save the star. Try again</string>
     <string name="pv_stars_empty">No stars yet. Add a point from the map or a drawing</string>
     <string name="pv_star_delete_confirm">Delete this object and its saved star? Its shape will also be removed from the map.</string>
@@ -54,7 +54,7 @@
     <string name="pv_drawing_done">Done</string>
     <string name="pv_star_point">Star this point</string>
     <string name="pv_drawings_remove">Remove drawings</string>
-    <string name="pv_drawings_clear_confirm">Delete all unsaved drawings? Saved stars, routes and other layers will remain.</string>
+    <string name="pv_drawings_clear_confirm">Delete all unstarred objects? Saved stars, routes and other layers will remain.</string>
     <string name="pv_route_start_marker">Start</string>
     <string name="pv_route_end_marker">End</string>
     <string name="pv_place_unavailable">No place available</string>

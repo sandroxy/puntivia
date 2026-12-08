@@ -44,7 +44,7 @@
     <string name="pv_star">加星标</string>
     <string name="pv_unstar">取消星标</string>
     <string name="pv_starred_notice">已保存到星标</string>
-    <string name="pv_star_removed">已取消星标，移至绘制</string>
+    <string name="pv_star_removed">已取消星标，本次仍保留</string>
     <string name="pv_star_error">星标保存失败，请重试</string>
     <string name="pv_stars_empty">还没有星标，可从地图选点或绘制图形添加</string>
     <string name="pv_star_delete_confirm">删除此对象及其星标记录？地图上的对应图形也会移除。</string>
@@ -54,7 +54,7 @@
     <string name="pv_drawing_done">完成</string>
     <string name="pv_star_point">星标此点</string>
     <string name="pv_drawings_remove">移除绘制图形</string>
-    <string name="pv_drawings_clear_confirm">删除本次绘制的全部对象？已保存的星标、路线和其他图层不受影响。</string>
+    <string name="pv_drawings_clear_confirm">删除全部未星标对象？已保存的星标、路线和其他图层不受影响。</string>
     <string name="pv_route_start_marker">起</string>
     <string name="pv_route_end_marker">终</string>
     <string name="pv_place_unavailable">暂无可用地点</string>

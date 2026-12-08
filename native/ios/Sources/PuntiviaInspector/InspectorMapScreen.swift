@@ -501,6 +501,11 @@ import SwiftUI
             }
         }
     }
+    func replaceDrawingSelection(_ shape: InspectorDrawing.Shape) throws {
+        context = .drawing(shape)
+        if let map { try owner.drawings.select(shape.id, on: map) }
+        refreshObjects()
+    }
     private func fitGeometry(_ points: [GeoPoint], on map: PuntiviaMap) throws {
         view.layoutIfNeeded()
         let top = slot.convert(CGPoint(x: 0, y: toolbar.frame.maxY + 32), from: view).y

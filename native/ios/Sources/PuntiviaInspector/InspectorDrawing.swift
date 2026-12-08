@@ -23,6 +23,7 @@ import SwiftUI
         }
     }
     @Published private(set) var objects = [Shape]()
+    let catalog = InspectorDrawingCatalog()
     @Published var removed: Shape?
     @Published var changing = Set<String>()
     var accent: UIColor = .pvAccent
@@ -99,6 +100,7 @@ import SwiftUI
     func clear() {
         selectedID = nil
         objects = []
+        catalog.clear()
         removed = nil
     }
     func clearUnsaved(on map: PuntiviaMap?) throws {

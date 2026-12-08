@@ -5,6 +5,7 @@ import SwiftUI
 /// User-authored data lives separately from expiring diagnostic history. One worker owns all disk access.
 @MainActor final class InspectorStars: ObservableObject {
   @Published private(set) var entries = [InspectorStar]()
+  @Published private(set) var catalog: [InspectorStar]?
   @Published private(set) var more = false
   @Published private(set) var busy = false
   @Published var error: String?
@@ -18,7 +19,10 @@ import SwiftUI
   func snapshot(_ completion: @escaping (Result<[InspectorStar], Error>) -> Void) {
     queue.async { [database] in
       let result = Result { try database.snapshot() }
-      DispatchQueue.main.async { completion(result) }
+      DispatchQueue.main.async {
+        if case .success(let items) = result { self.catalog = items }
+        completion(result)
+      }
     }
   }
   func load(_ query: String = "", append: Bool = false, pointsOnly: Bool = false) {
@@ -45,13 +49,15 @@ import SwiftUI
     }
   }
   func save(_ value: InspectorStar, completion: @escaping (Bool) -> Void) {
-    write({ try $0.save(value) }, completion: completion)
+    write({ try $0.save(value) }, updateCatalog: { items in
+      items.removeAll { $0.id == value.id }; items.append(value)
+    }, completion: completion)
   }
   func remove(_ value: InspectorStar, completion: @escaping (Bool) -> Void) {
-    write({ try $0.remove(value.id) }, completion: completion)
+    write({ try $0.remove(value.id) }, updateCatalog: { $0.removeAll { $0.id == value.id } }, completion: completion)
   }
   private func write(
-    _ action: @escaping (StarDatabase) throws -> Void, completion: @escaping (Bool) -> Void
+    _ action: @escaping (StarDatabase) throws -> Void, updateCatalog: @escaping (inout [InspectorStar]) -> Void, completion: @escaping (Bool) -> Void
   ) {
     queue.async { [database, weak self] in
       let result = Result { try action(database) }
@@ -59,6 +65,7 @@ import SwiftUI
         guard let self else { return }
         switch result {
         case .success:
+          if var items = self.catalog { updateCatalog(&items); self.catalog = items }
           self.load(self.filter, pointsOnly: self.pointsOnly)
           completion(true)
           self.mapChanged?()
