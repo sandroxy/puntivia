@@ -162,7 +162,7 @@ import SwiftUI
             UI.section(t("fence_events"))
             VStack(spacing: 0) {
                 ForEach(Array(journal.details.prefix(eventLimit))) { value in
-                    Button { event = value } label: { UI.row(clock(value.received) + " " + eventTitle(value), hint: eventHint(value), icon: "chevron") }
+                    Button { event = value } label: { UI.row(clock(value.received) + " " + eventTitle(value), hint: eventHint(value), icon: "down") }
                         .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.fenceEvent." + value.id)
                     if value.id != journal.details.prefix(eventLimit).last?.id { UI.rule }
                 }

@@ -199,7 +199,7 @@ final class InspectorGeofencePage {
                 if(record.duration()!=null||visits.stream().anyMatch(v->v.duration()!=null||v.observationDuration()!=null)){layout.gap(layout.page,10);layout.note(s(pv_fence_time_basis));}
                 if(region!=null)regionInfo(region,true);
                 layout.section(pv_fence_events);LinearLayout events=layout.panel();
-                for(int i=0;i<Math.min(eventLimit,page.details.size());i++){InspectorFenceProjection.Event event=page.details.get(i);layout.row(events,"fenceEvent."+event.id,clock(event.received)+" "+eventTitle(event),eventHint(event),R.drawable.pv_chevron,()->eventDetails(event));}
+                for(int i=0;i<Math.min(eventLimit,page.details.size());i++){InspectorFenceProjection.Event event=page.details.get(i);layout.row(events,"fenceEvent."+event.id,clock(event.received)+" "+eventTitle(event),eventHint(event),R.drawable.pv_down,()->eventDetails(event));}
                 if(eventLimit<page.details.size()){layout.gap(layout.page,12);layout.button(layout.page,pv_places_more,"fenceMoreEvents",0,()->{eventLimit+=30;refresh();},false);}
             });
         });
@@ -317,7 +317,7 @@ final class InspectorGeofencePage {
 
     private void sourceMenu(){
         InspectorSheet sheet=new InspectorSheet(host.ui,s(pv_fence_other_sources));
-        for(int type:new int[]{pv_city_fence,pv_nearby_fence,pv_district_fence})layout.row(sheet.content,"fenceSourceType."+type,s(type),"",R.drawable.pv_chevron,()->{sheet.dialog.dismiss();sourceForm(type,null);});sheet.show();
+        for(int type:new int[]{pv_city_fence,pv_nearby_fence,pv_district_fence})layout.row(sheet.content,"fenceSourceType."+type,s(type),"",R.drawable.pv_down,()->{sheet.dialog.dismiss();sourceForm(type,null);});sheet.show();
     }
     private void sourceForm(int type,InspectorGeofences.Source existing){
         int[] labels=type==pv_district_fence?new int[]{pv_name_district}:type==pv_city_fence?new int[]{pv_keyword_input,pv_category_input,pv_city_input,pv_count_input}:new int[]{pv_keyword_input,pv_category_input,pv_edit_coordinates,pv_radius_metres,pv_count_input};

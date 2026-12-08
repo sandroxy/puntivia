@@ -5,6 +5,7 @@ import android.os.Handler;
 import android.os.Looper;
 import com.baidu.mapapi.model.LatLng;
 import com.baidu.mapapi.search.core.SearchResult;
+import com.baidu.mapapi.search.core.RouteStep;
 import com.sandrox.puntivia.location.*;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -43,6 +44,17 @@ public final class PuntiviaSearch implements Subscription {
         MapEngine.users.add(this);
     }
     public GeoPoint coordinateOf(LatLng point) { return runtime.mapPoint(point.latitude, point.longitude); }
+    /** Reads MapQueries route geometry in the active map coordinate system without mutating SDK results. */
+    public java.util.List<GeoPoint> routeCoordinatesOf(RouteStep step) {
+        java.util.List<LatLng> nativePoints=Objects.requireNonNull(step).getWayPoints();
+        if(nativePoints==null)return java.util.Collections.emptyList();
+        java.util.List<GeoPoint> points=new ArrayList<>();
+        for(LatLng point:nativePoints){
+            if(point==null)throw new LocationProblem("invalidGeometry","route","Route geometry contains a missing point");
+            points.add(coordinateOf(point));
+        }
+        return java.util.Collections.unmodifiableList(points);
+    }
     public <T extends SearchResult> Subscription submit(Query<T> query, long timeoutMs, Listener<T> listener) {
         PuntiviaLocation.requireMain();
         runtime.requireConsent();

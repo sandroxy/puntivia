@@ -51,6 +51,8 @@ iOS 路况事件层可单独开关。点中底图时，`BasemapPlace.trafficEven
 
 每个检索请求单独持有百度客户实例、回调和首个结果期限。传入正的毫秒数；关闭请求仅取消该请求，关闭检索服务或撤回同意会关闭其余请求。请求成功送出后仍可能收到无结果、地址歧义、网络错误或没有服务权限等原生状态。宿主可读完整的本端请求选项和原始结果。导航规划候选保留距离、时长、分段和路线几何。预览某候选只改变当前地图，没有启动引导会话。
 
+`PuntiviaSearch.routeCoordinatesOf(step)`（Android）和 `routeCoordinates(of:)`（iOS）读取 `MapQueries` 返回路段的几何，结果带当前地图坐标系，不修改 SDK 原始结果。无几何返回空数组。iOS 的 `BMKDrivingRouteSearch` 在 GCJ-02 下的投影路径需要恢复一次被重复转换的坐标偏移；此读取接口处理该差异，起终点节点原本正确的经纬度保持原样。Inspector 使用这套读取方式绘制整条路线，而不是单独移动标记补偿。
+
 Android 的单个地点 UID 和多个 UID 都交付 `PoiDetailSearchResult`。iOS 的 `search.areaOfInterest(at:)` 接收带坐标系的点，按该服务固定的 BD‑09LL 和经度在前的顺序编码。直接提交 `BMKAOISearchOption` 的宿主自行按此格式设置。接口返回的加密边界交给供应商支持的覆盖物绘制。[百度 iOS AOI 检索](https://lbsyun.baidu.com/docs/ios?title=iossdk/guide/search/aoi)
 
 `OfflineMaps.cities / installed` 分别读取供应商城市目录和本地状态。下载、更新、暂停、移除均需提供城市 ID。动作返回值表示 SDK 是否接收，下载进度和完成状态来自后续事件与查询。关闭监听不会删除现有底图。离线定位通过定位模块单独发起。

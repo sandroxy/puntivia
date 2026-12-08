@@ -9,6 +9,7 @@ import UIKit
     private var stations: [String: Station] = [:]
     func release() { stations.removeAll() }
     struct Segment {
+        let sourceIndex: Int
         let points: [GeoPoint]
         let color: UIColor
         let walking, walkingConnection: Bool
@@ -20,13 +21,24 @@ import UIKit
     }
     static func segments(_ route: InspectorRoutePlan, search: PuntiviaSearch) throws -> [Segment] {
         try route.legs.compactMap { leg in
-            guard leg.step.pointsCount >= 2, let shape = BMKPolyline(points: leg.step.points, count: UInt(leg.step.pointsCount)) else { return nil }
-            var values = [CLLocationCoordinate2D](repeating: CLLocationCoordinate2D(), count: Int(shape.pointCount))
-            shape.getCoordinates(&values, range: NSRange(location: 0, length: values.count))
-            // Only walking connections within public transport routes are dotted.
-            return Segment(points: try values.map { try search.coordinate(of: $0) }, color: leg.color,
+            let points = try search.routeCoordinates(of: leg.step)
+            // A one-point walking step is a real route anchor, not missing geometry.
+            guard points.count >= 2 || (route.mode == "plan_walk" && points.count == 1) else { return nil }
+            // Provider walking legs use dots only within public transport routes.
+            return Segment(sourceIndex: leg.id, points: points, color: leg.color,
                            walking: leg.walking, walkingConnection: route.publicTransport && leg.walking,
                            departure: leg.departure, arrival: leg.arrival)
+        }
+    }
+    /// A dotted connector describes the gap between adjacent walking steps, never a missing step.
+    static func walkingConnections(_ segments: [Segment]) -> [Segment] {
+        zip(segments, segments.dropFirst()).compactMap { before, after in
+            guard before.walking, after.walking, !before.walkingConnection, !after.walkingConnection,
+                  after.sourceIndex == before.sourceIndex + 1,
+                  let from = before.points.last, let to = after.points.first,
+                  from.latitude != to.latitude || from.longitude != to.longitude else { return nil }
+            return Segment(sourceIndex: before.sourceIndex, points: [from, to], color: before.color,
+                           walking: true, walkingConnection: true, departure: "", arrival: "")
         }
     }
     func draw(_ segments: [Segment], on map: PuntiviaMap, t: InspectorText) throws {
@@ -34,8 +46,9 @@ import UIKit
         try clear(map)
         let arrows = Self.arrowTexture()
         var annotations: [String: BMKPointAnnotation] = [:]
-        for (index, segment) in segments.enumerated() {
+        for (index, segment) in (segments + Self.walkingConnections(segments)).enumerated() {
             let points = segment.points
+            guard points.count >= 2 else { continue }
             var coords = points.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
             if !segment.walkingConnection {
                 for outline in [true, false] {
@@ -53,7 +66,9 @@ import UIKit
             let texture = segment.walkingConnection ? Self.walkingTexture(color: segment.color) : arrows
             let textureID = segment.walkingConnection ? (index == 0 ? "puntivia.route" : "puntivia.route.segment\(index)") : "puntivia.route.arrows\(index)"
             guard let shape = BMKMultiPolyline(coordinates: &coords, count: UInt(coords.count), drawIndexs: Array(repeating: NSNumber(value: 0), count: coords.count - 1)) else { throw LocationProblem("invalidGeometry", stage: "route") }
-            try map.putProviderOverlay(textureID, overlay: shape, order: segment.walkingConnection ? 5 : 6) { overlay in
+            // Gap dots sit beneath solid-step caps so their halos cannot punch white holes into the line.
+            let order = index >= segments.count ? 3 : segment.walkingConnection ? 5 : 6
+            try map.putProviderOverlay(textureID, overlay: shape, order: order) { overlay in
                 guard let shape = overlay as? BMKMultiPolyline else { return nil }
                 let view = BMKMultiTexturePolylineView(multiPolyline: shape)
                 view?.textureImages = [texture]; view?.lineWidth = segment.walkingConnection ? 7 : 9
@@ -108,7 +123,7 @@ import UIKit
     private static func arrowTexture() -> UIImage {
         let format = UIGraphicsImageRendererFormat(); format.scale = 1
         return UIGraphicsImageRenderer(size: CGSize(width: 64, height: 256), format: format).image { _ in
-            let path = UIBezierPath(); path.move(to: CGPoint(x: 18, y: 135)); path.addLine(to: CGPoint(x: 32, y: 121)); path.addLine(to: CGPoint(x: 46, y: 135))
+            let path = UIBezierPath(); path.move(to: CGPoint(x: 18, y: 121)); path.addLine(to: CGPoint(x: 32, y: 135)); path.addLine(to: CGPoint(x: 46, y: 121))
             path.lineWidth = 7; path.lineJoinStyle = .round; path.lineCapStyle = .round
             UIColor.white.withAlphaComponent(0.95).setStroke(); path.stroke()
         }

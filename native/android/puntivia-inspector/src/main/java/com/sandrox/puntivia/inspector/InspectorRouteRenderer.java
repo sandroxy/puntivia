@@ -10,11 +10,12 @@ import static com.sandrox.puntivia.inspector.R.string.*;
 
 final class InspectorRouteRenderer {
     static final class Segment {
+        final int sourceIndex;
         final List<GeoPoint> points;
         final InspectorRoutePlan.Leg leg;
         final boolean walkingConnection;
-        Segment(List<GeoPoint> points, InspectorRoutePlan.Leg leg, boolean walkingConnection) {
-            this.points=points;this.leg=leg;this.walkingConnection=walkingConnection;
+        Segment(int sourceIndex,List<GeoPoint> points, InspectorRoutePlan.Leg leg, boolean walkingConnection) {
+            this.sourceIndex=sourceIndex;this.points=points;this.leg=leg;this.walkingConnection=walkingConnection;
         }
     }
     private static final class Station {
@@ -27,15 +28,28 @@ final class InspectorRouteRenderer {
     private final List<BitmapDescriptor> images=new ArrayList<>();
     List<Segment> segments(InspectorRoutePlan plan, PuntiviaSearch search) {
         List<Segment> values=new ArrayList<>();
-        for (InspectorRoutePlan.Leg leg:plan.legs) {
-            List<LatLng> nativePoints=leg.step.getWayPoints();
-            if (nativePoints==null || nativePoints.size()<2) continue;
-            List<GeoPoint> points=new ArrayList<>();
-            for (LatLng point:nativePoints) if (point!=null) points.add(search.coordinateOf(point));
-            // Only walking connections within public transport routes are dotted.
-            if (points.size()>=2) values.add(new Segment(points,leg,plan.mode==pv_plan_transit && leg.walking()));
+        for (int index=0;index<plan.legs.size();index++) {
+            InspectorRoutePlan.Leg leg=plan.legs.get(index);
+            List<GeoPoint> points=search.routeCoordinatesOf(leg.step);
+            // Provider walking legs use dots only within public transport routes.
+            // One-point walking steps remain anchors for their adjoining dotted connectors.
+            if (points.size()>=2 || (plan.mode==pv_plan_walk && points.size()==1))
+                values.add(new Segment(index,points,leg,plan.mode==pv_plan_transit && leg.walking()));
         }
         return values;
+    }
+    /** Dotted connectors describe gaps between adjacent walking steps, never a missing step. */
+    static List<Segment> walkingConnections(List<Segment> segments) {
+        List<Segment> links=new ArrayList<>();
+        for(int i=1;i<segments.size();i++) {
+            Segment before=segments.get(i-1),after=segments.get(i);
+            if(!before.leg.walking()||!after.leg.walking()||before.walkingConnection||after.walkingConnection
+                ||after.sourceIndex!=before.sourceIndex+1)continue;
+            GeoPoint from=before.points.get(before.points.size()-1),to=after.points.get(0);
+            if(from.latitude!=to.latitude||from.longitude!=to.longitude)
+                links.add(new Segment(before.sourceIndex,Arrays.asList(from,to),before.leg,true));
+        }
+        return links;
     }
     void clear(PuntiviaMap map) {
         List<String> names=new ArrayList<>();
@@ -48,8 +62,10 @@ final class InspectorRouteRenderer {
         clear(map);
         float density=host.getResources().getDisplayMetrics().density;
         BitmapDescriptor arrows=arrowTexture();
-        for (int i=0;i<segments.size();i++) {
-            Segment part=segments.get(i); List<LatLng> points=new ArrayList<>();
+        List<Segment> rendered=new ArrayList<>(segments);rendered.addAll(walkingConnections(segments));
+        for (int i=0;i<rendered.size();i++) {
+            Segment part=rendered.get(i); List<LatLng> points=new ArrayList<>();
+            if(part.points.size()<2)continue;
             for (GeoPoint point:part.points) points.add(new LatLng(point.latitude,point.longitude));
             if (!part.walkingConnection) {
                 for (boolean outline:new boolean[]{true,false}) {
@@ -61,10 +77,12 @@ final class InspectorRouteRenderer {
             }
             BitmapDescriptor texture=part.walkingConnection?walkingTexture(part.leg.color,host.ui.pane):arrows;
             String textureID=part.walkingConnection?(i==0?"puntivia.route":"puntivia.route.segment"+i):"puntivia.route.arrows"+i;
+            // Keep connector halos beneath solid-step caps instead of cutting white holes in them.
+            int textureOrder=i>=segments.size()?3:part.walkingConnection?5:6;
             // Indexed textures preserve aspect ratio in SDK 9; its single-texture path stretches length.
             map.objects.putProviderObject(textureID,new PolylineOptions().points(points).customTextureList(Collections.singletonList(texture))
                 .textureIndex(new ArrayList<>(Collections.nCopies(points.size()-1,0))).keepScale(true)
-                .widthType(WidthType.PixelWidth).width((part.walkingConnection?7:9)*density).zIndex(part.walkingConnection?5:6)
+                .widthType(WidthType.PixelWidth).width((part.walkingConnection?7:9)*density).zIndex(textureOrder)
                 .lineJoinType(PolylineOptions.LineJoinType.LineJoinRound).lineCapType(PolylineOptions.LineCapType.LineCapRound));
             if(!part.leg.walking()) {
                 if(!part.leg.departure.isEmpty())station(map,"station"+i+".departure",part.points.get(0),part.leg.departure,part.leg.color,host);
@@ -91,7 +109,7 @@ final class InspectorRouteRenderer {
     private BitmapDescriptor arrowTexture() {
         Bitmap bitmap=Bitmap.createBitmap(64,256,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(bitmap);
         Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);paint.setColor(0xf2ffffff);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(7);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);
-        Path path=new Path();path.moveTo(18,135);path.lineTo(32,121);path.lineTo(46,135);canvas.drawPath(path,paint);
+        Path path=new Path();path.moveTo(18,121);path.lineTo(32,135);path.lineTo(46,121);canvas.drawPath(path,paint);
         BitmapDescriptor image=BitmapDescriptorFactory.fromBitmap(bitmap);images.add(image);bitmap.recycle();return image;
     }
     // The halo and dot share one texture so their 14 dp pitch cannot drift apart.
