@@ -237,10 +237,16 @@ final class InspectorDrawing {
     String detail(){return type==0?layout.u.s(pv_drawing_point_hint):editingVertex>=0?host.getString(pv_drawing_editing_vertex,editingVertex+1)+"\n"+layout.u.s(pv_drawing_point_hint):host.getString(pv_geometry_point_count,vertices.size());}
     String objectName(String key){Shape shape=objects.get(key);return shape==null?null:shape.name;}
     void importStar(PuntiviaMap map,InspectorStars.Item item){
-        this.map=map;
         List<GeoPoint> points=new ArrayList<>();for(InspectorPlace place:item.points)points.add(place.mapPoint(host.runtime));
+        importStar(map,item,points);
+    }
+    void importStar(PuntiviaMap map,InspectorStars.Item item,List<GeoPoint> points){
+        this.map=map;
         Shape shape=new Shape(item.kind,item.title(),points);shape.star=item;shape.sourcePoints=item.points;String key="star."+item.id;objects.put(key,shape);if(map!=null)plot(map,key,item.kind,item.title(),points);
     }
+    Set<String> displayedStars(){Set<String> result=new HashSet<>();for(Map.Entry<String,Shape> entry:objects.entrySet())if(entry.getValue().star!=null)result.add(entry.getKey());return result;}
+    boolean protectedStar(String key){return Objects.equals(selectedID,key)||(editing&&Objects.equals(id,key))||changing.contains(key);}
+    void hideStar(String key){if(map!=null)host.geometryRenderer.remove(map,key);objects.remove(key);}
     boolean containsStar(String id){for(Shape shape:objects.values()) if(shape.star!=null&&shape.star.id.equals(id))return true;return false;}
     void save(PuntiviaMap map){
         if(!canSave())return;

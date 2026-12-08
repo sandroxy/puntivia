@@ -91,4 +91,5 @@
     <string name="pv_drawn_object">绘制对象</string>
     <string name="pv_drawing_invalid_geometry">这些顶点无法形成有效图形，请调整重复、共线或交叉的边界。</string>
     <string name="pv_drawing_duplicate_vertex">此位置已有顶点，请换一个位置。</string>
+    <string name="pv_star_map_failed">星标恢复失败</string>
 </resources>

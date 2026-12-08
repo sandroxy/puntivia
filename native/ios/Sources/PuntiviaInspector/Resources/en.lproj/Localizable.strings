@@ -1013,3 +1013,5 @@
 "drawing_invalid_geometry" = "These vertices cannot form a valid shape. Adjust repeated, collinear or crossing boundaries.";
 
 "drawing_duplicate_vertex" = "A vertex already exists here. Choose another position.";
+
+"star_map_failed" = "Unable to restore starred objects";

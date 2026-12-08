@@ -1013,3 +1013,5 @@
 "drawing_invalid_geometry" = "这些顶点无法形成有效图形，请调整重复、共线或交叉的边界。";
 
 "drawing_duplicate_vertex" = "此位置已有顶点，请换一个位置。";
+
+"star_map_failed" = "星标恢复失败";

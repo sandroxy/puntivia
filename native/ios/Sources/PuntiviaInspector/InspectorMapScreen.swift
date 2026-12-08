@@ -36,6 +36,13 @@ import SwiftUI
     private let geometryRemove = InspectorActionButton(primary: false, compact: true, elevated: false)
     private var renderedSelection: GeoPoint?
     private var geometryAccent: UIColor?
+    private lazy var starMap = InspectorStarMap(owner: owner, protectedIDs: { [weak self] in
+        guard let self else { return [] }
+        return Set([context.shape?.id, context.star.map { "star." + $0.id }, drawing?.objectID].compactMap { $0 })
+    }, report: { [weak self] error in
+        guard let self else { return }
+        showNotification(t("star_map_failed") + " · " + error, kind: .error)
+    })
     private let drawingPanel = UIStackView(), drawingTitle = UILabel(), drawingNote = UILabel()
     private let drawingSave = UIButton(type: .system), drawingCancel = UIButton(type: .system)
     private let drawingAdd = UIButton(type: .system), drawingUndo = UIButton(type: .system)
@@ -374,6 +381,7 @@ import SwiftUI
         map?.clearLocation()
     }
     func closeMap() {
+        starMap.close()
         workspaces.allObjects.forEach { $0.surfaceClosed() }
         drawing = nil; workspaceFocus = nil
         if appeared { map?.disappear() }
@@ -426,7 +434,7 @@ import SwiftUI
     }
     func endDrawing(_ workspace: InspectorMapLab) {
         guard drawing === workspace else { return }
-        drawing = nil; render()
+        drawing = nil; render(); starMap.update()
     }
     func refreshWorkspace() { if drawing != nil { render() } }
     func drawingCoordinate() -> GeoPoint? {
@@ -477,6 +485,7 @@ import SwiftUI
         }
         if let map { owner.mapTools(for: .mapLab).perform { try self.owner.drawings.render(on: map, excluding: self.drawing?.objectID) } }
         render()
+        starMap.update()
     }
     func showDrawing(_ shape: InspectorDrawing.Shape, focus: Bool = true) {
         context = .drawing(shape); pickedAddress.clear(); map?.clearPoint(); updateArea()
@@ -538,6 +547,7 @@ import SwiftUI
                     })
                 surface.onCameraChanged = { [weak self] in
                     self?.updateCompass(); self?.workspaces.allObjects.forEach { $0.cameraChanged() }
+                    self?.starMap.update()
                 }
                 surface.onObject = { [weak self] id in
                     guard let self else { return }
@@ -554,6 +564,11 @@ import SwiftUI
                 surface.onReady = { [weak self] in
                     self?.scheduleFocus()
                     self?.workspaces.allObjects.forEach { $0.mapReady() }; self?.refreshWorkspace(); self?.applyWorkspaceFocus()
+                    guard let self, let map = self.map else { return }
+                    do {
+                        _ = try self.owner.mapTools(for: .mapLab).drawingSurface()
+                        self.starMap.connect(map)
+                    } catch { self.showNotification(self.t("star_map_failed") + " · " + error.localizedDescription, kind: .error) }
                 }
                 try owner.mapPreferences.apply(to: surface)
                 surface.setLabelLanguage(t.usesChineseLabels ? .chinese : .english)

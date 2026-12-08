@@ -29,8 +29,19 @@ final class InspectorPlace {
         return uid.isEmpty() ? point.coordinateSystem.identifier + ":" + point.longitude + ":" + point.latitude : uid;
     }
     GeoPoint mapPoint(PuntiviaLocation runtime) {
+        return mapConversion(runtime).convert();
+    }
+    static final class MapConversion {
+        final GeoPoint source;
+        final CoordinateSystem target;
+        final CoordinateTransforms.Region region;
+        MapConversion(GeoPoint source,CoordinateSystem target,CoordinateTransforms.Region region){this.source=source;this.target=target;this.region=region;}
+        GeoPoint convert(){return CoordinateTransforms.convert(source,target,region);}
+    }
+    /** Prepare SDK coverage on the runtime thread; conversion itself is pure mathematics. */
+    MapConversion mapConversion(PuntiviaLocation runtime) {
         boolean covered = runtime.operations.covers(point);
-        return CoordinateTransforms.convert(point, covered ? runtime.coordinateSystem : CoordinateSystem.WGS84,
+        return new MapConversion(point, covered ? runtime.coordinateSystem : CoordinateSystem.WGS84,
             covered ? CoordinateTransforms.Region.DOMESTIC : CoordinateTransforms.Region.OVERSEAS);
     }
     JSONObject json() throws JSONException {

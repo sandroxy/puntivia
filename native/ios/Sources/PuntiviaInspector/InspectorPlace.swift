@@ -3,7 +3,7 @@ import PuntiviaLocation
 import PuntiviaMap
 
 /// Human-readable identity travels with the original tagged coordinate; display conversion never rewrites it.
-struct InspectorPlace: Codable, Identifiable {
+struct InspectorPlace: Codable, Identifiable, Equatable, Sendable {
   let latitude: Double
   let longitude: Double
   let system: String
@@ -30,15 +30,24 @@ struct InspectorPlace: Codable, Identifiable {
     return try GeoPoint(latitude: latitude, longitude: longitude, coordinateSystem: crs)
   }
   @MainActor func mapPoint(_ runtime: PuntiviaLocation) throws -> GeoPoint {
+    try mapConversion(runtime).convert()
+  }
+  struct MapConversion: Sendable {
+    let source: GeoPoint
+    let target: CoordinateSystem
+    let region: CoordinateTransforms.Region
+    func convert() throws -> GeoPoint { try CoordinateTransforms.convert(source, to: target, region: region) }
+  }
+  /// Coverage stays on the runtime's actor; local mathematics can run on a worker.
+  @MainActor func mapConversion(_ runtime: PuntiviaLocation) throws -> MapConversion {
     let source = try point()
     let covered = try runtime.operations.covers(source)
-    return try CoordinateTransforms.convert(
-      source, to: covered ? runtime.coordinateSystem : .wgs84,
-      region: covered ? .domestic : .overseas)
+    return MapConversion(source: source, target: covered ? runtime.coordinateSystem : .wgs84,
+                         region: covered ? .domestic : .overseas)
   }
 }
 
-struct InspectorStar: Codable, Identifiable {
+struct InspectorStar: Codable, Identifiable, Equatable, Sendable {
   let id: String
   var name: String
   var kind: Int

@@ -76,9 +76,12 @@ import SwiftUI
         self.removed = nil
     }
     func importStar(_ item: InspectorStar, runtime: PuntiviaLocation) throws -> Shape {
+        try importStar(item, points: item.points.map { try $0.mapPoint(runtime) })
+    }
+    func importStar(_ item: InspectorStar, points: [GeoPoint]) throws -> Shape {
         guard let kind = Kind(rawValue: item.kind), item.points.count >= kind.rawValue + 1 else { throw LocationProblem("invalidGeometry", stage: "star") }
         let shape = Shape(id: "star." + item.id, name: item.title, kind: kind,
-                          points: try item.points.map { try $0.mapPoint(runtime) }, starID: item.id, saved: item, sourcePoints: item.points)
+                          points: points, starID: item.id, saved: item, sourcePoints: item.points)
         if let index = objects.firstIndex(where: { $0.id == shape.id }) { objects[index] = shape } else { objects.append(shape) }
         return shape
     }

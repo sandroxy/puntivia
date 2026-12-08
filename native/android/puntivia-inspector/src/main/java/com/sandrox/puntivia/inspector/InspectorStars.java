@@ -53,6 +53,7 @@ final class InspectorStars implements AutoCloseable {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final SQLiteOpenHelper database;
     private boolean closed;
+    Runnable mapChanged;
     InspectorStars(Context context) {
         database = new SQLiteOpenHelper(context.getApplicationContext(), "puntivia-stars.sqlite", null, 1) {
             public void onCreate(SQLiteDatabase db) {
@@ -92,13 +93,23 @@ final class InspectorStars implements AutoCloseable {
                 == -1)
                 throw new SQLiteException("Unable to save star");
             return true;
-        }, (value, error) -> done.accept(error));
+        }, (value, error) -> { done.accept(error); if(error==null&&mapChanged!=null)mapChanged.run(); });
     }
     void remove(Item item, Consumer<Exception> done) {
         execute(() -> {
             database.getWritableDatabase().delete("stars", "id=?", new String[] {item.id});
             return true;
-        }, (value, error) -> done.accept(error));
+        }, (value, error) -> { done.accept(error); if(error==null&&mapChanged!=null)mapChanged.run(); });
+    }
+    /** Map restoration never inherits the list's query, kind filter or page limit. */
+    void snapshot(BiConsumer<List<Item>,Exception> done) {
+        execute(() -> {
+            List<Item> result=new ArrayList<>();
+            try(Cursor cursor=database.getReadableDatabase().rawQuery("SELECT payload FROM stars ORDER BY id",null)) {
+                while(cursor.moveToNext())result.add(Item.read(cursor.getString(0)));
+            }
+            return result;
+        },done);
     }
     private <T> void execute(Callable<T> action, BiConsumer<T, Exception> done) {
         if (closed) {

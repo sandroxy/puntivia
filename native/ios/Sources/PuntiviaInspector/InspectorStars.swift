@@ -13,6 +13,14 @@ import SwiftUI
   private var revision = 0
   private var filter = ""
   private var pointsOnly = false
+  var mapChanged: (() -> Void)?
+  /// Map restoration has its own snapshot, independent of list searches and pagination.
+  func snapshot(_ completion: @escaping (Result<[InspectorStar], Error>) -> Void) {
+    queue.async { [database] in
+      let result = Result { try database.snapshot() }
+      DispatchQueue.main.async { completion(result) }
+    }
+  }
   func load(_ query: String = "", append: Bool = false, pointsOnly: Bool = false) {
     if append && busy { return }
     revision += 1
@@ -53,6 +61,7 @@ import SwiftUI
         case .success:
           self.load(self.filter, pointsOnly: self.pointsOnly)
           completion(true)
+          self.mapChanged?()
         case .failure(let e):
           self.error = e.localizedDescription
           completion(false)
@@ -114,6 +123,19 @@ private final class StarDatabase {
     sqlite3_bind_text(q, 1, query, -1, transient)
     sqlite3_bind_text(q, 2, query, -1, transient)
     sqlite3_bind_int64(q, 3, Int64(offset))
+    var rows = [InspectorStar]()
+    var code = sqlite3_step(q)
+    while code == SQLITE_ROW {
+      let data = Data(bytes: sqlite3_column_blob(q, 0), count: Int(sqlite3_column_bytes(q, 0)))
+      rows.append(try JSONDecoder().decode(InspectorStar.self, from: data))
+      code = sqlite3_step(q)
+    }
+    guard code == SQLITE_DONE else { throw failure() }
+    return rows
+  }
+  func snapshot() throws -> [InspectorStar] {
+    let q = try statement("SELECT payload FROM stars ORDER BY id")
+    defer { sqlite3_finalize(q) }
     var rows = [InspectorStar]()
     var code = sqlite3_step(q)
     while code == SQLITE_ROW {

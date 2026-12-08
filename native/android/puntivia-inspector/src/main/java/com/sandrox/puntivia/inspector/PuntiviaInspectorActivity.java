@@ -140,6 +140,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         return context.point == null ? deviceAddress.result : pickedAddress.result;
     }
     private InspectorStars starStore;
+    private InspectorStarMap starMap;
     InspectorStars stars() { if (starStore == null) starStore = new InspectorStars(this); return starStore; }
     InspectorPlace currentPlace() { return fix == null ? null : new InspectorPlace(fix.coordinate, ui.s(pv_use_current_position), deviceAddress.result == null ? "" : deviceAddress.result.formatted, ""); }
     InspectorPlace selectedPlace() {
@@ -380,6 +381,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         diagnostics.close();
         privacyChanges.close();
         closeMap();
+        if (starMap != null) starMap.close();
         if (starStore != null) starStore.close();
         super.onDestroy();
     }
@@ -529,6 +531,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         failedMap = false;
     }
     private void closeMap() {
+        if (starMap != null) starMap.disconnect();
         for (InspectorMapLab workspace : new java.util.ArrayList<>(mapWorkspaces)) workspace.surfaceClosed();
         drawing = null; workspaceFocus = null; workspaceFocusScheduled = false;
         pauseMap();
@@ -661,6 +664,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                         scheduleFocus();
                         for (InspectorMapLab workspace : new java.util.ArrayList<>(mapWorkspaces)) workspace.onReady();
                         refreshDrawing(); applyWorkspaceFocus();
+                        if(starMap==null)starMap=new InspectorStarMap(PuntiviaInspectorActivity.this,sections[0].maps);
+                        starMap.connect(map);
                     }
                     public void onObject(String id) {
                         for (InspectorMapLab workspace : new java.util.ArrayList<>(mapWorkspaces)) workspace.onObject(id);
@@ -671,6 +676,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                     public void onCameraChanged() {
                         updateCompass();
                         for (InspectorMapLab workspace : new java.util.ArrayList<>(mapWorkspaces)) workspace.onCameraChanged();
+                        if(starMap!=null)starMap.update();
                     }
                     public void onCameraGesture() {
                         centerOnNextFix = false;
