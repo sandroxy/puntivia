@@ -25,6 +25,18 @@ final class InspectorHistory implements AutoCloseable {
     private boolean closed, saving;
     private final java.util.ArrayDeque<InspectorHistoryDatabase.Record> pending = new java.util.ArrayDeque<>();
     private long revision;
+    interface TaskAssociation {
+        String task(ProviderObservation sample, ProviderConfiguration configuration);
+    }
+    TaskAssociation taskForObservation;
+    String task, taskTitle;
+    void selectTask(String id, String title) {
+        task = id;
+        taskTitle = title;
+        category = null;
+        offset = 0;
+        reload();
+    }
     String category, error;
     int offset;
     boolean loading = true;
@@ -44,12 +56,15 @@ final class InspectorHistory implements AutoCloseable {
     private void perform(Work operation) { perform(operation, null); }
     private void perform(Work operation, Runnable finished) {
         if (closed) return;
-        long token = ++revision; String filter = category; int start = offset;
+        long token = ++revision;
+        String filter = category, selectedTask = task;
+        int start = offset;
         worker.execute(() -> {
             try {
                 if (database == null) database = new InspectorHistoryDatabase(file);
                 operation.run(database);
-                InspectorHistoryDatabase.Page result = database.read(filter, 50, start, System.currentTimeMillis());
+                InspectorHistoryDatabase.Page result =
+                    database.read(filter, 50, start, System.currentTimeMillis(), selectedTask);
                 main.post(() -> {
                     if (finished != null) finished.run();
                     if (closed || revision != token) return;
@@ -87,6 +102,8 @@ final class InspectorHistory implements AutoCloseable {
             configuration.arguments.forEach((key, value) -> arguments.put(key.name(), value));
             configuration.values.forEach((key, value) -> actual.put(key.name(), value));
         }
+        if (taskForObservation != null)
+            put(fields, "backgroundTaskID", taskForObservation.task(sample, configuration));
         InspectorHistoryDatabase.Record record = new InspectorHistoryDatabase.Record(
                 SESSION + ":" + sample.attempt + ":" + sample.sequence, sample.receivedAtMs, sample.outcome, fields, arguments, actual);
         pending.addLast(record);

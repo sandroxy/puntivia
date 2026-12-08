@@ -55,7 +55,12 @@ final class InspectorHistoryDatabase {
             try execute("CREATE TABLE IF NOT EXISTS observations (id TEXT PRIMARY KEY, received INTEGER NOT NULL, category TEXT NOT NULL, bytes INTEGER NOT NULL, payload TEXT NOT NULL)")
             try execute("CREATE INDEX IF NOT EXISTS observation_order ON observations(received DESC, id DESC)")
             try execute("CREATE INDEX IF NOT EXISTS observation_category_order ON observations(category, received DESC, id DESC)")
-            try execute("DROP INDEX IF EXISTS observation_time")
+            let columns = try statement("PRAGMA table_info(observations)")
+            var hasTask = false
+            while sqlite3_step(columns) == SQLITE_ROW { if String(cString: sqlite3_column_text(columns, 1)) == "task" { hasTask = true } }
+            sqlite3_finalize(columns)
+            if !hasTask { try execute("ALTER TABLE observations ADD COLUMN task TEXT") }
+            try execute("CREATE INDEX IF NOT EXISTS observation_task_order ON observations(task, received DESC, id DESC)")
             let summary = try statement("SELECT category, COUNT(*), SUM(bytes), MIN(received) FROM observations GROUP BY category")
             defer { sqlite3_finalize(summary) }
             var code = sqlite3_step(summary)
@@ -135,7 +140,7 @@ final class InspectorHistoryDatabase {
     func append(_ records: [InspectorHistoryRecord], now: Int64) throws {
         try transaction {
             try prune(now: now)
-            let insert = try statement("INSERT OR IGNORE INTO observations VALUES (?, ?, ?, ?, ?)")
+            let insert = try statement("INSERT OR IGNORE INTO observations (id, received, category, bytes, payload, task) VALUES (?, ?, ?, ?, ?, ?)")
             defer { sqlite3_finalize(insert) }
             let encoder = JSONEncoder()
             for record in records where record.receivedAtMs >= now - limits.ageMs {
@@ -147,6 +152,8 @@ final class InspectorHistoryDatabase {
                 sqlite3_bind_text(insert, 3, record.category, -1, transient)
                 sqlite3_bind_int64(insert, 4, Int64(payload.count))
                 sqlite3_bind_text(insert, 5, String(decoding: payload, as: UTF8.self), -1, transient)
+                if let task = record.fields["backgroundTaskID"] { sqlite3_bind_text(insert, 6, task, -1, transient) }
+                else { sqlite3_bind_null(insert, 6) }
                 let code = sqlite3_step(insert)
                 guard code == SQLITE_DONE else { throw failure(code) }
                 guard sqlite3_changes(connection) > 0 else { continue }
@@ -156,12 +163,29 @@ final class InspectorHistoryDatabase {
             }
         }
     }
-    func read(category: String?, limit: Int, offset: Int = 0, now: Int64) throws -> Page {
+    func read(category: String?, limit: Int, offset: Int = 0, now: Int64, task: String? = nil) throws -> Page {
         if needsPruning(now: now) { try transaction { try prune(now: now) } }
-        let query = try statement("SELECT payload FROM observations \(category == nil ? "" : "WHERE category = ?") ORDER BY received DESC, id DESC LIMIT ? OFFSET \(max(0, offset))")
+        var clauses = [String](), bindings = [String]()
+        if let category { clauses.append("category = ?"); bindings.append(category) }
+        if let task { clauses.append("task = ?"); bindings.append(task) }
+        let predicate = clauses.isEmpty ? "" : "WHERE " + clauses.joined(separator: " AND ")
+        let query = try statement("SELECT payload FROM observations \(predicate) ORDER BY received DESC, id DESC LIMIT ? OFFSET \(max(0, offset))")
         defer { sqlite3_finalize(query) }
-        if let category { sqlite3_bind_text(query, 1, category, -1, transient) }
-        sqlite3_bind_int(query, category == nil ? 1 : 2, Int32(min(max(1, limit), limits.count)))
+        for (index, value) in bindings.enumerated() { sqlite3_bind_text(query, Int32(index + 1), value, -1, transient) }
+        sqlite3_bind_int(query, Int32(bindings.count + 1), Int32(min(max(1, limit), limits.count)))
+        var selectedCounts = counts, selectedBytes = retainedBytes
+        if let task {
+            selectedCounts = [:]; selectedBytes = 0
+            let totals = try statement("SELECT category, COUNT(*), SUM(bytes) FROM observations WHERE task = ? GROUP BY category")
+            defer { sqlite3_finalize(totals) }
+            sqlite3_bind_text(totals, 1, task, -1, transient)
+            var code = sqlite3_step(totals)
+            while code == SQLITE_ROW {
+                selectedCounts[String(cString: sqlite3_column_text(totals, 0))] = Int(sqlite3_column_int64(totals, 1))
+                selectedBytes += Int(sqlite3_column_int64(totals, 2)); code = sqlite3_step(totals)
+            }
+            guard code == SQLITE_DONE else { throw failure(code) }
+        }
         var records = [InspectorHistoryRecord]()
         var code = sqlite3_step(query)
         while code == SQLITE_ROW {
@@ -170,7 +194,7 @@ final class InspectorHistoryDatabase {
             code = sqlite3_step(query)
         }
         guard code == SQLITE_DONE else { throw failure(code) }
-        return Page(records: records, counts: counts, bytes: retainedBytes)
+        return Page(records: records, counts: selectedCounts, bytes: selectedBytes)
     }
     func clear() throws {
         try execute("DELETE FROM observations")

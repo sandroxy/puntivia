@@ -23,6 +23,10 @@ private final class InspectorHistoryWorker {
     @Published private(set) var offset = 0
     private let queue = DispatchQueue(label: "puntivia.inspector.history", qos: .utility)
     private let worker: InspectorHistoryWorker
+    var taskForObservation: ((ProviderObservation, ProviderConfiguration?) -> String?)?
+    @Published private(set) var task: String?
+    @Published private(set) var taskTitle: String?
+    func selectTask(_ id: String?, title: String? = nil) { task = id; taskTitle = title; category = nil; offset = 0; reload() }
     private var observer: Subscription?
     private var revision = 0
     private var closed = false
@@ -62,6 +66,7 @@ private final class InspectorHistoryWorker {
             fields["configuredAtMs"] = String(Int64(configuration.configuredAt.timeIntervalSince1970 * 1000))
             fields["processID"] = String(configuration.processID); fields["providerVersion"] = configuration.providerVersion
         }
+        fields["backgroundTaskID"] = taskForObservation?(sample, configuration)
         let record = InspectorHistoryRecord(id: "\(Self.session):\(sample.attempt):\(sample.sequence)",
             receivedAtMs: Int64(sample.receivedAt.timeIntervalSince1970 * 1000), outcome: sample.outcome,
             fields: fields, arguments: configuration?.arguments ?? [:], actual: configuration?.values ?? [:])
@@ -82,12 +87,12 @@ private final class InspectorHistoryWorker {
     private func perform(_ operation: @escaping (InspectorHistoryDatabase) throws -> Void, finished: (() -> Void)? = nil) {
         guard !closed else { return }
         revision += 1
-        let token = revision, worker = worker, category = category, offset = offset
+        let token = revision, worker = worker, category = category, offset = offset, task = task
         queue.async { [weak self] in
             let result: Result<InspectorHistoryDatabase.Page, Error>
             do {
                 let database = try worker.open(); try operation(database)
-                result = .success(try database.read(category: category, limit: 50, offset: offset, now: Self.now()))
+                result = .success(try database.read(category: category, limit: 50, offset: offset, now: Self.now(), task: task))
             } catch { result = .failure(error) }
             DispatchQueue.main.async {
                 finished?()

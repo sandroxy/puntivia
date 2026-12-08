@@ -3,8 +3,6 @@ package com.sandrox.puntivia.inspector;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import com.baidu.mapapi.map.offline.MKOLSearchRecord;
-import com.baidu.mapapi.map.offline.MKOLUpdateElement;
 import com.baidu.mapapi.model.LatLng;
 import com.baidu.mapapi.search.core.*;
 import com.baidu.mapapi.search.poi.*;
@@ -22,7 +20,6 @@ final class InspectorMapLab {
     private final InspectorToolLayout layout;
     private PuntiviaMap map;
     private PuntiviaSearch search;
-    private OfflineMaps offline;
     private InspectorMapExamples examples;
     private Subscription request;
     private TextView state, queryAction, resultCount;
@@ -45,13 +42,12 @@ final class InspectorMapLab {
     private boolean routeVisible;
     private List<GeoPoint> routePath = Collections.emptyList();
     private Boolean massTransitSameCity;
-    private String offlineCity = "", routeFrom, routeTo;
+    private String routeFrom, routeTo;
     private int routeMode, originSource, destinationSource;
     private GeoPoint capturedOrigin, capturedDestination;
     private static final int[] ROUTE_MODES = {pv_plan_walk, pv_plan_cycle, pv_plan_drive, pv_plan_transit};
-    private static final Page[] PAGES = {Page.MAP_LAB, Page.MAP_SEARCH, Page.ROUTES, Page.OFFLINE_MAPS, Page.MAP_EXAMPLES};
-    private static final int[] TITLES = {pv_map_lab, pv_map_search, pv_route_preview, pv_offline_maps, pv_map_examples};
-
+    private static final Page[] PAGES = {Page.MAP_LAB, Page.MAP_SEARCH, Page.ROUTES, Page.MAP_EXAMPLES};
+    private static final int[] TITLES = {pv_map_lab, pv_map_search, pv_route_preview, pv_map_examples};
 
     InspectorMapLab(PuntiviaInspectorActivity host, InspectorTools tools, InspectorToolLayout layout) {
         this.host = host;
@@ -133,10 +129,6 @@ final class InspectorMapLab {
                 layout.note(s(pv_nav_notice));
                 if (routeSummary != null)
                     layout.note(routeSummary);
-                return;
-            }
-            if (tools.page == Page.OFFLINE_MAPS) {
-                offlinePage();
                 return;
             }
             map = host.toolSurface(this);
@@ -404,55 +396,7 @@ final class InspectorMapLab {
             }
         });
     }
-    private void offlinePage() {
-        if (offline == null) offline = new OfflineMaps(host, host.runtime, (type, value, time) -> status(Page.OFFLINE_MAPS, host.fmt.clock(time) + " · " + type + " · " + value));
-        LinearLayout group = layout.panel();
-        field(group, pv_search_region, offlineCity, value -> offlineCity = value);
-        layout.gap(layout.page, 12);
-        layout.primary(layout.page, pv_run_catalog, "run_catalog", () -> invoke(() -> {
-            results.removeAllViews();
-            for (MKOLSearchRecord record : offline.cities(offlineCity)) {
-                final String name = record.cityName;
-                layout.row(results, "city" + record.cityID, name, s(pv_city_id) + " " + record.cityID, R.drawable.pv_more,
-                        () -> packageMenu(name, record.cityID, false));
-            }
-            status(s(pv_run_catalog) + " · " + results.getChildCount());
-        }));
-        layout.gap(layout.page, 10);
-        layout.button(layout.page, pv_packages_installed, "packages_installed", R.drawable.pv_layer, () -> invoke(() -> {
-            results.removeAllViews();
-            for (MKOLUpdateElement record : offline.installed())
-                layout.row(results, "city" + record.cityID, record.cityName, record.cityID + " · " + record.ratio + "%", R.drawable.pv_more,
-                        () -> packageMenu(record.cityName, record.cityID, true));
-            status(s(pv_packages_installed) + " · " + results.getChildCount());
-        }), false);
-        layout.section(pv_featured_result); results = layout.panel();
-    }
-    private void packageMenu(String cityName, int cityId, boolean installed) {
-        int[] labels = installed ? new int[]{pv_update_package, pv_pause_package, pv_remove_package} : new int[]{pv_download_package};
-        OfflineMaps.Action[] actions = installed ? new OfflineMaps.Action[]{OfflineMaps.Action.UPDATE, OfflineMaps.Action.PAUSE, OfflineMaps.Action.REMOVE} : new OfflineMaps.Action[]{OfflineMaps.Action.DOWNLOAD};
-        InspectorSheet sheet = new InspectorSheet(host.ui, cityName);
-        for (int i = 0; i < labels.length; i++) {
-            final int index = i;
-            boolean removal = actions[i] == OfflineMaps.Action.REMOVE;
-            if (i > 0) layout.gap(sheet.content, removal ? 16 : 10);
-            TextView action = host.ui.button(labels[i], id(labels[i]), () -> {
-                sheet.dialog.dismiss();
-                Runnable apply = () -> invoke(() -> status(cityName + " · " + s(labels[index]) + " · " + offline.apply(actions[index], cityId)));
-                if (actions[index] == OfflineMaps.Action.REMOVE) {
-                    InspectorDialog dialog = new InspectorDialog(host.ui);
-                    dialog.setTitle(pv_remove_package); dialog.setMessage(cityName + "\n\n" + s(pv_remove_package_confirm));
-                    dialog.setButton(android.content.DialogInterface.BUTTON_NEGATIVE, s(android.R.string.cancel), false, null);
-                    dialog.setButton(android.content.DialogInterface.BUTTON_POSITIVE, s(pv_remove_package), true, (d, which) -> apply.run());
-                    dialog.show();
-                } else apply.run();
-            });
-            action.setMinHeight(host.ui.dp(48));
-            InspectorActionButton.style(action, host.ui, !installed, removal, 10, InspectorActionButton.Elevation.NAVIGATION);
-            sheet.content.addView(action, new LinearLayout.LayoutParams(-1, -2));
-        }
-        sheet.show();
-    }
+
     void surfaceClosed() { if (examples != null) examples.close(); examples = null; if (map != null) routeRenderer.clear(map); map = null; drawings.surfaceClosed(); }
     void onReady() {
         if (map == null) { map = host.toolSurface(this); drawings.renderAll(map);
@@ -493,9 +437,12 @@ final class InspectorMapLab {
         state = null; results = null;
         if (request != null) { request.close(); request = null; }
         if (search != null) { search.close(); search = null; }
-        if (offline != null) { offline.close(); offline = null; }
         if (examples != null) { examples.close(); examples = null; }
         host.releaseWorkspace(this); map = null; message = "";
-        offlineCity = ""; routeFrom = null; routeTo = null; originSource = destinationSource = 0; capturedOrigin = capturedDestination = null; massTransitSameCity = null;
+        routeFrom = null;
+        routeTo = null;
+        originSource = destinationSource = 0;
+        capturedOrigin = capturedDestination = null;
+        massTransitSameCity = null;
     }
 }

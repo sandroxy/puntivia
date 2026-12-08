@@ -5,8 +5,6 @@ import SwiftUI
     unowned let screen: InspectorToolsScreen
     @ObservedObject var state: InspectorMapLab
     @ObservedObject var drawings: InspectorDrawing
-    @State private var packageToRemove: InspectorMapLab.City?
-    @State private var confirmsPackageRemoval = false
     init(screen: InspectorToolsScreen, state: InspectorMapLab) {
         self.screen = screen; self.state = state; drawings = state.drawings
     }
@@ -48,7 +46,7 @@ import SwiftUI
             case .mapLab: objects
             case .mapExamples: examples
             case .routes: routes
-            default: offline
+            default: EmptyView()
             }
             if screen.page == .routes, state.queryPhase == .failed, !state.queryTechnical.isEmpty {
                 InspectorToolComponents.section(t("request_details"))
@@ -96,56 +94,6 @@ import SwiftUI
             action("nav_conditions") { screen.openWorkspace(.navConditions) }.padding(.top, 12)
         }
     }
-    @ViewBuilder private var offline: some View {
-        VStack(spacing: 12) {
-            field("search_region", $state.city)
-            Button { state.perform { try state.catalog(installed: false) } } label: {
-                InspectorToolComponents.primary(t("run_catalog"))
-            }.buttonStyle(InspectorPressStyle()).frame(minHeight: 48)
-                .accessibilityIdentifier("puntivia.run_catalog")
-            Button { state.perform { try state.catalog(installed: true) } } label: {
-                InspectorToolComponents.action(t("packages_installed"), icon: "layer")
-            }.buttonStyle(InspectorPressStyle()).frame(minHeight: 48)
-                .accessibilityIdentifier("puntivia.packages_installed")
-        }.fixedSize(horizontal: false, vertical: true)
-        results("featured_result")
-            .sheet(isPresented: Binding(get: { state.selectedCity != nil }, set: { if !$0 { state.selectedCity = nil } }), onDismiss: {
-                confirmsPackageRemoval = packageToRemove != nil
-            }) {
-                if let city = state.selectedCity {
-                    InspectorSheet(t: t, title: city.name, close: { state.selectedCity = nil }) {
-                        VStack(spacing: 10) {
-                            if city.installed {
-                                packageAction("update_package", .update, city)
-                                packageAction("pause_package", .pause, city)
-                                packageAction("remove_package", .remove, city).padding(.top, 6)
-                            } else { packageAction("download_package", .download, city) }
-                        }
-                    }
-                }
-            }
-            .alert(t("remove_package"), isPresented: $confirmsPackageRemoval, presenting: packageToRemove) { city in
-                Button(t("remove_package"), role: .destructive) {
-                    packageToRemove = nil
-                    state.perform { try state.applyPackage(.remove, to: city) }
-                }.accessibilityIdentifier("puntivia.confirmRemovePackage")
-                Button(t("cancel"), role: .cancel) { packageToRemove = nil }
-            } message: { city in
-                Text(city.name + "\n\n" + t("remove_package_confirm"))
-            }
-    }
-    private func packageAction(_ key: String, _ operation: OfflineMaps.Action, _ city: InspectorMapLab.City) -> some View {
-        Button {
-            if operation == .remove { packageToRemove = city }
-            state.selectedCity = nil
-            if operation != .remove { state.perform { try state.applyPackage(operation, to: city) } }
-        } label: {
-            Text(t(key)).font(InspectorToolComponents.font(14, .semibold)).multilineTextAlignment(.center)
-                .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity, minHeight: 48)
-                .modifier(InspectorButtonSurface(primary: operation == .download, destructive: operation == .remove, elevation: .navigation))
-        }
-            .buttonStyle(InspectorPressStyle()).accessibilityIdentifier("puntivia." + key)
-    }
     @ViewBuilder private func results(_ label: String) -> some View {
         if ![.mapSearch, .routes].contains(screen.page) || state.queryPhase != .idle {
             InspectorToolComponents.section(t(label), aside: state.rows.isEmpty ? nil : String(state.rows.count))
@@ -161,7 +109,7 @@ import SwiftUI
                         } label: {
                             InspectorToolComponents.row(
                                 row.title, hint: row.detail,
-                                icon: screen.page == .offline ? "more" : screen.page == .mapSearch ? "pin" : "chevron")
+                                icon: screen.page == .mapSearch ? "pin" : "chevron")
                         }
                         .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia." + row.id)
                         if row.id != state.rows.last?.id { InspectorToolComponents.rule }

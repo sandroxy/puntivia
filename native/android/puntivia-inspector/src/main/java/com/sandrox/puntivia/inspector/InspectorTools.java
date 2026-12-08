@@ -52,6 +52,8 @@ final class InspectorTools {
     private final InspectorSettings settings;
     private final InspectorMapDirectory directory;
     final InspectorLocationServices services;
+    private final InspectorBackgroundPage backgroundPage;
+    private final InspectorOfflinePage offlinePage;
     final InspectorMapLab maps;
     final InspectorPlaceTools places;
     private final InspectorCoordinateTools coordinates;
@@ -98,6 +100,8 @@ final class InspectorTools {
         maps = new InspectorMapLab(host, this, layout);
         places = new InspectorPlaceTools(host, this, layout);
         services = new InspectorLocationServices(host, this, layout);
+        backgroundPage = new InspectorBackgroundPage(host, this, layout);
+        offlinePage = new InspectorOfflinePage(host, this, layout);
         coordinates = new InspectorCoordinateTools(host, this, layout);
         settings = new InspectorSettings(host, this, layout);
         directory = new InspectorMapDirectory(host, this, layout);
@@ -321,15 +325,24 @@ final class InspectorTools {
             case NAV_CONDITIONS:
             case MAP_LAB: case MAP_EXAMPLES:
             case ROUTES:
-            case OFFLINE_MAPS:
                 maps.show();
+                break;
+            case OFFLINE_MAPS:
+                offlinePage.show();
                 break;
             case FENCES: case FENCE_DETAIL: case FENCE_ARCHIVE: case FENCE_RECORD:
                 fencePage.show(); break;
+            case SERVICES:
+                backgroundPage.show();
+                break;
             case INDOOR:
             case WEAK:
             case COMPONENTS:
-            case ATTACHED: case QUERIES: case SERVICES: case HOST_SERVICES: services.render(); break;
+            case ATTACHED:
+            case QUERIES:
+            case HOST_SERVICES:
+                services.render();
+                break;
             default: settings.show(); break;
         }
         if (pendingInputs != null) { visitInputs(layout.surface, true); pendingInputs = null; }
@@ -374,6 +387,8 @@ final class InspectorTools {
         if (page == Page.PLACE_PICKER) return pv_place_picker;
         if (page == Page.TWO_POINT_DISTANCE) return pv_two_point_distance;
         if (page == Page.STARS) return pv_stars;
+        if (page == Page.OFFLINE_MAPS)
+            return pv_offline_maps;
         return page == Page.HISTORY          ? pv_history
                 : page == Page.HISTORY_DIAGNOSTICS ? pv_history_diagnostics
                 : page == Page.HISTORY_RECORD ? pv_history_record
@@ -507,7 +522,21 @@ final class InspectorTools {
     private String seconds(long ms) {
         return String.format(Locale.getDefault(), "%.2f", ms / 1000.0);
     }
+    void updateTasks() {
+        if (page == Page.SERVICES)
+            backgroundPage.update();
+        if (page == Page.OFFLINE_MAPS)
+            offlinePage.update();
+    }
     void update() {
+        if (page == Page.SERVICES) {
+            backgroundPage.update();
+            return;
+        }
+        if (page == Page.OFFLINE_MAPS) {
+            offlinePage.update();
+            return;
+        }
         if (page == Page.MAP_SETTINGS) { mapSettings.refreshIndoor(); return; }
         if (page == Page.HISTORY || page == Page.HISTORY_RECORD) { historyPage.update(); return; }
         if (services.handles(page) || maps.handles(page)) return;

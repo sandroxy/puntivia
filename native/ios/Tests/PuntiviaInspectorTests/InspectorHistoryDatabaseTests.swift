@@ -1,10 +1,43 @@
 import XCTest
+import SQLite3
 @testable import PuntiviaInspector
 
 final class InspectorHistoryDatabaseTests: XCTestCase {
     private func record(_ id: String, time: Int64, outcome: String = "fixAccepted", fields: [String: String] = [:]) -> InspectorHistoryRecord {
         InspectorHistoryRecord(id: id, receivedAtMs: time, outcome: outcome, fields: fields,
             arguments: ["fixture": "requested"], actual: ["fixture": "readback"])
+    }
+    func testTaskScopeKeepsCountsAndPagesIsolatedWithoutDuplicatingRecords() throws {
+        let database = try InspectorHistoryDatabase(url: nil)
+        try database.append([
+            record("outside", time: 100),
+            record("a1", time: 101, fields: ["backgroundTaskID": "a"]),
+            record("a2", time: 102, outcome: "sampleOutOfOrder", fields: ["backgroundTaskID": "a"]),
+            record("b1", time: 103, fields: ["backgroundTaskID": "b"])
+        ], now: 103)
+        let page = try database.read(category: nil, limit: 1, now: 103, task: "a")
+        XCTAssertEqual(page.total, 2); XCTAssertEqual(page.records.map(\.id), ["a2"])
+        XCTAssertEqual(try database.read(category: nil, limit: 1, offset: 1, now: 103, task: "a").records.map(\.id), ["a1"])
+        XCTAssertEqual(try database.read(category: "discarded", limit: 50, now: 103, task: "a").records.map(\.id), ["a2"])
+        XCTAssertEqual(try database.read(category: nil, limit: 50, now: 103, task: "missing").total, 0)
+        XCTAssertEqual(try database.read(category: nil, limit: 50, now: 103).total, 4)
+    }
+    func testTaskMigrationPreservesLegacyRecords() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("legacy.sqlite")
+        var legacy: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(file.path, &legacy), SQLITE_OK)
+        XCTAssertEqual(sqlite3_exec(legacy, "CREATE TABLE observations (id TEXT PRIMARY KEY, received INTEGER NOT NULL, category TEXT NOT NULL, bytes INTEGER NOT NULL, payload TEXT NOT NULL)", nil, nil, nil), SQLITE_OK)
+        let data = try JSONEncoder().encode(record("legacy", time: 100))
+        let payload = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "'", with: "''")
+        XCTAssertEqual(sqlite3_exec(legacy, "INSERT INTO observations VALUES ('legacy',100,'accepted',\(data.count),'\(payload)')", nil, nil, nil), SQLITE_OK)
+        sqlite3_close(legacy)
+        let database = try InspectorHistoryDatabase(url: file)
+        try database.append(record("task", time: 101, fields: ["backgroundTaskID": "a"]), now: 101)
+        XCTAssertEqual(try database.read(category: nil, limit: 50, now: 101).records.map(\.id), ["task", "legacy"])
+        XCTAssertEqual(try database.read(category: nil, limit: 50, now: 101, task: "a").records.map(\.id), ["task"])
     }
     func testReopenPreservesRejectedSamplesZeroAndActualConfiguration() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

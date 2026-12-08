@@ -45,15 +45,18 @@ import SwiftUI
           case .guide: if let guide = screen.guide { InspectorGuidePage(screen: screen, item: guide) }
           case .requests: requests
         case .health: health
-          case .mapLab, .mapExamples, .routes, .offline, .navConditions:
+          case .offline: InspectorOfflinePage(screen: screen, state: owner.offlineMaps)
+          case .mapLab, .mapExamples, .routes, .navConditions:
             InspectorMapLabPage(screen: screen, state: screen.mapTools)
           case .fences, .fenceDetail, .fenceArchive, .fenceRecord:
             InspectorGeofencePage(screen: screen, state: owner.fences, journal: owner.fences.journal)
-          case .attached, .queries, .indoor, .weak, .components, .services:
+          case .services: InspectorBackgroundPage(screen: screen, state: owner.backgroundTask)
+          case .attached, .queries, .indoor, .weak, .components:
             InspectorLocationPage(screen: screen, state: screen.locationTools)
           default: InspectorConfigurationPage(screen: screen, editor: owner.configurationEditor)
           }
         } action: {
+          if screen.page == .services { InspectorBackgroundActions(screen: screen, state: owner.backgroundTask) }
           if screen.page == .fences { InspectorGeofenceActions(screen: screen, state: owner.fences) }
           if screen.page == .routes { InspectorMapTaskActions(screen: screen, state: screen.mapTools) }
           if screen.page == .mapSearch { InspectorPlaceSearchAction(screen: screen, search: screen.placeSearch) }

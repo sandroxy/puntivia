@@ -23,6 +23,45 @@ public final class InspectorHistoryDatabaseTest {
     private List<String> ids(InspectorHistoryDatabase.Page page) {
         List<String> values = new ArrayList<>(); for (InspectorHistoryDatabase.Record record : page.records) values.add(record.id); return values;
     }
+    @Test
+    public void taskScopeKeepsCountsAndPagingIsolatedWithoutDuplicatingRecords() throws Exception {
+        try (InspectorHistoryDatabase database = new InspectorHistoryDatabase(null)) {
+            database.append(record("outside", 100), 100);
+            database.append(
+                record("a1", 101, "fixAccepted", Collections.singletonMap("backgroundTaskID", "a")), 101);
+            database.append(
+                record("a2", 102, "sampleOutOfOrder", Collections.singletonMap("backgroundTaskID", "a")),
+                102);
+            database.append(
+                record("b1", 103, "fixAccepted", Collections.singletonMap("backgroundTaskID", "b")), 103);
+            InspectorHistoryDatabase.Page page = database.read(null, 1, 0, 103, "a");
+            assertEquals(2, page.total());
+            assertEquals(Collections.singletonList("a2"), ids(page));
+            assertEquals(Collections.singletonList("a1"), ids(database.read(null, 1, 1, 103, "a")));
+            assertEquals(Collections.singletonList("a2"), ids(database.read("discarded", 50, 0, 103, "a")));
+            assertEquals(0, database.read(null, 50, 0, 103, "missing").total());
+            assertEquals(4, database.read(null, 50, 103).total());
+        }
+    }
+    @Test
+    public void addingTaskIndexPreservesLegacyHistory() throws Exception {
+        File file = new File(directory.newFolder(), "legacy.sqlite");
+        android.database.sqlite.SQLiteDatabase legacy =
+            android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(file, null);
+        legacy.execSQL(
+            "CREATE TABLE observations (id TEXT PRIMARY KEY, received INTEGER NOT NULL, category TEXT NOT NULL, bytes INTEGER NOT NULL, payload TEXT NOT NULL)");
+        String payload = record("legacy", 100).json();
+        legacy.execSQL("INSERT INTO observations VALUES (?,?,?,?,?)",
+            new Object[] {
+                "legacy", 100, "accepted", payload.getBytes(StandardCharsets.UTF_8).length, payload});
+        legacy.close();
+        try (InspectorHistoryDatabase database = new InspectorHistoryDatabase(file)) {
+            database.append(
+                record("task", 101, "fixAccepted", Collections.singletonMap("backgroundTaskID", "a")), 101);
+            assertEquals(Arrays.asList("task", "legacy"), ids(database.read(null, 50, 101)));
+            assertEquals(Collections.singletonList("task"), ids(database.read(null, 50, 0, 101, "a")));
+        }
+    }
     @Test public void reopeningPreservesRejectedSamplesMeasuredZeroAndActualConfiguration() throws Exception {
         File file = new File(directory.newFolder(), "history.sqlite");
         try (InspectorHistoryDatabase database = new InspectorHistoryDatabase(file)) {

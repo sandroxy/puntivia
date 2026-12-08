@@ -96,6 +96,32 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     InspectorTools tools;
     private InspectorTools[] sections;
     InspectorHistory history;
+    private InspectorOfflineMaps offlineMaps;
+    InspectorOfflineMaps offlineMaps() {
+        if (offlineMaps == null)
+            offlineMaps = new InspectorOfflineMaps(this);
+        return offlineMaps;
+    }
+    private InspectorBackgroundTask backgroundTask;
+    InspectorBackgroundTask backgroundTask() {
+        if (backgroundTask == null)
+            backgroundTask = new InspectorBackgroundTask(this);
+        return backgroundTask;
+    }
+    boolean isInspectorForeground() {
+        return foreground;
+    }
+    void refreshTaskPages() {
+        if (!foreground || sections == null)
+            return;
+        for (InspectorTools section : sections)
+            section.updateTasks();
+    }
+    void showBackgroundHistory(InspectorBackgroundTask.Run run) {
+        history.selectTask(run.id, ui.s(pv_provider_services) + " · " + fmt.clock(run.started));
+        selectTab(2);
+        tools.replace(InspectorTools.Page.HISTORY);
+    }
     final InspectorLocationConfiguration configuration = new InspectorLocationConfiguration();
     final InspectorRequestPolicy requestPolicy = new InspectorRequestPolicy();
     private int selectedTab;
@@ -194,6 +220,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         history = new InspectorHistory(this, runtime, standaloneMap(), () -> {
             if (sections != null) for (InspectorTools section : sections) section.update();
         });
+        history.taskForObservation =
+            (sample, configuration) -> backgroundTask().observe(sample, configuration);
         mapRequests = createMapRequests();
         display = new InspectorDisplay(this);
         mapPreferences = new InspectorMapPreferences(standaloneMap() ? getSharedPreferences(InspectorMapPreferences.STORAGE, MODE_PRIVATE) : null);
@@ -354,6 +382,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     @Override
     protected void onPause() {
         if (notification != null) notification.dismiss();
+        if (backgroundTask != null)
+            backgroundTask.save(true);
         foreground = false;
         for (InspectorTools section : sections) {
             section.maps.pause(); section.stopSearch(); section.stopOwned();
@@ -381,6 +411,10 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     protected void onDestroy() {
         if (notification != null) notification.dismiss();
         if (fenceTask != null) fenceTask.close();
+        if (backgroundTask != null)
+            backgroundTask.stop("background_host_ended", null);
+        if (offlineMaps != null)
+            offlineMaps.close();
         history.close();
         for (InspectorTools section : sections) {
             section.maps.close(); section.services.clear();
@@ -451,6 +485,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (!foreground)
             return;
         if (!runtime.hasForegroundPermission() || !runtime.servicesEnabled()) {
+            if (backgroundTask != null)
+                backgroundTask.stop("background_access_ended", null);
             for (InspectorTools section : sections) section.services.clear();
             deviceAddress.clear();
             stopMapWatch();
@@ -527,6 +563,10 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                 Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
     }
     void clearPrivate() {
+        if (backgroundTask != null)
+            backgroundTask.stop("background_access_ended", null);
+        if (offlineMaps != null)
+            offlineMaps.close();
         if (fenceTask != null) fenceTask.stop("consentWithdrawn");
         mapPreferences.clear();
         // The runtime closes the old map synchronously when consent is withdrawn.

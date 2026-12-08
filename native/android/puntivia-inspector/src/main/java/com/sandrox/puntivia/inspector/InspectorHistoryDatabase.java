@@ -74,7 +74,16 @@ final class InspectorHistoryDatabase implements AutoCloseable {
         database.execSQL("CREATE TABLE IF NOT EXISTS observations (id TEXT PRIMARY KEY, received INTEGER NOT NULL, category TEXT NOT NULL, bytes INTEGER NOT NULL, payload TEXT NOT NULL)");
         database.execSQL("CREATE INDEX IF NOT EXISTS observation_order ON observations(received DESC, id DESC)");
         database.execSQL("CREATE INDEX IF NOT EXISTS observation_category_order ON observations(category, received DESC, id DESC)");
-        database.execSQL("DROP INDEX IF EXISTS observation_time");
+        boolean hasTask = false;
+        try (Cursor columns = database.rawQuery("PRAGMA table_info(observations)", null)) {
+            while (columns.moveToNext())
+                if (columns.getString(1).equals("task"))
+                    hasTask = true;
+        }
+        if (!hasTask)
+            database.execSQL("ALTER TABLE observations ADD COLUMN task TEXT");
+        database.execSQL(
+            "CREATE INDEX IF NOT EXISTS observation_task_order ON observations(task,received DESC,id DESC)");
         try (Cursor cursor = database.rawQuery("SELECT category, COUNT(*), SUM(bytes), MIN(received) FROM observations GROUP BY category", null)) {
             while (cursor.moveToNext()) {
                 counts.put(cursor.getString(0), cursor.getInt(1)); retainedCount += cursor.getInt(1);
@@ -123,13 +132,20 @@ final class InspectorHistoryDatabase implements AutoCloseable {
     void append(List<Record> records, long now) throws JSONException {
         transaction(() -> {
             prune(now);
-            try (SQLiteStatement insert = database.compileStatement("INSERT OR IGNORE INTO observations VALUES (?, ?, ?, ?, ?)")) {
+            try (
+                SQLiteStatement insert = database.compileStatement(
+                    "INSERT OR IGNORE INTO observations (id, received, category, bytes, payload, task) VALUES (?, ?, ?, ?, ?, ?)")) {
                 for (Record record : records) {
                     if (record.receivedAtMs < now - ageMs) continue;
                     String payload = record.json(); int bytes = payload.getBytes(StandardCharsets.UTF_8).length;
                     if (bytes > maxBytes) throw new IllegalArgumentException("Observation exceeds the history quota");
                     insert.bindString(1, record.id); insert.bindLong(2, record.receivedAtMs); insert.bindString(3, record.category());
                     insert.bindLong(4, bytes); insert.bindString(5, payload);
+                    String task = record.fields.get("backgroundTaskID");
+                    if (task == null)
+                        insert.bindNull(6);
+                    else
+                        insert.bindString(6, task);
                     if (insert.executeInsert() == -1) continue;
                     counts.put(record.category(), counts.getOrDefault(record.category(), 0) + 1);
                     retainedCount++; retainedBytes += bytes; oldest = Math.min(oldest, record.receivedAtMs);
@@ -140,14 +156,45 @@ final class InspectorHistoryDatabase implements AutoCloseable {
     }
     Page read(String category, int limit, long now) throws JSONException { return read(category, limit, 0, now); }
     Page read(String category, int limit, int offset, long now) throws JSONException {
+        return read(category, limit, offset, now, null);
+    }
+    Page read(String category, int limit, int offset, long now, String task) throws JSONException {
         if (needsPruning(now)) transaction(() -> prune(now));
         List<Record> records = new ArrayList<>();
-        try (Cursor cursor = database.query("observations", new String[]{"payload"}, category == null ? null : "category = ?",
-                category == null ? null : new String[]{category}, null, null, "received DESC, id DESC", Math.max(0, offset) + "," + Math.min(maxCount, Math.max(1, limit)))) {
+        List<String> clauses = new ArrayList<>(), bindings = new ArrayList<>();
+        if (category != null) {
+            clauses.add("category = ?");
+            bindings.add(category);
+        }
+        if (task != null) {
+            clauses.add("task = ?");
+            bindings.add(task);
+        }
+        try (Cursor cursor = database.query("observations", new String[] {"payload"},
+                 clauses.isEmpty() ? null : String.join(" AND ", clauses),
+                 bindings.isEmpty() ? null : bindings.toArray(new String[0]), null, null,
+                 "received DESC, id DESC",
+                 Math.max(0, offset) + "," + Math.min(maxCount, Math.max(1, limit)))) {
             while (cursor.moveToNext()) records.add(Record.parse(cursor.getString(0)));
         }
-        return new Page(records, new LinkedHashMap<>(counts), retainedBytes);
+        Map<String, Integer> selectedCounts = new LinkedHashMap<>(counts);
+        long selectedBytes = retainedBytes;
+        if (task != null) {
+            selectedCounts.clear();
+            selectedBytes = 0;
+            try (
+                Cursor cursor = database.rawQuery(
+                    "SELECT category, COUNT(*), SUM(bytes) FROM observations WHERE task = ? GROUP BY category",
+                    new String[] {task})) {
+                while (cursor.moveToNext()) {
+                    selectedCounts.put(cursor.getString(0), cursor.getInt(1));
+                    selectedBytes += cursor.getLong(2);
+                }
+            }
+        }
+        return new Page(records, selectedCounts, selectedBytes);
     }
+
     void clear() {
         database.delete("observations", null, null);
         counts.clear(); retainedCount = 0; retainedBytes = 0; oldest = Long.MAX_VALUE;

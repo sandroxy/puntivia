@@ -10,8 +10,6 @@ import SwiftUI
     @Published private(set) var sample: LocationFix?
     @Published private(set) var input: GeoPoint?
     @Published var watch: Subscription?
-    @Published var background: Subscription?
-    @Published private(set) var preparingBackground = false
     private var readiness: Subscription?
     private var pendingOperation: (() throws -> Void)?
     private var network: Subscription?
@@ -40,7 +38,7 @@ import SwiftUI
             switch result {
             case .success(let value):
                 self.sample = value
-                if self.background != nil || self.events.isEmpty {
+                if self.events.isEmpty {
                     let lifecycle = UIApplication.shared.applicationState == .background ? "background" : "foreground"
                     self.record(lifecycle + " · " + value.details.source.rawValue + " · " + self.t.accuracy(value))
                 }
@@ -106,19 +104,6 @@ import SwiftUI
         }
         if let point { record(t.point(point)) }
     }
-    func toggleBackground() throws {
-        if background != nil || preparingBackground { stopServices(); record(t("stop_background")); return }
-        do {
-            preparingBackground = true
-            try withActiveWatch { [weak self] in
-                guard let self else { return }
-                self.background = try self.runtime.operations.startBackground()
-                self.preparingBackground = false
-                self.record(self.t("open_background"))
-            }
-            if watch == nil { preparingBackground = false }
-        } catch { stopServices(); throw error }
-    }
     func precision() {
         guard let key = screen.owner.policy?.temporaryPrecisionPurposeKey else { record(t("services_unavailable")); return }
         let generation = revision
@@ -133,12 +118,11 @@ import SwiftUI
     }
     private func stopServices() {
         revision += 1
-        pendingOperation = nil; readiness?.close(); readiness = nil; preparingBackground = false
-        background?.close(); background = nil
+        pendingOperation = nil; readiness?.close(); readiness = nil
         network?.close(); network = nil
         watch?.close(); watch = nil
     }
-    func releaseForeground() { if background == nil { stopServices() } }
+    func releaseForeground() { stopServices() }
     func leave() { stopServices(); events.removeAll(); input = nil }
     func clear() { leave(); sample = nil }
 }

@@ -35,9 +35,10 @@ import SwiftUI
             InspectorToolComponents.section(t("long_tasks"))
             VStack(spacing: 0) {
                 link(.fences, hint: "fence_hint"); InspectorToolComponents.rule
-                link(.services); InspectorToolComponents.rule
-                link(.offline)
+                link(.services, hint: "background_entry_hint")
             }.toolPanel()
+            InspectorToolComponents.section(t("map_resources"))
+            link(.offline, hint: "offline_entry_hint").toolPanel()
             InspectorToolComponents.section(t("specialized_checks"))
             link(.locationLab, hint: "advanced_hint").toolPanel()
         } else {

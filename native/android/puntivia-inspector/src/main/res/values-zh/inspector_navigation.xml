@@ -64,7 +64,7 @@
     <string name="pv_location_config_hint">坐标系、定位精度与更新策略</string>
     <string name="pv_map_config_hint">启动视野、图层与手势</string>
     <string name="pv_objects_hint">在主地图绘制、编辑和查看对象</string>
-    <string name="pv_long_tasks">持续任务与资源</string>
+    <string name="pv_long_tasks">持续任务</string>
     <string name="pv_advanced_hint">坐标计算、环境诊断和 SDK 样例</string>
     <string name="pv_map_checks">地图验证</string>
     <string name="pv_examples_hint">使用示例数据验证渲染、几何运算和收藏。结果显示在主地图。</string>
@@ -81,7 +81,6 @@
     <string name="pv_endpoint_missing">暂时没有这个位置。请先在地图获取当前位置或选择一个点。</string>
     <string name="pv_coverage_mode">覆盖范围</string>
     <string name="pv_basemap_choice">底图</string>
-    <string name="pv_background_task_hint">启动后将持续获取位置，包括应用退到后台。离开此任务页面会结束服务；切换底栏不会结束。</string>
     <string name="pv_operation_client_hint">需要定位会话的操作会自动准备，并在离开页面时释放。结果保留在下方。</string>
     <string name="pv_latest_map_sample">最近地图位置</string>
     <string name="pv_location_parameters">定位参数</string>

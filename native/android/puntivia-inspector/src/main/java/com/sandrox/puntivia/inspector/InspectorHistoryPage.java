@@ -34,7 +34,7 @@ final class InspectorHistoryPage {
     private InspectorViews renderedUI;
     private final SimpleDateFormat compactTime, preciseTime;
     private int renderedOffset;
-    private String renderedCategory;
+    private String renderedCategory, renderedTask;
     private TextView count, summary, clear;
     private boolean renderedConsent;
     InspectorHistoryPage(PuntiviaInspectorActivity host, InspectorTools tools, InspectorToolLayout layout) {
@@ -60,12 +60,22 @@ final class InspectorHistoryPage {
             layout.button(layout.page, pv_grant, "historyGrant", 0, host::accessAction, false);
             clear.setEnabled(false); records = null; list = null; return;
         }
-        if (list != null && renderedUI == layout.u) {
+        clear.setVisibility(history.task == null ? View.VISIBLE : View.GONE);
+        if (list != null && renderedUI == layout.u && java.util.Objects.equals(renderedTask, history.task)) {
             layout.surface.showList(list); update(); return;
         }
         renderedUI = layout.u;
         LinearLayout readingPage = layout.page;
         layout.page = layout.u.column();
+        renderedTask = history.task;
+        if (history.taskTitle != null) {
+            layout.note(history.taskTitle);
+            layout.button(layout.page, pv_background_all_records, "historyClearTaskFilter", 0, () -> {
+                history.selectTask(null, null);
+                tools.replace(InspectorTools.Page.HISTORY);
+            }, false);
+            layout.gap(layout.page, 14);
+        }
         LinearLayout headline = layout.u.row(); headline.setGravity(Gravity.BOTTOM); layout.page.addView(headline);
         count = layout.text("", 28, layout.u.ink, true); count.setTag("puntivia.historyCount"); headline.addView(count);
         TextView label = layout.text(s(pv_history_count), 13, layout.u.sub, false);
@@ -90,6 +100,10 @@ final class InspectorHistoryPage {
         InspectorHistory history = host.history;
         clear.setEnabled(history.page.total() > 0 && host.runtime.hasConsent());
         if (!host.runtime.hasConsent()) { records.removeAllViews(); return; }
+        if (!java.util.Objects.equals(renderedTask, history.task)) {
+            tools.replace(InspectorTools.Page.HISTORY);
+            return;
+        }
         if (rendered == history.page && history.error == null) return;
         boolean resetPosition = rendered != null && (renderedOffset != history.offset
                 || !java.util.Objects.equals(renderedCategory, history.category));

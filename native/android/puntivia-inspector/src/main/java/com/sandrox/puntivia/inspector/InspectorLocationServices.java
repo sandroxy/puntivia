@@ -21,10 +21,9 @@ final class InspectorLocationServices {
     private final List<String> events = new ArrayList<>();
     private LocationFix sample;
     private GeoPoint input;
-    private Subscription watch, background, hotspot, reminder;
+    private Subscription watch, hotspot, reminder;
     private int generation;
     private TextView output;
-    private InspectorToolLayout.Row backgroundRow;
     private InspectorToolLayout.Row queryInputRow;
     private int inputSource;
     private static final int[] INPUT_LABELS = {pv_sample_scope, pv_beijing_input, pv_tokyo_input, pv_edit_coordinates};
@@ -74,7 +73,6 @@ final class InspectorLocationServices {
             output.setText(events.isEmpty() ? s(pv_none) : android.text.TextUtils.join("\n", events));
             output.setVisibility(View.VISIBLE);
         }
-        if (backgroundRow != null) backgroundRow.name.setText(background == null ? pv_open_background : pv_stop_background);
         if (queryInputRow != null) {
             queryInputRow.value(s(INPUT_LABELS[inputSource]));
             GeoPoint point = input != null ? input : sample == null ? null : sample.coordinate;
@@ -83,7 +81,6 @@ final class InspectorLocationServices {
     }
     void render() {
         isOpen = true;
-        backgroundRow = null;
         queryInputRow = null;
         output = null;
         LocationFix displayed = host.displayedFix();
@@ -96,7 +93,6 @@ final class InspectorLocationServices {
         } else {
             if (tools.page == InspectorTools.Page.QUERIES) queries();
             else if (tools.page == InspectorTools.Page.HOST_SERVICES) hostServices();
-            else services();
         }
         layout.section(pv_events_service);
         output = layout.receipt("", "serviceEvents");
@@ -111,7 +107,9 @@ final class InspectorLocationServices {
             public void onFix(LocationFix fix) {
                 if (session != generation) return;
                 sample = fix;
-                if (background != null || events.isEmpty()) record(host.fmt.source(fix.details) + " · " + host.fmt.accuracy(fix));
+                if (events.isEmpty())
+                    record
+                (host.fmt.source(fix.details) + " · " + host.fmt.accuracy(fix));
                 if (tools.page == InspectorTools.Page.ATTACHED && isOpen) tools.open(tools.page);
             }
             public void onError(LocationProblem problem) {
@@ -195,19 +193,6 @@ final class InspectorLocationServices {
             record(s(pv_risk_query) + " · " + (value == null ? s(pv_field_absent) : value));
         });
     }
-    private void services() {
-        layout.note(s(pv_background_task_hint));
-        backgroundRow = layout.command(layout.panel(), "backgroundService", s(pv_open_background), "", R.drawable.pv_pulse, false, () -> invoke(() -> {
-            if (background != null) { stopServices(); record(s(pv_stop_background)); return; }
-            Notification notification = host.locationServiceNotification();
-            if (notification == null) { record(s(pv_services_unavailable)); return; }
-            if (!ensureWatch()) return;
-            try {
-                background = host.runtime.operations.startBackground(2268, notification);
-                record(s(pv_open_background));
-            } catch (RuntimeException error) { stopServices(); throw error; }
-        }));
-    }
     private void hostServices() {
         LocationOperations ops = host.runtime.operations;
         LinearLayout group = layout.panel();
@@ -258,13 +243,14 @@ final class InspectorLocationServices {
     static GeoPoint parse(String text, CoordinateSystem system) { return InspectorCoordinateText.parse(text, system); }
     private void stopServices() {
         ++generation;
-        if (background != null) background.close();
         if (hotspot != null) hotspot.close();
         if (reminder != null) reminder.close();
         if (watch != null) watch.close();
-        background = hotspot = reminder = watch = null;
+        hotspot = reminder = watch = null;
     }
-    void releaseForeground() { if (background == null) stopServices(); }
+    void releaseForeground() {
+        stopServices();
+    }
     void leave() {
         isOpen = false;
         output = null;

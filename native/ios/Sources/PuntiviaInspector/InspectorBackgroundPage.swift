@@ -1,0 +1,67 @@
+import SwiftUI
+
+@MainActor struct InspectorBackgroundPage: View {
+    typealias UI = InspectorToolComponents
+    let screen: InspectorToolsScreen
+    @ObservedObject var state: InspectorBackgroundTask
+    private var t: InspectorText { screen.t }
+    var body: some View {
+        if screen.owner.runtime.hasConsent { content }
+        else {
+            VStack(alignment: .leading, spacing: 12) {
+                UI.row(t("history_consent")).toolPanel()
+                Button { screen.owner.accessAction() } label: { UI.action(t("grant")) }
+            }
+        }
+    }
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            UI.row(t(state.runs.first?.state ?? "background_idle"), hint: state.active ? t("background_lifetime") : nil)
+                .toolPanel().accessibilityIdentifier("puntivia.backgroundState")
+            if let run = state.runs.first {
+                UI.section(t("background_current"))
+                VStack(spacing: 0) {
+                    UI.row(t("background_started"), value: clock(run.started)); UI.rule
+                    UI.row(t("background_last_received"), value: run.lastReceived.map(clock) ?? t("background_no_observation")); UI.rule
+                    UI.row(t("background_received_count"), value: String(run.total), hint: counts(run)).accessibilityElement(children: .combine).accessibilityIdentifier("puntivia.backgroundCount").accessibilityValue(String(run.total)); UI.rule
+                    UI.row(t("background_background_count"), value: String(run.background)).accessibilityElement(children: .combine).accessibilityIdentifier("puntivia.backgroundReceived").accessibilityValue(String(run.background))
+                    if let end = run.ended { UI.rule; UI.row(t("background_ended"), value: clock(end)) }
+                    UI.rule
+                    Button { screen.owner.showBackgroundHistory(run) } label: { UI.row(t("background_records"), icon: "chevron") }
+                        .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.backgroundRecords")
+                }.toolPanel()
+                if let problem = run.problem { Text(problem).font(UI.font(13)).foregroundColor(UI.color(.pvBad)).padding(.top, 10) }
+            }
+            Text(t("background_observation_hint")).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.top, 12)
+            if state.runs.count > 1 {
+                UI.section(t("background_previous"))
+                LazyVStack(spacing: 0) {
+                    ForEach(Array(state.runs.dropFirst())) { run in
+                        Button { screen.owner.showBackgroundHistory(run) } label: {
+                            UI.row(clock(run.started), value: t(run.state), hint: counts(run), icon: "chevron")
+                        }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.backgroundRun." + run.id)
+                        if run.id != state.runs.last?.id { UI.rule }
+                    }
+                }.toolPanel()
+            }
+            if let error = state.storageError { Text(t("history_storage_failed") + " · " + error).font(UI.font(12)).foregroundColor(UI.color(.pvBad)).padding(.top, 12) }
+        }
+    }
+    private func clock(_ ms: Double) -> String {
+        Date(timeIntervalSince1970: ms / 1000).formatted(Date.FormatStyle(date: .numeric, time: .standard).locale(t.locale))
+    }
+    private func counts(_ run: InspectorBackgroundTask.Run) -> String {
+        t("history_accepted") + " \(run.accepted) · " + t("history_discarded") + " \(run.discarded) · " + t("history_error") + " \(run.errors)"
+    }
+}
+
+@MainActor struct InspectorBackgroundActions: View {
+    let screen: InspectorToolsScreen
+    @ObservedObject var state: InspectorBackgroundTask
+    var body: some View {
+        if screen.owner.runtime.hasConsent {
+            InspectorNavigationActions(t: screen.t, primary: .init(id: "backgroundService", title: screen.t(state.active ? "stop_background" : "open_background"),
+                perform: { if state.active { state.stop() } else { state.start() } }))
+        }
+    }
+}

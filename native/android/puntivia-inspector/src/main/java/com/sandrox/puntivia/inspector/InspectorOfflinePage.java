@@ -1,0 +1,257 @@
+package com.sandrox.puntivia.inspector;
+
+import static com.sandrox.puntivia.inspector.R.string.*;
+
+import android.content.DialogInterface;
+import android.content.res.ColorStateList;
+import android.text.*;
+import android.view.View;
+import android.widget.*;
+import com.sandrox.puntivia.map.OfflineMaps;
+import java.util.*;
+
+final class InspectorOfflinePage {
+    private final PuntiviaInspectorActivity host;
+    private final InspectorTools tools;
+    private final InspectorToolLayout layout;
+    private final InspectorOfflineMaps state;
+    private LinearLayout local, cities;
+    private TextView error, retry;
+    private final Map<Integer, InspectorToolLayout.Row> rows = new LinkedHashMap<>();
+    private final Map<Integer, ProgressBar> progress = new HashMap<>();
+    private final Map<Integer, ImageView> actions = new HashMap<>();
+    private String citySignature = "";
+    private InspectorSheet packageSheet;
+    private InspectorOfflineMaps.City managed;
+    private TextView menuPrimary;
+    InspectorOfflinePage(PuntiviaInspectorActivity host, InspectorTools tools, InspectorToolLayout layout) {
+        this.host = host;
+        this.tools = tools;
+        this.layout = layout;
+        state = host.offlineMaps();
+    }
+    private String s(int key) {
+        return layout.u.s(key);
+    }
+    void show() {
+        if (!host.runtime.hasConsent()) {
+            layout.button(layout.page, pv_grant, "offlineGrant", 0, host::accessAction, false);
+            return;
+        }
+        layout.note(s(pv_offline_scope));
+        error = layout.note("");
+        error.setTextColor(layout.u.bad);
+        retry = layout.u.button(pv_offline_refresh, "offlineRefresh", state::open);
+        layout.page.addView(retry);
+        layout.section(pv_offline_local);
+        local = layout.panel();
+        rows.clear();
+        progress.clear();
+        actions.clear();
+        layout.section(pv_offline_cities);
+        InspectorInputField input =
+            new InspectorInputField(layout.u, s(pv_offline_search), s(pv_offline_search)).search();
+        input.edit.setTag("puntivia.offlineSearch");
+        input.edit.setText(state.query);
+        layout.page.addView(input);
+        input.edit.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                state.search(s.toString());
+            }
+            public void afterTextChanged(Editable text) {}
+        });
+        cities = layout.u.column();
+        layout.page.addView(cities);
+        citySignature = "";
+        state.open();
+        update();
+    }
+    void update() {
+        if (tools.page != InspectorTools.Page.OFFLINE_MAPS || local == null || !host.isInspectorForeground()
+            || !layout.surface.isShown())
+            return;
+        error.setText(state.error);
+        error.setVisibility(state.error == null ? View.GONE : View.VISIBLE);
+        retry.setVisibility(state.error == null ? View.GONE : View.VISIBLE);
+        List<Integer> ids = new ArrayList<>();
+        for (InspectorOfflineMaps.Package value : state.packages)
+            ids.add(value.city.id);
+        if (!ids.equals(new ArrayList<>(rows.keySet())) || local.getChildCount() == 0) {
+            local.removeAllViews();
+            rows.clear();
+            progress.clear();
+            actions.clear();
+            if (state.packages.isEmpty())
+                layout.row(local, "offlineEmpty", s(pv_offline_empty), s(pv_offline_empty_hint), 0, null);
+            for (InspectorOfflineMaps.Package value : state.packages) {
+                InspectorToolLayout.Row row = layout.row(local, "offlinePackage." + value.city.id,
+                    value.city.name, "", R.drawable.pv_down, () -> menu(value.city));
+                rows.put(value.city.id, row);
+                ProgressBar bar = new ProgressBar(host, null, android.R.attr.progressBarStyleHorizontal);
+                bar.setMax(100);
+                bar.setProgressTintList(ColorStateList.valueOf(layout.u.accent));
+                LinearLayout words = (LinearLayout) row.name.getParent();
+                LinearLayout.LayoutParams bounds = new LinearLayout.LayoutParams(-1, layout.u.dp(4));
+                bounds.topMargin = layout.u.dp(10);
+                words.addView(bar, bounds);
+                progress.put(value.city.id, bar);
+                layout.rowAction(row, R.drawable.pv_download_circle, pv_download_package,
+                    "offlineAction." + value.city.id, false, () -> {
+                        InspectorOfflineMaps.Package current = state.find(value.city.id);
+                        if (current != null) {
+                            if (current.primary() != null)
+                                apply(current.primary(), value.city);
+                            else
+                                confirmRemoval(value.city);
+                        }
+                    });
+                actions.put(value.city.id, (ImageView) row.view.getChildAt(row.view.getChildCount() - 1));
+            }
+        }
+        for (InspectorOfflineMaps.Package value : state.packages) {
+            InspectorToolLayout.Row row = rows.get(value.city.id);
+            row.value(s(value.statusLabel()));
+            row.hint(detail(value));
+            ProgressBar bar = progress.get(value.city.id);
+            bar.setProgress(value.progress);
+            bar.setVisibility(
+                value.status == 1 || value.status == 2 || value.status == 3 || value.status == 10
+                    ? View.VISIBLE
+                    : View.GONE);
+            ImageView action = actions.get(value.city.id);
+            action.setVisibility(View.VISIBLE);
+            row.icon.setVisibility(value.primary() == null ? View.GONE : View.VISIBLE);
+            row.view.setClickable(value.primary() != null);
+            row.view.setFocusable(value.primary() != null);
+            action.setImageResource(value.primary() == null        ? R.drawable.pv_trash
+                    : value.primary() == OfflineMaps.Action.PAUSE  ? R.drawable.pv_pause_circle
+                    : value.primary() == OfflineMaps.Action.UPDATE ? R.drawable.pv_refresh
+                                                                   : R.drawable.pv_download_circle);
+            action.setImageTintList(
+                ColorStateList.valueOf(value.primary() == null ? 0xffa6382c : layout.u.accent));
+            action.setContentDescription(
+                s(value.primary() == null ? pv_remove_package : value.actionLabel()));
+            action.setTag("puntivia." + (value.primary() == null ? "offlineRemove." : "offlineAction.")
+                + value.city.id);
+        }
+        updateMenu();
+        // Progress callbacks update existing rows; only catalog membership or query changes rebuild it.
+        String signature = state.query + "|" + ids;
+        for (InspectorOfflineMaps.Package value : state.packages)
+            signature += "/" + value.status;
+        for (InspectorOfflineMaps.City value : state.results)
+            signature += "r" + value.id;
+        signature += "|" + state.catalog.size() + "|" + state.popular.size();
+        if (!signature.equals(citySignature)) {
+            citySignature = signature;
+            cities.removeAllViews();
+            if (!state.query.trim().isEmpty()) {
+                layout.gap(cities, 12);
+                if (state.results.isEmpty())
+                    layout.row(cities, "offlineNoCities", s(pv_offline_no_cities), "", 0, null);
+                else
+                    cityRows(layout.panel(cities), state.results);
+            } else {
+                if (!state.popular.isEmpty()) {
+                    heading(cities, pv_offline_popular);
+                    cityRows(layout.panel(cities), state.popular);
+                }
+                heading(cities, pv_offline_catalog);
+                if (state.catalog.isEmpty()) {
+                    layout.row(cities, "offlineCatalogEmpty", s(pv_offline_catalog_empty), "", 0, null);
+                    layout.button(cities, pv_offline_refresh, "offlineCatalogRefresh", R.drawable.pv_refresh,
+                        state::open, false);
+                } else
+                    cityRows(layout.panel(cities), state.catalog);
+            }
+        }
+    }
+    private void heading(LinearLayout parent, int key) {
+        TextView title = layout.text(s(key), 13, layout.u.sub, true);
+        title.setPadding(0, layout.u.dp(22), 0, layout.u.dp(8));
+        parent.addView(title);
+    }
+    private void cityRows(LinearLayout parent, List<InspectorOfflineMaps.City> values) {
+        for (InspectorOfflineMaps.City city : values) {
+            InspectorOfflineMaps.Package pkg = state.find(city.id);
+            InspectorToolLayout.Row row = layout.row(parent, "offlineCity." + city.id, city.name,
+                !city.children.isEmpty() ? ""
+                    : pkg == null        ? (city.bytes > 0 ? size(city.bytes) : s(pv_offline_size_unknown))
+                                         : s(pkg.statusLabel()),
+                city.children.isEmpty() ? 0 : R.drawable.pv_down, city.children.isEmpty() ? null : () -> {
+                    InspectorSheet sheet = new InspectorSheet(layout.u, city.name);
+                    cityRows(sheet.content, city.children);
+                    sheet.show();
+                });
+            if (!city.children.isEmpty())
+                row.value(Integer.toString(city.children.size()));
+            else if (pkg == null)
+                layout.rowAction(row, R.drawable.pv_download_circle, pv_download_package,
+                    "offlineDownload." + city.id, false, () -> apply(OfflineMaps.Action.DOWNLOAD, city));
+        }
+    }
+    private void menu(InspectorOfflineMaps.City city) {
+        InspectorOfflineMaps.Package pkg = state.find(city.id);
+        if (pkg == null)
+            return;
+        InspectorSheet sheet = new InspectorSheet(layout.u, city.name);
+        packageSheet = sheet;
+        managed = city;
+        menuPrimary = layout.u.button(pkg.actionLabel(), "offlinePrimary", () -> {
+            sheet.dialog.dismiss();
+            InspectorOfflineMaps.Package current = state.find(city.id);
+            if (current != null && current.primary() != null)
+                apply(current.primary(), city);
+        });
+        sheet.content.addView(menuPrimary);
+        layout.gap(sheet.content, 12);
+        TextView remove = layout.u.button(pv_remove_package, "remove_package", () -> {
+            sheet.dialog.dismiss();
+            confirmRemoval(city);
+        });
+        InspectorActionButton.style(
+            remove, layout.u, false, true, 10, InspectorActionButton.Elevation.NAVIGATION);
+        sheet.content.addView(remove);
+        sheet.show();
+    }
+    private void updateMenu() {
+        if (packageSheet == null || !packageSheet.dialog.isShowing() || managed == null)
+            return;
+        InspectorOfflineMaps.Package value = state.find(managed.id);
+        if (value == null) {
+            packageSheet.dialog.dismiss();
+            return;
+        }
+        menuPrimary.setVisibility(value.primary() == null ? View.GONE : View.VISIBLE);
+        menuPrimary.setText(s(value.actionLabel()));
+    }
+    private void confirmRemoval(InspectorOfflineMaps.City city) {
+        InspectorDialog dialog = new InspectorDialog(layout.u);
+        dialog.setTitle(pv_remove_package);
+        dialog.setMessage(city.name + "\n\n" + s(pv_remove_package_confirm));
+        dialog.setButton(DialogInterface.BUTTON_NEGATIVE, s(android.R.string.cancel), false, null);
+        dialog.setButton(DialogInterface.BUTTON_POSITIVE, s(pv_remove_package), true,
+            (d, which) -> apply(OfflineMaps.Action.REMOVE, city));
+        dialog.show();
+    }
+    private String size(long bytes) {
+        return bytes == 0 ? "0 B"
+            : bytes > 0   ? android.text.format.Formatter.formatFileSize(host, bytes)
+                          : s(pv_offline_size_unknown);
+    }
+    private String detail(InspectorOfflineMaps.Package value) {
+        if (value.status == 4)
+            return size(value.bytes)
+                + (value.update ? " · " + s(pv_offline_update_size) + " " + size(value.updateBytes) : "");
+        return value.progress + "% · " + size(value.bytes)
+            + (value.city.bytes > 0 ? " / " + size(value.city.bytes) : "");
+    }
+    private void apply(OfflineMaps.Action action, InspectorOfflineMaps.City city) {
+        if (state.apply(action, city))
+            host.notification.show(host.ui.toolbar, InspectorNotification.Kind.SUCCESS,
+                s(action == OfflineMaps.Action.REMOVE && state.find(city.id) == null
+                        ? pv_offline_removed
+                        : pv_offline_request_sent));
+    }
+}

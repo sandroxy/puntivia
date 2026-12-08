@@ -27,9 +27,9 @@ import SwiftUI
             case .attached: attached
             case .queries: queries
             case .indoor, .weak, .components: evidence
-            default: services
+            default: EmptyView()
             }
-            if [.queries, .services].contains(screen.page) {
+            if screen.page == .queries {
                 InspectorToolComponents.section(t("events_service"))
                 InspectorToolComponents.receipt(state.events.isEmpty ? t("none") : state.events.joined(separator: "\n"))
                     .accessibilityIdentifier("puntivia.serviceEvents")
@@ -71,12 +71,6 @@ import SwiftUI
                 action(key) { try state.query(key) }
             }
         }.toolPanel().padding(.top, 10)
-    }
-    @ViewBuilder private var services: some View {
-        Text(t("background_task_hint")).font(InspectorToolComponents.font(13)).foregroundColor(InspectorToolComponents.color(.pvSub)).padding(.bottom, 12)
-        VStack(spacing: 0) {
-            action(state.preparingBackground ? "cancel_preparation" : state.background == nil ? "open_background" : "stop_background", id: "backgroundService") { try state.toggleBackground() }
-        }.toolPanel()
     }
     @ViewBuilder private var evidence: some View {
         if screen.page == .weak {

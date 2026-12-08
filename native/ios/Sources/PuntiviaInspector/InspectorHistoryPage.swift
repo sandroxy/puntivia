@@ -17,17 +17,28 @@ import SwiftUI
                 content
             }
         } action: {
-            InspectorNavigationActions(t: t, secondary: [
-                .init(id: "historyDiagnostics", title: t("history_diagnostics"), icon: "waveform.path.ecg", perform: { screen.open(.historyDiagnostics) }),
-                .init(id: "historyClear", title: t("history_clear"), icon: "trash", enabled: screen.owner.runtime.hasConsent && history.page.total > 0, destructive: true,
-                      perform: { confirmsClear = true })
-            ])
+            InspectorNavigationActions(t: t, secondary: actions)
         }.alert(t("history_clear"), isPresented: $confirmsClear) {
             Button(t("history_clear"), role: .destructive) { history.clear() }
             Button(t("cancel"), role: .cancel) {}
         } message: { Text(t("history_clear_confirm")) }
     }
+    private var actions: [InspectorPageAction] {
+        var result = [InspectorPageAction(id: "historyDiagnostics", title: t("history_diagnostics"), icon: "waveform.path.ecg", perform: { screen.open(.historyDiagnostics) })]
+        if history.task == nil {
+            result.append(.init(id: "historyClear", title: t("history_clear"), icon: "trash", enabled: screen.owner.runtime.hasConsent && history.page.total > 0,
+                destructive: true, perform: { confirmsClear = true }))
+        }
+        return result
+    }
     @ViewBuilder private var content: some View {
+        if let title = history.taskTitle {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title).font(UI.font(15, .semibold))
+                Button { history.selectTask(nil) } label: { UI.action(t("background_all_records")) }
+                    .accessibilityIdentifier("puntivia.historyClearTaskFilter")
+            }.padding(.bottom, 14)
+        }
         HStack(alignment: .firstTextBaseline) {
             Text(String(history.page.total)).font(UI.font(28, .semibold)).monospacedDigit()
             Text(t("history_count")).font(UI.font(13)).foregroundColor(UI.color(.pvSub))

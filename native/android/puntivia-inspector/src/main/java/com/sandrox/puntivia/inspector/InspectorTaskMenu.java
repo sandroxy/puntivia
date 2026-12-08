@@ -37,8 +37,9 @@ final class InspectorTaskMenu {
         layout.section(pv_long_tasks);
         LinearLayout ongoing = layout.panel();
         link(ongoing, Page.FENCES, pv_fence_monitor, "fence_monitor", pv_fence_hint);
-        link(ongoing, Page.SERVICES, pv_provider_services, "provider_services", 0);
-        link(ongoing, Page.OFFLINE_MAPS, pv_offline_maps, "offline_maps", 0);
+        link(ongoing, Page.SERVICES, pv_provider_services, "provider_services", pv_background_entry_hint);
+        layout.section(pv_map_resources);
+        link(layout.panel(), Page.OFFLINE_MAPS, pv_offline_maps, "offline_maps", pv_offline_entry_hint);
         layout.section(pv_specialized_checks);
         link(layout.panel(), Page.LOCATION_LAB, pv_workbench_location, "workbench_location", pv_advanced_hint);
     }

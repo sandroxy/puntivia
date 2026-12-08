@@ -84,7 +84,7 @@ final class ToolUpdates: ObservableObject {}
   override func viewWillAppear(_ animated: Bool) {
     super.viewWillAppear(animated)
     if page == .history { owner.history.reload() }
-    if [.mapLab, .mapExamples, .routes, .offline].contains(page) { mapTools.open(on: self) }
+    if [.mapLab, .mapExamples, .routes].contains(page) { mapTools.open(on: self) }
     refreshValues()
   }
   override func viewWillDisappear(_ animated: Bool) {
@@ -108,7 +108,7 @@ final class ToolUpdates: ObservableObject {}
     navigationController?.pushViewController(next, animated: true)
   }
   func open(_ page: Page) {
-    if [.mapLab, .mapExamples, .mapSearch, .routes, .offline].contains(page) { owner.openMapTool(page); return }
+    if [.mapLab, .mapExamples, .mapSearch, .routes].contains(page) { owner.openMapTool(page); return }
     if page == .settings {
       let editor = owner.configurationEditor
       editor.load(owner.runtime)

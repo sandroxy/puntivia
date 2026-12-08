@@ -65,6 +65,8 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     let runtime: PuntiviaLocation
     let policy: InspectorMapHost?
     let display: InspectorDisplay
+    lazy var offlineMaps = InspectorOfflineMaps(owner: self)
+    lazy var backgroundTask = InspectorBackgroundTask(owner: self)
     let history: InspectorHistory
     private(set) var copy: InspectorText
     private let requestAccess: (() -> Void)?
@@ -107,6 +109,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         mapPreferences = InspectorMapPreferences(persistent: mapHost != nil && displayEnvironment == nil)
         self.copy = InspectorText(locale: display.locale)
         super.init(nibName: nil, bundle: nil)
+        history.taskForObservation = { [weak self] sample, configuration in self?.backgroundTask.observe(sample, configuration: configuration) }
         if mapHost != nil {
             do { try InspectorConfigurationEditor.apply(InspectorConfigurationEditor.current(runtime), to: runtime) }
             catch { configurationEditor.error = error.localizedDescription }
@@ -291,6 +294,8 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     public func disconnect() {
         sleepUI()
         fences.stop(reason: "hostClosed")
+        backgroundTask.stop(reason: "background_host_ended")
+        offlineMaps.close()
         closeMapWorkspaces()
         history.close()
         toolScreens.forEach { $0.locationTools.leave() }
@@ -317,6 +322,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         refresh()
     }
     @objc private func sleepUI() {
+        backgroundTask.save(force: true)
         foreground = false
         checkingServices += 1
         services = nil
@@ -353,6 +359,8 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         }
     }
     private func clearPrivate() {
+        backgroundTask.stop(reason: "background_access_ended")
+        offlineMaps.close()
         fences.stop(reason: "consentWithdrawn"); closeMapWorkspaces(); drawings.clear()
         mapPreferences.clear()
         configurationEditor.reset()
@@ -366,6 +374,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         updateDock()
         guard foreground else { return }
         if !authorized || services == false {
+            backgroundTask.stop(reason: "background_access_ended")
             mapScreen.loseAccess()
             toolScreens.forEach { $0.locationTools.clear() }
             stopToolRequests()
@@ -438,9 +447,13 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         navigation.pushViewController(detail, animated: false); selectedIndex = 1; refresh()
         if result == nil { detail.lookupNearby() }
     }
+    func showBackgroundHistory(_ run: InspectorBackgroundTask.Run) {
+        history.selectTask(run.id, title: copy("provider_services") + " · " + copy.clock(Date(timeIntervalSince1970: run.started / 1000)))
+        historyNavigation.popToRootViewController(animated: false); selectTab(2)
+    }
     func mapTools(for page: InspectorToolsScreen.Page) -> InspectorMapLab {
         let family = [.routes, .navConditions].contains(page) ? "routes"
-            : page == .mapSearch ? "places" : page == .offline ? "offline"
+            : page == .mapSearch ? "places"
             : page == .mapExamples ? "examples" : "objects"
         if let workspace = mapWorkspaces[family] { return workspace }
         let workspace = InspectorMapLab(owner: self); mapWorkspaces[family] = workspace; return workspace

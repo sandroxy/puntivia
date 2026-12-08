@@ -11,11 +11,6 @@ import UIKit
         let id, title, detail: String
         let action: () -> Void
     }
-    struct City: Identifiable {
-        let id: Int32
-        let name: String
-        let installed: Bool
-    }
 
     unowned let owner: PuntiviaInspectorController
     private weak var screen: InspectorToolsScreen?
@@ -31,7 +26,6 @@ import UIKit
     @Published private(set) var rows = [Row]()
     @Published private(set) var routePlans = [InspectorRoutePlan]()
     private var routeSegments = [InspectorRouteRenderer.Segment]()
-    @Published var selectedCity: City?
     @Published var city = "" { didSet { if oldValue != city { invalidateQuery() } } }
     static let routeModes = ["plan_walk", "plan_cycle", "plan_drive", "plan_transit"]
     @Published var routeMode = 0 { didSet { if oldValue != routeMode { invalidateQuery() } } }
@@ -66,7 +60,7 @@ import UIKit
     @Published private(set) var routeVisible = false
     @Published var chosenRoute: Int?
     private(set) var examples: InspectorMapExamples?
-    private var search: PuntiviaSearch?, request: Subscription?, packages: OfflineMaps?
+    private var search: PuntiviaSearch?, request: Subscription?
     private var queryRevision = 0
     var canQuery: Bool {
         guard page == .routes else { return false }
@@ -99,15 +93,8 @@ import UIKit
         }
     }
     private func open() {
-        guard runtime.hasConsent, map == nil, packages == nil else { return }
+        guard runtime.hasConsent, map == nil else { return }
         perform {
-            if page == .offline {
-                packages = try OfflineMaps(runtime: runtime) { [weak self] e in
-                    guard let self else { return }
-                    self.message = "\(self.t.clock(e.receivedAt)) · \(e.type) · \(e.state)"
-                }
-                return
-            }
             let surface = try owner.mapScreen.toolSurface(for: self)
             map = surface
             if [.mapLab, .mapExamples].contains(page) { examples = try InspectorMapExamples(state: self, map: surface) }
@@ -216,7 +203,6 @@ import UIKit
     }
     func surfaceClosed() { examples?.close(); examples = nil; routeRenderer.release(); map = nil; ready = false }
     func mapReady() {
-        if page == .offline { return }
         if map == nil {
             open()
             perform {
@@ -540,36 +526,17 @@ import UIKit
             }
         }
     }
-    func catalog(installed: Bool) throws {
-        guard let packages else { return }
-        if installed {
-            rows = try packages.installed().map { cityRow($0.cityID, $0.cityName, "\($0.ratio)%", true) }
-        } else {
-            rows = try packages.cities(named: city).map { cityRow($0.cityID, $0.cityName, "\($0.cityID)", false) }
-        }
-        message = t(installed ? "packages_installed" : "run_catalog") + " · \(rows.count)"
-    }
-    private func cityRow(_ id: Int32, _ name: String?, _ detail: String, _ installed: Bool) -> Row {
-        let record = City(id: id, name: name ?? "—", installed: installed)
-        return Row(id: "city\(id)", title: record.name, detail: detail) { [weak self] in self?.selectedCity = record }
-    }
-    func applyPackage(_ action: OfflineMaps.Action, to city: City) throws {
-        guard let packages else { return }
-        let accepted = try packages.apply(action, cityID: city.id)
-        message = city.name + " · " + String(accepted)
-    }
     func close() {
         examples?.close(); examples = nil
         request?.close(); request = nil
         search?.close(); search = nil
-        packages?.close(); packages = nil
         if editingDrawing, let map {
             try? InspectorGeometryRenderer.clearDraft(on: map)
             if let objectID, let object = drawings.objects.first(where: { $0.id == objectID }) { try? object.draw(on: map, accent: owner.display.accent) }
         }
         owner.mapScreen.releaseWorkspace(self)
         map = nil
-        rows = []; ready = false; message = ""; selectedCity = nil
+        rows = []; ready = false; message = ""
         queryPhase = .idle; queryTechnical = ""
         editingDrawing = false; editingVertex = nil; vertexHistory = []; routePlans = []; routeSegments = []
         objectID = nil; objectName = ""; vertices = []; kind = .point
