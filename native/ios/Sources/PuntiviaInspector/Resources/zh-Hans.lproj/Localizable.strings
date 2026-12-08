@@ -524,8 +524,8 @@
 "new_object" = "新建地图对象";
 "object_name" = "对象名称";
 "add_center" = "添加顶点";
-"remove_object" = "移除对象";
-"restore_object" = "撤销移除";
+"remove_object" = "删除对象";
+"restore_object" = "撤销删除";
 "selected_route" = "所选路线";
 "choose_vertices" = "顶点";
 "route_geometry" = "路线几何";
@@ -957,17 +957,17 @@
 "star" = "加星标";
 "unstar" = "取消星标";
 "starred_notice" = "已保存到星标";
-"star_removed" = "已取消星标";
+"star_removed" = "已取消星标，移至绘制";
 "star_error" = "星标保存失败，请重试";
 "stars_empty" = "还没有星标，可从地图选点或绘制图形添加";
-"star_delete_confirm" = "从本机星标删除此项？地图上已显示的图形会保留。";
+"star_delete_confirm" = "删除此对象及其星标记录？地图上的对应图形也会移除。";
 "star_details" = "星标详情";
 "star_show" = "在地图显示";
 "star_edit" = "编辑图形";
 "drawing_done" = "完成";
 "star_point" = "星标此点";
 "drawings_remove" = "移除绘制图形";
-"drawings_clear_confirm" = "移除地图上的全部手工图形？已保存的星标会保留。";
+"drawings_clear_confirm" = "删除本次绘制的全部对象？已保存的星标、路线和其他图层不受影响。";
 "route_start_marker" = "起";
 "route_end_marker" = "终";
 "place_unavailable" = "暂无可用地点";
@@ -989,17 +989,16 @@
 "route_segment_alternatives" = "同段其他可乘线路：";
 "route_preview_failed" = "暂时无法在地图绘制此路线";
 "route_partial_geometry" = "部分路段未提供路线坐标，地图仅显示已提供的部分";
-"drawing_options" = "图形操作";
 "drawing_rename" = "修改名称";
-"drawing_edit" = "调整图形";
+"drawing_edit" = "编辑顶点";
 "star_edit_point" = "修改位置";
 "drawing_resume" = "继续绘制";
 "drawing_adjust_vertex" = "顶点";
 "drawing_vertex" = "第 %d 个顶点";
-"drawing_replace_vertex" = "确认位置";
+"drawing_replace_vertex" = "调整到这里";
 "drawing_saved" = "已完成绘制";
 "star_renamed" = "已修改名称";
-"object_removed" = "已从地图移除";
+"object_removed" = "已删除对象";
 
 "drawing_finish_first" = "先完成或取消当前绘制";
 "route_end" = "终点";
@@ -1007,7 +1006,7 @@
 
 "drawing_point_hint" = "移动地图，将准星对准目标位置。";
 
-"drawing_editing_vertex" = "正在调整顶点 %d";
+"drawing_editing_vertex" = "调整第 %d 个顶点";
 
 "drawn_object" = "绘制对象";
 

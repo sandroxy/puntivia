@@ -56,14 +56,18 @@ struct InspectorButtonSurface: ViewModifier {
 
 /// Grouped rows highlight their full hit area without moving adjacent separators.
 struct InspectorRowStyle: ButtonStyle {
+  var fillsSheet = true
+  @Environment(\.inspectorSheetContent) private var sheet
   @Environment(\.colorScheme) private var scheme
   @Environment(\.isEnabled) private var enabled
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
+      .padding(.horizontal, sheet && fillsSheet ? 20 : 0)
       .opacity(enabled ? 1 : 0.5)
       .overlay((scheme == .dark ? Color.white : Color.black)
         .opacity(configuration.isPressed && enabled ? 0.06 : 0).allowsHitTesting(false))
       .contentShape(Rectangle())
+      .padding(.horizontal, sheet && fillsSheet ? -20 : 0)
   }
 }
 

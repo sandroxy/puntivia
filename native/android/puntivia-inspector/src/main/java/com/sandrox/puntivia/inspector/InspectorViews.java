@@ -307,13 +307,17 @@ final class InspectorViews {
         for (TextView button : new TextView[]{drawingSave, drawingCancel, drawingAdd, drawingUndo}) {
             button.setMinHeight(dp(44)); InspectorActionButton.style(button, this, false, false, 22);
         }
-        InspectorActionButton.style(drawingSave, this, true, false, 22);
+        InspectorActionButton.style(drawingAdd, this, false, false, 10,InspectorActionButton.Elevation.EMBEDDED);
+        InspectorActionButton.style(drawingSave, this, true, false, 22,InspectorActionButton.Elevation.NAVIGATION);
+        InspectorActionButton.style(drawingCancel, this, false, false, 22,InspectorActionButton.Elevation.NAVIGATION);
+        InspectorActionButton.style(drawingUndo, this, false, false, 22,InspectorActionButton.Elevation.NAVIGATION);
         toolbar.addView(new View(context), new LinearLayout.LayoutParams(0, 1, 1));
-        toolbar.addView(drawingCancel); LinearLayout.LayoutParams saveMargin = new LinearLayout.LayoutParams(-2, -2); saveMargin.leftMargin = dp(6);
+        toolbar.addView(drawingCancel);
+        LinearLayout.LayoutParams undoBounds = new LinearLayout.LayoutParams(-2, -2); undoBounds.leftMargin = dp(6); toolbar.addView(drawingUndo, undoBounds); LinearLayout.LayoutParams saveMargin = new LinearLayout.LayoutParams(-2, -2); saveMargin.leftMargin = dp(6);
         toolbar.addView(drawingSave, saveMargin);
         LinearLayout actions = row(); actions.addView(drawingAdd, new LinearLayout.LayoutParams(0, -2, 1));
         actions.setClipChildren(false);
-        LinearLayout.LayoutParams undoMargin = new LinearLayout.LayoutParams(0, -2, 1); undoMargin.leftMargin = dp(8); actions.addView(drawingUndo, undoMargin);
+
         android.graphics.drawable.Drawable undo=context.getDrawable(R.drawable.pv_undo);undo.setTint(accent);undo.setBounds(0,0,dp(18),dp(18));drawingUndo.setCompoundDrawables(undo,null,null,null);drawingUndo.setCompoundDrawablePadding(dp(6));
         drawingPanel.addView(actions);
         LinearLayout properties = row();
@@ -434,7 +438,7 @@ final class InspectorViews {
         boolean editing = editor != null;
         drawingPanel.setVisibility(editing ? View.VISIBLE : View.GONE);
         drawingCrosshair.setVisibility(editing ? View.VISIBLE : View.GONE);
-        drawingSave.setVisibility(editing ? View.VISIBLE : View.GONE); drawingCancel.setVisibility(editing ? View.VISIBLE : View.GONE);
+        drawingSave.setVisibility(editing ? View.VISIBLE : View.GONE); drawingCancel.setVisibility(editing ? View.VISIBLE : View.GONE); drawingUndo.setVisibility(editing ? View.VISIBLE : View.GONE);
         card.setVisibility(editing ? View.GONE : View.VISIBLE);
         toolbar.getChildAt(1).setVisibility(editing ? View.GONE : View.VISIBLE);
         if (editing) {

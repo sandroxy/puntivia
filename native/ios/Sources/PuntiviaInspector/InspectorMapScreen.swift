@@ -123,7 +123,7 @@ import SwiftUI
         for button in [drawingCancel, drawingSave, drawingAdd, drawingUndo] {
             button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         }
-        for button in [drawingCancel, drawingSave] { toolbar.addArrangedSubview(button) }
+        for button in [drawingCancel, drawingUndo, drawingSave] { toolbar.addArrangedSubview(button) }
         drawingCancel.addAction(UIAction { [weak self] _ in self?.drawing?.cancelDrawing() }, for: .touchUpInside)
         drawingSave.addAction(UIAction { [weak self] _ in self?.drawing?.saveDrawing() }, for: .touchUpInside)
         drawingAdd.addAction(UIAction { [weak self] _ in
@@ -147,9 +147,9 @@ import SwiftUI
         drawingPanel.layoutMargins = .init(top: 14, left: 14, bottom: 14, right: 14)
         drawingPanel.backgroundColor = .pvPane; drawingPanel.layer.cornerRadius = 23; drawingPanel.layer.borderWidth = 1
         drawingPanel.translatesAutoresizingMaskIntoConstraints = false
-        let drawingActions = UIStackView(arrangedSubviews: [drawingAdd, drawingUndo]); drawingActions.spacing = 8
+        let drawingActions = UIStackView(arrangedSubviews: [drawingAdd]); drawingActions.spacing = 8
         drawingActions.distribution = .fillEqually
-        drawingRename.setImage(UIImage(systemName: "pencil"), for: .normal)
+        drawingRename.setImage(InspectorStyle.icon("edit", size: 20), for: .normal)
         drawingRename.accessibilityIdentifier = "puntivia.drawingRename"; drawingRename.accessibilityLabel = t("drawing_rename")
         drawingRename.widthAnchor.constraint(equalToConstant: 44).isActive = true
         drawingRename.heightAnchor.constraint(equalToConstant: 44).isActive = true
@@ -176,8 +176,8 @@ import SwiftUI
             self.owner.mapTools(for: .mapLab).editDrawing(shape)
         }, for: .touchUpInside)
         geometryRemove.addAction(UIAction { [weak self] _ in
-            guard let self, let shape = self.context.shape, let map = self.map else { return }
-            self.owner.mapTools(for: .mapLab).perform { try self.owner.drawings.remove(shape.id, on: map); self.refreshObjects() }
+            guard let self, let shape = self.context.shape else { return }
+            self.owner.mapTools(for: .mapLab).deleteDrawing(shape)
         }, for: .touchUpInside)
         sheet.details.addArrangedSubview(geometryActions)
         readings.radius.addAction(UIAction { [weak self] _ in
@@ -193,7 +193,11 @@ import SwiftUI
             self.toggleArea(from: self) { self.render() } }, for: .touchUpInside)
         readings.star.addAction(UIAction { [weak self] _ in
             guard let self else { return }
-            if let shape = self.context.shape { self.owner.mapTools(for: .mapLab).starDrawing(shape); return }
+            if let shape = self.context.shape {
+                let state = self.owner.mapTools(for: .mapLab)
+                if let star = shape.saved { state.unstarDrawing(star) } else { state.starDrawing(shape) }
+                return
+            }
             guard var place = self.resolvedSelectedPlace ?? self.currentPlace else { return }
             if self.resolvedSelectedPlace == nil { place.name = "" }
             self.readings.star.isEnabled = false
@@ -397,6 +401,7 @@ import SwiftUI
         ensureMap(appear: owner.selectedIndex == 0)
         guard let map else { throw mapError ?? LocationProblem("mapUnavailable", stage: "map") }
         map.view.tintColor = owner.display.accent
+        owner.drawings.accent = owner.display.accent
         workspaces.add(workspace)
         return map
     }
@@ -464,7 +469,6 @@ import SwiftUI
         let history = InspectorMapContext.history(record, original: points.original, display: points.display)
         showWorkspace { [weak self] _ in self?.pick(points.display, context: history) }
     }
-    func detachStar(_ id: String) { refreshObjects() }
     func refreshObjects() {
         if let previous = context.shape {
             context = owner.drawings.objects.first(where: { $0.id == previous.id }).map(InspectorMapContext.drawing) ?? .device
@@ -479,7 +483,7 @@ import SwiftUI
         showWorkspace { [weak self] map in
             guard let self else { return }
             try self.owner.drawings.select(shape.id, on: map)
-            try shape.draw(on: map, selected: true)
+            try shape.draw(on: map, accent: owner.display.accent, selected: true)
             self.render()
             if focus {
                 if shape.kind == .point, let point = shape.points.first {
@@ -834,35 +838,37 @@ import SwiftUI
         drawingCrosshair.isHidden = !editing
         if let map {
             map.view.tintColor = owner.display.accent
+            owner.drawings.accent = owner.display.accent
             do {
                 try owner.drawings.select(editing ? nil : context.shape?.id, on: map, excluding: drawing?.objectID)
                 if geometryAccent != owner.display.accent {
                     geometryAccent = owner.display.accent
                     try owner.drawings.render(on: map, excluding: drawing?.objectID)
                     drawingCrosshair.image = InspectorGeometryRenderer.crosshair(accent: owner.display.accent)
-                    if let drawing { try InspectorGeometryRenderer.draft(drawing.vertices, kind: drawing.kind, active: drawing.editingVertex, on: map) }
+                    if let drawing { try InspectorGeometryRenderer.draft(drawing.vertices, kind: drawing.kind, active: drawing.editingVertex, on: map, accent: owner.display.accent) }
                 }
                 let point = editing || context.shape != nil ? nil : selected
                 if point?.latitude != renderedSelection?.latitude || point?.longitude != renderedSelection?.longitude || point?.coordinateSystem != renderedSelection?.coordinateSystem {
-                    if let point { try InspectorGeometryRenderer.marker(InspectorGeometryRenderer.selectionID, point: point, on: map, selected: true) }
+                    if let point { try InspectorGeometryRenderer.marker(InspectorGeometryRenderer.selectionID, point: point, on: map, accent: owner.display.accent, selected: true) }
                     else { try map.removeObject(InspectorGeometryRenderer.selectionID) }
                     renderedSelection = point
                 }
             } catch let error as LocationProblem { mapError = error } catch { mapError = LocationProblem("drawingFailed", stage: "drawing") }
         }
         (toolbar.arrangedSubviews.first as? UIStackView)?.arrangedSubviews.last?.isHidden = editing
-        drawingPanel.isHidden = !editing; drawingSave.isHidden = !editing; drawingCancel.isHidden = !editing
+        drawingPanel.isHidden = !editing; drawingSave.isHidden = !editing; drawingCancel.isHidden = !editing; drawingUndo.isHidden = !editing
         sheet.isHidden = editing; north.isHidden = editing
         positionRecenter(editing: editing)
         if let drawing, editing {
             drawingTitle.text = drawing.displayName
-            drawingNote.text = drawing.kind == .point ? t("drawing_point_hint") : drawing.editingVertex.map { String(format: t("drawing_editing_vertex"), $0 + 1) } ?? String(format: t("geometry_point_count"), drawing.vertices.count)
+            drawingNote.text = drawing.kind == .point ? t("drawing_point_hint") : drawing.editingVertex.map { String(format: t("drawing_editing_vertex"), $0 + 1) + "\n" + t("drawing_point_hint") } ?? String(format: t("geometry_point_count"), drawing.vertices.count)
             drawingControls?.view.isHidden = drawing.kind == .point || drawing.vertices.isEmpty
             drawingAdd.isHidden = drawing.kind == .point; drawingUndo.isHidden = drawing.kind == .point
             drawingRename.isEnabled = !drawing.savingDrawing
             InspectorStyle.capsule(drawingSave, title: t(drawing.starID == nil ? "drawing_done" : "save"), symbol: "check", primary: true)
             InspectorStyle.capsule(drawingCancel, title: t("cancel"), symbol: "close")
             InspectorStyle.capsule(drawingAdd, title: t(drawing.editingVertex == nil ? "add_center" : "drawing_replace_vertex"), symbol: "target")
+            InspectorStyle.action(drawingAdd, radius: 10, fontSize: 13, elevated: false)
             InspectorStyle.capsule(drawingUndo, title: t("undo_vertex"), symbol: "undo")
             drawingSave.isEnabled = !drawing.savingDrawing && (drawing.kind == .point ? map?.isReady == true : drawing.vertices.count >= drawing.kind.rawValue + 1)
             drawingCancel.isEnabled = !drawing.savingDrawing
@@ -972,8 +978,9 @@ import SwiftUI
         readings.render(point: allowed ? shown : nil, picked: picked, label: spoken, fields: allowed ? fields : [], technical: technical, text: t)
         geometryActions.isHidden = object == nil
         readings.showGeometry(object != nil && object?.kind != .point)
-        readings.star.isEnabled = context.star == nil
-        if context.star != nil { readings.star.setTitle(t("star_saved"), for: .normal) }
+        readings.star.isEnabled = object.map { !owner.drawings.changing.contains($0.id) } ?? true
+        geometryEdit.setTitle(t(object?.kind == .point ? "star_edit_point" : "drawing_edit"), for: .normal)
+        if context.star != nil { readings.star.setTitle(t("unstar"), for: .normal) }
         else if object != nil && object?.kind != .point { readings.star.setTitle(t("star"), for: .normal) }
         readings.showRange(picked && selected != nil && history == nil); readings.radius.isHidden = history != nil || !referenceArea
         readings.setAddress(history == nil && shown != nil ? context.address ?? address.address ?? t(address.failed ? "address_missing" : "address_loading") : nil, retry: address.failed, text: t)

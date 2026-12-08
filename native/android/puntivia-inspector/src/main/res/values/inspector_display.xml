@@ -140,8 +140,8 @@
     <string name="pv_new_object">New map object</string>
     <string name="pv_object_name">Object name</string>
     <string name="pv_add_center">Add vertex</string>
-    <string name="pv_remove_object">Remove object</string>
-    <string name="pv_restore_object">Undo removal</string>
+    <string name="pv_remove_object">Delete object</string>
+    <string name="pv_restore_object">Undo deletion</string>
     <string name="pv_selected_route">Selected route</string>
     <string name="pv_choose_vertices">Vertices</string>
     <string name="pv_route_geometry">Route geometry</string>

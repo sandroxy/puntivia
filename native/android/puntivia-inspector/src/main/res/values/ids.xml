@@ -1,3 +1,8 @@
 <resources>
     <item name="puntivia_row" type="id"/>
+    <item type="id" name="pv_row_surface"/>
+    <item type="id" name="pv_group_surface"/>
+    <item type="id" name="pv_row_divider"/>
+    <item type="id" name="pv_sheet_prepared"/>
+    <item type="id" name="pv_row_container"/>
 </resources>

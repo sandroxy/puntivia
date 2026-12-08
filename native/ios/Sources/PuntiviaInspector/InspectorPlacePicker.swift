@@ -180,8 +180,8 @@ extension PuntiviaInspectorController {
     do {
       let state = mapTools(for: .mapLab)
       let shape = try drawings.importStar(item, runtime: runtime)
-      let surface = try mapScreen.toolSurface(for: state)
-      try shape.draw(on: surface)
+      let surface = try state.drawingSurface()
+      try shape.draw(on: surface, accent: display.accent)
       if focus { mapScreen.showDrawing(shape) }
       else { mapScreen.refreshObjects() }
     } catch { stateNotification(error) }

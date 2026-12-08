@@ -151,7 +151,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         catch (RuntimeException error) { notification.show(ui.toolbar, InspectorNotification.Kind.ERROR, error.getMessage()); }
     }
     void starDisplayedPoint() {
-        if(context.drawing!=null){context.drawing.star(context.objectID,context.shape);return;}
+        if(context.drawing!=null){if(context.shape.star!=null)context.drawing.unstar(context.shape.star,() -> {});else context.drawing.star(context.objectID,context.shape);return;}
         InspectorPlace point = selectedPlace();
         if (point == null && fix != null) point = new InspectorPlace(fix.coordinate,"",deviceAddress.result==null?"":deviceAddress.result.formatted,"");
         if (point == null) return;
@@ -1059,8 +1059,9 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         ui.readings.update(allowed ? shown : null, picked, spoken, fields, technical);
         ui.geometryActions.setVisibility(object==null?View.GONE:View.VISIBLE);
         ui.readings.showGeometry(object!=null&&object.type!=0);
-        ui.readings.star.setEnabled(context.star == null);
-        ui.readings.star.setText(context.star != null ? pv_star_saved : object!=null&&object.type!=0?pv_star:pv_star_point);
+        ui.readings.star.setEnabled(true);
+        ui.geometryEdit.setText(object!=null&&object.type==0?pv_star_edit_point:pv_drawing_edit);
+        ui.readings.star.setText(context.star != null ? pv_unstar : object!=null&&object.type!=0?pv_star:pv_star_point);
         ui.readings.rangeActions.setVisibility(picked && context.point!=null && record == null ? View.VISIBLE : View.GONE);
         ui.readings.radius.setVisibility(referenceArea ? View.VISIBLE : View.GONE);
         showAddress(ui.readings.address, address, record == null ? shown : null, !picked);

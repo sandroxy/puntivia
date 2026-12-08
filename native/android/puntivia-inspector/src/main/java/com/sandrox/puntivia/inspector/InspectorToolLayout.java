@@ -69,7 +69,7 @@ final class InspectorToolLayout {
     }
     void line(LinearLayout parent, int insetDp) {
         View v = new View(u.context);
-        v.setBackgroundColor(u.outline); v.setAlpha(.65f);
+        v.setBackgroundColor(u.outline); v.setAlpha(.65f); v.setTag(R.id.pv_row_divider,true);
         LinearLayout.LayoutParams bounds = new LinearLayout.LayoutParams(MATCH_PARENT, Math.max(1, Math.round(.5f * u.context.getResources().getDisplayMetrics().density)));
         bounds.leftMargin = bounds.rightMargin = u.dp(insetDp);
         parent.addView(v, bounds);
@@ -137,12 +137,16 @@ final class InspectorToolLayout {
         page.addView(heading); gap(page,9);
     }
     LinearLayout panel() {
+        return panel(page);
+    }
+    LinearLayout panel(LinearLayout parent) {
         LinearLayout group = u.column();
         android.graphics.drawable.GradientDrawable surface=u.shape(u.surface,16,false);
         surface.setStroke(Math.max(1,Math.round(.5f*u.context.getResources().getDisplayMetrics().density)),u.outline);
         group.setBackground(surface);
+        group.setTag(R.id.pv_group_surface,true);
         group.setClipToOutline(true);
-        page.addView(group);
+        parent.addView(group);
         return group;
     }
     void placePair(LinearLayout first, LinearLayout second, String id, Runnable swap) {
@@ -190,6 +194,7 @@ final class InspectorToolLayout {
         if (box.getChildCount() > 0)
             line(box, horizontalInsetDp);
         LinearLayout r = u.row(), words = u.column();
+        r.setTag(R.id.pv_row_surface,true);
         r.setMinimumHeight(u.dp(52));
         r.setPadding(u.dp(horizontalInsetDp), u.dp(13), u.dp(horizontalInsetDp), u.dp(13));
         TextView name = text(title, 15, u.ink, false), sub = text("", 12, u.sub, false),
@@ -330,7 +335,7 @@ final class InspectorToolLayout {
     }
     void menu(String title, String[] names, String[] ids, int selected, java.util.function.IntConsumer change) {
         InspectorSheet sheet = new InspectorSheet(u, title);
-        LinearLayout options = u.column();
+        LinearLayout options = u.column(); options.setTag(R.id.pv_row_container,true);
         sheet.content.addView(options);
         for (int i = 0; i < names.length; i++) {
             final int index = i;

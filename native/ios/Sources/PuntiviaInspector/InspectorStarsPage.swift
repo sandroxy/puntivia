@@ -5,55 +5,28 @@ import SwiftUI
     let screen: InspectorToolsScreen
     @ObservedObject var stars: InspectorStars
     @State private var query = ""
-    @State private var selected: InspectorStar?
-    @State private var removing: InspectorStar?
-    @State private var confirms = false
-    @State private var afterDismiss: (() -> Void)?
     private var t: InspectorText { screen.t }
     var body: some View {
       VStack(spacing: 0) {
-        InspectorInputField(t: t, title: t("stars"), placeholder: t("star_search_hint"), id: "starsSearch", text: $query, kind: .search)
+        InspectorInputField(t: t, title: t("search_action"), placeholder: t("star_search_hint"), id: "starsSearch", text: $query, kind: .search)
         if let error = stars.error { Text(error).foregroundColor(UI.color(.pvBad)).padding(.top, 14) }
         if stars.entries.isEmpty && !stars.busy { Text(t("stars_empty")).font(UI.font(13)).foregroundColor(UI.color(.pvSub)).padding(.top, 16) }
         LazyVStack(spacing: 0) {
             ForEach(Array(stars.entries.enumerated()), id: \.element.id) { index, item in
                 if index > 0 { UI.rule }
-                HStack(spacing: 0) {
-                    Button { screen.owner.showStar(item) } label: {
-                        UI.row(item.title, hint: item.kind == 0 ? item.listDetail : t(item.kind == 1 ? "line_shape" : "polygon_shape"), icon: "map")
-                    }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.star\(index)")
-                    Button { rename(item) } label: { Image(systemName: "pencil").frame(width: 44, height: 44).contentShape(Rectangle()) }
-                        .buttonStyle(InspectorRowStyle()).accessibilityLabel(t("drawing_rename")).accessibilityIdentifier("puntivia.starRename\(index)")
-                    Button { selected = item } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle()) }
-                        .buttonStyle(InspectorRowStyle())
-                        .accessibilityLabel(t("drawing_options")).accessibilityIdentifier("puntivia.starActions\(index)")
+                InspectorObjectRow(title: item.title, detail: item.kind == 0 ? item.listDetail : t(item.kind == 1 ? "line_shape" : "polygon_shape"),
+                    id: "star\(index)", open: { screen.owner.showStar(item) }) {
+                    InspectorObjectRow<EmptyView>.action("edit", title: t("drawing_rename"), id: "starRename\(index)") { rename(item) }
+                    InspectorObjectRow<EmptyView>.action("star.fill", title: t("unstar"), id: "starUnsave\(index)") { screen.owner.mapTools(for: .mapLab).unstarDrawing(item) }
+                    InspectorObjectRow<EmptyView>.action("trash", title: t("remove_object"), id: "starDelete\(index)", destructive: true) { screen.owner.mapTools(for: .mapLab).confirmDeleteStar(item) }
                 }
+
             }
         }.toolPanel().padding(.top, 14)
         if stars.more { Button(t("places_more")) { stars.load(query, append: true) }.padding(.top, 14) }
       }.onAppear { stars.load(query) }.onChange(of: query) { stars.load($0) }
-            .sheet(item: $selected, onDismiss: { let action = afterDismiss; afterDismiss = nil; action?() }) { item in
-                InspectorSheet(t: t, title: item.title, close: { selected = nil }) {
-                    Button {
-                        afterDismiss = {
-                            let state = screen.owner.mapTools(for: .mapLab)
-                            state.perform { state.editDrawing(try screen.owner.drawings.importStar(item, runtime: screen.owner.runtime)) }
-                        }; selected = nil
-                    } label: { UI.command(t(item.kind == 0 ? "star_edit_point" : "drawing_edit"), icon: "map") }.accessibilityIdentifier("puntivia.starEdit")
-                    UI.separator(inset: 0)
-                    Button { afterDismiss = { removing = item; confirms = true }; selected = nil } label: { UI.command(t("unstar"), icon: "stop", destructive: true) }.accessibilityIdentifier("puntivia.starRemove")
-                }.buttonStyle(InspectorRowStyle())
-            }
-            .alert(t("unstar"), isPresented: $confirms, presenting: removing) { item in
-                Button(t("unstar"), role: .destructive) {
-                    stars.remove(item) { okay in
-                        if okay { screen.owner.drawings.detachStar(item.id); screen.owner.mapScreen.detachStar(item.id); screen.notification.show(t("star_removed"), kind: .success) }
-                        else { screen.notification.show(stars.error ?? t("star_error"), kind: .error) }
-                    }
-                }.accessibilityIdentifier("puntivia.confirmStarRemove")
-                Button(t("cancel"), role: .cancel) {}
-            } message: { _ in Text(t("star_delete_confirm")) }
     }
+
     private func rename(_ item: InspectorStar) {
         InspectorNamePrompt.show(on: screen, t: t, value: item.name, accent: screen.owner.display.accent) { name in
             var value = item; value.name = name

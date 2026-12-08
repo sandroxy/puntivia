@@ -524,8 +524,8 @@
 "new_object" = "New map object";
 "object_name" = "Object name";
 "add_center" = "Add vertex";
-"remove_object" = "Remove object";
-"restore_object" = "Undo removal";
+"remove_object" = "Delete object";
+"restore_object" = "Undo deletion";
 "selected_route" = "Selected route";
 "choose_vertices" = "Vertices";
 "route_geometry" = "Route geometry";
@@ -957,17 +957,17 @@
 "star" = "Add star";
 "unstar" = "Remove star";
 "starred_notice" = "Saved to stars";
-"star_removed" = "Star removed";
+"star_removed" = "Unstarred and moved to drawings";
 "star_error" = "Unable to save the star. Try again";
 "stars_empty" = "No stars yet. Add a point from the map or a drawing";
-"star_delete_confirm" = "Remove this saved item? Its current map drawing will remain.";
+"star_delete_confirm" = "Delete this object and its saved star? Its shape will also be removed from the map.";
 "star_details" = "Star details";
 "star_show" = "Show on map";
 "star_edit" = "Edit shape";
 "drawing_done" = "Done";
 "star_point" = "Star this point";
 "drawings_remove" = "Remove drawings";
-"drawings_clear_confirm" = "Remove all manual drawings from the map? Saved stars will remain.";
+"drawings_clear_confirm" = "Delete all unsaved drawings? Saved stars, routes and other layers will remain.";
 "route_start_marker" = "Start";
 "route_end_marker" = "End";
 "place_unavailable" = "No place available";
@@ -989,17 +989,16 @@
 "route_segment_alternatives" = "Other services on this leg:";
 "route_preview_failed" = "This route cannot be drawn on the map";
 "route_partial_geometry" = "Some legs have no map geometry; only available sections are shown";
-"drawing_options" = "Drawing actions";
 "drawing_rename" = "Rename";
-"drawing_edit" = "Edit geometry";
+"drawing_edit" = "Edit vertices";
 "star_edit_point" = "Edit location";
 "drawing_resume" = "Continue drawing";
 "drawing_adjust_vertex" = "Vertices";
 "drawing_vertex" = "Vertex %d";
-"drawing_replace_vertex" = "Confirm position";
+"drawing_replace_vertex" = "Move here";
 "drawing_saved" = "Drawing completed";
 "star_renamed" = "Name updated";
-"object_removed" = "Removed from map";
+"object_removed" = "Object deleted";
 
 "drawing_finish_first" = "Finish or cancel the current drawing first";
 "route_end" = "Destination";
@@ -1007,7 +1006,7 @@
 
 "drawing_point_hint" = "Move the map to place the cursor at the desired position.";
 
-"drawing_editing_vertex" = "Adjusting vertex %d";
+"drawing_editing_vertex" = "Move vertex %d";
 
 "drawn_object" = "Drawing";
 

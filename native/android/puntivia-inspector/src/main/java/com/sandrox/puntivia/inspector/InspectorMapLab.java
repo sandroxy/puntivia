@@ -217,7 +217,6 @@ final class InspectorMapLab {
         status(String.join(" · ", map.objects.identifiers()));
     }
     private void objectsPage() {
-        layout.section(pv_drawn_objects);
         drawings.list(map);
         layout.gap(layout.page, 10);
         TextView clear = layout.button(layout.page, pv_clear_objects, "clear_objects", 0, () -> {
@@ -468,8 +467,6 @@ final class InspectorMapLab {
         if (focus) drawings.show("star."+item.id,true);
         else host.refreshDrawingSelection();
     }
-    void editStar(InspectorStars.Item item) { invoke(() -> { map = host.toolSurface(this); drawings.importStar(map, item); drawings.begin("star." + item.id); }); }
-    void detachStar(String id) { drawings.detachStar(id); host.refreshDrawingSelection(); }
     private void paintRoute() { routeRenderer.draw(map, routeSegments, host); }
     private void showRoute() {
         if (routePath.size() < 2) return;

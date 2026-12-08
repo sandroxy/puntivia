@@ -21,6 +21,7 @@ final class InspectorChoiceField {
         // A choice inside an existing group is a row, not another rounded card.
         if (parent.getBackground() == null) entry.setBackground(layout.u.shape(layout.u.surface, 16, false));
         entry.setClipToOutline(true);
+        entry.setTag(R.id.pv_group_surface,true);
         row = layout.row(entry, id, title, hint, R.drawable.pv_down, this::show);
         parent.addView(entry);
         select(selected);
@@ -51,6 +52,7 @@ final class InspectorChoiceOptions extends LinearLayout {
     InspectorChoiceOptions(InspectorToolLayout layout, String[] names, String[] ids, String[] hints,
             int selected, boolean[] navigation, IntConsumer changed) {
         super(layout.u.context); this.layout = layout; setOrientation(VERTICAL);
+        setTag(R.id.pv_row_container,true);
         InspectorViews ui = layout.u;
         for (int i = 0; i < names.length; i++) {
             final int index = i;

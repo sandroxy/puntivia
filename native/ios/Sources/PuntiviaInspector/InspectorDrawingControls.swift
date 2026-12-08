@@ -19,13 +19,17 @@ import SwiftUI
         .sheet(isPresented: $vertices) {
             InspectorSheet(t: t, title: t("drawing_adjust_vertex"), close: { vertices = false }) {
                 ForEach(state.vertices.indices, id: \.self) { index in
-                    HStack {
-                        Button { state.selectVertex(index); vertices = false } label: {
-                            UI.row(String(format: t("drawing_vertex"), index + 1), hint: InspectorCoordinateText.format(state.vertices[index]), icon: "map")
-                        }.accessibilityIdentifier("puntivia.vertex\(index)")
-                        Button { state.removeVertex(index); if state.vertices.isEmpty { vertices = false } } label: { Image(systemName: "trash").frame(width: 44, height: 44).contentShape(Rectangle()).foregroundColor(UI.color(.pvBad)) }
-                            .accessibilityLabel(t("remove_object")).accessibilityIdentifier("puntivia.removeVertex\(index)")
-                    }
+                    Button { state.selectVertex(index); vertices = false } label: {
+                        UI.row(String(format: t("drawing_vertex"), index + 1), hint: InspectorCoordinateText.format(state.vertices[index]))
+                            .padding(.trailing, 44)
+                    }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.vertex\(index)")
+                        .overlay(alignment: .trailing) {
+                            Button { state.removeVertex(index); if state.vertices.isEmpty { vertices = false } } label: {
+                                UI.icon("trash", 20).frame(width: 44, height: 44).contentShape(Rectangle()).foregroundColor(UI.color(.pvDestructive))
+                            }.buttonStyle(InspectorRowStyle(fillsSheet: false))
+                                .accessibilityLabel(t("remove_object")).accessibilityIdentifier("puntivia.removeVertex\(index)")
+                        }
+
                     UI.separator(inset: 0)
                 }
             }.buttonStyle(InspectorRowStyle())

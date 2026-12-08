@@ -174,9 +174,8 @@ import UIKit
         guard !savingDrawing, vertices.indices.contains(index) else { return }
         editingVertex = index
         movedCursor = false
-        owner.mapScreen.focusWorkspace(vertices[index])
         paintDraft()
-        owner.mapScreen.refreshWorkspace()
+        owner.mapScreen.focusWorkspace(vertices[index])
     }
     func editDrawing(_ shape: InspectorDrawing.Shape? = nil, kind: InspectorDrawing.Kind = .point) {
         guard !editingDrawing else { beginDrawing(); owner.mapScreen.showNotification(t("drawing_finish_first"), kind: .error); return }
@@ -191,7 +190,7 @@ import UIKit
         owner.mapScreen.refreshWorkspace()
         guard let map else { return }
         perform {
-            try InspectorGeometryRenderer.draft(vertices, kind: kind, active: editingVertex, on: map)
+            try InspectorGeometryRenderer.draft(vertices, kind: kind, active: editingVertex, on: map, accent: owner.display.accent)
         }
     }
     private func paintRoute() throws {
@@ -231,6 +230,11 @@ import UIKit
     func renameDrawing() {
         InspectorNamePrompt.show(on: owner.mapScreen, t: t, value: objectName, accent: owner.display.accent) { self.objectName = $0; self.owner.mapScreen.refreshWorkspace() }
     }
+    func drawingSurface() throws -> PuntiviaMap {
+        let surface = try owner.mapScreen.toolSurface(for: self)
+        map = surface
+        return surface
+    }
     func beginDrawing() {
         open()
         if let objectID { perform { try map?.removeObject(objectID) } }
@@ -245,21 +249,73 @@ import UIKit
         }
     }
     func starDrawing(_ shape: InspectorDrawing.Shape) {
-        let item = InspectorStar(id: UUID().uuidString, name: shape.name, kind: shape.kind.rawValue, points: shape.points.map { InspectorPlace($0) })
+        guard shape.starID == nil, drawings.changing.insert(shape.id).inserted else { return }
+        let identity = shape.id.hasPrefix("star.") ? String(shape.id.dropFirst(5)) : UUID().uuidString
+        let item = InspectorStar(id: identity, name: shape.name, kind: shape.kind.rawValue, points: shape.sourcePoints ?? shape.points.map { InspectorPlace($0) })
         owner.stars.save(item) { [weak self] okay in
             guard let self else { return }
-            guard okay else { self.owner.mapScreen.showNotification(self.owner.stars.error ?? self.t("star_error"), kind: .error); return }
+            defer { self.drawings.changing.remove(shape.id) }
+            guard okay else { self.geometryNotice(self.owner.stars.error ?? self.t("star_error"), error: true); return }
             self.perform {
-                if let map = self.map {
-                    let selected = self.drawings.selectedID == shape.id
-                    try self.drawings.remove(shape.id, on: map); self.drawings.removed = nil
-                    let saved = try self.drawings.importStar(item, runtime: self.runtime)
-                    try saved.draw(on: map)
-                    if selected { self.owner.mapScreen.showDrawing(saved, focus: false) }
-                    self.owner.mapScreen.showNotification(self.t("star_saved"), kind: .success)
-                }
+                let selected = self.drawings.selectedID == shape.id
+                try self.drawings.remove(shape.id, on: self.map, undoable: false)
+                let saved = try self.drawings.importStar(item, runtime: self.runtime)
+                if let map = self.map { try saved.draw(on: map, accent: self.owner.display.accent) }
+                if selected { self.owner.mapScreen.showDrawing(saved, focus: false) }
+                self.owner.mapScreen.refreshObjects()
+                self.geometryNotice(self.t("star_saved"))
             }
         }
+    }
+    func unstarDrawing(_ item: InspectorStar) {
+        let key = "star." + item.id
+        guard drawings.changing.insert(key).inserted else { return }
+        do { _ = try drawings.importStar(item, runtime: runtime) }
+        catch { drawings.changing.remove(key); geometryNotice(error.localizedDescription, error: true); return }
+        owner.stars.remove(item) { [weak self] okay in
+            guard let self else { return }
+            defer { self.drawings.changing.remove(key) }
+            guard okay else { self.geometryNotice(self.owner.stars.error ?? self.t("star_error"), error: true); return }
+            self.drawings.detachStar(item.id)
+            self.owner.mapScreen.refreshObjects()
+            self.geometryNotice(self.t("star_removed"))
+        }
+    }
+    func deleteDrawing(_ shape: InspectorDrawing.Shape) {
+        if let item = shape.saved { confirmDeleteStar(item); return }
+        perform {
+            try drawings.remove(shape.id, on: map)
+            owner.mapScreen.refreshObjects()
+            geometryNotice(t("object_removed"))
+        }
+    }
+    func confirmDeleteStar(_ item: InspectorStar) {
+        let alert = UIAlertController(title: t("remove_object"), message: t("star_delete_confirm"), preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: t("cancel"), style: .cancel))
+        alert.addAction(UIAlertAction(title: t("remove_object"), style: .destructive) { [weak self] _ in self?.deleteStar(item) })
+        alert.view.tintColor = owner.display.accent
+        alert.view.maximumContentSizeCategory = InspectorStyle.nativeTextSizeLimit
+        (owner.selectedViewController ?? owner).present(alert, animated: true)
+    }
+    private func deleteStar(_ item: InspectorStar) {
+        let key = "star." + item.id
+        guard drawings.changing.insert(key).inserted else { return }
+        owner.stars.remove(item) { [weak self] okay in
+            guard let self else { return }
+            defer { self.drawings.changing.remove(key) }
+            guard okay else { self.geometryNotice(self.owner.stars.error ?? self.t("star_error"), error: true); return }
+            self.perform {
+                try self.drawings.remove(key, on: self.map, undoable: false)
+                self.owner.mapScreen.refreshObjects()
+                self.geometryNotice(self.t("object_removed"))
+            }
+        }
+    }
+    private func geometryNotice(_ message: String, error: Bool = false) {
+        if let navigation = owner.selectedViewController as? UINavigationController,
+           let screen = navigation.topViewController as? InspectorToolsScreen {
+            screen.notification.show(message, kind: error ? .error : .success)
+        } else { owner.mapScreen.showNotification(message, kind: error ? .error : .success) }
     }
     func saveDrawing() {
         guard !savingDrawing else { return }
@@ -268,6 +324,10 @@ import UIKit
                 guard let point = owner.mapScreen.drawingCoordinate() else { return }
                 vertices = [point]
             }
+        }
+        if kind != .point, editingVertex != nil {
+            guard let point = owner.mapScreen.drawingCoordinate() else { return }
+            vertex(point)
         }
         guard vertices.count >= kind.rawValue + 1 else { return }
         if kind != .point, !InspectorGeometryValidation.valid(vertices, polygon: kind == .polygon) {
@@ -298,7 +358,7 @@ import UIKit
     func hideDraft() {
         guard let map else { return }
         try? InspectorGeometryRenderer.clearDraft(on: map)
-        if let objectID, let object = drawings.objects.first(where: { $0.id == objectID }) { try? object.draw(on: map) }
+        if let objectID, let object = drawings.objects.first(where: { $0.id == objectID }) { try? object.draw(on: map, accent: owner.display.accent) }
     }
     func cancelDrawing() { guard !savingDrawing else { return }; hideDraft(); editingDrawing = false; editingVertex = nil; vertexHistory = []; owner.mapScreen.endDrawing(self); screen?.refreshValues() }
     func leave(_ page: InspectorToolsScreen.Page) {
@@ -342,16 +402,13 @@ import UIKit
         let c = try example(0.00048, 0.00253), path = [a, b, c]
         try map.putObject("area", .polygon(path, fill: .systemGreen.withAlphaComponent(0.18), stroke: .systemGreen, width: 2), order: 1)
         try map.putObject("path", .line(path, color: owner.display.accent, width: 3), order: 2)
-        try InspectorGeometryRenderer.marker("origin", point: a, on: map, title: t("input_start"))
-        try InspectorGeometryRenderer.marker("destination", point: c, on: map, title: t("input_end"))
+        try InspectorGeometryRenderer.marker("origin", point: a, on: map, accent: owner.display.accent, title: t("input_start"))
+        try InspectorGeometryRenderer.marker("destination", point: c, on: map, accent: owner.display.accent, title: t("input_end"))
         focusExample(b, zoom: 16)
         message = map.objectIdentifiers.joined(separator: " · ")
     }
     func clearObjects() throws {
-        if let map {
-            for id in drawings.objects.map(\.id) { try map.removeObject(id) }
-        }
-        drawings.clear()
+        try drawings.clearUnsaved(on: map)
         owner.mapScreen.refreshObjects()
         message = ""
         screen?.notification.show(t("drawings_cleared"), kind: .success)
@@ -455,7 +512,7 @@ import UIKit
         packages?.close(); packages = nil
         if editingDrawing, let map {
             try? InspectorGeometryRenderer.clearDraft(on: map)
-            if let objectID, let object = drawings.objects.first(where: { $0.id == objectID }) { try? object.draw(on: map) }
+            if let objectID, let object = drawings.objects.first(where: { $0.id == objectID }) { try? object.draw(on: map, accent: owner.display.accent) }
         }
         owner.mapScreen.releaseWorkspace(self)
         map = nil

@@ -313,7 +313,7 @@ final class InspectorPlaceTools {
             layout.note(measureError).setTextColor(layout.u.bad);
     }
     void starsPage() {
-        input(pv_stars, pv_star_search_hint, "starsSearch", starQuery, value -> {
+        input(pv_search_action, pv_star_search_hint, "starsSearch", starQuery, value -> {
             starQuery = value;
             loadStars(false, false);
         });
@@ -348,23 +348,22 @@ final class InspectorPlaceTools {
         starRows.removeAllViews();
         if (loadedStars.isEmpty())
             starRows.addView(layout.text(s(pv_stars_empty), 13, layout.u.sub, false));
+        LinearLayout group = loadedStars.isEmpty() ? starRows : layout.panel(starRows);
         for (int i = 0; i < loadedStars.size(); i++) {
             InspectorStars.Item item = loadedStars.get(i);
-            InspectorToolLayout.Row row = layout.row(starRows, "star" + i, item.title(),
+            InspectorToolLayout.Row row = layout.row(group, "star" + i, item.title(),
                 item.kind == 0 ? item.listDetail() : s(item.kind == 1 ? pv_line_shape : pv_polygon_shape),
-                pointsOnly ? R.drawable.pv_pin : R.drawable.pv_map, () -> {
+                0, () -> {
                     if (pointsOnly) {
                         InspectorPlace point = item.points.get(0);
                         choose(new InspectorPlace(point.point, item.title(), point.address, point.uid));
                     } else host.showStar(item, true);
                 });
             if (!pointsOnly) {
-                ImageView more=layout.u.icon(R.drawable.pv_more,layout.u.accent);InspectorActionButton.cardIcon(more,layout.u);
-                more.setTag("puntivia.starActions"+i);more.setOnClickListener(v -> starActions(item));more.setContentDescription(s(pv_drawing_options));
-                ImageView rename=layout.u.icon(R.drawable.pv_edit,layout.u.accent);InspectorActionButton.cardIcon(rename,layout.u);
-                rename.setTag("puntivia.starRename"+i);rename.setContentDescription(s(pv_drawing_rename));rename.setOnClickListener(v -> renameStar(item));
-                row.view.addView(rename,layout.lp(44,44));
-                row.view.addView(more, layout.lp(44,44));
+                tools.maps.drawings.rowAction(row,R.drawable.pv_edit,pv_drawing_rename,"starRename"+i,false,() -> renameStar(item));
+                tools.maps.drawings.rowAction(row,R.drawable.pv_star_filled,pv_unstar,"starUnsave"+i,false,() -> tools.maps.drawings.unstar(item,() -> loadStars(false,false)));
+                tools.maps.drawings.rowAction(row,R.drawable.pv_trash,pv_remove_object,"starDelete"+i,true,() -> tools.maps.drawings.confirmDeleteStar(item,() -> loadStars(false,false)));
+
             }
         }
         if (starMore) {
@@ -380,23 +379,6 @@ final class InspectorPlaceTools {
                 else {if(tools.maps.drawings.containsStar(item.id))host.showStar(renamed,false);loadStars(false,false);host.notification.show(layout.surface.navigation,InspectorNotification.Kind.SUCCESS,s(pv_star_renamed));}
             });
         });
-    }
-    private void starActions(InspectorStars.Item item) {
-        InspectorSheet sheet = new InspectorSheet(layout.u, item.title());
-        layout.command(sheet.content, "starEdit", s(item.kind == 0 ? pv_star_edit_point : pv_drawing_edit), "", R.drawable.pv_map, false, () -> { sheet.dialog.dismiss(); tools.maps.editStar(item); });
-        layout.command(sheet.content, "starRemove", s(pv_unstar), "", R.drawable.pv_stop, true, () -> {
-            sheet.dialog.dismiss();
-            InspectorDialog confirm = new InspectorDialog(layout.u);
-            confirm.setTitle(pv_unstar); confirm.setMessage(s(pv_star_delete_confirm));
-            confirm.setButton(android.content.DialogInterface.BUTTON_NEGATIVE, s(pv_cancel), false, null);
-            confirm.setButton(android.content.DialogInterface.BUTTON_POSITIVE, s(pv_unstar), true,
-                (dialog, which) -> host.stars().remove(item, error -> {
-                    if (error != null) notice(error);
-                    else { tools.maps.detachStar(item.id); loadStars(false, false); host.notification.show(layout.surface.navigation, InspectorNotification.Kind.SUCCESS, s(pv_star_removed)); }
-                }));
-            confirm.show();
-        });
-        sheet.show();
     }
     void leave() {
         search.close();

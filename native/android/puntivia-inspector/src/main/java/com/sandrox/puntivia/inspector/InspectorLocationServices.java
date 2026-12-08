@@ -331,7 +331,7 @@ final class InspectorLocationServices {
                         .value(Integer.toString(value.providerType));
                 layout.row(panel, "fenceStatus", s(pv_fence_status), "", 0, null)
                         .value(Integer.toString(value.providerStatus));
-                layout.button(layout.page, pv_remove_fence, "removeFence", R.drawable.pv_stop,
+                layout.button(layout.page, pv_remove_fence, "removeFence", R.drawable.pv_trash,
                         () -> {
                             InspectorDialog dialog = new InspectorDialog(host.ui);
                             dialog.setTitle(s(pv_remove_confirm)); dialog.setMessage(value.label + " · " + value.id);

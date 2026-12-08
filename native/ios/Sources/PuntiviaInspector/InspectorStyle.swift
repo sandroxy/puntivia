@@ -71,6 +71,17 @@ extension UIColor {
     UIImage(named: "pv_art_" + name, in: .module, compatibleWith: nil)
   }
   static func icon(_ name: String, size: CGFloat) -> UIImage? {
+    if ["star", "star.fill", "trash"].contains(name) { return UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(pointSize: size, weight: .medium)) }
+    if name == "edit" {
+      return UIGraphicsImageRenderer(size: CGSize(width: size, height: size)).image { context in
+        context.cgContext.scaleBy(x: size / 24, y: size / 24)
+        let path = UIBezierPath()
+        path.move(to: CGPoint(x: 4, y: 16)); path.addLine(to: CGPoint(x: 4, y: 20)); path.addLine(to: CGPoint(x: 8, y: 20))
+        path.addLine(to: CGPoint(x: 18, y: 10)); path.addLine(to: CGPoint(x: 14, y: 6)); path.close()
+        path.move(to: CGPoint(x: 15.5, y: 4.5)); path.addLine(to: CGPoint(x: 17, y: 3)); path.addLine(to: CGPoint(x: 21, y: 7))
+        path.addLine(to: CGPoint(x: 19.5, y: 8.5)); path.close(); UIColor.black.setFill(); path.fill()
+      }.withRenderingMode(.alwaysTemplate)
+    }
     if name == "undo" { return UIImage(systemName: "arrow.uturn.backward", withConfiguration: UIImage.SymbolConfiguration(pointSize: size, weight: .medium)) }
     guard let source = UIImage(named: "pv_" + name, in: .module, compatibleWith: nil) else {
       return nil

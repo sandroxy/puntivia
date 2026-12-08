@@ -38,7 +38,7 @@ final class InspectorActionButton extends Button {
         style(control, ui, false, false, 12, Elevation.EMBEDDED);
         control.setBackgroundColor(Color.TRANSPARENT);
         control.setForeground(new RippleDrawable(ColorStateList.valueOf(ui.dark ? 0x28ffffff : 0x14000000),
-                null, new android.graphics.drawable.InsetDrawable(ui.shape(Color.WHITE, 12, false), ui.dp(6))));
+                null, ui.shape(Color.WHITE, 0, false)));
         control.setClipToOutline(false);
         control.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
     }

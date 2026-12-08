@@ -1,7 +1,12 @@
 import SwiftUI
 
 private struct InspectorAccentKey: EnvironmentKey { static let defaultValue = Color(uiColor: .pvAccent) }
+private struct InspectorSheetContentKey: EnvironmentKey { static let defaultValue = false }
 extension EnvironmentValues {
+    var inspectorSheetContent: Bool {
+        get { self[InspectorSheetContentKey.self] }
+        set { self[InspectorSheetContentKey.self] = newValue }
+    }
     var inspectorAccent: Color {
         get { self[InspectorAccentKey.self] }
         set { self[InspectorAccentKey.self] = newValue }
@@ -123,7 +128,8 @@ private struct InspectorSheetSize: PreferenceKey {
             }.frame(minHeight: 44).padding(.horizontal, 20).padding(.top, 20)
                 .background(GeometryReader { geometry in Color.clear.preference(key: InspectorSheetSize.self, value: ["header": geometry.size.height]) })
             ScrollView {
-                content().padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 20)
+                content().environment(\.inspectorSheetContent, true)
+                    .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 20)
                     .background(GeometryReader { geometry in Color.clear.preference(key: InspectorSheetSize.self, value: ["content": geometry.size.height]) })
             }.accessibilityIdentifier("puntivia.sheetReading")
         }.frame(maxWidth: .infinity, maxHeight: .infinity).background(UI.color(.pvCanvas))

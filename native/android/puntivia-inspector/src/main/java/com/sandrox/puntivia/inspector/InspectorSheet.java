@@ -60,7 +60,7 @@ final class InspectorSheet {
         panel.setBackground(background);
         panel.setPadding(ui.dp(20), 0, ui.dp(20), ui.dp(16));
         panel.setTag("puntivia.choiceSheet");
-        panel.setClipToOutline(true);
+        panel.setClipToOutline(true); panel.setClipToPadding(false);
         panel.setClickable(true); panel.setFocusableInTouchMode(true);
         panel.setAccessibilityDelegate(new View.AccessibilityDelegate() {
             @Override public void onInitializeAccessibilityNodeInfo(View view, AccessibilityNodeInfo info) {
@@ -87,13 +87,13 @@ final class InspectorSheet {
         header = ui.row();
         header.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
         panel.addView(header, new LinearLayout.LayoutParams(-1, -2));
-        content = ui.column(); content.setPadding(0, ui.dp(8), 0, ui.dp(4));
+        content = ui.column(); content.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), ui.dp(4));
         content.setClipChildren(false); content.setClipToPadding(false);
         scroll = new ScrollView(ui.context); scroll.setTag("puntivia.sheetReading");
-        scroll.setPadding(ui.dp(4), 0, ui.dp(4), 0);
+        scroll.setPadding(0, 0, 0, 0);
         scroll.setClipToPadding(false); scroll.addView(content);
         LinearLayout.LayoutParams reading = new LinearLayout.LayoutParams(-1, -2);
-        reading.leftMargin = reading.rightMargin = -ui.dp(4);
+        reading.leftMargin = reading.rightMargin = -ui.dp(20);
         panel.addView(scroll, reading);
         backdrop.addView(panel, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
         backdrop.setOnApplyWindowInsetsListener((view, insets) -> {
@@ -153,7 +153,34 @@ final class InspectorSheet {
         InspectorActionButton.style(button, ui, primary, false, 22, InspectorActionButton.Elevation.NAVIGATION);
         return button;
     }
-    void show() { dialog.show(); dialog.getWindow().setLayout(-1, -1); }
+    void show() {
+        prepareRows(content);
+        content.getViewTreeObserver().addOnGlobalLayoutListener(() -> prepareRows(content));
+        dialog.show(); dialog.getWindow().setLayout(-1, -1);
+    }
+
+    /** Keep text gutters inside row hit areas; only the sheet clips the outer corners. */
+    private void prepareRows(View view) {
+        boolean row=Boolean.TRUE.equals(view.getTag(R.id.pv_row_surface));
+        boolean surface=Boolean.TRUE.equals(view.getTag(R.id.pv_group_surface));
+        boolean group=surface||Boolean.TRUE.equals(view.getTag(R.id.pv_row_container));
+        boolean divider=Boolean.TRUE.equals(view.getTag(R.id.pv_row_divider));
+        if((row||group||divider)&&!Boolean.TRUE.equals(view.getTag(R.id.pv_sheet_prepared))) {
+            view.setTag(R.id.pv_sheet_prepared,true);
+            if(view.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+                LinearLayout.LayoutParams bounds=(LinearLayout.LayoutParams)view.getLayoutParams();
+                bounds.leftMargin=bounds.rightMargin=divider?0:-ui.dp(20);
+                view.setLayoutParams(bounds);
+            }
+            if(row||group) view.setPadding(ui.dp(20),view.getPaddingTop(),ui.dp(20),view.getPaddingBottom());
+            if(surface){view.setBackgroundColor(ui.surface);view.setClipToOutline(false);}
+        }
+        if(view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup parent=(android.view.ViewGroup)view;
+            if(!row){parent.setClipChildren(false);parent.setClipToPadding(false);}
+            for(int i=0;i<parent.getChildCount();i++)prepareRows(parent.getChildAt(i));
+        }
+    }
 
     private final class Surface extends LinearLayout {
         private final int slop = ViewConfiguration.get(ui.context).getScaledTouchSlop();

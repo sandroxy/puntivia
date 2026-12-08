@@ -20,16 +20,37 @@ import UIKit
     }
 }
 
+/// The row owns navigation; trailing actions retain separate, accessible hit targets.
+@MainActor struct InspectorObjectRow<Actions: View>: View {
+    let title: String
+    let detail: String
+    let id: String
+    let open: () -> Void
+    @ViewBuilder let actions: () -> Actions
+    var body: some View {
+        Button(action: open) {
+            InspectorToolComponents.row(title, hint: detail).padding(.trailing, 132)
+        }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia." + id)
+            .overlay(alignment: .trailing) { HStack(spacing: 0, content: actions) }
+    }
+    static func action(_ symbol: String, title: String, id: String, destructive: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            InspectorToolComponents.icon(symbol, 20)
+                .foregroundColor(destructive ? InspectorToolComponents.color(.pvDestructive) : .accentColor)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }.buttonStyle(InspectorRowStyle()).accessibilityLabel(title).accessibilityIdentifier("puntivia." + id)
+    }
+}
+
 @MainActor struct InspectorDrawingList: View {
     typealias UI = InspectorToolComponents
     let screen: InspectorToolsScreen
     @ObservedObject var state: InspectorMapLab
     @ObservedObject var drawings: InspectorDrawing
     @State private var choosing = false
-    @State private var item: InspectorDrawing.Shape?
     @State private var clears = false
-    @State private var afterDismiss: (() -> Void)?
     private var t: InspectorText { screen.t }
+    private var objects: [InspectorDrawing.Shape] { drawings.unsavedObjects }
     var body: some View {
       VStack(spacing: 0) {
         if state.editingDrawing {
@@ -45,64 +66,35 @@ import UIKit
                     }
                 }
             }
-        if !drawings.objects.isEmpty { UI.section(t("drawn_objects"), aside: String(drawings.objects.count)) }
+        if !objects.isEmpty { UI.section(t("drawn_objects"), aside: String(objects.count)) }
         VStack(spacing: 0) {
-            ForEach(drawings.objects) { shape in
-                HStack(spacing: 0) {
-                    Button {
-                        if let saved = shape.saved { screen.owner.showStar(saved) }
-                        else { screen.owner.mapScreen.showDrawing(shape) }
-                    } label: { UI.row(shape.name, hint: t(shape.kind.label), icon: "map") }
-                        .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.object." + shape.id)
-                    Button {
-                        InspectorNamePrompt.show(on: screen, t: t, value: shape.saved?.name ?? shape.name, accent: screen.owner.display.accent) { rename(shape, name: $0) }
-                    } label: { Image(systemName: "pencil").frame(width: 44, height: 44).contentShape(Rectangle()) }
-                        .buttonStyle(InspectorRowStyle()).accessibilityLabel(t("drawing_rename")).accessibilityIdentifier("puntivia.renameObject." + shape.id)
-                    Button { item = shape } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle()) }
-                        .buttonStyle(InspectorRowStyle())
-                        .accessibilityLabel(t("drawing_options")).accessibilityIdentifier("puntivia.objectActions." + shape.id)
-                }
-                if shape.id != drawings.objects.last?.id { UI.rule }
+            ForEach(objects) { shape in
+                InspectorObjectRow(title: shape.name, detail: t(shape.kind.label), id: "object." + shape.id,
+                    open: { screen.owner.mapScreen.showDrawing(shape) }) {
+                    InspectorObjectRow<EmptyView>.action("edit", title: t("drawing_rename"), id: "renameObject." + shape.id) {
+                        InspectorNamePrompt.show(on: screen, t: t, value: shape.name, accent: screen.owner.display.accent) { rename(shape, name: $0) }
+                    }
+                    InspectorObjectRow<EmptyView>.action("star", title: t("star"), id: "starObject." + shape.id) { state.starDrawing(shape) }
+                    InspectorObjectRow<EmptyView>.action("trash", title: t("remove_object"), id: "deleteObject." + shape.id, destructive: true) { state.deleteDrawing(shape) }
+                }.disabled(drawings.changing.contains(shape.id))
+                if shape.id != objects.last?.id { UI.rule }
             }
         }.toolPanel()
         if let removed = drawings.removed {
-            Button { state.perform { if let map = state.map { try drawings.undo(on: map) } } } label: { UI.action(t("restore_object") + " · " + removed.name) }
+            Button { state.perform { if let map = state.map { try drawings.undo(on: map); screen.owner.mapScreen.refreshObjects() } } } label: { UI.action(t("restore_object") + " · " + removed.name) }
                 .padding(.top, 12).accessibilityIdentifier("puntivia.restoreObject")
         }
-        Button { clears = true } label: { UI.action(t("clear_objects"), destructive: true) }
-            .disabled(drawings.objects.isEmpty).padding(.top, 14).accessibilityIdentifier("puntivia.clear_objects")
+        Button { clears = true } label: { UI.action(t("clear_objects"), icon: "trash", destructive: true) }
+            .disabled(objects.isEmpty).padding(.top, 14).accessibilityIdentifier("puntivia.clear_objects")
             .alert(t("clear_objects"), isPresented: $clears) {
                 Button(t("clear_objects"), role: .destructive) { state.perform { try state.clearObjects() } }.accessibilityIdentifier("puntivia.confirmClearObjects")
                 Button(t("cancel"), role: .cancel) {}
             } message: { Text(t("drawings_clear_confirm")) }
-      }.sheet(item: $item, onDismiss: { let action = afterDismiss; afterDismiss = nil; action?() }) { shape in
-            InspectorSheet(t: t, title: shape.name, close: { item = nil }) {
-                Button { afterDismiss = { state.editDrawing(shape) }; item = nil } label: { UI.command(t(shape.kind == .point ? "star_edit_point" : "drawing_edit"), icon: "map") }
-                    .accessibilityIdentifier("puntivia.editObject")
-                if shape.starID == nil {
-                    UI.separator(inset: 0)
-                    Button { item = nil; star(shape) } label: { UI.command(t("star"), icon: "pin") }.accessibilityIdentifier("puntivia.starGeometry")
-                }
-                UI.separator(inset: 0)
-                Button {
-                    item = nil
-                    state.perform { if let map = state.map { try drawings.remove(shape.id, on: map); screen.owner.mapScreen.refreshObjects() } }
-                } label: { UI.command(t("remove_object"), icon: "stop", destructive: true) }.accessibilityIdentifier("puntivia.removeObject")
-            }.buttonStyle(InspectorRowStyle())
-        }
+      }
     }
-    private func star(_ shape: InspectorDrawing.Shape) { state.starDrawing(shape) }
     private func rename(_ shape: InspectorDrawing.Shape, name: String) {
-        if var saved = shape.saved {
-            saved.name = name
-            screen.owner.stars.save(saved) { okay in
-                if okay { screen.owner.showStar(saved, focus: false) }
-                else { screen.notification.show(screen.owner.stars.error ?? t("star_error"), kind: .error) }
-            }
-        } else {
-            state.perform {
-                if let map = state.map { try drawings.save(id: shape.id, name: name, unnamed: t(shape.kind.label), kind: shape.kind, points: shape.points, map: map); screen.owner.mapScreen.refreshObjects() }
-            }
+        state.perform {
+            if let map = state.map { try drawings.save(id: shape.id, name: name, unnamed: t(shape.kind.label), kind: shape.kind, points: shape.points, map: map); screen.owner.mapScreen.refreshObjects() }
         }
     }
 }

@@ -10,9 +10,13 @@ import SwiftUI
   }
   static func numericSerif(_ size: CGFloat) -> Font { Font(InspectorStyle.numericSerif(size)) }
   static func color(_ value: UIColor) -> Color { value === UIColor.pvAccent ? .accentColor : Color(uiColor: value) }
-  static func icon(_ name: String, _ size: CGFloat) -> some View {
+  @ViewBuilder static func icon(_ name: String, _ size: CGFloat) -> some View {
+    if ["edit", "star", "star.fill", "trash", "undo"].contains(name) {
+      Image(uiImage: InspectorStyle.icon(name, size: size)!).renderingMode(.template).resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true)
+    } else {
     Image("pv_" + name, bundle: .module).renderingMode(.template).resizable().scaledToFit()
       .frame(width: size, height: size).accessibilityHidden(true)
+  }
   }
   static func art(_ name: String) -> some View {
     Image("pv_" + name, bundle: .module).resizable().scaledToFit().accessibilityHidden(true)
@@ -86,7 +90,7 @@ import SwiftUI
         icon(image, ["chevron", "down", "up"].contains(image) ? 12 : 16)
           .foregroundColor(color(.pvSub)).frame(width: 16, height: 24)
       }
-    }.padding(.horizontal, rowHorizontalInset).padding(.vertical, 13).frame(minHeight: 52).contentShape(Rectangle())
+    }.modifier(InspectorRowPadding()).padding(.vertical, 13).frame(minHeight: 52).contentShape(Rectangle())
   }
   /// Commands share a group surface, with accent labels instead of navigation accessories.
   static func command(_ title: String, icon image: String? = nil, hint: String? = nil,
@@ -99,7 +103,7 @@ import SwiftUI
       }
       Spacer(minLength: 0)
     }.foregroundColor(destructive ? color(.pvDestructive) : .accentColor)
-      .padding(.horizontal, rowHorizontalInset).padding(.vertical, 13).frame(minHeight: 52)
+      .modifier(InspectorRowPadding()).padding(.vertical, 13).frame(minHeight: 52)
       .background(color(.pvButtonSurface)).clipShape(Rectangle()).contentShape(Rectangle())
   }
   static func primary(_ title: String) -> some View {
@@ -136,7 +140,7 @@ import SwiftUI
   }
   static var rule: some View { separator(inset: rowHorizontalInset) }
   static func separator(inset: CGFloat) -> some View {
-    color(.pvLine).opacity(0.65).frame(height: 0.5).padding(.horizontal, inset).accessibilityHidden(true)
+    InspectorRowSeparator(inset: inset)
   }
   static var ruler: some View {
     Canvas { ctx, size in
@@ -161,9 +165,30 @@ extension View {
   func toolPanel(_ fill: UIColor = .pvSurface, line: UIColor = .pvLine, radius: CGFloat = 16, border: Bool = true)
     -> some View
   {
-    let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-    return background(Color(uiColor: fill), in: shape).clipShape(shape).overlay(
-      shape.strokeBorder(Color(uiColor: line).opacity(0.55), lineWidth: border ? 0.5 : 0))
+    modifier(InspectorPanelSurface(fill: fill, line: line, radius: radius, border: border))
+  }
+}
+
+private struct InspectorRowPadding: ViewModifier {
+  @Environment(\.inspectorSheetContent) private var sheet
+  func body(content: Content) -> some View {
+    content.padding(.horizontal, sheet ? 0 : InspectorToolComponents.rowHorizontalInset)
+  }
+}
+
+/// Sheets already own their surface; grouped rows become flat content bands there.
+private struct InspectorPanelSurface: ViewModifier {
+  @Environment(\.inspectorSheetContent) private var sheet
+  let fill, line: UIColor
+  let radius: CGFloat
+  let border: Bool
+  @ViewBuilder func body(content: Content) -> some View {
+    if sheet { content.background(Color(uiColor: fill).padding(.horizontal, -20)) }
+    else {
+      let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+      content.background(Color(uiColor: fill), in: shape).clipShape(shape)
+        .overlay(shape.strokeBorder(Color(uiColor: line).opacity(0.55), lineWidth: border ? 0.5 : 0))
+    }
   }
 }
 
@@ -182,7 +207,16 @@ extension View {
         if let status { Text(status).font(InspectorToolComponents.font(12, .medium)).foregroundColor(accent) }
         if let hint { Text(hint).font(InspectorToolComponents.font(12)).foregroundColor(Color(uiColor: .pvSub)) }
       }
-    }.toggleStyle(SwitchToggleStyle(tint: accent)).padding(.horizontal, InspectorToolComponents.rowHorizontalInset).padding(.vertical, 12)
+    }.toggleStyle(SwitchToggleStyle(tint: accent)).modifier(InspectorRowPadding()).padding(.vertical, 12)
       .frame(minHeight: 52).accessibilityIdentifier("puntivia." + id)
+  }
+}
+
+private struct InspectorRowSeparator: View {
+  @Environment(\.inspectorSheetContent) private var sheet
+  let inset: CGFloat
+  var body: some View {
+    Color(uiColor: .pvLine).opacity(0.65).frame(height: 0.5)
+      .padding(.horizontal, sheet ? 0 : inset).accessibilityHidden(true)
   }
 }

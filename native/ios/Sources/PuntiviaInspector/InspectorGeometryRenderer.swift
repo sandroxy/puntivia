@@ -9,11 +9,11 @@ import UIKit
     static let selectionID = "puntivia.selection"
     static let draftID = "puntivia.editor.preview"
 
-    static func marker(_ id: String, point: GeoPoint, on map: PuntiviaMap, starred: Bool = false,
+    static func marker(_ id: String, point: GeoPoint, on map: PuntiviaMap, accent: UIColor, starred: Bool = false,
                        selected: Bool = false, title: String = "") throws {
         let annotation = BMKPointAnnotation()
         annotation.coordinate = CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
-        let image = symbol(starred: starred, selected: selected, accent: map.view.tintColor)
+        let image = symbol(starred: starred, selected: selected, accent: accent)
         try map.putProviderAnnotations([id: annotation]) { _, annotation in
             let view = BMKAnnotationView(annotation: annotation, reuseIdentifier: "puntivia.geometry.point")
             view?.image = image
@@ -64,10 +64,9 @@ import UIKit
         }
     }
 
-    static func draw(_ shape: InspectorDrawing.Shape, on map: PuntiviaMap, selected: Bool = false) throws {
-        let accent = map.view.tintColor ?? UIColor.pvAccent
+    static func draw(_ shape: InspectorDrawing.Shape, on map: PuntiviaMap, accent: UIColor, selected: Bool = false) throws {
         if shape.kind == .point, let point = shape.points.first {
-            try marker(shape.id, point: point, on: map, starred: shape.starID != nil, selected: selected, title: shape.name)
+            try marker(shape.id, point: point, on: map, accent: accent, starred: shape.starID != nil, selected: selected, title: shape.name)
         } else if shape.kind == .line {
             try map.putObject(shape.id, .line(shape.points, color: accent, width: selected ? 5 : 3), order: selected ? 9 : 7)
         } else if shape.kind == .polygon {
@@ -76,10 +75,9 @@ import UIKit
     }
 
     /// Called only when vertices change, never from map movement or location callbacks.
-    static func draft(_ points: [GeoPoint], kind: InspectorDrawing.Kind, active: Int?, on map: PuntiviaMap) throws {
+    static func draft(_ points: [GeoPoint], kind: InspectorDrawing.Kind, active: Int?, on map: PuntiviaMap, accent: UIColor) throws {
         try clearDraft(on: map)
         guard kind != .point, !points.isEmpty else { return }
-        let accent = map.view.tintColor ?? UIColor.pvAccent
         if points.count >= 2 { try map.putObject(draftID, .line(points, color: accent, width: 3), order: 9) }
         if kind == .polygon, points.count >= 3 {
             var closing = [points.last!, points[0]].map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
