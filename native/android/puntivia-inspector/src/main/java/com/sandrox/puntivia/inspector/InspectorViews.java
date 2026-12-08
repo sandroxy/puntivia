@@ -50,9 +50,10 @@ final class InspectorViews {
     final SheetDetents sheet;
     private final FrameLayout.LayoutParams cardParams, targetParams, toolbarParams, compassParams, dockParams;
     final View deviceMarker, selectedMarker;
-    final LinearLayout drawingPanel;
-    final ImageView drawingCrosshair;
-    final TextView drawingTitle, drawingNote, drawingSave, drawingCancel, drawingAdd, drawingUndo, drawingRename, drawingVertices;
+    final LinearLayout drawingPanel, geometryActions;
+    final TextView geometryEdit, geometryRemove;
+    final ImageView drawingCrosshair, drawingRename;
+    final TextView drawingTitle, drawingNote, drawingSave, drawingCancel, drawingAdd, drawingUndo, drawingVertices;
     private final FrameLayout.LayoutParams drawingParams;
 
     InspectorViews(Context context, int accentColor) {
@@ -231,6 +232,12 @@ final class InspectorViews {
         floating.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
         floating.setVerticalScrollBarEnabled(true);
         LinearLayout detailContent=column(); detailContent.addView(readings.content);
+        geometryActions=row();geometryActions.setPadding(shadowGutter,dp(8),shadowGutter,dp(8));geometryActions.setVisibility(View.GONE);
+        geometryEdit=button(pv_drawing_edit,"editSelectedObject",null);geometryRemove=button(pv_remove_object,"removeSelectedObject",null);
+        InspectorActionButton.style(geometryEdit,this,false,false,10,InspectorActionButton.Elevation.EMBEDDED);
+        InspectorActionButton.style(geometryRemove,this,false,true,10,InspectorActionButton.Elevation.EMBEDDED);
+        geometryActions.addView(geometryEdit,new LinearLayout.LayoutParams(0,-2,1));
+        LinearLayout.LayoutParams removal=new LinearLayout.LayoutParams(0,-2,1);removal.leftMargin=dp(8);geometryActions.addView(geometryRemove,removal);detailContent.addView(geometryActions);
         routeTimeline=column(); routeTimeline.setPadding(shadowGutter,dp(12),shadowGutter,dp(4)); routeTimeline.setVisibility(View.GONE);
         detailContent.addView(routeTimeline); floating.addView(detailContent);
         LinearLayout.LayoutParams detailBounds = new LinearLayout.LayoutParams(MATCH_PARENT, 0);
@@ -289,7 +296,10 @@ final class InspectorViews {
         drawingPanel.setBackground(shape(pane, 21, true)); drawingPanel.setTag("puntivia.drawingPanel");
         drawingTitle = text(18, ink, true); drawingNote = text(12, sub, false); drawingNote.setTag("puntivia.vertexCount");
         drawingNote.setPadding(0, dp(6), 0, dp(10));
-        drawingPanel.addView(drawingTitle); drawingPanel.addView(drawingNote);
+        drawingRename=icon(R.drawable.pv_edit,accent);InspectorActionButton.cardIcon(drawingRename,this);
+        drawingRename.setTag("puntivia.drawingRename");drawingRename.setContentDescription(s(pv_drawing_rename));
+        LinearLayout drawingHeading=row();drawingHeading.setGravity(Gravity.CENTER_VERTICAL);drawingHeading.addView(drawingTitle,new LinearLayout.LayoutParams(0,-2,1));drawingHeading.addView(drawingRename,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        drawingPanel.addView(drawingHeading); drawingPanel.addView(drawingNote);
         drawingSave = button(pv_drawing_done, "mapSaveGeometry", () -> {});
         drawingCancel = button(pv_cancel, "mapCancelGeometry", () -> {});
         drawingAdd = button(pv_add_center, "addCenter", () -> {});
@@ -304,11 +314,13 @@ final class InspectorViews {
         LinearLayout actions = row(); actions.addView(drawingAdd, new LinearLayout.LayoutParams(0, -2, 1));
         actions.setClipChildren(false);
         LinearLayout.LayoutParams undoMargin = new LinearLayout.LayoutParams(0, -2, 1); undoMargin.leftMargin = dp(8); actions.addView(drawingUndo, undoMargin);
+        android.graphics.drawable.Drawable undo=context.getDrawable(R.drawable.pv_undo);undo.setTint(accent);undo.setBounds(0,0,dp(18),dp(18));drawingUndo.setCompoundDrawables(undo,null,null,null);drawingUndo.setCompoundDrawablePadding(dp(6));
         drawingPanel.addView(actions);
         LinearLayout properties = row();
-        drawingRename = button(pv_drawing_rename, "drawingRename", () -> {});
         drawingVertices = button(pv_drawing_adjust_vertex, "drawingVertices", () -> {});
-        properties.addView(drawingRename,new LinearLayout.LayoutParams(0,-2,1));
+        InspectorActionButton.style(drawingVertices,this,false,false,10,InspectorActionButton.Elevation.EMBEDDED);
+        drawingVertices.setBackgroundColor(android.graphics.Color.TRANSPARENT);drawingVertices.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);drawingVertices.setPadding(0,0,0,0);
+        android.graphics.drawable.Drawable disclosure=context.getDrawable(R.drawable.pv_down);disclosure.setTint(accent);disclosure.setBounds(0,0,dp(14),dp(14));drawingVertices.setCompoundDrawables(null,null,disclosure,null);
         properties.addView(drawingVertices,new LinearLayout.LayoutParams(0,-2,1));
         drawingPanel.addView(properties);
         drawingParams = new FrameLayout.LayoutParams(cardParams); mapPage.addView(drawingPanel, drawingParams);
@@ -429,7 +441,10 @@ final class InspectorViews {
             north.setVisibility(View.GONE); drawingTitle.setText(editor.title()); drawingNote.setText(editor.detail());
             drawingSave.setText(s(editor.editsStar()?pv_save:pv_drawing_done)); drawingSave.setEnabled(editor.canSave()); drawingUndo.setEnabled(editor.canUndo());
             drawingCancel.setEnabled(editor.canEdit()); drawingRename.setEnabled(editor.canEdit());
-            drawingVertices.setEnabled(editor.canEdit() && editor.hasVertices()); drawingAdd.setText(s(editor.replacingVertex()?pv_drawing_replace_vertex:pv_add_center));
+            drawingVertices.setEnabled(editor.canEdit() && editor.hasVertices());
+            drawingVertices.setText(s(pv_drawing_adjust_vertex)+" · "+editor.vertexCount());
+            drawingVertices.setVisibility(editor.isPoint()||!editor.hasVertices()?View.GONE:View.VISIBLE);
+            drawingAdd.setVisibility(editor.isPoint()?View.GONE:View.VISIBLE);drawingUndo.setVisibility(editor.isPoint()?View.GONE:View.VISIBLE); drawingAdd.setText(s(editor.replacingVertex()?pv_drawing_replace_vertex:pv_add_center));
             drawingSave.setAlpha(editor.canSave() ? 1 : .4f); drawingUndo.setAlpha(editor.canUndo() ? 1 : .4f);
         }
         positionControl();

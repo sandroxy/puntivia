@@ -79,6 +79,9 @@ import UIKit
     technical.render(extra, text: text)
     updateGroups()
   }
+  func showGeometry(_ geometry: Bool) {
+    if geometry { empty.isHidden = true; star.isHidden = false; nearby.isHidden = true }
+  }
   func showRange(_ shown: Bool) { rangeActions.isHidden = !shown }
   private func updateGroups() {
     observationTitle.text = text("map_observations"); technicalTitle.text = text("history_technical")

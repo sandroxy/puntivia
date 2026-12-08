@@ -423,7 +423,7 @@
 "fence_detail" = "围栏详情";
 "select_request" = "选择定位请求";
 "edit_geometry" = "编辑几何";
-"undo_vertex" = "撤销顶点";
+"undo_vertex" = "撤销";
 "save_geometry" = "保存几何";
 "geometry_notice" = "设置名称与类型后，在地图上添加顶点。";
 "selected_places" = "所选地点";
@@ -523,7 +523,7 @@
 "polygon_shape" = "多边形";
 "new_object" = "新建地图对象";
 "object_name" = "对象名称";
-"add_center" = "添加中心点";
+"add_center" = "添加顶点";
 "remove_object" = "移除对象";
 "restore_object" = "撤销移除";
 "selected_route" = "所选路线";
@@ -644,7 +644,7 @@
 "history_consent" = "同意位置隐私授权后可查看已保存的位置。";
 "history_copy" = "复制坐标";
 "draw_on_map" = "在地图上绘制";
-"drawing_map_hint" = "轻点地图添加顶点，保存后完成绘制。";
+"drawing_map_hint" = "沿边界添加顶点，完成后自动闭合。";
 "show_on_map" = "在地图上查看";
 "shared_map_notice" = "结果显示在地图页，参数和草稿留在这里。";
 
@@ -994,9 +994,9 @@
 "drawing_edit" = "调整图形";
 "star_edit_point" = "修改位置";
 "drawing_resume" = "继续绘制";
-"drawing_adjust_vertex" = "调整顶点";
+"drawing_adjust_vertex" = "顶点";
 "drawing_vertex" = "第 %d 个顶点";
-"drawing_replace_vertex" = "移到准星位置";
+"drawing_replace_vertex" = "确认位置";
 "drawing_saved" = "已完成绘制";
 "star_renamed" = "已修改名称";
 "object_removed" = "已从地图移除";
@@ -1004,3 +1004,13 @@
 "drawing_finish_first" = "先完成或取消当前绘制";
 "route_end" = "终点";
 "route_source_details" = "SDK 原始路段信息";
+
+"drawing_point_hint" = "移动地图，将准星对准目标位置。";
+
+"drawing_editing_vertex" = "正在调整顶点 %d";
+
+"drawn_object" = "绘制对象";
+
+"drawing_invalid_geometry" = "这些顶点无法形成有效图形，请调整重复、共线或交叉的边界。";
+
+"drawing_duplicate_vertex" = "此位置已有顶点，请换一个位置。";

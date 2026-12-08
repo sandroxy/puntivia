@@ -11,6 +11,15 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(manifest = Config.NONE, sdk = 28)
 public final class InspectorStarTest {
+    @Test public void listUsesAddressOnceAndKeepsCoordinatesAvailableWithoutAnAddress() {
+        GeoPoint coordinate = new GeoPoint(31, 121, CoordinateSystem.GCJ02);
+        InspectorPlace address = new InspectorPlace(coordinate, "", "Address", "");
+        assertEquals("", new InspectorStars.Item("address", "", 0, Arrays.asList(address)).listDetail());
+        assertEquals("Address", new InspectorStars.Item("alias", "Home", 0, Arrays.asList(address)).listDetail());
+        InspectorPlace missing = new InspectorPlace(coordinate);
+        assertEquals("GCJ-02", new InspectorStars.Item("unnamed", "", 0, Arrays.asList(missing)).listDetail());
+        assertTrue(new InspectorStars.Item("named", "Home", 0, Arrays.asList(missing)).listDetail().contains("121"));
+    }
     @Test public void persistenceKeepsTaggedCoordinatesReadableNamesAndAllGeometryKinds() throws Exception {
         List<InspectorPlace> points = new ArrayList<>();
         for (CoordinateSystem system : CoordinateSystem.values())

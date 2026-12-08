@@ -11,6 +11,7 @@ import SwiftUI
     @State private var afterDismiss: (() -> Void)?
     private var t: InspectorText { screen.t }
     var body: some View {
+      VStack(spacing: 0) {
         InspectorInputField(t: t, title: t("stars"), placeholder: t("star_search_hint"), id: "starsSearch", text: $query, kind: .search)
         if let error = stars.error { Text(error).foregroundColor(UI.color(.pvBad)).padding(.top, 14) }
         if stars.entries.isEmpty && !stars.busy { Text(t("stars_empty")).font(UI.font(13)).foregroundColor(UI.color(.pvSub)).padding(.top, 16) }
@@ -19,31 +20,20 @@ import SwiftUI
                 if index > 0 { UI.rule }
                 HStack(spacing: 0) {
                     Button { screen.owner.showStar(item) } label: {
-                        UI.row(item.title, hint: item.kind == 0 ? item.detail : t(item.kind == 1 ? "line_shape" : "polygon_shape"), icon: "map")
+                        UI.row(item.title, hint: item.kind == 0 ? item.listDetail : t(item.kind == 1 ? "line_shape" : "polygon_shape"), icon: "map")
                     }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.star\(index)")
-                    Button { selected = item } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
+                    Button { rename(item) } label: { Image(systemName: "pencil").frame(width: 44, height: 44).contentShape(Rectangle()) }
+                        .buttonStyle(InspectorRowStyle()).accessibilityLabel(t("drawing_rename")).accessibilityIdentifier("puntivia.starRename\(index)")
+                    Button { selected = item } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle()) }
+                        .buttonStyle(InspectorRowStyle())
                         .accessibilityLabel(t("drawing_options")).accessibilityIdentifier("puntivia.starActions\(index)")
                 }
             }
         }.toolPanel().padding(.top, 14)
         if stars.more { Button(t("places_more")) { stars.load(query, append: true) }.padding(.top, 14) }
-        Color.clear.frame(height: 1).onAppear { stars.load(query) }.onChange(of: query) { stars.load($0) }
+      }.onAppear { stars.load(query) }.onChange(of: query) { stars.load($0) }
             .sheet(item: $selected, onDismiss: { let action = afterDismiss; afterDismiss = nil; action?() }) { item in
                 InspectorSheet(t: t, title: item.title, close: { selected = nil }) {
-                    Button {
-                        afterDismiss = {
-                            InspectorNamePrompt.show(on: screen, t: t, value: item.name, accent: screen.owner.display.accent) { name in
-                                var value = item; value.name = name
-                                stars.save(value) { okay in
-                                    if okay {
-                                        if screen.owner.drawings.objects.contains(where: { $0.starID == value.id }) { screen.owner.showStar(value, focus: false) }
-                                        screen.notification.show(t("star_renamed"), kind: .success)
-                                    } else { screen.notification.show(stars.error ?? t("star_error"), kind: .error) }
-                                }
-                            }
-                        }; selected = nil
-                    } label: { UI.command(t("drawing_rename")) }.accessibilityIdentifier("puntivia.starRename")
-                    UI.separator(inset: 0)
                     Button {
                         afterDismiss = {
                             let state = screen.owner.mapTools(for: .mapLab)
@@ -64,4 +54,16 @@ import SwiftUI
                 Button(t("cancel"), role: .cancel) {}
             } message: { _ in Text(t("star_delete_confirm")) }
     }
+    private func rename(_ item: InspectorStar) {
+        InspectorNamePrompt.show(on: screen, t: t, value: item.name, accent: screen.owner.display.accent) { name in
+            var value = item; value.name = name
+            stars.save(value) { okay in
+                if okay {
+                    if screen.owner.drawings.objects.contains(where: { $0.starID == value.id }) { screen.owner.showStar(value, focus: false) }
+                    screen.notification.show(t("star_renamed"), kind: .success)
+                } else { screen.notification.show(stars.error ?? t("star_error"), kind: .error) }
+            }
+        }
+    }
+
 }

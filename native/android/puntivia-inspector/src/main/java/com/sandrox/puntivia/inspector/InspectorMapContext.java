@@ -5,7 +5,7 @@ import com.sandrox.puntivia.map.PuntiviaMap;
 
 /** One card context; recorded coordinates and accuracy remain independent of live device observations. */
 final class InspectorMapContext {
-    enum Kind { DEVICE, POINT, HISTORY, ROUTE }
+    enum Kind { DEVICE, POINT, HISTORY, ROUTE, DRAWING }
     final Kind kind;
     final GeoPoint point, original;
     final String name, identifier, address, summary;
@@ -13,6 +13,9 @@ final class InspectorMapContext {
     final InspectorHistoryDatabase.Record record;
     InspectorStars.Item star;
     InspectorRoutePlan route;
+    InspectorDrawing drawing;
+    InspectorDrawing.Shape shape;
+    String objectID;
     private InspectorMapContext(Kind kind, GeoPoint point, GeoPoint original, String name, String identifier,
             String address, String summary, PuntiviaMap.BasemapPlace place, InspectorHistoryDatabase.Record record) {
         this.kind = kind; this.point = point; this.original = original; this.name = name; this.identifier = identifier;
@@ -27,6 +30,12 @@ final class InspectorMapContext {
         InspectorMapContext context = new InspectorMapContext(Kind.POINT, point, source.point, item.title(), source.uid,
                 item.detail().isEmpty() ? null : item.detail(), null, null, null);
         context.star = item; return context;
+    }
+    static InspectorMapContext drawing(InspectorDrawing source,String id,InspectorDrawing.Shape shape) {
+        InspectorPlace place=shape.star==null?null:shape.star.points.get(0);
+        InspectorMapContext context=new InspectorMapContext(Kind.DRAWING,shape.type==0?shape.points.get(0):null,
+            place==null?null:place.point,shape.name,place==null?null:place.uid,place==null||place.address.isEmpty()?null:place.address,null,null,null);
+        context.drawing=source;context.shape=shape;context.objectID=id;context.star=shape.star;return context;
     }
     static InspectorMapContext route(String title, String summary, InspectorRoutePlan plan) {
         InspectorMapContext context = new InspectorMapContext(Kind.ROUTE, null, null, title, null, null, summary, null, null);

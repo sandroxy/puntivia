@@ -1,0 +1,39 @@
+import PuntiviaLocation
+
+/// Validates a simple boundary without reordering vertices or silently changing its area.
+enum InspectorGeometryValidation {
+    static func same(_ a: GeoPoint, _ b: GeoPoint) -> Bool {
+        a.latitude == b.latitude && a.longitude == b.longitude && a.coordinateSystem == b.coordinateSystem
+    }
+    static func valid(_ points: [GeoPoint], polygon: Bool) -> Bool {
+        guard points.count >= (polygon ? 3 : 2), let first = points.first else { return false }
+        guard points.allSatisfy({ $0.coordinateSystem == first.coordinateSystem }) else { return false }
+        for i in 1..<points.count where same(points[i - 1], points[i]) { return false }
+        guard polygon else { return true }
+        let p = points.map { point -> (Double, Double) in
+            var x = point.longitude - first.longitude
+            if x > 180 { x -= 360 }; if x < -180 { x += 360 }
+            return (x, point.latitude - first.latitude)
+        }
+        func cross(_ a: (Double, Double), _ b: (Double, Double), _ c: (Double, Double)) -> Double {
+            (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)
+        }
+        let epsilon = 1e-15
+        var area = 0.0
+        for i in p.indices { let a = p[i], b = p[(i + 1) % p.count]; area += a.0 * b.1 - b.0 * a.1 }
+        if abs(area) <= epsilon { return false }
+        func onSegment(_ a: (Double, Double), _ b: (Double, Double), _ c: (Double, Double)) -> Bool {
+            abs(cross(a, b, c)) <= epsilon && c.0 >= min(a.0,b.0) && c.0 <= max(a.0,b.0) && c.1 >= min(a.1,b.1) && c.1 <= max(a.1,b.1)
+        }
+        for i in p.indices {
+            let a = p[i], b = p[(i + 1) % p.count]
+            for j in (i + 1)..<p.count where j != (i + 1) % p.count && (j + 1) % p.count != i {
+                let c = p[j], d = p[(j + 1) % p.count]
+                if max(a.0,b.0) < min(c.0,d.0) || max(c.0,d.0) < min(a.0,b.0) || max(a.1,b.1) < min(c.1,d.1) || max(c.1,d.1) < min(a.1,b.1) { continue }
+                if cross(a,b,c) * cross(a,b,d) < 0 && cross(c,d,a) * cross(c,d,b) < 0 { return false }
+                if onSegment(a,b,c) || onSegment(a,b,d) || onSegment(c,d,a) || onSegment(c,d,b) { return false }
+            }
+        }
+        return true
+    }
+}

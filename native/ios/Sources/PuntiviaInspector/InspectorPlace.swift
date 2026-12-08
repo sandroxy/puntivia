@@ -45,4 +45,11 @@ struct InspectorStar: Codable, Identifiable {
   var points: [InspectorPlace]
   var title: String { name.isEmpty ? points.first?.title ?? "" : name }
   var detail: String { points.first?.address ?? "" }
+  var listDetail: String {
+    guard let point = points.first else { return "" }
+    if !point.address.isEmpty { return point.address == title ? "" : point.address }
+    if !point.name.isEmpty { return point.name == title ? "" : point.name }
+    if name.isEmpty { return (try? point.point().coordinateSystem.displayName) ?? point.system }
+    return (try? point.point()).map { InspectorCoordinateText.format($0) + " · " + $0.coordinateSystem.displayName } ?? ""
+  }
 }

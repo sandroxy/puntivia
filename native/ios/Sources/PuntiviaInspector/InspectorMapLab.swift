@@ -52,7 +52,12 @@ import UIKit
     @Published var vertices = [GeoPoint]()
     @Published var editingDrawing = false
     @Published var editingVertex: Int?
-    private var vertexHistory = [[GeoPoint]]()
+    private var movedCursor = false
+    func cursorMoved() { movedCursor = true }
+    private enum VertexChange {
+        case insert(Int, GeoPoint), remove(Int), replace(Int, GeoPoint)
+    }
+    private var vertexHistory = [VertexChange]()
     var canUndoDrawing: Bool { !vertexHistory.isEmpty }
     var routePath = [GeoPoint](), routeSummary = ""
     private let routeRenderer = InspectorRouteRenderer()
@@ -139,42 +144,54 @@ import UIKit
         if start { originSource = source } else { destinationSource = source }
         invalidateQuery()
     }
-    func vertex(_ point: GeoPoint) {
+    func vertex(_ coordinate: GeoPoint) {
         guard !savingDrawing else { return }
-        vertexHistory.append(vertices)
-        if let index = editingVertex, vertices.indices.contains(index) { vertices[index] = point; editingVertex = nil }
-        else if kind == .point { vertices = [point] } else { vertices.append(point) }
+        var point = coordinate
+        if !movedCursor, let index = editingVertex, vertices.indices.contains(index) { point = vertices[index] }
+        if let index = editingVertex, vertices.indices.contains(index), InspectorGeometryValidation.same(vertices[index], point) { editingVertex = nil; paintDraft(); return }
+        if editingVertex == nil, let last = vertices.last, InspectorGeometryValidation.same(last, point) {
+            owner.mapScreen.showNotification(t("drawing_duplicate_vertex"), kind: .error); return
+        }
+        if let index = editingVertex, vertices.indices.contains(index) {
+            vertexHistory.append(.replace(index, vertices[index])); vertices[index] = point; editingVertex = nil
+        } else { vertexHistory.append(.remove(vertices.count)); vertices.append(point) }
         paintDraft()
     }
-    func undoVertex() { guard !savingDrawing else { return }; if let previous = vertexHistory.popLast() { vertices = previous; editingVertex = nil; paintDraft() } }
+    func undoVertex() {
+        guard !savingDrawing, let change = vertexHistory.popLast() else { return }
+        switch change {
+        case .insert(let index, let point): vertices.insert(point, at: index)
+        case .remove(let index): vertices.remove(at: index)
+        case .replace(let index, let point): vertices[index] = point
+        }
+        editingVertex = nil; paintDraft()
+    }
     func removeVertex(_ index: Int) {
         guard !savingDrawing, vertices.indices.contains(index) else { return }
-        vertexHistory.append(vertices); vertices.remove(at: index); editingVertex = nil; paintDraft()
+        vertexHistory.append(.insert(index, vertices[index])); vertices.remove(at: index); editingVertex = nil; paintDraft()
     }
     func selectVertex(_ index: Int) {
         guard !savingDrawing, vertices.indices.contains(index) else { return }
         editingVertex = index
-        owner.mapScreen.stageWorkspace { try $0.moveCamera(to: self.vertices[index]) }
+        movedCursor = false
+        owner.mapScreen.focusWorkspace(vertices[index])
+        paintDraft()
         owner.mapScreen.refreshWorkspace()
     }
     func editDrawing(_ shape: InspectorDrawing.Shape? = nil, kind: InspectorDrawing.Kind = .point) {
         guard !editingDrawing else { beginDrawing(); owner.mapScreen.showNotification(t("drawing_finish_first"), kind: .error); return }
         objectID = shape?.id; starID = shape?.starID; savedStar = shape?.saved
-        objectName = shape?.name ?? ""; self.kind = shape?.kind ?? kind; vertices = shape?.points ?? []
+        objectName = shape?.saved?.name ?? shape?.name ?? ""; self.kind = shape?.kind ?? kind; vertices = shape?.points ?? []
         vertexHistory = []; editingVertex = nil; editingDrawing = true
+        movedCursor = false
         beginDrawing()
+        if let shape { owner.mapScreen.focusGeometry(shape.points) }
     }
     func paintDraft() {
         owner.mapScreen.refreshWorkspace()
         guard let map else { return }
         perform {
-            let id = "puntivia.editor.preview"
-            if vertices.isEmpty {
-                try map.removeObject(id)
-            } else {
-                try InspectorDrawing.Shape(id: id, name: objectName, kind: kind, points: vertices).draw(
-                    on: map, preview: true)
-            }
+            try InspectorGeometryRenderer.draft(vertices, kind: kind, active: editingVertex, on: map)
         }
     }
     private func paintRoute() throws {
@@ -195,18 +212,24 @@ import UIKit
         if map == nil {
             open()
             perform {
-                if page == .mapLab, let map { for object in drawings.objects { try object.draw(on: map) } }
+                if page == .mapLab, let map { try drawings.render(on: map) }
                 if routeVisible && routePath.count >= 2 { try paintRoute() }
             }
         }
         ready = true; examples?.cameraChanged()
     }
     func focusExample(_ point: GeoPoint, zoom: Double) {
-        owner.mapScreen.stageWorkspace { try $0.moveCamera(to: point, zoom: zoom) }
+        owner.mapScreen.focusWorkspace(point, zoom: zoom)
     }
     func cameraChanged() { examples?.cameraChanged(); if routeVisible, let map { routeRenderer.updateLabels(map) } }
     func objectSelected(_ id: String) {
-        if let object = drawings.objects.first(where: { $0.id == id }) { message = object.name }
+        if editingDrawing, id.hasPrefix(InspectorGeometryRenderer.draftID + ".vertex."), let index = Int(id.split(separator: ".").last ?? ""), vertices.indices.contains(index) {
+            selectVertex(index)
+        }
+    }
+    var displayName: String { objectName.isEmpty ? savedStar?.title ?? drawings.defaultName(kind: kind, id: objectID, text: t) : objectName }
+    func renameDrawing() {
+        InspectorNamePrompt.show(on: owner.mapScreen, t: t, value: objectName, accent: owner.display.accent) { self.objectName = $0; self.owner.mapScreen.refreshWorkspace() }
     }
     func beginDrawing() {
         open()
@@ -221,30 +244,60 @@ import UIKit
             return InspectorPlace(point)
         }
     }
+    func starDrawing(_ shape: InspectorDrawing.Shape) {
+        let item = InspectorStar(id: UUID().uuidString, name: shape.name, kind: shape.kind.rawValue, points: shape.points.map { InspectorPlace($0) })
+        owner.stars.save(item) { [weak self] okay in
+            guard let self else { return }
+            guard okay else { self.owner.mapScreen.showNotification(self.owner.stars.error ?? self.t("star_error"), kind: .error); return }
+            self.perform {
+                if let map = self.map {
+                    let selected = self.drawings.selectedID == shape.id
+                    try self.drawings.remove(shape.id, on: map); self.drawings.removed = nil
+                    let saved = try self.drawings.importStar(item, runtime: self.runtime)
+                    try saved.draw(on: map)
+                    if selected { self.owner.mapScreen.showDrawing(saved, focus: false) }
+                    self.owner.mapScreen.showNotification(self.t("star_saved"), kind: .success)
+                }
+            }
+        }
+    }
     func saveDrawing() {
         guard !savingDrawing else { return }
+        if kind == .point {
+            if vertices.isEmpty || movedCursor {
+                guard let point = owner.mapScreen.drawingCoordinate() else { return }
+                vertices = [point]
+            }
+        }
+        guard vertices.count >= kind.rawValue + 1 else { return }
+        if kind != .point, !InspectorGeometryValidation.valid(vertices, polygon: kind == .polygon) {
+            owner.mapScreen.showNotification(t("drawing_invalid_geometry"), kind: .error); return
+        }
         if let starID {
             savingDrawing = true
             let item = InspectorStar(id: starID, name: objectName, kind: kind.rawValue, points: preservedVertices())
             owner.stars.save(item) { [weak self] okay in
                 guard let self else { return }
                 self.savingDrawing = false
-                if okay { self.savedStar = item; self.finishDrawing() } else { self.message = self.owner.stars.error ?? self.t("star_error") }
+                if okay { self.savedStar = item; self.finishDrawing() }
+                else { self.owner.mapScreen.showNotification(self.owner.stars.error ?? self.t("star_error"), kind: .error) }
             }
         } else { finishDrawing() }
     }
     private func finishDrawing() {
         perform {
             guard let map else { throw LocationProblem("closed", stage: "drawing") }
-            try drawings.save(id: objectID, starID: starID, name: objectName, unnamed: t(kind.label), kind: kind, points: vertices, map: map)
-            if let savedStar { _ = try drawings.importStar(savedStar, runtime: runtime) }
-            try map.removeObject("puntivia.editor.preview")
-            editingDrawing = false; editingVertex = nil; vertexHistory = []; owner.mapScreen.endDrawing(self); page = .mapLab; screen?.refreshValues(); owner.mapScreen.showNotification(t("drawing_saved"), kind: .success)
+            var shape = try drawings.save(id: objectID, starID: starID, name: savedStar?.title ?? objectName, unnamed: t(kind.label), kind: kind, points: vertices, map: map)
+            if let savedStar { shape = try drawings.importStar(savedStar, runtime: runtime) }
+            try InspectorGeometryRenderer.clearDraft(on: map)
+            editingDrawing = false; editingVertex = nil; vertexHistory = []
+            owner.mapScreen.endDrawing(self); owner.mapScreen.showDrawing(shape, focus: false)
+            page = .mapLab; screen?.refreshValues(); owner.mapScreen.showNotification(t("drawing_saved"), kind: .success)
         }
     }
     func hideDraft() {
         guard let map else { return }
-        try? map.removeObject("puntivia.editor.preview")
+        try? InspectorGeometryRenderer.clearDraft(on: map)
         if let objectID, let object = drawings.objects.first(where: { $0.id == objectID }) { try? object.draw(on: map) }
     }
     func cancelDrawing() { guard !savingDrawing else { return }; hideDraft(); editingDrawing = false; editingVertex = nil; vertexHistory = []; owner.mapScreen.endDrawing(self); screen?.refreshValues() }
@@ -289,9 +342,8 @@ import UIKit
         let c = try example(0.00048, 0.00253), path = [a, b, c]
         try map.putObject("area", .polygon(path, fill: .systemGreen.withAlphaComponent(0.18), stroke: .systemGreen, width: 2), order: 1)
         try map.putObject("path", .line(path, color: owner.display.accent, width: 3), order: 2)
-        try map.putObject("origin", .marker(a, title: t("input_start")), order: 3)
-        try map.putObject("destination", .marker(c, title: t("input_end")), order: 4)
-        try map.moveCamera(to: b, zoom: 16)
+        try InspectorGeometryRenderer.marker("origin", point: a, on: map, title: t("input_start"))
+        try InspectorGeometryRenderer.marker("destination", point: c, on: map, title: t("input_end"))
         focusExample(b, zoom: 16)
         message = map.objectIdentifiers.joined(separator: " · ")
     }
@@ -300,6 +352,7 @@ import UIKit
             for id in drawings.objects.map(\.id) { try map.removeObject(id) }
         }
         drawings.clear()
+        owner.mapScreen.refreshObjects()
         message = ""
         screen?.notification.show(t("drawings_cleared"), kind: .success)
     }
@@ -401,7 +454,7 @@ import UIKit
         search?.close(); search = nil
         packages?.close(); packages = nil
         if editingDrawing, let map {
-            try? map.removeObject("puntivia.editor.preview")
+            try? InspectorGeometryRenderer.clearDraft(on: map)
             if let objectID, let object = drawings.objects.first(where: { $0.id == objectID }) { try? object.draw(on: map) }
         }
         owner.mapScreen.releaseWorkspace(self)

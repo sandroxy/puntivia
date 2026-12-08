@@ -182,14 +182,8 @@ extension PuntiviaInspectorController {
       let shape = try drawings.importStar(item, runtime: runtime)
       let surface = try mapScreen.toolSurface(for: state)
       try shape.draw(on: surface)
-      if focus {
-        if item.kind == 0, let point = shape.points.first {
-          mapScreen.showWorkspacePoint(
-            point, name: item.title, identifier: item.points.first?.uid, address: item.detail, star: item)
-        } else {
-          mapScreen.showWorkspace { try $0.fit(shape.points, padding: 60) }
-        }
-      }
+      if focus { mapScreen.showDrawing(shape) }
+      else { mapScreen.refreshObjects() }
     } catch { stateNotification(error) }
   }
   private func stateNotification(_ error: Error) {

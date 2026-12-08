@@ -423,7 +423,7 @@
 "fence_detail" = "Fence details";
 "select_request" = "Choose a request";
 "edit_geometry" = "Edit geometry";
-"undo_vertex" = "Undo vertex";
+"undo_vertex" = "Undo";
 "save_geometry" = "Save geometry";
 "geometry_notice" = "Set the name and type, then add vertices on Map.";
 "selected_places" = "Selected place";
@@ -523,7 +523,7 @@
 "polygon_shape" = "Polygon";
 "new_object" = "New map object";
 "object_name" = "Object name";
-"add_center" = "Add center point";
+"add_center" = "Add vertex";
 "remove_object" = "Remove object";
 "restore_object" = "Undo removal";
 "selected_route" = "Selected route";
@@ -644,7 +644,7 @@
 "history_consent" = "Grant location privacy consent to view saved locations.";
 "history_copy" = "Copy coordinates";
 "draw_on_map" = "Draw on map";
-"drawing_map_hint" = "Tap the map to add vertices, then save the drawing.";
+"drawing_map_hint" = "Add vertices along the boundary, then finish to close it.";
 "show_on_map" = "Show on map";
 "shared_map_notice" = "Results appear on Map. Parameters and drafts stay here.";
 
@@ -994,9 +994,9 @@
 "drawing_edit" = "Edit geometry";
 "star_edit_point" = "Edit location";
 "drawing_resume" = "Continue drawing";
-"drawing_adjust_vertex" = "Adjust vertex";
+"drawing_adjust_vertex" = "Vertices";
 "drawing_vertex" = "Vertex %d";
-"drawing_replace_vertex" = "Move to crosshair";
+"drawing_replace_vertex" = "Confirm position";
 "drawing_saved" = "Drawing completed";
 "star_renamed" = "Name updated";
 "object_removed" = "Removed from map";
@@ -1004,3 +1004,13 @@
 "drawing_finish_first" = "Finish or cancel the current drawing first";
 "route_end" = "Destination";
 "route_source_details" = "Original SDK leg information";
+
+"drawing_point_hint" = "Move the map to place the cursor at the desired position.";
+
+"drawing_editing_vertex" = "Adjusting vertex %d";
+
+"drawn_object" = "Drawing";
+
+"drawing_invalid_geometry" = "These vertices cannot form a valid shape. Adjust repeated, collinear or crossing boundaries.";
+
+"drawing_duplicate_vertex" = "A vertex already exists here. Choose another position.";

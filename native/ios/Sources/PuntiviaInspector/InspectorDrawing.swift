@@ -13,35 +13,43 @@ import SwiftUI
         let points: [GeoPoint]
         var starID: String? = nil
         var saved: InspectorStar? = nil
-        @MainActor func draw(on map: PuntiviaMap, preview: Bool = false) throws {
-            guard let first = points.first else { return }
-            let type = preview ? Kind(rawValue: min(kind.rawValue, points.count - 1)) ?? .point : kind
-            let paint: MapDrawing
-            switch type {
-            case .point: paint = .marker(first, title: name)
-            case .line: paint = .line(points, color: .pvSuccess, width: 3)
-            case .polygon:
-                paint = .polygon(points, fill: UIColor.pvSuccess.withAlphaComponent(0.18), stroke: .pvSuccess, width: 2)
-            }
-            try map.putObject(id, paint, order: 7)
+        @MainActor func draw(on map: PuntiviaMap, selected: Bool = false) throws {
+            try InspectorGeometryRenderer.draw(self, on: map, selected: selected)
         }
     }
     @Published private(set) var objects = [Shape]()
     @Published var removed: Shape?
     private var sequence = 0
-    func save(id: String?, starID: String? = nil, name: String, unnamed: String, kind: Kind, points: [GeoPoint], map: PuntiviaMap) throws {
+    func defaultName(kind: Kind, id: String? = nil, text: InspectorText) -> String {
+        guard let id else { return text(kind.label) + " \(sequence + 1)" }
+        return text(kind.label) + (id.hasPrefix("shape-") ? " " + String(id.dropFirst(6)) : "")
+    }
+    private(set) var selectedID: String?
+    func select(_ id: String?, on map: PuntiviaMap, excluding hiddenID: String? = nil) throws {
+        guard selectedID != id else { return }
+        let old = selectedID; selectedID = id
+        for shape in objects where shape.id != hiddenID && (shape.id == old || shape.id == id) {
+            try shape.draw(on: map, selected: shape.id == id)
+        }
+    }
+    func render(on map: PuntiviaMap, excluding hiddenID: String? = nil) throws {
+        for shape in objects where shape.id != hiddenID { try shape.draw(on: map, selected: shape.id == selectedID) }
+    }
+    @discardableResult func save(id: String?, starID: String? = nil, name: String, unnamed: String, kind: Kind, points: [GeoPoint], map: PuntiviaMap) throws -> Shape {
         guard points.count >= kind.rawValue + 1 else { throw LocationProblem("missingVertices", stage: "drawing") }
         if id == nil { sequence += 1 }
         let key = starID.map { "star." + $0 } ?? id ?? "shape-\(sequence)"
         if let id, id != key { try map.removeObject(id); objects.removeAll { $0.id == id } }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let shape = Shape(id: key, name: trimmed.isEmpty ? unnamed + " " + key.replacingOccurrences(of: "shape-", with: "") : trimmed, kind: kind, points: points, starID: starID)
-        try shape.draw(on: map)
+        let fallbackName = unnamed + (key.hasPrefix("shape-") ? " " + String(key.dropFirst(6)) : "")
+        let shape = Shape(id: key, name: trimmed.isEmpty ? fallbackName : trimmed, kind: kind, points: points, starID: starID)
+        try shape.draw(on: map, selected: shape.id == selectedID)
         if let index = objects.firstIndex(where: { $0.id == key }) {
             objects[index] = shape
         } else {
             objects.append(shape)
         }
+        return shape
     }
     func remove(_ id: String, on map: PuntiviaMap) throws {
         guard let index = objects.firstIndex(where: { $0.id == id }) else { return }
@@ -66,6 +74,7 @@ import SwiftUI
         for index in objects.indices where objects[index].starID == id { objects[index].starID = nil; objects[index].saved = nil }
     }
     func clear() {
+        selectedID = nil
         objects = []
         removed = nil
     }

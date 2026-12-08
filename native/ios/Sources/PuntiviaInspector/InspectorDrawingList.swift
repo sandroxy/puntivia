@@ -31,6 +31,7 @@ import UIKit
     @State private var afterDismiss: (() -> Void)?
     private var t: InspectorText { screen.t }
     var body: some View {
+      VStack(spacing: 0) {
         if state.editingDrawing {
             Button { state.beginDrawing() } label: { UI.action(t("drawing_resume"), icon: "map") }
                 .accessibilityIdentifier("puntivia.resumeDrawing").padding(.bottom, 12)
@@ -50,10 +51,15 @@ import UIKit
                 HStack(spacing: 0) {
                     Button {
                         if let saved = shape.saved { screen.owner.showStar(saved) }
-                        else { screen.owner.mapScreen.showWorkspace { try shape.draw(on: $0); try $0.fit(shape.points, padding: 60) } }
+                        else { screen.owner.mapScreen.showDrawing(shape) }
                     } label: { UI.row(shape.name, hint: t(shape.kind.label), icon: "map") }
                         .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.object." + shape.id)
-                    Button { item = shape } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
+                    Button {
+                        InspectorNamePrompt.show(on: screen, t: t, value: shape.saved?.name ?? shape.name, accent: screen.owner.display.accent) { rename(shape, name: $0) }
+                    } label: { Image(systemName: "pencil").frame(width: 44, height: 44).contentShape(Rectangle()) }
+                        .buttonStyle(InspectorRowStyle()).accessibilityLabel(t("drawing_rename")).accessibilityIdentifier("puntivia.renameObject." + shape.id)
+                    Button { item = shape } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle()) }
+                        .buttonStyle(InspectorRowStyle())
                         .accessibilityLabel(t("drawing_options")).accessibilityIdentifier("puntivia.objectActions." + shape.id)
                 }
                 if shape.id != drawings.objects.last?.id { UI.rule }
@@ -69,17 +75,10 @@ import UIKit
                 Button(t("clear_objects"), role: .destructive) { state.perform { try state.clearObjects() } }.accessibilityIdentifier("puntivia.confirmClearObjects")
                 Button(t("cancel"), role: .cancel) {}
             } message: { Text(t("drawings_clear_confirm")) }
-        Color.clear.frame(height: 0).sheet(item: $item, onDismiss: { let action = afterDismiss; afterDismiss = nil; action?() }) { shape in
+      }.sheet(item: $item, onDismiss: { let action = afterDismiss; afterDismiss = nil; action?() }) { shape in
             InspectorSheet(t: t, title: shape.name, close: { item = nil }) {
-                Button { item = nil; state.editDrawing(shape) } label: { UI.command(t(shape.kind == .point ? "star_edit_point" : "drawing_edit"), icon: "map") }
+                Button { afterDismiss = { state.editDrawing(shape) }; item = nil } label: { UI.command(t(shape.kind == .point ? "star_edit_point" : "drawing_edit"), icon: "map") }
                     .accessibilityIdentifier("puntivia.editObject")
-                UI.separator(inset: 0)
-                Button {
-                    afterDismiss = {
-                        InspectorNamePrompt.show(on: screen, t: t, value: shape.name, accent: screen.owner.display.accent) { name in rename(shape, name: name) }
-                    }
-                    item = nil
-                } label: { UI.command(t("drawing_rename")) }.accessibilityIdentifier("puntivia.renameObject")
                 if shape.starID == nil {
                     UI.separator(inset: 0)
                     Button { item = nil; star(shape) } label: { UI.command(t("star"), icon: "pin") }.accessibilityIdentifier("puntivia.starGeometry")
@@ -87,27 +86,12 @@ import UIKit
                 UI.separator(inset: 0)
                 Button {
                     item = nil
-                    state.perform { if let map = state.map { try drawings.remove(shape.id, on: map) } }
+                    state.perform { if let map = state.map { try drawings.remove(shape.id, on: map); screen.owner.mapScreen.refreshObjects() } }
                 } label: { UI.command(t("remove_object"), icon: "stop", destructive: true) }.accessibilityIdentifier("puntivia.removeObject")
             }.buttonStyle(InspectorRowStyle())
         }
     }
-    private func star(_ shape: InspectorDrawing.Shape) {
-        let value = InspectorStar(id: UUID().uuidString, name: shape.name, kind: shape.kind.rawValue, points: shape.points.map { InspectorPlace($0) })
-        screen.owner.stars.save(value) { okay in
-            if okay {
-                state.perform {
-                    if let map = state.map {
-                        try drawings.remove(shape.id, on: map)
-                        let saved = try drawings.importStar(value, runtime: screen.owner.runtime)
-                        try saved.draw(on: map)
-                        drawings.removed = nil
-                    }
-                }
-                screen.notification.show(t("star_saved"), kind: .success)
-            } else { screen.notification.show(screen.owner.stars.error ?? t("star_error"), kind: .error) }
-        }
-    }
+    private func star(_ shape: InspectorDrawing.Shape) { state.starDrawing(shape) }
     private func rename(_ shape: InspectorDrawing.Shape, name: String) {
         if var saved = shape.saved {
             saved.name = name
@@ -117,7 +101,7 @@ import UIKit
             }
         } else {
             state.perform {
-                if let map = state.map { try drawings.save(id: shape.id, name: name, unnamed: t(shape.kind.label), kind: shape.kind, points: shape.points, map: map) }
+                if let map = state.map { try drawings.save(id: shape.id, name: name, unnamed: t(shape.kind.label), kind: shape.kind, points: shape.points, map: map); screen.owner.mapScreen.refreshObjects() }
             }
         }
     }

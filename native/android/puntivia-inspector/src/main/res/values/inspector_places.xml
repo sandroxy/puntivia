@@ -80,11 +80,16 @@
     <string name="pv_drawing_edit">Edit geometry</string>
     <string name="pv_star_edit_point">Edit location</string>
     <string name="pv_drawing_resume">Continue drawing</string>
-    <string name="pv_drawing_adjust_vertex">Adjust vertex</string>
+    <string name="pv_drawing_adjust_vertex">Vertices</string>
     <string name="pv_drawing_vertex">Vertex %d</string>
-    <string name="pv_drawing_replace_vertex">Move to crosshair</string>
+    <string name="pv_drawing_replace_vertex">Confirm position</string>
     <string name="pv_drawing_saved">Drawing completed</string>
     <string name="pv_star_renamed">Name updated</string>
     <string name="pv_object_removed">Removed from map</string>
     <string name="pv_drawing_finish_first">Finish or cancel the current drawing first</string>
+    <string name="pv_drawing_point_hint">Move the map to place the cursor at the desired position.</string>
+    <string name="pv_drawing_editing_vertex">Adjusting vertex %d</string>
+    <string name="pv_drawn_object">Drawing</string>
+    <string name="pv_drawing_invalid_geometry">These vertices cannot form a valid shape. Adjust repeated, collinear or crossing boundaries.</string>
+    <string name="pv_drawing_duplicate_vertex">A vertex already exists here. Choose another position.</string>
 </resources>

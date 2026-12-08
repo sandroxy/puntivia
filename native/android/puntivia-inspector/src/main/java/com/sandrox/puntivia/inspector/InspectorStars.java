@@ -29,6 +29,13 @@ final class InspectorStars implements AutoCloseable {
         String detail() {
             return points.get(0).address;
         }
+        String listDetail() {
+            InspectorPlace point=points.get(0);
+            if(!point.address.isEmpty())return point.address.equals(title())?"":point.address;
+            if(!point.name.isEmpty())return point.name.equals(title())?"":point.name;
+            if(name.isEmpty())return InspectorCoordinateText.systemName(point.point.coordinateSystem);
+            return InspectorCoordinateText.format(point.point)+" · "+InspectorCoordinateText.systemName(point.point.coordinateSystem);
+        }
         String json() throws JSONException {
             JSONArray all = new JSONArray();
             for (InspectorPlace p : points) all.put(p.json());

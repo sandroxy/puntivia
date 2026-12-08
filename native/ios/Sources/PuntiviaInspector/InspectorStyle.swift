@@ -71,6 +71,7 @@ extension UIColor {
     UIImage(named: "pv_art_" + name, in: .module, compatibleWith: nil)
   }
   static func icon(_ name: String, size: CGFloat) -> UIImage? {
+    if name == "undo" { return UIImage(systemName: "arrow.uturn.backward", withConfiguration: UIImage.SymbolConfiguration(pointSize: size, weight: .medium)) }
     guard let source = UIImage(named: "pv_" + name, in: .module, compatibleWith: nil) else {
       return nil
     }

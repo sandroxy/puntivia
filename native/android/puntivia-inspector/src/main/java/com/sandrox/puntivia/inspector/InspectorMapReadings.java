@@ -93,6 +93,7 @@ final class InspectorMapReadings {
         }
         raw.addAll(extra); essentials.render(main); observations.render(more); technical.render(raw); updateGroups();
     }
+    void showGeometry(boolean geometry) { if(geometry){empty.setVisibility(View.GONE);star.setVisibility(View.VISIBLE);nearby.setVisibility(View.GONE);} }
     private void updateGroups() {
         observationTitle.setVisibility(observations.count == 0 ? View.GONE : View.VISIBLE);
         technicalTitle.setVisibility(technical.count == 0 ? View.GONE : View.VISIBLE);

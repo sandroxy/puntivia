@@ -53,7 +53,7 @@
     <string name="pv_history_consent">同意位置隐私授权后可查看已保存的位置。</string>
     <string name="pv_history_copy">复制坐标</string>
     <string name="pv_draw_on_map">在地图上绘制</string>
-    <string name="pv_drawing_map_hint">轻点地图添加顶点，保存后完成绘制。</string>
+    <string name="pv_drawing_map_hint">沿边界添加顶点，完成后自动闭合。</string>
     <string name="pv_show_on_map">在地图上查看</string>
     <string name="pv_shared_map_notice">结果显示在地图页，参数和草稿留在这里。</string>
     <string name="pv_applied_timing">已应用时限</string>

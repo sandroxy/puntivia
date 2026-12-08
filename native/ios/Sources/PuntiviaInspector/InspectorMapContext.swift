@@ -4,20 +4,22 @@ import PuntiviaMap
 /// The card describes the map task. A recorded point never borrows live accuracy or freshness.
 enum InspectorMapContext {
     case device
+    case drawing(InspectorDrawing.Shape)
     case point(GeoPoint, name: String?, identifier: String?, address: String?, place: BasemapPlace?, star: InspectorStar? = nil)
     case history(InspectorHistoryRecord, original: GeoPoint, display: GeoPoint)
     case route(title: String, summary: String, plan: InspectorRoutePlan)
 
     var point: GeoPoint? {
-        switch self { case .point(let point, _, _, _, _, _): return point; case .history(_, _, let point): return point; default: return nil }
+        switch self { case .point(let point, _, _, _, _, _): return point; case .history(_, _, let point): return point; case .drawing(let shape): return shape.kind == .point ? shape.points.first : nil; default: return nil }
     }
+    var shape: InspectorDrawing.Shape? { if case .drawing(let value) = self { return value }; return nil }
     var place: BasemapPlace? { if case .point(_, _, _, _, let place, _) = self { return place }; return nil }
-    var name: String? { if case .point(_, let name, _, _, _, _) = self { return name }; return nil }
-    var address: String? { if case .point(_, _, _, let address, _, _) = self { return address }; return nil }
-    var identifier: String? { if case .point(_, _, let id, _, _, _) = self { return id }; return nil }
+    var name: String? { if let shape { return shape.name }; if case .point(_, let name, _, _, _, _) = self { return name }; return nil }
+    var address: String? { if let shape { return shape.saved?.detail.isEmpty == false ? shape.saved?.detail : nil }; if case .point(_, _, _, let address, _, _) = self { return address }; return nil }
+    var identifier: String? { if let shape { return shape.saved?.points.first?.uid }; if case .point(_, _, let id, _, _, _) = self { return id }; return nil }
     var record: InspectorHistoryRecord? { if case .history(let record, _, _) = self { return record }; return nil }
     var original: GeoPoint? { if case .history(_, let original, _) = self { return original }; return try? star?.points.first?.point() }
-    var star: InspectorStar? { if case .point(_, _, _, _, _, let star) = self { return star }; return nil }
+    var star: InspectorStar? { if let shape { return shape.saved }; if case .point(_, _, _, _, _, let star) = self { return star }; return nil }
     var routePlan: InspectorRoutePlan? { if case .route(_, _, let plan) = self { return plan }; return nil }
     var routeSummary: String? { if case .route(_, let summary, _) = self { return summary }; return nil }
     var routeTitle: String? { if case .route(let title, _, _) = self { return title }; return nil }

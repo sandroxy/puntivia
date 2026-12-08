@@ -211,9 +211,9 @@ final class InspectorMapLab {
         List<GeoPoint> path = Arrays.asList(a, b, c);
         map.objects.polygon("area", path, 0x334b9678, 0xff427d68, 2, 1);
         map.objects.line("path", path, host.ui.accent, 3, 2);
-        map.objects.marker("origin", a, s(pv_input_start), 3);
-        map.objects.marker("destination", c, s(pv_input_end), 4);
-        map.moveCamera(b, 16f, null, false); host.stageWorkspace(b, 16f);
+        host.geometryRenderer.marker(map,"origin",a,false,false,s(pv_input_start));
+        host.geometryRenderer.marker(map,"destination",c,false,false,s(pv_input_end));
+        host.stageWorkspace(b, 16f);
         status(String.join(" · ", map.objects.identifiers()));
     }
     private void objectsPage() {
@@ -454,7 +454,7 @@ final class InspectorMapLab {
         }
         sheet.show();
     }
-    void surfaceClosed() { if (examples != null) examples.close(); examples = null; if (map != null) routeRenderer.clear(map); map = null; }
+    void surfaceClosed() { if (examples != null) examples.close(); examples = null; if (map != null) routeRenderer.clear(map); map = null; drawings.surfaceClosed(); }
     void onReady() {
         if (map == null) { map = host.toolSurface(this); drawings.renderAll(map);
             if (routeVisible && routePath.size() >= 2) paintRoute();
@@ -462,17 +462,14 @@ final class InspectorMapLab {
         if (examples != null) examples.cameraChanged();
     }
     void onCameraChanged() { if (examples != null) examples.cameraChanged(); if (routeVisible && map != null) routeRenderer.updateLabels(map, host); }
-    void onObject(String id) { String name = drawings.objectName(id); if (name != null) status(Page.MAP_LAB, name); }
+    void onObject(String id) { drawings.onObject(id); }
     void showStar(InspectorStars.Item item, boolean focus) {
         map = host.toolSurface(this); drawings.importStar(map, item);
-        if (focus) {
-            List<GeoPoint> points = new ArrayList<>(); for (InspectorPlace place : item.points) points.add(place.mapPoint(host.runtime));
-            if (item.kind == 0) host.showStarPoint(points.get(0), item);
-            else host.showWorkspace(() -> map.fit(points, 60));
-        }
+        if (focus) drawings.show("star."+item.id,true);
+        else host.refreshDrawingSelection();
     }
     void editStar(InspectorStars.Item item) { invoke(() -> { map = host.toolSurface(this); drawings.importStar(map, item); drawings.begin("star." + item.id); }); }
-    void detachStar(String id) { drawings.detachStar(id); host.detachStar(id); }
+    void detachStar(String id) { drawings.detachStar(id); host.refreshDrawingSelection(); }
     private void paintRoute() { routeRenderer.draw(map, routeSegments, host); }
     private void showRoute() {
         if (routePath.size() < 2) return;

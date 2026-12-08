@@ -30,12 +30,19 @@ import SwiftUI
     private weak var drawing: InspectorMapLab?
     private var drawingControls: UIHostingController<AnyView>?
     private let drawingCrosshair = UIImageView()
+    private let drawingRename = UIButton(type: .system)
+    private let geometryActions = UIStackView()
+    private let geometryEdit = InspectorActionButton(primary: false, compact: true, elevated: false)
+    private let geometryRemove = InspectorActionButton(primary: false, compact: true, elevated: false)
+    private var renderedSelection: GeoPoint?
+    private var geometryAccent: UIColor?
     private let drawingPanel = UIStackView(), drawingTitle = UILabel(), drawingNote = UILabel()
     private let drawingSave = UIButton(type: .system), drawingCancel = UIButton(type: .system)
     private let drawingAdd = UIButton(type: .system), drawingUndo = UIButton(type: .system)
     private var recenterToSheet: NSLayoutConstraint!, recenterBesideSheet: NSLayoutConstraint!, recenterToDrawing: NSLayoutConstraint!
     private var workspaceFocus: ((PuntiviaMap) throws -> Void)?
     private var context = InspectorMapContext.device
+    var currentStarID: String? { context.star?.id }
     var selectedPlace: BasemapPlace? { context.place }
     var currentPlace: InspectorPlace? { fix.map { InspectorPlace($0.coordinate, name: t("use_current_position"), address: deviceAddress.result?.formatted ?? "") } }
     var resolvedSelectedPlace: InspectorPlace? {
@@ -142,10 +149,16 @@ import SwiftUI
         drawingPanel.translatesAutoresizingMaskIntoConstraints = false
         let drawingActions = UIStackView(arrangedSubviews: [drawingAdd, drawingUndo]); drawingActions.spacing = 8
         drawingActions.distribution = .fillEqually
-        [drawingTitle, drawingNote, drawingActions].forEach(drawingPanel.addArrangedSubview)
+        drawingRename.setImage(UIImage(systemName: "pencil"), for: .normal)
+        drawingRename.accessibilityIdentifier = "puntivia.drawingRename"; drawingRename.accessibilityLabel = t("drawing_rename")
+        drawingRename.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        drawingRename.heightAnchor.constraint(equalToConstant: 44).isActive = true
+        drawingRename.addAction(UIAction { [weak self] _ in self?.drawing?.renameDrawing() }, for: .touchUpInside)
+        let drawingHeading = UIStackView(arrangedSubviews: [drawingTitle, drawingRename]); drawingHeading.alignment = .center
+        [drawingHeading, drawingNote, drawingActions].forEach(drawingPanel.addArrangedSubview)
         drawingPanel.accessibilityIdentifier = "puntivia.drawingPanel"
         view.addSubview(drawingPanel)
-        drawingCrosshair.image = InspectorStyle.icon("target", size: 28); drawingCrosshair.tintColor = nil
+        drawingCrosshair.image = InspectorGeometryRenderer.crosshair(accent: owner.display.accent)
         drawingCrosshair.isUserInteractionEnabled = false; drawingCrosshair.accessibilityElementsHidden = true
         drawingCrosshair.bounds = CGRect(x: 0, y: 0, width: 28, height: 28); view.addSubview(drawingCrosshair)
         view.addSubview(sheet)
@@ -153,6 +166,20 @@ import SwiftUI
         sheet.translatesAutoresizingMaskIntoConstraints = false
         sheet.onDetent = { [weak self] in self?.render() }
         sheet.details.addArrangedSubview(readings.content)
+        geometryActions.spacing = 8; geometryActions.distribution = .fillEqually
+        geometryEdit.setTitle(t("drawing_edit"), for: .normal); geometryEdit.accessibilityIdentifier = "puntivia.editSelectedObject"
+        geometryRemove.setTitle(t("remove_object"), for: .normal); geometryRemove.accessibilityIdentifier = "puntivia.removeSelectedObject"
+        for button in [geometryEdit, geometryRemove] { button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true; geometryActions.addArrangedSubview(button) }
+        geometryRemove.tintColor = .pvDestructive
+        geometryEdit.addAction(UIAction { [weak self] _ in
+            guard let self, let shape = self.context.shape else { return }
+            self.owner.mapTools(for: .mapLab).editDrawing(shape)
+        }, for: .touchUpInside)
+        geometryRemove.addAction(UIAction { [weak self] _ in
+            guard let self, let shape = self.context.shape, let map = self.map else { return }
+            self.owner.mapTools(for: .mapLab).perform { try self.owner.drawings.remove(shape.id, on: map); self.refreshObjects() }
+        }, for: .touchUpInside)
+        sheet.details.addArrangedSubview(geometryActions)
         readings.radius.addAction(UIAction { [weak self] _ in
             if let self { self.editRadius(from: self) {} }
         }, for: .touchUpInside)
@@ -165,9 +192,12 @@ import SwiftUI
         readings.range.addAction(UIAction { [weak self] _ in guard let self else { return }
             self.toggleArea(from: self) { self.render() } }, for: .touchUpInside)
         readings.star.addAction(UIAction { [weak self] _ in
-            guard let self, let place = self.resolvedSelectedPlace ?? self.currentPlace else { return }
+            guard let self else { return }
+            if let shape = self.context.shape { self.owner.mapTools(for: .mapLab).starDrawing(shape); return }
+            guard var place = self.resolvedSelectedPlace ?? self.currentPlace else { return }
+            if self.resolvedSelectedPlace == nil { place.name = "" }
             self.readings.star.isEnabled = false
-            let item = InspectorStar(id: "point:" + place.id, name: place.title, kind: 0, points: [place])
+            let item = InspectorStar(id: "point:" + place.id, name: "", kind: 0, points: [place])
             self.owner.stars.save(item) { [weak self] okay in
                 guard let self else { return }; self.readings.star.isEnabled = true
                 if okay {
@@ -345,7 +375,7 @@ import SwiftUI
         if appeared { map?.disappear() }
         appeared = false
         map?.close()
-        map = nil
+        map = nil; renderedSelection = nil; geometryAccent = nil
         footerHeight = -1
         centerOnNextFix = true
 
@@ -366,6 +396,7 @@ import SwiftUI
         guard owner.runtime.hasConsent else { throw LocationProblem("privacyRequired", stage: "map") }
         ensureMap(appear: owner.selectedIndex == 0)
         guard let map else { throw mapError ?? LocationProblem("mapUnavailable", stage: "map") }
+        map.view.tintColor = owner.display.accent
         workspaces.add(workspace)
         return map
     }
@@ -393,8 +424,25 @@ import SwiftUI
         drawing = nil; render()
     }
     func refreshWorkspace() { if drawing != nil { render() } }
+    func drawingCoordinate() -> GeoPoint? {
+        guard let native = map?.view as? BMKMapView, map?.isReady == true else { return nil }
+        view.layoutIfNeeded()
+        let value = native.convert(drawingAnchor, toCoordinateFrom: slot)
+        return try? owner.runtime.mapPoint(latitude: value.latitude, longitude: value.longitude)
+    }
+    func focusWorkspace(_ point: GeoPoint, zoom: Double? = nil) {
+        stageWorkspace { [weak self] map in
+            guard let self else { return }
+            self.view.layoutIfNeeded()
+            try map.moveCamera(to: point, zoom: zoom, anchor: self.visibleMapAnchor)
+        }
+    }
+    private var visibleMapAnchor: CGPoint {
+        let bottom = drawing == nil ? sheet.settledTop : drawingPanel.frame.minY
+        return slot.convert(CGPoint(x: view.safeAreaLayoutGuide.layoutFrame.midX, y: (toolbar.frame.maxY + bottom) / 2), from: view)
+    }
     private var drawingAnchor: CGPoint {
-        slot.convert(CGPoint(x: view.bounds.midX, y: (toolbar.frame.maxY + drawingPanel.frame.minY) / 2), from: view)
+        visibleMapAnchor
     }
     func stageWorkspace(_ action: @escaping (PuntiviaMap) throws -> Void) {
         centerOnNextFix = false; pendingFocus = nil; workspaceFocus = action; applyWorkspaceFocus()
@@ -416,11 +464,40 @@ import SwiftUI
         let history = InspectorMapContext.history(record, original: points.original, display: points.display)
         showWorkspace { [weak self] _ in self?.pick(points.display, context: history) }
     }
-    func detachStar(_ id: String) {
-        if context.star?.id == id, let point = context.point {
-            context = .point(point, name: context.name, identifier: context.identifier, address: context.address, place: context.place)
-            render()
+    func detachStar(_ id: String) { refreshObjects() }
+    func refreshObjects() {
+        if let previous = context.shape {
+            context = owner.drawings.objects.first(where: { $0.id == previous.id }).map(InspectorMapContext.drawing) ?? .device
+        } else if let star = context.star, let shape = owner.drawings.objects.first(where: { $0.starID == star.id }) {
+            context = .drawing(shape)
         }
+        if let map { owner.mapTools(for: .mapLab).perform { try self.owner.drawings.render(on: map, excluding: self.drawing?.objectID) } }
+        render()
+    }
+    func showDrawing(_ shape: InspectorDrawing.Shape, focus: Bool = true) {
+        context = .drawing(shape); pickedAddress.clear(); map?.clearPoint(); updateArea()
+        showWorkspace { [weak self] map in
+            guard let self else { return }
+            try self.owner.drawings.select(shape.id, on: map)
+            try shape.draw(on: map, selected: true)
+            self.render()
+            if focus {
+                if shape.kind == .point, let point = shape.points.first {
+                    self.pendingFocus = (point, nil); self.scheduleFocus()
+                } else { try self.fitGeometry(shape.points, on: map) }
+            }
+        }
+    }
+    private func fitGeometry(_ points: [GeoPoint], on map: PuntiviaMap) throws {
+        view.layoutIfNeeded()
+        let top = slot.convert(CGPoint(x: 0, y: toolbar.frame.maxY + 32), from: view).y
+        let bottom = slot.convert(CGPoint(x: 0, y: (drawing == nil ? sheet.settledTop : drawingPanel.frame.minY) - 24), from: view).y
+        try map.fit(points, edgePadding: UIEdgeInsets(top: max(0, top), left: 32, bottom: max(0, map.view.bounds.height - bottom), right: 32))
+    }
+    func focusGeometry(_ points: [GeoPoint]) {
+        guard let first = points.first else { return }
+        if points.count == 1 { focusWorkspace(first); return }
+        stageWorkspace { [weak self] map in try self?.fitGeometry(points, on: map) }
     }
     func endRouteContext() {
         if context.routeSummary != nil { context = .device; workspaceFocus = nil; render() }
@@ -458,11 +535,15 @@ import SwiftUI
                 surface.onCameraChanged = { [weak self] in
                     self?.updateCompass(); self?.workspaces.allObjects.forEach { $0.cameraChanged() }
                 }
-                surface.onObject = { [weak self] id in self?.workspaces.allObjects.forEach { $0.objectSelected(id) } }
+                surface.onObject = { [weak self] id in
+                    guard let self else { return }
+                    if let drawing = self.drawing { drawing.objectSelected(id) }
+                    else if let object = self.owner.drawings.objects.first(where: { $0.id == id }) { self.showDrawing(object, focus: false) }
+                }
                 surface.onCameraGesture = { [weak self] in
                     self?.centerOnNextFix = false
                     self?.pendingFocus = nil
-
+                    self?.drawing?.cursorMoved()
                 }
                 surface.onPlace = { [weak self] place in self?.pick(place.coordinate, place: place) }
                 surface.onLongPress = { [weak self] in self?.pick($0) }
@@ -498,10 +579,10 @@ import SwiftUI
     }
 
     private func pick(_ point: GeoPoint, place: BasemapPlace? = nil, context supplied: InspectorMapContext? = nil) {
-        if let drawing { drawing.vertex(point); return }
+        if let drawing { drawing.cursorMoved(); focusWorkspace(point); return }
         guard let map else { return }
         do {
-            try map.setPoint(point, center: false)
+            map.clearPoint()
             centerOnNextFix = false
             pickedAddress.clear()
             context = supplied ?? .point(point, name: place?.name, identifier: place?.id, address: nil, place: place)
@@ -699,7 +780,7 @@ import SwiftUI
     }
     private var usableFix: Bool { owner.ready && fresh && fix.map { owner.requestPolicy.acceptsAge(seconds: age(of: $0)) } == true }
     @objc private func center() {
-        if selected != nil || context.routeSummary != nil {
+        if selected != nil || context.shape != nil || context.routeSummary != nil {
             map?.clearPoint()
             pickedAddress.clear()
             context = .device
@@ -751,19 +832,39 @@ import SwiftUI
         guard isViewLoaded else { return }
         let editing = drawing != nil && owner.runtime.hasConsent
         drawingCrosshair.isHidden = !editing
+        if let map {
+            map.view.tintColor = owner.display.accent
+            do {
+                try owner.drawings.select(editing ? nil : context.shape?.id, on: map, excluding: drawing?.objectID)
+                if geometryAccent != owner.display.accent {
+                    geometryAccent = owner.display.accent
+                    try owner.drawings.render(on: map, excluding: drawing?.objectID)
+                    drawingCrosshair.image = InspectorGeometryRenderer.crosshair(accent: owner.display.accent)
+                    if let drawing { try InspectorGeometryRenderer.draft(drawing.vertices, kind: drawing.kind, active: drawing.editingVertex, on: map) }
+                }
+                let point = editing || context.shape != nil ? nil : selected
+                if point?.latitude != renderedSelection?.latitude || point?.longitude != renderedSelection?.longitude || point?.coordinateSystem != renderedSelection?.coordinateSystem {
+                    if let point { try InspectorGeometryRenderer.marker(InspectorGeometryRenderer.selectionID, point: point, on: map, selected: true) }
+                    else { try map.removeObject(InspectorGeometryRenderer.selectionID) }
+                    renderedSelection = point
+                }
+            } catch let error as LocationProblem { mapError = error } catch { mapError = LocationProblem("drawingFailed", stage: "drawing") }
+        }
         (toolbar.arrangedSubviews.first as? UIStackView)?.arrangedSubviews.last?.isHidden = editing
         drawingPanel.isHidden = !editing; drawingSave.isHidden = !editing; drawingCancel.isHidden = !editing
         sheet.isHidden = editing; north.isHidden = editing
         positionRecenter(editing: editing)
         if let drawing, editing {
-            drawingTitle.text = drawing.objectName.isEmpty ? t(drawing.kind.label) : drawing.objectName
-            drawingNote.text = t(drawing.kind.label) + " · " + t("choose_vertices") + " " + String(drawing.vertices.count)
-                + "\n" + t("drawing_map_hint")
+            drawingTitle.text = drawing.displayName
+            drawingNote.text = drawing.kind == .point ? t("drawing_point_hint") : drawing.editingVertex.map { String(format: t("drawing_editing_vertex"), $0 + 1) } ?? String(format: t("geometry_point_count"), drawing.vertices.count)
+            drawingControls?.view.isHidden = drawing.kind == .point || drawing.vertices.isEmpty
+            drawingAdd.isHidden = drawing.kind == .point; drawingUndo.isHidden = drawing.kind == .point
+            drawingRename.isEnabled = !drawing.savingDrawing
             InspectorStyle.capsule(drawingSave, title: t(drawing.starID == nil ? "drawing_done" : "save"), symbol: "check", primary: true)
             InspectorStyle.capsule(drawingCancel, title: t("cancel"), symbol: "close")
             InspectorStyle.capsule(drawingAdd, title: t(drawing.editingVertex == nil ? "add_center" : "drawing_replace_vertex"), symbol: "target")
-            InspectorStyle.capsule(drawingUndo, title: t("undo_vertex"), symbol: "back")
-            drawingSave.isEnabled = !drawing.savingDrawing && drawing.vertices.count >= drawing.kind.rawValue + 1
+            InspectorStyle.capsule(drawingUndo, title: t("undo_vertex"), symbol: "undo")
+            drawingSave.isEnabled = !drawing.savingDrawing && (drawing.kind == .point ? map?.isReady == true : drawing.vertices.count >= drawing.kind.rawValue + 1)
             drawingCancel.isEnabled = !drawing.savingDrawing
             drawingAdd.isEnabled = !drawing.savingDrawing && map?.isReady == true && map?.centerPoint != nil
             drawingAdd.alpha = drawingAdd.isEnabled ? 1 : 0.4
@@ -790,7 +891,8 @@ import SwiftUI
         } else {
             state = live ? "searching" : "idle"
         }
-        let picked = allowed && selected != nil
+        let object = allowed ? context.shape : nil
+        let picked = allowed && (selected != nil || object != nil)
         let history = allowed ? context.record : nil
         let route = allowed ? context.routeSummary : nil
         let shown = picked ? selected : route == nil ? fix?.coordinate : nil
@@ -802,7 +904,7 @@ import SwiftUI
         blankTitle.text = t(allowed ? "map_error" : "map_blank"); blankNote.text = t(allowed ? "no_fix" : "map_notice")
         sheet.modeImage.image = InspectorStyle.icon(picked ? "pin" : route == nil ? "pulse" : "map", size: 14)
         sheet.dot.isHidden = picked || route != nil; sheet.dot.backgroundColor = usableFix ? .pvSuccess : .pvMuted
-        sheet.mode.text = t(history != nil ? "history_position" : route != nil ? "route_preview" : picked ? "manual_selection" : allowed && owner.authorized && owner.services != false ? "live_location" : "permission_state")
+        sheet.mode.text = object.map { t($0.starID == nil ? "drawn_object" : "star_saved") } ?? t(history != nil ? "history_position" : route != nil ? "route_preview" : picked ? "manual_selection" : allowed && owner.authorized && owner.services != false ? "live_location" : "permission_state")
         let addressTitle = address.result.flatMap { result -> String? in
             if let street = result.street { return street + (result.streetNumber ?? "") }
             return result.district ?? result.formatted
@@ -813,6 +915,9 @@ import SwiftUI
             title = t.historyOutcome(history.outcome); subtitle = t.historyTime(history.fields["sampledAtMs"].flatMap(Int64.init) ?? history.receivedAtMs)
         } else if let route {
             title = context.routePlan?.duration.map(t.duration) ?? t("route_duration_unknown"); subtitle = route
+        } else if let object {
+            title = object.name
+            subtitle = object.kind == .point ? context.address ?? addressTitle ?? t("point_shape") : t(object.kind.label) + " · " + String(format: t("geometry_point_count"), object.points.count)
         } else if picked {
             title = context.name ?? addressTitle ?? t("selection")
             subtitle = context.address ?? address.result?.description ?? t("manual_selection")
@@ -827,7 +932,7 @@ import SwiftUI
         sheet.title.text = title; sheet.subtitle.text = subtitle
         sheet.title.font = InspectorStyle.text(route == nil ? 18 : 25, .semibold)
         renderRoute(allowed ? context.routePlan : nil)
-        sheet.allowsDetails(allowed && (route != nil || shown != nil || mapError != nil || problem != nil))
+        sheet.allowsDetails(allowed && (route != nil || object != nil || shown != nil || mapError != nil || problem != nil))
         sheet.hint.text = t(expanded ? "collapse_short" : "expand_short")
         sheet.disclosureImage.image = InspectorStyle.icon(expanded ? "down" : "up", size: 12)
         sheet.unit.text = t("accuracy")
@@ -858,16 +963,19 @@ import SwiftUI
                 technical.append(("source", t(fix.details.source == .system ? "system_source" : "unknown")))
             } else if referenceArea { fields.append(("target_distance", t("reference_pending"))) }
             if let id = context.identifier { technical.append(("place_identifier", id)) }
-        } else if let fix, route == nil {
+        } else if let fix, !picked, route == nil {
             fields = t.observations(fix, heading: usableFix ? bearing : nil)
         }
         if let error = mapError ?? problem { technical.append(("map_native_error", t.problem(error))) }
         let spoken = picked ? ([shown.map(t.point) ?? ""] + fields.map(t.row)).joined(separator: "\n") : t.sample(fix)
         readings.radius.isHidden = !referenceArea
         readings.render(point: allowed ? shown : nil, picked: picked, label: spoken, fields: allowed ? fields : [], technical: technical, text: t)
+        geometryActions.isHidden = object == nil
+        readings.showGeometry(object != nil && object?.kind != .point)
         readings.star.isEnabled = context.star == nil
         if context.star != nil { readings.star.setTitle(t("star_saved"), for: .normal) }
-        readings.showRange(picked && history == nil); readings.radius.isHidden = history != nil || !referenceArea
+        else if object != nil && object?.kind != .point { readings.star.setTitle(t("star"), for: .normal) }
+        readings.showRange(picked && selected != nil && history == nil); readings.radius.isHidden = history != nil || !referenceArea
         readings.setAddress(history == nil && shown != nil ? context.address ?? address.address ?? t(address.failed ? "address_missing" : "address_loading") : nil, retry: address.failed, text: t)
         sheet.contentChanged()
         let refreshing = requests.phase == .refreshing
