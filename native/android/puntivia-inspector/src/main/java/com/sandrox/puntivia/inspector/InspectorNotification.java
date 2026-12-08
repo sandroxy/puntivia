@@ -18,6 +18,7 @@ import android.widget.TextView;
 final class InspectorNotification {
     enum Kind { SUCCESS, INFO, ERROR }
     private final InspectorViews ui;
+    private final FrameLayout container;
     private final LinearLayout card;
     private final TextView message;
     private final ImageView icon;
@@ -26,7 +27,11 @@ final class InspectorNotification {
     private final View.OnLayoutChangeListener layout = (v, l, t, r, b, ol, ot, or, ob) -> position();
 
     InspectorNotification(InspectorViews ui) {
+        this(ui, ui.root);
+    }
+    InspectorNotification(InspectorViews ui, FrameLayout container) {
         this.ui = ui;
+        this.container = container;
         card = ui.row(); card.setTag("puntivia.notification");
         card.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
         card.setElevation(ui.dp(8));
@@ -60,8 +65,10 @@ final class InspectorNotification {
         card.setContentDescription(text);
         boolean entering = card.getParent() == null;
         if (entering) {
-            ui.root.addView(card, new FrameLayout.LayoutParams(ui.dp(320), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
-            ui.root.addOnLayoutChangeListener(layout);
+            container.addView(card,
+                new FrameLayout.LayoutParams(ui.dp(320), ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+            container.addOnLayoutChangeListener(layout);
         }
         position(); card.bringToFront();
         if (entering && (Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled())) {
@@ -81,9 +88,10 @@ final class InspectorNotification {
     private void position() {
         if (anchor == null || card.getParent() == null) return;
         int[] parent = new int[2], header = new int[2];
-        ui.root.getLocationOnScreen(parent); anchor.getLocationOnScreen(header);
+        container.getLocationOnScreen(parent);
+        anchor.getLocationOnScreen(header);
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) card.getLayoutParams();
-        int width = Math.min(ui.dp(320), Math.max(1, ui.root.getWidth() - ui.dp(32)));
+        int width = Math.min(ui.dp(320), Math.max(1, container.getWidth() - ui.dp(32)));
         int top = header[1] - parent[1] + anchor.getHeight() + ui.dp(8);
         if (params.width != width || params.topMargin != top) { params.width = width; params.topMargin = top; card.setLayoutParams(params); }
     }
@@ -94,6 +102,8 @@ final class InspectorNotification {
     }
     void dismiss() {
         card.removeCallbacks(hide); card.animate().cancel();
-        ui.root.removeOnLayoutChangeListener(layout); ui.root.removeView(card); anchor = null;
+        container.removeOnLayoutChangeListener(layout);
+        container.removeView(card);
+        anchor = null;
     }
 }

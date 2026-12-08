@@ -218,7 +218,7 @@ final class InspectorOfflineMaps {
             return true;
         } catch (RuntimeException failure) {
             error = failure instanceof LocationProblem ? host.fmt.problem((LocationProblem) failure)
-                                                       : failure.getMessage();
+                                                       : failure.toString();
             changed.run();
             return false;
         }
@@ -229,7 +229,7 @@ final class InspectorOfflineMaps {
             error = null;
         } catch (RuntimeException failure) {
             error = failure instanceof LocationProblem ? host.fmt.problem((LocationProblem) failure)
-                                                       : failure.getMessage();
+                                                       : failure.toString();
         }
     }
     void close() {

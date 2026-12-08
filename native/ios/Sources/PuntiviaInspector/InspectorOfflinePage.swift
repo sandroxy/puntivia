@@ -9,6 +9,7 @@ import SwiftUI
     @State private var selected: InspectorOfflineMaps.City?
     @State private var removal: InspectorOfflineMaps.City?
     @State private var confirmsRemoval = false
+    @StateObject private var regionNotification = InspectorNotification()
     private var t: InspectorText { screen.t }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -47,7 +48,9 @@ import SwiftUI
             }
         }.onAppear { state.open() }
         .sheet(item: $region) { value in
-            InspectorSheet(t: t, title: state.name(value), close: { region = nil }) { cities(value.children) }
+            InspectorSheet(t: t, title: state.name(value), close: { region = nil }, notification: regionNotification) {
+                cities(value.children, notification: regionNotification)
+            }
         }
         .sheet(item: $selected, onDismiss: { confirmsRemoval = removal != nil }) { city in
             InspectorSheet(t: t, title: state.name(city), close: { selected = nil }) {
@@ -69,26 +72,11 @@ import SwiftUI
             Button(t("cancel"), role: .cancel) { removal = nil }
         } message: { city in Text(state.name(city) + "\n\n" + t("remove_package_confirm")) }
     }
-    private func cities(_ values: [InspectorOfflineMaps.City]) -> some View {
-        LazyVStack(spacing: 0) {
-            ForEach(values) { city in
-                HStack(spacing: 0) {
-                    if !city.children.isEmpty {
-                        Button { region = city } label: { UI.row(state.name(city), value: String(city.children.count), icon: "down") }
-                            .buttonStyle(InspectorRowStyle())
-                    } else {
-                        let package = state.packages.first { $0.id == city.id }
-                        UI.row(state.name(city), hint: package.map { t($0.statusKey) } ?? (city.bytes > 0 ? size(city.bytes) : t("offline_size_unknown")))
-                        if package == nil {
-                            Button { apply(.download, city) } label: { Image(systemName: "arrow.down.circle").font(UI.font(23)).foregroundColor(.accentColor).frame(width: 48).frame(maxHeight: .infinity).contentShape(Rectangle()) }
-                                .buttonStyle(InspectorRowStyle()).accessibilityLabel(t("download_package") + " · " + state.name(city))
-                                .accessibilityIdentifier("puntivia.offlineDownload.\(city.id)")
-                        }
-                    }
-                }.fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("puntivia.offlineCity.\(city.id)")
-                if city.id != values.last?.id { UI.rule }
-            }
-        }
+    private func cities(_ values: [InspectorOfflineMaps.City], notification: InspectorNotification? = nil) -> some View {
+        InspectorOfflineCities(state: state, t: t, values: values, openRegion: { region = $0 }, download: { city in
+            guard !state.packages.contains(where: { $0.id == city.id }) else { return }
+            apply(.download, city, notification: notification)
+        })
     }
     private func packageRow(_ package: InspectorOfflineMaps.Package) -> some View {
         HStack(spacing: 0) {
@@ -126,9 +114,43 @@ import SwiftUI
         return "\(value.progress)% · " + downloaded + (value.city.bytes > 0 ? " / " + size(value.city.bytes) : "")
     }
     private func size(_ bytes: Int64) -> String { bytes == 0 ? "0 B" : bytes > 0 ? ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) : t("offline_size_unknown") }
-    private func apply(_ action: OfflineMaps.Action, _ city: InspectorOfflineMaps.City) {
+    private func apply(_ action: OfflineMaps.Action, _ city: InspectorOfflineMaps.City, notification: InspectorNotification? = nil) {
+        let target = notification ?? screen.notification
         if state.apply(action, city: city) {
-            screen.notification.show(t(action == .remove && !state.packages.contains(where: { $0.id == city.id }) ? "offline_removed" : "offline_request_sent"), kind: .success)
+            target.show(t(action == .remove && !state.packages.contains(where: { $0.id == city.id }) ? "offline_removed" : "offline_request_sent"), kind: .success)
+        } else if let error = state.error { target.show(error, kind: .error) }
+    }
+}
+
+/// Observes package changes directly even while its parent page is covered by a sheet.
+@MainActor private struct InspectorOfflineCities: View {
+    typealias UI = InspectorToolComponents
+    @ObservedObject var state: InspectorOfflineMaps
+    let t: InspectorText
+    let values: [InspectorOfflineMaps.City]
+    let openRegion: (InspectorOfflineMaps.City) -> Void
+    let download: (InspectorOfflineMaps.City) -> Void
+    var body: some View {
+        LazyVStack(spacing: 0) {
+            ForEach(values) { city in
+                HStack(spacing: 0) {
+                    if !city.children.isEmpty {
+                        Button { openRegion(city) } label: { UI.row(state.name(city), value: String(city.children.count), icon: "down") }
+                            .buttonStyle(InspectorRowStyle())
+                    } else {
+                        let package = state.packages.first { $0.id == city.id }
+                        UI.row(state.name(city), hint: package.map { t($0.statusKey) } ?? (city.bytes > 0 ? ByteCountFormatter.string(fromByteCount: city.bytes, countStyle: .file) : t("offline_size_unknown")))
+                        if package == nil {
+                            Button { download(city) } label: {
+                                Image(systemName: "arrow.down.circle").font(UI.font(23)).foregroundColor(.accentColor)
+                                    .frame(width: 48).frame(maxHeight: .infinity).contentShape(Rectangle())
+                            }.buttonStyle(InspectorRowStyle()).accessibilityLabel(t("download_package") + " · " + state.name(city))
+                                .accessibilityIdentifier("puntivia.offlineDownload.\(city.id)")
+                        }
+                    }
+                }.fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("puntivia.offlineCity.\(city.id)")
+                if city.id != values.last?.id { UI.rule }
+            }
         }
     }
 }

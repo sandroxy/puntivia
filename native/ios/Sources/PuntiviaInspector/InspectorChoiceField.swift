@@ -104,6 +104,7 @@ private struct InspectorSheetSize: PreferenceKey {
     let title: String
     let close: () -> Void
     var confirm: (() -> Void)? = nil
+    var notification: InspectorNotification? = nil
     @ViewBuilder let content: () -> Content
     @Environment(\.inspectorAccent) private var accent
     @State private var sizes: [String: CGFloat] = [:]
@@ -133,8 +134,14 @@ private struct InspectorSheetSize: PreferenceKey {
                     .background(GeometryReader { geometry in Color.clear.preference(key: InspectorSheetSize.self, value: ["content": geometry.size.height]) })
             }.accessibilityIdentifier("puntivia.sheetReading")
         }.frame(maxWidth: .infinity, maxHeight: .infinity).background(UI.color(.pvCanvas))
+            .overlay(alignment: .top) {
+                if let notification {
+                    InspectorNotificationView(notification: notification).padding(.top, sizes["header"] ?? 64)
+                }
+            }
             .foregroundColor(UI.color(.pvInk)).accentColor(accent).tint(accent)
             .onPreferenceChange(InspectorSheetSize.self) { sizes = $0 }
+            .onDisappear { notification?.clear() }
             .background(InspectorKeyboardDismissArea())
     }
     private func sheetAction(_ title: String, id: String, primary: Bool, action: @escaping () -> Void) -> some View {

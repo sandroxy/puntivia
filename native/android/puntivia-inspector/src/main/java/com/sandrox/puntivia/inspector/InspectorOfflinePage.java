@@ -20,10 +20,21 @@ final class InspectorOfflinePage {
     private final Map<Integer, InspectorToolLayout.Row> rows = new LinkedHashMap<>();
     private final Map<Integer, ProgressBar> progress = new HashMap<>();
     private final Map<Integer, ImageView> actions = new HashMap<>();
+    private final List<CityRow> catalogRows = new ArrayList<>(), regionRows = new ArrayList<>();
     private String citySignature = "";
-    private InspectorSheet packageSheet;
+    private InspectorSheet packageSheet, regionSheet;
     private InspectorOfflineMaps.City managed;
     private TextView menuPrimary;
+    private static final class CityRow {
+        final InspectorOfflineMaps.City city;
+        final InspectorToolLayout.Row row;
+        final ImageView download;
+        CityRow(InspectorOfflineMaps.City city, InspectorToolLayout.Row row, ImageView download) {
+            this.city = city;
+            this.row = row;
+            this.download = download;
+        }
+    }
     InspectorOfflinePage(PuntiviaInspectorActivity host, InspectorTools tools, InspectorToolLayout layout) {
         this.host = host;
         this.tools = tools;
@@ -48,6 +59,7 @@ final class InspectorOfflinePage {
         rows.clear();
         progress.clear();
         actions.clear();
+        catalogRows.clear();
         layout.section(pv_offline_cities);
         InspectorInputField input =
             new InspectorInputField(layout.u, s(pv_offline_search), s(pv_offline_search)).search();
@@ -136,26 +148,25 @@ final class InspectorOfflinePage {
                 + value.city.id);
         }
         updateMenu();
-        // Progress callbacks update existing rows; only catalog membership or query changes rebuild it.
-        String signature = state.query + "|" + ids;
-        for (InspectorOfflineMaps.Package value : state.packages)
-            signature += "/" + value.status;
+        // Package changes update both visible catalogs in place, preserving their reading positions.
+        String signature = state.query;
         for (InspectorOfflineMaps.City value : state.results)
             signature += "r" + value.id;
         signature += "|" + state.catalog.size() + "|" + state.popular.size();
         if (!signature.equals(citySignature)) {
             citySignature = signature;
             cities.removeAllViews();
+            catalogRows.clear();
             if (!state.query.trim().isEmpty()) {
                 layout.gap(cities, 12);
                 if (state.results.isEmpty())
                     layout.row(cities, "offlineNoCities", s(pv_offline_no_cities), "", 0, null);
                 else
-                    cityRows(layout.panel(cities), state.results);
+                    cityRows(layout.panel(cities), state.results, catalogRows, null);
             } else {
                 if (!state.popular.isEmpty()) {
                     heading(cities, pv_offline_popular);
-                    cityRows(layout.panel(cities), state.popular);
+                    cityRows(layout.panel(cities), state.popular, catalogRows, null);
                 }
                 heading(cities, pv_offline_catalog);
                 if (state.catalog.isEmpty()) {
@@ -163,32 +174,59 @@ final class InspectorOfflinePage {
                     layout.button(cities, pv_offline_refresh, "offlineCatalogRefresh", R.drawable.pv_refresh,
                         state::open, false);
                 } else
-                    cityRows(layout.panel(cities), state.catalog);
+                    cityRows(layout.panel(cities), state.catalog, catalogRows, null);
             }
         }
+        updateCityRows(catalogRows);
+        updateCityRows(regionRows);
     }
     private void heading(LinearLayout parent, int key) {
         TextView title = layout.text(s(key), 13, layout.u.sub, true);
         title.setPadding(0, layout.u.dp(22), 0, layout.u.dp(8));
         parent.addView(title);
     }
-    private void cityRows(LinearLayout parent, List<InspectorOfflineMaps.City> values) {
+    private void cityRows(LinearLayout parent, List<InspectorOfflineMaps.City> values, List<CityRow> bindings,
+        InspectorSheet sheet) {
         for (InspectorOfflineMaps.City city : values) {
-            InspectorOfflineMaps.Package pkg = state.find(city.id);
-            InspectorToolLayout.Row row = layout.row(parent, "offlineCity." + city.id, state.name(city),
-                !city.children.isEmpty() ? ""
-                    : pkg == null        ? (city.bytes > 0 ? size(city.bytes) : s(pv_offline_size_unknown))
-                                         : s(pkg.statusLabel()),
-                city.children.isEmpty() ? 0 : R.drawable.pv_down, city.children.isEmpty() ? null : () -> {
-                    InspectorSheet sheet = new InspectorSheet(layout.u, state.name(city));
-                    cityRows(sheet.content, city.children);
-                    sheet.show();
-                });
+            InspectorToolLayout.Row row = layout.row(parent, "offlineCity." + city.id, state.name(city), "",
+                city.children.isEmpty() ? 0 : R.drawable.pv_down,
+                city.children.isEmpty() ? null : () -> openRegion(city));
             if (!city.children.isEmpty())
                 row.value(Integer.toString(city.children.size()));
-            else if (pkg == null)
+            else {
                 layout.rowAction(row, R.drawable.pv_download_circle, pv_download_package,
-                    "offlineDownload." + city.id, false, () -> apply(OfflineMaps.Action.DOWNLOAD, city));
+                    "offlineDownload." + city.id, false, () -> {
+                        if (state.find(city.id) == null)
+                            apply(OfflineMaps.Action.DOWNLOAD, city, sheet);
+                    });
+                bindings.add(
+                    new CityRow(city, row, (ImageView) row.view.getChildAt(row.view.getChildCount() - 1)));
+            }
+        }
+        updateCityRows(bindings);
+    }
+    private void openRegion(InspectorOfflineMaps.City city) {
+        if (regionSheet != null)
+            regionSheet.dialog.dismiss();
+        regionRows.clear();
+        InspectorSheet sheet = new InspectorSheet(layout.u, state.name(city));
+        regionSheet = sheet;
+        cityRows(sheet.content, city.children, regionRows, sheet);
+        sheet.onDismiss(() -> {
+            if (regionSheet == sheet) {
+                regionRows.clear();
+                regionSheet = null;
+            }
+        });
+        sheet.show();
+    }
+    private void updateCityRows(List<CityRow> bindings) {
+        for (CityRow item : bindings) {
+            InspectorOfflineMaps.Package pkg = state.find(item.city.id);
+            item.row.hint(pkg == null
+                    ? (item.city.bytes > 0 ? size(item.city.bytes) : s(pv_offline_size_unknown))
+                    : s(pkg.statusLabel()));
+            item.download.setVisibility(pkg == null ? View.VISIBLE : View.GONE);
         }
     }
     private void menu(InspectorOfflineMaps.City city) {
@@ -248,10 +286,19 @@ final class InspectorOfflinePage {
             + (value.city.bytes > 0 ? " / " + size(value.city.bytes) : "");
     }
     private void apply(OfflineMaps.Action action, InspectorOfflineMaps.City city) {
-        if (state.apply(action, city))
-            host.notification.show(host.ui.toolbar, InspectorNotification.Kind.SUCCESS,
-                s(action == OfflineMaps.Action.REMOVE && state.find(city.id) == null
-                        ? pv_offline_removed
-                        : pv_offline_request_sent));
+        apply(action, city, null);
+    }
+    private void apply(OfflineMaps.Action action, InspectorOfflineMaps.City city, InspectorSheet sheet) {
+        boolean accepted = state.apply(action, city);
+        InspectorNotification.Kind kind =
+            accepted ? InspectorNotification.Kind.SUCCESS : InspectorNotification.Kind.ERROR;
+        String message = accepted
+            ? s(action == OfflineMaps.Action.REMOVE && state.find(city.id) == null ? pv_offline_removed
+                                                                                   : pv_offline_request_sent)
+            : state.error;
+        if (sheet != null && sheet.dialog.isShowing())
+            sheet.notify(kind, message);
+        else
+            host.notification.show(host.ui.toolbar, kind, message);
     }
 }

@@ -33,6 +33,7 @@ final class InspectorSheet {
     private Runnable dismissRequest;
     private final LinearLayout header;
     private final TextView titleView;
+    private final InspectorNotification notification;
 
     InspectorSheet(InspectorViews ui, String title) {
         this.ui = ui;
@@ -51,6 +52,7 @@ final class InspectorSheet {
                 super.onMeasure(width, height);
             }
         };
+        notification = new InspectorNotification(ui, backdrop);
         panel = new Surface();
         dismissRequest = () -> panel.dismissAnimated();
         backdrop.setOnClickListener(view -> requestDismiss());
@@ -114,7 +116,10 @@ final class InspectorSheet {
         };
         dialog.setOnShowListener(ignored -> ui.root.addOnAttachStateChangeListener(attachment));
         dialog.setOnDismissListener(ignored -> {
-            panel.stopAnimation(); panel.releaseVelocity(); ui.root.removeOnAttachStateChangeListener(attachment);
+            notification.dismiss();
+            panel.stopAnimation();
+            panel.releaseVelocity();
+            ui.root.removeOnAttachStateChangeListener(attachment);
             dismissed.run();
         });
         dialog.setContentView(backdrop);
@@ -135,6 +140,9 @@ final class InspectorSheet {
     }
 
     void onDismiss(Runnable action) { dismissed = action; }
+    void notify(InspectorNotification.Kind kind, String message) {
+        notification.show(header, kind, message);
+    }
     void onDismissRequest(Runnable action) { dismissRequest = action; }
     private void requestDismiss() { dismissRequest.run(); }
     void confirmAction(Runnable confirm) {
