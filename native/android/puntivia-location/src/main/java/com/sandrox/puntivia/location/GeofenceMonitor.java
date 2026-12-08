@@ -54,7 +54,9 @@ public final class GeofenceMonitor implements Subscription {
         public final Fence fence;
         public final Stage stage;
         public final String requestId, fenceId, label;
-        public final Integer providerStatus, errorCode;
+        public final Integer providerStatus;
+        /** Native failure code; successful location types remain in the fence's BDLocation. */
+        public final Integer errorCode;
         public final long receivedAtMs;
         private Event(Stage stage, String requestId, String fenceId, String label, Integer status, Integer error, long received, GeoFence nativeFence) {
             fence = nativeFence == null ? null : new Fence(nativeFence, label);
@@ -80,7 +82,9 @@ public final class GeofenceMonitor implements Subscription {
             String request = intent.getStringExtra(GeoFence.BUNDLE_KEY_CUSTOMID);
             String id = intent.getStringExtra(GeoFence.BUNDLE_KEY_FENCEID);
             int status = intent.getIntExtra(GeoFence.BUNDLE_KEY_FENCESTATUS, GeoFence.STATUS_UNKNOWN);
-            Integer error = intent.hasExtra(GeoFence.BUNDLE_KEY_LOCERRORCODE) ? intent.getIntExtra(GeoFence.BUNDLE_KEY_LOCERRORCODE, 0) : null;
+            // The SDK also puts successful BDLocation types (for example 161) in this extra.
+            Integer error = status == GeoFence.STATUS_LOCFAIL && intent.hasExtra(GeoFence.BUNDLE_KEY_LOCERRORCODE)
+                    ? intent.getIntExtra(GeoFence.BUNDLE_KEY_LOCERRORCODE, 0) : null;
             if (status != GeoFence.STATUS_LOCFAIL && find(id) == null) return;
             listener.accept(new Event(status == GeoFence.STATUS_LOCFAIL ? Stage.FAILED : Stage.STATE,
                     request, id, labels.get(request), status, error, System.currentTimeMillis(),
@@ -104,8 +108,11 @@ public final class GeofenceMonitor implements Subscription {
             runtime.onMain(() -> created(added, code, request, received));
         });
         IntentFilter filter = new IntentFilter(action);
-        if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
-        else context.registerReceiver(receiver, filter, context.getPackageName() + ".permission.PUNTIVIA_FENCE", null);
+        String permission = context.getPackageName() + ".permission.PUNTIVIA_FENCE";
+        // Baidu sends implicit PendingIntents. Android 14 filters non-exported receivers even
+        // for the same UID; the host's signature permission still restricts their senders.
+        if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(receiver, filter, permission, null, Context.RECEIVER_EXPORTED);
+        else context.registerReceiver(receiver, filter, permission, null);
         withdrawal = runtime.onConsentWithdrawn(this::close);
     }
 

@@ -129,12 +129,14 @@ final class InspectorToolLayout {
     }
     void section(int title) { section(u.s(title)); }
     void section(String title) { section(title, ""); }
-    void section(String title, String aside) {
+    TextView section(String title, String aside) {
         gap(page, 22);
         LinearLayout heading=u.row(); heading.setGravity(Gravity.CENTER_VERTICAL);
         heading.addView(text(title,12,u.sub,true),new LinearLayout.LayoutParams(0,-2,1));
-        if (!aside.isEmpty()) { TextView count=text(aside,10,u.sub,false); count.setFontFeatureSettings("tnum"); heading.addView(count); }
+        TextView count=null;
+        if(!aside.isEmpty()){count=text(aside,10,u.sub,false);count.setFontFeatureSettings("tnum");heading.addView(count);}
         page.addView(heading); gap(page,9);
+        return count;
     }
     LinearLayout panel() {
         return panel(page);
