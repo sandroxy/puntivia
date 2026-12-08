@@ -218,8 +218,8 @@ final class InspectorMapLab {
     }
     private void objectsPage() {
         drawings.list(map);
-        layout.gap(layout.page, 10);
-        TextView clear = layout.button(layout.page, pv_clear_objects, "clear_objects", 0, () -> {
+        layout.gap(layout.page, 14);
+        TextView clear = layout.button(layout.page, pv_clear_objects, "clear_objects", R.drawable.pv_trash, () -> {
             InspectorDialog confirm = new InspectorDialog(host.ui);
             confirm.setTitle(pv_clear_objects); confirm.setMessage(s(pv_drawings_clear_confirm));
             confirm.setButton(android.content.DialogInterface.BUTTON_NEGATIVE, s(pv_cancel), false, null);

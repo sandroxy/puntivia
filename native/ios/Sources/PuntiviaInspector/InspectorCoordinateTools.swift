@@ -185,15 +185,18 @@ import SwiftUI
             VStack(spacing: 0) {
                 ForEach(Array(task.rows.enumerated()), id: \.element.id) { index, row in
                     if index > 0 { UI.rule }
-                    HStack(spacing: 10) {
+                    Group {
                         if forward, let point = row.point, task.geocodedPoint != nil {
-                            Button { task.showOnMap(screen: screen) } label: { coordinateLabel(row, interactive: true) }
+                            Button { task.showOnMap(screen: screen) } label: {
+                                coordinateLabel(row, interactive: true).padding(.trailing, 54).padding(14).contentShape(Rectangle())
+                            }
                                 .buttonStyle(InspectorRowStyle()).accessibilityLabel(row.system.displayName)
                                 .accessibilityValue(InspectorCoordinateText.format(point)).accessibilityHint(t("show_on_map"))
                                 .accessibilityIdentifier("puntivia.coordinateMap." + row.id)
-                        } else { coordinateLabel(row, interactive: false) }
-                        if let point = row.point { copy(InspectorCoordinateText.format(point), id: row.id) }
-                    }.padding(14)
+                        } else { coordinateLabel(row, interactive: false).padding(.trailing, row.point == nil ? 0 : 54).padding(14) }
+                    }.overlay(alignment: .trailing) {
+                        if let point = row.point { copy(InspectorCoordinateText.format(point), id: row.id).padding(.trailing, 14) }
+                    }
                 }
                 if let address = task.address {
                     HStack(alignment: .top, spacing: 10) {

@@ -172,7 +172,8 @@ final class InspectorSheet {
                 bounds.leftMargin=bounds.rightMargin=divider?0:-ui.dp(20);
                 view.setLayoutParams(bounds);
             }
-            if(row||group) view.setPadding(ui.dp(20),view.getPaddingTop(),ui.dp(20),view.getPaddingBottom());
+            if(row||group) view.setPadding(ui.dp(20),view.getPaddingTop(),
+                    Boolean.TRUE.equals(view.getTag(R.id.pv_row_accessories)) ? 0 : ui.dp(20),view.getPaddingBottom());
             if(surface){view.setBackgroundColor(ui.surface);view.setClipToOutline(false);}
         }
         if(view instanceof android.view.ViewGroup) {

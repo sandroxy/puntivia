@@ -360,9 +360,9 @@ final class InspectorPlaceTools {
                     } else host.showStar(item, true);
                 });
             if (!pointsOnly) {
-                tools.maps.drawings.rowAction(row,R.drawable.pv_edit,pv_drawing_rename,"starRename"+i,false,() -> renameStar(item));
-                tools.maps.drawings.rowAction(row,R.drawable.pv_star_filled,pv_unstar,"starUnsave"+i,false,() -> tools.maps.drawings.unstar(item,() -> loadStars(false,false)));
-                tools.maps.drawings.rowAction(row,R.drawable.pv_trash,pv_remove_object,"starDelete"+i,true,() -> tools.maps.drawings.confirmDeleteStar(item,() -> loadStars(false,false)));
+                layout.rowAction(row,R.drawable.pv_edit,pv_drawing_rename,"starRename"+i,false,() -> renameStar(item));
+                layout.rowAction(row,R.drawable.pv_star_filled,pv_unstar,"starUnsave"+i,false,() -> tools.maps.drawings.unstar(item,() -> loadStars(false,false)));
+                layout.rowAction(row,R.drawable.pv_trash,pv_remove_object,"starDelete"+i,true,() -> tools.maps.drawings.confirmDeleteStar(item,() -> loadStars(false,false)));
 
             }
         }

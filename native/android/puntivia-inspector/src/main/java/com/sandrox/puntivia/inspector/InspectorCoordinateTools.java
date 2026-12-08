@@ -202,7 +202,7 @@ final class InspectorCoordinateTools {
         }
         layout.gap(results, 10);
         if (draft.quality != null) { TextView quality = layout.u.text(13, layout.u.sub, false); quality.setText(draft.quality); results.addView(quality); layout.gap(results, 10); }
-        LinearLayout panel = layout.u.column(); panel.setBackground(layout.u.shape(layout.u.surface, 16, true)); results.addView(panel, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout panel = layout.u.column(); panel.setBackground(layout.u.shape(layout.u.surface, 16, true)); panel.setClipToOutline(true); results.addView(panel, new LinearLayout.LayoutParams(-1, -2));
         if (draft.resultAddress != null) resultRow(panel, "", draft.resultAddress, draft.resultAddress, "address");
         else for (int i = 0; i < SYSTEMS.length; i++) {
             GeoPoint point = draft.points.get(SYSTEMS[i]);
@@ -218,8 +218,8 @@ final class InspectorCoordinateTools {
         text.setTag(id.equals("address") ? "puntivia.addressResult" : "puntivia.coordinateResult." + id); words.addView(text);
         if (mode == Page.GEOCODING && draft.geocodedPoint != null && copied != null) {
             text.setTextColor(layout.u.accent);
-            words.setContentDescription(label + ", " + value + ", " + layout.u.s(pv_show_on_map));
-            layout.tap(words, "coordinateMap." + id, this::showOnMap);
+            row.setContentDescription(label + ", " + value + ", " + layout.u.s(pv_show_on_map));
+            layout.tap(row, "coordinateMap." + id, this::showOnMap);
         }
         row.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
         if (copied != null) {

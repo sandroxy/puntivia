@@ -128,7 +128,7 @@ private struct InspectorSheetSize: PreferenceKey {
             }.frame(minHeight: 44).padding(.horizontal, 20).padding(.top, 20)
                 .background(GeometryReader { geometry in Color.clear.preference(key: InspectorSheetSize.self, value: ["header": geometry.size.height]) })
             ScrollView {
-                content().environment(\.inspectorSheetContent, true)
+                VStack(alignment: .leading, spacing: 0, content: content).environment(\.inspectorSheetContent, true)
                     .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 20)
                     .background(GeometryReader { geometry in Color.clear.preference(key: InspectorSheetSize.self, value: ["content": geometry.size.height]) })
             }.accessibilityIdentifier("puntivia.sheetReading")

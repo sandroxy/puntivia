@@ -55,20 +55,25 @@ final class InspectorDrawing {
         this.map=map;
         if(editing) { layout.button(layout.page,pv_drawing_resume,"resumeDrawing",R.drawable.pv_map,() -> host.beginDrawing(this),false);layout.gap(layout.page,12); }
         layout.primary(layout.page,pv_new_object,"drawNew",this::chooseKind).setEnabled(!editing);
-        if(hasObjects()) layout.section(pv_drawn_objects);
-        LinearLayout group=layout.panel();
+        int count=0;
+        for(Shape shape:objects.values())if(shape.star==null)count++;
+        if(count>0) layout.section(layout.u.s(pv_drawn_objects),String.valueOf(count));
+        LinearLayout group=count>0?layout.panel():null;
         for(Map.Entry<String,Shape> item:objects.entrySet()) {
             String key=item.getKey();Shape shape=item.getValue();
             if(shape.star!=null)continue;
             InspectorToolLayout.Row row=layout.row(group,"object."+key,shape.name,layout.u.s(TYPES[shape.type]),0,() -> show(key,shape));
-            rowAction(row,R.drawable.pv_edit,pv_drawing_rename,"renameObject."+key,false,() -> renamePrompt(key,shape));
-            rowAction(row,R.drawable.pv_star,pv_star,"starObject."+key,false,() -> star(key,shape));
-            rowAction(row,R.drawable.pv_trash,pv_remove_object,"deleteObject."+key,true,() -> remove(key));
+            layout.rowAction(row,R.drawable.pv_edit,pv_drawing_rename,"renameObject."+key,false,() -> renamePrompt(key,shape));
+            layout.rowAction(row,R.drawable.pv_star,pv_star,"starObject."+key,false,() -> star(key,shape));
+            layout.rowAction(row,R.drawable.pv_trash,pv_remove_object,"deleteObject."+key,true,() -> remove(key));
 
         }
-        if(removed!=null) layout.command(group,"restoreObject",layout.u.s(pv_restore_object),removed.name,R.drawable.pv_undo,false,() -> {
-            objects.put(removedID,removed);plot(map,removedID,removed.type,removed.name,removed.points);removed=null;tools.replace(tools.page);
-        });
+        if(removed!=null) {
+            layout.gap(layout.page,12);
+            layout.button(layout.page,pv_restore_object,"restoreObject",0,() -> {
+                objects.put(removedID,removed);plot(map,removedID,removed.type,removed.name,removed.points);removed=null;tools.replace(tools.page);
+            },false).setText(layout.u.s(pv_restore_object)+" · "+removed.name);
+        }
     }
     private void show(String key,Shape shape) { host.showDrawing(this,key,shape,true); }
     void show(String key, boolean focus) { Shape shape=objects.get(key); if(shape!=null)host.showDrawing(this,key,shape,focus); }
@@ -87,13 +92,6 @@ final class InspectorDrawing {
     }
     private void renamePrompt(String key,Shape shape) {
         layout.form(pv_drawing_rename,new int[]{pv_object_name},new String[]{shape.star==null?shape.name:shape.star.name},values -> rename(key,shape,values[0]));
-    }
-    void rowAction(InspectorToolLayout.Row row,int icon,int label,String tag,boolean destructive,Runnable action) {
-        ImageView button=layout.u.icon(icon,layout.u.accent);
-        InspectorActionButton.cardIcon(button,layout.u);
-        if(destructive)button.setImageTintList(android.content.res.ColorStateList.valueOf(0xffa6382c));
-        button.setTag("puntivia."+tag);button.setContentDescription(layout.u.s(label));button.setOnClickListener(v -> action.run());
-        row.view.addView(button,layout.lp(44,44));
     }
     void remove(String key) {
         Shape shape=objects.get(key);if(shape==null)return;
@@ -180,14 +178,10 @@ final class InspectorDrawing {
             InspectorToolLayout.Row row=layout.row(sheet.content,"vertex"+i,host.getString(pv_drawing_vertex,i+1),InspectorCoordinateText.format(vertices.get(i)),0,() -> {
                 sheet.dialog.dismiss();selectVertex(index);
             });
-            ImageView remove=layout.u.icon(R.drawable.pv_trash,layout.u.bad);
-            InspectorActionButton.cardIcon(remove,layout.u);remove.setImageTintList(android.content.res.ColorStateList.valueOf(layout.u.bad));
-            remove.setTag("puntivia.removeVertex"+i);remove.setContentDescription(layout.u.s(pv_remove_object));
-            remove.setOnClickListener(v -> {
+            layout.rowAction(row,R.drawable.pv_trash,pv_remove_object,"removeVertex"+i,true,() -> {
                 undo.push(new VertexChange(VertexChange.Kind.INSERT,index,vertices.get(index)));vertices.remove(index);editingVertex=-1;refresh(map);
                 if(vertices.isEmpty())sheet.dialog.dismiss();else renderVertices(sheet);
             });
-            row.view.addView(remove,layout.lp(44,44));
         }
     }
     private void selectVertex(int index) {

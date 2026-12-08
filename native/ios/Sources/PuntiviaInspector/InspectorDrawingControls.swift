@@ -25,12 +25,14 @@ import SwiftUI
                     }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.vertex\(index)")
                         .overlay(alignment: .trailing) {
                             Button { state.removeVertex(index); if state.vertices.isEmpty { vertices = false } } label: {
-                                UI.icon("trash", 20).frame(width: 44, height: 44).contentShape(Rectangle()).foregroundColor(UI.color(.pvDestructive))
+                                UI.icon("trash", 20).frame(width: 44).frame(minHeight: 44, maxHeight: .infinity)
+                                    .contentShape(Rectangle()).foregroundColor(UI.color(.pvDestructive))
                             }.buttonStyle(InspectorRowStyle(fillsSheet: false))
                                 .accessibilityLabel(t("remove_object")).accessibilityIdentifier("puntivia.removeVertex\(index)")
+                                .padding(.trailing, -20)
                         }
 
-                    UI.separator(inset: 0)
+                    if index != state.vertices.count - 1 { UI.separator(inset: 0) }
                 }
             }.buttonStyle(InspectorRowStyle())
         }

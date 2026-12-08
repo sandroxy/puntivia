@@ -5,4 +5,5 @@
     <item type="id" name="pv_row_divider"/>
     <item type="id" name="pv_sheet_prepared"/>
     <item type="id" name="pv_row_container"/>
+    <item type="id" name="pv_row_accessories"/>
 </resources>

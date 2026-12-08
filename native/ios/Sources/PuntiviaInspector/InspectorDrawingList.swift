@@ -37,8 +37,8 @@ import UIKit
         Button(action: action) {
             InspectorToolComponents.icon(symbol, 20)
                 .foregroundColor(destructive ? InspectorToolComponents.color(.pvDestructive) : .accentColor)
-                .frame(width: 44, height: 44).contentShape(Rectangle())
-        }.buttonStyle(InspectorRowStyle()).accessibilityLabel(title).accessibilityIdentifier("puntivia." + id)
+                .frame(width: 44).frame(minHeight: 44, maxHeight: .infinity).contentShape(Rectangle())
+        }.buttonStyle(InspectorRowStyle(fillsSheet: false)).accessibilityLabel(title).accessibilityIdentifier("puntivia." + id)
     }
 }
 
