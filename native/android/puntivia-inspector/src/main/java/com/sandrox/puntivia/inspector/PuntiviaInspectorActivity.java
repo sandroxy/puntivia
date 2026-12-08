@@ -527,7 +527,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                 Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
     }
     void clearPrivate() {
-        if (fenceTask != null) fenceTask.stop();
+        if (fenceTask != null) fenceTask.stop("consentWithdrawn");
         mapPreferences.clear();
         // The runtime closes the old map synchronously when consent is withdrawn.
         closeMap();

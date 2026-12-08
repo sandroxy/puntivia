@@ -36,7 +36,7 @@ final class InspectorGeofences implements AutoCloseable {
     private final Map<String,List<Long>> transitions=new HashMap<>();
     private int generation;
     String session="",error,locationError;
-    boolean running,choosing;
+    boolean running;
     Runnable changed;
     InspectorGeofences(PuntiviaInspectorActivity host){this.host=host;journal=new InspectorFenceJournal(host);}
     int statusTitle() {
@@ -62,7 +62,7 @@ final class InspectorGeofences implements AutoCloseable {
         if(running||selected.isEmpty())return;
         if(!host.runtime.hasConsent()){host.accessAction();return;}
         generation++;int token=generation;session=UUID.randomUUID().toString();observations.clear();transitions.clear();
-        active.clear();requests.clear();sourceRequests.clear();states.clear();latest.clear();error=null;locationError=null;choosing=false;
+        active.clear();requests.clear();sourceRequests.clear();states.clear();latest.clear();error=null;locationError=null;
         for(InspectorFenceRegion region:regions)if(selected.contains(region.id)){active.put(region.id,region);states.put(region.id,pv_fence_starting);}
         running=true;record(new InspectorFenceProjection.Event(session,null,"start",System.currentTimeMillis()));
         try{
@@ -169,11 +169,15 @@ final class InspectorGeofences implements AutoCloseable {
         journal.append(event,active.get(event.region),failure->{if(failure!=null)error=failure.getMessage();changed();});
     }
     void stop(){
+        stop("manualStop");
+    }
+    void stop(String reason){
         if(!running&&monitor==null)return;
         generation++;if(monitor!=null)monitor.close();monitor=null;running=false;
-        record(new InspectorFenceProjection.Event(session,null,"stop",System.currentTimeMillis()));
+        InspectorFenceProjection.Event event=new InspectorFenceProjection.Event(session,null,reason.equals("manualStop")?"stop":"interrupted",System.currentTimeMillis());
+        event.evidence.put("reason",reason);record(event);
         for(String id:states.keySet())states.put(id,pv_fence_stopped);active.clear();requests.clear();sourceRequests.clear();changed();
     }
     int burst(String id){long now=System.currentTimeMillis();int count=0;for(long time:transitions.getOrDefault(id,Collections.emptyList()))if(time<=now&&time>=now-60000)count++;return count;}
-    public void close(){stop();changed=null;journal.close();}
+    public void close(){stop("hostClosed");changed=null;journal.close();}
 }

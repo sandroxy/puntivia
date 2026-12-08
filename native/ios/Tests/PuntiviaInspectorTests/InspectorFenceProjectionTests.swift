@@ -22,10 +22,50 @@ final class InspectorFenceProjectionTests: XCTestCase {
         var model = InspectorFenceProjection()
         for e in [event("A", "initialInside", 1000), event("A", "exit", 5000), event("B", "exit", 6000)] { model.consume(e) }
         XCTAssertNil(model.records[0].duration)
+        XCTAssertEqual(model.records[0].observationDuration, 4000)
         XCTAssertFalse(model.records[0].arrivalKnown)
         XCTAssertNil(model.records[1].duration)
+        XCTAssertNil(model.records[1].observationDuration)
         model.consume(event("A", "enter", 7000)); model.consume(event("A", "exit", 9000))
         XCTAssertEqual(model.records.last?.duration, 2000)
+    }
+
+    func testStoppingInsideCompletesObservationWithoutInventingDeparture() {
+        var model = InspectorFenceProjection()
+        model.consume(event("A", "initialInside", 1000))
+        model.consume(event("B", "enter", 2000))
+        var stop = event(nil, "stop", 5000); stop.evidence["reason"] = "manualStop"
+        model.consume(stop)
+        for (index, duration) in [Int64(4000), 3000].enumerated() {
+            let record = model.records[index]
+            XCTAssertEqual(record.status, "stopped")
+            XCTAssertNil(record.ended); XCTAssertNil(record.duration)
+            XCTAssertEqual(record.observationDuration, duration)
+            XCTAssertEqual(record.endReason, "manualStop")
+        }
+        XCTAssertFalse(model.records[0].arrivalKnown); XCTAssertTrue(model.records[1].arrivalKnown)
+        XCTAssertTrue(model.restorationEvents().isEmpty)
+        XCTAssertEqual(model.events.count, 3)
+        var replay = InspectorFenceProjection()
+        for e in [event("A", "initialInside", 1000), event(nil, "stop", 5000)] { replay.consume(e) }
+        XCTAssertEqual(replay.records[0].status, "stopped")
+        XCTAssertNil(replay.records[0].endReason, "Old stop events must not acquire an invented cause")
+    }
+
+    func testHostAndConsentInterruptionsKeepTheirCauseAndDoNotCompleteObservation() {
+        for reason in ["hostClosed", "consentWithdrawn"] {
+            var model = InspectorFenceProjection()
+            model.consume(event("A", "initialInside", 1000))
+            var end = event(nil, "interrupted", 5000); end.evidence["reason"] = reason
+            model.consume(end)
+            XCTAssertEqual(model.records[0].status, "interrupted")
+            XCTAssertEqual(model.records[0].endReason, reason)
+            XCTAssertNil(model.records[0].observationDuration); XCTAssertNil(model.records[0].ended)
+            XCTAssertTrue(model.restorationEvents().isEmpty)
+        }
+        var rollback = InspectorFenceProjection()
+        rollback.consume(event("A", "enter", 5000)); rollback.consume(event(nil, "stop", 4000))
+        XCTAssertNil(rollback.records[0].observationDuration)
     }
 
     func testRepeatedCallbacksAndRapidReturnsStayObservable() {

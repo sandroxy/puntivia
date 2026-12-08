@@ -484,7 +484,6 @@
     <string name="pv_drawing_circle_hint">Choose the centre on the map, then set the radius.</string>
     <string name="pv_fence_start">Start monitoring</string>
     <string name="pv_fence_stop">Stop monitoring</string>
-    <string name="pv_fence_select">Select regions</string>
     <string name="pv_fence_regions">Monitored regions</string>
     <string name="pv_fence_records">Monitoring records</string>
     <string name="pv_fence_record">Record details</string>
@@ -500,7 +499,7 @@
     <string name="pv_fence_no_events">No events yet</string>
     <string name="pv_fence_hint">Monitor entry, exit and stays in selected regions</string>
     <string name="pv_fence_locked">Stop monitoring before changing or deleting this region.</string>
-    <string name="pv_fence_select_hint">Only selected regions are monitored. Stopping keeps your selection and records.</string>
+    <string name="pv_fence_select_hint">Select regions on the left; tap a name for records. Selection is kept after stopping.</string>
     <string name="pv_fence_lifetime">Monitoring continues when navigating or switching tabs. It does not restart automatically after closing the app.</string>
     <string name="pv_fence_selected">%d regions selected</string>
     <string name="pv_fence_count">%d regions</string>
@@ -515,13 +514,11 @@
     <string name="pv_fence_first_inside">First observed inside</string>
     <string name="pv_fence_duration">Stay: %s</string>
     <string name="pv_fence_observed">Observed for %s; entry time unknown</string>
-    <string name="pv_fence_unknown_duration">Entry time unknown; stay duration unavailable</string>
     <string name="pv_fence_less_second">Less than 1 second</string>
     <string name="pv_fence_duration_unknown">Duration unavailable</string>
     <string name="pv_fence_seconds">%d sec</string>
     <string name="pv_fence_minutes">%1$d min %2$d sec</string>
-    <string name="pv_fence_time_basis">Durations use recorded entry and exit times, not exact physical arrival or departure.</string>
-    <string name="pv_fence_record_incomplete">No exit was recorded. This visit is incomplete.</string>
+    <string name="pv_fence_time_basis">Times use event receipt. Observed time covers only the recorded period, not the full physical stay.</string>
     <string name="pv_fence_burst">%d entry/exit transitions in the last minute</string>
     <string name="pv_fence_events">Event sequence</string>
     <string name="pv_fence_range_at_time">Region monitored at the time</string>
@@ -543,13 +540,12 @@
     <string name="pv_fence_source_pending">Waiting for SDK regions</string>
     <string name="pv_fence_registration_failed">Region registration failed</string>
     <string name="pv_fence_error">Monitoring error</string>
-    <string name="pv_fence_stop_event">Monitoring stopped; open visits interrupted</string>
+    <string name="pv_fence_stop_event">Monitoring stopped</string>
     <string name="pv_fence_start_event">Started monitoring selected regions</string>
     <string name="pv_fence_history_empty">No monitoring records</string>
     <string name="pv_fence_unknown_event">Region state undetermined</string>
     <string name="pv_fence_repeat">Repeated state report</string>
     <string name="pv_fence_event_detail">Event details</string>
-    <string name="pv_fence_confirm_selection">Done selecting</string>
     <string name="pv_fence_background">Background fence monitoring</string>
     <string name="pv_fence_background_hint">Background monitoring depends on system permission and host configuration.</string>
     <string name="pv_fence_initial_outside">Outside when monitoring began</string>
@@ -560,11 +556,11 @@
     <string name="pv_fence_initial_outside_region">Observed outside %s</string>
     <string name="pv_fence_stay_region">SDK dwell threshold reached in %s</string>
     <string name="pv_fence_native_geometry">SDK geometry (coordinate system unspecified)</string>
-    <string name="pv_fence_process_ended">Previous run ended without an exit observation</string>
+    <string name="pv_fence_process_ended">Previous run ended without a recorded stop; time is the last known observation</string>
     <string name="pv_fence_waiting_exit">No exit observed yet</string>
     <string name="pv_fence_enter_time">Entered at %s</string>
     <string name="pv_fence_exit_time">Left at %s</string>
-    <string name="pv_fence_observed_time">First observed inside at %s</string>
+    <string name="pv_fence_observed_time">First observed inside at %1$s</string>
     <string name="pv_fence_trigger_counts">SDK trigger count settings</string>
     <string name="pv_fence_raw_stay">SDK dwell threshold (raw)</string>
     <string name="pv_fence_sample_time">Location sample time</string>
@@ -581,4 +577,13 @@
     <string name="pv_fence_unspecified_crs">Coordinate system not specified by the SDK</string>
     <string name="pv_fence_native_crs">SDK region coordinate system</string>
     <string name="pv_fence_geometry_readback">SDK region geometry</string>
+    <string name="pv_fence_select_region">Select %1$s</string>
+    <string name="pv_fence_selection_locked">This batch is being monitored. Stop to change the selection.</string>
+    <string name="pv_fence_completed">Monitoring ended</string>
+    <string name="pv_fence_stop_time">Monitoring stopped at %1$s; no departure was detected</string>
+    <string name="pv_fence_observation_duration">Observed inside for %1$s</string>
+    <string name="pv_fence_interruption_time">%1$s · %2$s</string>
+    <string name="pv_fence_manual_stop">Monitoring stopped by the user</string>
+    <string name="pv_fence_host_closed">Host closed; monitoring interrupted</string>
+    <string name="pv_fence_consent_withdrawn">Privacy consent withdrawn; monitoring interrupted</string>
 </resources>

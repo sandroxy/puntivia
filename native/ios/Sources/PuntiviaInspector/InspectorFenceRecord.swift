@@ -20,10 +20,17 @@ struct InspectorFenceRecord: Identifiable {
     let started: Int64
     var updated: Int64
     var ended: Int64?
+    // Observation completion is independent of an SDK departure.
+    var observationEnded: Int64? = nil
+    var endReason: String? = nil
     var arrivalKnown: Bool
     var status: String
     var events: [String]
     var duration: Int64? { guard arrivalKnown, let ended, ended >= started else { return nil }; return ended - started }
+    var observationDuration: Int64? {
+        guard let observationEnded, observationEnded >= started else { return nil }
+        return observationEnded - started
+    }
 }
 
 /// Events remain immutable. Projection groups observations without filtering jitter or merging regions.
@@ -51,6 +58,7 @@ struct InspectorFenceProjection {
             if isOutside {
                 if let index = open.removeValue(forKey: key) {
                     records[index].ended = event.received; records[index].updated = event.received
+                    records[index].observationEnded = event.received
                     records[index].status = "left"; records[index].events.append(event.id)
                     lastVisit[key] = index
                 } else if previous == "outside", let index = lastVisit[key] {
@@ -72,7 +80,10 @@ struct InspectorFenceProjection {
         if ["stop", "failed", "interrupted"].contains(event.kind) {
             for (current, index) in open where records[index].session == event.session
                 && (event.region == nil || records[index].region == event.region) {
-                records[index].status = "interrupted"; records[index].updated = event.received
+                records[index].status = event.kind == "stop" ? "stopped" : "interrupted"
+                records[index].observationEnded = event.kind == "stop" ? event.received : nil
+                records[index].endReason = event.evidence["reason"] ?? (event.kind == "failed" ? "providerFailure" : nil)
+                records[index].updated = event.received
                 records[index].events.append(event.id); open.removeValue(forKey: current)
                 lastVisit.removeValue(forKey: current); lastState.removeValue(forKey: current)
             }

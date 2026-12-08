@@ -27,10 +27,13 @@ final class InspectorFenceProjection {
     }
     static final class Record {
         final String id,session,region; final long started; long updated; Long ended;
+        // Observation completion is independent of an SDK departure.
+        Long observationEnded; String endReason;
         final boolean arrivalKnown;String status;final List<String> events=new ArrayList<>();
         Record(Event e,String status,boolean known){id=e.id;session=e.session;region=e.region;started=e.received;updated=e.received;arrivalKnown=known;this.status=status;events.add(e.id);}
-        Record(Record r){id=r.id;session=r.session;region=r.region;started=r.started;updated=r.updated;ended=r.ended;arrivalKnown=r.arrivalKnown;status=r.status;events.addAll(r.events);}
+        Record(Record r){id=r.id;session=r.session;region=r.region;started=r.started;updated=r.updated;ended=r.ended;observationEnded=r.observationEnded;endReason=r.endReason;arrivalKnown=r.arrivalKnown;status=r.status;events.addAll(r.events);}
         Long duration(){return arrivalKnown&&ended!=null&&ended>=started?ended-started:null;}
+        Long observationDuration(){return observationEnded!=null&&observationEnded>=started?observationEnded-started:null;}
     }
     final List<Record> records=new ArrayList<>();
     final Map<String,Event> events=new LinkedHashMap<>();
@@ -51,7 +54,7 @@ final class InspectorFenceProjection {
             if(before!=null&&!before.equals(state))transitions.computeIfAbsent(key,k->new ArrayList<>()).add(e.received);
             if(isOutside){
                 Record r=open.remove(key);
-                if(r!=null){r.events.add(e.id);r.ended=e.received;r.updated=e.received;r.status="left";}
+                if(r!=null){r.events.add(e.id);r.ended=e.received;r.observationEnded=e.received;r.updated=e.received;r.status="left";}
                 else if("outside".equals(before)&&lastVisit.containsKey(key)){r=lastVisit.get(key);r.events.add(e.id);}
                 else {r=new Record(e,e.kind.equals("initialOutside")?"outside":"left",false);if(e.kind.equals("exit"))r.ended=e.received;records.add(r);}
                 lastVisit.put(key,r);
@@ -66,7 +69,10 @@ final class InspectorFenceProjection {
             while(iterator.hasNext()){
                 Map.Entry<String,Record> item=iterator.next();Record r=item.getValue();
                 if(r.session.equals(e.session)&&(e.region==null||Objects.equals(r.region,e.region))){
-                    r.status="interrupted";r.updated=e.received;r.events.add(e.id);lastVisit.remove(item.getKey());last.remove(item.getKey());iterator.remove();
+                    r.status=e.kind.equals("stop")?"stopped":"interrupted";
+                    r.observationEnded=e.kind.equals("stop")?e.received:null;
+                    r.endReason=e.evidence.getOrDefault("reason",e.kind.equals("failed")?"providerFailure":null);
+                    r.updated=e.received;r.events.add(e.id);lastVisit.remove(item.getKey());last.remove(item.getKey());iterator.remove();
                 }
             }
         }

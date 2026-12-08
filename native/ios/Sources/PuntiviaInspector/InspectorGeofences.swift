@@ -8,7 +8,6 @@ import SwiftUI
     let journal = InspectorFenceJournal()
     @Published private(set) var regions = [InspectorFenceRegion]()
     @Published var selected = Set<String>()
-    @Published var choosing = false
     @Published private(set) var running = false
     @Published private(set) var states = [String: String]()
     @Published private(set) var latest = [String: InspectorFenceEvent]()
@@ -58,7 +57,7 @@ import SwiftUI
         session = UUID().uuidString; observations = [:]; transitions = [:]; states = [:]; latest = [:]; requests = [:]; error = nil; locationEvidence = [:]
         active = Dictionary(uniqueKeysWithValues: regions.filter { selected.contains($0.id) }.map { ($0.id, $0) })
         guard !active.isEmpty else { return }
-        running = true; choosing = false
+        running = true
         active.keys.forEach { states[$0] = "fence_starting" }
         record(InspectorFenceEvent(session: session, region: nil, kind: "start", received: Self.now()))
         do {
@@ -139,10 +138,11 @@ import SwiftUI
         }
         journal.append(event, region: event.region.flatMap { active[$0] })
     }
-    func stop() {
+    func stop(reason: String = "manualStop") {
         guard running || monitor != nil else { return }
         generation += 1; monitor?.close(); monitor = nil; running = false
-        record(InspectorFenceEvent(session: session, region: nil, kind: "stop", received: Self.now(), evidence: locationEvidence))
+        var evidence = locationEvidence; evidence["reason"] = reason
+        record(InspectorFenceEvent(session: session, region: nil, kind: reason == "manualStop" ? "stop" : "interrupted", received: Self.now(), evidence: evidence))
         active.keys.forEach { states[$0] = "fence_stopped" }; active = [:]; requests = [:]
     }
     func burst(_ id: String) -> Int { let now = Self.now(); return transitions[id, default: []].filter { $0 <= now && $0 >= now - 60_000 }.count }

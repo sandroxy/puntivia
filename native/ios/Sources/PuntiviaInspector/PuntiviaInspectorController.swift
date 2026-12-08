@@ -290,7 +290,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
 
     public func disconnect() {
         sleepUI()
-        fences.stop()
+        fences.stop(reason: "hostClosed")
         closeMapWorkspaces()
         history.close()
         toolScreens.forEach { $0.locationTools.leave() }
@@ -353,7 +353,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         }
     }
     private func clearPrivate() {
-        fences.stop(); closeMapWorkspaces(); drawings.clear()
+        fences.stop(reason: "consentWithdrawn"); closeMapWorkspaces(); drawings.clear()
         mapPreferences.clear()
         configurationEditor.reset()
         requestScreen.clearPrivate()

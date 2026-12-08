@@ -30,7 +30,7 @@ import SwiftUI
                 if let time = value.providerTime { UI.row(t("fence_provider_time"), hint: clock(Int64(time * 1000))); UI.separator(inset: 0) }
                 UI.row(t("fence_trigger_location"), hint: t("fence_no_trigger"))
                 evidence(value.evidence)
-                if value.evidence["reason"] == "processEnded" { UI.separator(inset: 0); UI.row(t("fence_reason"), hint: t("fence_process_ended")) }
+                if let reason = value.evidence["reason"] { UI.separator(inset: 0); UI.row(t("fence_reason"), hint: endReason(reason)) }
                 if let status = value.nativeStatus { UI.separator(inset: 0); UI.row(t("fence_native_status"), value: String(status)) }
                 if let id = value.nativeID { UI.separator(inset: 0); UI.row(t("fence_native_id"), hint: id) }
                 UI.separator(inset: 0); UI.row(t("fence_session"), hint: value.session)
@@ -49,25 +49,26 @@ import SwiftUI
             } else {
                 VStack(spacing: 0) {
                     ForEach(state.regions) { region in
-                        Button {
-                            if state.choosing {
+                        HStack(spacing: 0) {
+                            Button {
                                 if state.selected.contains(region.id) { state.selected.remove(region.id) } else { state.selected.insert(region.id) }
-                            } else { screen.openFence(.fenceDetail, id: region.id) }
-                        } label: {
-                            HStack(spacing: 0) {
-                                if state.choosing {
-                                    Image(systemName: state.selected.contains(region.id) ? "checkmark.circle.fill" : "circle")
-                                        .foregroundColor(.accentColor).frame(width: 24).padding(.leading, 16)
-                                }
-                                UI.row(region.name, value: state.states[region.id].map(t.callAsFunction) ?? "", hint: summary(region), icon: state.choosing ? nil : "chevron")
-                            }.frame(maxWidth: .infinity).contentShape(Rectangle())
-                        }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.fenceRegion." + region.id)
+                            } label: {
+                                Image(systemName: state.selected.contains(region.id) ? "checkmark.circle.fill" : "circle")
+                                    .font(UI.font(22)).foregroundColor(.accentColor)
+                                    .frame(width: 44).frame(maxHeight: .infinity).contentShape(Rectangle())
+                            }.buttonStyle(InspectorRowStyle()).disabled(state.running)
+                            .accessibilityIdentifier("puntivia.fenceSelection." + region.id)
+                            .accessibilityLabel(String(format: t("fence_select_region"), region.name))
                             .accessibilityValue(state.selected.contains(region.id) ? "selected" : "unselected")
+                            Button { screen.openFence(.fenceDetail, id: region.id) } label: {
+                                UI.row(region.name, value: state.states[region.id].map(t.callAsFunction) ?? "", hint: summary(region), icon: "chevron")
+                            }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.fenceRegion." + region.id)
+                        }.fixedSize(horizontal: false, vertical: true)
                         if region.id != state.regions.last?.id { UI.rule }
                     }
                 }.toolPanel()
             }
-            if state.choosing { Text(t("fence_select_hint")).font(UI.font(13)).foregroundColor(UI.color(.pvSub)).padding(.top, 10) }
+            if !state.regions.isEmpty { Text(t(state.running ? "fence_selection_locked" : "fence_select_hint")).font(UI.font(13)).foregroundColor(UI.color(.pvSub)).padding(.top, 10) }
             Text(t("fence_background_hint")).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.top, 14)
             if !state.locationEvidence.isEmpty {
                 VStack(spacing: 0) { evidence(state.locationEvidence) }.toolPanel().padding(.top, 14)
@@ -149,7 +150,7 @@ import SwiftUI
     private func detail(_ record: InspectorFenceRecord) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             UI.row(recordName(record) + " · " + title(record), hint: times(record)).toolPanel()
-            if record.duration != nil { Text(t("fence_time_basis")).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.top, 10) }
+            if record.duration != nil || record.observationDuration != nil { Text(t("fence_time_basis")).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.top, 10) }
             if let id = record.region, let region = journal.snapshots[record.session + ":" + id] { regionInfo(region, historical: true) }
             UI.section(t("fence_events"))
             VStack(spacing: 0) {
@@ -166,19 +167,32 @@ import SwiftUI
         record.region.flatMap { journal.snapshots[record.session + ":" + $0]?.name } ?? t("fence_monitor")
     }
     private func title(_ record: InspectorFenceRecord) -> String {
-        if record.status == "left" { return record.duration.map { String(format: t("fence_duration"), duration($0)) } ?? t(record.arrivalKnown ? "fence_duration_unknown" : "fence_unknown_duration") }
-        return t(["outside":"fence_observed_outside", "inside":"fence_inside", "interrupted":"fence_interrupted", "start":"fence_start", "stop":"fence_stop", "registered":"fence_registered", "failed":"fence_error"][record.status] ?? "fence_unknown")
+        if record.status == "left" { return record.duration.map { String(format: t("fence_duration"), duration($0)) } ?? t("fence_left") }
+        return t(["outside":"fence_observed_outside", "inside":"fence_inside", "interrupted":"fence_interrupted", "stopped":"fence_completed", "start":"fence_start", "stop":"fence_completed", "registered":"fence_registered", "failed":"fence_error"][record.status] ?? "fence_unknown")
     }
     private func times(_ record: InspectorFenceRecord) -> String {
         let start = clock(record.started)
-        if ["inside", "left", "interrupted"].contains(record.status), record.region != nil {
+        if ["inside", "left", "stopped", "interrupted"].contains(record.status), record.region != nil {
             let beginning = String(format: t(record.arrivalKnown ? "fence_enter_time" : "fence_observed_time"), start)
+            var lines = [beginning]
             if let ended = record.ended {
-                return (record.arrivalKnown || record.events.count > 1 ? beginning + "\n" : "") + String(format: t("fence_exit_time"), clock(ended))
+                if record.observationEnded == nil { lines = [] }
+                lines.append(String(format: t("fence_exit_time"), clock(ended)))
+            } else if record.status == "stopped" {
+                lines.append(String(format: t("fence_stop_time"), clock(record.updated)))
+            } else if record.status == "interrupted" {
+                lines.append(String(format: t("fence_interruption_time"), clock(record.updated), endReason(record.endReason)))
+            } else { lines.append(t("fence_waiting_exit")) }
+            if record.duration == nil, let observed = record.observationDuration {
+                lines.append(String(format: t("fence_observation_duration"), duration(observed)))
             }
-            return beginning + "\n" + t(record.status == "interrupted" ? "fence_record_incomplete" : "fence_waiting_exit")
+            return lines.joined(separator: "\n")
         }
         return start
+    }
+    private func endReason(_ reason: String?) -> String {
+        t(["manualStop":"fence_manual_stop", "hostClosed":"fence_host_closed", "consentWithdrawn":"fence_consent_withdrawn",
+           "providerFailure":"fence_error", "processEnded":"fence_process_ended"][reason ?? ""] ?? "fence_interrupted")
     }
 
     private func clock(_ ms: Int64) -> String {
@@ -206,6 +220,6 @@ import SwiftUI
     var body: some View {
         InspectorNavigationActions(t: screen.t,
             primary: InspectorPageAction(id: "fenceToggle", title: screen.t(state.running ? "fence_stop" : "fence_start"), enabled: state.running || !state.selected.isEmpty, perform: { if state.running { state.stop() } else { state.start() } }),
-            secondary: state.running ? [] : [InspectorPageAction(id: "fenceSelect", title: screen.t(state.choosing ? "fence_confirm_selection" : "fence_select"), enabled: !state.regions.isEmpty, perform: { state.choosing.toggle() })])
+            secondary: [])
     }
 }

@@ -483,7 +483,6 @@
     <string name="pv_drawing_circle_hint">移动地图确定圆心，设置半径后完成。</string>
     <string name="pv_fence_start">开始监测</string>
     <string name="pv_fence_stop">停止监测</string>
-    <string name="pv_fence_select">选择区域</string>
     <string name="pv_fence_regions">监测区域</string>
     <string name="pv_fence_records">监测记录</string>
     <string name="pv_fence_record">记录详情</string>
@@ -499,7 +498,7 @@
     <string name="pv_fence_no_events">尚无事件</string>
     <string name="pv_fence_hint">选择区域，监测进入、离开和停留</string>
     <string name="pv_fence_locked">请先停止当前监测，再修改或删除区域。</string>
-    <string name="pv_fence_select_hint">只监测选中的区域；停止后保留选择和记录。</string>
+    <string name="pv_fence_select_hint">左侧勾选区域，点名称查看记录；停止后保留选择。</string>
     <string name="pv_fence_lifetime">返回或切换底栏会继续监测；关闭应用后不会自动恢复。</string>
     <string name="pv_fence_selected">已选 %d 个区域</string>
     <string name="pv_fence_count">%d 个区域</string>
@@ -514,13 +513,11 @@
     <string name="pv_fence_first_inside">首次检测到位于区域内</string>
     <string name="pv_fence_duration">停留 %s</string>
     <string name="pv_fence_observed">已观测 %s，进入时间未知</string>
-    <string name="pv_fence_unknown_duration">进入时间未知，无法计算停留时长</string>
     <string name="pv_fence_less_second">不足 1 秒</string>
     <string name="pv_fence_duration_unknown">时长无法确定</string>
     <string name="pv_fence_seconds">%d 秒</string>
     <string name="pv_fence_minutes">%1$d 分 %2$d 秒</string>
-    <string name="pv_fence_time_basis">时长按应用记录到的进出时刻计算，不代表精确的实际逗留时间。</string>
-    <string name="pv_fence_record_incomplete">未记录到离开，本次停留不完整。</string>
+    <string name="pv_fence_time_basis">时长按收到事件的时间计算。在内观测仅计本次有记录的时段，不等同于完整的实际停留。</string>
     <string name="pv_fence_burst">最近 1 分钟进出变化 %d 次</string>
     <string name="pv_fence_events">事件过程</string>
     <string name="pv_fence_range_at_time">当时的监测区域</string>
@@ -542,13 +539,12 @@
     <string name="pv_fence_source_pending">等待 SDK 返回区域</string>
     <string name="pv_fence_registration_failed">区域注册失败</string>
     <string name="pv_fence_error">监测异常</string>
-    <string name="pv_fence_stop_event">停止监测，结束未完成记录</string>
+    <string name="pv_fence_stop_event">停止监测</string>
     <string name="pv_fence_start_event">开始监测所选区域</string>
     <string name="pv_fence_history_empty">暂无监测记录</string>
     <string name="pv_fence_unknown_event">区域状态未确定</string>
     <string name="pv_fence_repeat">重复状态回报</string>
     <string name="pv_fence_event_detail">事件详情</string>
-    <string name="pv_fence_confirm_selection">完成选择</string>
     <string name="pv_fence_background">围栏后台监测</string>
     <string name="pv_fence_background_hint">后台能力受系统授权和宿主配置限制。</string>
     <string name="pv_fence_initial_outside">开始监测时位于区域外</string>
@@ -559,11 +555,11 @@
     <string name="pv_fence_initial_outside_region">检测到位于%s外</string>
     <string name="pv_fence_stay_region">在%s达到 SDK 停留条件</string>
     <string name="pv_fence_native_geometry">SDK 返回范围（未声明坐标系）</string>
-    <string name="pv_fence_process_ended">上次运行结束，未记录到离开</string>
+    <string name="pv_fence_process_ended">上次运行结束，未记录停止；时间为最后已知观测</string>
     <string name="pv_fence_waiting_exit">尚未记录到离开</string>
     <string name="pv_fence_enter_time">%s进入</string>
     <string name="pv_fence_exit_time">%s离开</string>
-    <string name="pv_fence_observed_time">%s首次检测到区域内</string>
+    <string name="pv_fence_observed_time">%1$s首次检测到位于区域内</string>
     <string name="pv_fence_trigger_counts">SDK 触发次数设置</string>
     <string name="pv_fence_raw_stay">SDK 停留阈值（原值）</string>
     <string name="pv_fence_sample_time">定位采样时间</string>
@@ -580,4 +576,13 @@
     <string name="pv_fence_unspecified_crs">SDK 未声明坐标系</string>
     <string name="pv_fence_native_crs">SDK 范围坐标系</string>
     <string name="pv_fence_geometry_readback">SDK 范围读回</string>
+    <string name="pv_fence_select_region">选择%1$s</string>
+    <string name="pv_fence_selection_locked">本批区域正在监测；停止后可修改选择。</string>
+    <string name="pv_fence_completed">监测已结束</string>
+    <string name="pv_fence_stop_time">%1$s停止监测，期间未检测到离开</string>
+    <string name="pv_fence_observation_duration">本次在内观测：%1$s</string>
+    <string name="pv_fence_interruption_time">%1$s · %2$s</string>
+    <string name="pv_fence_manual_stop">主动停止监测</string>
+    <string name="pv_fence_host_closed">宿主已关闭，监测中断</string>
+    <string name="pv_fence_consent_withdrawn">已撤回隐私同意，监测中断</string>
 </resources>

@@ -32,7 +32,6 @@ final class InspectorGeofencePage {
     }
     private void home(){
         layout.surface.toolbarActions.add(state.running?pv_fence_stop:pv_fence_start,"fenceToggle",true,()->{if(state.running)state.stop();else state.start();tools.refresh();}).setEnabled(state.running||!state.selected.isEmpty());
-        if(!state.running)layout.surface.toolbarActions.add(state.choosing?pv_fence_confirm_selection:pv_fence_select,"fenceSelect",false,()->{state.choosing=!state.choosing;tools.refresh();}).setEnabled(!state.regions.isEmpty()||!state.sources.isEmpty());
         layout.row(layout.panel(),"fenceState",s(state.statusTitle()),s(pv_fence_lifetime),0,null).value(host.getString(pv_fence_selected,state.selected.size()));
         if(state.error!=null||state.locationError!=null){layout.gap(layout.page,10);layout.note(state.error!=null?state.error:state.locationError);}
         layout.gap(layout.page,14);
@@ -42,13 +41,17 @@ final class InspectorGeofencePage {
         LinearLayout group=layout.panel();
         if(state.regions.isEmpty()&&state.active.values().stream().noneMatch(r->r.kind>=0))layout.row(group,"fenceEmpty",s(pv_fence_empty),s(pv_fence_empty_hint),0,null);
         for(InspectorFenceRegion region:state.regions)regionRow(group,region);
-        if(state.choosing){layout.gap(layout.page,10);layout.note(s(pv_fence_select_hint));}
         for(InspectorFenceRegion region:state.active.values())if(region.source.equals("fence_other_sources")&&region.kind>=0)regionRow(group,region);
+        if(!state.regions.isEmpty()){
+            layout.gap(layout.page,10);TextView hint=layout.note(s(state.running?pv_fence_selection_locked:pv_fence_select_hint));
+            hint.setTag("puntivia.fenceSelectionHint");hint.setLayoutParams(new LinearLayout.LayoutParams(-1,-2));
+        }
         layout.section(pv_fence_other_sources);LinearLayout sources=layout.panel();
         for(InspectorGeofences.Source source:state.sources){
-            InspectorToolLayout.Row row=layout.row(sources,"fenceSource."+source.id,source.name,s(source.type),0,()->{if(!state.running){if(state.choosing){if(!state.selected.add(source.id))state.selected.remove(source.id);tools.refresh();}else sourceForm(source.type,source);}});
+            InspectorToolLayout.Row row=layout.row(sources,"fenceSource."+source.id,source.name,s(source.type),state.running?0:R.drawable.pv_down,state.running?null:()->sourceForm(source.type,source));
             row.value(s(state.states.getOrDefault(source.id,state.selected.contains(source.id)?pv_fence_source_added:pv_fence_stopped)));
             if(!state.running)layout.rowAction(row,R.drawable.pv_trash,pv_remove_object,"removeFenceSource."+source.id,true,()->{state.selected.remove(source.id);state.sources.remove(source);tools.refresh();});
+            selection(row,source.id,source.name);
         }
         layout.row(sources,"fenceOtherSources",s(pv_fence_source_create),"",R.drawable.pv_down,()->{if(!state.running)sourceMenu();}).view.setEnabled(!state.running);
         layout.gap(layout.page,14);layout.note(s(pv_fence_background_hint));
@@ -57,13 +60,30 @@ final class InspectorGeofencePage {
         String hint=s(sourceKey(region.source))+" · "+s(region.kind<0?pv_fence_other_sources:region.kind==3?pv_circle_shape:pv_polygon_shape)+(region.radiusMeters==null?"":" · "+number(region.radiusMeters)+" m");
         InspectorFenceProjection.Event event=state.latest.get(region.id);hint+="\n"+(event==null?s(pv_fence_no_events):clock(event.received)+" "+eventTitle(event));
         int burst=state.burst(region.id);if(burst>=4)hint+="\n"+host.getString(pv_fence_burst,burst);
-        InspectorToolLayout.Row row=layout.row(group,"fenceRegion."+region.id,region.name,hint,state.choosing?0:R.drawable.pv_chevron,()->{
-            if(state.choosing){if(!state.selected.add(region.id))state.selected.remove(region.id);tools.refresh();}
-            else{regionId=region.id;record=null;offset=0;tools.open(InspectorTools.Page.FENCE_DETAIL);}
-        });
+        InspectorToolLayout.Row row=layout.row(group,"fenceRegion."+region.id,region.name,hint,R.drawable.pv_chevron,()->{regionId=region.id;record=null;offset=0;tools.open(InspectorTools.Page.FENCE_DETAIL);});
         if(state.states.containsKey(region.id))row.value(s(state.states.get(region.id)));
         row.view.setSelected(state.selected.contains(region.id));
-        if(state.choosing){ImageView check=host.ui.icon(state.selected.contains(region.id)?R.drawable.pv_region_checked:R.drawable.pv_region_unchecked,host.ui.accent);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(host.ui.dp(24),host.ui.dp(24));p.rightMargin=host.ui.dp(16);row.view.addView(check,0,p);}
+        if(!region.source.equals("fence_other_sources"))selection(row,region.id,region.name);
+    }
+    private void selection(InspectorToolLayout.Row row,String id,String name){
+        View words=(View)row.name.getParent();
+        if(!Boolean.TRUE.equals(row.view.getTag(R.id.pv_row_accessories))){
+            words.setPadding(host.ui.dp(16),row.view.getPaddingTop(),0,row.view.getPaddingBottom());
+        }else words.setPadding(host.ui.dp(16),words.getPaddingTop(),words.getPaddingRight(),words.getPaddingBottom());
+        row.view.setPadding(0,0,row.view.getPaddingRight(),0);
+        ImageView check=host.ui.icon(state.selected.contains(id)?R.drawable.pv_region_checked:R.drawable.pv_region_unchecked,host.ui.accent);
+        check.setScaleType(ImageView.ScaleType.CENTER_INSIDE);check.setPadding(host.ui.dp(11),host.ui.dp(11),host.ui.dp(11),host.ui.dp(11));
+        check.setMinimumHeight(host.ui.dp(44));check.setContentDescription(host.getString(pv_fence_select_region,name));
+        check.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        check.setSelected(state.selected.contains(id));
+        check.setAccessibilityDelegate(new View.AccessibilityDelegate(){
+            @Override public void onInitializeAccessibilityNodeInfo(View host,android.view.accessibility.AccessibilityNodeInfo info){
+                super.onInitializeAccessibilityNodeInfo(host,info);info.setClassName(CheckBox.class.getName());info.setCheckable(true);info.setChecked(state.selected.contains(id));
+            }
+        });
+        layout.tap(check,"fenceSelection."+id,()->{if(!state.running){if(!state.selected.add(id))state.selected.remove(id);tools.refresh();}});
+        check.setEnabled(!state.running);check.setAlpha(state.running?.5f:1f);
+        row.view.addView(check,0,new LinearLayout.LayoutParams(host.ui.dp(44),-1));
     }
     private String number(double value){return java.math.BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();}
     private int sourceKey(String source){return source.equals("fence_starred")?pv_fence_starred:source.equals("fence_other_sources")?pv_fence_other_sources:pv_fence_drawn;}
@@ -95,7 +115,7 @@ final class InspectorGeofencePage {
             snapshots.clear();snapshots.putAll(page.regions);if(page.selected==null){layout.note(s(pv_fence_record_expired));return;}record=page.selected;
             InspectorFenceRegion region=page.regions.get(record.session+":"+record.region);
             layout.row(layout.panel(),"fenceVisit",(region==null?s(pv_fence_monitor):region.name)+" · "+title(record),times(record),0,null);
-            if(record.duration()!=null){layout.gap(layout.page,10);layout.note(s(pv_fence_time_basis));}
+            if(record.duration()!=null||record.observationDuration()!=null){layout.gap(layout.page,10);layout.note(s(pv_fence_time_basis));}
             if(region!=null)regionInfo(region);
             layout.section(pv_fence_events);LinearLayout events=layout.panel();
             for(int i=0;i<Math.min(eventLimit,page.details.size());i++){InspectorFenceProjection.Event event=page.details.get(i);layout.row(events,"fenceEvent."+event.id,clock(event.received)+" "+eventTitle(event),Objects.toString(event.problem,""),R.drawable.pv_chevron,()->eventDetails(event));}
@@ -131,7 +151,7 @@ final class InspectorGeofencePage {
                 }text=formatted.toString();
             }
             if(key.equals("coordinateSystem"))text=text.equals("gcj02")?"GCJ-02":text.equals("bd09ll")?"BD-09LL":text.equals("wgs84")?"WGS-84":text;
-            if(key.equals("reason")&&text.equals("processEnded"))text=s(pv_fence_process_ended);
+            if(key.equals("reason"))text=endReason(text);
             layout.row(sheet.content,"fenceEvidence."+key,s(evidenceTitle(key))+(key.endsWith("TriggerCount")?" · "+s(pv_fence_trigger_counts):""),text,0,null);
         }
         if(event.nativeStatus!=null)layout.row(sheet.content,"fenceNativeStatus",s(pv_fence_native_status),"",0,null).value(event.nativeStatus.toString());
@@ -139,17 +159,28 @@ final class InspectorGeofencePage {
         layout.row(sheet.content,"fenceSession",s(pv_fence_session),event.session,0,null);sheet.show();
     }
     private String title(InspectorFenceProjection.Record record){
-        if(record.status.equals("left")){Long duration=record.duration();return duration==null?s(record.arrivalKnown?pv_fence_duration_unknown:pv_fence_unknown_duration):host.getString(pv_fence_duration,duration(duration));}
-        return s(record.status.equals("outside")?pv_fence_observed_outside:record.status.equals("inside")?pv_fence_inside:record.status.equals("interrupted")?pv_fence_interrupted:record.status.equals("start")?pv_fence_start:record.status.equals("stop")?pv_fence_stop:record.status.equals("registered")?pv_fence_registered:record.status.equals("failed")?pv_fence_error:pv_fence_unknown);
+        if(record.status.equals("left")){Long duration=record.duration();return duration==null?s(pv_fence_left):host.getString(pv_fence_duration,duration(duration));}
+        return s(record.status.equals("outside")?pv_fence_observed_outside:record.status.equals("inside")?pv_fence_inside:record.status.equals("interrupted")?pv_fence_interrupted:record.status.equals("start")?pv_fence_start:record.status.equals("stop")||record.status.equals("stopped")?pv_fence_completed:record.status.equals("registered")?pv_fence_registered:record.status.equals("failed")?pv_fence_error:pv_fence_unknown);
     }
     private String times(InspectorFenceProjection.Record record){
         String start=clock(record.started);
-        if(record.region!=null&&Arrays.asList("inside","left","interrupted").contains(record.status)){
+        if(record.region!=null&&Arrays.asList("inside","left","stopped","interrupted").contains(record.status)){
             String beginning=host.getString(record.arrivalKnown?pv_fence_enter_time:pv_fence_observed_time,start);
-            if(record.ended!=null)return (record.arrivalKnown||record.events.size()>1?beginning+"\n":"")+host.getString(pv_fence_exit_time,clock(record.ended));
-            return beginning+"\n"+s(record.status.equals("interrupted")?pv_fence_record_incomplete:pv_fence_waiting_exit);
+            List<String> lines=new ArrayList<>();lines.add(beginning);
+            if(record.ended!=null){if(record.observationEnded==null)lines.clear();lines.add(host.getString(pv_fence_exit_time,clock(record.ended)));}
+            else if(record.status.equals("stopped"))lines.add(host.getString(pv_fence_stop_time,clock(record.updated)));
+            else if(record.status.equals("interrupted"))lines.add(host.getString(pv_fence_interruption_time,clock(record.updated),endReason(record.endReason)));
+            else lines.add(s(pv_fence_waiting_exit));
+            if(record.duration()==null&&record.observationDuration()!=null)lines.add(host.getString(pv_fence_observation_duration,duration(record.observationDuration())));
+            return String.join("\n",lines);
         }
         return start;
+    }
+    private String endReason(String reason){
+        if(reason==null)return s(pv_fence_interrupted);
+        switch(reason){case "manualStop":return s(pv_fence_manual_stop);case "hostClosed":return s(pv_fence_host_closed);
+            case "consentWithdrawn":return s(pv_fence_consent_withdrawn);case "providerFailure":return s(pv_fence_error);
+            case "processEnded":return s(pv_fence_process_ended);default:return s(pv_fence_interrupted);}
     }
 
     private String duration(long ms){if(ms<0)return s(pv_fence_duration_unknown);if(ms<1000)return s(pv_fence_less_second);long seconds=ms/1000;return seconds<60?host.getString(pv_fence_seconds,seconds):host.getString(pv_fence_minutes,seconds/60,seconds%60);}
