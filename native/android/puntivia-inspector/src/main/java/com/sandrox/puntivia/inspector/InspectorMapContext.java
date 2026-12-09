@@ -16,6 +16,12 @@ final class InspectorMapContext {
     InspectorDrawing drawing;
     InspectorDrawing.Shape shape;
     String objectID;
+    String readingIdentity() {
+        if (record != null) return "record:" + record.id;
+        if (shape != null) return "object:" + objectID;
+        if (point != null) return "point:" + point.coordinateSystem + ":" + point.longitude + "," + point.latitude;
+        return kind.name();
+    }
     private InspectorMapContext(Kind kind, GeoPoint point, GeoPoint original, String name, String identifier,
             String address, String summary, PuntiviaMap.BasemapPlace place, InspectorHistoryDatabase.Record record) {
         this.kind = kind; this.point = point; this.original = original; this.name = name; this.identifier = identifier;

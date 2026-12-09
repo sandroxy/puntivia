@@ -32,7 +32,7 @@ import SwiftUI
     private let drawingCrosshair = UIImageView()
     private let drawingRename = InspectorActionButton(primary: false, compact: true, elevated: false, iconOnly: true)
     private let geometryActions = UIStackView()
-    private let geometryTest = InspectorActionButton(primary: false, compact: true, elevated: false)
+    private let geometryTest = UIButton(type: .system)
     private let geometryEdit = InspectorActionButton(primary: false, compact: true, elevated: false)
     private let geometryRemove = InspectorActionButton(primary: false, compact: true, elevated: false)
     private var renderedSelection: GeoPoint?
@@ -50,6 +50,7 @@ import SwiftUI
     private var recenterToSheet: NSLayoutConstraint!, recenterBesideSheet: NSLayoutConstraint!, recenterToDrawing: NSLayoutConstraint!
     private var workspaceFocus: ((PuntiviaMap) throws -> Void)?
     private var context = InspectorMapContext.device
+    private var readingIdentity = ""
     var currentStarID: String? { context.star?.id }
     var selectedPlace: BasemapPlace? { context.place }
     var currentPlace: InspectorPlace? { fix.map { InspectorPlace($0.coordinate, name: t("use_current_position"), address: deviceAddress.result?.formatted ?? "") } }
@@ -178,7 +179,11 @@ import SwiftUI
         geometryActions.spacing = 8; geometryActions.distribution = .fillEqually
         geometryEdit.setTitle(t("drawing_edit"), for: .normal); geometryEdit.accessibilityIdentifier = "puntivia.editSelectedObject"
         geometryRemove.setTitle(t("remove_object"), for: .normal); geometryRemove.accessibilityIdentifier = "puntivia.removeSelectedObject"
-        for button in [geometryEdit, geometryRemove] { button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true; geometryActions.addArrangedSubview(button) }
+        for button in [geometryEdit, geometryRemove] {
+            button.titleLabel?.font = InspectorStyle.text(13, .semibold)
+            button.contentEdgeInsets = .init(top: 10, left: 8, bottom: 10, right: 8)
+            geometryActions.addArrangedSubview(button)
+        }
         geometryRemove.tintColor = .pvDestructive
         geometryEdit.addAction(UIAction { [weak self] _ in
             guard let self, let shape = self.context.shape else { return }
@@ -189,8 +194,18 @@ import SwiftUI
             self.owner.mapTools(for: .mapLab).deleteDrawing(shape)
         }, for: .touchUpInside)
         geometryTest.setTitle(t("region_test"), for: .normal)
+        geometryTest.titleLabel?.font = InspectorStyle.text(14, .medium)
+        geometryTest.titleLabel?.numberOfLines = 0
+        geometryTest.contentHorizontalAlignment = .left
+        geometryTest.contentEdgeInsets = .init(top: 12, left: 0, bottom: 12, right: 24)
+        geometryTest.tintColor = .pvInk
+        let regionChevron = UIImageView(image: InspectorStyle.icon("chevron", size: 12))
+        regionChevron.tintColor = .pvSub; regionChevron.translatesAutoresizingMaskIntoConstraints = false
+        geometryTest.addSubview(regionChevron)
+        NSLayoutConstraint.activate([regionChevron.trailingAnchor.constraint(equalTo: geometryTest.trailingAnchor), regionChevron.centerYAnchor.constraint(equalTo: geometryTest.centerYAnchor)])
         geometryTest.accessibilityIdentifier = "puntivia.region.geometry"
-        geometryTest.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        let regionTouchHeight = geometryTest.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
+        regionTouchHeight.priority = .init(999); regionTouchHeight.isActive = true
         geometryTest.addAction(UIAction { [weak self] _ in
             guard let self, let shape = self.context.shape else { return }
             self.owner.openRegionGeometry(shape)
@@ -202,12 +217,16 @@ import SwiftUI
         }, for: .touchUpInside)
         readings.nearby.addAction(
             UIAction { [weak self] _ in
-                guard let self, let point = self.selected ?? self.fix?.coordinate else { return }
-                self.owner.showNearby(
-                    point, self.selected == nil ? self.deviceAddress.result : self.pickedAddress.result)
+                guard let self, let place = self.resolvedSelectedPlace ?? self.currentPlace else { return }
+                self.owner.openPointSearch(place)
             }, for: .touchUpInside)
+        readings.route.addAction(UIAction { [weak self] _ in
+            guard let self, let place = self.resolvedSelectedPlace else { return }
+            self.owner.openPointRoute(place)
+        }, for: .touchUpInside)
         readings.range.addAction(UIAction { [weak self] _ in guard let self else { return }
-            self.toggleArea(from: self) { self.render() } }, for: .touchUpInside)
+            self.readings.range.setOn(self.referenceArea, animated: false)
+            self.toggleArea(from: self) { self.render() } }, for: .valueChanged)
         readings.star.addAction(UIAction { [weak self] _ in
             guard let self else { return }
             if let shape = self.context.shape {
@@ -232,7 +251,12 @@ import SwiftUI
             }
         }, for: .touchUpInside)
         readings.copy.addTarget(self, action: #selector(copyDisplayedPoint), for: .touchUpInside)
-        readings.address.addTarget(self, action: #selector(retryAddress), for: .touchUpInside)
+        readings.address.addAction(UIAction { [weak self] _ in
+            guard let self, let point = self.selected ?? self.fix?.coordinate else { return }
+            let address = self.selected == nil ? self.deviceAddress : self.pickedAddress
+            if address.failed { self.retryAddress() }
+            else { self.owner.showNearby(point, address.result) }
+        }, for: .touchUpInside)
         configure(sheet.primary, id: "primary", selector: #selector(primary))
         sheet.retry.addTarget(self, action: #selector(primary), for: .touchUpInside)
         configure(recenter, id: "recenter", selector: #selector(center))
@@ -865,6 +889,10 @@ import SwiftUI
 
     private func render() {
         guard isViewLoaded else { return }
+        if readingIdentity != context.readingIdentity {
+            readingIdentity = context.readingIdentity
+            sheet.scroll.setContentOffset(.zero, animated: false)
+        }
         let editing = drawing != nil && owner.runtime.hasConsent
         drawingCrosshair.isHidden = !editing
         if let map {
@@ -939,13 +967,13 @@ import SwiftUI
         blankTitle.text = t(allowed ? "map_error" : "map_blank"); blankNote.text = t(allowed ? "no_fix" : "map_notice")
         sheet.modeImage.image = InspectorStyle.icon(picked ? "pin" : route == nil ? "pulse" : "map", size: 14)
         sheet.dot.isHidden = picked || route != nil; sheet.dot.backgroundColor = usableFix ? .pvSuccess : .pvMuted
-        sheet.mode.text = object.map { t($0.starID == nil ? "drawn_object" : "star_saved") } ?? t(history != nil ? "history_position" : route != nil ? "route_preview" : picked ? "manual_selection" : allowed && owner.authorized && owner.services != false ? "live_location" : "permission_state")
+        sheet.mode.text = object.map { t($0.starID == nil ? "drawn_object" : "star_saved") } ?? t(history != nil ? "history_position" : route != nil ? "route_preview" : picked ? "map_selected_place" : allowed && owner.authorized && owner.services != false ? "live_location" : "permission_state")
         let addressTitle = address.result.flatMap { result -> String? in
             if let street = result.street { return street + (result.streetNumber ?? "") }
             return result.district ?? result.formatted
         }
         var title = t(fix != nil && allowed && (owner.services == false || !owner.authorized) ? "previous" : state)
-        var subtitle = fix == nil ? t("no_fix") : t(state) + " · " + String(format: t(fix?.sampledAtMs == nil ? "received_ago" : "fresh_ago"), t.duration(Int(age)))
+        var subtitle = fix == nil ? t("no_fix") : (state == "current" ? "" : t(state) + " · ") + String(format: t(fix?.sampledAtMs == nil ? "received_ago" : "fresh_ago"), t.duration(Int(age)))
         if let history {
             title = t.historyOutcome(history.outcome); subtitle = t.historyTime(history.fields["sampledAtMs"].flatMap(Int64.init) ?? history.receivedAtMs)
         } else if let route {
@@ -955,17 +983,22 @@ import SwiftUI
             subtitle = object.kind == .point ? context.address ?? addressTitle ?? t("point_shape") : t(object.kind.label) + " · " + (object.kind == .circle ? String(format: "%g m", object.radiusMeters!) : String(format: t("geometry_point_count"), object.points.count))
         } else if picked {
             title = context.name ?? addressTitle ?? t("selection")
-            subtitle = context.address ?? address.result?.description ?? t("manual_selection")
+            subtitle = context.address ?? address.result?.description ?? t("map_selected_place")
         } else if (!allowed || !owner.authorized) && !owner.providesAccessControls {
             subtitle = t("permission_hint")
         } else if !allowed { subtitle = t("map_notice")
         } else if mapError != nil || problem != nil { subtitle = t("map_update_failed")
         } else {
             if owner.ready { title = addressTitle ?? title }
-            if owner.authorized && !owner.precise { subtitle += " · " + t("approx") }
+        }
+        if picked && history == nil && shown != nil {
+            subtitle = t("map_reference_unavailable")
+            if let point = shown, let fix, let distance = try? point.distance(to: fix.coordinate) {
+                subtitle = t(usableFix ? "map_current_distance" : "map_previous_distance") + " · " + t.distance(distance)
+            }
         }
         sheet.title.text = title; sheet.subtitle.text = subtitle
-        sheet.title.font = InspectorStyle.text(route == nil ? 18 : 25, .semibold)
+        sheet.title.font = InspectorStyle.text(route == nil ? 20 : 25, .semibold)
         renderRoute(allowed ? context.routePlan : nil)
         sheet.allowsDetails(allowed && (route != nil || object != nil || shown != nil || mapError != nil || problem != nil))
         sheet.hint.text = t(expanded ? "collapse_short" : "expand_short")
@@ -982,41 +1015,51 @@ import SwiftUI
         sheet.header.accessibilityValue = [title, subtitle, shown.map(t.point) ?? ""].joined(separator: ". ")
         var fields: [(String, String)] = [], technical: [(String, String)] = []
         if let object, [.polygon, .circle].contains(object.kind) {
-            fields.append(("region_area", InspectorRegionMeasure.text(object, runtime: owner.runtime, t: t)))
+            do { fields.append(("region_area", String(format: "%.1f m²", try InspectorRegionMeasure.area(object, runtime: owner.runtime)))) }
+            catch let error as LocationProblem { technical.append(("region_area", t.problem(error))) }
+            catch { technical.append(("region_area", error.localizedDescription)) }
+        }
+        if let object, object.kind == .line {
+            do { fields.append(("geometry_length", t.distance(try InspectorRegionMeasure.length(object)))) }
+            catch let error as LocationProblem { technical.append(("geometry_length", t.problem(error))) }
+            catch { technical.append(("geometry_length", error.localizedDescription)) }
         }
         if let history {
-            fields = [("history_result", t.historyOutcome(history.outcome)),
-                      ("history_sampled", history.fields["sampledAtMs"].flatMap(Int64.init).map(t.historyTime) ?? t("field_absent")),
-                      ("history_received", t.historyTime(history.receivedAtMs)),
-                      ("history_accuracy", history.fields["accuracyMeters"].map { $0 + " m" } ?? t("field_absent"))]
-            if let original = context.original { technical.append(("history_original_coordinate", t.point(original))) }
+            fields = [("history_sampled", history.fields["sampledAtMs"].flatMap(Int64.init).map(t.historyTime) ?? t("field_absent")),
+                      ("history_received", t.historyTime(history.receivedAtMs))]
+            if let original = context.original, original.coordinateSystem != shown?.coordinateSystem { technical.append(("history_original_coordinate", t.point(original))) }
             technical += [("history_native_outcome", history.outcome), ("history_record_id", history.id)]
         } else if picked, let selected {
-            readings.radius.setTitle(t("target_range") + "  \(radiusLabel)", for: .normal)
-            readings.range.setTitle(t(referenceArea ? "area_clear" : "area_action"), for: .normal)
-            if referenceArea, let fix, let meters = try? selected.distance(to: fix.coordinate) {
-                fields = [("target_distance", String(format: "%.0f m", meters)), ("device_fix", t(usableFix ? "current" : "previous")),
-                          ("device_time", String(format: t(fix.sampledAtMs == nil ? "received_ago" : "fresh_ago"), t.duration(Int(age)))),
-                          ("device_accuracy", t.accuracy(fix))]
-                technical.append(("source", t(fix.details.source == .system ? "system_source" : "unknown")))
-            } else if referenceArea { fields.append(("target_distance", t("reference_pending"))) }
+            readings.radius.setTitle(radiusLabel, for: .normal)
+            readings.radius.accessibilityLabel = t("target_range") + " " + radiusLabel
+            readings.range.setOn(referenceArea, animated: false)
+            if let fix, (try? selected.distance(to: fix.coordinate)) != nil {
+                fields = [("map_reference_time", String(format: t(fix.sampledAtMs == nil ? "received_ago" : "fresh_ago"), t.duration(Int(age)))),
+                          ("map_reference_accuracy", t.accuracy(fix))]
+            }
             if let id = context.identifier { technical.append(("place_identifier", id)) }
         } else if let fix, !picked, route == nil {
             fields = t.observations(fix, heading: usableFix ? bearing : nil)
         }
-        if let error = mapError ?? problem { technical.append(("map_native_error", t.problem(error))) }
+        if !picked && route == nil, let error = mapError ?? problem { technical.append(("map_native_error", t.problem(error))) }
+        else if let error = mapError, error.stage == "drawing" { technical.append(("map_native_error", t.problem(error))) }
         let spoken = picked ? ([shown.map(t.point) ?? ""] + fields.map(t.row)).joined(separator: "\n") : t.sample(fix)
         readings.radius.isHidden = !referenceArea
         readings.render(point: allowed ? shown : nil, picked: picked, label: spoken, fields: allowed ? fields : [], technical: technical, text: t)
         geometryActions.isHidden = object == nil
         geometryTest.isHidden = object == nil || ![.polygon, .circle].contains(object!.kind)
         readings.showGeometry(object != nil && object?.kind != .point)
+        readings.placeStar(in: object == nil ? nil : geometryActions)
         readings.star.isEnabled = object.map { !owner.drawings.changing.contains($0.id) } ?? true
-        geometryEdit.setTitle(t(object?.kind == .point ? "star_edit_point" : "drawing_edit"), for: .normal)
+        geometryEdit.setTitle(t("map_edit_object"), for: .normal)
+        geometryEdit.accessibilityLabel = t(object?.kind == .point ? "star_edit_point" : "drawing_edit")
+        geometryRemove.setTitle(t("map_delete_object"), for: .normal)
+        geometryRemove.accessibilityLabel = t("remove_object")
         if context.star != nil { readings.star.setTitle(t("unstar"), for: .normal) }
         else if object != nil && object?.kind != .point { readings.star.setTitle(t("star"), for: .normal) }
         readings.showRange(picked && selected != nil && history == nil); readings.radius.isHidden = history != nil || !referenceArea
-        readings.setAddress(history == nil && shown != nil ? context.address ?? address.address ?? t(address.failed ? "address_missing" : "address_loading") : nil, retry: address.failed, text: t)
+        readings.setAddress(history == nil && shown != nil ? context.address ?? address.address ?? t(address.failed ? "address_missing" : "address_loading") : nil, retry: address.failed, summary: title, text: t)
+        readings.arrange(picked: picked, recorded: history != nil, geometry: object != nil)
         sheet.contentChanged()
         let refreshing = requests.phase == .refreshing
         let label = t(refreshing ? "refreshing_location" : usableFix ? "return_device" : "end_selection")

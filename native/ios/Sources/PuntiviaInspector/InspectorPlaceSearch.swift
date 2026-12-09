@@ -29,6 +29,7 @@ import SwiftUI
     didSet { if oldValue != radius { edited(suggest: suggestionsEnabled) } }
   }
   @Published var center: InspectorPlace?
+  var centerDraftID = "searchCenter"
   private var submittedCenter: GeoPoint?
   @Published private(set) var rows = [Candidate]()
   @Published private(set) var busy = false
@@ -149,7 +150,7 @@ import SwiftUI
         query = MapQueries.placesInCity(o)
       } else {
         let point = try captureCenter(append: append) {
-          guard let place = try owner.resolvedPlace("searchCenter", fallback: center) else { throw LocationProblem("missingCoordinate", stage: "placeSearch") }
+          guard let place = try owner.resolvedPlace(centerDraftID, fallback: center) else { throw LocationProblem("missingCoordinate", stage: "placeSearch") }
           let resolved = try place.mapPoint(owner.runtime)
           center = place
           return resolved
@@ -242,7 +243,7 @@ import SwiftUI
       ).padding(.top, 14)
     } else {
       InspectorPlaceRow(
-        screen: screen, title: t("search_center"), id: "searchCenter", place: search.center
+        screen: screen, title: t("search_center"), id: search.centerDraftID, place: search.center
       ) {
         search.center = $0
         search.edited()
@@ -261,7 +262,7 @@ import SwiftUI
       } catch { screen.notification.show(error.localizedDescription, kind: .error) }
     }
     Color.clear.frame(height: 1).onAppear {
-      if search.center == nil { search.center = screen.owner.mapScreen.currentPlace; screen.owner.placeDraft("searchCenter", place: search.center).usesCurrentLocation = true }
+      if search.center == nil { search.center = screen.owner.mapScreen.currentPlace; screen.owner.placeDraft(search.centerDraftID, place: search.center).usesCurrentLocation = true }
     }
     .onDisappear { search.close() }
   }

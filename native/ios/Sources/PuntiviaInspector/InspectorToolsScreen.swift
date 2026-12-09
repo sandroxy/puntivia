@@ -14,7 +14,7 @@ final class ToolUpdates: ObservableObject {}
     case fenceDetail = "fence_detail", components = "runtime_components"
     case placePicker = "place_picker", stars, twoPointDistance = "two_point_distance"
     case geocoding, reverseGeocoding = "reverse_geocoding", coordinateConversion = "coordinate_conversion"
-    case nearby = "nearby_places"
+    case nearby = "map_address_details"
     case navConditions = "nav_conditions"
     case mapSettings = "map_settings"
     case preferences, samples = "capability_samples"

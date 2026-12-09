@@ -246,7 +246,7 @@ final class InspectorTools {
         navigate(next, false);
     }
     void open(Page selected) {
-        if (tabIndex != 1 && (selected == Page.MAP_LAB || selected == Page.MAP_SEARCH || selected == Page.ROUTES || selected == Page.OFFLINE_MAPS)) {
+        if (tabIndex != 1 && tabIndex != 0 && (selected == Page.MAP_LAB || selected == Page.MAP_SEARCH || selected == Page.ROUTES || selected == Page.OFFLINE_MAPS)) {
             host.openMapTool(selected); return;
         }
         navigate(selected, true);
@@ -327,7 +327,7 @@ final class InspectorTools {
                 layout.section(pv_host_environment);
                 LinearLayout environment = layout.panel();
                 destination(environment, Page.ACCESS, pv_access_tab, "access_tab", 0);
-                destination(environment, Page.COMPONENTS, pv_runtime_components, "runtime_components", 0);
+                destination(environment, Page.COMPONENTS, pv_runtime_components, "runtime_components", pv_runtime_components_hint);
                 layout.section(pv_reference_help);
                 LinearLayout reference = layout.panel();
                 destination(reference, Page.SAMPLES, pv_capability_samples, "capability_samples", pv_samples_hint);
@@ -412,6 +412,7 @@ final class InspectorTools {
     }
     private void homePage() { new InspectorTaskMenu(host, this, layout).home(); }
     int title(Page page) {
+        if (page == Page.NEARBY) return pv_map_address_details;
         if (page == Page.COMPONENTS) return pv_runtime_components;
         if (InspectorLocationSamples.handles(page)) return InspectorLocationSamples.title(page);
         if (page == Page.FENCES) return pv_fence_monitor;

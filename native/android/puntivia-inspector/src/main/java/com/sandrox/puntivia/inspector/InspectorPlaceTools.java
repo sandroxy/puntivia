@@ -66,6 +66,16 @@ final class InspectorPlaceTools {
         tools.open(Page.PLACE_PICKER);
     }
     void markCurrent(String id, InspectorPlace value) { drafts.computeIfAbsent(id, key -> new PickerDraft(host, value)).current = true; }
+    void setPlace(String id, InspectorPlace value, boolean current) {
+        PickerDraft valueDraft = new PickerDraft(host, value); valueDraft.current = current; drafts.put(id, valueDraft);
+    }
+    void searchNear(InspectorPlace place) {
+        if (search.center == null || !search.center.id().equals(place.id())) {
+            search.edited(false); search.center = place;
+            setPlace("searchCenter", place, false);
+        }
+        search.scope = 0;
+    }
     void swapDrafts(String first, String second) {
         PickerDraft value = drafts.remove(first), other = drafts.remove(second);
         if (other != null) drafts.put(first, other);

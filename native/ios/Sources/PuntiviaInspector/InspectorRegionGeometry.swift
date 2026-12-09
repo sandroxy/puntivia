@@ -5,6 +5,15 @@ import SwiftUI
 @MainActor enum InspectorRegionMeasure {
   private static var signature = ""
   private static var cached: Double?
+  private static var lengthSignature = ""
+  private static var cachedLength: Double = 0
+  static func length(_ shape: InspectorDrawing.Shape) throws -> Double {
+    let key = geometrySignature(shape)
+    if key == lengthSignature { return cachedLength }
+    let value = try zip(shape.points, shape.points.dropFirst()).reduce(0.0) { try $0 + $1.0.distance(to: $1.1) }
+    lengthSignature = key; cachedLength = value
+    return value
+  }
   static func geometrySignature(_ shape: InspectorDrawing.Shape) -> String {
     return
       String(shape.kind.rawValue) + ":" + String(shape.radiusMeters ?? 0) + ":"

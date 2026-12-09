@@ -8,6 +8,17 @@ import java.util.Locale;
 final class InspectorRegionGeometry {
     private static String signature;
     private static double cachedArea;
+    private static String lengthSignature;
+    private static double cachedLength;
+    static double length(InspectorDrawing.Shape shape) {
+        String key = signature(shape);
+        if (!key.equals(lengthSignature)) {
+            double total = 0;
+            for (int i = 1; i < shape.points.size(); i++) total += shape.points.get(i - 1).distanceTo(shape.points.get(i));
+            lengthSignature = key; cachedLength = total;
+        }
+        return cachedLength;
+    }
     static String signature(InspectorDrawing.Shape shape) {
         StringBuilder key = new StringBuilder(shape.type + ":" + shape.radiusMeters);
         for (GeoPoint point : shape.points)

@@ -456,6 +456,35 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         mapNavigation.pushViewController(detail, animated: true); refresh()
         if result == nil { detail.lookupNearby() }
     }
+    private var mapPointSearch: InspectorPlaceSearch?
+    func openPointSearch(_ place: InspectorPlace) {
+        let detail = InspectorToolsScreen(owner: self, page: .mapSearch)
+        if let search = mapPointSearch { detail.placeSearch = search }
+        else { mapPointSearch = detail.placeSearch; detail.placeSearch.centerDraftID = "mapSearchCenter" }
+        if detail.placeSearch.center?.id != place.id {
+            detail.placeSearch.edited(); detail.placeSearch.center = place
+            placeDrafts["mapSearchCenter"] = InspectorPlaceDraft(owner: self, place: place)
+        }
+        detail.placeSearch.scope = 0
+        mapNavigation.pushViewController(detail, animated: true)
+        refresh()
+    }
+    func openPointRoute(_ place: InspectorPlace) {
+        let detail = InspectorToolsScreen(owner: self, page: .routes)
+        let state = detail.mapTools
+        do {
+            try state.setEndpoint(start: false, place: place)
+            placeDrafts["routeDestination"] = InspectorPlaceDraft(owner: self, place: place)
+            if let current = mapScreen.currentPlace {
+                try state.setEndpoint(start: true, place: current)
+                placeDrafts["routeOrigin"] = InspectorPlaceDraft(owner: self, place: current)
+                placeDrafts["routeOrigin"]?.usesCurrentLocation = true
+            } else { state.clearOrigin(); placeDrafts.removeValue(forKey: "routeOrigin") }
+            mapNavigation.pushViewController(detail, animated: true)
+            refresh()
+        } catch let error as LocationProblem { mapScreen.showNotification(copy.problem(error), kind: .error) }
+        catch { mapScreen.showNotification(error.localizedDescription, kind: .error) }
+    }
     func mapTools(for page: InspectorToolsScreen.Page) -> InspectorMapLab {
         let family = [.routes, .navConditions].contains(page) ? "routes"
             : page == .mapSearch ? "places"

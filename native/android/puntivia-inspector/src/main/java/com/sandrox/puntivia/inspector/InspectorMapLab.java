@@ -257,6 +257,12 @@ final class InspectorMapLab {
         else { destinationPlace = place; capturedDestination = point; routeTo = coordinates(point); destinationSource = 1; }
         invalidateQuery(Page.ROUTES);
     }
+    void routeTo(InspectorPlace place) {
+        setEndpoint(false, place); tools.places.setPlace("routeDestination", place, false);
+        InspectorPlace current = host.currentPlace();
+        if (current != null) { setEndpoint(true, current); tools.places.setPlace("routeOrigin", current, true); }
+        else { originPlace = null; capturedOrigin = null; routeFrom = ""; originSource = 0; tools.places.setPlace("routeOrigin", null, false); }
+    }
     private LinearLayout endpoint(boolean start) {
         return tools.places.placeRow(start ? pv_choose_start : pv_choose_end, start ? "routeOrigin" : "routeDestination", start ? originPlace : destinationPlace,
                 place -> invoke(() -> setEndpoint(start, place)));

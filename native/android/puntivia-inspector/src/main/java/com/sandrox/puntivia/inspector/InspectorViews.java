@@ -232,12 +232,18 @@ final class InspectorViews {
         floating.setFillViewport(false);
         int shadowGutter = dp(8);
         // The scroll child owns the gutters so its clipped bounds include button shadows.
-        readings.content.setPadding(shadowGutter, readings.content.getPaddingTop(), shadowGutter, readings.content.getPaddingBottom());
+        readings.content.setPadding(shadowGutter, dp(12), shadowGutter, readings.content.getPaddingBottom());
         floating.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
         floating.setVerticalScrollBarEnabled(true);
+        floating.setScrollBarSize(dp(2));
+        if (android.os.Build.VERSION.SDK_INT >= 29) floating.setVerticalScrollbarThumbDrawable(shape((muted & 0x00ffffff) | 0x66000000, 1, false));
         LinearLayout detailContent=column(); detailContent.addView(readings.content);
-        geometryTest=button(pv_region_test,"region.geometry",null);
-        InspectorActionButton.style(geometryTest,this,false,false,10,InspectorActionButton.Elevation.EMBEDDED);
+        geometryTest=text(14,ink,true); geometryTest.setText(pv_region_test);
+        geometryTest.setGravity(Gravity.CENTER_VERTICAL); geometryTest.setMinHeight(dp(44));
+        geometryTest.setPadding(0,dp(12),0,dp(12)); makeAction(geometryTest,"region.geometry",0,android.graphics.Color.TRANSPARENT);
+        android.graphics.drawable.Drawable regionChevron = context.getDrawable(R.drawable.pv_chevron).mutate();
+        regionChevron.setTint(sub); regionChevron.setBounds(0,0,dp(12),dp(12));
+        geometryTest.setCompoundDrawables(null,null,regionChevron,null); geometryTest.setCompoundDrawablePadding(dp(8));
         LinearLayout.LayoutParams testBounds = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
         testBounds.leftMargin = testBounds.rightMargin = shadowGutter;
         testBounds.topMargin = dp(10);
@@ -246,7 +252,8 @@ final class InspectorViews {
         geometryEdit=button(pv_drawing_edit,"editSelectedObject",null);geometryRemove=button(pv_remove_object,"removeSelectedObject",null);
         InspectorActionButton.style(geometryEdit,this,false,false,10,InspectorActionButton.Elevation.EMBEDDED);
         InspectorActionButton.style(geometryRemove,this,false,true,10,InspectorActionButton.Elevation.EMBEDDED);
-        geometryActions.addView(geometryEdit,new LinearLayout.LayoutParams(0,-2,1));
+        for (TextView action : new TextView[]{geometryEdit, geometryRemove}) { action.setTextSize(13); action.setPadding(dp(8),dp(10),dp(8),dp(10)); }
+        LinearLayout.LayoutParams editing = new LinearLayout.LayoutParams(0, MATCH_PARENT, 1); editing.leftMargin=dp(8); geometryActions.addView(geometryEdit,editing);
         LinearLayout.LayoutParams removal=new LinearLayout.LayoutParams(0,-2,1);removal.leftMargin=dp(8);geometryActions.addView(geometryRemove,removal);detailContent.addView(geometryActions);
         routeTimeline=column(); routeTimeline.setPadding(shadowGutter,dp(12),shadowGutter,dp(4)); routeTimeline.setVisibility(View.GONE);
         detailContent.addView(routeTimeline); floating.addView(detailContent);

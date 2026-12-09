@@ -1391,3 +1391,19 @@
 "sample_query_indoorPoi" = "室内地点检索";
 
 "sample_query_indoorPoi_hint" = "通过建筑标识查询室内地点";
+"map_point_route" = "路线规划";
+"map_search_nearby" = "搜索周边";
+"map_address_details" = "地址详情";
+"map_selected_place" = "所选地点";
+"map_current_distance" = "距当前位置";
+"map_previous_distance" = "距上次位置";
+"map_reference_range" = "参考范围";
+"map_reference_location" = "距离参考位置";
+"geometry_length" = "长度";
+"runtime_components_hint" = "应用信息、定位环境与 SDK 版本";
+"map_record_details" = "记录信息";
+"map_reference_unavailable" = "暂无可用的参考位置";
+"map_reference_time" = "参考位置时间";
+"map_reference_accuracy" = "参考位置精度";
+"map_edit_object" = "编辑";
+"map_delete_object" = "删除";

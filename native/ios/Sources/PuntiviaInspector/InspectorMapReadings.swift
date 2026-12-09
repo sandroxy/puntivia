@@ -4,26 +4,31 @@ import UIKit
 /// Short observations are readable without another action inside the expanded map card.
 @MainActor final class InspectorMapReadings {
   let star = InspectorActionButton(primary: false, compact: true, elevated: false)
-  let nearby = InspectorActionButton(elevated: false), caption = UILabel()
-  let content = UIStackView(), coordinate = UIStackView(), copy = InspectorActionButton(primary: false, compact: true, elevated: false, iconOnly: true)
-  let address = InspectorAddressView(), radius = InspectorActionButton(primary: false, compact: true, elevated: false), range = InspectorActionButton(primary: false, compact: true, elevated: false)
-  private let rangeActions = UIStackView()
+  let nearby = InspectorActionButton(primary: false, compact: true, elevated: false), caption = UILabel()
+  let route = InspectorActionButton(compact: true, elevated: false)
+  let content = UIStackView(), coordinate = UIStackView(), copy = InspectorActionButton(primary: false, compact: true, elevated: false)
+  let address = InspectorAddressView(), radius = InspectorActionButton(primary: false, compact: true, elevated: false), range = UISwitch()
+  private let rangeLabel = UILabel()
+  private let rangeActions = UIStackView(), placeActions = UIStackView()
   private let axes = [UILabel(), UILabel()], numbers = [UILabel(), UILabel()]
-  private let essentials = InspectorMapFacts(), observations = InspectorMapFacts(), technical = InspectorMapFacts()
+  private var axisWidths = [NSLayoutConstraint]()
+  private let essentials = InspectorMapFacts(), observations = InspectorMapFacts(), technical = InspectorMapFacts(secondary: true)
   private let observationTitle = UILabel(), technicalTitle = UILabel()
   private let empty = UILabel()
   private var text = InspectorText(locale: nil)
+  private var arrangement = ""
   init() {
-    content.axis = .vertical; content.spacing = 10
+    content.axis = .vertical; content.spacing = 12
     let lines = UIStackView(); lines.axis = .vertical; lines.spacing = 2
     caption.font = InspectorStyle.text(11, .semibold); caption.textColor = .pvSub
     lines.addArrangedSubview(caption)
     for (axis, number) in zip(axes, numbers) {
-      axis.font = InspectorStyle.serif(14, italic: true)
+      axis.font = InspectorStyle.text(12)
       number.textColor = .pvInk; number.adjustsFontForContentSizeCategory = true
       number.adjustsFontSizeToFitWidth = true; number.minimumScaleFactor = 0.7
       let row = UIStackView(arrangedSubviews: [axis, number]); row.alignment = .firstBaseline
-      axis.widthAnchor.constraint(equalToConstant: 24).isActive = true; lines.addArrangedSubview(row)
+      let width = axis.widthAnchor.constraint(equalToConstant: 38); width.isActive = true; axisWidths.append(width)
+      lines.addArrangedSubview(row)
     }
     coordinate.addArrangedSubview(lines); coordinate.addArrangedSubview(copy)
     coordinate.spacing = 8; coordinate.alignment = .center
@@ -32,48 +37,70 @@ import UIKit
     NSLayoutConstraint.activate([copy.widthAnchor.constraint(equalToConstant: 44), copy.heightAnchor.constraint(equalToConstant: 44)])
     lines.isAccessibilityElement = true; lines.accessibilityTraits = .staticText
     empty.numberOfLines = 0; empty.font = InspectorStyle.text(13); empty.textColor = .pvMuted
-    rangeActions.distribution = .fillEqually; rangeActions.spacing = 8
+    rangeActions.alignment = .center; rangeActions.spacing = 12
+    rangeActions.accessibilityIdentifier = "puntivia.referenceRange"
     range.accessibilityIdentifier = "puntivia.rangeToggle"; radius.accessibilityIdentifier = "puntivia.radiusValue"
-    for button in [range, radius] { rangeActions.addArrangedSubview(button) }
+    rangeLabel.font = InspectorStyle.text(14); rangeLabel.textColor = .pvInk
+    [rangeLabel, radius, range].forEach(rangeActions.addArrangedSubview)
+    rangeLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
+    radius.setContentHuggingPriority(.required, for: .horizontal)
+    range.setContentHuggingPriority(.required, for: .horizontal)
+    radius.titleLabel?.font = InspectorStyle.text(13, .medium)
+    radius.contentEdgeInsets = .init(top: 8, left: 8, bottom: 8, right: 8)
     nearby.accessibilityIdentifier = "puntivia.nearby"
-    for button in [range, radius] {
-      button.titleLabel?.font = InspectorStyle.text(12, .semibold); button.titleLabel?.numberOfLines = 0
-      button.contentEdgeInsets = .init(top: 9, left: 10, bottom: 9, right: 10)
-      button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+    route.accessibilityIdentifier = "puntivia.routeFromPoint"
+    placeActions.spacing = 8; placeActions.distribution = .fillEqually
+    for button in [route, nearby, star] {
+      button.titleLabel?.font = InspectorStyle.text(13, .semibold)
+      button.titleLabel?.numberOfLines = 0
+      button.contentEdgeInsets = .init(top: 10, left: 8, bottom: 10, right: 8)
+      placeActions.addArrangedSubview(button)
     }
+    let touchHeight = rangeActions.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
+    touchHeight.priority = .init(999); touchHeight.isActive = true
+    let radiusHeight = radius.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
+    radiusHeight.priority = .init(999); radiusHeight.isActive = true
     for title in [observationTitle, technicalTitle] {
-      title.font = InspectorStyle.text(11, .semibold); title.textColor = .pvSub
+      title.font = InspectorStyle.text(12, .semibold); title.textColor = .pvSub
       title.accessibilityTraits = .header; title.adjustsFontForContentSizeCategory = true
     }
     observationTitle.accessibilityIdentifier = "puntivia.mapObservations"
     technicalTitle.accessibilityIdentifier = "puntivia.mapTechnical"
-    [coordinate, empty, address, essentials, rangeActions, nearby, star,
+    [essentials, placeActions, address, coordinate, empty, rangeActions,
       observationTitle, observations, technicalTitle, technical].forEach(content.addArrangedSubview)
+    content.setCustomSpacing(4, after: observationTitle)
+    content.setCustomSpacing(4, after: technicalTitle)
     content.layoutMargins = .init(top: 0, left: 0, bottom: 8, right: 0)
     content.isLayoutMarginsRelativeArrangement = true
   }
   func render(point: GeoPoint?, picked: Bool, label: String, fields values: [(String, String)],
               technical extra: [(String, String)] = [], text: InspectorText) {
     self.text = text
-    axes.forEach { $0.textColor = content.tintColor }
+    rangeLabel.text = text("map_reference_range"); range.accessibilityLabel = text("map_reference_range")
+    range.onTintColor = content.tintColor
+    axes.forEach { $0.textColor = .pvSub }
     rangeActions.isHidden = !picked; coordinate.isHidden = point == nil
     empty.text = text("no_fix"); empty.isHidden = point != nil
-    star.isHidden = point == nil; star.setTitle(text("star_point"), for: .normal); star.setImage(UIImage(systemName: "star"), for: .normal); star.accessibilityIdentifier = "puntivia.starPoint"
-    nearby.isHidden = point == nil; nearby.setTitle(text("reverse_pick"), for: .normal)
+    star.isHidden = point == nil; star.setTitle(text("star"), for: .normal); star.setImage(UIImage(systemName: "star"), for: .normal); star.accessibilityIdentifier = "puntivia.starPoint"
+    nearby.isHidden = point == nil; nearby.setTitle(text("map_search_nearby"), for: .normal)
+    route.isHidden = point == nil || !picked; route.setTitle(text("map_point_route"), for: .normal)
+    placeActions.isHidden = point == nil
     if let point {
       caption.text = text("geo_axes") + "  ·  " + point.coordinateSystem.displayName
       for (i, v) in [point.longitude, point.latitude].enumerated() {
-        axes[i].text = i == 0 ? (v < 0 ? "W" : "E") : (v < 0 ? "S" : "N")
-        numbers[i].font = InspectorStyle.monospaced(17, .medium)
-        numbers[i].text = String(format: "%.6f°", abs(v))
+        axes[i].text = text(i == 0 ? "longitude" : "latitude")
+        numbers[i].font = InspectorStyle.monospaced(15, .medium)
+        numbers[i].text = String(format: "%.6f°", v)
       }
+      let axisWidth = axes.map { ($0.text! as NSString).size(withAttributes: [.font: $0.font!]).width }.max()! + 10
+      axisWidths.forEach { $0.constant = axisWidth }
       coordinate.arrangedSubviews[0].accessibilityIdentifier = "puntivia." + (picked ? "selection" : "sample")
       coordinate.arrangedSubviews[0].accessibilityLabel = label
     }
     copy.accessibilityIdentifier = "puntivia." + (picked ? "copyPick" : "copy")
     copy.accessibilityLabel = text(picked ? "copy_pick" : "copy")
     address.accessibilityIdentifier = "puntivia." + (picked ? "pickedAddress" : "deviceAddress")
-    let primary = Set(["region_area", "sampled", "received", "accuracy", "history_sampled", "history_received", "history_accuracy", "history_result", "target_distance", "device_fix", "device_time"])
+    let primary = Set(["region_area", "geometry_length"])
     essentials.render(values.filter { primary.contains($0.0) }, text: text)
     observations.render(values.filter { !primary.contains($0.0) }, text: text)
     technical.render(extra, text: text)
@@ -81,32 +108,59 @@ import UIKit
   }
   func showGeometry(_ geometry: Bool) {
     content.layoutMargins.bottom = geometry ? 0 : 8
-    if geometry { empty.isHidden = true; star.isHidden = false; nearby.isHidden = true }
+    if geometry { empty.isHidden = true; star.isHidden = false; nearby.isHidden = true; route.isHidden = true; placeActions.isHidden = false }
   }
   func showRange(_ shown: Bool) { rangeActions.isHidden = !shown }
+  func placeStar(in objectActions: UIStackView?) {
+    let target = objectActions ?? placeActions
+    if star.superview !== target {
+      (star.superview as? UIStackView)?.removeArrangedSubview(star); star.removeFromSuperview()
+      target.insertArrangedSubview(star, at: objectActions == nil ? target.arrangedSubviews.count : 0)
+    }
+    placeActions.isHidden = placeActions.arrangedSubviews.allSatisfy(\.isHidden)
+  }
+  func arrange(picked: Bool, recorded: Bool, geometry: Bool) {
+    observationTitle.text = text(recorded ? "map_record_details" : picked ? "map_reference_location" : "map_observations")
+    let key = recorded ? "record" : geometry ? "geometry" : picked ? "place" : "device"
+    guard key != arrangement else { return }
+    arrangement = key
+    let order: [UIView]
+    switch key {
+    case "device": order = [address, coordinate, empty, essentials, observationTitle, observations, placeActions, rangeActions, technicalTitle, technical]
+    case "record": order = [coordinate, observationTitle, observations, placeActions, address, essentials, empty, rangeActions, technicalTitle, technical]
+    case "geometry": order = [essentials, address, placeActions, coordinate, empty, rangeActions, observationTitle, observations, technicalTitle, technical]
+    default: order = [address, placeActions, coordinate, empty, essentials, rangeActions, observationTitle, observations, technicalTitle, technical]
+    }
+    content.arrangedSubviews.forEach { content.removeArrangedSubview($0) }
+    order.forEach(content.addArrangedSubview)
+    content.setCustomSpacing(4, after: observationTitle)
+    content.setCustomSpacing(4, after: technicalTitle)
+  }
   private func updateGroups() {
     observationTitle.text = text("map_observations"); technicalTitle.text = text("history_technical")
     observationTitle.isHidden = observations.count == 0; technicalTitle.isHidden = technical.count == 0
     observations.isHidden = observations.count == 0; technical.isHidden = technical.count == 0
   }
-  func setAddress(_ value: String?, retry: Bool, text: InspectorText) {
+  func setAddress(_ value: String?, retry: Bool, summary: String, text: InspectorText) {
     address.isHidden = value == nil
     guard let value else { return }
-    address.render(value, title: text("address"), retry: retry, spoken: text.row("address", value))
+    address.render(value == summary ? "" : value, title: text("map_address_details"), retry: retry, spoken: text.row("address", value))
   }
 }
 
 @MainActor private final class InspectorMapFacts: UIStackView {
+  private let secondary: Bool
   private var rows: [(UIView, UILabel, UILabel)] = []
   private(set) var count = 0
-  init() { super.init(frame: .zero); axis = .vertical; spacing = 6 }
+  init(secondary: Bool = false) { self.secondary = secondary; super.init(frame: .zero); axis = .vertical; spacing = 6 }
   @available(*, unavailable) required init(coder: NSCoder) { fatalError() }
   func render(_ values: [(String, String)], text: InspectorText) {
     count = values.count; isHidden = values.isEmpty
     while rows.count < count {
       let name = UILabel(), value = UILabel()
       name.font = InspectorStyle.text(12); name.textColor = .pvSub; name.numberOfLines = 0
-      value.font = InspectorStyle.text(12, .medium); value.textColor = .pvInk; value.numberOfLines = 0; value.textAlignment = .right
+      value.font = secondary ? InspectorStyle.monospaced(12) : InspectorStyle.text(14, .medium)
+      value.textColor = secondary ? .pvSub : .pvInk; value.numberOfLines = 0; value.textAlignment = .right
       [name, value].forEach {
         $0.adjustsFontForContentSizeCategory = true; $0.lineBreakMode = .byWordWrapping
         $0.setContentCompressionResistancePriority(.required, for: .vertical)

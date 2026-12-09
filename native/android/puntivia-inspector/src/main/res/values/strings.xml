@@ -779,4 +779,20 @@
     <string name="pv_sample_query_building_hint">Look up building information at a location</string>
     <string name="pv_sample_query_indoorPoi">Indoor place search</string>
     <string name="pv_sample_query_indoorPoi_hint">Search indoor places by building identifier</string>
+    <string name="pv_map_point_route">Route</string>
+    <string name="pv_map_search_nearby">Nearby</string>
+    <string name="pv_map_address_details">Address details</string>
+    <string name="pv_map_selected_place">Selected place</string>
+    <string name="pv_map_current_distance">From current location</string>
+    <string name="pv_map_previous_distance">From last location</string>
+    <string name="pv_map_reference_range">Reference range</string>
+    <string name="pv_map_reference_location">Distance reference</string>
+    <string name="pv_geometry_length">Length</string>
+    <string name="pv_runtime_components_hint">App information, location environment and SDK versions</string>
+    <string name="pv_map_record_details">Record details</string>
+    <string name="pv_map_reference_unavailable">Reference location unavailable</string>
+    <string name="pv_map_reference_time">Reference time</string>
+    <string name="pv_map_reference_accuracy">Reference accuracy</string>
+    <string name="pv_map_edit_object">Edit</string>
+    <string name="pv_map_delete_object">Delete</string>
 </resources>

@@ -9,6 +9,13 @@ enum InspectorMapContext {
     case history(InspectorHistoryRecord, original: GeoPoint, display: GeoPoint)
     case route(title: String, summary: String, plan: InspectorRoutePlan)
 
+    var readingIdentity: String {
+        if let record { return "record:" + record.id }
+        if let shape { return "object:" + shape.id }
+        if let point { return "point:\(point.coordinateSystem.rawValue):\(point.longitude),\(point.latitude)" }
+        return routePlan == nil ? "device" : "route"
+    }
+
     var point: GeoPoint? {
         switch self { case .point(let point, _, _, _, _, _): return point; case .history(_, _, let point): return point; case .drawing(let shape): return shape.kind == .point ? shape.points.first : nil; default: return nil }
     }

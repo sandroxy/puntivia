@@ -199,6 +199,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
     LocationFix displayedFix() { return fix; }
     private InspectorMapContext context = InspectorMapContext.device();
+    private String readingIdentity = "";
     private LocationProblem locationError, mapError;
     @Override
     protected void onCreate(Bundle state) {
@@ -311,23 +312,37 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         });
 
         ui.readings.nearby.setOnClickListener(v -> {
-            GeoPoint point = context.point != null ? context.point : fix == null ? null : fix.coordinate;
-            if (point != null)
-                sections[3].openNearby(point, context.point == null ? deviceAddress.result : pickedAddress.result);
+            InspectorPlace place = context.point != null ? selectedPlace() : currentPlace();
+            if (place == null) return;
+            sections[3].places.searchNear(place);
+            openMapContext(InspectorTools.Page.MAP_SEARCH);
+        });
+        ui.readings.route.setOnClickListener(v -> {
+            InspectorPlace place = selectedPlace();
+            if (place == null) return;
+            try { sections[3].maps.routeTo(place); openMapContext(InspectorTools.Page.ROUTES); }
+            catch (LocationProblem error) { notification.show(ui.toolbar, InspectorNotification.Kind.ERROR, fmt.problem(error)); }
         });
         ui.readings.radius.setOnClickListener(v -> editRadius(this::render));
-        ui.readings.range.setOnClickListener(v -> { toggleArea(); render(); });
+        ui.readings.range.setOnCheckedChangeListener((view, checked) -> {
+            if (checked == referenceArea) return;
+            view.setChecked(referenceArea);
+            toggleArea(); render();
+        });
         ui.readings.star.setOnClickListener(v -> starDisplayedPoint());
         ui.readings.copy.setOnClickListener(v -> {
             GeoPoint point = context.point != null ? context.point : fix != null ? fix.coordinate : null;
             if (point != null)
                 copyCoordinates(point);
         });
-        ui.readings.address.setOnClickListener(v -> {
+        ui.readings.addressRow.setOnClickListener(v -> {
             InspectorAddress address = context.point == null ? deviceAddress : pickedAddress;
             if (address.failed) {
                 address.clear();
                 render();
+            } else {
+                GeoPoint point = context.point != null ? context.point : fix == null ? null : fix.coordinate;
+                if (point != null) sections[3].openNearby(point, address.result);
             }
         });
         ui.mapSlot.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> applyWorkspaceFocus());
@@ -1007,7 +1022,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         label.setText(state.address != null ? state.address
                                             : ui.s(state.failed ? pv_address_missing : pv_address_loading));
         label.setContentDescription(fmt.row(pv_address, label.getText().toString()));
-        label.setClickable(state.failed);
+        label.setClickable(false);
     }
 
     private InspectorRoutePlan displayedRoute;
@@ -1027,6 +1042,10 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
 
     private void render() {
+        if (!readingIdentity.equals(context.readingIdentity())) {
+            readingIdentity = context.readingIdentity();
+            ui.floating.scrollTo(0, 0);
+        }
         refreshDrawing();
         if(map!=null) {
             for(InspectorMapLab workspace:mapWorkspaces)workspace.drawings.select(drawing==null?context.objectID:null);
@@ -1067,7 +1086,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                 ? address.result.street + (address.result.streetNumber == null ? "" : address.result.streetNumber)
                 : address.result.district != null ? address.result.district : address.result.formatted;
         String title = ui.s(fix != null && allowed && (!service || !permission) ? pv_previous : missingKey ? pv_map_error : state);
-        String subtitle = fix == null ? ui.s(pv_no_fix) : ui.s(state) + " · " + fmt.age(fix, age);
+        String subtitle = fix == null ? ui.s(pv_no_fix) : (state == pv_current ? "" : ui.s(state) + " · ") + fmt.age(fix, age);
         if (record != null) {
             title = fmt.historyOutcome(record.outcome);
             subtitle = fmt.historyTime(record.fields.containsKey("sampledAtMs") ? Long.parseLong(record.fields.get("sampledAtMs")) : record.receivedAtMs);
@@ -1082,13 +1101,17 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         else if (mapError != null || locationError != null) subtitle = ui.s(pv_map_update_failed);
         else {
             if (ready() && addressTitle != null) title = addressTitle;
-            if (permission && !precise()) subtitle += " · " + ui.s(pv_approx);
         }
-        ui.title.setText(title); ui.subtitle.setText(subtitle); ui.title.setTextSize(route ? 25 : 18);
+        if (picked && record == null && shown != null) {
+            subtitle = ui.s(pv_map_reference_unavailable);
+            if (fix != null && shown.coordinateSystem == fix.coordinate.coordinateSystem)
+                subtitle = ui.s(usableFix() ? pv_map_current_distance : pv_map_previous_distance) + " · " + fmt.distance(shown.distanceTo(fix.coordinate));
+        }
+        ui.title.setText(title); ui.subtitle.setText(subtitle); ui.title.setTextSize(route ? 25 : 20);
         renderRoute(route ? context.route : null);
         ui.blank.setVisibility(map == null ? View.VISIBLE : View.GONE);
         ui.blankTitle.setText(allowed ? pv_map_error : pv_map_blank); ui.blankNote.setText(allowed ? pv_no_fix : pv_map_notice);
-        ui.mode.setText(object!=null ? object.star==null?pv_drawn_object:pv_star_saved : record != null ? pv_history_position : route ? pv_route_preview : picked ? pv_manual_selection
+        ui.mode.setText(object!=null ? object.star==null?pv_drawn_object:pv_star_saved : record != null ? pv_history_position : route ? pv_route_preview : picked ? pv_map_selected_place
                 : allowed && service && permission ? pv_live_location : pv_permission_state);
         ui.modeIcon.setImageResource(picked ? R.drawable.pv_pin : route ? R.drawable.pv_map : R.drawable.pv_pulse);
         ui.liveDot.setVisibility(picked || route ? View.GONE : View.VISIBLE);
@@ -1108,40 +1131,46 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             try{fields.add(android.util.Pair.create(pv_region_area,InspectorRegionGeometry.area(this,object)));}
             catch(LocationProblem ex){technical.add(android.util.Pair.create(pv_region_area,fmt.problem(ex)));}
         }
+        if (object != null && object.type == 1) {
+            try { fields.add(android.util.Pair.create(pv_geometry_length, fmt.distance(InspectorRegionGeometry.length(object)))); }
+            catch (LocationProblem error) { technical.add(android.util.Pair.create(pv_geometry_length, fmt.problem(error))); }
+        }
         if (record != null) {
-            fields.add(android.util.Pair.create(pv_history_result, fmt.historyOutcome(record.outcome)));
             fields.add(android.util.Pair.create(pv_history_sampled, record.fields.containsKey("sampledAtMs") ? fmt.historyTime(Long.parseLong(record.fields.get("sampledAtMs"))) : ui.s(pv_field_absent)));
             fields.add(android.util.Pair.create(pv_history_received, fmt.historyTime(record.receivedAtMs)));
-            fields.add(android.util.Pair.create(pv_history_accuracy, record.fields.containsKey("accuracyMeters") ? record.fields.get("accuracyMeters") + " m" : ui.s(pv_field_absent)));
-            technical.add(android.util.Pair.create(pv_history_original_coordinate, fmt.point(context.original)));
+            if (context.original.coordinateSystem != shown.coordinateSystem) technical.add(android.util.Pair.create(pv_history_original_coordinate, fmt.point(context.original)));
             technical.add(android.util.Pair.create(pv_history_native_outcome, record.outcome));
             technical.add(android.util.Pair.create(pv_history_record_id, record.id));
         } else if (picked) {
-            ui.readings.range.setText(referenceArea ? pv_area_clear : pv_area_action);
-            ui.readings.radius.setText(ui.s(pv_target_range) + "  " + radiusLabel());
-            if (referenceArea && fix != null && context.point!=null && context.point.coordinateSystem == fix.coordinate.coordinateSystem) {
-                fields.add(android.util.Pair.create(pv_target_distance, String.format(java.util.Locale.getDefault(), "%.0f m", context.point.distanceTo(fix.coordinate))));
-                fields.add(android.util.Pair.create(pv_device_fix, ui.s(usableFix() ? pv_current : pv_previous)));
-                fields.add(android.util.Pair.create(pv_device_time, fmt.age(fix, age)));
-                fields.add(android.util.Pair.create(pv_device_accuracy, fmt.accuracy(fix)));
-                technical.add(android.util.Pair.create(pv_source, fmt.source(fix.details)));
-            } else if (referenceArea && context.point!=null) fields.add(android.util.Pair.create(pv_target_distance, ui.s(pv_reference_pending)));
+            if (ui.readings.range.isChecked() != referenceArea) ui.readings.range.setChecked(referenceArea);
+            ui.readings.radius.setText(radiusLabel());
+            ui.readings.radius.setContentDescription(ui.s(pv_target_range) + " " + radiusLabel());
+            if (fix != null && context.point!=null && context.point.coordinateSystem == fix.coordinate.coordinateSystem) {
+                fields.add(android.util.Pair.create(pv_map_reference_time, fmt.age(fix, age)));
+                fields.add(android.util.Pair.create(pv_map_reference_accuracy, fmt.accuracy(fix)));
+            }
             if (context.identifier != null) technical.add(android.util.Pair.create(pv_place_identifier, context.identifier));
         } else if (fix != null && !route) fields.addAll(fmt.observations(fix, usableFix() ? bearing : null));
-        if (mapError != null || locationError != null) technical.add(android.util.Pair.create(pv_map_native_error, fmt.problem(mapError != null ? mapError : locationError)));
+        if (!picked && !route && (mapError != null || locationError != null)) technical.add(android.util.Pair.create(pv_map_native_error, fmt.problem(mapError != null ? mapError : locationError)));
+        else if (mapError != null && "drawing".equals(mapError.stage)) technical.add(android.util.Pair.create(pv_map_native_error, fmt.problem(mapError)));
         String spoken = context.point!=null ? fmt.point(context.point) : object!=null?object.name:fmt.sample(fix);
         if (picked) for (android.util.Pair<Integer,String> field : fields) spoken += "\n" + fmt.row(field.first, field.second);
         ui.readings.update(allowed ? shown : null, picked, spoken, fields, technical);
         ui.geometryActions.setVisibility(object==null?View.GONE:View.VISIBLE);
         ui.geometryTest.setVisibility(object!=null&&(object.type==2||object.type==3)?View.VISIBLE:View.GONE);
         ui.readings.showGeometry(object!=null&&object.type!=0);
+        ui.readings.placeStar(object == null ? null : ui.geometryActions);
         ui.readings.star.setEnabled(true);
-        ui.geometryEdit.setText(object!=null&&object.type==0?pv_star_edit_point:pv_drawing_edit);
-        ui.readings.starLabel(context.star != null ? pv_unstar : object!=null&&object.type!=0?pv_star:pv_star_point, context.star != null);
+        ui.geometryEdit.setText(pv_map_edit_object); ui.geometryRemove.setText(pv_map_delete_object);
+        ui.geometryEdit.setContentDescription(ui.s(object!=null&&object.type==0?pv_star_edit_point:pv_drawing_edit));
+        ui.geometryRemove.setContentDescription(ui.s(pv_remove_object));
+        ui.readings.starLabel(context.star != null ? pv_unstar : pv_star, context.star != null);
         ui.readings.rangeActions.setVisibility(picked && context.point!=null && record == null ? View.VISIBLE : View.GONE);
         ui.readings.radius.setVisibility(referenceArea ? View.VISIBLE : View.GONE);
         showAddress(ui.readings.address, address, record == null ? shown : null, !picked);
         if (context.address != null && picked && record == null) ui.readings.address.setText(context.address);
+        ui.readings.address.setVisibility(ui.readings.address.getText().toString().equals(title) ? View.GONE : View.VISIBLE);
+        ui.readings.arrange(picked, record != null, object != null);
         ui.sheet.resized();
         int returnText = picked && !usableFix() ? pv_end_selection : pv_return_device;
         boolean refreshing = mapRequests.phase() == InspectorMapRequests.Phase.REFRESHING;

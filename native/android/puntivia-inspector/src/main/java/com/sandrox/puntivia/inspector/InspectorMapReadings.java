@@ -14,80 +14,112 @@ import static com.sandrox.puntivia.inspector.R.string.*;
 final class InspectorMapReadings {
     final LinearLayout content, coordinates, words;
     final ImageView copy;
-    final TextView address, nearby, star, axesCaption;
-    final LinearLayout addressRow, rangeActions;
-    final TextView radius, range;
+    final TextView address, nearby, route, star, axesCaption;
+    final LinearLayout addressRow, rangeActions, placeActions;
+    final TextView radius;
+    final Switch range;
     private final InspectorViews u;
     private final TextView empty, observationTitle, technicalTitle;
     private final Facts essentials, observations, technical;
     private final TextView[] axes = new TextView[2], values = new TextView[2];
     private int starLabel;
     private boolean starred;
+    private String arrangement = "";
     InspectorMapReadings(InspectorViews ui) {
         u = ui; content = u.column(); content.setPadding(0, 0, 0, u.dp(8));
-        coordinates = u.row(); coordinates.setPadding(0, u.dp(10), 0, 0);
+        coordinates = u.row();
         words = u.column(); axesCaption = u.text(11, u.sub, true); words.addView(axesCaption);
         for (int i = 0; i < 2; i++) {
-            LinearLayout row = u.row(); axes[i] = u.text(14, u.accent, false); axes[i].setTypeface(u.italic);
-            row.addView(axes[i], new LinearLayout.LayoutParams(u.dp(24), WRAP_CONTENT));
-            values[i] = u.text(17, u.ink, true); values[i].setTypeface(Typeface.MONOSPACE); values[i].setLetterSpacing(-.035f);
-            row.addView(values[i]); words.addView(row);
+            LinearLayout row = u.row(); axes[i] = u.text(12, u.sub, false); axes[i].setSingleLine(true);
+            row.addView(axes[i], new LinearLayout.LayoutParams(u.dp(38), WRAP_CONTENT));
+            values[i] = u.text(15, u.ink, true); values[i].setTypeface(Typeface.MONOSPACE); values[i].setSingleLine(true);
+            values[i].addOnLayoutChangeListener((view,l,t,r,b,ol,ot,or,ob) -> fitCoordinate((TextView)view));
+            row.addView(values[i],new LinearLayout.LayoutParams(0,WRAP_CONTENT,1)); words.addView(row);
         }
         coordinates.addView(words, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
         copy = u.icon(R.drawable.pv_copy, u.ink); copy.setPadding(u.dp(14), u.dp(14), u.dp(14), u.dp(14));
-        InspectorActionButton.cardIcon(copy, u); copy.setFocusable(true);
+        InspectorActionButton.style(copy,u,false,false,10,InspectorActionButton.Elevation.EMBEDDED); copy.setFocusable(true);
         copy.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-        coordinates.addView(copy, u.square(44)); content.addView(coordinates);
-        empty = u.text(13, u.muted, false); empty.setText(pv_no_fix); add(empty);
-        addressRow = u.column();
-        TextView addressLabel = u.text(11, u.sub, false); addressLabel.setText(pv_address); addressRow.addView(addressLabel);
-        address = u.text(13, u.ink, false); addressRow.addView(address); add(addressRow);
-        essentials = new Facts(); observations = new Facts(); technical = new Facts(); add(essentials.group);
-        rangeActions = u.row(); range = button(pv_area_action, "rangeToggle"); radius = button(pv_target_range, "radiusValue");
-        LinearLayout.LayoutParams right = new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1); right.leftMargin = u.dp(8);
-        rangeActions.addView(range, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1)); rangeActions.addView(radius, right); add(rangeActions);
+        coordinates.addView(copy, u.square(44));
+        empty = u.text(13, u.muted, false); empty.setText(pv_no_fix);
+        addressRow = u.row();
+        TextView addressLabel = u.text(12, u.sub, false); addressLabel.setText(pv_map_address_details);
+        LinearLayout addressText = u.column(); addressText.addView(addressLabel);
+        address = u.text(14, u.ink, false); addressText.addView(address);
+        addressRow.addView(addressText,new LinearLayout.LayoutParams(0,WRAP_CONTENT,1));
+        LinearLayout.LayoutParams addressArrow = u.square(12); addressArrow.leftMargin = u.dp(8);
+        addressRow.addView(u.icon(R.drawable.pv_chevron,u.sub),addressArrow);
+        addressRow.setMinimumHeight(u.dp(44)); addressRow.setGravity(Gravity.CENTER_VERTICAL);
+        u.makeAction(addressRow, "addressDetails", 0, android.graphics.Color.TRANSPARENT);
+        essentials = new Facts(false); observations = new Facts(false); technical = new Facts(true);
+        rangeActions = u.row(); rangeActions.setGravity(Gravity.CENTER_VERTICAL); rangeActions.setMinimumHeight(u.dp(44));
+        rangeActions.setTag("puntivia.referenceRange");
+        TextView rangeLabel = u.text(14,u.ink,false); rangeLabel.setText(pv_map_reference_range);
+        rangeActions.addView(rangeLabel,new LinearLayout.LayoutParams(0,WRAP_CONTENT,1));
+        radius = u.text(13,u.accent,true); radius.setGravity(Gravity.CENTER); radius.setMinHeight(u.dp(44)); radius.setPadding(u.dp(8),0,u.dp(8),0);
+        u.makeAction(radius,"radiusValue",10,android.graphics.Color.TRANSPARENT);
+        InspectorActionButton.style(radius,u,false,false,10,InspectorActionButton.Elevation.EMBEDDED); rangeActions.addView(radius);
+        range = new InspectorSwitch(u); range.setTag("puntivia.rangeToggle"); range.setContentDescription(u.s(pv_map_reference_range));
+        LinearLayout.LayoutParams switchBounds = new LinearLayout.LayoutParams(WRAP_CONTENT,WRAP_CONTENT); switchBounds.leftMargin = u.dp(12);
+        rangeActions.addView(range,switchBounds);
         for (LinearLayout group : new LinearLayout[]{content, coordinates, rangeActions}) {
             group.setClipChildren(false);
             group.setClipToPadding(false);
         }
-        nearby = new InspectorActionButton(u); nearby.setText(pv_reverse_pick); nearby.setTag("puntivia.nearby"); InspectorActionButton.style(nearby, u, true, false, 12, InspectorActionButton.Elevation.EMBEDDED); add(nearby);
-        star = u.button(pv_star_point, "starPoint", () -> {}); InspectorActionButton.style(star, u, false, false, 12, InspectorActionButton.Elevation.EMBEDDED); add(star);
+        nearby = button(pv_map_search_nearby, "nearby");
+        route = button(pv_map_point_route, "routeFromPoint");
+        InspectorActionButton.style(route, u, true, false, 10, InspectorActionButton.Elevation.EMBEDDED);
+        star = button(pv_star_point, "starPoint");
+        placeActions = u.row();
+        for (TextView action : new TextView[]{route, nearby, star}) {
+            LinearLayout.LayoutParams bounds = new LinearLayout.LayoutParams(0, MATCH_PARENT, 1);
+            if (action != route) bounds.leftMargin = u.dp(8);
+            placeActions.addView(action, bounds);
+        }
+        add(essentials.group); add(placeActions); add(addressRow); add(coordinates); add(empty); add(rangeActions);
         observationTitle = heading(pv_map_observations, "mapObservations"); add(observationTitle); add(observations.group);
         technicalTitle = heading(pv_history_technical, "mapTechnical"); add(technicalTitle); add(technical.group);
     }
     private TextView heading(int label, String id) {
-        TextView title = u.text(11, u.sub, true); title.setText(label); title.setTag("puntivia." + id);
+        TextView title = u.text(12, u.sub, true); title.setText(label); title.setTag("puntivia." + id);
         if (android.os.Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
         return title;
     }
     private TextView button(int text, String tag) {
-        TextView button = u.text(12, u.ink, true); button.setText(text); button.setTag("puntivia." + tag);
+        TextView button = u.text(13, u.ink, true); button.setText(text); button.setTag("puntivia." + tag);
         button.setGravity(Gravity.CENTER); button.setMinHeight(u.dp(44)); button.setFocusable(true);
         button.setPadding(u.dp(10), u.dp(9), u.dp(10), u.dp(9));
         InspectorActionButton.style(button, u, false, false, 10, InspectorActionButton.Elevation.EMBEDDED);
         return button;
     }
     private void add(View view) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT); lp.topMargin = u.dp(10); content.addView(view, lp);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT); lp.topMargin = u.dp(12); content.addView(view, lp);
     }
     void update(GeoPoint point, boolean picked, String spoken, List<Pair<Integer, String>> fields) { update(point, picked, spoken, fields, Collections.emptyList()); }
     void update(GeoPoint point, boolean picked, String spoken, List<Pair<Integer, String>> fields, List<Pair<Integer, String>> extra) {
         nearby.setVisibility(point == null ? View.GONE : View.VISIBLE); star.setVisibility(point == null ? View.GONE : View.VISIBLE);
+        route.setVisibility(point == null || !picked ? View.GONE : View.VISIBLE);
+        placeActions.setVisibility(point == null ? View.GONE : View.VISIBLE);
         rangeActions.setVisibility(picked ? View.VISIBLE : View.GONE);
         coordinates.setVisibility(point == null ? View.GONE : View.VISIBLE); empty.setVisibility(point == null ? View.VISIBLE : View.GONE);
         if (point != null) {
             axesCaption.setText(u.s(pv_geo_axes) + "   ·   " + InspectorCoordinateText.systemName(point.coordinateSystem));
             double[] pair = {point.longitude, point.latitude};
             for (int i = 0; i < 2; i++) {
-                double v = pair[i]; axes[i].setText(i == 0 ? (v < 0 ? "W" : "E") : (v < 0 ? "S" : "N"));
-                values[i].setText(String.format(Locale.ROOT, "%.6f°", Math.abs(v)));
+                double v = pair[i]; axes[i].setText(i == 0 ? pv_longitude : pv_latitude);
+                values[i].setText(String.format(Locale.ROOT, "%.6f°", v));
+                fitCoordinate(values[i]);
+            }
+            int axisWidth = (int)Math.ceil(Math.max(axes[0].getPaint().measureText(axes[0].getText().toString()),axes[1].getPaint().measureText(axes[1].getText().toString()))) + u.dp(10);
+            for (TextView axis : axes) {
+                LinearLayout.LayoutParams width = (LinearLayout.LayoutParams)axis.getLayoutParams();
+                if (width.width != axisWidth) { width.width = axisWidth; axis.setLayoutParams(width); }
             }
         }
         words.setTag("puntivia." + (picked ? "selection" : "sample")); words.setContentDescription(spoken);
         copy.setTag("puntivia." + (picked ? "copyPick" : "copy")); copy.setContentDescription(u.s(picked ? pv_copy_pick : pv_copy));
         address.setTag("puntivia." + (picked ? "pickedAddress" : "deviceAddress"));
-        Set<Integer> primary = new HashSet<>(Arrays.asList(pv_region_area, pv_sampled, pv_received, pv_accuracy, pv_history_sampled, pv_history_received,
-                pv_history_accuracy, pv_history_result, pv_target_distance, pv_device_fix, pv_device_time));
+        Set<Integer> primary = new HashSet<>(Arrays.asList(pv_region_area, pv_geometry_length));
         List<Pair<Integer,String>> main = new ArrayList<>(), more = new ArrayList<>(), raw = new ArrayList<>();
         for (Pair<Integer,String> field : fields) {
             if (primary.contains(field.first)) main.add(field);
@@ -97,7 +129,22 @@ final class InspectorMapReadings {
     }
     void showGeometry(boolean geometry) {
         content.setPadding(content.getPaddingLeft(), content.getPaddingTop(), content.getPaddingRight(), geometry ? 0 : u.dp(8));
-        if (geometry) { empty.setVisibility(View.GONE); star.setVisibility(View.VISIBLE); nearby.setVisibility(View.GONE); }
+        if (geometry) { empty.setVisibility(View.GONE); star.setVisibility(View.VISIBLE); nearby.setVisibility(View.GONE); route.setVisibility(View.GONE); placeActions.setVisibility(View.VISIBLE); }
+        boolean first = true;
+        for (TextView action : new TextView[]{route, nearby, star}) {
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams)action.getLayoutParams();
+            lp.leftMargin = !first && action.getVisibility() == View.VISIBLE ? u.dp(8) : 0;
+            action.setLayoutParams(lp);
+            if (action.getVisibility() == View.VISIBLE) first = false;
+        }
+    }
+    private void fitCoordinate(TextView value) {
+        float available = value.getWidth() - value.getCompoundPaddingLeft() - value.getCompoundPaddingRight();
+        float measured = value.getPaint().measureText(value.getText().toString());
+        if (available <= 0 || measured <= 0) return;
+        float scale = value.getResources().getDisplayMetrics().scaledDensity;
+        float size = Math.max(10 * scale, Math.min(15 * scale, value.getTextSize() * available / measured));
+        if (Math.abs(size - value.getTextSize()) > .1f) value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,size);
     }
     void starLabel(int label, boolean saved) {
         if (starLabel == label && starred == saved) return;
@@ -114,20 +161,63 @@ final class InspectorMapReadings {
         }, 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         star.setText(title); star.setContentDescription(u.s(label));
     }
+    void arrange(boolean picked, boolean recorded, boolean geometry) {
+        observationTitle.setText(recorded ? pv_map_record_details : picked ? pv_map_reference_location : pv_map_observations);
+        String key = recorded ? "record" : geometry ? "geometry" : picked ? "place" : "device";
+        if (!arrangement.equals(key)) {
+            arrangement = key;
+            View[] order;
+            if (key.equals("device")) order = new View[]{addressRow, coordinates, empty, essentials.group, observationTitle, observations.group, placeActions, rangeActions, technicalTitle, technical.group};
+            else if (key.equals("record")) order = new View[]{coordinates, observationTitle, observations.group, placeActions, addressRow, essentials.group, empty, rangeActions, technicalTitle, technical.group};
+            else if (key.equals("geometry")) order = new View[]{essentials.group, addressRow, placeActions, coordinates, empty, rangeActions, observationTitle, observations.group, technicalTitle, technical.group};
+            else order = new View[]{addressRow, placeActions, coordinates, empty, essentials.group, rangeActions, observationTitle, observations.group, technicalTitle, technical.group};
+            content.removeAllViews();
+            for (View view : order) content.addView(view);
+        }
+        updateGroups();
+    }
+    void placeStar(LinearLayout objectActions) {
+        LinearLayout target = objectActions == null ? placeActions : objectActions;
+        if (star.getParent() != target) {
+            ((LinearLayout)star.getParent()).removeView(star);
+            target.addView(star, objectActions == null ? target.getChildCount() : 0, new LinearLayout.LayoutParams(0, MATCH_PARENT, 1));
+        }
+        if (objectActions != null) ((LinearLayout.LayoutParams)star.getLayoutParams()).leftMargin = 0;
+        boolean first = true;
+        for (int i = 0; i < placeActions.getChildCount(); i++) {
+            View child = placeActions.getChildAt(i);
+            ((LinearLayout.LayoutParams)child.getLayoutParams()).leftMargin = first ? 0 : u.dp(8);
+            if (child.getVisibility() == View.VISIBLE) first = false;
+        }
+        placeActions.setVisibility(first ? View.GONE : View.VISIBLE);
+    }
     private void updateGroups() {
         observationTitle.setVisibility(observations.count == 0 ? View.GONE : View.VISIBLE);
         technicalTitle.setVisibility(technical.count == 0 ? View.GONE : View.VISIBLE);
         observations.group.setVisibility(observations.count > 0 ? View.VISIBLE : View.GONE);
         technical.group.setVisibility(technical.count > 0 ? View.VISIBLE : View.GONE);
+        for (Facts facts : new Facts[]{observations, technical}) ((LinearLayout.LayoutParams)facts.group.getLayoutParams()).topMargin = u.dp(4);
+        boolean first = true;
+        for (int i = 0; i < content.getChildCount(); i++) {
+            View view = content.getChildAt(i);
+            if (view.getVisibility() == View.GONE) continue;
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams)view.getLayoutParams();
+            lp.topMargin = first ? 0 : view == observations.group || view == technical.group ? u.dp(4) : u.dp(12);
+            first = false;
+        }
     }
     private final class Facts {
+        private final boolean secondary;
+        Facts(boolean secondary) { this.secondary = secondary; }
         final LinearLayout group = u.column();
         final List<LinearLayout> rows = new ArrayList<>(); int count;
         void render(List<Pair<Integer,String>> fields) {
             count = fields.size(); group.setVisibility(count == 0 ? View.GONE : View.VISIBLE);
             while (rows.size() < count) {
                 LinearLayout row = u.row(); row.setGravity(Gravity.TOP); row.setPadding(0, u.dp(3), 0, u.dp(3));
-                TextView name = u.text(12, u.sub, false), value = u.text(12, u.ink, true);
+                TextView name = u.text(12, u.sub, false), value = u.text(secondary ? 12 : 14, secondary ? u.sub : u.ink, !secondary);
+                if (secondary) value.setTypeface(Typeface.MONOSPACE);
+                else value.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
                 name.setPadding(0, 0, u.dp(12), 0); value.setGravity(Gravity.END);
                 row.addView(name, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
                 row.addView(value, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1)); group.addView(row); rows.add(row);

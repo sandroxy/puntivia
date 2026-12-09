@@ -111,7 +111,7 @@ import SwiftUI
     InspectorToolComponents.section(t("host_environment"))
     VStack(spacing: 0) {
       destination(.access); InspectorToolComponents.rule
-      destination(.components)
+      destination(.components, hint: "runtime_components_hint")
     }.toolPanel()
     InspectorToolComponents.section(t("reference_help"))
     destination(.samples, hint: "samples_hint").toolPanel()

@@ -112,6 +112,10 @@ import UIKit
         else { destinationPlace = place; destination = coordinates(point); capturedDestination = point; destinationSource = 1 }
         invalidateQuery()
     }
+    func clearOrigin() {
+        originPlace = nil; origin = ""; capturedOrigin = nil; originSource = 0
+        invalidateQuery()
+    }
     func swapEndpoints() {
         owner.swapPlaceDrafts("routeOrigin", "routeDestination")
         (originPlace, destinationPlace) = (destinationPlace, originPlace)
