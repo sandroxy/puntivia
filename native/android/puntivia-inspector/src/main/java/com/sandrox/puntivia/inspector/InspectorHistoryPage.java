@@ -150,7 +150,6 @@ final class InspectorHistoryPage {
                 button.setMinHeight(layout.u.dp(44));
             }
             previous.setEnabled(history.offset > 0); next.setEnabled(history.offset + 50 < history.filteredCount());
-            previous.setAlpha(previous.isEnabled() ? 1 : .4f); next.setAlpha(next.isEnabled() ? 1 : .4f);
             paging.addView(previous);
             TextView range = layout.text((history.offset + 1) + "–" + (history.offset + history.page.records.size()) + " / " + history.filteredCount(), 12, layout.u.sub, false);
             range.setTag("puntivia.historyPageRange");

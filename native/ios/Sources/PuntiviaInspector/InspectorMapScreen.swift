@@ -30,7 +30,7 @@ import SwiftUI
     private weak var drawing: InspectorMapLab?
     private var drawingControls: UIHostingController<AnyView>?
     private let drawingCrosshair = UIImageView()
-    private let drawingRename = UIButton(type: .system)
+    private let drawingRename = InspectorActionButton(primary: false, compact: true, elevated: false, iconOnly: true)
     private let geometryActions = UIStackView()
     private let geometryTest = InspectorActionButton(primary: false, compact: true, elevated: false)
     private let geometryEdit = InspectorActionButton(primary: false, compact: true, elevated: false)
@@ -158,6 +158,7 @@ import SwiftUI
         let drawingActions = UIStackView(arrangedSubviews: [drawingAdd]); drawingActions.spacing = 8
         drawingActions.distribution = .fillEqually
         drawingRename.setImage(InspectorStyle.icon("edit", size: 20), for: .normal)
+        drawingRename.contentEdgeInsets = .zero
         drawingRename.accessibilityIdentifier = "puntivia.drawingRename"; drawingRename.accessibilityLabel = t("drawing_rename")
         drawingRename.widthAnchor.constraint(equalToConstant: 44).isActive = true
         drawingRename.heightAnchor.constraint(equalToConstant: 44).isActive = true
@@ -903,9 +904,7 @@ import SwiftUI
             drawingSave.isEnabled = !drawing.savingDrawing && (drawing.kind == .point ? map?.isReady == true : drawing.vertices.count >= drawing.kind.minimumPoints && (drawing.kind != .circle || drawing.circleRadius != nil))
             drawingCancel.isEnabled = !drawing.savingDrawing
             drawingAdd.isEnabled = !drawing.savingDrawing && map?.isReady == true && map?.centerPoint != nil
-            drawingAdd.alpha = drawingAdd.isEnabled ? 1 : 0.4
             drawingUndo.isEnabled = !drawing.savingDrawing && drawing.canUndoDrawing
-            drawingSave.alpha = drawingSave.isEnabled ? 1 : 0.4; drawingUndo.alpha = drawingUndo.isEnabled ? 1 : 0.4
             drawingPanel.layer.borderColor = UIColor.pvLine.resolvedColor(with: traitCollection).cgColor
         }
         let allowed = owner.runtime.hasConsent

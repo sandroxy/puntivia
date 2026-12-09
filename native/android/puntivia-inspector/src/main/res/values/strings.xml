@@ -677,7 +677,6 @@
     <string name="pv_sample_start">Show sample</string>
     <string name="pv_sample_end">End sample</string>
     <string name="pv_sample_active">Sample displayed; switch to Map to view it</string>
-    <string name="pv_sample_ended">Sample ended</string>
     <string name="pv_sample_none">No sample displayed</string>
     <string name="pv_sample_replaced">Another sample is currently displayed</string>
     <string name="pv_projection_hint">BD-09MC expresses easting and northing in metres, not longitude and latitude.</string>

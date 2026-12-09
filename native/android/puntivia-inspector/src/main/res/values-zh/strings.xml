@@ -676,8 +676,7 @@
     <string name="pv_sample_start">显示样例</string>
     <string name="pv_sample_end">结束样例</string>
     <string name="pv_sample_active">样例已显示，可切到地图查看</string>
-    <string name="pv_sample_ended">样例已结束</string>
-    <string name="pv_sample_none">尚未显示样例</string>
+    <string name="pv_sample_none">当前未显示样例</string>
     <string name="pv_sample_replaced">当前显示的是另一种样例</string>
     <string name="pv_projection_hint">BD-09MC 使用米表示东向、北向投影坐标，不是经纬度。</string>
     <string name="pv_projection_easting">东向坐标（米）</string>

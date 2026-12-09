@@ -25,6 +25,7 @@ final class InspectorViews {
     final int pane, sub, wash, success, bad;
     final InspectorPalette palette;
     final int ink, muted, accent, tint, canvas, surface, outline, dock, dockText, selectedColor;
+    final int disabledFill, disabledInk, disabledOutline;
     final FrameLayout root, body, mapPage, mapSlot;
     final InspectorToolSurface[] toolPages = new InspectorToolSurface[4];
     private int navigationBottom, keyboardBottom;
@@ -63,6 +64,9 @@ final class InspectorViews {
         bad = dark ? 0xffff9c83 : 0xffa6382c;
         pane = dark ? 0xff23312b : 0xfffaf9f2;
         wash = dark ? 0xff2c3c32 : 0xffe8eadf;
+        disabledFill = dark ? 0xff383838 : 0xffe9e9e9;
+        disabledInk = dark ? 0xffb2b2b2 : 0xff656565;
+        disabledOutline = dark ? 0xff4e4e4e : 0xffd0d0d0;
         sub = dark ? 0xffc2cfbe : 0xff43594e;
         success = dark ? 0xffb4cc9c : 0xff32634e;
         ink = dark ? 0xffeff0df : 0xff1a3028;
@@ -455,7 +459,6 @@ final class InspectorViews {
             drawingVertices.setText(editor.isCircle()?editor.radiusText():s(pv_drawing_adjust_vertex)+" · "+editor.vertexCount());
             drawingVertices.setVisibility(editor.isPoint()||(!editor.isCircle()&&!editor.hasVertices())?View.GONE:View.VISIBLE);
             drawingAdd.setVisibility(editor.isPoint()?View.GONE:View.VISIBLE);drawingUndo.setVisibility(editor.isPoint()?View.GONE:View.VISIBLE); drawingAdd.setText(s(editor.isCircle()?(editor.hasVertices()?pv_circle_move_center:pv_circle_set_center):editor.replacingVertex()?pv_drawing_replace_vertex:pv_add_center));
-            drawingSave.setAlpha(editor.canSave() ? 1 : .4f); drawingUndo.setAlpha(editor.canUndo() ? 1 : .4f);
         }
         positionControl();
     }

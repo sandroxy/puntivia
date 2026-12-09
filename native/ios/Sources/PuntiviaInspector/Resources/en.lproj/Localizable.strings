@@ -1200,7 +1200,6 @@
 "sample_start" = "Show sample";
 "sample_end" = "End sample";
 "sample_active" = "Sample displayed; switch to Map to view it";
-"sample_ended" = "Sample ended";
 "sample_none" = "No sample displayed";
 "sample_replaced" = "Another sample is currently displayed";
 "projection_hint" = "BD-09MC expresses easting and northing in metres, not longitude and latitude.";

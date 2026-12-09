@@ -23,6 +23,10 @@ extension UIColor {
   static let pvInk = themed(0x1A3028, 0xEFF0DF)
   static let pvMuted = themed(0x59695E, 0xA6B7A8)
   static let pvLine = themed(0xCED2C4, 0x425246)
+  // Neutral equivalents of the established SwiftUI disabled appearance, shared with UIKit.
+  static let pvDisabledFill = themed(0xE9E9E9, 0x383838)
+  static let pvDisabledInk = themed(0x656565, 0xB2B2B2)
+  static let pvDisabledLine = themed(0xD0D0D0, 0x4E4E4E)
 }
 
 @MainActor enum InspectorStyle {
@@ -138,10 +142,11 @@ extension UIColor {
     button.configurationUpdateHandler = { control in
       let accent = control.tintColor ?? .pvAccent
       let inactive = !control.isEnabled && control.configuration?.showsActivityIndicator != true
+      if !control.isEnabled { control.transform = .identity }
       elevation(control, active: !inactive, pressed: control.isHighlighted)
       if !elevated { control.layer.shadowOpacity = 0 }
-      let fill: UIColor = inactive ? .pvWash : primary ? accent : .pvButtonSurface
-      let ink: UIColor = inactive ? .pvMuted : primary ? accent.pvForeground : accent
+      let fill: UIColor = inactive ? .pvDisabledFill : primary ? accent : .pvButtonSurface
+      let ink: UIColor = inactive ? .pvDisabledInk : primary ? accent.pvForeground : accent
       var config = control.configuration ?? .plain()
       config.baseBackgroundColor = fill; config.baseForegroundColor = ink
       config.background = .clear()
@@ -149,7 +154,7 @@ extension UIColor {
       config.background.backgroundColorTransformer = .init { _ in fill }
       config.background.cornerRadius = radius; config.cornerStyle = .fixed
       config.background.strokeWidth = primary ? 0 : 0.5
-      config.background.strokeColor = UIColor.pvLine.withAlphaComponent(0.65)
+      config.background.strokeColor = (inactive ? UIColor.pvDisabledLine : .pvLine).withAlphaComponent(0.65)
       config.imageColorTransformer = .init { _ in ink }
       config.activityIndicatorColorTransformer = .init { _ in ink }
       config.titleTextAttributesTransformer = .init { attributes in
@@ -165,7 +170,7 @@ extension UIColor {
         guard let control = action.sender as? UIButton else { return }
         UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.14,
                        delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]) {
-          control.transform = pressed && !UIAccessibility.isReduceMotionEnabled ? .init(scaleX: 0.98, y: 0.98) : .identity
+          control.transform = pressed && control.isEnabled && !UIAccessibility.isReduceMotionEnabled ? .init(scaleX: 0.98, y: 0.98) : .identity
         }
       }, for: events)
     }

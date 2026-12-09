@@ -11,6 +11,7 @@ import UIKit
     titleLabel?.font = InspectorStyle.text(15, .semibold)
     titleLabel?.adjustsFontForContentSizeCategory = true
     titleLabel?.numberOfLines = 0; titleLabel?.textAlignment = .center
+    adjustsImageWhenDisabled = false
     contentEdgeInsets = .init(top: 12, left: 16, bottom: 12, right: 16)
     layer.cornerRadius = 10; layer.cornerCurve = .continuous; clipsToBounds = false
     let minimumHeight = heightAnchor.constraint(greaterThanOrEqualToConstant: compact ? 44 : 48)
@@ -23,7 +24,7 @@ import UIKit
     didSet {
       guard isHighlighted != oldValue else { return }
       let changes = {
-        self.transform = self.isHighlighted && !UIAccessibility.isReduceMotionEnabled
+        self.transform = self.isHighlighted && self.isEnabled && !UIAccessibility.isReduceMotionEnabled
           ? CGAffineTransform(scaleX: 0.98, y: 0.98) : .identity
         self.updateColors()
       }
@@ -31,7 +32,9 @@ import UIKit
                      delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut], animations: changes)
     }
   }
-  override var isEnabled: Bool { didSet { updateColors() } }
+  override var isEnabled: Bool {
+    didSet { if !isEnabled { transform = .identity }; updateColors() }
+  }
   override func tintColorDidChange() { super.tintColorDidChange(); updateColors() }
   override func traitCollectionDidChange(_ previous: UITraitCollection?) {
     super.traitCollectionDidChange(previous); updateColors()
@@ -44,11 +47,11 @@ import UIKit
     let accent = (tintColor ?? .pvAccent).resolvedColor(with: traitCollection)
     let foreground = primary ? accent.pvForeground : accent
     setTitleColor(foreground, for: .normal); setTitleColor(foreground, for: .highlighted)
-    setTitleColor(.pvMuted, for: .disabled)
-    imageView?.tintColor = isEnabled ? foreground : .pvMuted
-    backgroundColor = iconOnly ? (isHighlighted ? .pvWash : .clear) : !isEnabled ? .pvWash : primary ? accent : .pvButtonSurface
+    setTitleColor(.pvDisabledInk, for: .disabled)
+    imageView?.tintColor = isEnabled ? foreground : .pvDisabledInk
+    backgroundColor = iconOnly ? (isHighlighted && isEnabled ? .pvWash : .clear) : !isEnabled ? .pvDisabledFill : primary ? accent : .pvButtonSurface
     InspectorStyle.elevation(self, active: isEnabled && elevated, pressed: isHighlighted)
     layer.borderWidth = primary || iconOnly ? 0 : 0.5
-    layer.borderColor = UIColor.pvLine.withAlphaComponent(0.65).resolvedColor(with: traitCollection).cgColor
+    layer.borderColor = (isEnabled ? UIColor.pvLine : .pvDisabledLine).withAlphaComponent(0.65).resolvedColor(with: traitCollection).cgColor
   }
 }

@@ -272,7 +272,8 @@ final class InspectorCapabilitySamples {
                     -> run(() -> {
                     tools.maps.examples().run("end");
                     endButton.setEnabled(false);
-                    renderResult.name.setText(s(pv_sample_ended));
+                    renderResult.name.setText(s(pv_sample_none));
+                    renderResult.hint("");
                 }),
                 false);
             run(() -> {

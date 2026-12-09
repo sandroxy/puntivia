@@ -1200,8 +1200,7 @@
 "sample_start" = "显示样例";
 "sample_end" = "结束样例";
 "sample_active" = "样例已显示，可切到地图查看";
-"sample_ended" = "样例已结束";
-"sample_none" = "尚未显示样例";
+"sample_none" = "当前未显示样例";
 "sample_replaced" = "当前显示的是另一种样例";
 "projection_hint" = "BD-09MC 使用米表示东向、北向投影坐标，不是经纬度。";
 "projection_easting" = "东向坐标（米）";

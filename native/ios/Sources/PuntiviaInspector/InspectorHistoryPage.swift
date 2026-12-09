@@ -67,12 +67,12 @@ import SwiftUI
             }.toolPanel().padding(.top, 12)
             HStack(spacing: 8) {
                 Button { history.movePage(-1) } label: { UI.action(t("history_previous")) }
-                    .disabled(history.offset == 0).opacity(history.offset == 0 ? 0.4 : 1).accessibilityIdentifier("puntivia.historyPrevious")
+                    .disabled(history.offset == 0).accessibilityIdentifier("puntivia.historyPrevious")
                 Text("\(history.offset + 1)–\(history.offset + history.page.records.count) / \(history.filteredCount)")
                     .font(UI.font(12)).monospacedDigit().fixedSize()
                     .accessibilityIdentifier("puntivia.historyPageRange")
                 Button { history.movePage(1) } label: { UI.action(t("history_next")) }
-                    .disabled(history.offset + 50 >= history.filteredCount).opacity(history.offset + 50 >= history.filteredCount ? 0.4 : 1).accessibilityIdentifier("puntivia.historyNext")
+                    .disabled(history.offset + 50 >= history.filteredCount).accessibilityIdentifier("puntivia.historyNext")
             }.padding(.top, 12)
         }
         Text(t(history.persistent ? "history_retention" : "history_memory"))

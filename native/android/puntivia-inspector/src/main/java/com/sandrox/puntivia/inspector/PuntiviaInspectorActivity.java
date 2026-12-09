@@ -625,7 +625,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (ui != null) {
             ui.renderDrawing(drawing != null && runtime.hasConsent() ? drawing : null);
             boolean available = map != null && map.isReady() && map.centerPoint() != null && (drawing == null || drawing.canEdit());
-            ui.drawingAdd.setEnabled(available); ui.drawingAdd.setAlpha(available ? 1 : .4f);
+            ui.drawingAdd.setEnabled(available);
         }
     }
     void stageWorkspace(GeoPoint point, float zoom) {
