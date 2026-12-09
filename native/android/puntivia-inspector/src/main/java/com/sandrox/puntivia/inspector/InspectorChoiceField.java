@@ -13,6 +13,8 @@ final class InspectorChoiceField {
     private final IntConsumer changed;
     private final InspectorToolLayout.Row row;
     private int selected;
+    private int[] swatches;
+    void swatches(int[] colors) { swatches = colors.clone(); }
     InspectorChoiceField(InspectorToolLayout layout, LinearLayout parent, String title, String id,
             String[] names, String[] ids, int selected, String hint, String[] hints, IntConsumer changed) {
         this.layout = layout; this.title = title; this.names = names; this.ids = ids;
@@ -33,7 +35,7 @@ final class InspectorChoiceField {
     private void show() {
         InspectorViews ui = layout.u;
         InspectorSheet sheet = new InspectorSheet(ui, title);
-        sheet.content.addView(new InspectorChoiceOptions(layout, names, ids, hints, selected, index -> {
+        sheet.content.addView(new InspectorChoiceOptions(layout, names, ids, hints, selected, null, swatches, index -> {
             sheet.dialog.dismiss(); select(index); changed.accept(index);
         }));
         sheet.show();
@@ -51,6 +53,10 @@ final class InspectorChoiceOptions extends LinearLayout {
     }
     InspectorChoiceOptions(InspectorToolLayout layout, String[] names, String[] ids, String[] hints,
             int selected, boolean[] navigation, IntConsumer changed) {
+        this(layout, names, ids, hints, selected, navigation, null, changed);
+    }
+    InspectorChoiceOptions(InspectorToolLayout layout, String[] names, String[] ids, String[] hints,
+            int selected, boolean[] navigation, int[] swatches, IntConsumer changed) {
         super(layout.u.context); this.layout = layout; setOrientation(VERTICAL);
         setTag(R.id.pv_row_container,true);
         InspectorViews ui = layout.u;
@@ -59,6 +65,13 @@ final class InspectorChoiceOptions extends LinearLayout {
             InspectorToolLayout.Row row = layout.row(this, ids[i], names[i],
                     hints != null && i < hints.length ? hints[i] : "", 0, 0, () -> { select(index); changed.accept(index); });
             row.view.setPadding(0, ui.dp(14), 0, ui.dp(14));
+            if (swatches != null && i < swatches.length) {
+                android.view.View swatch = new android.view.View(ui.context);
+                swatch.setBackground(ui.shape(swatches[i], 12, false));
+                swatch.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                LinearLayout.LayoutParams bounds = new LinearLayout.LayoutParams(ui.dp(24), ui.dp(24));
+                bounds.rightMargin = ui.dp(12); row.view.addView(swatch, 0, bounds);
+            }
             TextView mark = ui.text(18, ui.dark ? ui.ink : ui.accent, true);
             mark.setGravity(Gravity.CENTER); mark.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             if (navigation != null && navigation[i]) {

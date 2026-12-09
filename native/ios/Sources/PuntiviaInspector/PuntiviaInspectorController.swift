@@ -315,9 +315,14 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     }
     var providesAccessControls: Bool { policy != nil || requestAccess != nil }
     var authorized: Bool { [.authorizedAlways, .authorizedWhenInUse].contains(permission.authorizationStatus) }
+    var authorization: CLAuthorizationStatus { permission.authorizationStatus }
     var precise: Bool { permission.accuracyAuthorization == .fullAccuracy }
     var ready: Bool { runtime.hasConsent && runtime.accessKey != nil && authorized && services == true }
-    var authorizationText: String { copy(authorized ? (precise ? "precise" : "approx") : "denied") }
+    var hasTemporaryPrecisionPurpose: Bool {
+        guard let key = policy?.temporaryPrecisionPurposeKey,
+              let descriptions = Bundle.main.object(forInfoDictionaryKey: "NSLocationTemporaryUsageDescriptionDictionary") as? [String: String] else { return false }
+        return !(descriptions[key]?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+    }
 
     @objc private func wake() {
         guard viewIfLoaded?.window != nil else { return }
@@ -420,7 +425,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
             if selectedIndex == 0 {
                 selectedIndex = 3
                 if let root = settingsNavigation.viewControllers.first {
-                    settingsNavigation.setViewControllers([root, InspectorToolsScreen(owner: self, page: .access)], animated: false)
+                    settingsNavigation.setViewControllers([root, InspectorToolsScreen(owner: self, page: .components)], animated: false)
                 }
                 refresh()
             }

@@ -30,6 +30,7 @@ private struct InspectorSheetSize: PreferenceKey {
     let index: Int
     var hint: String? = nil
     var hints: [String] = []
+    var swatches: [Color] = []
     var enabled: [Bool] = []
     var embedded = false
     let choose: (Int) -> Void
@@ -48,7 +49,7 @@ private struct InspectorSheetSize: PreferenceKey {
                 if let pending { self.pending = nil; choose(pending) }
             }) {
                 InspectorSheet(t: t, title: title, close: { presented = false }) {
-                    InspectorChoiceOptions(names: names, ids: ids, index: index, hints: hints, enabled: enabled) {
+                    InspectorChoiceOptions(names: names, ids: ids, index: index, hints: hints, swatches: swatches, enabled: enabled) {
                         pending = $0; presented = false
                     }
                 }
@@ -63,6 +64,7 @@ private struct InspectorSheetSize: PreferenceKey {
     let ids: [String]
     let index: Int
     var hints: [String] = []
+    var swatches: [Color] = []
     var enabled: [Bool] = []
     var navigationIndices: Set<Int> = []
     let choose: (Int) -> Void
@@ -73,6 +75,9 @@ private struct InspectorSheetSize: PreferenceKey {
             ForEach(names.indices, id: \.self) { item in
                 Button { choose(item) } label: {
                     HStack(spacing: 12) {
+                        if swatches.indices.contains(item) {
+                            Circle().fill(swatches[item]).frame(width: 24, height: 24).accessibilityHidden(true)
+                        }
                         VStack(alignment: .leading, spacing: 4) {
                             Text(names[item]).font(UI.font(15, item == index ? .semibold : .regular))
                                 .foregroundColor(item == index && scheme != .dark ? accent : UI.color(.pvInk))

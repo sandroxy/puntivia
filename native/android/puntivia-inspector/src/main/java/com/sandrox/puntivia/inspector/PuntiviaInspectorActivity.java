@@ -541,7 +541,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (runtime.hasConsent() && !runtime.hasAccessKey()) {
             if (mapPage) {
                 selectTab(3);
-                tools.open(InspectorTools.Page.ACCESS);
+                tools.open(InspectorTools.Page.COMPONENTS);
             }
             return;
         }

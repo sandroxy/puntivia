@@ -23,11 +23,10 @@ final class InspectorLocationServices {
         this.layout = layout;
     }
     boolean handles(Page page) {
-        return page == Page.ATTACHED || page == Page.COMPONENTS;
+        return page == Page.ATTACHED;
     }
     int title(Page page) {
-        return page == Page.ATTACHED   ? pv_attached_result
-                                       : pv_runtime_components;
+        return pv_attached_result;
     }
     private String s(int id) {
         return host.ui.s(id);
@@ -36,14 +35,6 @@ final class InspectorLocationServices {
         sample = host.runtime.hasConsent() ? host.displayedFix() : null;
         if (tools.page == Page.ATTACHED) {
             attached();
-            return;
-        }
-        if (tools.page == Page.COMPONENTS) {
-            LinearLayout box = layout.panel();
-            layout.row(box, "locationComponent", s(pv_component_build), "", 0, null)
-                .value("Location_All 9.7.0");
-            layout.row(box, "locationVersion", s(pv_version_read), "", 0, null)
-                .value(host.runtime.operations.sdkVersion());
             return;
         }
     }

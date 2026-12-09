@@ -69,7 +69,6 @@ import UIKit
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(t(prefs.embedded ? "display_host_scope" : "display_scope") + " " + t("applies_immediately")).font(UI.font(13)).foregroundColor(UI.color(.pvSub))
             choice(.language, title: "display_language", values: ["auto", "zh-Hans", "en"],
                 names: [follow, "简体中文", "English"],
                 hints: [InspectorText(locale: prefs.source.language()).usesChineseLabels ? "简体中文" : "English", "", ""])
@@ -78,20 +77,32 @@ import UIKit
                 hints: [t(screen.owner.inheritedStyle == .dark ? "dark" : "light"), "", ""])
             choice(.accent, title: "display_color",
                 values: prefs.embedded ? ["auto", "clay", "pine", "lake"] : ["auto", "pine", "lake"],
-                names: prefs.embedded ? [follow, t("clay"), t("pine"), t("lake")] : [t("clay"), t("pine"), t("lake")])
-            if prefs.changed {
-                Button {
-                    prefs.reset(); screen.owner.applyDisplay()
-                } label: { UI.action(t(prefs.embedded ? "reset_host" : "reset_display"), icon: "back") }
-                    .accessibilityIdentifier("puntivia.display.reset")
+                names: prefs.embedded ? [follow, t("clay"), t("pine"), t("lake")] : [t("clay"), t("pine"), t("lake")],
+                swatches: prefs.embedded
+                    ? [prefs.source.accent() ?? .pvAccent, .pvAccent, InspectorDisplay.swatch("pine"), InspectorDisplay.swatch("lake")]
+                    : [.pvAccent, InspectorDisplay.swatch("pine"), InspectorDisplay.swatch("lake")])
+            if prefs.embedded {
+                Text(t("display_host_scope")).font(UI.font(12)).foregroundColor(UI.color(.pvSub))
             }
         }
     }
-    private func choice(_ field: InspectorDisplay.Field, title: String, values: [String], names: [String], hints: [String] = []) -> some View {
+    private func choice(_ field: InspectorDisplay.Field, title: String, values: [String], names: [String], hints: [String] = [], swatches: [UIColor] = []) -> some View {
         InspectorChoiceField(t: t, title: t(title), id: "display." + field.rawValue,
             names: names, ids: values.map { "display." + field.rawValue + "." + $0 },
-            index: values.firstIndex(of: prefs.choice(field)) ?? 0, hints: hints) {
+            index: values.firstIndex(of: prefs.choice(field)) ?? 0, hints: hints, swatches: swatches.map(Color.init(uiColor:))) {
                 prefs.choose(field, values[$0]); screen.owner.applyDisplay()
             }
+    }
+}
+
+@MainActor struct InspectorPreferencesActions: View {
+    let screen: InspectorToolsScreen
+    var body: some View {
+        InspectorNavigationActions(t: screen.t, secondary: [.init(id: "display.reset", title: screen.t(screen.owner.display.embedded ? "reset_host" : "reset_display"), perform: {
+            let changed = screen.owner.display.changed
+            screen.owner.display.reset()
+            screen.owner.applyDisplay()
+            screen.notification.show(screen.t(changed ? "display_restored" : "display_unchanged"), kind: changed ? .success : .info)
+        })])
     }
 }

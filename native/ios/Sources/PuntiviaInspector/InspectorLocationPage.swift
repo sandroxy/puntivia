@@ -20,7 +20,6 @@ import SwiftUI
     VStack(alignment: .leading, spacing: 0) {
       switch screen.page {
       case .attached: attached
-      case .components: components
       default: EmptyView()
       }
     }
@@ -63,35 +62,6 @@ import SwiftUI
       fields("vendor_extras", extra.extras)
     } else {
       InspectorToolComponents.row(t("no_fix")).toolPanel()
-    }
-  }
-  @ViewBuilder private var components: some View {
-    VStack(spacing: 0) {
-      InspectorToolComponents.row(t("component_build"), value: "BMKLocationKit 2.1.4")
-      InspectorToolComponents.rule
-      InspectorToolComponents.row(t("version_read"), value: state.version ?? t("field_absent"))
-    }.toolPanel().onAppear { state.readVersion() }
-    if let error = state.componentError {
-      InspectorToolComponents.receipt(error).padding(.top, 12)
-    }
-  }
-}
-
-@MainActor struct InspectorTemporaryPrecision: View {
-  unowned let screen: InspectorToolsScreen
-  @ObservedObject var state: InspectorLocationServices
-  var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      Button {
-        state.precision()
-      } label: {
-        InspectorToolComponents.command(screen.t("precision_temporary"), icon: "target")
-      }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.precision_temporary")
-        .toolPanel()
-      if let result = state.events.first {
-        Text(result).font(InspectorToolComponents.font(12)).foregroundColor(
-          InspectorToolComponents.color(.pvSub))
-      }
     }
   }
 }

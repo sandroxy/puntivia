@@ -46,7 +46,7 @@
     <string name="pv_reference">查看北京参考点</string>
     <string name="pv_cold">下次冷启动直接进入工具</string>
     <string name="pv_cold_on">已预约下次冷启动测试</string>
-    <string name="pv_cold_hint">该次启动会跳过地图与自动定位。</string>
+    <string name="pv_cold_hint">下次完全关闭应用后再打开，将直接进入工具，跳过地图与自动定位。仅该次启动生效，之后恢复正常启动。</string>
     <string name="pv_consent">隐私同意</string>
     <string name="pv_access">定位权限</string>
     <string name="pv_service">系统定位</string>
@@ -134,7 +134,7 @@
     <string name="pv_map_options">底图与范围</string>
     <string name="pv_address_search">独立地址查询</string>
     <string name="pv_attempts">请求记录</string>
-    <string name="pv_access_tab">权限状态</string>
+    <string name="pv_access_tab">权限与隐私</string>
     <string name="pv_current_access">当前授权</string>
     <string name="pv_cold_test">冷启动测试</string>
     <string name="pv_cold_session">冷启动</string>
@@ -296,7 +296,7 @@
     <string name="pv_stop_background">停止后台定位</string>
     <string name="pv_alert_location">位置提醒</string>
     <string name="pv_web_assistant">网页辅助定位</string>
-    <string name="pv_precision_temporary">申请临时完整精度</string>
+    <string name="pv_precision_temporary">临时使用精确位置</string>
     <string name="pv_request_pending">已提交请求</string>
     <string name="pv_sample_attached_hint">附加字段取决于本次定位配置与供应商回包。</string>
     <string name="pv_operating_hint">需要使用定位客户端时，请先开始观测。</string>

@@ -39,7 +39,7 @@ import SwiftUI
           case .historyDiagnostics: historyHome
           case .historyRecord: if let record = screen.historyRecord { InspectorHistoryDetail(screen: screen, record: record) }
           case .application: application
-          case .access: access
+          case .access: InspectorAccessPage(screen: screen, state: screen.locationTools)
           case .nearby: nearby
           case .mapSettings: InspectorMapSettingsPage(screen: screen)
           case .preferences: InspectorPreferencesPage(screen: screen)
@@ -49,6 +49,7 @@ import SwiftUI
           case .sampleFavorites: InspectorFavoriteSample(screen: screen)
           case .sampleQuery: InspectorGuideSearchPage(screen: screen, preset: screen.queryPreset)
           case .sampleHotspot: InspectorHotspotSamplePage(screen: screen, state: screen.hotspotSample)
+          case .sampleStartup: InspectorStartupSample(screen: screen)
           case .regionGeometry: if let shape = screen.geometry { InspectorRegionGeometry(screen: screen, shape: shape) }
           case .mapDirectory: InspectorMapDirectoryPage(screen: screen)
           case .guide: if let guide = screen.guide { InspectorGuidePage(screen: screen, item: guide) }
@@ -60,11 +61,13 @@ import SwiftUI
           case .fences, .fenceDetail, .fenceArchive, .fenceRecord:
             InspectorGeofencePage(screen: screen, state: owner.fences, journal: owner.fences.journal)
           case .services: InspectorBackgroundPage(screen: screen, state: owner.backgroundTask)
-          case .attached, .components:
+          case .components: InspectorRuntimePage(screen: screen)
+          case .attached:
             InspectorLocationPage(screen: screen, state: screen.locationTools)
           default: InspectorConfigurationPage(screen: screen, editor: owner.configurationEditor)
           }
         } action: {
+          if screen.page == .preferences { InspectorPreferencesActions(screen: screen) }
           if screen.page == .services { InspectorBackgroundActions(screen: screen, state: owner.backgroundTask) }
           if screen.page == .fences { InspectorGeofenceActions(screen: screen, state: owner.fences) }
           if screen.page == .routes { InspectorMapTaskActions(screen: screen, state: screen.mapTools) }
@@ -200,50 +203,6 @@ import SwiftUI
     }
   }
   private var health: some View { history }
-  private func accessRow(_ id: String, _ value: String) -> some View {
-    InspectorToolComponents.row(t(id), value: value).accessibilityElement(children: .combine).accessibilityIdentifier(
-      "puntivia." + id
-    ).accessibilityValue(value)
-  }
-  @ViewBuilder private var access: some View {
-    InspectorToolComponents.section(t("current_access"))
-    VStack(spacing: 0) {
-      accessRow("consent", t(owner.runtime.hasConsent ? "granted" : "pending"))
-      InspectorToolComponents.rule
-      accessRow("access", owner.authorizationText)
-      InspectorToolComponents.rule
-      accessRow("service", t(owner.services.map { $0 ? "on" : "service_off" } ?? "unknown"))
-      InspectorToolComponents.rule
-      accessRow("ak", t(owner.runtime.accessKey == nil ? "missing" : "configured"))
-    }.toolPanel()
-    if let policy = owner.policy {
-      HStack(spacing: 8) {
-        control("settings", action: owner.settings) { InspectorToolComponents.action(t("settings")) }
-        control("grant", action: screen.privacy) {
-          InspectorToolComponents.action(t(owner.runtime.hasConsent ? "withdraw" : "grant"))
-        }
-      }.padding(.top, 12)
-      InspectorTemporaryPrecision(screen: screen, state: screen.locationTools).padding(.top, 10)
-      InspectorToolComponents.section(t("cold_test"))
-      Toggle(
-        isOn: .init(
-          get: { policy.coldLaunchScheduled() },
-          set: {
-            policy.scheduleColdLaunch($0)
-            screen.refreshValues()
-          })
-      ) {
-        VStack(alignment: .leading, spacing: 3) {
-          Text(t("cold")).font(InspectorToolComponents.font(14, .semibold))
-          Text(t("cold_hint")).font(InspectorToolComponents.font(11)).foregroundColor(InspectorToolComponents.color(.pvMuted))
-        }
-      }.padding(13).tint(InspectorToolComponents.color(.pvSuccess)).toolPanel().accessibilityIdentifier(
-        "puntivia.cold")
-    } else {
-      note(t("permission_hint"))
-      control("settings", action: owner.settings) { InspectorToolComponents.action(t("settings")) }.padding(.top, 12)
-    }
-  }
   @ViewBuilder private var history: some View {
     let events = screen.observed
     let failure = events.first(where: \.failure)

@@ -28,7 +28,7 @@ final class InspectorTools {
         REVERSE_GEOCODING,
         COORDINATE_CONVERSION,
         SAMPLES,
-        SAMPLE_HOTSPOT, SAMPLE_STORED_POSITION, SAMPLE_OFFLINE_LOCATION,
+        SAMPLE_HOTSPOT, SAMPLE_STORED_POSITION, SAMPLE_OFFLINE_LOCATION, SAMPLE_STARTUP,
         SAMPLE_CLUSTER, SAMPLE_HEAT, SAMPLE_TRACE, SAMPLE_PROJECTION, SAMPLE_FAVORITES, SAMPLE_QUERY, SAMPLE_REMINDER, SAMPLE_WEB, REGION_GEOMETRY,
         MAP_DIRECTORY,
         GUIDE,
@@ -68,17 +68,17 @@ final class InspectorTools {
     final InspectorLocationSamples locationSamples;
     private final InspectorBackgroundPage backgroundPage;
     private final InspectorOfflinePage offlinePage;
+    private final InspectorAccessPage accessPage;
+    private final InspectorRuntimePage runtimePage;
     final InspectorMapLab maps;
     final InspectorPlaceTools places;
     private final InspectorCoordinateTools coordinates;
     private InspectorToolLayout.Row singleRow, watchRow, base, area, sampleAccuracy,
-            sampleSystem, cold;
-    private InspectorToolLayout.Row[] access;
-    private TextView consentButton, requestStatus;
+            sampleSystem;
+    private TextView requestStatus;
     private InspectorChoiceField choices;
     private LinearLayout timeline, samplePanel;
     private View sampleTitle;
-    private boolean permissions;
     private final Set<Long> expanded = new HashSet<>();
     private boolean choseInitialAttempt;
     private final Map<Long, LinearLayout> attemptCards = new LinkedHashMap<>();
@@ -127,6 +127,8 @@ final class InspectorTools {
         locationSamples = new InspectorLocationSamples(host, this, layout);
         backgroundPage = new InspectorBackgroundPage(host, this, layout);
         offlinePage = new InspectorOfflinePage(host, this, layout);
+        accessPage = new InspectorAccessPage(host, layout);
+        runtimePage = new InspectorRuntimePage(host, layout);
         coordinates = new InspectorCoordinateTools(host, this, layout);
         settings = new InspectorSettings(host, this, layout);
         directory = new InspectorMapDirectory(host, this, layout);
@@ -278,7 +280,6 @@ final class InspectorTools {
         stopSearch();
         places.leave();
         if (page != selected) {
-            permissions = false;
             if (selected == Page.HEALTH) {
                 expanded.clear();
                 choseInitialAttempt = false;
@@ -300,9 +301,6 @@ final class InspectorTools {
         timeline = null;
         attemptCards.clear();
         rendered.clear();
-        access = null;
-        consentButton = null;
-        cold = null;
         switch (page) {
             case GEOCODING: case REVERSE_GEOCODING: case COORDINATE_CONVERSION:
                 coordinates.show(); break;
@@ -340,8 +338,7 @@ final class InspectorTools {
                 destination(reference, Page.SAMPLES, pv_capability_samples, "capability_samples", pv_samples_hint);
                 break;
             case ACCESS:
-                permissions = true;
-                health();
+                accessPage.show();
                 break;
             case PREFERENCES:
                 new InspectorPreferences(host, layout).show();
@@ -383,11 +380,12 @@ final class InspectorTools {
             case SAMPLE_HOTSPOT: case SAMPLE_STORED_POSITION: case SAMPLE_OFFLINE_LOCATION:
                 locationSamples.show(); break;
             case COMPONENTS:
+                runtimePage.show(); break;
             case ATTACHED:
                 services.render();
                 break;
             case SAMPLE_CLUSTER: case SAMPLE_HEAT: case SAMPLE_TRACE: case SAMPLE_PROJECTION:
-            case SAMPLE_FAVORITES: case SAMPLE_QUERY: case SAMPLE_REMINDER: case SAMPLE_WEB: case REGION_GEOMETRY:
+            case SAMPLE_FAVORITES: case SAMPLE_QUERY: case SAMPLE_REMINDER: case SAMPLE_WEB: case SAMPLE_STARTUP: case REGION_GEOMETRY:
                 samples.show(); break;
             default: settings.show(); break;
         }
@@ -425,6 +423,7 @@ final class InspectorTools {
     }
     private void homePage() { new InspectorTaskMenu(host, this, layout).home(); }
     int title(Page page) {
+        if (page == Page.COMPONENTS) return pv_runtime_components;
         if (InspectorLocationSamples.handles(page)) return InspectorLocationSamples.title(page);
         if (page == Page.FENCES) return pv_fence_monitor;
         if (page == Page.FENCE_ARCHIVE) return pv_fence_archive;
@@ -495,38 +494,10 @@ final class InspectorTools {
         sampleSystem = layout.row(samplePanel, "sampleSystem", s(pv_crs_label), "", 0, null);
     }
     private void health() {
-        if (permissions) {
-            layout.section(pv_current_access);
-            LinearLayout group = layout.panel();
-            int[] keys = {pv_consent, pv_access, pv_service, pv_ak};
-            String[] ids = {"consent", "access", "service", "key"};
-            access = new InspectorToolLayout.Row[4];
-            for (int i = 0; i < 4; i++) access[i] = layout.row(group, ids[i], s(keys[i]), "", 0, null);
-            layout.gap(layout.page, 12);
-            LinearLayout actions = ui.row();
-            layout.page.addView(actions);
-            layout.button(actions, pv_settings, "settings", 0, host::settings, true);
-            if (host.standaloneMap()) {
-                actions.addView(new View(ui.context), layout.lp(8, 1));
-                consentButton = layout.button(actions, pv_grant, "grant", 0, this::privacy, true);
-                layout.section(pv_cold_test);
-                cold = layout.row(layout.panel(), "cold", s(pv_cold), s(pv_cold_hint), 0, () -> {
-                    host.scheduleColdLaunch(!host.coldLaunchScheduled());
-                    update();
-                });
-                Switch toggle = new InspectorSwitch(ui);
-                toggle.setClickable(false);
-                toggle.setFocusable(false);
-                toggle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-                cold.view.addView(toggle);
-            } else
-                layout.note(s(pv_permission_hint));
-        } else {
-            timeline = ui.column();
-            layout.page.addView(timeline);
-            timeline.setTag("puntivia.diagnostics");
-            historySummary();
-        }
+        timeline = ui.column();
+        layout.page.addView(timeline);
+        timeline.setTag("puntivia.diagnostics");
+        historySummary();
     }
     private LinearLayout summaryPair, cards;
     private TextView historyLabel;
@@ -561,13 +532,6 @@ final class InspectorTools {
         cards = ui.column();
         timeline.addView(cards);
     }
-    private void privacy() {
-        if (host.runtime.hasConsent()) {
-            host.changeConsent(false);
-            host.refresh();
-        } else
-            host.askPrivacy();
-    }
     private String seconds(long ms) {
         return String.format(Locale.getDefault(), "%.2f", ms / 1000.0);
     }
@@ -578,6 +542,8 @@ final class InspectorTools {
             offlinePage.update();
     }
     void update() {
+        if (page == Page.ACCESS) { accessPage.update(); return; }
+        if (page == Page.COMPONENTS) { runtimePage.update(); return; }
         if (page == Page.SERVICES) {
             backgroundPage.update();
             return;
@@ -619,22 +585,8 @@ final class InspectorTools {
                 sampleAccuracy.value(host.fmt.accuracy(sample));
                 sampleSystem.value(InspectorCoordinateText.systemName(sample.coordinate.coordinateSystem));
             }
-        } else if (page == Page.ACCESS || page == Page.HEALTH) {
-            if (access != null) {
-                access[0].value(s(host.runtime.hasConsent() ? pv_granted : pv_pending));
-                access[1].value(s(host.precise()                         ? pv_precise
-                                : host.runtime.hasForegroundPermission() ? pv_approx
-                                : host.requestedAuthorization()          ? pv_denied
-                                                                         : pv_not_requested));
-                access[2].value(s(host.runtime.servicesEnabled() ? pv_on : pv_service_off));
-                access[3].value(s(host.runtime.hasAccessKey() ? pv_configured : pv_missing));
-                if (consentButton != null)
-                    consentButton.setText(host.runtime.hasConsent() ? pv_withdraw : pv_grant);
-                if (cold != null)
-                    ((Switch) cold.view.getChildAt(cold.view.getChildCount() - 1))
-                            .setChecked(host.coldLaunchScheduled());
-            } else if (timeline != null)
-                updateTimeline(events, first, error);
+        } else if (page == Page.HEALTH && timeline != null) {
+            updateTimeline(events, first, error);
         }
     }
     private void updateTimeline(List<DiagnosticEvent> events, DiagnosticEvent first, DiagnosticEvent failure) {

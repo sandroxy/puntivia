@@ -6,46 +6,39 @@ import SwiftUI
   unowned let screen: InspectorToolsScreen
   private var runtime: PuntiviaLocation { screen.owner.runtime }
   var t: InspectorText { screen.t }
-  @Published var events = [String]()
-  @Published var componentError: String?
-  @Published var version: String?
+  @Published var precisionError: String?
+  @Published var precisionBusy = false
   private var revision = 0
   init(screen: InspectorToolsScreen) { self.screen = screen }
 
   var fix: LocationFix? { runtime.hasConsent ? screen.owner.mapScreen.fix : nil }
-  func record(_ value: String, at date: Date = Date()) {
-    events.insert(t.clock(date) + "   " + value, at: 0)
-    if events.count > 12 { events.removeLast() }
-  }
-  func readVersion() {
-    do { version = try runtime.operations.sdkVersion() } catch let error as LocationProblem {
-      componentError = t.problem(error)
-    } catch { componentError = error.localizedDescription }
-  }
   func precision() {
     guard let key = screen.owner.policy?.temporaryPrecisionPurposeKey else {
-      record(t("services_unavailable"))
+      precisionError = t("precision_host_unavailable")
       return
     }
+    guard !precisionBusy else { return }
+    precisionBusy = true; precisionError = nil
     let generation = revision
     Task { @MainActor [weak self] in
       guard let self else { return }
+      defer { if self.revision == generation { self.precisionBusy = false; self.screen.owner.refresh() } }
       do {
         let status = try await self.runtime.operations.requestTemporaryPrecision(purposeKey: key)
         if self.revision == generation {
-          self.record(self.t(status == .fullAccuracy ? "precise" : "approx"))
+          self.screen.notification.show(self.t(status == .fullAccuracy ? "precision_now_full" : "precision_still_reduced"), kind: .info)
         }
       } catch let error as LocationProblem {
-        if self.revision == generation { self.record(self.t.problem(error)) }
-      } catch { if self.revision == generation { self.record(error.localizedDescription) } }
+        if self.revision == generation { self.precisionError = self.t.problem(error) }
+      } catch { if self.revision == generation { self.precisionError = error.localizedDescription } }
     }
   }
   func leave() {
     revision += 1
-    events.removeAll()
+    precisionBusy = false
+    precisionError = nil
   }
   func clear() {
     leave()
-    componentError = nil
   }
 }

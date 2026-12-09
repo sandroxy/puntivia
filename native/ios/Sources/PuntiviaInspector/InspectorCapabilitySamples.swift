@@ -30,7 +30,10 @@ import SwiftUI
     InspectorToolComponents.section(t("sample_host"))
     VStack(spacing: 0) {
       link(.sampleFavorites)
-      if screen.owner.policy == nil {
+      if screen.owner.policy != nil {
+        InspectorToolComponents.rule
+        link(.sampleStartup)
+      } else {
         InspectorToolComponents.rule
         link(.requests)
       }
@@ -48,6 +51,24 @@ import SwiftUI
           "puntivia.sample.query." + item.preset)
       }
     }.toolPanel()
+  }
+}
+
+@MainActor struct InspectorStartupSample: View {
+  let screen: InspectorToolsScreen
+  var body: some View {
+    if let policy = screen.owner.policy {
+      Toggle(isOn: .init(get: { policy.coldLaunchScheduled() }, set: {
+        policy.scheduleColdLaunch($0)
+        screen.refreshValues()
+        screen.notification.show(screen.t($0 ? "startup_scheduled" : "startup_cancelled"), kind: .info)
+      })) {
+        Text(screen.t("cold")).font(InspectorToolComponents.font(15, .semibold))
+      }.padding(16).tint(Color(uiColor: screen.owner.display.accent)).toolPanel()
+        .accessibilityIdentifier("puntivia.cold")
+      Text(screen.t("cold_hint")).font(InspectorToolComponents.font(12))
+        .foregroundColor(InspectorToolComponents.color(.pvSub)).padding(.top, 8)
+    }
   }
 }
 

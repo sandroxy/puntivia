@@ -1,7 +1,7 @@
 <resources>
     <string name="pv_preferences">Language &amp; appearance</string>
     <string name="pv_display_scope">Your choices are saved in Puntivia on this device.</string>
-    <string name="pv_display_host_scope">Changes last until you close this inspector.</string>
+    <string name="pv_display_host_scope">Applies to this inspector session. Closing it restores the host settings.</string>
     <string name="pv_display_language">Interface language</string>
     <string name="pv_display_appearance">Appearance</string>
     <string name="pv_display_color">Accent color</string>
@@ -12,8 +12,8 @@
     <string name="pv_clay">Terracotta</string>
     <string name="pv_pine">Pine</string>
     <string name="pv_lake">Lake</string>
-    <string name="pv_reset_display">Restore display defaults</string>
-    <string name="pv_reset_host">Restore host preferences</string>
+    <string name="pv_reset_display">Restore</string>
+    <string name="pv_reset_host">Follow host</string>
     <string name="pv_tools_home">Tools home</string>
     <string name="pv_workbench_location">Advanced tools</string>
     <string name="pv_workbench_map">Map capabilities</string>
@@ -21,7 +21,7 @@
     <string name="pv_logical_request">Location request</string>
     <string name="pv_record_expired">This request record has expired.</string>
     <string name="pv_reference_pending">Waiting for a device fix to measure distance</string>
-    <string name="pv_runtime_components">Components &amp; conditions</string>
+    <string name="pv_runtime_components">Runtime environment</string>
     <string name="pv_request_history">Recent requests</string>
     <string name="pv_request_state">Request state</string>
     <string name="pv_provider_attempt">Provider session</string>

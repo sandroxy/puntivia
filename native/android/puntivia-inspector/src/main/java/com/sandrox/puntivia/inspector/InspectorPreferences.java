@@ -20,30 +20,37 @@ final class InspectorPreferences {
     void show() {
         boolean embedded = !host.standaloneMap();
         String follow = ui.s(embedded ? pv_follow_host : pv_follow_system);
-        layout.note(ui.s(embedded ? pv_display_host_scope : pv_display_scope) + " " + ui.s(pv_applies_immediately));
+        layout.secondary(embedded ? pv_reset_host : pv_reset_display, "display.reset", () -> {
+            boolean changed = prefs.changed();
+            prefs.reset();
+            host.notification.show(layout.surface, changed ? InspectorNotification.Kind.SUCCESS : InspectorNotification.Kind.INFO,
+                    host.ui.s(changed ? pv_display_restored : pv_display_unchanged));
+        });
         choice(Field.LANGUAGE, pv_display_language, new String[]{"auto", "zh-Hans", "en"},
                 new String[]{follow, "简体中文", "English"},
                 new String[]{prefs.inheritedLanguage().getLanguage().equals("zh") ? "简体中文" : "English", "", ""});
         choice(Field.APPEARANCE, pv_display_appearance, new String[]{"auto", "light", "dark"},
                 new String[]{follow, ui.s(pv_light), ui.s(pv_dark)},
                 new String[]{ui.s(prefs.inheritedDark() ? pv_dark : pv_light), "", ""});
-        choice(Field.ACCENT, pv_display_color,
+        InspectorChoiceField accent = choice(Field.ACCENT, pv_display_color,
                 embedded ? new String[]{"auto", "clay", "pine", "lake"} : new String[]{"auto", "pine", "lake"},
                 embedded ? new String[]{follow, ui.s(pv_clay), ui.s(pv_pine), ui.s(pv_lake)} : new String[]{ui.s(pv_clay), ui.s(pv_pine), ui.s(pv_lake)}, null);
-        if (prefs.changed()) {
-            layout.gap(layout.page, 12);
-            layout.button(layout.page, embedded ? pv_reset_host : pv_reset_display, "display.reset", R.drawable.pv_back, prefs::reset, false);
+        int clay = InspectorDisplay.swatch("clay", ui.dark), pine = InspectorDisplay.swatch("pine", ui.dark), lake = InspectorDisplay.swatch("lake", ui.dark);
+        Integer inherited = host.inspectorAccentColor();
+        accent.swatches(embedded ? new int[]{inherited == null ? clay : inherited, clay, pine, lake} : new int[]{clay, pine, lake});
+        if (embedded) {
+            layout.gap(layout.page, 12); layout.note(ui.s(pv_display_host_scope));
         }
     }
-    private void choice(Field field, int title, String[] values, String[] names, String[] hints) {
-        layout.gap(layout.page, 12);
+    private InspectorChoiceField choice(Field field, int title, String[] values, String[] names, String[] hints) {
+        if (layout.page.getChildCount() > 0) layout.gap(layout.page, 12);
         String id = "display." + field.name().toLowerCase(java.util.Locale.ROOT);
         String[] ids = new String[values.length]; int current = 0;
         for (int i = 0; i < values.length; i++) {
             ids[i] = id + "." + values[i];
             if (values[i].equals(prefs.choice(field))) current = i;
         }
-        new InspectorChoiceField(layout, layout.page, ui.s(title), id, names, ids, current,
+        return new InspectorChoiceField(layout, layout.page, ui.s(title), id, names, ids, current,
                 "", hints, index -> prefs.choose(field, values[index]));
     }
 }

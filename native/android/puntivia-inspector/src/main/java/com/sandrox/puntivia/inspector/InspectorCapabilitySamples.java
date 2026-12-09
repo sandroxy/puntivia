@@ -59,6 +59,8 @@ final class InspectorCapabilitySamples {
     }
     int titleResource(Page page) {
         switch (page) {
+            case SAMPLE_STARTUP:
+                return pv_sample_startup;
             case SAMPLE_CLUSTER:
                 return pv_sample_cluster;
             case SAMPLE_HEAT:
@@ -105,7 +107,8 @@ final class InspectorCapabilitySamples {
         link(hosts, Page.SAMPLE_FAVORITES);
         link(hosts, Page.SAMPLE_REMINDER);
         link(hosts, Page.SAMPLE_WEB);
-        if (!host.standaloneMap())
+        if (host.standaloneMap()) link(hosts, Page.SAMPLE_STARTUP);
+        else
             layout.row(hosts, "requests", s(pv_requests), s(pv_embedded_request_hint), R.drawable.pv_chevron,
                 () -> tools.open(Page.REQUESTS));
         layout.section(pv_sample_queries);
@@ -196,7 +199,17 @@ final class InspectorCapabilitySamples {
                     projection = null;
             }));
     }
+    private void startup() {
+        if (!host.standaloneMap()) return;
+        layout.toggle(layout.panel(), s(pv_cold), "", "cold", host.coldLaunchScheduled(), enabled -> {
+            host.scheduleColdLaunch(enabled);
+            host.notification.show(layout.surface, InspectorNotification.Kind.INFO,
+                s(host.coldLaunchScheduled() ? pv_startup_scheduled : pv_startup_cancelled));
+        });
+        layout.gap(layout.page, 8); layout.note(s(pv_cold_hint));
+    }
     void show() {
+        if (tools.page == Page.SAMPLE_STARTUP) { startup(); return; }
         output = null;
         resultPanel = null;
         endButton = null;

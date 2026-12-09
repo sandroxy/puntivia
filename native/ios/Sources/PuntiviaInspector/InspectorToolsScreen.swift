@@ -23,6 +23,7 @@ final class ToolUpdates: ObservableObject {}
     case sampleCluster = "sample_cluster", sampleHeat = "sample_heat", sampleTrace = "sample_trace"
     case sampleProjection = "sample_projection", sampleFavorites = "sample_favorites", sampleQuery = "sample_query"
     case sampleHotspot = "sample_hotspot"
+    case sampleStartup = "sample_startup"
     case regionGeometry = "region_geometry"
     var isMapSample: Bool { [.sampleCluster, .sampleHeat, .sampleTrace].contains(self) }
     case mapLab = "map_lab", mapSearch = "map_search", routes = "route_preview", offline = "offline_maps"
@@ -214,8 +215,16 @@ final class ToolUpdates: ObservableObject {}
   }
   func privacy() {
     if owner.runtime.hasConsent {
-      owner.policy?.changeConsent(false)
-      owner.refresh()
+      let alert = UIAlertController(title: t("withdraw"), message: t("privacy_withdraw_confirm"), preferredStyle: .alert)
+      alert.addAction(UIAlertAction(title: t("cancel"), style: .cancel))
+      alert.addAction(UIAlertAction(title: t("withdraw"), style: .destructive) { [weak self] _ in
+        guard let self else { return }
+        self.owner.policy?.changeConsent(false)
+        self.owner.refresh()
+      })
+      alert.view.tintColor = owner.display.accent
+      alert.view.maximumContentSizeCategory = InspectorStyle.nativeTextSizeLimit
+      present(alert, animated: true)
     } else {
       owner.askConsent()
     }

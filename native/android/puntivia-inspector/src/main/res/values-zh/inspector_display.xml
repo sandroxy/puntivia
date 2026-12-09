@@ -1,7 +1,7 @@
 <resources>
     <string name="pv_preferences">语言与外观</string>
     <string name="pv_display_scope">选择会保存在此设备的 Puntivia 中。</string>
-    <string name="pv_display_host_scope">只对这次打开的调试工具生效。</string>
+    <string name="pv_display_host_scope">仅对本次调试工具生效，关闭后重新跟随宿主。</string>
     <string name="pv_display_language">界面语言</string>
     <string name="pv_display_appearance">外观模式</string>
     <string name="pv_display_color">主题色</string>
@@ -12,8 +12,8 @@
     <string name="pv_clay">赤陶</string>
     <string name="pv_pine">松绿</string>
     <string name="pv_lake">湖蓝</string>
-    <string name="pv_reset_display">恢复默认显示</string>
-    <string name="pv_reset_host">恢复跟随宿主</string>
+    <string name="pv_reset_display">恢复偏好</string>
+    <string name="pv_reset_host">跟随宿主</string>
     <string name="pv_tools_home">工具首页</string>
     <string name="pv_workbench_location">进阶工具</string>
     <string name="pv_workbench_map">地图能力</string>
@@ -21,7 +21,7 @@
     <string name="pv_logical_request">定位请求</string>
     <string name="pv_record_expired">本次请求记录已过期。</string>
     <string name="pv_reference_pending">距参考点待计算</string>
-    <string name="pv_runtime_components">组件与条件</string>
+    <string name="pv_runtime_components">运行环境</string>
     <string name="pv_request_history">最近请求</string>
     <string name="pv_request_state">请求状态</string>
     <string name="pv_provider_attempt">供应商会话</string>
