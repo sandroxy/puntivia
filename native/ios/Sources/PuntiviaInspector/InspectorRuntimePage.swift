@@ -1,48 +1,53 @@
-import BaiduMapAPI_Base
-import PuntiviaLocation
 import SwiftUI
 
-/// Reports the running host and linked SDKs without starting a positioning request.
 @MainActor struct InspectorRuntimePage: View {
     typealias UI = InspectorToolComponents
     let screen: InspectorToolsScreen
-    @State private var locationVersion: String?
-    @State private var error: String?
+    @ObservedObject var state: InspectorRuntimeInfo
     private var t: InspectorText { screen.t }
-    private var bundle: Bundle { .main }
-    private func info(_ key: String) -> String { (bundle.object(forInfoDictionaryKey: key) as? String).flatMap { $0.isEmpty ? nil : $0 } ?? t("field_absent") }
     var body: some View {
-        UI.section(t("runtime_host"))
-        VStack(spacing: 0) {
-            row("runtime.mode", "runtime_mode", t(screen.owner.policy == nil ? "runtime_embedded" : "runtime_standalone")); UI.rule
-            row("runtime.appVersion", "runtime_app_version", info("CFBundleShortVersionString")); UI.rule
-            row("runtime.appBuild", "runtime_app_build", info("CFBundleVersion"))
-        }.toolPanel()
-        UI.section(t("runtime_sdk"))
-        VStack(spacing: 0) {
-            row("locationVersion", "runtime_location_sdk", locationVersion ?? t(screen.owner.runtime.hasConsent ? "runtime_read_failed" : "runtime_consent_needed")); UI.rule
-            row("runtime.mapVersion", "runtime_map_sdk", BMKGetMapApiVersion())
-        }.toolPanel()
-        if let error { UI.receipt(error).padding(.top, 12) }
-        UI.section(t("runtime_integration"))
-        VStack(spacing: 0) {
-            row("runtime.key", "ak", t(screen.owner.runtime.accessKey == nil ? "missing" : "configured")); UI.rule
-            row("runtime.background", "runtime_background", t((bundle.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String])?.contains("location") == true ? "runtime_declared" : "runtime_not_declared")); UI.rule
-            row("runtime.precisionPurpose", "runtime_precision_purpose", t(screen.owner.hasTemporaryPrecisionPurpose ? "configured" : "missing"))
-        }.toolPanel()
-        Text(t("runtime_key_hint")).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.top, 8)
-        .onAppear(perform: readVersion)
-        .onChange(of: screen.owner.runtime.hasConsent) { _ in readVersion() }
+        if let snapshot = state.snapshot {
+            Text(t("runtime_read_at") + " · " + state.readTime(t))
+                .font(UI.font(12)).monospacedDigit().foregroundColor(UI.color(.pvSub))
+                .accessibilityIdentifier("puntivia.runtime.readAt").accessibilityValue(state.readTime(t))
+            ForEach(snapshot.groups) { group in
+                UI.section(t(group.title))
+                VStack(spacing: 0) {
+                    ForEach(group.rows) { item in
+                        if item.id != group.rows.first?.id { UI.rule }
+                        UI.row(t(item.title), value: item.stacked ? "" : item.value.text(t),
+                               hint: item.stacked ? item.value.text(t) : nil)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("puntivia." + item.id)
+                            .accessibilityValue(item.value.text(t))
+                    }
+                }.toolPanel()
+                if group.title == "runtime_integration" {
+                    Text(t("runtime_key_hint")).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.top, 8)
+                }
+            }
+            ForEach(snapshot.errors, id: \.self) { UI.receipt($0).padding(.top, 12) }
+        }
+        Color.clear.frame(height: 0).onAppear { state.ensureSnapshot() }
+            .onChange(of: screen.owner.runtime.hasConsent) { _ in state.refresh() }
     }
-    private func readVersion() {
-        locationVersion = nil; error = nil
-        guard screen.owner.runtime.hasConsent else { return }
-        do { locationVersion = try screen.owner.runtime.operations.sdkVersion() }
-        catch let problem as LocationProblem { error = t.problem(problem) }
-        catch { self.error = error.localizedDescription }
-    }
-    private func row(_ id: String, _ title: String, _ value: String) -> some View {
-        UI.row(t(title), value: value).accessibilityElement(children: .combine)
-            .accessibilityIdentifier("puntivia." + id).accessibilityValue(value)
+}
+
+@MainActor struct InspectorRuntimeActions: View {
+    let screen: InspectorToolsScreen
+    @ObservedObject var state: InspectorRuntimeInfo
+    var body: some View {
+        InspectorNavigationActions(t: screen.t, secondary: [
+            .init(id: "runtime.copy", title: screen.t("runtime_copy"), icon: "doc.on.doc", enabled: state.snapshot != nil, perform: {
+                guard let text = state.copyText(screen.t) else { return }
+                UIPasteboard.general.string = text
+                screen.notification.show(screen.t("copied"), kind: .success)
+            }),
+            .init(id: "runtime.refresh", title: screen.t("runtime_refresh"), icon: "arrow.clockwise", perform: {
+                state.refresh()
+                screen.notification.show(screen.t(state.snapshot?.errors.isEmpty == true ? "runtime_refreshed" : "runtime_partial_failure"),
+                                         kind: state.snapshot?.errors.isEmpty == true ? .success : .error)
+            })
+        ])
     }
 }

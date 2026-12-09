@@ -47,6 +47,7 @@ final class ToolUpdates: ObservableObject {}
   private lazy var ownLocationTools = InspectorLocationServices(screen: self)
   var locationTools: InspectorLocationServices { ownLocationTools }
   lazy var hotspotSample = InspectorHotspotSample(screen: self)
+  lazy var runtimeInfo = InspectorRuntimeInfo(owner: owner)
   var fenceID: String?
   var fenceRecord: InspectorFenceRun?
   func openFenceRecord(_ record: InspectorFenceRun) {

@@ -23,9 +23,6 @@
     <string name="pv_precision_now_full">Precise location is now authorized</string>
     <string name="pv_precision_still_reduced">The system still provides approximate location</string>
     <string name="pv_runtime_host">Host application</string>
-    <string name="pv_runtime_mode">Integration mode</string>
-    <string name="pv_runtime_standalone">Standalone map app</string>
-    <string name="pv_runtime_embedded">Embedded inspector</string>
     <string name="pv_runtime_app_version">App version</string>
     <string name="pv_runtime_app_build">Build version</string>
     <string name="pv_runtime_sdk">SDK versions</string>
@@ -45,4 +42,20 @@
     <string name="pv_startup_cancelled">Startup change cancelled</string>
     <string name="pv_privacy_host_hint">Privacy consent is managed by the host application.</string>
     <string name="pv_access_not_allowed">Not allowed</string>
+    <string name="pv_runtime_app_name">App name</string>
+    <string name="pv_runtime_app_identifier">App identifier</string>
+    <string name="pv_runtime_location_environment">Location environment</string>
+    <string name="pv_runtime_system">System version</string>
+    <string name="pv_runtime_model">Device model</string>
+    <string name="pv_runtime_target_api">Target Android API</string>
+    <string name="pv_runtime_power_saving">Power saving</string>
+    <string name="pv_runtime_read_at">Read at</string>
+    <string name="pv_runtime_copy">Copy environment information</string>
+    <string name="pv_runtime_refresh">Refresh environment information</string>
+    <string name="pv_runtime_refreshed">Environment information refreshed</string>
+    <string name="pv_runtime_partial_failure">Some information could not be read</string>
+    <string name="pv_runtime_unavailable">Unavailable</string>
+    <string name="pv_runtime_copy_failed">Clipboard is unavailable</string>
+    <string name="pv_runtime_power_on">On</string>
+    <string name="pv_runtime_power_off">Off</string>
 </resources>

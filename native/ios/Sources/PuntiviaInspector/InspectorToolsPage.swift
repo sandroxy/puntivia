@@ -61,12 +61,13 @@ import SwiftUI
           case .fences, .fenceDetail, .fenceArchive, .fenceRecord:
             InspectorGeofencePage(screen: screen, state: owner.fences, journal: owner.fences.journal)
           case .services: InspectorBackgroundPage(screen: screen, state: owner.backgroundTask)
-          case .components: InspectorRuntimePage(screen: screen)
+          case .components: InspectorRuntimePage(screen: screen, state: screen.runtimeInfo)
           case .attached:
             InspectorLocationPage(screen: screen, state: screen.locationTools)
           default: InspectorConfigurationPage(screen: screen, editor: owner.configurationEditor)
           }
         } action: {
+          if screen.page == .components { InspectorRuntimeActions(screen: screen, state: screen.runtimeInfo) }
           if screen.page == .preferences { InspectorPreferencesActions(screen: screen) }
           if screen.page == .services { InspectorBackgroundActions(screen: screen, state: owner.backgroundTask) }
           if screen.page == .fences { InspectorGeofenceActions(screen: screen, state: owner.fences) }

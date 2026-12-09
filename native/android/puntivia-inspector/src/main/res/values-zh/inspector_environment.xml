@@ -23,9 +23,6 @@
     <string name="pv_precision_now_full">当前已授权精确位置</string>
     <string name="pv_precision_still_reduced">系统仍提供近似位置</string>
     <string name="pv_runtime_host">宿主应用</string>
-    <string name="pv_runtime_mode">使用方式</string>
-    <string name="pv_runtime_standalone">独立地图应用</string>
-    <string name="pv_runtime_embedded">宿主内嵌</string>
     <string name="pv_runtime_app_version">应用版本</string>
     <string name="pv_runtime_app_build">构建版本</string>
     <string name="pv_runtime_sdk">SDK 版本</string>
@@ -45,4 +42,20 @@
     <string name="pv_startup_cancelled">已取消启动安排</string>
     <string name="pv_privacy_host_hint">隐私同意由宿主应用管理。</string>
     <string name="pv_access_not_allowed">未允许</string>
+    <string name="pv_runtime_app_name">应用名称</string>
+    <string name="pv_runtime_app_identifier">应用标识</string>
+    <string name="pv_runtime_location_environment">定位环境</string>
+    <string name="pv_runtime_system">系统版本</string>
+    <string name="pv_runtime_model">设备型号</string>
+    <string name="pv_runtime_target_api">目标 Android API</string>
+    <string name="pv_runtime_power_saving">节电模式</string>
+    <string name="pv_runtime_read_at">读取时间</string>
+    <string name="pv_runtime_copy">复制环境信息</string>
+    <string name="pv_runtime_refresh">刷新环境信息</string>
+    <string name="pv_runtime_refreshed">已刷新运行环境</string>
+    <string name="pv_runtime_partial_failure">部分信息读取失败</string>
+    <string name="pv_runtime_unavailable">暂不可用</string>
+    <string name="pv_runtime_copy_failed">无法访问剪贴板</string>
+    <string name="pv_runtime_power_on">已开启</string>
+    <string name="pv_runtime_power_off">已关闭</string>
 </resources>
