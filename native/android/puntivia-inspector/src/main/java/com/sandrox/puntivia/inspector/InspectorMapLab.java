@@ -46,8 +46,8 @@ final class InspectorMapLab {
     private int routeMode, originSource, destinationSource;
     private GeoPoint capturedOrigin, capturedDestination;
     private static final int[] ROUTE_MODES = {pv_plan_walk, pv_plan_cycle, pv_plan_drive, pv_plan_transit};
-    private static final Page[] PAGES = {Page.MAP_LAB, Page.MAP_SEARCH, Page.ROUTES, Page.MAP_EXAMPLES};
-    private static final int[] TITLES = {pv_map_lab, pv_map_search, pv_route_preview, pv_map_examples};
+    private static final Page[] PAGES = {Page.MAP_LAB, Page.MAP_SEARCH, Page.ROUTES};
+    private static final int[] TITLES = {pv_map_lab, pv_map_search, pv_route_preview};
 
     InspectorMapLab(PuntiviaInspectorActivity host, InspectorTools tools, InspectorToolLayout layout) {
         this.host = host;
@@ -107,7 +107,7 @@ final class InspectorMapLab {
         return !value.isEmpty() && !repeated;
     }
     void status(String value) { status(tools.page, value); }
-    void exampleStatus(String value) { status(Page.MAP_EXAMPLES, value); }
+    void exampleStatus(String value) { tools.samples.renderStatus(value); }
     private void status(Page page, String value) {
         messages.put(family(page), value);
         if (family(tools.page) != family(page)) return;
@@ -132,9 +132,8 @@ final class InspectorMapLab {
                 return;
             }
             map = host.toolSurface(this);
-            if (tools.page == Page.MAP_LAB || tools.page == Page.MAP_EXAMPLES) {
-                if (tools.page == Page.MAP_LAB) objectsPage();
-                else examplesPage();
+            if (tools.page == Page.MAP_LAB) {
+                objectsPage();
                 return;
             }
             if (search == null)
@@ -192,22 +191,6 @@ final class InspectorMapLab {
     private void refreshOverlayActions() {
         if (tools.page == Page.ROUTES) tools.replace(tools.page);
     }
-    private void clearExamples() {
-        for (String key : new String[]{"area", "path", "origin", "destination"}) map.objects.remove(key);
-        if (examples != null) examples.clear();
-        status(s(pv_clear_example));
-    }
-    private void draw(boolean update) {
-        GeoPoint a = example(0, 0), b = example(update ? .00178 : .00098, .00103);
-        GeoPoint c = example(.00048, .00253);
-        List<GeoPoint> path = Arrays.asList(a, b, c);
-        map.objects.polygon("area", path, 0x334b9678, 0xff427d68, 2, 1);
-        map.objects.line("path", path, host.ui.accent, 3, 2);
-        host.geometryRenderer.marker(map,"origin",a,false,false,s(pv_input_start));
-        host.geometryRenderer.marker(map,"destination",c,false,false,s(pv_input_end));
-        host.stageWorkspace(b, 16f);
-        status(String.join(" · ", map.objects.identifiers()));
-    }
     private void objectsPage() {
         drawings.list(map);
         layout.gap(layout.page, 14);
@@ -224,14 +207,10 @@ final class InspectorMapLab {
         clear.setEnabled(drawings.hasObjects());
 
     }
-    private void examplesPage() {
+    InspectorMapExamples examples() {
+        map = host.toolSurface(this);
         if (examples == null) examples = new InspectorMapExamples(host, this, layout, map);
-        layout.note(s(pv_examples_current_hint));
-        LinearLayout sample = layout.panel();
-        drawingAction(sample, pv_draw_sample, () -> draw(false));
-        drawingAction(sample, pv_replace_sample, () -> draw(true));
-        action(sample, pv_clear_example, this::clearExamples);
-        examples.menu();
+        return examples;
     }
     private void field(LinearLayout group, int label, String value, Consumer<String> save) {
         InspectorInputField form = label == pv_search_term

@@ -8,7 +8,6 @@ import com.baidu.mapapi.search.busline.*;
 import com.baidu.mapapi.search.core.SearchResult;
 import com.baidu.mapapi.search.district.*;
 import com.baidu.mapapi.search.poi.*;
-import com.baidu.mapapi.search.sug.*;
 import com.baidu.mapapi.search.recommendstop.*;
 import com.baidu.mapapi.search.weather.*;
 import com.sandrox.puntivia.map.*;
@@ -22,13 +21,18 @@ final class InspectorGuideSearch {
     private final InspectorToolLayout layout;
     private PuntiviaSearch service;
     private Subscription request;
-    private TextView outcome;
+    private TextView outcome, submitButton;
+    private InspectorToolLayout.Row operationRow, codeRow;
+    private boolean pending;
     private EditText city, term, coordinate, building;
     InspectorGuideSearch(PuntiviaInspectorActivity host, InspectorToolLayout layout) {
         this.host = host;
         this.layout = layout;
     }
     void clear() {
+        if(pending && outcome!=null)outcome.setText(pv_query_cancelled);
+        pending=false;
+        if(submitButton!=null)submitButton.setEnabled(true);
         if (request != null)
             request.close();
         if (service != null)
@@ -47,6 +51,7 @@ final class InspectorGuideSearch {
             case "building":
                 GeoPoint point = host.displayedFix() == null ? null : host.displayedFix().coordinate;
                 coordinate = field(box, pv_coord_input, point == null ? "" : InspectorCoordinateText.format(point));
+                layout.note(InspectorCoordinateText.systemName(host.runtime.coordinateSystem));
                 break;
             case "weather":
                 term = field(box, pv_district_code, "");
@@ -62,7 +67,8 @@ final class InspectorGuideSearch {
                 city = field(box, pv_search_region, "");
                 term = field(box, pv_search_term, "");
         }
-        layout.button(layout.page, pv_submit_query, "guide.query", R.drawable.pv_locate, () -> {
+        layout.gap(layout.page, 16);
+        submitButton = layout.primary(layout.page, pv_submit_query, "guide.query", () -> {
             if (!host.runtime.hasConsent()) {
                 host.accessAction();
                 return;
@@ -79,13 +85,16 @@ final class InspectorGuideSearch {
                     service = new PuntiviaSearch(host, host.runtime);
                 run(preset);
             } catch (LocationProblem e) {
-                outcome.setText(host.fmt.problem(e));
+                pending=false;submitButton.setEnabled(true);outcome.setText(host.fmt.problem(e));
             } catch (IllegalArgumentException e) {
-                outcome.setText(pv_apply_error);
+                pending=false;submitButton.setEnabled(true);outcome.setText(pv_apply_error);
             }
-        }, false);
-        layout.section(pv_provider_receipt);
+        });
+        layout.section(pv_query_result);
         outcome = layout.receipt(layout.u.s(pv_recent_none), "guide.receipt");
+        LinearLayout facts=layout.panel();
+        codeRow=layout.row(facts,"guide.code",layout.u.s(pv_query_provider_code),"",0,null);
+        operationRow=layout.row(facts,"guide.operation",layout.u.s(pv_query_operation),"",0,null);
     }
     private EditText field(LinearLayout group, int label, String initial) {
         if (group.getChildCount() > 0) layout.gap(group, 12);
@@ -152,15 +161,14 @@ final class InspectorGuideSearch {
     private <T extends SearchResult> void submit(PuntiviaSearch.Query<T> query, Function<T, String> describe) {
         if (request != null)
             request.close();
-        outcome.setText(pv_request_pending);
+        pending=true;submitButton.setEnabled(false);outcome.setText(pv_query_loading);operationRow.value(query.operation);codeRow.value(layout.u.s(pv_field_absent));
         request = service.submit(query, 30000, new PuntiviaSearch.Listener<T>() {
             public void onResult(T result) {
-                String text = describe.apply(result);
-                outcome.setText(
-                        query.operation + " · " + result.error + "\n" + (text == null || text.isEmpty() ? "—" : text));
+                pending=false;submitButton.setEnabled(true);String text = describe.apply(result);codeRow.value(String.valueOf(result.error));
+                outcome.setText(text == null || text.isEmpty() ? layout.u.s(pv_field_absent) : text);
             }
             public void onError(LocationProblem error) {
-                outcome.setText(host.fmt.problem(error));
+                pending=false;submitButton.setEnabled(true);outcome.setText(host.fmt.problem(error));
             }
         });
     }

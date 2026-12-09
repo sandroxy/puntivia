@@ -336,6 +336,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         });
         ui.primary.setOnClickListener(v -> primary());
         ui.retry.setOnClickListener(v -> primary());
+        ui.geometryTest.setOnClickListener(v -> {if(context.shape!=null){sections[0].samples.selectRegion(context.shape);openMapTool(InspectorTools.Page.REGION_GEOMETRY);}});
         ui.geometryEdit.setOnClickListener(v -> {if(context.drawing!=null)context.drawing.begin(context.objectID);});
         ui.geometryRemove.setOnClickListener(v -> {if(context.drawing!=null)context.drawing.remove(context.objectID);});
         ui.drawingCrosshair.setImageBitmap(geometryRenderer.crosshair());ui.drawingCrosshair.setImageTintList(null);ui.drawingCrosshair.clearColorFilter();
@@ -1087,6 +1088,10 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         ui.disclosure(expanded); ui.disclosureHint.setVisibility(details ? View.VISIBLE : View.GONE);
         if (!details) ui.sheet.collapse();
         java.util.List<android.util.Pair<Integer,String>> fields = new java.util.ArrayList<>(), technical = new java.util.ArrayList<>();
+        if(object!=null&&(object.type==2||object.type==3)){
+            try{fields.add(android.util.Pair.create(pv_region_area,InspectorRegionGeometry.area(this,object)));}
+            catch(LocationProblem ex){technical.add(android.util.Pair.create(pv_region_area,fmt.problem(ex)));}
+        }
         if (record != null) {
             fields.add(android.util.Pair.create(pv_history_result, fmt.historyOutcome(record.outcome)));
             fields.add(android.util.Pair.create(pv_history_sampled, record.fields.containsKey("sampledAtMs") ? fmt.historyTime(Long.parseLong(record.fields.get("sampledAtMs"))) : ui.s(pv_field_absent)));
@@ -1112,6 +1117,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (picked) for (android.util.Pair<Integer,String> field : fields) spoken += "\n" + fmt.row(field.first, field.second);
         ui.readings.update(allowed ? shown : null, picked, spoken, fields, technical);
         ui.geometryActions.setVisibility(object==null?View.GONE:View.VISIBLE);
+        ui.geometryTest.setVisibility(object!=null&&(object.type==2||object.type==3)?View.VISIBLE:View.GONE);
         ui.readings.showGeometry(object!=null&&object.type!=0);
         ui.readings.star.setEnabled(true);
         ui.geometryEdit.setText(object!=null&&object.type==0?pv_star_edit_point:pv_drawing_edit);

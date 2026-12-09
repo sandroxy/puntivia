@@ -27,7 +27,8 @@ final class InspectorTools {
         GEOCODING,
         REVERSE_GEOCODING,
         COORDINATE_CONVERSION,
-        LOCATION_LAB,
+        SAMPLES,
+        SAMPLE_CLUSTER, SAMPLE_HEAT, SAMPLE_TRACE, SAMPLE_PROJECTION, SAMPLE_FAVORITES, SAMPLE_QUERY, SAMPLE_REMINDER, SAMPLE_WEB, REGION_GEOMETRY,
         MAP_DIRECTORY,
         GUIDE,
         MAP_SETTINGS,
@@ -36,19 +37,15 @@ final class InspectorTools {
         FENCE_RECORD,
         NEARBY,
         NAV_CONDITIONS,
-        INDOOR,
-        WEAK,
+        DIAGNOSTICS,
         COMPONENTS,
         REQUESTS,
         HEALTH,
         MAP_LAB,
-        MAP_EXAMPLES,
-        HOST_SERVICES,
         MAP_SEARCH,
         ROUTES,
         OFFLINE_MAPS,
         ATTACHED,
-        QUERIES,
         FENCES,
         SERVICES,
         SETTINGS,
@@ -67,6 +64,7 @@ final class InspectorTools {
     private final InspectorSettings settings;
     private final InspectorMapDirectory directory;
     final InspectorLocationServices services;
+    final InspectorCapabilitySamples samples;
     private final InspectorBackgroundPage backgroundPage;
     private final InspectorOfflinePage offlinePage;
     final InspectorMapLab maps;
@@ -130,6 +128,7 @@ final class InspectorTools {
         coordinates = new InspectorCoordinateTools(host, this, layout);
         settings = new InspectorSettings(host, this, layout);
         directory = new InspectorMapDirectory(host, this, layout);
+        samples = new InspectorCapabilitySamples(host, this, layout);
         mapSettings = new InspectorMapSettings(host, this, layout);
         historyPage = new InspectorHistoryPage(host, this, layout);
         fencePage = new InspectorGeofencePage(host, this, layout);
@@ -232,7 +231,7 @@ final class InspectorTools {
         navigate(next, false);
     }
     void open(Page selected) {
-        if (tabIndex != 1 && (selected == Page.MAP_LAB || selected == Page.MAP_EXAMPLES || selected == Page.MAP_SEARCH || selected == Page.ROUTES || selected == Page.OFFLINE_MAPS)) {
+        if (tabIndex != 1 && (selected == Page.MAP_LAB || selected == Page.MAP_SEARCH || selected == Page.ROUTES || selected == Page.OFFLINE_MAPS)) {
             host.openMapTool(selected); return;
         }
         navigate(selected, true);
@@ -253,10 +252,9 @@ final class InspectorTools {
             }
         }
         if (InspectorCoordinateTools.handles(page) && page != selected) coordinates.close();
-        if (page == Page.GUIDE && page != selected)
-            directory.clear();
         if (maps.handles(page) && page != selected)
             maps.leaving(page, selected);
+        if (samples.handles(page) && selected != page) { samples.pause(); if(selected != Page.PLACE_PICKER) samples.leave(); }
         if (services.handles(page) && selected != page)
             services.leave();
         stopSearch();
@@ -270,7 +268,7 @@ final class InspectorTools {
         }
         page = selected;
         boolean home = path.isEmpty(), embedded = !host.standaloneMap();
-        String title = page == Page.PLACE_PICKER ? places.pickerTitle : page == Page.GUIDE      ? directory.title()
+        String title = samples.handles(page) ? samples.title() : page == Page.PLACE_PICKER ? places.pickerTitle : page == Page.GUIDE      ? directory.title()
                                           : s(title(page));
         String parent = path.isEmpty() ? s(embedded ? pv_return_host : pv_tools) : s(title(path.peekLast()));
         layout.heading(title,
@@ -318,7 +316,9 @@ final class InspectorTools {
                 destination(environment, Page.ACCESS, pv_access_tab, "access_tab", 0);
                 destination(environment, Page.COMPONENTS, pv_runtime_components, "runtime_components", 0);
                 layout.section(pv_reference_help);
-                destination(layout.panel(), Page.MAP_DIRECTORY, pv_map_catalog, "mapDirectory", 0);
+                LinearLayout reference = layout.panel();
+                destination(reference, Page.MAP_DIRECTORY, pv_map_catalog, "mapDirectory", 0);
+                destination(reference, Page.SAMPLES, pv_capability_samples, "capability_samples", pv_samples_hint);
                 break;
             case ACCESS:
                 permissions = true;
@@ -327,8 +327,8 @@ final class InspectorTools {
             case PREFERENCES:
                 new InspectorPreferences(host, layout).show();
                 break;
-            case LOCATION_LAB:
-                new InspectorTaskMenu(host, this, layout).advanced();
+            case SAMPLES:
+                samples.menu();
                 break;
             case MAP_DIRECTORY:
                 directory.show();
@@ -349,7 +349,7 @@ final class InspectorTools {
                 health();
                 break;
             case NAV_CONDITIONS:
-            case MAP_LAB: case MAP_EXAMPLES:
+            case MAP_LAB:
             case ROUTES:
                 maps.show();
                 break;
@@ -361,14 +361,14 @@ final class InspectorTools {
             case SERVICES:
                 backgroundPage.show();
                 break;
-            case INDOOR:
-            case WEAK:
+            case DIAGNOSTICS:
             case COMPONENTS:
             case ATTACHED:
-            case QUERIES:
-            case HOST_SERVICES:
                 services.render();
                 break;
+            case SAMPLE_CLUSTER: case SAMPLE_HEAT: case SAMPLE_TRACE: case SAMPLE_PROJECTION:
+            case SAMPLE_FAVORITES: case SAMPLE_QUERY: case SAMPLE_REMINDER: case SAMPLE_WEB: case REGION_GEOMETRY:
+                samples.show(); break;
             default: settings.show(); break;
         }
         if (pendingInputs != null) { visitInputs(layout.surface, true); pendingInputs = null; }
@@ -423,11 +423,12 @@ final class InspectorTools {
             : page == Page.ACCESS              ? pv_access_tab
             : page == Page.HOME                ? pv_tools
             : page == Page.PREFERENCES         ? pv_preferences
-            : page == Page.LOCATION_LAB        ? pv_workbench_location
+            : page == Page.SAMPLES             ? pv_capability_samples
+            : samples.handles(page)           ? samples.titleResource(page)
             : page == Page.NEARBY              ? pv_nearby_places
             : page == Page.MAP_SETTINGS        ? pv_map_settings
             : page == Page.GUIDE               ? pv_map_feature
-            : page == Page.MAP_DIRECTORY       ? pv_workbench_map
+            : page == Page.MAP_DIRECTORY       ? pv_map_catalog
             : page == Page.REQUESTS            ? pv_requests
             : maps.handles(page)               ? maps.title(page)
             : services.handles(page)           ? services.title(page)
@@ -569,7 +570,8 @@ final class InspectorTools {
             historyPage.update();
             return;
         }
-        if (services.handles(page) || maps.handles(page)) return;
+        if (services.handles(page)) { services.update(); return; }
+        if (samples.handles(page) || maps.handles(page)) return;
         if (page.ordinal() >= Page.SETTINGS.ordinal()) { settings.update(); return; }
         List<DiagnosticEvent> events = host.runtime.recentDiagnostics();
         DiagnosticEvent first = null, last505 = null, error = null;
@@ -824,6 +826,7 @@ final class InspectorTools {
         coordinates.close();
         finishParameterEditing();
         services.releaseForeground();
+        samples.pause();
         if (gettingOne || watching)
             status = pv_cancelled;
         finish(true);
@@ -831,7 +834,6 @@ final class InspectorTools {
     }
     void clear() {
         pendingInputs = null;
-        directory.clear();
         maps.close();
         services.clear();
         settings.clear();

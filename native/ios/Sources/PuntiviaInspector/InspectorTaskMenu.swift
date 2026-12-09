@@ -32,28 +32,14 @@ import SwiftUI
                 link(.mapLab, hint: "objects_hint"); InspectorToolComponents.rule
                 link(.stars, hint: "stars_hint")
             }.toolPanel()
-            InspectorToolComponents.section(t("long_tasks"))
+            InspectorToolComponents.section(t("location_monitoring"))
             VStack(spacing: 0) {
                 link(.fences, hint: "fence_hint"); InspectorToolComponents.rule
-                link(.services, hint: "background_entry_hint")
+                link(.services, hint: "background_entry_hint"); InspectorToolComponents.rule
+                link(.diagnostics, hint: "diagnostics_hint")
             }.toolPanel()
             InspectorToolComponents.section(t("map_resources"))
             link(.offline, hint: "offline_entry_hint").toolPanel()
-            InspectorToolComponents.section(t("specialized_checks"))
-            link(.locationLab, hint: "advanced_hint").toolPanel()
-        } else {
-            InspectorToolComponents.section(t("location_checks"))
-            VStack(spacing: 0) {
-                link(.queries, hint: "hint_query"); InspectorToolComponents.rule
-                link(.indoor, hint: "hint_indoor"); InspectorToolComponents.rule
-                link(.weak)
-                if screen.owner.policy == nil {
-                    InspectorToolComponents.rule
-                    link(.requests, hint: "embedded_request_hint")
-                }
-            }.toolPanel()
-            InspectorToolComponents.section(t("map_checks"))
-            link(.mapExamples, hint: "examples_hint").toolPanel()
         }
     }
 }

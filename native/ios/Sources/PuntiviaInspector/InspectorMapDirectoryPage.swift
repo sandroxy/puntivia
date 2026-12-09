@@ -26,8 +26,8 @@ struct InspectorMapGuide: Decodable, Identifiable {
         case "routes": return .routes
         case "navigation": return .navConditions
         case "condition": return nil
-        case "advanced": return ["cluster", "heat", "track", "trail", "motion"].contains(preset) ? .mapLab : nil
-        case "utilities": return preset == "convert" ? nil : preset == "measure" ? .twoPointDistance : .mapLab
+        case "advanced": return preset == "cluster" ? .sampleCluster : preset == "heat" ? .sampleHeat : ["track", "trail", "motion"].contains(preset) ? .sampleTrace : nil
+        case "utilities": return preset == "measure" ? .twoPointDistance : preset == "favorite" ? .sampleFavorites : preset == "contain" ? .mapLab : nil
         default: return .mapLab
         }
     }
@@ -39,24 +39,7 @@ struct InspectorMapGuide: Decodable, Identifiable {
     @State private var query = ""
     @State private var expanded: Set<Int> = []
     private var t: InspectorText { screen.t }
-    private func row(_ key: String, _ page: InspectorToolsScreen.Page) -> some View {
-        Button {
-            screen.open(page)
-        } label: {
-            UI.row(
-                t(key), hint: page == .mapSearch ? t("hint_places") : page == .routes ? t("hint_routes") : nil,
-                icon: "chevron")
-        }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia." + page.rawValue)
-    }
     var body: some View {
-        UI.section(t("common_operations"))
-        VStack(spacing: 0) {
-            row("map_lab", .mapLab)
-            UI.rule
-            row("map_search", .mapSearch)
-            UI.rule
-            row("routes_planning", .routes)
-        }.toolPanel()
         UI.section(t("map_catalog"), aside: String(InspectorMapGuide.entries.count))
         InspectorInputField(t: t, title: t("directory_search"), placeholder: t("directory_search"),
             id: "mapDirectorySearch", text: $query, kind: .search)
@@ -108,7 +91,8 @@ struct InspectorMapGuide: Decodable, Identifiable {
         UI.section(t(InspectorMapGuide.groups[item.group]), aside: item.id)
         UI.row(item.title(t), hint: t(item.task == "navigation" ? "nav_notice" : "component_conditions")).toolPanel()
         if item.task == "search" && item.preset != "suggest" {
-            InspectorGuideSearchPage(screen: screen, preset: item.preset)
+            Button { screen.openQuery(item) } label: { UI.action(t("sample_query"), icon: "chevron") }
+                .accessibilityIdentifier("puntivia.guide.open").padding(.top, 12)
         }
         if item.task == "condition" || (item.task == "advanced" && item.destination == nil) {
             Text(t(item.task == "condition" ? "map_rights" : "advanced_resources")).font(UI.font(13)).padding(

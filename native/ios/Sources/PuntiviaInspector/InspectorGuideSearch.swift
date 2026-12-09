@@ -8,7 +8,11 @@ import SwiftUI
     private var service: PuntiviaSearch?
     private var ticket: Subscription?
     @Published var receipt = ""
+    @Published var operation = ""
+    @Published var providerCode: Int?
+    @Published var loading = false
     func close() {
+        if loading { receipt = "query_cancelled" }; loading = false
         ticket?.close()
         service?.close()
         ticket = nil
@@ -32,13 +36,13 @@ import SwiftUI
             }
             func submit<T>(_ query: MapQuery<T>, describe: @escaping (T) -> String?) throws {
                 ticket?.close()
-                receipt = t("request_pending")
+                operation = query.operation; providerCode = nil; loading = true; receipt = t("query_loading")
                 ticket = try service.submit(query, timeoutMs: 30000) { [weak self] result in
+                    self?.loading = false
                     switch result {
                     case .success(let response):
-                        self?.receipt =
-                            query.operation + " · " + String(response.providerCode) + "\n"
-                            + (response.value.flatMap(describe) ?? "—")
+                        self?.providerCode = response.providerCode
+                        self?.receipt = response.value.flatMap(describe) ?? t("field_absent")
                     case .failure(let error): self?.receipt = t.problem(error)
                     }
                 }
@@ -79,7 +83,8 @@ import SwiftUI
                 try submit(MapQueries.district(opt)) { $0.name }
             default: break
             }
-        } catch let error as LocationProblem { receipt = t.problem(error) } catch {
+        } catch let error as LocationProblem { loading = false; receipt = t.problem(error) } catch {
+            loading = false
             receipt = error.localizedDescription
         }
     }
@@ -108,6 +113,7 @@ import SwiftUI
             if needsCity { field("search_region", $city) }
             if needsPoint {
                 field("coord_input", $coordinate)
+                Text(screen.owner.runtime.coordinateSystem.displayName).font(UI.font(12)).foregroundColor(UI.color(.pvSub))
             } else {
                 field(preset == "bus" ? "line_uid" : preset == "weather" ? "district_code" : "search_term", $term)
             }
@@ -116,13 +122,15 @@ import SwiftUI
             UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
             query.run(preset, city: city, term: term, coordinate: coordinate, screen: screen)
         } label: {
-            UI.action(t("submit_query"), icon: "locate")
-        }.disabled(needsPoint ? coordinate.isEmpty : term.isEmpty || (needsCity && city.isEmpty))
+            UI.primary(t(query.loading ? "query_loading" : "submit_query"))
+        }.disabled(query.loading || (needsPoint ? coordinate.isEmpty : term.isEmpty || (needsCity && city.isEmpty)))
             .accessibilityIdentifier("puntivia.guide.query").padding(.top, 10)
-        UI.section(t("provider_receipt"))
-        UI.receipt(query.receipt.isEmpty ? t("recent_none") : query.receipt).accessibilityIdentifier(
-            "puntivia.guide.receipt"
-        )
+        UI.section(t("query_result"))
+        VStack(spacing: 0) {
+            UI.row(query.receipt.isEmpty ? t("recent_none") : query.receipt == "query_cancelled" ? t("query_cancelled") : query.receipt)
+            if let code = query.providerCode { UI.rule; UI.row(t("query_provider_code"), value: String(code)) }
+            if !query.operation.isEmpty { UI.rule; UI.row(t("query_operation"), hint: query.operation) }
+        }.toolPanel().accessibilityIdentifier("puntivia.guide.receipt")
         .onAppear {
             if coordinate.isEmpty, let point = screen.owner.mapScreen.fix?.coordinate {
                 coordinate = InspectorCoordinateText.format(point)

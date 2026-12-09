@@ -34,7 +34,7 @@ import SwiftUI
           case .stars: InspectorStarsPage(screen: screen, stars: owner.stars)
           case .twoPointDistance: InspectorDistancePage(screen: screen, pair: screen.distancePair)
           case .mapSearch: InspectorPlaceSearchPage(screen: screen, search: screen.placeSearch)
-          case .home, .locationLab: InspectorTaskMenu(screen: screen)
+          case .home: InspectorTaskMenu(screen: screen)
           case .geocoding, .reverseGeocoding, .coordinateConversion: InspectorCoordinateToolsPage(screen: screen)
           case .historyDiagnostics: historyHome
           case .historyRecord: if let record = screen.historyRecord { InspectorHistoryDetail(screen: screen, record: record) }
@@ -43,17 +43,23 @@ import SwiftUI
           case .nearby: nearby
           case .mapSettings: InspectorMapSettingsPage(screen: screen)
           case .preferences: InspectorPreferencesPage(screen: screen)
+          case .samples: InspectorCapabilitySamples(screen: screen)
+          case .sampleCluster, .sampleHeat, .sampleTrace: InspectorRenderSample(screen: screen, state: screen.mapTools)
+          case .sampleProjection: InspectorProjectionSample(screen: screen)
+          case .sampleFavorites: InspectorFavoriteSample(screen: screen)
+          case .sampleQuery: InspectorGuideSearchPage(screen: screen, preset: screen.queryPreset)
+          case .regionGeometry: if let shape = screen.geometry { InspectorRegionGeometry(screen: screen, shape: shape) }
           case .mapDirectory: InspectorMapDirectoryPage(screen: screen)
           case .guide: if let guide = screen.guide { InspectorGuidePage(screen: screen, item: guide) }
           case .requests: requests
         case .health: health
           case .offline: InspectorOfflinePage(screen: screen, state: owner.offlineMaps)
-          case .mapLab, .mapExamples, .routes, .navConditions:
+          case .mapLab, .routes, .navConditions:
             InspectorMapLabPage(screen: screen, state: screen.mapTools)
           case .fences, .fenceDetail, .fenceArchive, .fenceRecord:
             InspectorGeofencePage(screen: screen, state: owner.fences, journal: owner.fences.journal)
           case .services: InspectorBackgroundPage(screen: screen, state: owner.backgroundTask)
-          case .attached, .queries, .indoor, .weak, .components:
+          case .attached, .diagnostics, .components:
             InspectorLocationPage(screen: screen, state: screen.locationTools)
           default: InspectorConfigurationPage(screen: screen, editor: owner.configurationEditor)
           }
@@ -105,7 +111,10 @@ import SwiftUI
       destination(.components)
     }.toolPanel()
     InspectorToolComponents.section(t("reference_help"))
-    destination(.mapDirectory, "map_catalog", id: "mapDirectory").toolPanel()
+    VStack(spacing: 0) {
+      destination(.mapDirectory, "map_catalog", id: "mapDirectory"); InspectorToolComponents.rule
+      destination(.samples, hint: "samples_hint")
+    }.toolPanel()
   }
   @ViewBuilder private var nearby: some View {
     if let point = screen.lookupPoint {

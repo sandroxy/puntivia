@@ -51,7 +51,7 @@ final class InspectorViews {
     private final FrameLayout.LayoutParams cardParams, targetParams, toolbarParams, compassParams, dockParams;
     final View deviceMarker, selectedMarker;
     final LinearLayout drawingPanel, geometryActions;
-    final TextView geometryEdit, geometryRemove;
+    final TextView geometryEdit, geometryRemove, geometryTest;
     final ImageView drawingCrosshair, drawingRename;
     final TextView drawingTitle, drawingNote, drawingSave, drawingCancel, drawingAdd, drawingUndo, drawingVertices;
     private final FrameLayout.LayoutParams drawingParams;
@@ -232,6 +232,9 @@ final class InspectorViews {
         floating.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
         floating.setVerticalScrollBarEnabled(true);
         LinearLayout detailContent=column(); detailContent.addView(readings.content);
+        geometryTest=button(pv_region_test,"region.geometry",null);
+        InspectorActionButton.style(geometryTest,this,false,false,10,InspectorActionButton.Elevation.EMBEDDED);
+        detailContent.addView(geometryTest);geometryTest.setVisibility(View.GONE);
         geometryActions=row();geometryActions.setPadding(shadowGutter,dp(8),shadowGutter,dp(8));geometryActions.setVisibility(View.GONE);
         geometryEdit=button(pv_drawing_edit,"editSelectedObject",null);geometryRemove=button(pv_remove_object,"removeSelectedObject",null);
         InspectorActionButton.style(geometryEdit,this,false,false,10,InspectorActionButton.Elevation.EMBEDDED);

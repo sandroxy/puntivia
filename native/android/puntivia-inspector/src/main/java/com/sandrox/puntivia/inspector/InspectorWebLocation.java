@@ -51,7 +51,7 @@ final class InspectorWebLocation {
                 + ";border:0;border-radius:10px;min-height:48px;padding:12px 20px;font:600 16px system-ui}"
                 + "button:active{transform:scale(.98)}output{display:block;margin-top:16px;overflow-wrap:anywhere}output:empty{display:none}</style><button id='request'>" +
                 button + "</button><output id='result'></output><script>request.onclick=()=>navigator.geolocation.getCurrentPosition(" +
-                "p=>result.textContent=p.coords.latitude+', '+p.coords.longitude+' ±'+p.coords.accuracy+' m'," +
+                "p=>result.textContent=p.coords.longitude+', '+p.coords.latitude+' ±'+p.coords.accuracy+' m'," +
                 "e=>result.textContent=e.code+' '+e.message)</script>", "text/html", "UTF-8", null);
         InspectorDialog dialog = new InspectorDialog(host.ui);
         dialog.setTitle(R.string.pv_web_assistant);

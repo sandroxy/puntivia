@@ -18,13 +18,11 @@ final class InspectorMapDirectory {
     private final InspectorToolLayout layout;
     private final List<JSONObject> entries = new ArrayList<>();
     private final Set<Integer> expanded = new HashSet<>();
-    private final InspectorGuideSearch queries;
     private final Runnable showMap;
     private String search = "";
     private LinearLayout results;
     private JSONObject selected;
     InspectorMapDirectory(PuntiviaInspectorActivity host, InspectorTools tools, InspectorToolLayout layout) {
-        queries = new InspectorGuideSearch(host, layout);
         showMap = host::projectMap;
         this.tools = tools;
         this.layout = layout;
@@ -36,9 +34,6 @@ final class InspectorMapDirectory {
             throw new IllegalStateException("Invalid map guide resource", error);
         }
     }
-    void clear() {
-        queries.clear();
-    }
     String title() {
         return selected == null ? layout.u.s(pv_map_feature) : label(selected);
     }
@@ -47,11 +42,6 @@ final class InspectorMapDirectory {
         return item.optString(zh ? "name" : "en");
     }
     void show() {
-        layout.section(pv_common_operations);
-        LinearLayout tasks = layout.panel();
-        task(tasks, "map_lab", pv_map_lab, Page.MAP_LAB);
-        task(tasks, "map_search", pv_map_search, Page.MAP_SEARCH);
-        task(tasks, "route_preview", pv_routes_planning, Page.ROUTES);
         layout.section(pv_map_catalog);
         InspectorInputField field = new InspectorInputField(layout.u, layout.u.s(pv_directory_search), layout.u.s(pv_directory_search)).search();
         EditText input = field.edit;
@@ -120,7 +110,7 @@ final class InspectorMapDirectory {
                 .value(selected.optString("id"));
         String preset = selected.optString("preset");
         if (task.equals("search") && !preset.equals("suggest"))
-            queries.show(preset);
+            layout.button(layout.page,pv_sample_query,"guide.open",R.drawable.pv_chevron,()->tools.samples.openQuery(preset,label(selected)),false);
         Page target;
         switch (task) {
             case "mapfloor": target = Page.MAP_SETTINGS; break;
@@ -144,14 +134,12 @@ final class InspectorMapDirectory {
                 target = Page.NAV_CONDITIONS;
                 break;
             case "advanced":
-                target = Arrays.asList("cluster", "heat", "track", "trail", "motion").contains(preset) ? Page.MAP_LAB
-                                                                                                       : null;
+                target = preset.equals("cluster") ? Page.SAMPLE_CLUSTER : preset.equals("heat") ? Page.SAMPLE_HEAT : Arrays.asList("track","trail","motion").contains(preset) ? Page.SAMPLE_TRACE : null;
                 if (target == null)
                     layout.note(layout.u.s(pv_advanced_resources));
                 break;
             case "utilities":
-                target = preset.equals("convert") ? null : preset.equals("measure") ? Page.TWO_POINT_DISTANCE
-                        : preset.equals("contain") ? Page.MAP_EXAMPLES : Page.MAP_LAB;
+                target = preset.equals("measure") ? Page.TWO_POINT_DISTANCE : preset.equals("favorite") ? Page.SAMPLE_FAVORITES : preset.equals("contain") ? Page.MAP_LAB : null;
                 break;
             default:
                 target = (task.equals("canvas") && preset.equals("normal"))
@@ -163,9 +151,6 @@ final class InspectorMapDirectory {
             layout.button(
                     layout.page, task.equals("utilities") && preset.equals("measure") ? pv_two_point_distance : pv_use_native,
                     "guide.open", R.drawable.pv_chevron, () -> tools.open(target), false);
-        if (task.equals("utilities") && preset.equals("measure"))
-            layout.button(layout.page, pv_map_geometry_analysis, "guide.geometry", R.drawable.pv_chevron,
-                    () -> tools.open(Page.MAP_EXAMPLES), false);
         layout.button(layout.page, pv_guide_entry, "guide.provider", R.drawable.pv_chevron, () -> {
             Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(selected.optString("url")));
             if (intent.resolveActivity(layout.u.context.getPackageManager()) != null)

@@ -247,7 +247,6 @@
 "profile_no_fix" = "收到回调 · 尚无可用位置";
 "location_capabilities" = "定位能力";
 "attached_result" = "定位附加结果";
-"position_query" = "位置查询";
 "fence_monitor" = "地理围栏";
 "provider_services" = "后台定位";
 "sample_input" = "样本与坐标系";
@@ -288,7 +287,6 @@
 "coverage_yes" = "在供应商覆盖范围内";
 "coverage_no" = "不在供应商覆盖范围内";
 "reference_input" = "公共参考点";
-"query_input" = "输入坐标";
 "open_background" = "开始后台定位";
 "stop_background" = "停止后台定位";
 "alert_location" = "位置提醒";
@@ -298,8 +296,6 @@
 "sample_attached_hint" = "附加字段取决于本次定位配置与供应商回包。";
 "operating_hint" = "需要使用定位客户端时，请先开始观测。";
 "sample_scope" = "使用设备点";
-"beijing_input" = "北京参考点";
-"tokyo_input" = "东京参考点";
 "fence_geometry" = "围栏几何";
 "name_district" = "行政区";
 "edit_coordinates" = "经度,纬度";
@@ -315,8 +311,6 @@
 "maps_section" = "地图能力";
 "map_objects" = "地图对象";
 "drawn_objects" = "地图对象";
-"draw_sample" = "绘制参考点线面";
-"replace_sample" = "更新参考点线面";
 "clear_objects" = "清除未星标对象";
 "map_place" = "底图地点";
 "map_tap_coordinate" = "地图坐标";
@@ -367,9 +361,6 @@
 "map_select_route" = "路线";
 "sdk_ready" = "底图已就绪";
 "map_utilities" = "空间工具";
-"map_geometry_analysis" = "面积与包含关系";
-"map_favorites" = "收藏地点";
-"map_store_point" = "收藏参考点";
 "map_delete_saved" = "移除本次收藏";
 "map_hide_render" = "移除当前图层";
 "map_choose_guide" = "地图能力";
@@ -399,8 +390,6 @@
 "reset_display" = "恢复默认显示";
 "reset_host" = "恢复跟随宿主";
 "tools_home" = "工具首页";
-"workbench_location" = "进阶工具";
-"workbench_map" = "地图能力";
 "request_origin" = "请求来源";
 "logical_request" = "定位请求";
 "record_expired" = "本次请求记录已过期。";
@@ -441,8 +430,6 @@
 "map_settings" = "地图配置";
 "timing_recovery" = "等待与更新";
 "common_operations" = "常用操作";
-"indoor_service" = "室内定位";
-"offline_location" = "弱网与上次位置";
 "provider_result" = "定位回包";
 "routes_planning" = "路线规划";
 "layer_group" = "底图与图层";
@@ -471,7 +458,6 @@
 "cancelled_state" = "已取消";
 "failed_state" = "失败";
 "new_receipts" = "本次请求尚无回包";
-"location_checks" = "回包与查询";
 "service_checks" = "服务与观测";
 "param_intent" = "请求配置";
 "no_filter" = "无位移过滤";
@@ -507,7 +493,6 @@
 "component_loc" = "定位组件";
 "capability_building" = "建筑覆盖";
 "no_indoor_evidence" = "本条回包未提供建筑覆盖证据";
-"ios_offline_notice" = "此版本没有显式离线请求入口。上次采用的定位保留原始时间。";
 "component_build" = "构建依赖";
 "component_run" = "运行时 SDK 版本";
 "fence_status" = "供应商状态";
@@ -579,10 +564,8 @@
 "hint_callback_android" = "对照回包类型、定位来源和采样时间";
 "hint_callback_ios" = "对照系统定位的精度授权与采样时间";
 "hint_attached" = "地址、位置描述、周边地点与区域";
-"hint_query" = "网络热点、样本风险、覆盖范围与米制投影";
 "hint_fence" = "注册对象与事件记录";
 "hint_service" = "启动、停止和授权变化";
-"hint_indoor" = "包型、建筑覆盖、实际模式与设备楼层";
 "hint_component" = "运行版本、所需组件和设备证据";
 "hint_places" = "按关键词查找附近或指定城市的地点";
 "hint_routes" = "算路、比较及预览路线";
@@ -592,7 +575,6 @@
 "parameter_configuration" = "参数配置";
 "map_tasks" = "地图任务";
 "resources" = "地图资源";
-"specialized_checks" = "专项验证";
 "application_preferences" = "通用";
 "host_environment" = "权限与运行环境";
 "reference_help" = "参考资料";
@@ -658,13 +640,7 @@
 "map_config_hint" = "启动视野、图层与手势";
 "objects_hint" = "在主地图绘制、编辑和查看对象";
 "long_tasks" = "持续任务";
-"advanced_hint" = "坐标计算、环境诊断和 SDK 样例";
-"map_checks" = "地图验证";
-"examples_hint" = "使用示例数据验证渲染、几何运算和收藏。结果显示在主地图。";
 "embedded_request_hint" = "为宿主会话创建独立诊断订阅";
-"host_services" = "宿主协作";
-"host_services_hint" = "系统网络设置、临近提醒与 Web 定位";
-"map_examples" = "地图样例与运算";
 "route_mode" = "出行方式";
 "plan_route" = "规划";
 "search_action" = "搜索";
@@ -718,9 +694,7 @@
 
 "current_address" = "查询当前点地址";
 
-"examples_current_hint" = "示例围绕当前位置绘制；没有定位时，请先在地图选点。";
 
-"clear_example" = "移除示例覆盖物";
 
 
 
@@ -1222,3 +1196,81 @@
 
 "offline_province_unknown" = "省级合集";
 "offline_province_package" = "%@合集";
+
+"location_monitoring" = "定位与监测";
+"location_diagnostics" = "定位诊断";
+"diagnostics_hint" = "核对定位状态、回包与相关观测";
+"capability_samples" = "能力样例";
+"samples_hint" = "地图呈现、专项查询与宿主协作";
+"sample_cluster" = "点聚合";
+"sample_heat" = "热力图";
+"sample_trace" = "轨迹回放";
+"sample_projection" = "坐标投影";
+"sample_favorites" = "SDK 收藏";
+"sample_query" = "专项查询";
+"sample_reminder" = "接近提醒";
+"sample_web" = "Web 定位";
+"sample_rendering" = "地图呈现";
+"sample_coordinates" = "坐标运算";
+"sample_host" = "宿主协作";
+"sample_queries" = "专项查询";
+"sample_render_hint" = "围绕所选点或当前位置生成样例，切到地图即可查看。不会记录或模拟设备位置。";
+"sample_start" = "显示样例";
+"sample_end" = "结束样例";
+"sample_active" = "样例已显示，可切到地图查看";
+"sample_ended" = "样例已结束";
+"sample_none" = "尚未显示样例";
+"sample_replaced" = "当前显示的是另一种样例";
+"projection_hint" = "BD-09MC 使用米表示东向、北向投影坐标，不是经纬度。";
+"projection_easting" = "东向坐标（米）";
+"projection_northing" = "北向坐标（米）";
+"projection_run" = "计算投影";
+"sample_point" = "选择地点";
+"favorites_hint" = "此处管理 SDK 收藏，与应用星标独立。仅能删除本样例创建的记录。";
+"favorite_add" = "添加样例收藏";
+"favorite_empty" = "暂无 SDK 收藏";
+"favorite_owned" = "本样例创建";
+"favorite_external" = "其他来源 · 只读";
+"favorite_remove_failed" = "SDK 未删除该记录，请刷新后重试";
+"favorite_add_failed" = "SDK 未确认添加成功";
+"diagnostic_state" = "请求状态";
+"diagnostic_observing" = "正在观察定位回包";
+"diagnostic_paused" = "当前未请求定位";
+"diagnostic_sample" = "最近定位结果";
+"diagnostic_network" = "网络观测";
+"diagnostic_indoor" = "室内观测";
+"diagnostic_risk" = "SDK 风险指标";
+"diagnostic_risk_hint" = "指标来自这条定位结果，不能单独用来判定异常原因。";
+"diagnostic_raw_state" = "SDK 状态码";
+"diagnostic_waiting" = "等待 SDK 回调";
+"diagnostic_cached" = "SDK 上次位置";
+"diagnostic_read_at" = "读取时间";
+"diagnostic_offline_hint" = "请求返回码只代表提交情况；是否离线定位，以后续回包来源为准。";
+"diagnostic_request_code" = "请求返回码";
+"diagnostic_not_sent" = "SDK 未接受本次请求";
+"diagnostic_unavailable" = "当前尚无可用客户端";
+"region_geometry" = "区域运算";
+"region_geometry_hint" = "判断坐标与区域的几何关系，不代表围栏事件或实际人员位置。";
+"region_inside" = "坐标位于区域内";
+"region_outside" = "坐标位于区域外";
+"region_test" = "判断点是否在区域内";
+"region_area" = "面积";
+"reminder_hint" = "接近提醒与地理围栏独立。离开本页或切到后台时停止。";
+"reminder_start" = "开始提醒";
+"reminder_stop" = "停止提醒";
+"reminder_running" = "正在等待接近回调";
+"sample_web_hint" = "由原生定位 SDK 为本地网页提供位置；关闭网页后释放绑定。";
+"query_result" = "查询结果";
+"query_provider_code" = "SDK 返回码";
+"query_operation" = "请求接口";
+
+"sample_delete" = "删除";
+"sample_refresh" = "刷新";
+"location_source_system" = "系统定位";
+"location_source_gnss" = "卫星定位";
+"location_source_wifi" = "Wi-Fi 定位";
+"location_source_cellular" = "基站定位";
+"location_source_network" = "网络定位";
+"location_source_offline" = "离线定位";
+"location_source_cache" = "缓存位置";
+"location_source_unknown" = "未声明来源";

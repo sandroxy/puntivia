@@ -32,6 +32,7 @@ import SwiftUI
     private let drawingCrosshair = UIImageView()
     private let drawingRename = UIButton(type: .system)
     private let geometryActions = UIStackView()
+    private let geometryTest = InspectorActionButton(primary: false, compact: true, elevated: false)
     private let geometryEdit = InspectorActionButton(primary: false, compact: true, elevated: false)
     private let geometryRemove = InspectorActionButton(primary: false, compact: true, elevated: false)
     private var renderedSelection: GeoPoint?
@@ -186,6 +187,14 @@ import SwiftUI
             guard let self, let shape = self.context.shape else { return }
             self.owner.mapTools(for: .mapLab).deleteDrawing(shape)
         }, for: .touchUpInside)
+        geometryTest.setTitle(t("region_test"), for: .normal)
+        geometryTest.accessibilityIdentifier = "puntivia.region.geometry"
+        geometryTest.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        geometryTest.addAction(UIAction { [weak self] _ in
+            guard let self, let shape = self.context.shape else { return }
+            self.owner.openRegionGeometry(shape)
+        }, for: .touchUpInside)
+        sheet.details.addArrangedSubview(geometryTest)
         sheet.details.addArrangedSubview(geometryActions)
         readings.radius.addAction(UIAction { [weak self] _ in
             if let self { self.editRadius(from: self) {} }
@@ -972,6 +981,9 @@ import SwiftUI
         sheet.header.accessibilityLabel = t(expanded ? "collapse" : "expand")
         sheet.header.accessibilityValue = [title, subtitle, shown.map(t.point) ?? ""].joined(separator: ". ")
         var fields: [(String, String)] = [], technical: [(String, String)] = []
+        if let object, [.polygon, .circle].contains(object.kind) {
+            fields.append(("region_area", InspectorRegionMeasure.text(object, runtime: owner.runtime, t: t)))
+        }
         if let history {
             fields = [("history_result", t.historyOutcome(history.outcome)),
                       ("history_sampled", history.fields["sampledAtMs"].flatMap(Int64.init).map(t.historyTime) ?? t("field_absent")),
@@ -997,6 +1009,7 @@ import SwiftUI
         readings.radius.isHidden = !referenceArea
         readings.render(point: allowed ? shown : nil, picked: picked, label: spoken, fields: allowed ? fields : [], technical: technical, text: t)
         geometryActions.isHidden = object == nil
+        geometryTest.isHidden = object == nil || ![.polygon, .circle].contains(object!.kind)
         readings.showGeometry(object != nil && object?.kind != .point)
         readings.star.isEnabled = object.map { !owner.drawings.changing.contains($0.id) } ?? true
         geometryEdit.setTitle(t(object?.kind == .point ? "star_edit_point" : "drawing_edit"), for: .normal)

@@ -450,11 +450,15 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     func mapTools(for page: InspectorToolsScreen.Page) -> InspectorMapLab {
         let family = [.routes, .navConditions].contains(page) ? "routes"
             : page == .mapSearch ? "places"
-            : page == .mapExamples ? "examples" : "objects"
+            : page.isMapSample ? "examples" : "objects"
         if let workspace = mapWorkspaces[family] { return workspace }
         let workspace = InspectorMapLab(owner: self); mapWorkspaces[family] = workspace; return workspace
     }
     private func closeMapWorkspaces() { mapWorkspaces.values.forEach { $0.close() } }
+    func openRegionGeometry(_ shape: InspectorDrawing.Shape) {
+        let next = InspectorToolsScreen(owner: self, page: .regionGeometry)
+        next.geometry = shape; navigation.pushViewController(next, animated: false); selectTab(1)
+    }
     func openMapTool(_ page: InspectorToolsScreen.Page) {
         if let existing = navigation.viewControllers.compactMap({ $0 as? InspectorToolsScreen }).first(where: { $0.page == page }) {
             navigation.popToViewController(existing, animated: selectedIndex == 1)

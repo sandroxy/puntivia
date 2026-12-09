@@ -44,7 +44,6 @@ import SwiftUI
                 .accessibilityIdentifier("puntivia.mapOutcome").padding(.bottom, 8) }
             switch screen.page {
             case .mapLab: objects
-            case .mapExamples: examples
             case .routes: routes
             default: EmptyView()
             }
@@ -55,30 +54,6 @@ import SwiftUI
         }
     }
     private var objects: some View { InspectorDrawingList(screen: screen, state: state, drawings: drawings, stars: screen.owner.stars) }
-    @ViewBuilder private var examples: some View {
-        Text(t("examples_current_hint")).font(InspectorToolComponents.font(12)).foregroundColor(InspectorToolComponents.color(.pvSub)).padding(.bottom, 10)
-        VStack(spacing: 0) {
-            action("draw_sample") { try state.draw(update: false) }
-            InspectorToolComponents.rule
-            action("replace_sample") { try state.draw(update: true) }
-            InspectorToolComponents.rule
-            action("clear_example") { try state.clearExampleObjects() }
-        }.toolPanel()
-        InspectorToolComponents.section(t("map_assets"))
-        VStack(spacing: 0) {
-            ForEach(["map_check_grid", "map_heat_toggle", "map_run_trace", "map_hide_render"], id: \.self) { key in
-                action(key) { try state.examples?.run(key) }
-                if key != "map_hide_render" { InspectorToolComponents.rule }
-            }
-        }.toolPanel()
-        InspectorToolComponents.section(t("map_utilities"))
-        VStack(spacing: 0) {
-            ForEach(["map_geometry_analysis", "map_favorites", "map_store_point", "map_delete_saved"], id: \.self) { key in
-                action(key) { try state.examples?.run(key) }
-                if key != "map_delete_saved" { InspectorToolComponents.rule }
-            }
-        }.toolPanel()
-    }
     @ViewBuilder private var routes: some View {
         VStack(spacing: 0) {
             InspectorPlaceRow(screen: screen, title: t("choose_start"), id: "routeOrigin", place: state.originPlace) { place in state.perform { try state.setEndpoint(start: true, place: place) } }

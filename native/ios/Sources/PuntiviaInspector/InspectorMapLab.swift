@@ -88,7 +88,7 @@ import UIKit
     func open(on screen: InspectorToolsScreen) {
         self.screen = screen; self.page = screen.page
         open()
-        if let map, examples == nil, [.mapLab, .mapExamples].contains(page) {
+        if let map, examples == nil, page.isMapSample {
             perform { examples = try InspectorMapExamples(state: self, map: map) }
         }
     }
@@ -97,7 +97,7 @@ import UIKit
         perform {
             let surface = try owner.mapScreen.toolSurface(for: self)
             map = surface
-            if [.mapLab, .mapExamples].contains(page) { examples = try InspectorMapExamples(state: self, map: surface) }
+            if page.isMapSample { examples = try InspectorMapExamples(state: self, map: surface) }
             ready = surface.isReady
             if page == .routes { search = try PuntiviaSearch(runtime: runtime) }
             if page == .routes && origin.isEmpty {
@@ -419,11 +419,6 @@ import UIKit
         owner.mapScreen.endRouteContext()
         message = t("route_removed")
     }
-    func clearExampleObjects() throws {
-        for id in ["area", "path", "origin", "destination"] { try map?.removeObject(id) }
-        try examples?.clear()
-        message = t("clear_example")
-    }
     private func coordinates(_ p: GeoPoint) -> String {
         InspectorCoordinateText.format(p)
     }
@@ -433,17 +428,6 @@ import UIKit
         let node = BMKPlanNode()
         node.pt = CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
         return node
-    }
-    func draw(update: Bool) throws {
-        guard let map else { return }
-        let a = try example(0, 0), b = try example(update ? 0.00178 : 0.00098, 0.00103)
-        let c = try example(0.00048, 0.00253), path = [a, b, c]
-        try map.putObject("area", .polygon(path, fill: .systemGreen.withAlphaComponent(0.18), stroke: .systemGreen, width: 2), order: 1)
-        try map.putObject("path", .line(path, color: owner.display.accent, width: 3), order: 2)
-        try InspectorGeometryRenderer.marker("origin", point: a, on: map, accent: owner.display.accent, title: t("input_start"))
-        try InspectorGeometryRenderer.marker("destination", point: c, on: map, accent: owner.display.accent, title: t("input_end"))
-        focusExample(b, zoom: 16)
-        message = map.objectIdentifiers.joined(separator: " · ")
     }
     func clearObjects() throws {
         guard !drawings.unsavedObjects.contains(where: { owner.fences.protects($0.regionID) }) else { geometryNotice(t("fence_locked"), error: true); return }
