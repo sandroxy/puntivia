@@ -82,6 +82,7 @@ extension UIColor {
         path.addLine(to: CGPoint(x: 19.5, y: 8.5)); path.close(); UIColor.black.setFill(); path.fill()
       }.withRenderingMode(.alwaysTemplate)
     }
+    if name == "refresh" { return UIImage(systemName: "arrow.clockwise", withConfiguration: UIImage.SymbolConfiguration(pointSize: size, weight: .medium)) }
     if name == "undo" { return UIImage(systemName: "arrow.uturn.backward", withConfiguration: UIImage.SymbolConfiguration(pointSize: size, weight: .medium)) }
     guard let source = UIImage(named: "pv_" + name, in: .module, compatibleWith: nil) else {
       return nil

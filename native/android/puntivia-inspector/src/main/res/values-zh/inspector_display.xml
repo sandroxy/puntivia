@@ -155,7 +155,7 @@
     <string name="pv_provider_service">供应商服务</string>
     <string name="pv_nearby_places">周边地点</string>
     <string name="pv_point_details">点位详情</string>
-    <string name="pv_reverse_source">按此坐标独立逆查</string>
+    <string name="pv_reverse_source">查询位置</string>
     <string name="pv_provider_label">SDK 原始码</string>
     <string name="pv_geo_axes">经纬度</string>
     <string name="pv_point_source">点位来源</string>

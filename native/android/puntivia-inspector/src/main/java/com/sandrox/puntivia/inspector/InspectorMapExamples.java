@@ -17,7 +17,7 @@ final class InspectorMapExamples {
     private final Set<String> clusterIds = new HashSet<>();
     private boolean clustering, active = true;
     private int gridZoom = -1, generation;
-    String activeOperation;
+    String activeOperation, message = "";
     InspectorMapExamples(PuntiviaInspectorActivity host, InspectorMapLab page, InspectorToolLayout layout, PuntiviaMap map) {
         this.host = host; this.page = page; this.layout = layout; this.map = map;
     }
@@ -25,12 +25,13 @@ final class InspectorMapExamples {
         points.clear();
         for (int i = 0; i < 12; i++) points.put("p" + i, page.example((i / 4) * .00065 + (i % 4) * .000003, (i / 4) * .0013 + (i % 4) * .000005));
     }
+    private void status(String value) { message = value; page.exampleStatus(value); }
     void run(String operation) {
-        if(operation.equals("end")){clear();page.exampleStatus(host.ui.s(pv_sample_ended));return;}
+        if(operation.equals("end")){clear();status("");return;}
         seed();clear();
         switch(operation){
             case "cluster": clustering=true;focus();updateGrid();break;
-            case "heat":map.rendering.heatmap(new HeatMap.Builder().data(coordinates()).build());focus();page.exampleStatus(host.ui.s(pv_map_data_points)+" · "+points.size());break;
+            case "heat":map.rendering.heatmap(new HeatMap.Builder().data(coordinates()).build());focus();status(host.ui.s(pv_map_data_points)+" · "+points.size());break;
             case "trace":showTrace();break;
             default:throw new IllegalArgumentException("Unknown rendering sample");
         }
@@ -55,19 +56,19 @@ final class InspectorMapExamples {
             map.objects.text(id, group.center, String.valueOf(group.members.size()), host.ui.accent, 18, 6);
             clusterIds.add(id);
         }
-        page.exampleStatus(host.ui.s(pv_map_data_points) + " · " + points.size() + "\n" + host.ui.s(pv_map_groups_count) + " · " + clusters.size());
+        status(host.ui.s(pv_map_data_points) + " · " + points.size() + "\n" + host.ui.s(pv_map_groups_count) + " · " + clusters.size());
     }
     private void showTrace() {
-        seed(); clear(); int attempt = generation;
+        int attempt = generation;
         map.rendering.trace("reference", new TraceOptions().points(coordinates()).color(host.ui.accent).width(host.ui.dp(4))
                 .animate(true).animationTime(2200), new TraceAnimationListener() {
             public void onTraceAnimationUpdate(float progress) {}
             public void onTraceUpdatePosition(LatLng point) {}
             public void onTraceAnimationFinish() {
-                host.runOnUiThread(() -> { if (active && generation == attempt) page.exampleStatus(host.ui.s(pv_map_finish_trace)); });
+                host.runOnUiThread(() -> { if (active && generation == attempt) status(host.ui.s(pv_map_finish_trace)); });
             }
         });
-        focus(); page.exampleStatus(host.ui.s(pv_map_trace) + " · " + points.size());
+        focus(); status(host.ui.s(pv_map_trace) + " · " + points.size());
     }
     void clear() {
         generation++; clustering = false; gridZoom = -1; activeOperation=null;

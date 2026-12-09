@@ -8,7 +8,7 @@ import java.util.Locale;
 final class InspectorRegionGeometry {
     private static String signature;
     private static double cachedArea;
-    static String area(PuntiviaInspectorActivity host, InspectorDrawing.Shape shape) {
+    static String signature(InspectorDrawing.Shape shape) {
         StringBuilder key = new StringBuilder(shape.type + ":" + shape.radiusMeters);
         for (GeoPoint point : shape.points)
             key.append(';')
@@ -17,14 +17,18 @@ final class InspectorRegionGeometry {
                 .append(point.longitude)
                 .append(',')
                 .append(point.latitude);
-        if (!key.toString().equals(signature)) {
+        return key.toString();
+    }
+    static String area(PuntiviaInspectorActivity host, InspectorDrawing.Shape shape) {
+        String key = signature(shape);
+        if (!key.equals(signature)) {
             if (shape.type == 3)
                 cachedArea = Math.PI * shape.radiusMeters * shape.radiusMeters;
             else
                 try (MapUtilities tools = new MapUtilities(host, host.runtime)) {
                     cachedArea = tools.areaSquareMeters(shape.points);
                 }
-            signature = key.toString();
+            signature = key;
         }
         return String.format(Locale.getDefault(), "%.1f m²", cachedArea);
     }

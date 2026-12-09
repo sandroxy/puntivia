@@ -71,7 +71,7 @@ struct InspectorMapGuide: Decodable, Identifiable {
                     UI.rule
                 }
             }
-        }.toolPanel()
+        }.toolPanel().padding(.top, 14)
         if !query.isEmpty
             && !InspectorMapGuide.entries.contains(where: {
                 [$0.id, $0.name, $0.en].joined(separator: " ").localizedCaseInsensitiveContains(query)
@@ -91,27 +91,27 @@ struct InspectorMapGuide: Decodable, Identifiable {
         UI.section(t(InspectorMapGuide.groups[item.group]), aside: item.id)
         UI.row(item.title(t), hint: t(item.task == "navigation" ? "nav_notice" : "component_conditions")).toolPanel()
         if item.task == "search" && item.preset != "suggest" {
-            Button { screen.openQuery(item) } label: { UI.action(t("sample_query"), icon: "chevron") }
-                .accessibilityIdentifier("puntivia.guide.open").padding(.top, 12)
+            Button { screen.openQuery(item) } label: { UI.row(t("sample_query"), icon: "chevron") }
+                .buttonStyle(InspectorRowStyle()).toolPanel().accessibilityIdentifier("puntivia.guide.open").padding(.top, 12)
         }
         if item.task == "condition" || (item.task == "advanced" && item.destination == nil) {
             Text(t(item.task == "condition" ? "map_rights" : "advanced_resources")).font(UI.font(13)).padding(
                 .vertical, 8)
         }
         if item.id == "I01" {
-            Button { screen.showMap() } label: { UI.action(t("use_native"), icon: "chevron") }
-                .accessibilityIdentifier("puntivia.guide.open").padding(.top, 12)
+            Button { screen.showMap() } label: { UI.row(t("map"), icon: "chevron") }
+                .buttonStyle(InspectorRowStyle()).toolPanel().accessibilityIdentifier("puntivia.guide.open").padding(.top, 12)
         } else if let page = item.destination {
             Button {
                 screen.open(page)
             } label: {
-                UI.action(t("use_native"), icon: "chevron")
+                UI.row(t(page.rawValue), icon: "chevron")
             }
-            .accessibilityIdentifier("puntivia.guide.open").padding(.top, 12)
+            .buttonStyle(InspectorRowStyle()).toolPanel().accessibilityIdentifier("puntivia.guide.open").padding(.top, 12)
         }
         if let url = URL(string: item.url) {
-            Link(t("guide_entry"), destination: url).font(UI.font(14, .semibold)).frame(minHeight: 44).foregroundColor(
-                .accentColor).accessibilityIdentifier("puntivia.guide.provider")
+            Link(destination: url) { UI.row(t("guide_entry"), icon: "chevron") }
+                .buttonStyle(InspectorRowStyle()).toolPanel().padding(.top, 12).accessibilityIdentifier("puntivia.guide.provider")
         }
     }
 }

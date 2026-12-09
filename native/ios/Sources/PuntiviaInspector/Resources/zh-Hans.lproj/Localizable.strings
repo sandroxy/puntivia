@@ -524,7 +524,7 @@
 "provider_service" = "供应商服务";
 "nearby_places" = "周边地点";
 "point_details" = "点位详情";
-"reverse_source" = "按此坐标独立逆查";
+"reverse_source" = "查询位置";
 "provider_label" = "SDK 原始码";
 "geo_axes" = "经纬度";
 "point_source" = "点位来源";
@@ -1225,7 +1225,7 @@
 "projection_easting" = "东向坐标（米）";
 "projection_northing" = "北向坐标（米）";
 "projection_run" = "计算投影";
-"sample_point" = "选择地点";
+"sample_point" = "地点";
 "favorites_hint" = "此处管理 SDK 收藏，与应用星标独立。仅能删除本样例创建的记录。";
 "favorite_add" = "添加样例收藏";
 "favorite_empty" = "暂无 SDK 收藏";
@@ -1274,3 +1274,8 @@
 "location_source_offline" = "离线定位";
 "location_source_cache" = "缓存位置";
 "location_source_unknown" = "未声明来源";
+
+"favorite_added" = "已添加样例收藏";
+"favorite_removed" = "已删除样例收藏";
+"diagnostic_mock" = "模拟位置风险";
+"sample_status" = "样例状态";

@@ -21,6 +21,8 @@ final class InspectorMapReadings {
     private final TextView empty, observationTitle, technicalTitle;
     private final Facts essentials, observations, technical;
     private final TextView[] axes = new TextView[2], values = new TextView[2];
+    private int starLabel;
+    private boolean starred;
     InspectorMapReadings(InspectorViews ui) {
         u = ui; content = u.column(); content.setPadding(0, 0, 0, u.dp(8));
         coordinates = u.row(); coordinates.setPadding(0, u.dp(10), 0, 0);
@@ -84,7 +86,7 @@ final class InspectorMapReadings {
         words.setTag("puntivia." + (picked ? "selection" : "sample")); words.setContentDescription(spoken);
         copy.setTag("puntivia." + (picked ? "copyPick" : "copy")); copy.setContentDescription(u.s(picked ? pv_copy_pick : pv_copy));
         address.setTag("puntivia." + (picked ? "pickedAddress" : "deviceAddress"));
-        Set<Integer> primary = new HashSet<>(Arrays.asList(pv_sampled, pv_received, pv_accuracy, pv_history_sampled, pv_history_received,
+        Set<Integer> primary = new HashSet<>(Arrays.asList(pv_region_area, pv_sampled, pv_received, pv_accuracy, pv_history_sampled, pv_history_received,
                 pv_history_accuracy, pv_history_result, pv_target_distance, pv_device_fix, pv_device_time));
         List<Pair<Integer,String>> main = new ArrayList<>(), more = new ArrayList<>(), raw = new ArrayList<>();
         for (Pair<Integer,String> field : fields) {
@@ -93,7 +95,25 @@ final class InspectorMapReadings {
         }
         raw.addAll(extra); essentials.render(main); observations.render(more); technical.render(raw); updateGroups();
     }
-    void showGeometry(boolean geometry) { if(geometry){empty.setVisibility(View.GONE);star.setVisibility(View.VISIBLE);nearby.setVisibility(View.GONE);} }
+    void showGeometry(boolean geometry) {
+        content.setPadding(content.getPaddingLeft(), content.getPaddingTop(), content.getPaddingRight(), geometry ? 0 : u.dp(8));
+        if (geometry) { empty.setVisibility(View.GONE); star.setVisibility(View.VISIBLE); nearby.setVisibility(View.GONE); }
+    }
+    void starLabel(int label, boolean saved) {
+        if (starLabel == label && starred == saved) return;
+        starLabel = label; starred = saved;
+        android.graphics.drawable.Drawable icon = u.context.getDrawable(saved ? R.drawable.pv_star_filled : R.drawable.pv_star).mutate();
+        icon.setBounds(0, 0, u.dp(18), u.dp(18));
+        android.text.SpannableString title = new android.text.SpannableString("\uFFFC " + u.s(label));
+        title.setSpan(new android.text.style.ImageSpan(icon, android.text.style.ImageSpan.ALIGN_BOTTOM) {
+            @Override public void draw(android.graphics.Canvas canvas, CharSequence text, int start, int end,
+                float x, int top, int y, int bottom, android.graphics.Paint paint) {
+                icon.setTint(star.getCurrentTextColor());
+                super.draw(canvas, text, start, end, x, top, y, bottom, paint);
+            }
+        }, 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        star.setText(title); star.setContentDescription(u.s(label));
+    }
     private void updateGroups() {
         observationTitle.setVisibility(observations.count == 0 ? View.GONE : View.VISIBLE);
         technicalTitle.setVisibility(technical.count == 0 ? View.GONE : View.VISIBLE);

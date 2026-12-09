@@ -80,16 +80,15 @@ import SwiftUI
   }
   @ViewBuilder private var diagnostics: some View {
     InspectorToolComponents.section(t("diagnostic_state"))
-    HStack(spacing: 0) {
-      InspectorToolComponents.row(
+    InspectorToolComponents.row(
         t(state.watch == nil ? "diagnostic_paused" : "diagnostic_observing"),
         hint: state.diagnosticError)
-      Button {
+      .padding(.trailing, 44)
+      .overlay(alignment: .trailing) {
+      InspectorObjectRow<EmptyView>.action("refresh", title: t("sample_refresh"), id: "diagnostic.retry") {
         state.releaseForeground()
         state.startDiagnostics(retry: true)
-      } label: {
-        Image(systemName: "arrow.clockwise").frame(width: 44, height: 52)
-      }.accessibilityLabel(t("sample_refresh")).accessibilityIdentifier("puntivia.diagnostic.retry")
+      }
     }.toolPanel().accessibilityIdentifier("puntivia.diagnosticState")
     if !screen.owner.ready {
       Button(action: screen.owner.accessAction) { InspectorToolComponents.action(t("access_tab")) }
@@ -118,10 +117,11 @@ import SwiftUI
       }
     }.toolPanel().accessibilityIdentifier("puntivia.diagnosticSample")
     InspectorToolComponents.section(t("diagnostic_network"))
-    InspectorToolComponents.row(
-      t("diagnostic_raw_state"), value: state.networkValue ?? t("field_absent"),
-      hint: state.networkAt.map { t("received") + " · " + t.clock($0) }
-    ).toolPanel()
+    VStack(spacing: 0) {
+      InspectorToolComponents.row(t("diagnostic_raw_state"), value: state.networkValue ?? t("field_absent"))
+      InspectorToolComponents.rule
+      InspectorToolComponents.row(t("received"), value: state.networkAt.map(t.clock) ?? t("field_absent"))
+    }.toolPanel()
     InspectorToolComponents.section(t("diagnostic_indoor"))
     VStack(spacing: 0) {
       InspectorToolComponents.row(
@@ -139,10 +139,12 @@ import SwiftUI
     }.toolPanel()
     InspectorToolComponents.section(t("diagnostic_risk"))
     InspectorToolComponents.row(
-      "mockProbability",
+      t("diagnostic_mock"),
       value: state.fix?.details.supplement.providerFields["mockProbability"] ?? t("field_absent"),
-      hint: t("diagnostic_risk_hint")
+      hint: "mockProbability"
     ).toolPanel()
+    Text(t("diagnostic_risk_hint")).font(InspectorToolComponents.font(12))
+      .foregroundColor(InspectorToolComponents.color(.pvSub)).padding(.top, 8)
   }
 
 }

@@ -26,7 +26,7 @@ final class InspectorViews {
     final InspectorPalette palette;
     final int ink, muted, accent, tint, canvas, surface, outline, dock, dockText, selectedColor;
     final FrameLayout root, body, mapPage, mapSlot;
-    final InspectorToolSurface[] toolPages = new InspectorToolSurface[3];
+    final InspectorToolSurface[] toolPages = new InspectorToolSurface[4];
     private int navigationBottom, keyboardBottom;
     final LinearLayout tabs, card, header, toolbar, routeJourney, routeTimeline;
     final ScrollView floating;
@@ -234,8 +234,11 @@ final class InspectorViews {
         LinearLayout detailContent=column(); detailContent.addView(readings.content);
         geometryTest=button(pv_region_test,"region.geometry",null);
         InspectorActionButton.style(geometryTest,this,false,false,10,InspectorActionButton.Elevation.EMBEDDED);
-        detailContent.addView(geometryTest);geometryTest.setVisibility(View.GONE);
-        geometryActions=row();geometryActions.setPadding(shadowGutter,dp(8),shadowGutter,dp(8));geometryActions.setVisibility(View.GONE);
+        LinearLayout.LayoutParams testBounds = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
+        testBounds.leftMargin = testBounds.rightMargin = shadowGutter;
+        testBounds.topMargin = dp(10);
+        detailContent.addView(geometryTest, testBounds);geometryTest.setVisibility(View.GONE);
+        geometryActions=row();geometryActions.setPadding(shadowGutter,dp(10),shadowGutter,0);geometryActions.setVisibility(View.GONE);
         geometryEdit=button(pv_drawing_edit,"editSelectedObject",null);geometryRemove=button(pv_remove_object,"removeSelectedObject",null);
         InspectorActionButton.style(geometryEdit,this,false,false,10,InspectorActionButton.Elevation.EMBEDDED);
         InspectorActionButton.style(geometryRemove,this,false,true,10,InspectorActionButton.Elevation.EMBEDDED);
@@ -582,8 +585,11 @@ final class InspectorViews {
         else selectionLens.setTranslationX(item.getLeft());
     }
     void select(int next) {
-        mapPage.setVisibility(next == 0 ? View.VISIBLE : View.GONE);
-        for (int i = 0; i < toolPages.length; i++) toolPages[i].setVisibility(next == i + 1 ? View.VISIBLE : View.GONE);
+        select(next, false);
+    }
+    void select(int next, boolean mapTask) {
+        mapPage.setVisibility(next == 0 && !mapTask ? View.VISIBLE : View.GONE);
+        for (int i = 0; i < toolPages.length; i++) toolPages[i].setVisibility((mapTask ? i == 3 : next == i + 1) ? View.VISIBLE : View.GONE);
         if (next == activeTab) return;
         placeLens(tab[next], activeTab >= 0 && dockSurface.isLaidOut());
         activeTab = next;

@@ -95,7 +95,9 @@ final class InspectorLocationServices {
         fact(indoor, "floor", pv_device_floor);
         fact(indoor, "building", pv_capability_building);
         layout.section(pv_diagnostic_risk);
-        fact(layout.panel(), "risk", pv_diagnostic_risk);
+        fact(layout.panel(), "risk", pv_diagnostic_mock);
+        rows.get("risk").hint("mockGnssProbability");
+        layout.gap(layout.page, 8);
         layout.note(s(pv_diagnostic_risk_hint));
         layout.section(pv_diagnostic_cached);
         LinearLayout cached = layout.panel();

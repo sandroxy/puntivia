@@ -686,7 +686,7 @@
     <string name="pv_projection_easting">Easting (m)</string>
     <string name="pv_projection_northing">Northing (m)</string>
     <string name="pv_projection_run">Project coordinate</string>
-    <string name="pv_sample_point">Choose a place</string>
+    <string name="pv_sample_point">Location</string>
     <string name="pv_favorites_hint">SDK favorites are separate from app stars. Only records created by this sample can be removed here.</string>
     <string name="pv_favorite_add">Add sample favorite</string>
     <string name="pv_favorite_empty">No SDK favorites</string>
@@ -729,4 +729,8 @@
     <string name="pv_indoor_waiting">Awaiting a covered building</string>
     <string name="pv_indoor_requested">Requested</string>
     <string name="pv_indoor_declined">Declined by SDK</string>
+    <string name="pv_favorite_added">Sample favorite added</string>
+    <string name="pv_favorite_removed">Sample favorite deleted</string>
+    <string name="pv_diagnostic_mock">Simulated-location risk</string>
+    <string name="pv_sample_status">Sample status</string>
 </resources>

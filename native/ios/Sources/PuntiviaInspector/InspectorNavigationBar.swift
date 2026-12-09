@@ -14,9 +14,10 @@ import SwiftUI
     }
     private var parent: String {
         let stack = screen.navigationController?.viewControllers ?? []
+        if let index = stack.firstIndex(of: screen), index > 0, stack[index - 1] is InspectorMapScreen { return t("map") }
         guard let index = stack.firstIndex(of: screen), index > 0,
               let prior = stack[index - 1] as? InspectorToolsScreen else { return t("return_host") }
-        return t(prior.page == .settings ? "location_parameters" : prior.page.rawValue)
+        return prior.selectionTitle ?? t(prior.page == .settings ? "location_parameters" : prior.page.rawValue)
     }
     var body: some View {
         HStack(spacing: 8) {

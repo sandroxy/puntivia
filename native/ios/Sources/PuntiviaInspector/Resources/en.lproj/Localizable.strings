@@ -524,7 +524,7 @@
 "provider_service" = "Provider service";
 "nearby_places" = "Nearby places";
 "point_details" = "Point details";
-"reverse_source" = "Reverse lookup for this coordinate";
+"reverse_source" = "Query location";
 "provider_label" = "SDK raw code";
 "geo_axes" = "Coordinates";
 "point_source" = "Location source";
@@ -1225,7 +1225,7 @@
 "projection_easting" = "Easting (m)";
 "projection_northing" = "Northing (m)";
 "projection_run" = "Project coordinate";
-"sample_point" = "Choose a place";
+"sample_point" = "Location";
 "favorites_hint" = "SDK favorites are separate from app stars. Only records created by this sample can be removed here.";
 "favorite_add" = "Add sample favorite";
 "favorite_empty" = "No SDK favorites";
@@ -1274,3 +1274,8 @@
 "location_source_offline" = "Offline";
 "location_source_cache" = "Cached";
 "location_source_unknown" = "Source not declared";
+
+"favorite_added" = "Sample favorite added";
+"favorite_removed" = "Sample favorite deleted";
+"diagnostic_mock" = "Simulated-location risk";
+"sample_status" = "Sample status";

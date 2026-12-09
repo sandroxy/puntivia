@@ -5,11 +5,14 @@ import SwiftUI
 @MainActor enum InspectorRegionMeasure {
   private static var signature = ""
   private static var cached: Double?
-  static func area(_ shape: InspectorDrawing.Shape, runtime: PuntiviaLocation) throws -> Double {
-    let key =
+  static func geometrySignature(_ shape: InspectorDrawing.Shape) -> String {
+    return
       String(shape.kind.rawValue) + ":" + String(shape.radiusMeters ?? 0) + ":"
       + shape.points.map { "\($0.coordinateSystem.rawValue):\($0.longitude),\($0.latitude)" }
       .joined(separator: ";")
+  }
+  static func area(_ shape: InspectorDrawing.Shape, runtime: PuntiviaLocation) throws -> Double {
+    let key = geometrySignature(shape)
     if key == signature, let cached { return cached }
     let result: Double = try {
       if shape.kind == .circle, let radius = shape.radiusMeters { return .pi * radius * radius }
@@ -47,11 +50,25 @@ import SwiftUI
   }
 }
 
+@MainActor final class InspectorRegionQuery: ObservableObject {
+  @Published var place: InspectorPlace?
+  @Published var result: String?
+  var signature = ""
+}
+
 @MainActor struct InspectorRegionGeometry: View {
   unowned let screen: InspectorToolsScreen
   let shape: InspectorDrawing.Shape
-  @State private var place: InspectorPlace?
-  @State private var result: String?
+  @ObservedObject private var query: InspectorRegionQuery
+  private var pickerID: String { "regionPoint." + shape.id }
+  init(screen: InspectorToolsScreen, shape: InspectorDrawing.Shape) {
+    self.screen = screen; self.shape = shape
+    let query = screen.owner.regionQueries[shape.id] ?? InspectorRegionQuery()
+    let signature = InspectorRegionMeasure.geometrySignature(shape)
+    if signature != query.signature { query.result = nil; query.signature = signature }
+    screen.owner.regionQueries[shape.id] = query
+    self.query = query
+  }
   private var t: InspectorText { screen.t }
   var body: some View {
     VStack(spacing: 0) {
@@ -64,28 +81,28 @@ import SwiftUI
     Text(t("region_geometry_hint")).font(InspectorToolComponents.font(13)).foregroundColor(
       InspectorToolComponents.color(.pvSub)
     ).padding(.vertical, 12)
-    InspectorPlaceRow(screen: screen, title: t("sample_point"), id: "regionPoint", place: place) {
-      place = $0
-      result = nil
-    }
+    InspectorPlaceRow(screen: screen, title: t("sample_point"), id: pickerID, place: query.place) {
+      query.place = $0
+      query.result = nil
+    }.accessibilityIdentifier("puntivia.regionPoint")
     Button {
-      guard let place else { return }
       do {
-        result = t(
+        guard let place = try screen.owner.resolvedPlace(pickerID, fallback: query.place) else { return }
+        query.result = t(
           try InspectorRegionMeasure.contains(shape, place: place, runtime: screen.owner.runtime)
             ? "region_inside" : "region_outside")
       } catch let error as LocationProblem {
-        result =
+        query.result =
           error.code == "coordinateSystemUnavailable"
           ? t("coordinate_region_unavailable") : t.problem(error)
       } catch {
-        result = error.localizedDescription
+        query.result = error.localizedDescription
       }
     } label: {
       InspectorToolComponents.primary(t("region_test"))
     }
-    .disabled(place == nil).padding(.top, 16).accessibilityIdentifier("puntivia.region.test")
-    if let result {
+    .disabled(query.place == nil).padding(.top, 16).accessibilityIdentifier("puntivia.region.test")
+    if let result = query.result {
       InspectorToolComponents.row(result).toolPanel().padding(.top, 12).accessibilityIdentifier(
         "puntivia.region.result")
     }

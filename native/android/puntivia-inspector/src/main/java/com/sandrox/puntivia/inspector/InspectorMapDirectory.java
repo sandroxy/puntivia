@@ -42,12 +42,12 @@ final class InspectorMapDirectory {
         return item.optString(zh ? "name" : "en");
     }
     void show() {
-        layout.section(pv_map_catalog);
+        layout.section(layout.u.s(pv_map_catalog), Integer.toString(entries.size()));
         InspectorInputField field = new InspectorInputField(layout.u, layout.u.s(pv_directory_search), layout.u.s(pv_directory_search)).search();
         EditText input = field.edit;
         input.setText(search); input.setTag("puntivia.mapDirectorySearch");
         layout.page.addView(field);
-        layout.gap(layout.page, 10);
+        layout.gap(layout.page, 14);
         results = layout.panel();
         filter();
         input.addTextChangedListener(new TextWatcher() {
@@ -110,7 +110,7 @@ final class InspectorMapDirectory {
                 .value(selected.optString("id"));
         String preset = selected.optString("preset");
         if (task.equals("search") && !preset.equals("suggest"))
-            layout.button(layout.page,pv_sample_query,"guide.open",R.drawable.pv_chevron,()->tools.samples.openQuery(preset,label(selected)),false);
+            destination("guide.open", pv_sample_query, () -> tools.samples.openQuery(preset, label(selected)));
         Page target;
         switch (task) {
             case "mapfloor": target = Page.MAP_SETTINGS; break;
@@ -146,15 +146,17 @@ final class InspectorMapDirectory {
                     || (task.equals("controls") && (preset.equals("gesture") || preset.equals("traffic"))) ? Page.MAP_SETTINGS : Page.MAP_LAB;
         }
         if (selected.optString("id").equals("A01"))
-            layout.button(layout.page, pv_use_native, "guide.open", R.drawable.pv_chevron, showMap, false);
+            destination("guide.open", pv_map, showMap);
         else if (target != null)
-            layout.button(
-                    layout.page, task.equals("utilities") && preset.equals("measure") ? pv_two_point_distance : pv_use_native,
-                    "guide.open", R.drawable.pv_chevron, () -> tools.open(target), false);
-        layout.button(layout.page, pv_guide_entry, "guide.provider", R.drawable.pv_chevron, () -> {
+            destination("guide.open", tools.samples.titleResource(target) != 0 ? tools.samples.titleResource(target) : tools.title(target), () -> tools.open(target));
+        destination("guide.provider", pv_guide_entry, () -> {
             Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(selected.optString("url")));
             if (intent.resolveActivity(layout.u.context.getPackageManager()) != null)
                 layout.u.context.startActivity(intent);
-        }, false);
+        });
+    }
+    private void destination(String id, int title, Runnable action) {
+        layout.gap(layout.page, 12);
+        layout.row(layout.panel(), id, layout.u.s(title), "", R.drawable.pv_chevron, action);
     }
 }

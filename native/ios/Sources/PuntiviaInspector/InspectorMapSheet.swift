@@ -115,7 +115,7 @@ import UIKit
       header.addSubview(sub)
     }
     details.axis = .vertical
-    details.spacing = 0
+    details.spacing = 10
     details.translatesAutoresizingMaskIntoConstraints = false
     scroll.contentInsetAdjustmentBehavior = .never
     scroll.addSubview(details)

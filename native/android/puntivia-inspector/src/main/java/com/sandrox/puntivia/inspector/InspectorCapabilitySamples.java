@@ -24,6 +24,7 @@ final class InspectorCapabilitySamples {
     private final EnumMap<Page, InspectorPlace> points = new EnumMap<>(Page.class);
     private final EnumMap<Page, String> results = new EnumMap<>(Page.class);
     private TextView output, endButton;
+    private LinearLayout resultPanel;
     private TextView reminderStart, reminderStop;
     private InspectorToolLayout.Row renderResult, easting, northing;
     private BaiduMercator.Point projection;
@@ -35,16 +36,23 @@ final class InspectorCapabilitySamples {
     private String radiusText = "";
     private boolean reminding;
     private InspectorDrawing.Shape geometry;
+    private final Map<String, InspectorPlace> regionPoints = new HashMap<>();
+    private final Map<String, String> regionResults = new HashMap<>(), regionSignatures = new HashMap<>();
+    private String pickerID(Page page) { return page == Page.REGION_GEOMETRY ? "regionPoint." + geometry.regionId : "sample." + page; }
     void selectRegion(InspectorDrawing.Shape shape) {
         geometry = shape;
-        results.remove(Page.REGION_GEOMETRY);
+        String signature = InspectorRegionGeometry.signature(shape);
+        if (!signature.equals(regionSignatures.put(shape.regionId, signature))) regionResults.remove(shape.regionId);
+        if (regionPoints.containsKey(shape.regionId)) points.put(Page.REGION_GEOMETRY, regionPoints.get(shape.regionId));
+        else points.remove(Page.REGION_GEOMETRY);
+        results.put(Page.REGION_GEOMETRY, regionResults.getOrDefault(shape.regionId, ""));
     }
     InspectorCapabilitySamples(
         PuntiviaInspectorActivity host, InspectorTools tools, InspectorToolLayout layout) {
         this.host = host;
         this.tools = tools;
         this.layout = layout;
-        query = new InspectorGuideSearch(host, layout);
+        query = new InspectorGuideSearch(host, tools, layout);
     }
     boolean handles(Page page) {
         return titleResource(page) != 0;
@@ -144,9 +152,10 @@ final class InspectorCapabilitySamples {
     }
     private void status(String message) {
         results.put(tools.page, message);
+        if (tools.page == Page.REGION_GEOMETRY && geometry != null) regionResults.put(geometry.regionId, message);
         if (output != null) {
             output.setText(message);
-            output.setVisibility(
+            resultPanel.setVisibility(
                 message == null || message.isEmpty() ? android.view.View.GONE : android.view.View.VISIBLE);
         }
         if (renderResult != null) {
@@ -155,10 +164,10 @@ final class InspectorCapabilitySamples {
     }
     void renderStatus(String message) {
         if (rendering(tools.page)) {
-            status(message);
             if (endButton != null) {
                 String active = tools.maps.examples().activeOperation;
                 endButton.setEnabled(operation().equals(active));
+                renderResult.hint(operation().equals(active) ? message : "");
                 renderResult.name.setText(s(active == null ? pv_sample_none
                         : operation().equals(active)       ? pv_sample_active
                                                            : pv_sample_replaced));
@@ -176,10 +185,11 @@ final class InspectorCapabilitySamples {
     private void pick() {
         Page page = tools.page;
         pointRow = layout.row(layout.panel(), "sample.point", s(pv_sample_point),
-            points.containsKey(page) ? points.get(page).title() : s(pv_endpoint_missing),
+            points.containsKey(page) ? points.get(page).title() : s(pv_place_choose),
             R.drawable.pv_chevron,
-            () -> tools.places.pick("sample." + page, s(pv_sample_point), points.get(page), place -> {
+            () -> tools.places.pick(pickerID(page), s(pv_sample_point), points.get(page), place -> {
                 points.put(page, place);
+                if (page == Page.REGION_GEOMETRY) { regionPoints.put(geometry.regionId, place); regionResults.remove(geometry.regionId); }
                 results.remove(page);
                 if (page == Page.SAMPLE_PROJECTION)
                     projection = null;
@@ -187,6 +197,7 @@ final class InspectorCapabilitySamples {
     }
     void show() {
         output = null;
+        resultPanel = null;
         endButton = null;
         pointRow = null;
         renderResult = null;
@@ -203,10 +214,11 @@ final class InspectorCapabilitySamples {
                 tools.maps.examples().run(operation());
                 endButton.setEnabled(true);
                 renderResult.name.setText(s(pv_sample_active));
+                renderResult.hint(tools.maps.examples().message);
             }));
-            layout.section(pv_query_result);
+            layout.section(pv_sample_status);
             renderResult = layout.row(
-                layout.panel(), "sample.result", s(pv_sample_none), results.getOrDefault(page, ""), 0, null);
+                layout.panel(), "sample.result", s(pv_sample_none), "", 0, null);
             layout.gap(layout.page, 12);
             endButton = layout.button(layout.page, pv_sample_end, "sample.end", 0,
                 ()
@@ -222,6 +234,7 @@ final class InspectorCapabilitySamples {
                 renderResult.name.setText(s(active == null ? pv_sample_none
                         : operation().equals(active)       ? pv_sample_active
                                                            : pv_sample_replaced));
+                renderResult.hint(operation().equals(active) ? tools.maps.examples().message : "");
             });
             return;
         }
@@ -235,7 +248,7 @@ final class InspectorCapabilitySamples {
                                                            -> InspectorWebLocation.show(
                                                                host, host.runtime.operations, this::status),
                                    this::status)));
-            output = layout.receipt("", "sample.result");
+            output = result("", "sample.result");
             return;
         }
         if (page == Page.REGION_GEOMETRY) {
@@ -253,7 +266,8 @@ final class InspectorCapabilitySamples {
             layout.gap(layout.page, 12);
             TextView button =
                 layout.primary(layout.page, pv_projection_run, "projection.run", () -> run(() -> {
-                    GeoPoint point = points.get(page).point;
+                    projection = null; showProjection();
+                    GeoPoint point = tools.places.resolved("sample." + page, points.get(page)).point;
                     BaiduMercator.Point projected =
                         BaiduMercator.project(CoordinateTransforms.convert(point, CoordinateSystem.BD09LL,
                             host.runtime.operations.covers(point) ? CoordinateTransforms.Region.DOMESTIC
@@ -272,7 +286,7 @@ final class InspectorCapabilitySamples {
             showProjection();
         } else if (page == Page.SAMPLE_FAVORITES) {
             TextView button = layout.primary(
-                layout.page, pv_favorite_add, "favorite.add", () -> run(() -> addFavorite(points.get(page))));
+                layout.page, pv_favorite_add, "favorite.add", () -> run(() -> addFavorite(tools.places.resolved("sample." + page, points.get(page)))));
             button.setEnabled(points.containsKey(page));
             layout.section(pv_sample_favorites);
             favorites = layout.panel();
@@ -301,7 +315,7 @@ final class InspectorCapabilitySamples {
                     radius.setError(s(pv_input_required));
                     return;
                 }
-                tools.services.remind(points.get(page).mapPoint(host.runtime), metres,
+                tools.services.remind(tools.places.resolved("sample." + page, points.get(page)).mapPoint(host.runtime), metres,
                     distance
                     -> status(s(pv_alert_location) + " · " + Math.round(distance) + " m"),
                     ()
@@ -329,9 +343,17 @@ final class InspectorCapabilitySamples {
             }, false);
             reminderStop.setEnabled(false);
         }
-        output = layout.receipt(results.getOrDefault(page, ""), "sample.result");
+        output = result(results.getOrDefault(page, ""), "sample.result");
         if (page == Page.SAMPLE_FAVORITES)
             run(this::loadFavorites);
+    }
+    private TextView result(String message, String id) {
+        resultPanel = layout.u.column();
+        resultPanel.setPadding(0, layout.u.dp(12), 0, 0);
+        layout.page.addView(resultPanel);
+        TextView text = layout.row(layout.panel(resultPanel), id, message, "", 0, null).name;
+        resultPanel.setVisibility(message.isEmpty() ? android.view.View.GONE : android.view.View.VISIBLE);
+        return text;
     }
     private void showProjection() {
         if (easting == null)
@@ -349,6 +371,20 @@ final class InspectorCapabilitySamples {
     private Set<String> owned() {
         return new HashSet<>(ledger().getStringSet("ids", Collections.emptySet()));
     }
+    private String favoriteHint(FavoritePoiInfo item, boolean mine) {
+        String ownership = s(mine ? pv_favorite_owned : pv_favorite_external);
+        String name = item.getPoiName();
+        if (name != null) {
+            try {
+                GeoPoint named = InspectorCoordinateText.parse(name, host.runtime.coordinateSystem);
+                if (Math.abs(named.longitude - item.getPt().longitude) < .000001
+                    && Math.abs(named.latitude - item.getPt().latitude) < .000001) return ownership;
+            } catch (IllegalArgumentException error) {
+                // A user-provided name need not be a coordinate pair.
+            }
+        }
+        return String.format(Locale.ROOT, "%.6f,%.6f", item.getPt().longitude, item.getPt().latitude) + "\n" + ownership;
+    }
     private void loadFavorites() {
         List<FavoritePoiInfo> list = utilities().favorites();
         favorites.removeAllViews();
@@ -362,8 +398,7 @@ final class InspectorCapabilitySamples {
         for (FavoritePoiInfo item : list) {
             boolean mine = ids.contains(item.getID());
             InspectorToolLayout.Row row = layout.row(favorites, "favorite." + item.getID(), item.getPoiName(),
-                String.format(Locale.ROOT, "%.6f,%.6f", item.getPt().longitude, item.getPt().latitude) + "\n"
-                    + s(mine ? pv_favorite_owned : pv_favorite_external),
+                favoriteHint(item, mine),
                 0, null);
             if (mine)
                 layout.rowAction(row, R.drawable.pv_trash, pv_sample_delete,
@@ -380,6 +415,8 @@ final class InspectorCapabilitySamples {
                                 remain.remove(item.getID());
                                 ledger().edit().putStringSet("ids", remain).apply();
                                 loadFavorites();
+                                status("");
+                                host.notification.show(layout.surface, InspectorNotification.Kind.SUCCESS, s(pv_favorite_removed));
                             }));
                         dialog.show();
                     });
@@ -402,7 +439,8 @@ final class InspectorCapabilitySamples {
         if (!utilities().updateFavorite(created.getID(), created.poiName(place.title())))
             throw new IllegalStateException("SDK favorite update failed");
         loadFavorites();
-        status(s(pv_favorite_add));
+        status("");
+        host.notification.show(layout.surface, InspectorNotification.Kind.SUCCESS, s(pv_favorite_added));
     }
     private void region() {
         if (geometry == null)
@@ -418,7 +456,7 @@ final class InspectorCapabilitySamples {
         pick();
         layout.gap(layout.page, 12);
         TextView test = layout.primary(layout.page, pv_region_test, "region.test", () -> run(() -> {
-            InspectorPlace place = points.get(Page.REGION_GEOMETRY);
+            InspectorPlace place = tools.places.resolved(pickerID(Page.REGION_GEOMETRY), points.get(Page.REGION_GEOMETRY));
             if (place == null) {
                 status(s(pv_endpoint_missing));
                 return;
@@ -427,10 +465,10 @@ final class InspectorCapabilitySamples {
                                                                              : pv_region_outside));
         }));
         test.setEnabled(points.containsKey(Page.REGION_GEOMETRY));
-        layout.gap(layout.page, 12);
-        output = layout.receipt(results.getOrDefault(Page.REGION_GEOMETRY, ""), "region.result");
+        output = result(results.getOrDefault(Page.REGION_GEOMETRY, ""), "region.result");
     }
     void pause() {
+        if (tools.page == Page.SAMPLE_REMINDER && radius != null) radiusText = radius.getText().toString();
         if (tools.page == Page.SAMPLE_REMINDER || tools.page == Page.SAMPLE_WEB) {
             tools.services.releaseForeground();
             if (reminding)
@@ -442,6 +480,7 @@ final class InspectorCapabilitySamples {
     void leave() {
         pause();
         output = null;
+        resultPanel = null;
         endButton = null;
         pointRow = null;
         renderResult = null;

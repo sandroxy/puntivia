@@ -315,6 +315,7 @@ import SwiftUI
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         presentedOnMap = true
+        owner.refresh()
         scheduleFocus(); applyWorkspaceFocus()
     }
     override var canBecomeFirstResponder: Bool { drawing != nil || super.canBecomeFirstResponder }
@@ -415,7 +416,7 @@ import SwiftUI
     func toolSurface(for workspace: InspectorMapLab) throws -> PuntiviaMap {
         loadViewIfNeeded()
         guard owner.runtime.hasConsent else { throw LocationProblem("privacyRequired", stage: "map") }
-        ensureMap(appear: owner.selectedIndex == 0)
+        ensureMap(appear: owner.mapIsVisible)
         guard let map else { throw mapError ?? LocationProblem("mapUnavailable", stage: "map") }
         map.view.tintColor = owner.display.accent
         owner.drawings.accent = owner.display.accent
@@ -545,7 +546,7 @@ import SwiftUI
         }
     }
     private func applyWorkspaceFocus() {
-        guard let action = workspaceFocus, let map, map.isReady, owner.selectedIndex == 0, view.window != nil else { return }
+        guard let action = workspaceFocus, let map, map.isReady, owner.mapIsVisible, view.window != nil else { return }
         workspaceFocus = nil
         do { try action(map) } catch let error as LocationProblem { mapError = error; render() } catch {}
     }

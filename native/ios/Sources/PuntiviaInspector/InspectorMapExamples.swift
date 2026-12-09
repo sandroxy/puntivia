@@ -10,6 +10,7 @@ import UIKit
     private var points = [String: GeoPoint]()
     private var groups = [String]()
     private(set) var activeOperation: String?
+    private(set) var message = "" { didSet { state.objectWillChange.send() } }
     private var trace: BMKTraceOverlay?
     private var clustering = false
     private var lastZoom = -1
@@ -39,9 +40,9 @@ import UIKit
                 let node = BMKHeatMapNode(); node.pt = coordinate; node.intensity = 1; return node
             }
             try map.setHeatmap(heat); try focus()
-            state.message = t("map_heat") + " · \(points.count)"
+            message = t("map_data_points") + " · \(points.count)"
         case "map_run_trace": try showTrace()
-        case "map_hide_render": try clear(); state.message = t(operation)
+        case "map_hide_render": try clear(); message = ""
         default: break
         }
         if operation != "map_hide_render" { activeOperation = operation }
@@ -65,7 +66,7 @@ import UIKit
             try map.putObject(id, .text(cluster.center, String(cluster.members.count), color: state.owner.display.accent, size: 18), order: 6)
             groups.append(id)
         }
-        state.message = t("map_data_points") + " · \(points.count)\n" + t("map_groups_count") + " · \(clusters.count)"
+        message = t("map_data_points") + " · \(points.count)\n" + t("map_groups_count") + " · \(clusters.count)"
     }
     private func showTrace() throws {
         try clear()
@@ -81,13 +82,13 @@ import UIKit
             view.strokeColor = color; view.lineWidth = 4
             return view
         }
-        try focus(); state.message = t("map_trace") + " · \(points.count)"
+        try focus(); message = t("map_trace") + " · \(points.count)"
     }
     nonisolated func traceOverlay(_ traceOverlay: BMKTraceOverlay, animationDidEnd flag: Bool) {
         let id = ObjectIdentifier(traceOverlay)
         DispatchQueue.main.async { [weak self] in
             guard let self, let trace = self.trace, ObjectIdentifier(trace) == id, flag else { return }
-            self.state.message = self.t("map_finish_trace")
+            self.message = self.t("map_finish_trace")
         }
     }
     func clear() throws {

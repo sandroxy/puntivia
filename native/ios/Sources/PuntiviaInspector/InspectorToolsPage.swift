@@ -119,6 +119,7 @@ import SwiftUI
   @ViewBuilder private var nearby: some View {
     if let point = screen.lookupPoint {
       InspectorToolComponents.row(t("reverse_source"), hint: t.point(point)).toolPanel()
+        .accessibilityIdentifier("puntivia.nearbySource")
       if let result = screen.lookupResult {
         InspectorToolComponents.section(t("address"))
         InspectorToolComponents.row(result.formatted).toolPanel()
@@ -128,12 +129,23 @@ import SwiftUI
           ForEach(result.nearby.indices, id: \.self) { index in
             let place = result.nearby[index]
             if index > 0 { InspectorToolComponents.rule }
-            InspectorToolComponents.row(place.name, hint: [place.address, place.id].compactMap { $0 }.joined(separator: "\n"))
+            InspectorToolComponents.row(place.name, hint: place.address)
           }
-        }.toolPanel()
+        }.toolPanel().accessibilityIdentifier("puntivia.nearbyResults")
+        let identifiers = result.nearby.compactMap { place -> String? in
+          guard let id = place.id, !id.isEmpty else { return nil }
+          return place.name + "\nPOI UID · " + id
+        }.joined(separator: "\n\n")
+        if !identifiers.isEmpty {
+          DisclosureGroup(t("history_technical")) {
+            Text(identifiers).font(InspectorToolComponents.font(12))
+              .frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
+          }.font(InspectorToolComponents.font(12)).foregroundColor(InspectorToolComponents.color(.pvSub))
+            .padding(.top, 12).accessibilityIdentifier("puntivia.nearbyTechnical")
+        }
       } else if let e = screen.lookupError {
-        InspectorToolComponents.receipt(e)
-        Button(action: screen.lookupNearby) { InspectorToolComponents.action(t("retry")) }.padding(.top, 10)
+        InspectorToolComponents.receipt(e).padding(.top, 12)
+        Button(action: screen.lookupNearby) { InspectorToolComponents.action(t("retry"), icon: "refresh") }.padding(.top, 10)
       } else {
         note(t("address_loading"))
       }

@@ -685,7 +685,7 @@
     <string name="pv_projection_easting">东向坐标（米）</string>
     <string name="pv_projection_northing">北向坐标（米）</string>
     <string name="pv_projection_run">计算投影</string>
-    <string name="pv_sample_point">选择地点</string>
+    <string name="pv_sample_point">地点</string>
     <string name="pv_favorites_hint">此处管理 SDK 收藏，与应用星标独立。仅能删除本样例创建的记录。</string>
     <string name="pv_favorite_add">添加样例收藏</string>
     <string name="pv_favorite_empty">暂无 SDK 收藏</string>
@@ -728,4 +728,8 @@
     <string name="pv_indoor_waiting">等待建筑回包</string>
     <string name="pv_indoor_requested">已请求</string>
     <string name="pv_indoor_declined">SDK 未接受</string>
+    <string name="pv_favorite_added">已添加样例收藏</string>
+    <string name="pv_favorite_removed">已删除样例收藏</string>
+    <string name="pv_diagnostic_mock">模拟位置风险</string>
+    <string name="pv_sample_status">样例状态</string>
 </resources>

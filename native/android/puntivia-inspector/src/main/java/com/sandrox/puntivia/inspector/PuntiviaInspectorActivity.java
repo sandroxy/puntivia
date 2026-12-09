@@ -239,7 +239,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             refresh();
         });
         for (InspectorTools section : sections) section.open(section.page);
-        ui.select(selectedTab);
+        ui.select(selectedTab, selectedTab == 0 && !mapPage);
         accessChanges = runtime.observeAccess(stateNow -> refresh());
     }
 
@@ -256,10 +256,11 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             sections = new InspectorTools[]{
                 new InspectorTools(this, InspectorTools.Page.HOME, 1),
                 new InspectorTools(this, InspectorTools.Page.HISTORY, 2),
-                new InspectorTools(this, InspectorTools.Page.APPLICATION, 3)
+                new InspectorTools(this, InspectorTools.Page.APPLICATION, 3),
+                new InspectorTools(this, InspectorTools.Page.HOME, 0)
             };
         } else for (InspectorTools section : sections) section.bind(ui);
-        tools = sections[Math.max(0, selectedTab - 1)];
+        tools = sections[selectedTab == 0 && !mapPage ? 3 : Math.max(0, selectedTab - 1)];
         setContentView(ui.root);
         getWindow().setStatusBarColor(android.graphics.Color.TRANSPARENT);
         getWindow().setNavigationBarColor(android.graphics.Color.TRANSPARENT);
@@ -312,7 +313,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         ui.readings.nearby.setOnClickListener(v -> {
             GeoPoint point = context.point != null ? context.point : fix == null ? null : fix.coordinate;
             if (point != null)
-                sections[0].openNearby(point, context.point == null ? deviceAddress.result : pickedAddress.result);
+                sections[3].openNearby(point, context.point == null ? deviceAddress.result : pickedAddress.result);
         });
         ui.readings.radius.setOnClickListener(v -> editRadius(this::render));
         ui.readings.range.setOnClickListener(v -> { toggleArea(); render(); });
@@ -336,7 +337,11 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         });
         ui.primary.setOnClickListener(v -> primary());
         ui.retry.setOnClickListener(v -> primary());
-        ui.geometryTest.setOnClickListener(v -> {if(context.shape!=null){sections[0].samples.selectRegion(context.shape);openMapTool(InspectorTools.Page.REGION_GEOMETRY);}});
+        ui.geometryTest.setOnClickListener(v -> {
+            if (context.shape == null) return;
+            sections[3].samples.selectRegion(context.shape);
+            openMapContext(InspectorTools.Page.REGION_GEOMETRY);
+        });
         ui.geometryEdit.setOnClickListener(v -> {if(context.drawing!=null)context.drawing.begin(context.objectID);});
         ui.geometryRemove.setOnClickListener(v -> {if(context.drawing!=null)context.drawing.remove(context.objectID);});
         ui.drawingCrosshair.setImageBitmap(geometryRenderer.crosshair());ui.drawingCrosshair.setImageTintList(null);ui.drawingCrosshair.clearColorFilter();
@@ -364,7 +369,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             section.open(section.page);
             if (mapPage || section != tools) section.maps.pause();
         }
-        ui.select(selectedTab);
+        ui.select(selectedTab, selectedTab == 0 && !mapPage);
         render();
     }
 
@@ -445,7 +450,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     void projectMap() { selectTab(0); }
     void showPage(boolean toMap) { selectTab(toMap ? 0 : 1); }
     private void selectTab(int index) {
-        if (selectedTab == index) return;
+        if (selectedTab == index && (index != 0 || mapPage)) return;
         View focused = getCurrentFocus();
         if (focused != null) {
             focused.clearFocus();
@@ -597,6 +602,17 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
     void releaseWorkspace(InspectorMapLab workspace) { mapWorkspaces.remove(workspace); }
     void openMapTool(InspectorTools.Page page) { sections[0].open(page); selectTab(1); }
+    /** Context actions have their own map-tab path and never alter another tab's reading position. */
+    void openMapContext(InspectorTools.Page page) {
+        stopMapWatch(); pauseMap(); main.removeCallbacks(tick);
+        selectedTab = 0;
+        mapPage = false;
+        tools = sections[3];
+        tools.home();
+        tools.open(page);
+        ui.select(0, true);
+        refresh();
+    }
     void beginDrawing(InspectorDrawing editor) {
         if (drawing != editor && drawing != null) drawing.hideDraft(map);
         drawing = editor; workspaceFocus = null; centerOnNextFix = false; pendingFocus = null;
@@ -1121,7 +1137,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         ui.readings.showGeometry(object!=null&&object.type!=0);
         ui.readings.star.setEnabled(true);
         ui.geometryEdit.setText(object!=null&&object.type==0?pv_star_edit_point:pv_drawing_edit);
-        ui.readings.star.setText(context.star != null ? pv_unstar : object!=null&&object.type!=0?pv_star:pv_star_point);
+        ui.readings.starLabel(context.star != null ? pv_unstar : object!=null&&object.type!=0?pv_star:pv_star_point, context.star != null);
         ui.readings.rangeActions.setVisibility(picked && context.point!=null && record == null ? View.VISIBLE : View.GONE);
         ui.readings.radius.setVisibility(referenceArea ? View.VISIBLE : View.GONE);
         showAddress(ui.readings.address, address, record == null ? shown : null, !picked);

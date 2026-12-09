@@ -119,7 +119,7 @@ final class InspectorTools {
         this.tabIndex = tabIndex;
         page = rootPage;
         ui = host.ui;
-        layout = new InspectorToolLayout(ui, ui.toolPages[tabIndex - 1]);
+        layout = new InspectorToolLayout(ui, ui.toolPages[tabIndex == 0 ? 3 : tabIndex - 1]);
         maps = new InspectorMapLab(host, this, layout);
         places = new InspectorPlaceTools(host, this, layout);
         services = new InspectorLocationServices(host, this, layout);
@@ -142,7 +142,7 @@ final class InspectorTools {
     }
     void bind(InspectorViews views) {
         ui = views;
-        layout.bind(views, views.toolPages[tabIndex - 1]);
+        layout.bind(views, views.toolPages[tabIndex == 0 ? 3 : tabIndex - 1]);
     }
     private String s(int key) {
         return ui.s(key);
@@ -152,9 +152,8 @@ final class InspectorTools {
         lookupPoint = point;
         lookupResult = value;
         lookupError = null;
-        backToMap = true;
-        host.showPage(false);
-        open(Page.NEARBY);
+        if (tabIndex == 0) host.openMapContext(Page.NEARBY);
+        else { backToMap = true; host.showPage(false); open(Page.NEARBY); }
         if (value == null)
             queryNearby();
     }
@@ -162,6 +161,7 @@ final class InspectorTools {
         if (lookupPoint == null || !host.runtime.hasConsent())
             return;
         stopSearch();
+        if (lookupError != null) { lookupError = null; open(Page.NEARBY); }
         final GeoPoint input = lookupPoint;
         try {
             geocoder = new PuntiviaGeocoder(host, host.runtime);
@@ -174,6 +174,7 @@ final class InspectorTools {
                     open(Page.NEARBY);
                 }
                 public void onError(LocationProblem problem) {
+                    if (lookupPoint != input || page != Page.NEARBY) return;
                     lookupError = host.fmt.problem(problem);
                     stopSearch();
                     if (page == Page.NEARBY)
@@ -190,24 +191,38 @@ final class InspectorTools {
             return;
         layout.row(layout.panel(), "nearbySource", s(pv_reverse_source), host.fmt.point(lookupPoint), 0, null);
         if (lookupResult == null) {
-            layout.note(lookupError == null ? s(pv_address_loading) : lookupError);
-            if (lookupError != null)
-                layout.button(layout.page, pv_retry, "retryLookup", R.drawable.pv_back, this::queryNearby, false);
+            if (lookupError == null) layout.note(s(pv_address_loading));
+            else {
+                layout.gap(layout.page, 12);
+                layout.receipt(lookupError, "nearbyError");
+                layout.gap(layout.page, 10);
+                layout.button(layout.page, pv_retry, "retryLookup", R.drawable.pv_refresh, this::queryNearby, false);
+            }
             return;
         }
         layout.section(pv_address);
-        layout.note(lookupResult.formatted);
-        layout.section(pv_nearby_places);
+        layout.row(layout.panel(), "nearbyAddress", Objects.toString(lookupResult.formatted, s(pv_field_absent)), "", 0, null);
+        layout.section(s(pv_nearby_places), Integer.toString(lookupResult.nearby.size()));
         LinearLayout list = layout.panel();
+        list.setTag("puntivia.nearbyResults");
+        List<String> identifiers = new ArrayList<>();
         for (com.sandrox.puntivia.map.PlaceAddress.Place place : lookupResult.nearby) {
-            layout.row(list, "nearby." + list.getChildCount(), place.name,
-                String.join("\n", Arrays.asList(Objects.toString(place.address, ""), Objects.toString(place.id, ""))), 0, null);
+            layout.row(list, "nearby." + list.getChildCount(), place.name, Objects.toString(place.address, ""), 0, null);
+            if (place.id != null && !place.id.isEmpty()) identifiers.add(place.name + "\nPOI UID · " + place.id);
         }
         if (lookupResult.nearby.isEmpty())
-            layout.note(s(pv_no_places));
+            layout.row(list, "nearbyEmpty", s(pv_no_places), "", 0, null);
+        if (!identifiers.isEmpty()) {
+            layout.gap(layout.page, 12);
+            layout.technical(layout.page, String.join("\n\n", identifiers), "nearbyTechnical", pv_history_technical);
+        }
     }
 
     void back() {
+        if (tabIndex == 0 && path.size() <= 1) {
+            host.projectMap();
+            return;
+        }
         if (path.isEmpty()) {
             host.showPage(true);
             return;
@@ -270,7 +285,8 @@ final class InspectorTools {
         boolean home = path.isEmpty(), embedded = !host.standaloneMap();
         String title = samples.handles(page) ? samples.title() : page == Page.PLACE_PICKER ? places.pickerTitle : page == Page.GUIDE      ? directory.title()
                                           : s(title(page));
-        String parent = path.isEmpty() ? s(embedded ? pv_return_host : pv_tools) : s(title(path.peekLast()));
+        String parent = tabIndex == 0 && path.size() <= 1 ? s(pv_map)
+            : path.isEmpty() ? s(embedded ? pv_return_host : pv_tools) : s(title(path.peekLast()));
         layout.heading(title,
                 embedded                 ? s(pv_host_session)
                         : host.coldTools ? s(pv_cold_session)

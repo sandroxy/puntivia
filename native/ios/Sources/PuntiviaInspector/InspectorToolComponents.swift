@@ -11,7 +11,7 @@ import SwiftUI
   static func numericSerif(_ size: CGFloat) -> Font { Font(InspectorStyle.numericSerif(size)) }
   static func color(_ value: UIColor) -> Color { value === UIColor.pvAccent ? .accentColor : Color(uiColor: value) }
   @ViewBuilder static func icon(_ name: String, _ size: CGFloat) -> some View {
-    if ["edit", "star", "star.fill", "trash", "undo"].contains(name) {
+    if ["edit", "star", "star.fill", "trash", "undo", "refresh"].contains(name) {
       Image(uiImage: InspectorStyle.icon(name, size: size)!).renderingMode(.template).resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true)
     } else {
     Image("pv_" + name, bundle: .module).renderingMode(.template).resizable().scaledToFit()

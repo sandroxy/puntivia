@@ -7,18 +7,24 @@ import SwiftUI
 @MainActor private final class GuideQuery: ObservableObject {
     private var service: PuntiviaSearch?
     private var ticket: Subscription?
+    private var generation = 0
     @Published var receipt = ""
     @Published var operation = ""
     @Published var providerCode: Int?
     @Published var loading = false
+    @Published var failed = false
+    func edited() {
+        close(); receipt = ""; operation = ""; providerCode = nil; failed = false
+    }
     func close() {
+        generation += 1
         if loading { receipt = "query_cancelled" }; loading = false
         ticket?.close()
         service?.close()
         ticket = nil
         service = nil
     }
-    func run(_ preset: String, city: String, term: String, coordinate: String, screen: InspectorToolsScreen) {
+    func run(_ preset: String, city: String, term: String, place: InspectorPlace?, screen: InspectorToolsScreen) {
         let t = screen.t
         let runtime = screen.owner.runtime
         guard runtime.hasConsent else {
@@ -29,21 +35,24 @@ import SwiftUI
             if service == nil { service = try PuntiviaSearch(runtime: runtime) }
             guard let service else { return }
             func coordinateInput() throws -> GeoPoint {
-                return try InspectorCoordinateText.parse(coordinate, system: runtime.coordinateSystem)
+                guard let place = try screen.owner.resolvedPlace("guide." + preset, fallback: place) else { throw LocationProblem("missingPoint", stage: "query") }
+                return try place.mapPoint(runtime)
             }
             func native(_ point: GeoPoint) -> CLLocationCoordinate2D {
                 .init(latitude: point.latitude, longitude: point.longitude)
             }
             func submit<T>(_ query: MapQuery<T>, describe: @escaping (T) -> String?) throws {
                 ticket?.close()
-                operation = query.operation; providerCode = nil; loading = true; receipt = t("query_loading")
+                generation += 1; let current = generation
+                operation = query.operation; providerCode = nil; loading = true; failed = false; receipt = t("query_loading")
                 ticket = try service.submit(query, timeoutMs: 30000) { [weak self] result in
-                    self?.loading = false
+                    guard let self, current == self.generation else { return }
+                    self.loading = false
                     switch result {
                     case .success(let response):
-                        self?.providerCode = response.providerCode
-                        self?.receipt = response.value.flatMap(describe) ?? t("field_absent")
-                    case .failure(let error): self?.receipt = t.problem(error)
+                        self.providerCode = response.providerCode
+                        self.receipt = response.value.flatMap(describe) ?? t("field_absent")
+                    case .failure(let error): self.failed = true; self.receipt = t.problem(error)
                     }
                 }
             }
@@ -68,8 +77,7 @@ import SwiftUI
                 let opt = BMKWeatherSearchOption()
                 opt.districtID = term
                 try submit(MapQueries.weather(opt)) { result in
-                    let observation: BMKWeatherSearchNow? = result.realTimeWeather
-                    return observation?.phenomenon ?? count(result.forecasts)
+                    return count(result.forecasts)
                 }
             case "bus":
                 let opt = BMKBusLineSearchOption()
@@ -83,8 +91,8 @@ import SwiftUI
                 try submit(MapQueries.district(opt)) { $0.name }
             default: break
             }
-        } catch let error as LocationProblem { loading = false; receipt = t.problem(error) } catch {
-            loading = false
+        } catch let error as LocationProblem { loading = false; failed = true; receipt = t.problem(error) } catch {
+            loading = false; failed = true
             receipt = error.localizedDescription
         }
     }
@@ -97,7 +105,7 @@ import SwiftUI
     @StateObject private var query = GuideQuery()
     @State private var term = ""
     @State private var city = ""
-    @State private var coordinate = ""
+    @State private var place: InspectorPlace?
     private var needsPoint: Bool { ["aoi", "building", "pickup"].contains(preset) }
     private var needsCity: Bool { ["bus", "district"].contains(preset) }
     private var t: InspectorText { screen.t }
@@ -112,30 +120,32 @@ import SwiftUI
         VStack(spacing: 14) {
             if needsCity { field("search_region", $city) }
             if needsPoint {
-                field("coord_input", $coordinate)
-                Text(screen.owner.runtime.coordinateSystem.displayName).font(UI.font(12)).foregroundColor(UI.color(.pvSub))
+                InspectorPlaceRow(screen: screen, title: t("sample_point"), id: "guide." + preset, place: place) {
+                    place = $0; query.edited()
+                }
             } else {
                 field(preset == "bus" ? "line_uid" : preset == "weather" ? "district_code" : "search_term", $term)
             }
         }
         Button {
             UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-            query.run(preset, city: city, term: term, coordinate: coordinate, screen: screen)
+            query.run(preset, city: city, term: term, place: place, screen: screen)
         } label: {
             UI.primary(t(query.loading ? "query_loading" : "submit_query"))
-        }.disabled(query.loading || (needsPoint ? coordinate.isEmpty : term.isEmpty || (needsCity && city.isEmpty)))
-            .accessibilityIdentifier("puntivia.guide.query").padding(.top, 10)
-        UI.section(t("query_result"))
-        VStack(spacing: 0) {
-            UI.row(query.receipt.isEmpty ? t("recent_none") : query.receipt == "query_cancelled" ? t("query_cancelled") : query.receipt)
-            if let code = query.providerCode { UI.rule; UI.row(t("query_provider_code"), value: String(code)) }
-            if !query.operation.isEmpty { UI.rule; UI.row(t("query_operation"), hint: query.operation) }
-        }.toolPanel().accessibilityIdentifier("puntivia.guide.receipt")
-        .onAppear {
-            if coordinate.isEmpty, let point = screen.owner.mapScreen.fix?.coordinate {
-                coordinate = InspectorCoordinateText.format(point)
-            }
+        }.disabled(query.loading || (needsPoint ? place == nil : term.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (needsCity && city.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)))
+            .accessibilityIdentifier("puntivia.guide.query").padding(.top, 16)
+        if !query.receipt.isEmpty {
+            UI.section(t("query_result"))
+            UI.row(query.receipt == "query_cancelled" ? t("query_cancelled") : query.receipt)
+                .toolPanel().accessibilityIdentifier("puntivia.guide.receipt")
         }
+        if query.failed && !query.operation.isEmpty {
+            UI.section(t("history_technical"))
+            UI.row(t("query_operation"), hint: query.operation).toolPanel()
+        }
+        Color.clear.frame(height: 0)
+        .onChange(of: city) { _ in query.edited() }
+        .onChange(of: term) { _ in query.edited() }
         .onDisappear { query.close() }
     }
 }

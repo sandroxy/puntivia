@@ -61,6 +61,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     lazy var fences = InspectorGeofences(owner: self)
     let stars = InspectorStars()
     var placeDrafts = [String: InspectorPlaceDraft]()
+    var regionQueries = [String: InspectorRegionQuery]()
     private var mapWorkspaces = [String: InspectorMapLab]()
     let runtime: PuntiviaLocation
     let policy: InspectorMapHost?
@@ -81,6 +82,8 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     private var lastPanel: Int?
     private(set) var coldTools = false
     private(set) lazy var mapScreen = InspectorMapScreen(owner: self)
+    private lazy var mapNavigation = UINavigationController(rootViewController: mapScreen)
+    var mapIsVisible: Bool { selectedIndex == 0 && mapNavigation.topViewController === mapScreen }
     lazy var requestScreen = InspectorToolsScreen(owner: self, page: .requests)
     private lazy var toolsScreen = InspectorToolsScreen(owner: self, page: .home)
     private lazy var navigation = UINavigationController(rootViewController: toolsScreen)
@@ -89,7 +92,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     private let tabNames = ["map", "tools", "history", "application"]
     private let tabIcons = ["map", "tools", "history", "settings"]
     private var toolScreens: [InspectorToolsScreen] {
-        [navigation, historyNavigation, settingsNavigation].flatMap { $0.viewControllers.compactMap { $0 as? InspectorToolsScreen } }
+        [mapNavigation, navigation, historyNavigation, settingsNavigation].flatMap { $0.viewControllers.compactMap { $0 as? InspectorToolsScreen } }
     }
 
     let allowsConfigurationTests: Bool
@@ -129,8 +132,8 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
             title: copy("tools"), image: UIImage(systemName: "slider.horizontal.3"), tag: 1)
         historyNavigation.tabBarItem = UITabBarItem(title: copy("history"), image: UIImage(systemName: "clock"), tag: 2)
         settingsNavigation.tabBarItem = UITabBarItem(title: copy("application"), image: UIImage(systemName: "gearshape"), tag: 3)
-        [navigation, historyNavigation, settingsNavigation].forEach { $0.setNavigationBarHidden(true, animated: false) }
-        viewControllers = [mapScreen, navigation, historyNavigation, settingsNavigation]
+        [mapNavigation, navigation, historyNavigation, settingsNavigation].forEach { $0.setNavigationBarHidden(true, animated: false) }
+        viewControllers = [mapNavigation, navigation, historyNavigation, settingsNavigation]
         coldTools = policy?.consumeColdLaunch() ?? false
         selectedIndex = policy == nil || coldTools ? 1 : 0
         if #available(iOS 18.0, *) { mode = .tabBar }
@@ -193,6 +196,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         selectTab(sender.tag)
     }
     func selectTab(_ index: Int) {
+        if index == 0 { mapNavigation.popToRootViewController(animated: false) }
         guard index != selectedIndex else { return }
         view.endEditing(true)
         (selectedViewController as? UINavigationController)?.viewControllers
@@ -379,7 +383,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
             toolScreens.forEach { $0.locationTools.clear() }
             stopToolRequests()
         }
-        if selectedIndex == 0 {
+        if mapIsVisible {
             if !runtime.hasConsent, policy != nil, !askedConsent {
                 askedConsent = true
                 askConsent()
@@ -442,9 +446,9 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         } else { dismiss(animated: true) }
     }
     func showNearby(_ point: GeoPoint, _ result: PlaceAddress?) {
-        let detail = InspectorToolsScreen(owner: self, page: .nearby, backToMap: true)
+        let detail = InspectorToolsScreen(owner: self, page: .nearby)
         detail.lookupPoint = point; detail.lookupResult = result
-        navigation.pushViewController(detail, animated: false); selectedIndex = 1; refresh()
+        mapNavigation.pushViewController(detail, animated: true); refresh()
         if result == nil { detail.lookupNearby() }
     }
     func mapTools(for page: InspectorToolsScreen.Page) -> InspectorMapLab {
@@ -457,7 +461,9 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     private func closeMapWorkspaces() { mapWorkspaces.values.forEach { $0.close() } }
     func openRegionGeometry(_ shape: InspectorDrawing.Shape) {
         let next = InspectorToolsScreen(owner: self, page: .regionGeometry)
-        next.geometry = shape; navigation.pushViewController(next, animated: false); selectTab(1)
+        next.geometry = shape
+        mapNavigation.pushViewController(next, animated: true)
+        refresh()
     }
     func openMapTool(_ page: InspectorToolsScreen.Page) {
         if let existing = navigation.viewControllers.compactMap({ $0 as? InspectorToolsScreen }).first(where: { $0.page == page }) {

@@ -155,7 +155,7 @@
     <string name="pv_provider_service">Provider service</string>
     <string name="pv_nearby_places">Nearby places</string>
     <string name="pv_point_details">Point details</string>
-    <string name="pv_reverse_source">Reverse lookup for this coordinate</string>
+    <string name="pv_reverse_source">Query location</string>
     <string name="pv_provider_label">SDK raw code</string>
     <string name="pv_geo_axes">Coordinates</string>
     <string name="pv_point_source">Location source</string>

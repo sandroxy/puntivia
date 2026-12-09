@@ -73,13 +73,14 @@ import UIKit
     copy.accessibilityIdentifier = "puntivia." + (picked ? "copyPick" : "copy")
     copy.accessibilityLabel = text(picked ? "copy_pick" : "copy")
     address.accessibilityIdentifier = "puntivia." + (picked ? "pickedAddress" : "deviceAddress")
-    let primary = Set(["sampled", "received", "accuracy", "history_sampled", "history_received", "history_accuracy", "history_result", "target_distance", "device_fix", "device_time"])
+    let primary = Set(["region_area", "sampled", "received", "accuracy", "history_sampled", "history_received", "history_accuracy", "history_result", "target_distance", "device_fix", "device_time"])
     essentials.render(values.filter { primary.contains($0.0) }, text: text)
     observations.render(values.filter { !primary.contains($0.0) }, text: text)
     technical.render(extra, text: text)
     updateGroups()
   }
   func showGeometry(_ geometry: Bool) {
+    content.layoutMargins.bottom = geometry ? 0 : 8
     if geometry { empty.isHidden = true; star.isHidden = false; nearby.isHidden = true }
   }
   func showRange(_ shown: Bool) { rangeActions.isHidden = !shown }

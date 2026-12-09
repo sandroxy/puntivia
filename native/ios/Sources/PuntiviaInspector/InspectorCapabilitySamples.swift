@@ -52,39 +52,40 @@ import SwiftUI
 @MainActor struct InspectorRenderSample: View {
   unowned let screen: InspectorToolsScreen
   @ObservedObject var state: InspectorMapLab
+  @State private var error: String?
   private var t: InspectorText { screen.t }
   private var operation: String {
     screen.page == .sampleCluster
       ? "map_check_grid" : screen.page == .sampleHeat ? "map_heat_toggle" : "map_run_trace"
   }
+  private func run(_ operation: String) {
+    guard screen.owner.runtime.hasConsent else { screen.owner.accessAction(); return }
+    error = nil
+    do {
+      guard let examples = state.examples else { throw LocationProblem("mapUnavailable", stage: "sample") }
+      try examples.run(operation)
+    } catch let problem as LocationProblem { error = t.problem(problem) }
+    catch { self.error = error.localizedDescription }
+  }
   var body: some View {
     Text(t("sample_render_hint")).font(InspectorToolComponents.font(13)).foregroundColor(
       InspectorToolComponents.color(.pvSub))
     Button {
-      state.perform {
-        guard let examples = state.examples else {
-          throw LocationProblem("mapUnavailable", stage: "sample")
-        }
-        try examples.run(operation)
-      }
+      run(operation)
     } label: {
       InspectorToolComponents.primary(t("sample_start"))
     }.disabled(!state.ready).accessibilityIdentifier("puntivia.sample.start").padding(.top, 16)
-    InspectorToolComponents.section(t("query_result"))
+    InspectorToolComponents.section(t("sample_status"))
     InspectorToolComponents.row(
       t(
         state.examples?.activeOperation == operation
           ? "sample_active"
           : state.examples?.activeOperation == nil ? "sample_none" : "sample_replaced"),
-      hint: state.message.isEmpty ? nil : state.message
+      hint: state.examples?.activeOperation == operation ? state.examples?.message : nil
     ).toolPanel().accessibilityIdentifier("puntivia.sample.result")
+    if let error { InspectorToolComponents.receipt(error).padding(.top, 12) }
     Button {
-      state.perform {
-        guard let examples = state.examples else {
-          throw LocationProblem("mapUnavailable", stage: "sample")
-        }
-        try examples.run("map_hide_render")
-      }
+      run("map_hide_render")
     } label: {
       InspectorToolComponents.action(t("sample_end"))
     }.disabled(state.examples?.activeOperation != operation).accessibilityIdentifier(
@@ -111,7 +112,8 @@ import SwiftUI
     ).padding(.top, 12)
     Button {
       do {
-        guard let source = try place?.point() else { return }
+        result = nil
+        guard let source = try screen.owner.resolvedPlace("projectionPoint", fallback: place)?.point() else { return }
         let bd = try CoordinateTransforms.convert(
           source, to: .bd09ll,
           region: screen.owner.runtime.operations.covers(source) ? .domestic : .overseas)
@@ -176,6 +178,7 @@ import SwiftUI
         throw LocationProblem("favoriteNotUpdated", stage: "favorites")
       }
       items = try tools.favorites()
+      screen.notification.show(screen.t("favorite_added"), kind: .success)
     }
   }
   func remove(_ item: BMKFavPoiInfo, screen: InspectorToolsScreen) {
@@ -188,6 +191,7 @@ import SwiftUI
       ids.remove(id)
       UserDefaults.standard.set(Array(ids), forKey: ledger)
       items = try tools.favorites()
+      screen.notification.show(screen.t("favorite_removed"), kind: .success)
     }
   }
   private func perform(_ screen: InspectorToolsScreen, _ action: (MapUtilities) throws -> Void) {
@@ -216,6 +220,13 @@ import SwiftUI
   @State private var place: InspectorPlace?
   @State private var deleting: BMKFavPoiInfo?
   private var t: InspectorText { screen.t }
+  private func hint(_ item: BMKFavPoiInfo) -> String {
+    let ownership = t(store.owns(item.favId ?? "") ? "favorite_owned" : "favorite_external")
+    if let named = try? InspectorCoordinateText.parse(item.poiName ?? "", system: screen.owner.runtime.coordinateSystem),
+      abs(named.longitude - item.pt.longitude) < 0.000001,
+      abs(named.latitude - item.pt.latitude) < 0.000001 { return ownership }
+    return String(format: "%.6f,%.6f", item.pt.longitude, item.pt.latitude) + "\n" + ownership
+  }
   var body: some View {
     Text(t("favorites_hint")).font(InspectorToolComponents.font(13)).foregroundColor(
       InspectorToolComponents.color(.pvSub))
@@ -223,7 +234,8 @@ import SwiftUI
       place = $0
     }.padding(.top, 12)
     Button {
-      if let place { store.add(place, screen: screen) }
+      do { if let place = try screen.owner.resolvedPlace("favoritePoint", fallback: place) { store.add(place, screen: screen) } }
+      catch { screen.notification.show(error.localizedDescription, kind: .error) }
     } label: {
       InspectorToolComponents.primary(t("favorite_add"))
     }.disabled(place == nil).padding(.top, 12).accessibilityIdentifier("puntivia.favorite.add")
@@ -234,20 +246,16 @@ import SwiftUI
       ForEach(store.items.indices, id: \.self) { index in
         let item = store.items[index]
         if index > 0 { InspectorToolComponents.rule }
-        HStack(spacing: 0) {
-          InspectorToolComponents.row(
+        InspectorToolComponents.row(
             item.poiName ?? t("field_absent"),
-            hint:
-              String(format: "%.6f,%.6f", item.pt.longitude, item.pt.latitude) + "\n"
-              + t(store.owns(item.favId ?? "") ? "favorite_owned" : "favorite_external"))
+            hint: hint(item))
+          .padding(.trailing, store.owns(item.favId ?? "") ? 44 : 0)
+          .overlay(alignment: .trailing) {
           if store.owns(item.favId ?? "") {
-            Button {
+            InspectorObjectRow<EmptyView>.action("trash", title: t("sample_delete"),
+              id: "favorite.delete." + (item.favId ?? ""), destructive: true) {
               deleting = item
-            } label: {
-              InspectorToolComponents.icon("trash", 18).frame(width: 44, height: 48)
-                .foregroundColor(InspectorToolComponents.color(.pvBad))
-            }.accessibilityLabel(t("sample_delete")).accessibilityIdentifier(
-              "puntivia.favorite.delete." + (item.favId ?? ""))
+            }
           }
         }
       }
