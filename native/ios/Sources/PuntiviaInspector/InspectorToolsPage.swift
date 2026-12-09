@@ -48,6 +48,7 @@ import SwiftUI
           case .sampleProjection: InspectorProjectionSample(screen: screen)
           case .sampleFavorites: InspectorFavoriteSample(screen: screen)
           case .sampleQuery: InspectorGuideSearchPage(screen: screen, preset: screen.queryPreset)
+          case .sampleHotspot: InspectorHotspotSamplePage(screen: screen, state: screen.hotspotSample)
           case .regionGeometry: if let shape = screen.geometry { InspectorRegionGeometry(screen: screen, shape: shape) }
           case .mapDirectory: InspectorMapDirectoryPage(screen: screen)
           case .guide: if let guide = screen.guide { InspectorGuidePage(screen: screen, item: guide) }
@@ -59,7 +60,7 @@ import SwiftUI
           case .fences, .fenceDetail, .fenceArchive, .fenceRecord:
             InspectorGeofencePage(screen: screen, state: owner.fences, journal: owner.fences.journal)
           case .services: InspectorBackgroundPage(screen: screen, state: owner.backgroundTask)
-          case .attached, .diagnostics, .components:
+          case .attached, .components:
             InspectorLocationPage(screen: screen, state: screen.locationTools)
           default: InspectorConfigurationPage(screen: screen, editor: owner.configurationEditor)
           }

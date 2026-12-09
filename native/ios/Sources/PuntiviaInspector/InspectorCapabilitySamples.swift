@@ -25,6 +25,8 @@ import SwiftUI
     }.toolPanel()
     InspectorToolComponents.section(t("sample_coordinates"))
     link(.sampleProjection).toolPanel()
+    InspectorToolComponents.section(t("sample_location"))
+    link(.sampleHotspot).toolPanel()
     InspectorToolComponents.section(t("sample_host"))
     VStack(spacing: 0) {
       link(.sampleFavorites)

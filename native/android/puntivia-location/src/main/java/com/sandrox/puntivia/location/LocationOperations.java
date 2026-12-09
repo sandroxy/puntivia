@@ -99,6 +99,8 @@ public final class LocationOperations {
     }
 
     public String sdkVersion() { return runtime.sdkVersion(); }
+    /** Reports Baidu's asynchronous startup state. A captured configuration alone does not mean the client is ready. */
+    public boolean isClientStarted() { return runtime.activeClient().isStarted(); }
     /** Triggers the active provider. The return code describes submission; samples arrive on existing subscriptions. */
     public int requestLocation() { return runtime.activeClient().requestLocation(); }
     /** Returns Baidu's immediate request code. An offline fix is identified by the subsequent callback's source. */

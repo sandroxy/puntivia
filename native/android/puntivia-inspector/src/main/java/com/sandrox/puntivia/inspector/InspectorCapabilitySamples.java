@@ -99,6 +99,7 @@ final class InspectorCapabilitySamples {
         link(render, Page.SAMPLE_TRACE);
         layout.section(pv_sample_coordinates);
         link(layout.panel(), Page.SAMPLE_PROJECTION);
+        tools.locationSamples.menu();
         layout.section(pv_sample_host);
         LinearLayout hosts = layout.panel();
         link(hosts, Page.SAMPLE_FAVORITES);

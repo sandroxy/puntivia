@@ -11,7 +11,7 @@ final class ToolUpdates: ObservableObject {}
     case historyDiagnostics = "history_diagnostics", historyRecord = "history_record"
     case backgroundRecords = "background_records"
     case fenceArchive = "fence_archive", fenceRecord = "fence_record"
-    case fenceDetail = "fence_detail", diagnostics = "location_diagnostics", components = "runtime_components"
+    case fenceDetail = "fence_detail", components = "runtime_components"
     case placePicker = "place_picker", stars, twoPointDistance = "two_point_distance"
     case geocoding, reverseGeocoding = "reverse_geocoding", coordinateConversion = "coordinate_conversion"
     case nearby = "nearby_places"
@@ -22,6 +22,7 @@ final class ToolUpdates: ObservableObject {}
     case attached = "attached_result", fences = "fence_monitor", services = "provider_services"
     case sampleCluster = "sample_cluster", sampleHeat = "sample_heat", sampleTrace = "sample_trace"
     case sampleProjection = "sample_projection", sampleFavorites = "sample_favorites", sampleQuery = "sample_query"
+    case sampleHotspot = "sample_hotspot"
     case regionGeometry = "region_geometry"
     var isMapSample: Bool { [.sampleCluster, .sampleHeat, .sampleTrace].contains(self) }
     case mapLab = "map_lab", mapSearch = "map_search", routes = "route_preview", offline = "offline_maps"
@@ -44,6 +45,7 @@ final class ToolUpdates: ObservableObject {}
   var pickerDraft: InspectorPlaceDraft?
   private lazy var ownLocationTools = InspectorLocationServices(screen: self)
   var locationTools: InspectorLocationServices { ownLocationTools }
+  lazy var hotspotSample = InspectorHotspotSample(screen: self)
   var fenceID: String?
   var fenceRecord: InspectorFenceRun?
   func openFenceRecord(_ record: InspectorFenceRun) {
@@ -92,13 +94,12 @@ final class ToolUpdates: ObservableObject {}
     if page == .history { owner.history.all.reload() }
     if page == .backgroundRecords { taskHistory?.reload() }
     if [.mapLab, .routes].contains(page) || page.isMapSample { mapTools.open(on: self) }
-    if page == .diagnostics { locationTools.startDiagnostics(retry: true) }
     refreshValues()
   }
   override func viewWillDisappear(_ animated: Bool) {
     super.viewWillDisappear(animated)
     view.endEditing(true)
-    if page == .diagnostics { locationTools.releaseForeground() }
+    if page == .sampleHotspot { hotspotSample.stop() }
     if isMovingFromParent || isBeingDismissed {
       stopOwned()
       mapTools.leave(page); stopSearch(); locationTools.leave()
@@ -203,9 +204,6 @@ final class ToolUpdates: ObservableObject {}
   }
   func refreshValues() {
     if isViewLoaded {
-      if page == .diagnostics, view.window != nil, navigationController?.topViewController === self {
-        locationTools.startDiagnostics()
-      }
       updates.objectWillChange.send()
     }
   }
@@ -223,7 +221,7 @@ final class ToolUpdates: ObservableObject {}
     }
   }
   func stopOwned() {
-    locationTools.releaseForeground()
+    if page == .sampleHotspot { hotspotSample.stop() }
     if single != nil || continuous != nil { status = "cancelled" }
     single?.close()
     continuous?.close()
@@ -239,6 +237,7 @@ final class ToolUpdates: ObservableObject {}
   }
   func clearPrivate() {
     locationTools.clear()
+    if page == .sampleHotspot { hotspotSample.clear() }
     stopSearch()
     lookupPoint = nil; lookupResult = nil; lookupError = nil
     stopOwned()

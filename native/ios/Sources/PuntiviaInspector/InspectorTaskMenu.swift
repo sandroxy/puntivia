@@ -35,8 +35,7 @@ import SwiftUI
             InspectorToolComponents.section(t("location_monitoring"))
             VStack(spacing: 0) {
                 link(.fences, hint: "fence_hint"); InspectorToolComponents.rule
-                link(.services, hint: "background_entry_hint"); InspectorToolComponents.rule
-                link(.diagnostics, hint: "diagnostics_hint")
+                link(.services, hint: "background_entry_hint")
             }.toolPanel()
             InspectorToolComponents.section(t("map_resources"))
             link(.offline, hint: "offline_entry_hint").toolPanel()

@@ -7,18 +7,15 @@ import android.widget.LinearLayout;
 import com.sandrox.puntivia.location.*;
 import java.util.*;
 
-/** Foreground diagnostic observation shares the global configuration and never retimestamps cached fixes. */
+/** Active-client services for reference samples and read-only location details. */
 final class InspectorLocationServices {
     private final PuntiviaInspectorActivity host;
     private final InspectorTools tools;
     private final InspectorToolLayout layout;
     private LocationFix sample;
-    private Subscription watch, hotspot, readiness, reminder;
+    private Subscription watch, readiness, reminder;
     private int generation;
-    private boolean failed, visible;
-    private String error;
     private java.util.function.Consumer<String> failureSink;
-    private final Map<String, InspectorToolLayout.Row> rows = new HashMap<>();
     InspectorLocationServices(
         PuntiviaInspectorActivity host, InspectorTools tools, InspectorToolLayout layout) {
         this.host = host;
@@ -26,33 +23,16 @@ final class InspectorLocationServices {
         this.layout = layout;
     }
     boolean handles(Page page) {
-        return page == Page.ATTACHED || page == Page.DIAGNOSTICS || page == Page.COMPONENTS;
+        return page == Page.ATTACHED || page == Page.COMPONENTS;
     }
     int title(Page page) {
         return page == Page.ATTACHED   ? pv_attached_result
-            : page == Page.DIAGNOSTICS ? pv_location_diagnostics
                                        : pv_runtime_components;
     }
     private String s(int id) {
         return host.ui.s(id);
     }
-    private void value(String key, String value) {
-        InspectorToolLayout.Row row = rows.get(key);
-        if (row != null) {
-            String text = value == null ? s(pv_field_absent) : value;
-            if (key.equals("point") || key.equals("cachedPoint"))
-                row.hint(text);
-            else
-                row.value(text);
-        }
-    }
-    private void fact(LinearLayout panel, String key, int label) {
-        rows.put(key, layout.row(panel, "diagnostic." + key, s(label), "", 0, null));
-        value(key, null);
-    }
     void render() {
-        visible = true;
-        rows.clear();
         sample = host.runtime.hasConsent() ? host.displayedFix() : null;
         if (tools.page == Page.ATTACHED) {
             attached();
@@ -66,95 +46,6 @@ final class InspectorLocationServices {
                 .value(host.runtime.operations.sdkVersion());
             return;
         }
-        failed = false;
-        error = null;
-        layout.section(pv_diagnostic_state);
-        fact(layout.panel(), "state", pv_diagnostic_state);
-        layout.rowAction(
-            rows.get("state"), R.drawable.pv_refresh, pv_sample_refresh, "diagnostic.retry", false, () -> {
-                releaseForeground();
-                error = null;
-                update();
-            });
-        layout.section(pv_diagnostic_sample);
-        LinearLayout fix = layout.panel();
-        fact(fix, "point", pv_coord_input);
-        fact(fix, "accuracy", pv_accuracy);
-        fact(fix, "source", pv_source);
-        fact(fix, "sampled", pv_sampled);
-        fact(fix, "received", pv_received);
-        layout.section(pv_diagnostic_network);
-        LinearLayout network = layout.panel();
-        fact(network, "network", pv_diagnostic_raw_state);
-        fact(network, "networkAt", pv_received);
-        layout.command(network, "wifi_settings", s(pv_wifi_settings), "", 0, false,
-            () -> host.startActivity(LocationOperations.wifiSettings()));
-        layout.section(pv_diagnostic_indoor);
-        LinearLayout indoor = layout.panel();
-        fact(indoor, "indoor", pv_indoor_mode);
-        fact(indoor, "floor", pv_device_floor);
-        fact(indoor, "building", pv_capability_building);
-        layout.section(pv_diagnostic_risk);
-        fact(layout.panel(), "risk", pv_diagnostic_mock);
-        rows.get("risk").hint("mockGnssProbability");
-        layout.gap(layout.page, 8);
-        layout.note(s(pv_diagnostic_risk_hint));
-        layout.section(pv_diagnostic_cached);
-        LinearLayout cached = layout.panel();
-        layout.command(cached, "stored_read", s(pv_stored_read), "", 0, false, () -> invoke(() -> {
-            LocationOperations.StoredPosition last = host.runtime.operations.readLastPosition();
-            value("cachedPoint", last == null ? s(pv_none) : host.fmt.point(last.coordinate));
-            value("cachedSampled",
-                last == null || last.sampledAtMs == null ? null : host.fmt.clock(last.sampledAtMs));
-            value("cachedRead", last == null ? null : host.fmt.clock(last.readAtMs));
-        }));
-        fact(cached, "cachedPoint", pv_coord_input);
-        fact(cached, "cachedSampled", pv_sampled);
-        fact(cached, "cachedRead", pv_diagnostic_read_at);
-        layout.section(pv_request_offline);
-        LinearLayout offline = layout.panel();
-        layout.command(offline, "request_offline", s(pv_request_offline), "", 0, false,
-            () -> invoke(() -> value("offline", Integer.toString(host.runtime.operations.requestOffline()))));
-        fact(offline, "offline", pv_diagnostic_request_code);
-        layout.note(s(pv_diagnostic_offline_hint));
-        update();
-    }
-    void update() {
-        if (!visible || tools.page != Page.DIAGNOSTICS || !layout.surface.isShown()
-            || !host.isInspectorForeground())
-            return;
-        if (watch == null && !failed && host.ready())
-            start(null);
-        InspectorToolLayout.Row state = rows.get("state");
-        state.value("");
-        state.name.setText(s(watch == null ? pv_diagnostic_paused : pv_diagnostic_observing));
-        state.hint(error == null ? "" : error);
-        value("point", sample == null ? null : host.fmt.point(sample.coordinate));
-        value("accuracy", sample == null ? null : host.fmt.accuracy(sample));
-        value("source", sample == null ? null : host.fmt.source(sample.details));
-        value("sampled",
-            sample == null || sample.sampledAtMs == null ? null : host.fmt.clock(sample.sampledAtMs));
-        value("received", sample == null ? null : host.fmt.clock(sample.receivedAtMs));
-        switch (host.runtime.indoorState()) {
-            case AWAITING_BUILDING:
-                value("indoor", s(pv_indoor_waiting));
-                break;
-            case REQUESTED:
-                value("indoor", s(pv_indoor_requested));
-                break;
-            case DECLINED:
-                value("indoor", s(pv_indoor_declined));
-                break;
-            default:
-                value("indoor", s(pv_off_label));
-        }
-        value("floor", sample == null ? null : sample.details.floor);
-        value("building",
-            sample == null                              ? null
-                : sample.details.buildingName() != null ? sample.details.buildingName()
-                                                        : sample.details.buildingId());
-        value("risk",
-            sample == null ? null : sample.details.supplement().providerFields.get("mockGnssProbability"));
     }
     private void invoke(Runnable action) {
         if (!host.ready()) {
@@ -164,13 +55,11 @@ final class InspectorLocationServices {
         try {
             action.run();
         } catch (LocationProblem ex) {
-            error = host.fmt.problem(ex);
-            value("state", error);
+            String error = host.fmt.problem(ex);
             if (failureSink != null)
                 failureSink.accept(error);
         } catch (IllegalArgumentException | IllegalStateException ex) {
-            error = ex.getMessage();
-            value("state", error);
+            String error = ex.getMessage();
             if (failureSink != null)
                 failureSink.accept(error);
         }
@@ -197,24 +86,20 @@ final class InspectorLocationServices {
                     if (session != generation)
                         return;
                     sample = fix;
-                    error = null;
-                    update();
                 }
                 public void onError(LocationProblem problem) {
                     if (session != generation)
                         return;
                     releaseForeground();
-                    failed = true;
-                    error = host.fmt.problem(problem);
+                    String error = host.fmt.problem(problem);
                     if (failureSink != null)
                         failureSink.accept(error);
-                    update();
                 }
             });
             boolean[] activated = {false};
             Runnable activate = () -> {
                 if (activated[0] || session != generation || watch == null
-                    || host.runtime.lastConfiguration() == null)
+                    || watch.configuration() == null)
                     return;
                 activated[0] = true;
                 if (readiness != null) {
@@ -222,14 +107,6 @@ final class InspectorLocationServices {
                     readiness = null;
                 }
                 invoke(() -> {
-                    if (tools.page == Page.DIAGNOSTICS) {
-                        hotspot = host.runtime.operations.observeHotspot(observation -> {
-                            value("network", Integer.toString(observation.providerState));
-                            value("networkAt", host.fmt.clock(observation.receivedAtMs));
-                        });
-                        if (!host.runtime.operations.requestHotspot())
-                            value("network", s(pv_diagnostic_not_sent));
-                    }
                     if (ready != null)
                         ready.run();
                 });
@@ -237,8 +114,7 @@ final class InspectorLocationServices {
             readiness = host.runtime.observeDiagnostics(activate);
             activate.run();
         } catch (LocationProblem ex) {
-            failed = true;
-            error = host.fmt.problem(ex);
+            String error = host.fmt.problem(ex);
             if (failureSink != null)
                 failureSink.accept(error);
         }
@@ -256,24 +132,18 @@ final class InspectorLocationServices {
         generation++;
         if (readiness != null)
             readiness.close();
-        if (hotspot != null)
-            hotspot.close();
         if (reminder != null)
             reminder.close();
         if (watch != null)
             watch.close();
-        readiness = hotspot = reminder = watch = null;
-        failed = false;
+        readiness = reminder = watch = null;
     }
     void leave() {
-        visible = false;
-        rows.clear();
         releaseForeground();
     }
     void clear() {
         leave();
         sample = null;
-        error = null;
     }
     static GeoPoint parse(String text, CoordinateSystem system) {
         return InspectorCoordinateText.parse(text, system);
@@ -291,6 +161,15 @@ final class InspectorLocationServices {
         LocationSupplement extra = fix.details.supplement();
         if (extra == null)
             return;
+        layout.section(pv_location_details);
+        LinearLayout details = layout.panel();
+        layout.row(details, "attached.floor", s(pv_device_floor), "", 0, null).value(fix.details.floor == null ? s(pv_field_absent) : fix.details.floor);
+        String building = fix.details.buildingName() == null ? fix.details.buildingId() : fix.details.buildingName();
+        layout.row(details, "attached.building", s(pv_capability_building), building == null ? s(pv_field_absent) : building, 0, null);
+        layout.row(details, "attached.risk", s(pv_location_mock_risk), "mockGnssProbability", 0, null)
+            .value(extra.providerFields.getOrDefault("mockGnssProbability", s(pv_field_absent)));
+        layout.gap(layout.page, 8);
+        layout.note(s(pv_location_risk_hint));
         fields(pv_attached_address, extra.address);
         if (fix.details.description() != null)
             layout.note(fix.details.description());
@@ -307,7 +186,9 @@ final class InspectorLocationServices {
             layout.row(places, "attachedPlace", place.name == null ? s(pv_field_absent) : place.name,
                 android.text.TextUtils.join(" · ", parts), 0, null);
         }
-        fields(pv_vendor_fields, extra.providerFields);
+        Map<String, String> providerFields = new LinkedHashMap<>(extra.providerFields);
+        providerFields.remove("mockGnssProbability");
+        fields(pv_vendor_fields, providerFields);
         fields(pv_vendor_extras, extra.extras);
     }
     private void fields(int section, Map<String, String> fields) {

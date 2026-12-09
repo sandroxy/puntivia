@@ -28,6 +28,7 @@ final class InspectorTools {
         REVERSE_GEOCODING,
         COORDINATE_CONVERSION,
         SAMPLES,
+        SAMPLE_HOTSPOT, SAMPLE_STORED_POSITION, SAMPLE_OFFLINE_LOCATION,
         SAMPLE_CLUSTER, SAMPLE_HEAT, SAMPLE_TRACE, SAMPLE_PROJECTION, SAMPLE_FAVORITES, SAMPLE_QUERY, SAMPLE_REMINDER, SAMPLE_WEB, REGION_GEOMETRY,
         MAP_DIRECTORY,
         GUIDE,
@@ -37,7 +38,6 @@ final class InspectorTools {
         FENCE_RECORD,
         NEARBY,
         NAV_CONDITIONS,
-        DIAGNOSTICS,
         COMPONENTS,
         REQUESTS,
         HEALTH,
@@ -65,6 +65,7 @@ final class InspectorTools {
     private final InspectorMapDirectory directory;
     final InspectorLocationServices services;
     final InspectorCapabilitySamples samples;
+    final InspectorLocationSamples locationSamples;
     private final InspectorBackgroundPage backgroundPage;
     private final InspectorOfflinePage offlinePage;
     final InspectorMapLab maps;
@@ -123,6 +124,7 @@ final class InspectorTools {
         maps = new InspectorMapLab(host, this, layout);
         places = new InspectorPlaceTools(host, this, layout);
         services = new InspectorLocationServices(host, this, layout);
+        locationSamples = new InspectorLocationSamples(host, this, layout);
         backgroundPage = new InspectorBackgroundPage(host, this, layout);
         offlinePage = new InspectorOfflinePage(host, this, layout);
         coordinates = new InspectorCoordinateTools(host, this, layout);
@@ -270,6 +272,7 @@ final class InspectorTools {
         if (maps.handles(page) && page != selected)
             maps.leaving(page, selected);
         if (samples.handles(page) && selected != page) { samples.pause(); if(selected != Page.PLACE_PICKER) samples.leave(); }
+        if (InspectorLocationSamples.handles(page) && selected != page) locationSamples.leave();
         if (services.handles(page) && selected != page)
             services.leave();
         stopSearch();
@@ -377,7 +380,8 @@ final class InspectorTools {
             case SERVICES:
                 backgroundPage.show();
                 break;
-            case DIAGNOSTICS:
+            case SAMPLE_HOTSPOT: case SAMPLE_STORED_POSITION: case SAMPLE_OFFLINE_LOCATION:
+                locationSamples.show(); break;
             case COMPONENTS:
             case ATTACHED:
                 services.render();
@@ -421,6 +425,7 @@ final class InspectorTools {
     }
     private void homePage() { new InspectorTaskMenu(host, this, layout).home(); }
     int title(Page page) {
+        if (InspectorLocationSamples.handles(page)) return InspectorLocationSamples.title(page);
         if (page == Page.FENCES) return pv_fence_monitor;
         if (page == Page.FENCE_ARCHIVE) return pv_fence_archive;
         if (page == Page.FENCE_RECORD) return pv_fence_record;
@@ -586,7 +591,7 @@ final class InspectorTools {
             historyPage.update();
             return;
         }
-        if (services.handles(page)) { services.update(); return; }
+        if (services.handles(page) || InspectorLocationSamples.handles(page)) return;
         if (samples.handles(page) || maps.handles(page)) return;
         if (page.ordinal() >= Page.SETTINGS.ordinal()) { settings.update(); return; }
         List<DiagnosticEvent> events = host.runtime.recentDiagnostics();
@@ -842,6 +847,7 @@ final class InspectorTools {
         coordinates.close();
         finishParameterEditing();
         services.releaseForeground();
+        locationSamples.pause();
         samples.pause();
         if (gettingOne || watching)
             status = pv_cancelled;
@@ -852,6 +858,7 @@ final class InspectorTools {
         pendingInputs = null;
         maps.close();
         services.clear();
+        locationSamples.clear();
         settings.clear();
         stopSearch();
         lookupResult = null;
