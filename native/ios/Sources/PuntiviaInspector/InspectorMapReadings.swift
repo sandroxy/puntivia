@@ -7,9 +7,11 @@ import UIKit
   let nearby = InspectorActionButton(primary: false, compact: true, elevated: false), caption = UILabel()
   let route = InspectorActionButton(compact: true, elevated: false)
   let content = UIStackView(), coordinate = UIStackView(), copy = InspectorActionButton(primary: false, compact: true, elevated: false)
+  let addressLink = UIButton(type: .system)
   let address = InspectorAddressView(), radius = InspectorActionButton(primary: false, compact: true, elevated: false), range = UISwitch()
   private let rangeLabel = UILabel()
   private let rangeActions = UIStackView(), placeActions = UIStackView()
+  private let coordinateLines = UIStackView()
   private let axes = [UILabel(), UILabel()], numbers = [UILabel(), UILabel()]
   private var axisWidths = [NSLayoutConstraint]()
   private let essentials = InspectorMapFacts(), observations = InspectorMapFacts(), technical = InspectorMapFacts(secondary: true)
@@ -19,9 +21,23 @@ import UIKit
   private var arrangement = ""
   init() {
     content.axis = .vertical; content.spacing = 12
-    let lines = UIStackView(); lines.axis = .vertical; lines.spacing = 2
-    caption.font = InspectorStyle.text(11, .semibold); caption.textColor = .pvSub
-    lines.addArrangedSubview(caption)
+    let lines = coordinateLines; lines.axis = .vertical; lines.spacing = 2
+    caption.font = InspectorStyle.text(11, .semibold); caption.textColor = .pvSub; caption.numberOfLines = 0
+    coordinate.axis = .vertical; coordinate.spacing = 2
+    let coordinateHeading = UIStackView(arrangedSubviews: [caption, addressLink])
+    coordinateHeading.alignment = .center; coordinateHeading.spacing = 8
+    caption.setContentHuggingPriority(.defaultLow, for: .horizontal)
+    addressLink.setContentHuggingPriority(.required, for: .horizontal)
+    addressLink.titleLabel?.font = InspectorStyle.text(12)
+    addressLink.semanticContentAttribute = .forceRightToLeft
+    addressLink.setImage(InspectorStyle.icon("chevron", size: 10), for: .normal)
+    addressLink.imageEdgeInsets = .init(top: 0, left: 6, bottom: 0, right: -6)
+    addressLink.contentEdgeInsets = .init(top: 0, left: 4, bottom: 0, right: 6)
+    addressLink.accessibilityIdentifier = "puntivia.addressDetailsLink"
+    let linkHeight = addressLink.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
+    linkHeight.priority = .init(999); linkHeight.isActive = true
+    addressLink.isHidden = true
+    coordinate.addArrangedSubview(coordinateHeading)
     for (axis, number) in zip(axes, numbers) {
       axis.font = InspectorStyle.text(12)
       number.textColor = .pvInk; number.adjustsFontForContentSizeCategory = true
@@ -30,8 +46,9 @@ import UIKit
       let width = axis.widthAnchor.constraint(equalToConstant: 38); width.isActive = true; axisWidths.append(width)
       lines.addArrangedSubview(row)
     }
-    coordinate.addArrangedSubview(lines); coordinate.addArrangedSubview(copy)
-    coordinate.spacing = 8; coordinate.alignment = .center
+    let coordinateValues = UIStackView(arrangedSubviews: [lines, copy])
+    coordinateValues.spacing = 8; coordinateValues.alignment = .center
+    coordinate.addArrangedSubview(coordinateValues)
     copy.setImage(InspectorStyle.icon("copy", size: 17), for: .normal)
     copy.contentEdgeInsets = .zero
     NSLayoutConstraint.activate([copy.widthAnchor.constraint(equalToConstant: 44), copy.heightAnchor.constraint(equalToConstant: 44)])
@@ -94,8 +111,8 @@ import UIKit
       }
       let axisWidth = axes.map { ($0.text! as NSString).size(withAttributes: [.font: $0.font!]).width }.max()! + 10
       axisWidths.forEach { $0.constant = axisWidth }
-      coordinate.arrangedSubviews[0].accessibilityIdentifier = "puntivia." + (picked ? "selection" : "sample")
-      coordinate.arrangedSubviews[0].accessibilityLabel = label
+      coordinateLines.accessibilityIdentifier = "puntivia." + (picked ? "selection" : "sample")
+      coordinateLines.accessibilityLabel = label
     }
     copy.accessibilityIdentifier = "puntivia." + (picked ? "copyPick" : "copy")
     copy.accessibilityLabel = text(picked ? "copy_pick" : "copy")
@@ -142,9 +159,13 @@ import UIKit
     observations.isHidden = observations.count == 0; technical.isHidden = technical.count == 0
   }
   func setAddress(_ value: String?, retry: Bool, summary: String, text: InspectorText) {
-    address.isHidden = value == nil
+    let compact = value != nil && value == summary
+    address.isHidden = value == nil || compact
+    addressLink.isHidden = !compact
+    addressLink.setTitle(text("map_address_details"), for: .normal)
+    addressLink.accessibilityLabel = text("map_address_details")
     guard let value else { return }
-    address.render(value == summary ? "" : value, title: text("map_address_details"), retry: retry, spoken: text.row("address", value))
+    address.render(value, title: text("map_address_details"), retry: retry, spoken: text.row("address", value))
   }
 }
 
@@ -172,7 +193,7 @@ import UIKit
     }
     for (i, row) in rows.enumerated() {
       row.0.isHidden = i >= count
-      if i < count { row.1.text = text(values[i].0); row.2.text = values[i].1 }
+      if i < count { row.1.text = text(values[i].0); row.2.text = values[i].1; row.2.accessibilityIdentifier = "puntivia.mapFact." + values[i].0 }
     }
   }
 }

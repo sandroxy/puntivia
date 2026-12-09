@@ -22,7 +22,7 @@ final class InspectorAddressLayoutTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(value.bounds.height + 1, required.height)
         let visible = value.convert(value.bounds, to: address)
         XCTAssertTrue(address.bounds.insetBy(dx: -1, dy: -1).contains(visible))
-        XCTAssertEqual(address.accessibilityTraits, retry ? .button : .staticText)
+        XCTAssertEqual(address.accessibilityTraits, .button)
       }
     }
   }

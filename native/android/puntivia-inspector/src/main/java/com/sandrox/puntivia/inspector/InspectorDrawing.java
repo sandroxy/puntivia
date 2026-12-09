@@ -285,6 +285,7 @@ final class InspectorDrawing {
         Shape shape=new Shape(item.kind,item.title(),points);shape.star=item;shape.sourcePoints=item.points;shape.radiusMeters=item.radiusMeters;shape.regionId=item.regionId==null?item.id:item.regionId;String key="star."+item.id;objects.put(key,shape);if(map!=null)plot(map,key,item.kind,item.title(),points);
     }
     Set<String> displayedStars(){Set<String> result=new HashSet<>();for(Map.Entry<String,Shape> entry:objects.entrySet())if(entry.getValue().star!=null)result.add(entry.getKey());return result;}
+    boolean isChanging(String key) { return changing.contains(key); }
     boolean protectedStar(String key){return Objects.equals(selectedID,key)||(editing&&Objects.equals(id,key))||changing.contains(key);}
     void hideStar(String key){if(map!=null)host.geometryRenderer.remove(map,key);objects.remove(key);}
     boolean containsStar(String id){for(Shape shape:objects.values()) if(shape.star!=null&&shape.star.id.equals(id))return true;return false;}

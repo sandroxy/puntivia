@@ -14,6 +14,7 @@ import UIKit
   var onDetent: (() -> Void)?
   private(set) var expanded = false
   private var viewport: NSLayoutConstraint!
+  private var summaryBottom: NSLayoutConstraint!
   private var maximum: CGFloat = 210
   private var measuredWidth: CGFloat = -1
   private var startHeight: CGFloat = 0
@@ -125,6 +126,7 @@ import UIKit
     divider.translatesAutoresizingMaskIntoConstraints = false
     addSubview(divider)
     viewport = scroll.heightAnchor.constraint(equalToConstant: 0)
+    summaryBottom = values.bottomAnchor.constraint(equalTo: header.bottomAnchor, constant: -2)
     NSLayoutConstraint.activate([
       container.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 19),
       container.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -19),
@@ -141,7 +143,7 @@ import UIKit
       values.topAnchor.constraint(equalTo: meta.bottomAnchor, constant: 8),
       values.leadingAnchor.constraint(equalTo: header.leadingAnchor),
       values.trailingAnchor.constraint(equalTo: header.trailingAnchor),
-      values.bottomAnchor.constraint(equalTo: header.bottomAnchor, constant: -2), viewport,
+      summaryBottom, viewport,
       divider.topAnchor.constraint(equalTo: scroll.topAnchor),
       scroll.leadingAnchor.constraint(equalTo: detailViewport.leadingAnchor, constant: -8),
       scroll.trailingAnchor.constraint(equalTo: detailViewport.trailingAnchor, constant: 8),
@@ -188,6 +190,9 @@ import UIKit
     guard next != maximum || measuredWidth != scroll.bounds.width else { return }
     maximum = next
     contentChanged()
+  }
+  func setDetailSpacing(route: Bool) {
+    summaryBottom.constant = expanded && !route ? -12 : -2
   }
   func contentChanged() {
     measuredWidth = scroll.bounds.width

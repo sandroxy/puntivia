@@ -167,7 +167,7 @@
     <string name="pv_auth_failed">Authentication failed</string>
     <string name="pv_first_timeout">First fix timed out</string>
     <string name="pv_brand_name" translatable="false">Puntivia</string>
-    <string name="pv_received_ago">Received %1$s ago · sample time unknown</string>
+    <string name="pv_received_ago">Received %1$s ago</string>
     <string name="pv_device_fix">Device fix used</string>
     <string name="pv_device_time">Device fix time</string>
     <string name="pv_radius_positive">Enter a positive whole number in meters</string>
@@ -795,4 +795,6 @@
     <string name="pv_map_reference_accuracy">Reference accuracy</string>
     <string name="pv_map_edit_object">Edit</string>
     <string name="pv_map_delete_object">Delete</string>
+    <string name="pv_address_pending">Waiting to update address</string>
+    <string name="pv_address_empty">No address available</string>
 </resources>

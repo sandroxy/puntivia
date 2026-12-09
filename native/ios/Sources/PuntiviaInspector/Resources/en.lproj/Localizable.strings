@@ -151,7 +151,7 @@
 "auth_check" = "Authentication started";
 "auth_failed" = "Authentication failed";
 "first_timeout" = "First fix timed out";
-"received_ago" = "Received %@ ago · sample time unknown";
+"received_ago" = "Received %@ ago";
 "device_fix" = "Device fix used";
 "device_time" = "Device fix time";
 "radius_positive" = "Enter a positive whole number in meters";
@@ -1407,3 +1407,6 @@
 "map_reference_accuracy" = "Reference accuracy";
 "map_edit_object" = "Edit";
 "map_delete_object" = "Delete";
+
+"address_pending" = "Waiting to update address";
+"address_empty" = "No address available";

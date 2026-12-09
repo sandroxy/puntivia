@@ -121,6 +121,21 @@ final class InspectorFormat {
             fields.add(android.util.Pair.create(pv_floor, d.floor));
         return fields;
     }
+    java.util.List<android.util.Pair<Integer,String>> mapObservations(LocationFix fix, Double heading, java.util.Set<Integer> retained) {
+        java.util.Map<Integer,String> values = new java.util.HashMap<>();
+        for (android.util.Pair<Integer,String> field : observations(fix, heading)) values.put(field.first, field.second);
+        retained.addAll(java.util.Arrays.asList(pv_source, pv_environment, pv_device_heading, pv_altitude, pv_speed, pv_course));
+        retained.addAll(values.keySet());
+        java.util.List<android.util.Pair<Integer,String>> rows = new java.util.ArrayList<>();
+        for (int key : new int[]{pv_source, pv_environment, pv_device_heading, pv_altitude, pv_speed, pv_course, pv_floor, pv_satellites, pv_signal}) {
+            if (retained.contains(key)) rows.add(android.util.Pair.create(key,
+                    values.containsKey(key) ? values.get(key) : s(key == pv_device_heading ? pv_runtime_unavailable : pv_field_absent)));
+        }
+        return rows;
+    }
+    String preciseClock(long ms) {
+        return new java.text.SimpleDateFormat("HH:mm:ss.SSS", context.getResources().getConfiguration().getLocales().get(0)).format(new Date(ms));
+    }
     String sample(LocationFix fix) {
         if (fix == null)
             return s(pv_no_fix);

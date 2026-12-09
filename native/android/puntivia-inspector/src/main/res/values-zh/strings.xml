@@ -166,7 +166,7 @@
     <string name="pv_auth_check">开始鉴权</string>
     <string name="pv_auth_failed">鉴权失败</string>
     <string name="pv_first_timeout">等待首点超时</string>
-    <string name="pv_received_ago">%1$s前收到，采样时间未知</string>
+    <string name="pv_received_ago">%1$s前收到</string>
     <string name="pv_device_fix">距离所用设备点</string>
     <string name="pv_device_time">设备点时间</string>
     <string name="pv_radius_positive">请输入正整数，单位为米</string>
@@ -794,4 +794,6 @@
     <string name="pv_map_reference_accuracy">参考位置精度</string>
     <string name="pv_map_edit_object">编辑</string>
     <string name="pv_map_delete_object">删除</string>
+    <string name="pv_address_pending">等待更新地址</string>
+    <string name="pv_address_empty">暂无地址</string>
 </resources>

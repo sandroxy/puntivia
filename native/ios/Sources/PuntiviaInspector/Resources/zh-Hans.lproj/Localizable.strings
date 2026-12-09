@@ -151,7 +151,7 @@
 "auth_check" = "开始鉴权";
 "auth_failed" = "鉴权失败";
 "first_timeout" = "等待首点超时";
-"received_ago" = "%@前收到，采样时间未知";
+"received_ago" = "%@前收到";
 "device_fix" = "距离所用设备点";
 "device_time" = "设备点时间";
 "radius_positive" = "请输入正整数，单位为米";
@@ -1407,3 +1407,6 @@
 "map_reference_accuracy" = "参考位置精度";
 "map_edit_object" = "编辑";
 "map_delete_object" = "删除";
+
+"address_pending" = "等待更新地址";
+"address_empty" = "暂无地址";

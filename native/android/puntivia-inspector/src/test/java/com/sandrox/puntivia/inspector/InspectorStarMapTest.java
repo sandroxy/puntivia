@@ -51,6 +51,25 @@ public final class InspectorStarMapTest {
             assertEquals(3,snapshot.get().stream().map(item->item.kind).distinct().count());
         }finally{store.close();}
     }
+    @Test public void repeatedAddPreservesSavedNameAndPayload() throws Exception {
+        InspectorStars store=new InspectorStars(RuntimeEnvironment.getApplication());
+        InspectorPlace point=new InspectorPlace(new GeoPoint(31,121,CoordinateSystem.GCJ02),"","Saved address","");
+        InspectorStars.Item original=new InspectorStars.Item("repeated-add","My place",0,Collections.singletonList(point));
+        AtomicReference<InspectorStars.Item> result=new AtomicReference<>();
+        AtomicReference<Exception> failure=new AtomicReference<>();
+        try {
+            store.add(original,(item,error)->{result.set(item);failure.set(error);});
+            waitFor(()->result.get()!=null||failure.get()!=null);assertNull(failure.get());result.set(null);
+            store.add(new InspectorStars.Item(original.id,"",0,Collections.singletonList(new InspectorPlace(point.point))),
+                (item,error)->{result.set(item);failure.set(error);});
+            waitFor(()->result.get()!=null||failure.get()!=null);assertNull(failure.get());
+            assertEquals("My place",result.get().name);assertEquals("Saved address",result.get().detail());
+            AtomicReference<List<InspectorStars.Item>> saved=new AtomicReference<>();
+            store.snapshot((items,error)->{saved.set(items);failure.set(error);});
+            waitFor(()->saved.get()!=null||failure.get()!=null);assertNull(failure.get());
+            assertEquals(1,saved.get().size());assertEquals(original.json(),saved.get().get(0).json());
+        }finally{store.close();}
+    }
     private void waitFor(java.util.function.BooleanSupplier complete) throws Exception {
         long end=System.nanoTime()+5_000_000_000L;
         while(!complete.getAsBoolean()&&System.nanoTime()<end){Shadows.shadowOf(Looper.getMainLooper()).idle();Thread.sleep(2);}

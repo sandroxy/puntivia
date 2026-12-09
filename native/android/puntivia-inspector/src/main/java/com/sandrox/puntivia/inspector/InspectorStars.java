@@ -87,19 +87,31 @@ final class InspectorStars implements AutoCloseable {
     }
     void save(Item item, Consumer<Exception> done) {
         execute(() -> {
-            ContentValues values = new ContentValues();
-            values.put("id", item.id);
-            values.put("name", item.title());
-            values.put("address", item.detail());
-            values.put("kind", item.kind);
-            values.put("updated", System.currentTimeMillis());
-            values.put("payload", item.json());
-            if (database.getWritableDatabase().insertWithOnConflict(
-                    "stars", null, values, SQLiteDatabase.CONFLICT_REPLACE)
-                == -1)
-                throw new SQLiteException("Unable to save star");
+            put(item);
             return true;
         }, (value, error) -> { done.accept(error); if(error==null&&mapChanged!=null)mapChanged.run(); });
+    }
+    /** Repeated adds preserve an existing point's name and metadata. */
+    void add(Item proposed, BiConsumer<Item,Exception> done) {
+        execute(() -> {
+            try (Cursor cursor = database.getReadableDatabase().rawQuery("SELECT payload FROM stars WHERE id=?", new String[]{proposed.id})) {
+                if (cursor.moveToFirst()) return Item.read(cursor.getString(0));
+            }
+            put(proposed); return proposed;
+        }, (value,error) -> { done.accept(value,error); if(error==null&&mapChanged!=null)mapChanged.run(); });
+    }
+    private void put(Item item) throws Exception {
+        ContentValues values = new ContentValues();
+        values.put("id", item.id);
+        values.put("name", item.title());
+        values.put("address", item.detail());
+        values.put("kind", item.kind);
+        values.put("updated", System.currentTimeMillis());
+        values.put("payload", item.json());
+        if (database.getWritableDatabase().insertWithOnConflict(
+                "stars", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+            == -1)
+            throw new SQLiteException("Unable to save star");
     }
     void remove(Item item, Consumer<Exception> done) {
         execute(() -> {

@@ -53,6 +53,20 @@ import SwiftUI
       items.removeAll { $0.id == value.id }; items.append(value)
     }, completion: completion)
   }
+  /// Adding the same point again selects its saved identity without overwriting its user-authored name.
+  func add(_ value: InspectorStar, completion: @escaping (Result<InspectorStar, Error>) -> Void) {
+    queue.async { [database] in
+      let result = Result { try database.add(value) }
+      DispatchQueue.main.async {
+        if case .success(let saved) = result {
+          if var items = self.catalog { items.removeAll { $0.id == saved.id }; items.append(saved); self.catalog = items }
+          self.load(self.filter, pointsOnly: self.pointsOnly)
+        }
+        completion(result)
+        if case .success = result { self.mapChanged?() }
+      }
+    }
+  }
   func remove(_ value: InspectorStar, completion: @escaping (Bool) -> Void) {
     write({ try $0.remove(value.id) }, updateCatalog: { $0.removeAll { $0.id == value.id } }, completion: completion)
   }
@@ -152,6 +166,18 @@ private final class StarDatabase {
     }
     guard code == SQLITE_DONE else { throw failure() }
     return rows
+  }
+  func add(_ value: InspectorStar) throws -> InspectorStar {
+    let q = try statement("SELECT payload FROM stars WHERE id=?")
+    defer { sqlite3_finalize(q) }
+    sqlite3_bind_text(q, 1, value.id, -1, transient)
+    let code = sqlite3_step(q)
+    if code == SQLITE_ROW {
+      let data = Data(bytes: sqlite3_column_blob(q, 0), count: Int(sqlite3_column_bytes(q, 0)))
+      return try JSONDecoder().decode(InspectorStar.self, from: data)
+    }
+    guard code == SQLITE_DONE else { throw failure() }
+    try save(value); return value
   }
   func save(_ value: InspectorStar) throws {
     let q = try statement(

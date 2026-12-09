@@ -66,6 +66,16 @@ struct InspectorText {
         if let floor = fix.details.floor { values.append(("floor", floor)) }
         return values
     }
+    /// Keep transiently missing measurements in place without presenting an old value as current.
+    func mapObservations(_ fix: LocationFix, heading: Double?, retained: inout Set<String>) -> [(String, String)] {
+        let values = Dictionary(uniqueKeysWithValues: observations(fix, heading: heading))
+        let order = ["source", "environment", "device_heading", "altitude", "speed", "course", "floor"]
+        retained.formUnion(["source", "environment", "device_heading", "altitude", "speed", "course"])
+        retained.formUnion(values.keys)
+        return order.filter { retained.contains($0) }.map { key in
+            (key, values[key] ?? self(key == "device_heading" ? "runtime_unavailable" : "field_absent"))
+        }
+    }
     func sample(_ fix: LocationFix?) -> String {
         guard let fix else { return self("no_fix") }
         return ([point(fix.coordinate), row("accuracy", accuracy(fix))] + observations(fix, heading: nil).map(row)).joined(separator: "\n")

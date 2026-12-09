@@ -14,7 +14,7 @@ import static com.sandrox.puntivia.inspector.R.string.*;
 final class InspectorMapReadings {
     final LinearLayout content, coordinates, words;
     final ImageView copy;
-    final TextView address, nearby, route, star, axesCaption;
+    final TextView address, addressLink, nearby, route, star, axesCaption;
     final LinearLayout addressRow, rangeActions, placeActions;
     final TextView radius;
     final Switch range;
@@ -27,8 +27,20 @@ final class InspectorMapReadings {
     private String arrangement = "";
     InspectorMapReadings(InspectorViews ui) {
         u = ui; content = u.column(); content.setPadding(0, 0, 0, u.dp(8));
-        coordinates = u.row();
-        words = u.column(); axesCaption = u.text(11, u.sub, true); words.addView(axesCaption);
+        coordinates = u.column();
+        LinearLayout coordinateHeading = u.row();
+        axesCaption = u.text(11, u.sub, true);
+        coordinateHeading.addView(axesCaption, new LinearLayout.LayoutParams(0,WRAP_CONTENT,1));
+        addressLink = u.text(12,u.accent,false); addressLink.setText(pv_map_address_details);
+        addressLink.setGravity(Gravity.CENTER_VERTICAL); addressLink.setMinHeight(u.dp(44));
+        addressLink.setPadding(u.dp(4),0,0,0);
+        android.graphics.drawable.Drawable arrow = u.context.getDrawable(R.drawable.pv_chevron).mutate();
+        arrow.setTint(u.accent); arrow.setBounds(0,0,u.dp(10),u.dp(10));
+        addressLink.setCompoundDrawables(null,null,arrow,null); addressLink.setCompoundDrawablePadding(u.dp(6));
+        u.makeAction(addressLink,"addressDetailsLink",0,android.graphics.Color.TRANSPARENT);
+        addressLink.setVisibility(View.GONE); coordinateHeading.addView(addressLink); coordinates.addView(coordinateHeading);
+        LinearLayout coordinateValues = u.row();
+        words = u.column();
         for (int i = 0; i < 2; i++) {
             LinearLayout row = u.row(); axes[i] = u.text(12, u.sub, false); axes[i].setSingleLine(true);
             row.addView(axes[i], new LinearLayout.LayoutParams(u.dp(38), WRAP_CONTENT));
@@ -36,11 +48,11 @@ final class InspectorMapReadings {
             values[i].addOnLayoutChangeListener((view,l,t,r,b,ol,ot,or,ob) -> fitCoordinate((TextView)view));
             row.addView(values[i],new LinearLayout.LayoutParams(0,WRAP_CONTENT,1)); words.addView(row);
         }
-        coordinates.addView(words, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
+        coordinateValues.addView(words, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
         copy = u.icon(R.drawable.pv_copy, u.ink); copy.setPadding(u.dp(14), u.dp(14), u.dp(14), u.dp(14));
         InspectorActionButton.style(copy,u,false,false,10,InspectorActionButton.Elevation.EMBEDDED); copy.setFocusable(true);
         copy.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-        coordinates.addView(copy, u.square(44));
+        coordinateValues.addView(copy, u.square(44)); coordinates.addView(coordinateValues);
         empty = u.text(13, u.muted, false); empty.setText(pv_no_fix);
         addressRow = u.row();
         TextView addressLabel = u.text(12, u.sub, false); addressLabel.setText(pv_map_address_details);
@@ -126,6 +138,15 @@ final class InspectorMapReadings {
             else more.add(field);
         }
         raw.addAll(extra); essentials.render(main); observations.render(more); technical.render(raw); updateGroups();
+    }
+    void setAddress(String value, String summary, boolean retry) {
+        boolean compact = value != null && value.equals(summary);
+        addressRow.setVisibility(value == null || compact ? View.GONE : View.VISIBLE);
+        addressLink.setVisibility(compact ? View.VISIBLE : View.GONE);
+        address.setVisibility(View.VISIBLE);
+        address.setText(value == null ? "" : value);
+        address.setContentDescription(value == null ? "" : u.s(pv_address) + " " + value);
+        ((ImageView)addressRow.getChildAt(1)).setImageResource(retry ? R.drawable.pv_refresh : R.drawable.pv_chevron);
     }
     void showGeometry(boolean geometry) {
         content.setPadding(content.getPaddingLeft(), content.getPaddingTop(), content.getPaddingRight(), geometry ? 0 : u.dp(8));
@@ -219,12 +240,16 @@ final class InspectorMapReadings {
                 if (secondary) value.setTypeface(Typeface.MONOSPACE);
                 else value.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
                 name.setPadding(0, 0, u.dp(12), 0); value.setGravity(Gravity.END);
-                row.addView(name, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
+                row.addView(name, new LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT));
+                row.addOnLayoutChangeListener((view,l,t,r,b,ol,ot,or,ob) -> {
+                    int maximum = Math.round((r-l) * .52f);
+                    if (maximum > 0 && name.getMaxWidth() != maximum) name.setMaxWidth(maximum);
+                });
                 row.addView(value, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1)); group.addView(row); rows.add(row);
             }
             for (int i = 0; i < rows.size(); i++) {
                 LinearLayout row = rows.get(i); row.setVisibility(i < count ? View.VISIBLE : View.GONE);
-                if (i < count) { ((TextView)row.getChildAt(0)).setText(fields.get(i).first); ((TextView)row.getChildAt(1)).setText(fields.get(i).second); }
+                if (i < count) { ((TextView)row.getChildAt(0)).setText(fields.get(i).first); ((TextView)row.getChildAt(1)).setText(fields.get(i).second); row.getChildAt(1).setTag("puntivia.mapFact." + u.context.getResources().getResourceEntryName(fields.get(i).first).replace("pv_", "")); }
             }
         }
     }

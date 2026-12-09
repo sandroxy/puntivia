@@ -11,6 +11,14 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(manifest = Config.NONE, sdk = 28, instrumentedPackages = "com.baidu.location")
 public final class BaiduLocationSnapshotTest {
+    @Test public void altitudePresenceComesFromTheNativeSampleIncludingMeasuredZero() {
+        BDLocation sample = new BDLocation();
+        assertFalse(sample.hasAltitude()); assertNull(LocationDetails.from(sample).altitudeMeters);
+        sample.setAltitude(0);
+        assertTrue(sample.hasAltitude()); assertEquals(0.0,LocationDetails.from(sample).altitudeMeters,0);
+        sample.setAltitude(12.5); assertEquals(12.5,LocationDetails.from(sample).altitudeMeters,0);
+    }
+
     @Test public void snapshotPreservesDistinctIndoorNetworkAndSupportStates() {
         BDLocation source = new BDLocation();
         source.setIndoorLocationSurpport(1);
