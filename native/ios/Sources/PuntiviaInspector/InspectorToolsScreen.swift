@@ -17,7 +17,7 @@ final class ToolUpdates: ObservableObject {}
     case nearby = "nearby_places"
     case navConditions = "nav_conditions"
     case mapSettings = "map_settings"
-    case guide = "map_feature", preferences, samples = "capability_samples", mapDirectory = "map_catalog"
+    case preferences, samples = "capability_samples"
     case requests, health, settings, snapshot, callbacks
     case attached = "attached_result", fences = "fence_monitor", services = "provider_services"
     case sampleCluster = "sample_cluster", sampleHeat = "sample_heat", sampleTrace = "sample_trace"
@@ -30,7 +30,6 @@ final class ToolUpdates: ObservableObject {}
   }
   unowned let owner: PuntiviaInspectorController
   let page: Page
-  var guide: InspectorMapGuide?
   var queryPreset = ""
   var geometry: InspectorDrawing.Shape?
   var historyRecord: InspectorHistoryRecord?
@@ -164,15 +163,10 @@ final class ToolUpdates: ObservableObject {}
     next.fenceID = id
     navigationController?.pushViewController(next, animated: true)
   }
-  func openQuery(_ item: InspectorMapGuide) {
+  func openQuery(_ preset: String, title: String) {
     let next = InspectorToolsScreen(owner: owner, page: .sampleQuery)
-    next.queryPreset = item.preset; next.selectionTitle = item.title(t)
+    next.queryPreset = preset; next.selectionTitle = title
     navigationController?.pushViewController(next, animated: true)
-  }
-  func openGuide(_ item: InspectorMapGuide) {
-    let detail = InspectorToolsScreen(owner: owner, page: .guide)
-    detail.guide = item
-    navigationController?.pushViewController(detail, animated: true)
   }
   func applyProfile() {
     guard owner.allowsConfigurationTests else { return }

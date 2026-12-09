@@ -54,13 +54,6 @@ final class InspectorLocationSamples {
     }
     private String s(int key) { return host.ui.s(key); }
     private Result result(Page page) { return results.computeIfAbsent(page, ignored -> new Result()); }
-    void menu() {
-        layout.section(pv_sample_location);
-        LinearLayout group = layout.panel();
-        for (Page page : new Page[]{Page.SAMPLE_HOTSPOT, Page.SAMPLE_STORED_POSITION, Page.SAMPLE_OFFLINE_LOCATION})
-            layout.row(group, host.getResources().getResourceEntryName(title(page)).substring(3), s(title(page)), "",
-                R.drawable.pv_chevron, () -> tools.open(page));
-    }
     private void fact(LinearLayout group, String id, int title) {
         rows.put(id, layout.row(group, "locationSample." + id, s(title), "", 0, null));
     }

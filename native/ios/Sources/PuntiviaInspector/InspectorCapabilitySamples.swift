@@ -6,51 +6,56 @@ import SwiftUI
 
 @MainActor struct InspectorCapabilitySamples: View {
   unowned let screen: InspectorToolsScreen
+  @State private var search = ""
   private var t: InspectorText { screen.t }
-  private func link(_ page: InspectorToolsScreen.Page) -> some View {
-    Button {
-      screen.open(page)
-    } label: {
-      InspectorToolComponents.row(t(page.rawValue), icon: "chevron")
-    }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia." + page.rawValue)
+  private struct Entry: Identifiable {
+    let page: InspectorToolsScreen.Page
+    let preset: String
+    var id: String { preset.isEmpty ? page.rawValue : "sample.query." + preset }
+    var title: String { preset.isEmpty ? page.rawValue : "sample_query_" + preset }
+    var hint: String { title + "_hint" }
+    init(_ page: InspectorToolsScreen.Page, preset: String = "") {
+      self.page = page; self.preset = preset
+    }
+  }
+  private var groups: [(String, [Entry])] {
+    [
+      ("sample_rendering", [.init(.sampleCluster), .init(.sampleHeat), .init(.sampleTrace)]),
+      ("sample_coordinates", [.init(.sampleProjection)]),
+      ("sample_location", [.init(.sampleHotspot)]),
+      ("sample_queries", ["aoi", "bus", "weather", "pickup", "district", "building"].map { .init(.sampleQuery, preset: $0) }),
+      ("sample_host", [.init(.sampleFavorites), .init(screen.owner.policy != nil ? .sampleStartup : .requests)]),
+    ]
+  }
+  private func matches(_ item: Entry) -> Bool {
+    let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+    return query.isEmpty || [t(item.title), t(item.hint)].joined(separator: " ").localizedCaseInsensitiveContains(query)
   }
   var body: some View {
-    InspectorToolComponents.section(t("sample_rendering"))
-    VStack(spacing: 0) {
-      link(.sampleCluster)
-      InspectorToolComponents.rule
-      link(.sampleHeat)
-      InspectorToolComponents.rule
-      link(.sampleTrace)
-    }.toolPanel()
-    InspectorToolComponents.section(t("sample_coordinates"))
-    link(.sampleProjection).toolPanel()
-    InspectorToolComponents.section(t("sample_location"))
-    link(.sampleHotspot).toolPanel()
-    InspectorToolComponents.section(t("sample_host"))
-    VStack(spacing: 0) {
-      link(.sampleFavorites)
-      if screen.owner.policy != nil {
-        InspectorToolComponents.rule
-        link(.sampleStartup)
-      } else {
-        InspectorToolComponents.rule
-        link(.requests)
+    InspectorInputField(t: t, title: t("samples_search"), placeholder: t("samples_search"),
+      id: "samplesSearch", text: $search, kind: .search)
+    ForEach(groups.indices, id: \.self) { index in
+      let items = groups[index].1.filter(matches)
+      if !items.isEmpty {
+        InspectorToolComponents.section(t(groups[index].0))
+        VStack(spacing: 0) {
+          ForEach(items) { item in
+            if item.id != items.first?.id { InspectorToolComponents.rule }
+            Button {
+              if item.preset.isEmpty { screen.open(item.page) }
+              else { screen.openQuery(item.preset, title: t(item.title)) }
+            } label: {
+              InspectorToolComponents.row(t(item.title), hint: t(item.hint), icon: "chevron")
+            }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia." + item.id)
+          }
+        }.toolPanel()
       }
-    }.toolPanel()
-    InspectorToolComponents.section(t("sample_queries"))
-    VStack(spacing: 0) {
-      let items = InspectorMapGuide.entries.filter { $0.task == "search" && $0.preset != "suggest" }
-      ForEach(items) { item in
-        if item.id != items.first?.id { InspectorToolComponents.rule }
-        Button {
-          screen.openQuery(item)
-        } label: {
-          InspectorToolComponents.row(item.title(t), icon: "chevron")
-        }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier(
-          "puntivia.sample.query." + item.preset)
-      }
-    }.toolPanel()
+    }
+    if !groups.flatMap({ $0.1 }).contains(where: matches) {
+      Text(t("no_matches")).font(InspectorToolComponents.font(13))
+        .foregroundColor(InspectorToolComponents.color(.pvSub)).padding(.top, 16)
+        .accessibilityIdentifier("puntivia.samples.empty")
+    }
   }
 }
 

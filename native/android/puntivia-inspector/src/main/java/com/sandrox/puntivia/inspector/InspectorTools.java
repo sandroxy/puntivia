@@ -30,8 +30,6 @@ final class InspectorTools {
         SAMPLES,
         SAMPLE_HOTSPOT, SAMPLE_STORED_POSITION, SAMPLE_OFFLINE_LOCATION, SAMPLE_STARTUP,
         SAMPLE_CLUSTER, SAMPLE_HEAT, SAMPLE_TRACE, SAMPLE_PROJECTION, SAMPLE_FAVORITES, SAMPLE_QUERY, SAMPLE_REMINDER, SAMPLE_WEB, REGION_GEOMETRY,
-        MAP_DIRECTORY,
-        GUIDE,
         MAP_SETTINGS,
         FENCE_DETAIL,
         FENCE_ARCHIVE,
@@ -62,7 +60,6 @@ final class InspectorTools {
     private final Deque<Page> path = new ArrayDeque<>();
     private final EnumMap<Page, InspectorToolSurface.ReadingPosition> positions = new EnumMap<>(Page.class);
     private final InspectorSettings settings;
-    private final InspectorMapDirectory directory;
     final InspectorLocationServices services;
     final InspectorCapabilitySamples samples;
     final InspectorLocationSamples locationSamples;
@@ -131,7 +128,6 @@ final class InspectorTools {
         runtimePage = new InspectorRuntimePage(host, layout);
         coordinates = new InspectorCoordinateTools(host, this, layout);
         settings = new InspectorSettings(host, this, layout);
-        directory = new InspectorMapDirectory(host, this, layout);
         samples = new InspectorCapabilitySamples(host, this, layout);
         mapSettings = new InspectorMapSettings(host, this, layout);
         historyPage = new InspectorHistoryPage(host, this, layout);
@@ -287,7 +283,7 @@ final class InspectorTools {
         }
         page = selected;
         boolean home = path.isEmpty(), embedded = !host.standaloneMap();
-        String title = samples.handles(page) ? samples.title() : page == Page.PLACE_PICKER ? places.pickerTitle : page == Page.GUIDE      ? directory.title()
+        String title = samples.handles(page) ? samples.title() : page == Page.PLACE_PICKER ? places.pickerTitle
                                           : s(title(page));
         String parent = tabIndex == 0 && path.size() <= 1 ? s(pv_map)
             : path.isEmpty() ? s(embedded ? pv_return_host : pv_tools) : s(title(path.peekLast()));
@@ -334,7 +330,6 @@ final class InspectorTools {
                 destination(environment, Page.COMPONENTS, pv_runtime_components, "runtime_components", 0);
                 layout.section(pv_reference_help);
                 LinearLayout reference = layout.panel();
-                destination(reference, Page.MAP_DIRECTORY, pv_map_catalog, "mapDirectory", 0);
                 destination(reference, Page.SAMPLES, pv_capability_samples, "capability_samples", pv_samples_hint);
                 break;
             case ACCESS:
@@ -346,17 +341,11 @@ final class InspectorTools {
             case SAMPLES:
                 samples.menu();
                 break;
-            case MAP_DIRECTORY:
-                directory.show();
-                break;
             case NEARBY:
                 nearby();
                 break;
             case MAP_SETTINGS:
                 mapSettings.render();
-                break;
-            case GUIDE:
-                directory.detail();
                 break;
             case REQUESTS:
                 requests();
@@ -447,8 +436,6 @@ final class InspectorTools {
             : samples.handles(page)           ? samples.titleResource(page)
             : page == Page.NEARBY              ? pv_nearby_places
             : page == Page.MAP_SETTINGS        ? pv_map_settings
-            : page == Page.GUIDE               ? pv_map_feature
-            : page == Page.MAP_DIRECTORY       ? pv_map_catalog
             : page == Page.REQUESTS            ? pv_requests
             : maps.handles(page)               ? maps.title(page)
             : services.handles(page)           ? services.title(page)

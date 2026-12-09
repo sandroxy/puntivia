@@ -398,11 +398,8 @@
 "provider_attempt" = "Provider session";
 "request_count" = "Raw / delivered";
 "request_coords" = "Callback coordinate";
-"map_catalog" = "Map capability directory";
 "feature_conditions" = "Availability";
-"directory_search" = "Search capabilities or guide IDs";
 "use_native" = "Open workbench";
-"guide_entry" = "Provider guide";
 "nav_conditions" = "Navigation requirements";
 "nav_notice" = "Live navigation requires a navigation component and provider authorization.";
 "route_result" = "Route preview";
@@ -430,22 +427,13 @@
 "common_operations" = "Common operations";
 "provider_result" = "Provider callback";
 "routes_planning" = "Route planning";
-"layer_group" = "Basemap & layers";
-"controls_group" = "Controls & events";
-"drawing_group" = "Overlays";
-"search_group" = "Data search";
-"route_group" = "Route planning";
-"navigation_group" = "Navigation & voice";
-"utilities_group" = "Map tools";
 "capabilities" = "Capability checks";
-"component_conditions" = "Availability depends on the component, provider service and supplied assets.";
 "parameters_source" = "Related settings and provider documentation";
 "guide_conditions" = "Service conditions";
 "no_matches" = "No matching entries";
 "history_records" = "Related records";
 "dark_mode" = "Dark mode";
 "input_label" = "Coordinates";
-"map_feature" = "Map capability";
 "config_observations" = "Configuration & observations";
 "new_fix_deadline" = "First-position wait limit";
 "orig_map" = "Map location";
@@ -550,8 +538,6 @@
 "line_uid" = "Transit line UID";
 "building_uid" = "Building ID";
 "coord_input" = "Longitude,latitude";
-"advanced_resources" = "Supply compatible overlay data or a style resource through the native rendering API to verify this feature.";
-"map_rights" = "Check map language, coverage and service access with the host’s credentials.";
 "native_result_count" = "Results";
 "source_attach" = "Attached to a fix";
 "source_reverse" = "Reverse geocoding";
@@ -1196,8 +1182,8 @@
 "offline_province_package" = "%@ collection";
 
 "location_monitoring" = "Location and monitoring";
-"capability_samples" = "Samples and calculations";
-"samples_hint" = "Rendering, specialized queries and host integration";
+"capability_samples" = "Capability samples";
+"samples_hint" = "Explore capabilities beyond everyday workflows";
 "sample_cluster" = "Point clustering";
 "sample_heat" = "Heatmap";
 "sample_trace" = "Trace playback";
@@ -1354,3 +1340,55 @@
 "runtime_copy_failed" = "Clipboard is unavailable";
 "runtime_power_on" = "On";
 "runtime_power_off" = "Off";
+
+"samples_search" = "Search sample names or purposes";
+
+"sample_cluster_hint" = "Zoom the map to group and separate nearby points";
+
+"sample_heat_hint" = "Visualize the density of sample points";
+
+"sample_trace_hint" = "Play a generated path to inspect its animation";
+
+"sample_projection_hint" = "Project a location into BD-09MC metre coordinates";
+
+"sample_hotspot_hint" = "Identify whether the current Wi-Fi is a mobile hotspot";
+
+"sample_stored_position_hint" = "Read the last position and sample time held by the SDK";
+
+"sample_offline_location_hint" = "Request and inspect an offline location callback";
+
+"sample_reminder_hint" = "Receive distance alerts when approaching a place";
+
+"sample_favorites_hint" = "Manage SDK favorites independently of app stars";
+
+"sample_startup_hint" = "Skip the map and automatic location on the next launch";
+
+"requests_hint" = "Start host location requests and inspect their lifecycle";
+
+"sample_query_aoi" = "AOI search";
+
+"sample_query_aoi_hint" = "Query areas of interest at a location";
+
+"sample_query_bus" = "Bus line lookup";
+
+"sample_query_bus_hint" = "Look up a bus line by its identifier";
+
+"sample_query_weather" = "Weather lookup";
+
+"sample_query_weather_hint" = "Look up weather by district code";
+
+"sample_query_pickup" = "Recommended pickup points";
+
+"sample_query_pickup_hint" = "Find recommended pickup points near a location";
+
+"sample_query_district" = "District boundaries";
+
+"sample_query_district_hint" = "Query boundaries by city and district name";
+
+"sample_query_building" = "Building lookup";
+
+"sample_query_building_hint" = "Look up building information at a location";
+
+"sample_query_indoorPoi" = "Indoor place search";
+
+"sample_query_indoorPoi_hint" = "Search indoor places by building identifier";

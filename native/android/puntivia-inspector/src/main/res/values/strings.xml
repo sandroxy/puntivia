@@ -657,8 +657,10 @@
     <string name="pv_offline_province_unknown">Province collection</string>
     <string name="pv_offline_province_package">%1$s collection</string>
     <string name="pv_location_monitoring">Location and monitoring</string>
-    <string name="pv_capability_samples">Samples and calculations</string>
-    <string name="pv_samples_hint">Rendering, specialized queries and host integration</string>
+
+    <string name="pv_capability_samples">Capability samples</string>
+
+    <string name="pv_samples_hint">Explore capabilities beyond everyday workflows</string>
     <string name="pv_sample_cluster">Point clustering</string>
     <string name="pv_sample_heat">Heatmap</string>
     <string name="pv_sample_trace">Trace playback</string>
@@ -752,4 +754,30 @@
     <string name="pv_location_details">Additional location details</string>
     <string name="pv_location_mock_risk">Mock location risk</string>
     <string name="pv_location_risk_hint">This indicator belongs to this fix and cannot establish the cause of an issue on its own.</string>
+    <string name="pv_samples_search">Search sample names or purposes</string>
+    <string name="pv_sample_cluster_hint">Zoom the map to group and separate nearby points</string>
+    <string name="pv_sample_heat_hint">Visualize the density of sample points</string>
+    <string name="pv_sample_trace_hint">Play a generated path to inspect its animation</string>
+    <string name="pv_sample_projection_hint">Project a location into BD-09MC metre coordinates</string>
+    <string name="pv_sample_hotspot_hint">Identify whether the current Wi-Fi is a mobile hotspot</string>
+    <string name="pv_sample_stored_position_hint">Read the last position and sample time held by the SDK</string>
+    <string name="pv_sample_offline_location_hint">Request and inspect an offline location callback</string>
+    <string name="pv_sample_reminder_hint">Receive distance alerts when approaching a place</string>
+    <string name="pv_sample_favorites_hint">Manage SDK favorites independently of app stars</string>
+    <string name="pv_sample_startup_hint">Skip the map and automatic location on the next launch</string>
+    <string name="pv_requests_hint">Start host location requests and inspect their lifecycle</string>
+    <string name="pv_sample_query_aoi">AOI search</string>
+    <string name="pv_sample_query_aoi_hint">Query areas of interest at a location</string>
+    <string name="pv_sample_query_bus">Bus line lookup</string>
+    <string name="pv_sample_query_bus_hint">Look up a bus line by its identifier</string>
+    <string name="pv_sample_query_weather">Weather lookup</string>
+    <string name="pv_sample_query_weather_hint">Look up weather by district code</string>
+    <string name="pv_sample_query_pickup">Recommended pickup points</string>
+    <string name="pv_sample_query_pickup_hint">Find recommended pickup points near a location</string>
+    <string name="pv_sample_query_district">District boundaries</string>
+    <string name="pv_sample_query_district_hint">Query boundaries by city and district name</string>
+    <string name="pv_sample_query_building">Building lookup</string>
+    <string name="pv_sample_query_building_hint">Look up building information at a location</string>
+    <string name="pv_sample_query_indoorPoi">Indoor place search</string>
+    <string name="pv_sample_query_indoorPoi_hint">Search indoor places by building identifier</string>
 </resources>

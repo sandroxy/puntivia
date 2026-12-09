@@ -656,8 +656,10 @@
     <string name="pv_offline_province_unknown">省级合集</string>
     <string name="pv_offline_province_package">%1$s合集</string>
     <string name="pv_location_monitoring">定位与监测</string>
-    <string name="pv_capability_samples">样例与运算</string>
-    <string name="pv_samples_hint">地图呈现、专项查询与宿主协作</string>
+
+    <string name="pv_capability_samples">能力样例</string>
+
+    <string name="pv_samples_hint">体验尚未融入常用场景的能力</string>
     <string name="pv_sample_cluster">点聚合</string>
     <string name="pv_sample_heat">热力图</string>
     <string name="pv_sample_trace">轨迹回放</string>
@@ -751,4 +753,30 @@
     <string name="pv_location_details">定位附加信息</string>
     <string name="pv_location_mock_risk">模拟位置风险</string>
     <string name="pv_location_risk_hint">指标来自这条定位结果，不能单独用来判定异常原因。</string>
+    <string name="pv_samples_search">搜索样例名称或用途</string>
+    <string name="pv_sample_cluster_hint">缩放地图，观察邻近点的聚合与展开</string>
+    <string name="pv_sample_heat_hint">用样例点展示分布密度</string>
+    <string name="pv_sample_trace_hint">播放合成轨迹，观察轨迹动画</string>
+    <string name="pv_sample_projection_hint">经纬度转为 BD-09MC 米制坐标</string>
+    <string name="pv_sample_hotspot_hint">识别当前 Wi-Fi 是否为移动热点</string>
+    <string name="pv_sample_stored_position_hint">读取 SDK 最近保存的位置与采样时间</string>
+    <string name="pv_sample_offline_location_hint">主动请求并查看离线定位回包</string>
+    <string name="pv_sample_reminder_hint">接近指定地点时接收距离提醒</string>
+    <string name="pv_sample_favorites_hint">操作 SDK 收藏，与应用星标独立</string>
+    <string name="pv_sample_startup_hint">安排下一次启动跳过地图与自动定位</string>
+    <string name="pv_requests_hint">发起宿主定位请求并观察其生命周期</string>
+    <string name="pv_sample_query_aoi">AOI 检索</string>
+    <string name="pv_sample_query_aoi_hint">查询指定地点的兴趣区域</string>
+    <string name="pv_sample_query_bus">公交线路查询</string>
+    <string name="pv_sample_query_bus_hint">通过线路标识查询公交线路</string>
+    <string name="pv_sample_query_weather">天气查询</string>
+    <string name="pv_sample_query_weather_hint">按行政区划代码查询天气</string>
+    <string name="pv_sample_query_pickup">推荐上车点</string>
+    <string name="pv_sample_query_pickup_hint">查询指定地点附近的推荐上车点</string>
+    <string name="pv_sample_query_district">行政区边界</string>
+    <string name="pv_sample_query_district_hint">按城市和区域名称查询边界数据</string>
+    <string name="pv_sample_query_building">建筑物查询</string>
+    <string name="pv_sample_query_building_hint">查询指定地点的建筑物信息</string>
+    <string name="pv_sample_query_indoorPoi">室内地点检索</string>
+    <string name="pv_sample_query_indoorPoi_hint">通过建筑标识查询室内地点</string>
 </resources>

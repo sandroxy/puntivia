@@ -398,11 +398,8 @@
 "provider_attempt" = "供应商会话";
 "request_count" = "回包 / 交付";
 "request_coords" = "回包坐标";
-"map_catalog" = "地图能力目录";
 "feature_conditions" = "使用条件";
-"directory_search" = "搜索能力名称或指南编号";
 "use_native" = "进入工作台";
-"guide_entry" = "供应商指南";
 "nav_conditions" = "导航接入条件";
 "nav_notice" = "实时导航需要单独接入导航组件并开通供应商服务。";
 "route_result" = "路线预览";
@@ -430,22 +427,13 @@
 "common_operations" = "常用操作";
 "provider_result" = "定位回包";
 "routes_planning" = "路线规划";
-"layer_group" = "底图与图层";
-"controls_group" = "控件与事件";
-"drawing_group" = "覆盖物绘制";
-"search_group" = "数据检索";
-"route_group" = "路线规划";
-"navigation_group" = "导航与语音";
-"utilities_group" = "地图工具";
 "capabilities" = "能力验证";
-"component_conditions" = "实际效果取决于接入的组件、服务权限与宿主提供的资源。";
 "parameters_source" = "对应配置与供应商文档";
 "guide_conditions" = "服务条件";
 "no_matches" = "没有匹配的条目";
 "history_records" = "相关定位记录";
 "dark_mode" = "深色模式";
 "input_label" = "坐标";
-"map_feature" = "地图能力";
 "config_observations" = "配置与观测";
 "new_fix_deadline" = "首个位置等待上限";
 "orig_map" = "地图定位";
@@ -550,8 +538,6 @@
 "line_uid" = "公交线路 UID";
 "building_uid" = "建筑标识";
 "coord_input" = "经度,纬度";
-"advanced_resources" = "通过原生绘制接口提供匹配的覆盖物数据或样式资源后，可验证这项能力。";
-"map_rights" = "使用宿主的凭据核对地图语言、覆盖区域和服务权限。";
 "native_result_count" = "结果数";
 "source_attach" = "随定位返回";
 "source_reverse" = "按坐标逆查";
@@ -1196,8 +1182,8 @@
 "offline_province_package" = "%@合集";
 
 "location_monitoring" = "定位与监测";
-"capability_samples" = "样例与运算";
-"samples_hint" = "地图呈现、专项查询与宿主协作";
+"capability_samples" = "能力样例";
+"samples_hint" = "体验尚未融入常用场景的能力";
 "sample_cluster" = "点聚合";
 "sample_heat" = "热力图";
 "sample_trace" = "轨迹回放";
@@ -1354,3 +1340,55 @@
 "runtime_copy_failed" = "无法访问剪贴板";
 "runtime_power_on" = "已开启";
 "runtime_power_off" = "已关闭";
+
+"samples_search" = "搜索样例名称或用途";
+
+"sample_cluster_hint" = "缩放地图，观察邻近点的聚合与展开";
+
+"sample_heat_hint" = "用样例点展示分布密度";
+
+"sample_trace_hint" = "播放合成轨迹，观察轨迹动画";
+
+"sample_projection_hint" = "经纬度转为 BD-09MC 米制坐标";
+
+"sample_hotspot_hint" = "识别当前 Wi-Fi 是否为移动热点";
+
+"sample_stored_position_hint" = "读取 SDK 最近保存的位置与采样时间";
+
+"sample_offline_location_hint" = "主动请求并查看离线定位回包";
+
+"sample_reminder_hint" = "接近指定地点时接收距离提醒";
+
+"sample_favorites_hint" = "操作 SDK 收藏，与应用星标独立";
+
+"sample_startup_hint" = "安排下一次启动跳过地图与自动定位";
+
+"requests_hint" = "发起宿主定位请求并观察其生命周期";
+
+"sample_query_aoi" = "AOI 检索";
+
+"sample_query_aoi_hint" = "查询指定地点的兴趣区域";
+
+"sample_query_bus" = "公交线路查询";
+
+"sample_query_bus_hint" = "通过线路标识查询公交线路";
+
+"sample_query_weather" = "天气查询";
+
+"sample_query_weather_hint" = "按行政区划代码查询天气";
+
+"sample_query_pickup" = "推荐上车点";
+
+"sample_query_pickup_hint" = "查询指定地点附近的推荐上车点";
+
+"sample_query_district" = "行政区边界";
+
+"sample_query_district_hint" = "按城市和区域名称查询边界数据";
+
+"sample_query_building" = "建筑物查询";
+
+"sample_query_building_hint" = "查询指定地点的建筑物信息";
+
+"sample_query_indoorPoi" = "室内地点检索";
+
+"sample_query_indoorPoi_hint" = "通过建筑标识查询室内地点";

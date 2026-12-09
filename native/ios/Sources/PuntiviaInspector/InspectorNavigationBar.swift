@@ -9,7 +9,6 @@ import SwiftUI
     private var title: String {
         if let title = screen.selectionTitle { return title }
         if screen.page == .settings { return t("location_parameters") }
-        if screen.page == .guide { return screen.guide?.title(t) ?? t("map_feature") }
         return t(screen.page == .settings ? "settings_title" : screen.page.rawValue)
     }
     private var parent: String {

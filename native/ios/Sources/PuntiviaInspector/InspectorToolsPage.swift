@@ -51,8 +51,6 @@ import SwiftUI
           case .sampleHotspot: InspectorHotspotSamplePage(screen: screen, state: screen.hotspotSample)
           case .sampleStartup: InspectorStartupSample(screen: screen)
           case .regionGeometry: if let shape = screen.geometry { InspectorRegionGeometry(screen: screen, shape: shape) }
-          case .mapDirectory: InspectorMapDirectoryPage(screen: screen)
-          case .guide: if let guide = screen.guide { InspectorGuidePage(screen: screen, item: guide) }
           case .requests: requests
         case .health: health
           case .offline: InspectorOfflinePage(screen: screen, state: owner.offlineMaps)
@@ -116,10 +114,7 @@ import SwiftUI
       destination(.components)
     }.toolPanel()
     InspectorToolComponents.section(t("reference_help"))
-    VStack(spacing: 0) {
-      destination(.mapDirectory, "map_catalog", id: "mapDirectory"); InspectorToolComponents.rule
-      destination(.samples, hint: "samples_hint")
-    }.toolPanel()
+    destination(.samples, hint: "samples_hint").toolPanel()
   }
   @ViewBuilder private var nearby: some View {
     if let point = screen.lookupPoint {

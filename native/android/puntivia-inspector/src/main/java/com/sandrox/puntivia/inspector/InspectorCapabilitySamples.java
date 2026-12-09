@@ -89,45 +89,78 @@ final class InspectorCapabilitySamples {
     private String s(int key) {
         return host.ui.s(key);
     }
-    private void link(LinearLayout group, Page page) {
-        layout.row(group, host.getResources().getResourceEntryName(titleResource(page)).substring(3),
-            s(titleResource(page)), "", R.drawable.pv_chevron, () -> tools.open(page));
+    private String menuSearch = "";
+    private LinearLayout menuContent;
+    private static final class Entry {
+        final Page page;
+        final int title, hint;
+        final String preset;
+        Entry(Page page, int title, int hint, String preset) {
+            this.page = page; this.title = title; this.hint = hint; this.preset = preset;
+        }
+    }
+    private Entry entry(Page page, int hint) {
+        int title = page == Page.REQUESTS ? pv_requests
+            : InspectorLocationSamples.handles(page) ? InspectorLocationSamples.title(page) : titleResource(page);
+        return new Entry(page, title, hint, "");
+    }
+    private Entry query(String preset, int title, int hint) {
+        return new Entry(Page.SAMPLE_QUERY, title, hint, preset);
+    }
+    private void group(int title, Entry... entries) {
+        List<Entry> matches = new ArrayList<>();
+        String search = menuSearch.trim().toLowerCase(Locale.ROOT);
+        for (Entry item : entries)
+            if ((s(item.title) + " " + s(item.hint)).toLowerCase(Locale.ROOT).contains(search)) matches.add(item);
+        if (matches.isEmpty()) return;
+        layout.section(menuContent, s(title), "");
+        LinearLayout panel = layout.panel(menuContent);
+        for (Entry item : matches) {
+            String id = item.preset.isEmpty()
+                ? host.getResources().getResourceEntryName(item.title).substring(3) : "sample.query." + item.preset;
+            layout.row(panel, id, s(item.title), s(item.hint), R.drawable.pv_chevron, () -> {
+                if (item.preset.isEmpty()) tools.open(item.page);
+                else openQuery(item.preset, s(item.title));
+            });
+        }
     }
     void menu() {
-        layout.section(pv_sample_rendering);
-        LinearLayout render = layout.panel();
-        link(render, Page.SAMPLE_CLUSTER);
-        link(render, Page.SAMPLE_HEAT);
-        link(render, Page.SAMPLE_TRACE);
-        layout.section(pv_sample_coordinates);
-        link(layout.panel(), Page.SAMPLE_PROJECTION);
-        tools.locationSamples.menu();
-        layout.section(pv_sample_host);
-        LinearLayout hosts = layout.panel();
-        link(hosts, Page.SAMPLE_FAVORITES);
-        link(hosts, Page.SAMPLE_REMINDER);
-        link(hosts, Page.SAMPLE_WEB);
-        if (host.standaloneMap()) link(hosts, Page.SAMPLE_STARTUP);
-        else
-            layout.row(hosts, "requests", s(pv_requests), s(pv_embedded_request_hint), R.drawable.pv_chevron,
-                () -> tools.open(Page.REQUESTS));
-        layout.section(pv_sample_queries);
-        LinearLayout queries = layout.panel();
-        try (java.io.InputStream input = host.getAssets().open("map-guides.json");
-            java.util.Scanner scanner = new java.util.Scanner(input, "UTF-8")) {
-            JSONArray entries = new JSONArray(scanner.useDelimiter("\\A").next());
-            boolean zh =
-                host.getResources().getConfiguration().getLocales().get(0).getLanguage().equals("zh");
-            for (int i = 0; i < entries.length(); i++) {
-                JSONObject item = entries.getJSONObject(i);
-                String type = item.getString("preset"), name = item.getString(zh ? "name" : "en");
-                if (!item.getString("task").equals("search") || type.equals("suggest"))
-                    continue;
-                layout.row(queries, "sample.query." + type, name, "", R.drawable.pv_chevron,
-                    () -> openQuery(type, name));
+        InspectorInputField search = new InspectorInputField(host.ui, s(pv_samples_search), s(pv_samples_search)).search();
+        search.edit.setTag("puntivia.samplesSearch");
+        search.edit.setText(menuSearch);
+        layout.page.addView(search);
+        menuContent = layout.u.column(); layout.page.addView(menuContent);
+        renderMenu();
+        search.edit.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence value, int start, int count, int after) {}
+            public void onTextChanged(CharSequence value, int start, int before, int count) {
+                menuSearch = value.toString(); renderMenu();
             }
-        } catch (java.io.IOException | JSONException ex) {
-            throw new IllegalStateException("Invalid map guide resource", ex);
+            public void afterTextChanged(android.text.Editable value) {}
+        });
+    }
+    private void renderMenu() {
+        menuContent.removeAllViews();
+        group(pv_sample_rendering, entry(Page.SAMPLE_CLUSTER, pv_sample_cluster_hint),
+            entry(Page.SAMPLE_HEAT, pv_sample_heat_hint), entry(Page.SAMPLE_TRACE, pv_sample_trace_hint));
+        group(pv_sample_coordinates, entry(Page.SAMPLE_PROJECTION, pv_sample_projection_hint));
+        group(pv_sample_location, entry(Page.SAMPLE_HOTSPOT, pv_sample_hotspot_hint),
+            entry(Page.SAMPLE_STORED_POSITION, pv_sample_stored_position_hint),
+            entry(Page.SAMPLE_OFFLINE_LOCATION, pv_sample_offline_location_hint),
+            entry(Page.SAMPLE_REMINDER, pv_sample_reminder_hint), entry(Page.SAMPLE_WEB, pv_sample_web_hint));
+        group(pv_sample_queries,
+            query("aoi", pv_sample_query_aoi, pv_sample_query_aoi_hint),
+            query("bus", pv_sample_query_bus, pv_sample_query_bus_hint),
+            query("weather", pv_sample_query_weather, pv_sample_query_weather_hint),
+            query("pickup", pv_sample_query_pickup, pv_sample_query_pickup_hint),
+            query("district", pv_sample_query_district, pv_sample_query_district_hint),
+            query("indoorPoi", pv_sample_query_indoorPoi, pv_sample_query_indoorPoi_hint),
+            query("building", pv_sample_query_building, pv_sample_query_building_hint));
+        group(pv_sample_host, entry(Page.SAMPLE_FAVORITES, pv_sample_favorites_hint),
+            entry(host.standaloneMap() ? Page.SAMPLE_STARTUP : Page.REQUESTS,
+                host.standaloneMap() ? pv_sample_startup_hint : pv_requests_hint));
+        if (menuContent.getChildCount() == 0) {
+            layout.gap(menuContent, 16); layout.row(menuContent, "samples.empty", s(pv_no_matches), "", 0, null);
         }
     }
     void openQuery(String preset, String title) {
