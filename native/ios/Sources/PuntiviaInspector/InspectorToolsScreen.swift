@@ -8,6 +8,7 @@ final class ToolUpdates: ObservableObject {}
 @MainActor final class InspectorToolsScreen: UIViewController {
   enum Page: String {
     case home = "tools", history, application, access = "access_tab"
+    case historyEvents = "history_events"
     case historyDiagnostics = "history_diagnostics", historyRecord = "history_record"
     case backgroundRecords = "background_records"
     case fenceArchive = "fence_archive", fenceRecord = "fence_record"
@@ -92,8 +93,9 @@ final class ToolUpdates: ObservableObject {}
   }
   override func viewWillAppear(_ animated: Bool) {
     super.viewWillAppear(animated)
-    if page == .history { owner.history.all.reload() }
-    if page == .backgroundRecords { taskHistory?.reload() }
+    if page == .history { owner.history.all.poll() }
+    if page == .historyDiagnostics { owner.history.requests.poll() }
+    if page == .backgroundRecords { taskHistory?.poll() }
     if [.mapLab, .routes].contains(page) || page.isMapSample { mapTools.open(on: self) }
     refreshValues()
   }
@@ -116,6 +118,13 @@ final class ToolUpdates: ObservableObject {}
   func openHistory(_ record: InspectorHistoryRecord) {
     let next = InspectorToolsScreen(owner: owner, page: .historyRecord)
     next.historyRecord = record
+    if record.isRequest { next.selectionTitle = t("history_diagnostics") }
+    navigationController?.pushViewController(next, animated: true)
+  }
+  func openRequestHistory(_ record: InspectorHistoryRecord) {
+    let next = InspectorToolsScreen(owner: owner, page: .backgroundRecords)
+    next.selectionTitle = t("history_request_samples")
+    next.taskHistory = owner.history.query(title: t("history_request_samples") + " · " + t.time(record.receivedAtMs), request: record.id)
     navigationController?.pushViewController(next, animated: true)
   }
   func openBackgroundHistory(_ run: InspectorBackgroundTask.Run) {

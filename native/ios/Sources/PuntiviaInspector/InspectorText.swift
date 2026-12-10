@@ -85,7 +85,8 @@ struct InspectorText {
             separator: " · ")
     }
     func eventName(_ stage: String) -> String {
-        let names = ["initializing": "attempt_init", "coordinateRejected": "attempt_rejected",
+        let names = ["providerFailed":"history_event_failure","permissionDenied":"history_event_denied","servicesDisabled":"history_event_services","consentRequired":"history_event_consent","missingKey":"history_event_key","providerCallback":"history_event_callback","configurationConflict":"history_event_conflict","backgroundModeMissing":"history_event_background","invalidTimeout":"history_event_timeout_invalid","timeout":"first_timeout","coordinateSystemUnavailable":"attempt_rejected","sampleTimeRepeated":"history_duplicate","sampleOutOfOrder":"history_out_of_order","networkCacheReplay":"history_cached","checkingPermission":"history_event_permission","authenticationResult":"history_event_auth","requestCancelled":"history_event_cancel","joinedProvider":"history_event_join","watchStale":"history_event_stale","watchRecovered":"history_event_recovered","recoveryRestart":"history_event_restart","recoveryRequest":"history_event_retry","singleRetry":"history_event_single_retry","indoorRequested":"history_event_indoor","invalidFix":"history_event_invalid","supplementUnavailable":"history_event_supplement",
+                     "initializing": "attempt_init", "coordinateRejected": "attempt_rejected",
                      "providerUnavailable": "attempt_unavailable", "fixAccepted": "first_accepted",
                      "providerStarted": "provider_started",
                      "providerStopped": "provider_stopped",

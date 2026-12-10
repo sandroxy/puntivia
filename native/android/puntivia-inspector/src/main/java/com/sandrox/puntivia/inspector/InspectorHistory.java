@@ -13,13 +13,30 @@ import java.util.concurrent.Executors;
 
 /** Owns a bounded history connection and serial worker; the SDK remains storage-free. */
 final class InspectorHistory implements AutoCloseable {
-    private static final String SESSION = UUID.randomUUID().toString();
+    static final String SESSION = UUID.randomUUID().toString();
     final boolean persistent;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final File file;
     private final Runnable changed;
-    private final Subscription observer;
+    private final Subscription observer, requestObserver, eventObserver;
+    private final LinkedHashMap<String,InspectorHistoryDatabase.Record> pendingRequests=new LinkedHashMap<>(),pendingEvents=new LinkedHashMap<>();
+    private final java.util.Set<String> seenEvents=new java.util.LinkedHashSet<>();
+    private final Map<Long,Long> firstDelivered=new LinkedHashMap<>();
+    private final Map<Long,java.util.Set<Long>> attempts=new LinkedHashMap<>();
+    private final LinkedHashMap<String,Map<String,String>> transientExtras=new LinkedHashMap<>();
+    private final Runnable flushJournal=this::flushJournal;
+    private boolean journalScheduled;
+    private final LinkedHashMap<String,String> diagnosticMessages=new LinkedHashMap<>();
+    String diagnosticMessage(String id){return diagnosticMessages.get(id);}
+    private void captureDiagnostic(DiagnosticEvent event){
+        if(event==null||event.diagnosticMessage==null)return;
+        diagnosticMessages.put(InspectorHistorySnapshot.event(event,SESSION).id,event.diagnosticMessage);
+        while(diagnosticMessages.size()>8)diagnosticMessages.remove(diagnosticMessages.keySet().iterator().next());
+    }
+    InspectorHistoryQuery requests;
+    Map<String,String> extras(String id){return transientExtras.getOrDefault(id,java.util.Collections.emptyMap());}
+    InspectorHistoryQuery requests(){if(requests==null)requests=query(null,null,null,true);return requests;}
     private InspectorHistoryDatabase database;
     private boolean closed, saving;
     private final java.util.ArrayDeque<InspectorHistoryDatabase.Record> pending = new java.util.ArrayDeque<>();
@@ -35,56 +52,57 @@ final class InspectorHistory implements AutoCloseable {
         this.persistent = persistent; this.changed = changed;
         file = persistent ? new File(context.getNoBackupFilesDir(), "puntivia-inspector/history.sqlite") : null;
         all = query(null, null);
-        observer = runtime.observeProviderObservations(this::append);
+        observer = runtime.observeProviderObservations((sample, configuration) -> append(sample, configuration, runtime.indoorState()));
+        requestObserver=runtime.observeRequests(this::captureRequest);
+        eventObserver=runtime.observeDiagnostics(()->{if(runtime.hasConsent()){captureEvents(runtime.recentDiagnostics());captureDiagnostic(runtime.lastSdkDiagnostic());}});
+        if(runtime.hasConsent()){for(LocationRequestSnapshot request:runtime.requestHistory())captureRequest(request);captureEvents(runtime.recentDiagnostics());captureDiagnostic(runtime.lastSdkDiagnostic());}
     }
     InspectorHistoryQuery query(String task, String title) {
-        InspectorHistoryQuery query = new InspectorHistoryQuery(this, task, title);
+        return query(task,title,null,false);
+    }
+    InspectorHistoryQuery query(String task,String title,String request,boolean requests) {
+        InspectorHistoryQuery query = new InspectorHistoryQuery(this, task, title,request,requests);
         readers.removeIf(reader -> reader.get() == null);
         readers.add(new java.lang.ref.WeakReference<>(query));
         query.reload();
         return query;
     }
     void clear() {
-        pending.clear();
+        pending.clear();diagnosticMessages.clear();pendingRequests.clear();pendingEvents.clear();transientExtras.clear();
         for (java.lang.ref.WeakReference<InspectorHistoryQuery> reader : readers) {
             InspectorHistoryQuery query = reader.get();
             if (query != null)
-                query.offset = 0;
+                {query.offset = 0;query.ceiling=null;}
         }
         perform(db -> db.clear());
     }
-    void read(InspectorHistoryQuery query) {
-        if (closed) return;
-        long token = ++query.revision;
-        String category = query.category, task = query.task;
-        int offset = query.offset;
-        worker.execute(() -> {
-            try {
-                if (database == null) database = new InspectorHistoryDatabase(file);
-                InspectorHistoryDatabase.Page page =
-                    database.read(category, 50, offset, System.currentTimeMillis(), task);
-                main.post(() -> {
-                    if (closed || query.revision != token)
-                        return;
-                    query.page = page;
-                    query.loading = false;
-                    query.error = writeError;
-                    if (query.offset > 0 && query.offset >= query.filteredCount()) {
-                        query.offset = Math.max(0, (query.filteredCount() - 1) / 50 * 50);
-                        query.reload();
+    void read(InspectorHistoryQuery query,InspectorHistoryFilter filter,int offset,boolean metadataOnly) {
+        if(closed)return;
+        if(metadataOnly&&query.polling)return;
+        query.polling=metadataOnly;
+        long token=++query.revision;
+        if(!metadataOnly){query.loading=true;main.post(() -> { if (!closed) changed.run(); });}
+        worker.execute(()->{
+            try{
+                if(database==null)database=new InspectorHistoryDatabase(file);
+                InspectorHistoryDatabase.Page page=database.read(filter,50,offset,System.currentTimeMillis(),metadataOnly);
+                main.post(()->{
+                    if(closed||query.revision!=token)return;
+                    query.polling=false;
+                    query.error=writeError;
+                    if(metadataOnly){query.newer=page.newer;query.changed=(query.requests&&page.journalRevision!=query.page.journalRevision)||page.newer>0;}
+                    else{
+                        query.accept(filter,page,offset);
+                        if(query.offset>0&&query.offset>=query.filteredCount()){query.jump(Math.max(0,(query.filteredCount()-1)/50));return;}
                     }
                     changed.run();
                 });
-            } catch (Exception error) {
-                main.post(() -> {
-                    if (closed || query.revision != token)
-                        return;
-                    query.loading = false;
-                    query.error = describe(error);
-                    changed.run();
-                });
-            }
+            }catch(Exception error){main.post(()->{if(!closed&&query.revision==token){query.loading=false;query.polling=false;query.error=describe(error);changed.run();}});}
         });
+    }
+    void events(String attempt,java.util.function.BiConsumer<java.util.List<InspectorHistoryDatabase.Record>,Exception> done){
+        worker.execute(()->{try{if(database==null)database=new InspectorHistoryDatabase(file);java.util.List<InspectorHistoryDatabase.Record> result=database.events(attempt,System.currentTimeMillis());main.post(()->{if(!closed)done.accept(result,null);});}
+            catch(Exception error){main.post(()->{if(!closed)done.accept(null,error);});}});
     }
     private interface Work {
         void run(InspectorHistoryDatabase database) throws Exception;
@@ -115,22 +133,23 @@ final class InspectorHistory implements AutoCloseable {
                 for (java.lang.ref.WeakReference<InspectorHistoryQuery> reader : readers) {
                     InspectorHistoryQuery query = reader.get();
                     if (query != null)
-                        query.reload();
+                        {if(query.visible){if(query.ceiling==null){if(!query.loading)query.reload();}else query.poll();}}
                 }
             });
         });
     }
-    private static String describe(Exception error) {
+    static String describe(Exception error) {
         return error.getClass().getSimpleName() + ": " + error.getMessage();
     }
     private static void put(Map<String,String> fields, String key, Object value) { if (value != null) fields.put(key, value.toString()); }
-    private void append(ProviderObservation sample, ProviderConfiguration configuration) {
+    private void append(ProviderObservation sample, ProviderConfiguration configuration, PuntiviaLocation.IndoorState indoor) {
         Map<String,String> fields = new LinkedHashMap<>(), arguments = new LinkedHashMap<>(), actual = new LinkedHashMap<>();
         put(fields, "attempt", sample.attempt); put(fields, "sequence", sample.sequence);
         put(fields, "source", sample.source.name()); put(fields, "permission", sample.permission.name());
         put(fields, "sampledAtMs", sample.sampledAtMs); put(fields, "accuracyMeters", sample.accuracyMeters);
         put(fields, "nativeCode", sample.nativeCode); put(fields, "sdkDelaySeconds", sample.sdkDelaySeconds);
         put(fields, "buildingID", sample.buildingId); put(fields, "coveredBuildingID", sample.coveredBuildingId);
+        put(fields, "indoorState", indoor.name().toLowerCase(java.util.Locale.ROOT));
         put(fields, "floor", sample.floor); put(fields, "buildingName", sample.buildingName);
         if (sample.coordinate != null) {
             put(fields, "latitude", sample.coordinate.latitude); put(fields, "longitude", sample.coordinate.longitude);
@@ -146,8 +165,13 @@ final class InspectorHistory implements AutoCloseable {
         }
         if (taskForObservation != null)
             put(fields, "backgroundTaskID", taskForObservation.task(sample, configuration));
+        InspectorHistorySnapshot.sample(fields,sample,SESSION);
         InspectorHistoryDatabase.Record record = new InspectorHistoryDatabase.Record(
                 SESSION + ":" + sample.attempt + ":" + sample.sequence, sample.receivedAtMs, sample.outcome, fields, arguments, actual);
+        if(sample.details!=null&&sample.details.supplement()!=null&&!sample.details.supplement().extras.isEmpty()){
+            transientExtras.put(record.id,sample.details.supplement().extras);
+            while(transientExtras.size()>8)transientExtras.remove(transientExtras.keySet().iterator().next());
+        }
         pending.addLast(record);
         while (pending.size() > 2000) pending.removeFirst();
         flushSamples();
@@ -159,9 +183,34 @@ final class InspectorHistory implements AutoCloseable {
         perform(db -> { db.append(batch, System.currentTimeMillis()); },
                 () -> { saving = false; flushSamples(); });
     }
+    private void captureRequest(LocationRequestSnapshot request){
+        java.util.Set<Long> bound=attempts.computeIfAbsent(request.id,id->new java.util.LinkedHashSet<>());
+        if(request.attempt>0)bound.add(request.attempt);
+        if(request.deliveredCount==1&&request.lastDelivered!=null)firstDelivered.putIfAbsent(request.id,request.lastDelivered.receivedAtMs);
+        InspectorHistoryDatabase.Record record=InspectorHistorySnapshot.request(request,SESSION,firstDelivered.get(request.id),bound);
+        pendingRequests.put(record.id,record);
+        if(request.endedAtMs!=null){attempts.remove(request.id);firstDelivered.remove(request.id);}
+        scheduleJournal();
+    }
+    private void captureEvents(java.util.List<DiagnosticEvent> events){
+        for(DiagnosticEvent event:events){
+            if(java.util.Arrays.asList("providerCallback","fixAccepted","sampleTimeRepeated","sampleOutOfOrder","networkCacheReplay").contains(event.stage))continue;
+            InspectorHistoryDatabase.Record record=InspectorHistorySnapshot.event(event,SESSION);
+            if(seenEvents.add(record.id))pendingEvents.put(record.id,record);
+        }
+        while(seenEvents.size()>128)seenEvents.remove(seenEvents.iterator().next());
+        if(!pendingEvents.isEmpty()){scheduleJournal();}
+    }
+    private void scheduleJournal(){if(!journalScheduled){journalScheduled=true;main.postDelayed(flushJournal,100);}}
+    private void flushJournal(){
+        journalScheduled=false;
+        if(closed||pendingRequests.isEmpty()&&pendingEvents.isEmpty())return;
+        java.util.List<InspectorHistoryDatabase.Record> requests=new java.util.ArrayList<>(pendingRequests.values()),events=new java.util.ArrayList<>(pendingEvents.values());
+        pendingRequests.clear();pendingEvents.clear();perform(db->db.saveRequests(requests,events,System.currentTimeMillis()));
+    }
     @Override public void close() {
         if (closed) return;
-        observer.close(); closed = true;
+        observer.close();requestObserver.close();eventObserver.close();main.removeCallbacks(flushJournal);flushJournal();closed = true;
         java.util.List<InspectorHistoryDatabase.Record> remaining = new java.util.ArrayList<>(pending); pending.clear();
         worker.execute(() -> {
             try {

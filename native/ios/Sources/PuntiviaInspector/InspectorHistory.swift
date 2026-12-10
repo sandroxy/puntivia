@@ -14,16 +14,22 @@ private final class InspectorHistoryWorker {
 
 /// The standalone inspector persists observations. Embedded inspectors own only an in-memory connection.
 @MainActor final class InspectorHistory {
-    private static let session = UUID().uuidString
+    static let session = UUID().uuidString
     let persistent: Bool
     lazy var all = query()
+    lazy var requests = query(requests: true)
     private struct Reader { weak var value: InspectorHistoryQuery? }
     private var readers = [Reader]()
     private let queue = DispatchQueue(label: "puntivia.inspector.history", qos: .utility)
     private let worker: InspectorHistoryWorker
     var taskForObservation: ((ProviderObservation, ProviderConfiguration?) -> String?)?
     private(set) var writeError: String?
-    private var observer: Subscription?
+    private var observer: Subscription?, requestObserver: Subscription?, eventObserver: Subscription?
+    private var pendingRequests = [String:InspectorHistoryRecord](), pendingEvents = [String:InspectorHistoryRecord]()
+    private var seenEvents = [String](), firstDelivered = [Int:Int64](), attempts = [Int:Set<Int>]()
+    private var journalWork: DispatchWorkItem?
+    private var transientExtras = [(String,[String:String])]()
+    func extras(_ id: String) -> [String:String] { transientExtras.first { $0.0 == id }?.1 ?? [:] }
     private var closed = false
     private var pending = [InspectorHistoryRecord]()
     private var saving = false
@@ -31,31 +37,43 @@ private final class InspectorHistoryWorker {
         self.persistent = persistent
         let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
         worker = InspectorHistoryWorker(url: persistent ? folder.appendingPathComponent("Puntivia/InspectorHistory.sqlite") : nil)
-        observer = runtime.observeProviderObservations { [weak self] observation, configuration in
-            self?.append(observation, configuration)
+        observer = runtime.observeProviderObservations { [weak self, weak runtime] observation, configuration in
+            let indoor = runtime.map { $0.indoorRequested ? "indoorRequested" : $0.indoorAvailability }
+            self?.append(observation, configuration, indoorState: indoor)
         }
+        requestObserver = runtime.observeRequests { [weak self] in self?.capture($0) }
+        eventObserver = runtime.observeDiagnostics { [weak self, weak runtime] in
+            guard let runtime, runtime.hasConsent else { return }; self?.capture(runtime.recentDiagnostics)
+        }
+        if runtime.hasConsent { runtime.requestHistory.forEach(capture); capture(runtime.recentDiagnostics) }
     }
     /// Independent readers share one connection, retention policy and observation subscription.
-    func query(task: String? = nil, title: String? = nil) -> InspectorHistoryQuery {
-        let reader = InspectorHistoryQuery(source: self, task: task, title: title)
+    func query(task: String? = nil, title: String? = nil, request: String? = nil, requests: Bool = false) -> InspectorHistoryQuery {
+        let reader = InspectorHistoryQuery(source: self, task: task, title: title,request: request,requests: requests)
         readers.removeAll { $0.value == nil }
         readers.append(Reader(value: reader)); reader.reload()
         return reader
     }
     func clear() {
-        pending.removeAll()
+        pending.removeAll();pendingRequests.removeAll();pendingEvents.removeAll();transientExtras.removeAll()
         readers.forEach { $0.value?.resetPage() }
         perform { try $0.clear() }
     }
-    func read(category: String?, offset: Int, task: String?, completion: @escaping (Result<InspectorHistoryDatabase.Page, Error>) -> Void) {
-        guard !closed else { return }
-        let worker = worker
+    func read(filter: InspectorHistoryFilter,offset: Int,metadataOnly: Bool,completion: @escaping (Result<InspectorHistoryDatabase.Page,Error>) -> Void) {
+        guard !closed else { return }; let worker = worker
         queue.async { [weak self] in
-            let result = Result { try worker.open().read(category: category, limit: 50, offset: offset, now: Self.now(), task: task) }
+            let result = Result { try worker.open().read(filter: filter,offset: offset,now: Self.now(),metadataOnly: metadataOnly) }
             DispatchQueue.main.async { guard let self, !self.closed else { return }; completion(result) }
         }
     }
-    private func append(_ sample: ProviderObservation, _ configuration: ProviderConfiguration?) {
+    func events(attemptKey: String?,completion: @escaping (Result<[InspectorHistoryRecord],Error>) -> Void) {
+        let worker = worker
+        queue.async { [weak self] in
+            let result = Result { try worker.open().events(attemptKey: attemptKey,now: Self.now()) }
+            DispatchQueue.main.async { guard let self, !self.closed else { return }; completion(result) }
+        }
+    }
+    private func append(_ sample: ProviderObservation, _ configuration: ProviderConfiguration?, indoorState: String?) {
         var fields = ["attempt": String(sample.attempt), "sequence": String(sample.sequence),
             "source": sample.source.rawValue, "permission": String(describing: sample.permission)]
         if let value = sample.sampledAt { fields["sampledAtMs"] = String(Int64(value.timeIntervalSince1970 * 1000)) }
@@ -65,6 +83,7 @@ private final class InspectorHistoryWorker {
             fields["latitude"] = String(value.latitude); fields["longitude"] = String(value.longitude)
             fields["coordinateSystem"] = value.coordinateSystem.rawValue
         }
+        fields["indoorState"] = indoorState
         fields["buildingID"] = sample.buildingID
         fields["floor"] = sample.floor; fields["buildingName"] = sample.buildingName
         fields["simulatedBySoftware"] = sample.simulatedBySoftware.map(String.init)
@@ -76,9 +95,13 @@ private final class InspectorHistoryWorker {
             fields["processID"] = String(configuration.processID); fields["providerVersion"] = configuration.providerVersion
         }
         fields["backgroundTaskID"] = taskForObservation?(sample, configuration)
+        InspectorHistorySnapshot.sample(sample,session: Self.session,fields: &fields)
         let record = InspectorHistoryRecord(id: "\(Self.session):\(sample.attempt):\(sample.sequence)",
             receivedAtMs: Int64(sample.receivedAt.timeIntervalSince1970 * 1000), outcome: sample.outcome,
             fields: fields, arguments: configuration?.arguments ?? [:], actual: configuration?.values ?? [:])
+        if let extras = sample.details?.supplement.extras, !extras.isEmpty {
+            transientExtras.append((record.id,extras)); if transientExtras.count > 8 { transientExtras.removeFirst() }
+        }
         pending.append(record)
         if pending.count > 2000 { pending.removeFirst(pending.count - 2000) }
         flushSamples()
@@ -106,16 +129,44 @@ private final class InspectorHistoryWorker {
                 }
                 finished?()
                 self.readers.removeAll { $0.value == nil }
-                self.readers.forEach { $0.value?.reload() }
+                self.readers.forEach { if $0.value?.visible == true { if $0.value?.scope.ceiling == nil { if $0.value?.loading == false { $0.value?.reload() } } else { $0.value?.poll() } } }
             }
         }
     }
     static func describe(_ error: Error) -> String {
         (error as? InspectorHistoryDatabase.Failure).map { "SQLite \($0.code): \($0.message)" } ?? error.localizedDescription
     }
+    private func capture(_ request: LocationRequestSnapshot) {
+        if request.attempt > 0 { attempts[request.id,default: []].insert(request.attempt) }
+        if firstDelivered[request.id] == nil, request.deliveredCount == 1, let sample = request.lastDelivered { firstDelivered[request.id] = Int64(sample.receivedAt.timeIntervalSince1970*1000) }
+        let record = InspectorHistorySnapshot.request(request,session: Self.session,first: firstDelivered[request.id],attempts: attempts[request.id] ?? [])
+        pendingRequests[record.id] = record
+        if request.endedAt != nil { attempts[request.id] = nil; firstDelivered[request.id] = nil }
+        scheduleJournal()
+    }
+    private func capture(_ events: [DiagnosticEvent]) {
+        for event in events where !["providerCallback","fixAccepted","sampleTimeRepeated","sampleOutOfOrder","networkCacheReplay"].contains(event.stage) {
+            let record = InspectorHistorySnapshot.event(event,session: Self.session)
+            if !seenEvents.contains(record.id) { seenEvents.append(record.id); pendingEvents[record.id] = record }
+        }
+        if seenEvents.count > 128 { seenEvents.removeFirst(seenEvents.count-128) }
+        if !pendingEvents.isEmpty { scheduleJournal() }
+    }
+    private func scheduleJournal() {
+        guard journalWork == nil else { return }
+        let work = DispatchWorkItem { [weak self] in self?.flushJournal() }; journalWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now()+0.1,execute: work)
+    }
+    private func flushJournal() {
+        journalWork = nil
+        guard !closed, !pendingRequests.isEmpty || !pendingEvents.isEmpty else { return }
+        let records = Array(pendingRequests.values), events = Array(pendingEvents.values)
+        pendingRequests.removeAll(); pendingEvents.removeAll()
+        perform { try $0.saveRequests(records,events: events,now: Self.now()) }
+    }
     func close() {
         guard !closed else { return }
-        observer?.close(); observer = nil; closed = true
+        observer?.close(); observer = nil; requestObserver?.close(); eventObserver?.close(); journalWork?.cancel(); flushJournal(); closed = true
         let worker = worker, remaining = pending; pending.removeAll()
         queue.async {
             if !remaining.isEmpty {

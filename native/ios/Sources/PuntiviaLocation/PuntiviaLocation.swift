@@ -48,6 +48,11 @@ import Foundation
     private let requests = FixRequests()
     private let history = RequestHistory()
     public var requestHistory: [LocationRequestSnapshot] { history.snapshots() }
+    /// Observe immutable request transitions on the main actor without starting positioning.
+    /// Closing or withdrawing consent suppresses queued deliveries. Storage remains host-owned.
+    public func observeRequests(_ observer: @escaping (LocationRequestSnapshot) -> Void) -> Subscription {
+        history.observe(observer)
+    }
     private(set) var driver: PVLocationDriver?
     public private(set) lazy var operations = LocationOperations(self)
     private var attempt = 0
@@ -351,6 +356,12 @@ import Foundation
 
     private func receive(_ sample: CLLocation?, error: Error?, received: Date, details: LocationDetails) {
         let native = error as NSError?
+        var captured = details
+        if let sample {
+            if sample.verticalAccuracy >= 0, sample.altitude.isFinite { captured.altitudeMeters = sample.altitude }
+            if sample.speed >= 0, sample.speed.isFinite { captured.speedMetersPerSecond = sample.speed }
+            if (0..<360).contains(sample.course) { captured.courseDegrees = sample.course }
+        }
         func observed(_ outcome: String, point: GeoPoint? = nil) {
             let accuracy = sample?.horizontalAccuracy
             callbacksInAttempt += 1
@@ -358,7 +369,7 @@ import Foundation
                 accuracyMeters: accuracy.flatMap { $0 >= 0 && $0.isFinite ? $0 : nil }, source: details.source,
                 permission: LocationAccess.permission(of: authorizationReader), simulatedBySoftware: sample?.sourceInformation?.isSimulatedBySoftware,
                 producedByAccessory: sample?.sourceInformation?.isProducedByAccessory,
-                outcome: outcome, nativeCode: native?.code, floor: details.floor, buildingID: details.buildingID, buildingName: details.buildingName)
+                outcome: outcome, nativeCode: native?.code, floor: details.floor, buildingID: details.buildingID, buildingName: details.buildingName, details: captured, requestIDs: history.activeIDs(attempt: attempt))
             lastCallback = observation
             history.observed(observation)
             observationStream.publish(observation, configuration: lastConfiguration)
@@ -415,16 +426,12 @@ import Foundation
             return
         }
         lastSampleTime = sample.timestamp
-        var details = details
-        if sample.verticalAccuracy >= 0, sample.altitude.isFinite { details.altitudeMeters = sample.altitude }
-        if sample.speed >= 0, sample.speed.isFinite { details.speedMetersPerSecond = sample.speed }
-        if (0..<360).contains(sample.course) { details.courseDegrees = sample.course }
         observed("fixAccepted", point: resolved)
         if extrasOnly { trace("supplementUnavailable", native?.code) }
         trace("fixAccepted")
         requests.deliver(LocationFix(coordinate: resolved, sampledAtMs: Int64(sample.timestamp.timeIntervalSince1970 * 1000),
             receivedAtMs: Int64(received.timeIntervalSince1970 * 1000),
-            horizontalAccuracyMeters: sample.horizontalAccuracy, details: details))
+            horizontalAccuracyMeters: sample.horizontalAccuracy, details: captured))
     }
 
     private func stopProvider() {

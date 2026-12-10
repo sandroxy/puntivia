@@ -141,4 +141,47 @@ public final class InspectorHistoryDatabaseTest {
             assertEquals(Arrays.asList("3", "2"), ids(database.read(null, 50, 102)));
         }
     }
+
+    @Test public void partialIndexesRecoverWithoutChangingPayload() throws Exception {
+        File file = new File(directory.newFolder(), "partial.sqlite");
+        InspectorHistoryDatabase.Record sample=record("old",100,"fixAccepted",Collections.singletonMap("source","GNSS"));
+        try(android.database.sqlite.SQLiteDatabase old=android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(file,null)) {
+            old.execSQL("CREATE TABLE observations(id TEXT PRIMARY KEY,received INTEGER NOT NULL,category TEXT NOT NULL,bytes INTEGER NOT NULL,payload TEXT NOT NULL,source TEXT,outcome TEXT)");
+            String json=sample.json();
+            old.execSQL("INSERT INTO observations(id,received,category,bytes,payload) VALUES(?,?,?,?,?)",new Object[]{sample.id,100,"accepted",json.getBytes(StandardCharsets.UTF_8).length,json});
+        }
+        try(InspectorHistoryDatabase db=new InspectorHistoryDatabase(file)) {
+            InspectorHistoryDatabase.Page page=db.read(new InspectorHistoryFilter(null,"gnss","fixAccepted",null,null,null,null,null,false),50,0,100,false);
+            assertEquals(Collections.singletonList("old"),ids(page));
+            assertEquals(sample.fields,page.records.get(0).fields);
+        }
+    }
+
+    @Test public void frozenBoundaryFiltersAndRequestMembership() throws Exception {
+        try(InspectorHistoryDatabase db=new InspectorHistoryDatabase(null)) {
+            Map<String,String> fields=new HashMap<>();fields.put("source","system");fields.put("requestIDs","r1\nr2");fields.put("address","captured");
+            db.append(Arrays.asList(record("a",100,"fixAccepted",fields),record("b",101,"sampleOutOfOrder",Collections.singletonMap("source","system")),record("c",102)),102);
+            InspectorHistoryDatabase.Page first=db.read(null,50,102);db.append(record("d",103),103);
+            InspectorHistoryDatabase.Page frozen=db.read(new InspectorHistoryFilter(null,null,null,null,null,null,null,first.ceiling,false),50,0,103,false);
+            assertEquals(Arrays.asList("c","b","a"),ids(frozen));assertEquals(1,frozen.newer);
+            InspectorHistoryDatabase.Page linked=db.read(new InspectorHistoryFilter(null,null,null,null,"r1",null,null,null,false),50,0,103,false);
+            assertEquals(Collections.singletonList("a"),ids(linked));assertEquals("captured",linked.records.get(0).fields.get("address"));
+            assertEquals(Collections.singletonList("b"),ids(db.read(new InspectorHistoryFilter("discarded","system","sampleOutOfOrder",null,null,101L,102L,null,false),50,0,103,false)));
+        }
+    }
+    @Test public void requestUpdateKeepsBoundaryAndTimeoutWithoutCallback() throws Exception {
+        try(InspectorHistoryDatabase db=new InspectorHistoryDatabase(null)) {
+            Map<String,String> fields=new HashMap<>();fields.put("recordKind","request");fields.put("callbackCount","0");fields.put("errorCode","firstFixTimeout");
+            db.saveRequests(Collections.singletonList(record("r",100,"waiting",fields)),Collections.emptyList(),100);
+            InspectorHistoryFilter filter=new InspectorHistoryFilter(null,null,null,null,null,null,null,null,true);
+            InspectorHistoryDatabase.Page first=db.read(filter,50,0,100,false);
+            db.saveRequests(Collections.singletonList(record("r",100,"failed",fields)),Collections.singletonList(record("event",102,"firstFixTimeout",Collections.singletonMap("attemptKey","a"))),102);
+            InspectorHistoryDatabase.Page last=db.read(new InspectorHistoryFilter(null,null,null,null,null,null,null,first.ceiling,true),50,0,102,false);
+            assertEquals("failed",last.records.get(0).outcome);assertEquals(0,last.newer);assertEquals("0",last.records.get(0).fields.get("callbackCount"));
+            assertEquals(1,db.events("a",102).size());assertEquals(0,db.read(null,50,102).total());
+            long expired=103+7L*24*60*60*1000;
+            assertEquals(0,db.read(filter,50,0,expired,false).total());
+            assertTrue(db.events(null,expired).isEmpty());
+        }
+    }
 }

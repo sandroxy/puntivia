@@ -41,4 +41,30 @@ final class RequestHistoryTests: XCTestCase {
         XCTAssertTrue(history.snapshots().isEmpty)
         XCTAssertFalse(history.finish(watch, state: .cancelled))
     }
+
+    @MainActor func testObserverKeepsImmutableTerminalFailureWithoutCallbacks() async {
+        let history = RequestHistory(), received = expectation(description:"Request transitions")
+        var values = [LocationRequestSnapshot]()
+        let subscription = history.observe { value in values.append(value);if values.count == 3 { received.fulfill() } }
+        let id = history.open(single:true,timeoutMs:1000,origin:.caller)
+        history.bind(id,attempt:7,configuration:nil)
+        XCTAssertEqual(history.activeIDs(attempt:7),[id])
+        history.finish(id,state:.failed,error:LocationProblem("firstFixTimeout",stage:"firstFix"))
+        XCTAssertTrue(values.isEmpty())
+        await fulfillment(of:[received],timeout:1)
+        XCTAssertEqual(values.first?.state,.waiting);XCTAssertNil(values.first?.endedAt)
+        XCTAssertEqual(values.last?.state,.failed);XCTAssertEqual(values.last?.callbackCount,0)
+        XCTAssertTrue(history.activeIDs(attempt:7).isEmpty());subscription.close();history.clear()
+    }
+    @MainActor func testClosedObserverAndConsentRevisionSuppressQueuedValues() async {
+        let history = RequestHistory(), received = expectation(description:"New generation")
+        var ids = [Int]()
+        let closed = history.observe { _ in XCTFail("Closed observer") }
+        let retained = history.observe { value in ids.append(value.id);received.fulfill() }
+        _ = history.open(single:true,timeoutMs:1000,origin:.caller)
+        closed.close();history.clear()
+        let id = history.open(single:false,timeoutMs:1000,origin:.map)
+        await fulfillment(of:[received],timeout:1)
+        XCTAssertEqual(ids,[id]);retained.close();history.clear()
+    }
 }

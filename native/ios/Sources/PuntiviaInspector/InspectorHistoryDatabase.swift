@@ -8,7 +8,9 @@ struct InspectorHistoryRecord: Codable, Identifiable {
     let fields: [String: String]
     let arguments: [String: String]
     let actual: [String: String]
+    var isRequest: Bool { fields["recordKind"] == "request" }
     var category: String {
+        if isRequest { return outcome }
         if outcome == "fixAccepted" { return "accepted" }
         return ["coordinateRejected", "networkCacheReplay", "sampleTimeRepeated", "sampleOutOfOrder"].contains(outcome)
             ? "discarded" : "error"
@@ -26,11 +28,15 @@ final class InspectorHistoryDatabase {
         let records: [InspectorHistoryRecord]
         let counts: [String: Int]
         let bytes: Int
+        var ceiling: Int64 = 0, earliest: Int64 = 0, latest: Int64 = 0
+        var newer = 0
+        var journalRevision = 0
         var total: Int { counts.values.reduce(0, +) }
     }
     struct Failure: Error { let code: Int32; let message: String }
     private var connection: OpaquePointer?
     private var counts = [String: Int]()
+    private var journalRevision = 0
     private var retainedCount = 0
     private var retainedBytes = 0
     private var oldest = Int64.max
@@ -61,6 +67,19 @@ final class InspectorHistoryDatabase {
             sqlite3_finalize(columns)
             if !hasTask { try execute("ALTER TABLE observations ADD COLUMN task TEXT") }
             try execute("CREATE INDEX IF NOT EXISTS observation_task_order ON observations(task, received DESC, id DESC)")
+            if try scalar("PRAGMA user_version") < 1 {
+                try transaction {
+                    try indexHistoryFields()
+                    try execute("PRAGMA user_version=1")
+                }
+            }
+            try execute("CREATE INDEX IF NOT EXISTS observation_source_order ON observations(source,received DESC,id DESC)")
+            try execute("CREATE TABLE IF NOT EXISTS observation_requests(observation TEXT NOT NULL,request TEXT NOT NULL,PRIMARY KEY(observation,request))")
+            try execute("CREATE INDEX IF NOT EXISTS observation_request_scope ON observation_requests(request,observation)")
+            try execute("CREATE TABLE IF NOT EXISTS requests(id TEXT PRIMARY KEY,received INTEGER NOT NULL,category TEXT NOT NULL,bytes INTEGER NOT NULL,payload TEXT NOT NULL)")
+            try execute("CREATE INDEX IF NOT EXISTS request_order ON requests(received DESC,id DESC)")
+            try execute("CREATE TABLE IF NOT EXISTS request_events(id TEXT PRIMARY KEY,attempt TEXT NOT NULL,received INTEGER NOT NULL,payload TEXT NOT NULL,bytes INTEGER NOT NULL)")
+            try execute("CREATE INDEX IF NOT EXISTS request_event_attempt ON request_events(attempt,received)")
             let summary = try statement("SELECT category, COUNT(*), SUM(bytes), MIN(received) FROM observations GROUP BY category")
             defer { sqlite3_finalize(summary) }
             var code = sqlite3_step(summary)
@@ -104,6 +123,35 @@ final class InspectorHistoryDatabase {
             throw error
         }
     }
+    /// Atomically recover old or partially indexed databases without changing saved payloads.
+    private func indexHistoryFields() throws {
+        let columns = try statement("PRAGMA table_info(observations)")
+        var names = Set<String>()
+        while sqlite3_step(columns) == SQLITE_ROW { names.insert(String(cString: sqlite3_column_text(columns, 1))) }
+        sqlite3_finalize(columns)
+        for name in ["source", "outcome"] where !names.contains(name) {
+            try execute("ALTER TABLE observations ADD COLUMN \(name) TEXT")
+        }
+        let rows = try statement("SELECT id,payload FROM observations")
+        defer { sqlite3_finalize(rows) }
+        var code = sqlite3_step(rows)
+        while code == SQLITE_ROW {
+            let id = String(cString: sqlite3_column_text(rows, 0))
+            let payload = Data(String(cString: sqlite3_column_text(rows, 1)).utf8)
+            let record = try JSONDecoder().decode(InspectorHistoryRecord.self, from: payload)
+            try bound("UPDATE observations SET source=?,outcome=? WHERE id=?", [record.fields["source"]?.lowercased(), record.outcome, id])
+            code = sqlite3_step(rows)
+        }
+        guard code == SQLITE_DONE else { throw failure(code) }
+    }
+    private func bound(_ sql: String, _ values: [String?]) throws {
+        let query = try statement(sql); defer { sqlite3_finalize(query) }
+        for (index,value) in values.enumerated() {
+            if let value { sqlite3_bind_text(query,Int32(index+1),value,-1,transient) }
+            else { sqlite3_bind_null(query,Int32(index+1)) }
+        }
+        let code = sqlite3_step(query); guard code == SQLITE_DONE else { throw failure(code) }
+    }
     private func needsPruning(now: Int64) -> Bool {
         retainedCount > limits.count || retainedBytes > limits.bytes || oldest < now - limits.ageMs
     }
@@ -134,13 +182,14 @@ final class InspectorHistoryDatabase {
             sqlite3_reset(delete); sqlite3_bind_text(delete, 1, id, -1, transient)
             let code = sqlite3_step(delete)
             guard code == SQLITE_DONE else { throw failure(code) }
+            try bound("DELETE FROM observation_requests WHERE observation=?",[id])
         }
     }
     func append(_ record: InspectorHistoryRecord, now: Int64) throws { try append([record], now: now) }
     func append(_ records: [InspectorHistoryRecord], now: Int64) throws {
         try transaction {
             try prune(now: now)
-            let insert = try statement("INSERT OR IGNORE INTO observations (id, received, category, bytes, payload, task) VALUES (?, ?, ?, ?, ?, ?)")
+            let insert = try statement("INSERT OR IGNORE INTO observations (id, received, category, bytes, payload, task, source, outcome) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
             defer { sqlite3_finalize(insert) }
             let encoder = JSONEncoder()
             for record in records where record.receivedAtMs >= now - limits.ageMs {
@@ -154,9 +203,14 @@ final class InspectorHistoryDatabase {
                 sqlite3_bind_text(insert, 5, String(decoding: payload, as: UTF8.self), -1, transient)
                 if let task = record.fields["backgroundTaskID"] { sqlite3_bind_text(insert, 6, task, -1, transient) }
                 else { sqlite3_bind_null(insert, 6) }
+                if let source = record.fields["source"]?.lowercased() { sqlite3_bind_text(insert,7,source,-1,transient) } else { sqlite3_bind_null(insert,7) }
+                sqlite3_bind_text(insert,8,record.outcome,-1,transient)
                 let code = sqlite3_step(insert)
                 guard code == SQLITE_DONE else { throw failure(code) }
                 guard sqlite3_changes(connection) > 0 else { continue }
+                for request in record.fields["requestIDs"]?.split(separator: "\n") ?? [] {
+                    try bound("INSERT OR IGNORE INTO observation_requests(observation,request) VALUES(?,?)",[record.id,String(request)])
+                }
                 counts[record.category, default: 0] += 1
                 retainedCount += 1; retainedBytes += payload.count; oldest = min(oldest, record.receivedAtMs)
                 try prune(now: now)
@@ -164,40 +218,105 @@ final class InspectorHistoryDatabase {
         }
     }
     func read(category: String?, limit: Int, offset: Int = 0, now: Int64, task: String? = nil) throws -> Page {
+        try read(filter: InspectorHistoryFilter(category: category, task: task), limit: limit, offset: offset, now: now)
+    }
+    func read(filter: InspectorHistoryFilter, limit: Int = 50, offset: Int = 0, now: Int64, metadataOnly: Bool = false) throws -> Page {
         if needsPruning(now: now) { try transaction { try prune(now: now) } }
+        if filter.requests { try expireJournal("requests", now: now) }
+        let table = filter.requests ? "requests" : "observations"
+        let ceiling = try filter.ceiling ?? Int64(scalar("SELECT COALESCE(MAX(rowid),0) FROM \(table)"))
         var clauses = [String](), bindings = [String]()
-        if let category { clauses.append("category = ?"); bindings.append(category) }
-        if let task { clauses.append("task = ?"); bindings.append(task) }
-        let predicate = clauses.isEmpty ? "" : "WHERE " + clauses.joined(separator: " AND ")
-        let query = try statement("SELECT payload FROM observations \(predicate) ORDER BY received DESC, id DESC LIMIT ? OFFSET \(max(0, offset))")
-        defer { sqlite3_finalize(query) }
-        for (index, value) in bindings.enumerated() { sqlite3_bind_text(query, Int32(index + 1), value, -1, transient) }
-        sqlite3_bind_int(query, Int32(bindings.count + 1), Int32(min(max(1, limit), limits.count)))
-        var selectedCounts = counts, selectedBytes = retainedBytes
-        if let task {
-            selectedCounts = [:]; selectedBytes = 0
-            let totals = try statement("SELECT category, COUNT(*), SUM(bytes) FROM observations WHERE task = ? GROUP BY category")
-            defer { sqlite3_finalize(totals) }
-            sqlite3_bind_text(totals, 1, task, -1, transient)
-            var code = sqlite3_step(totals)
+        if let task = filter.task, !filter.requests { clauses.append("task=?"); bindings.append(task) }
+        if let source = filter.source, !filter.requests { clauses.append("source=?"); bindings.append(source) }
+        if let request = filter.request, !filter.requests { clauses.append("id IN (SELECT observation FROM observation_requests WHERE request=?)"); bindings.append(request) }
+        if let from = filter.from { clauses.append("received>=?"); bindings.append(String(from)) }
+        if let until = filter.until { clauses.append("received<?"); bindings.append(String(until)) }
+        if let outcome = filter.outcome, !filter.requests { clauses.append("outcome=?"); bindings.append(outcome) }
+        func query(_ sql: String) throws -> OpaquePointer {
+            let q = try statement(sql)
+            for (index,value) in bindings.enumerated() { sqlite3_bind_text(q,Int32(index+1),value,-1,transient) }
+            return q
+        }
+        let scope = clauses.isEmpty ? "1" : clauses.joined(separator: " AND ")
+        let summary = try query("SELECT category,COUNT(*),SUM(bytes),MIN(received),MAX(received) FROM \(table) WHERE \(scope) AND rowid<=\(ceiling) GROUP BY category")
+        var counts = [String:Int](), bytes = 0, earliest: Int64 = 0, latest: Int64 = 0
+        var code = sqlite3_step(summary)
+        while code == SQLITE_ROW {
+            counts[String(cString: sqlite3_column_text(summary,0))] = Int(sqlite3_column_int64(summary,1))
+            bytes += Int(sqlite3_column_int64(summary,2)); let first = sqlite3_column_int64(summary,3)
+            earliest = earliest == 0 ? first : min(earliest,first); latest = max(latest,sqlite3_column_int64(summary,4)); code = sqlite3_step(summary)
+        }
+        sqlite3_finalize(summary); guard code == SQLITE_DONE else { throw failure(code) }
+        if let category = filter.category { clauses.append("category=?"); bindings.append(category) }
+        let predicate = clauses.isEmpty ? "1" : clauses.joined(separator: " AND ")
+        let newerQuery = try query("SELECT COUNT(*) FROM \(table) WHERE \(predicate) AND rowid>\(ceiling)")
+        code = sqlite3_step(newerQuery); let newer = Int(sqlite3_column_int64(newerQuery,0)); sqlite3_finalize(newerQuery)
+        guard code == SQLITE_ROW else { throw failure(code) }
+        var records = [InspectorHistoryRecord]()
+        if !metadataOnly {
+            let rows = try query("SELECT payload FROM \(table) WHERE \(predicate) AND rowid<=\(ceiling) ORDER BY received DESC,id DESC LIMIT \(min(50,max(1,limit))) OFFSET \(max(0,offset))")
+            defer { sqlite3_finalize(rows) }; code = sqlite3_step(rows)
             while code == SQLITE_ROW {
-                selectedCounts[String(cString: sqlite3_column_text(totals, 0))] = Int(sqlite3_column_int64(totals, 1))
-                selectedBytes += Int(sqlite3_column_int64(totals, 2)); code = sqlite3_step(totals)
+                records.append(try JSONDecoder().decode(InspectorHistoryRecord.self,from: Data(String(cString: sqlite3_column_text(rows,0)).utf8)))
+                code = sqlite3_step(rows)
             }
             guard code == SQLITE_DONE else { throw failure(code) }
         }
-        var records = [InspectorHistoryRecord]()
-        var code = sqlite3_step(query)
+        return Page(records: records,counts: counts,bytes: bytes,ceiling: ceiling,earliest: earliest,latest: latest,newer: newer,journalRevision: journalRevision)
+    }
+    func saveRequests(_ requests: [InspectorHistoryRecord], events: [InspectorHistoryRecord], now: Int64) throws {
+        try transaction {
+            let encoder = JSONEncoder()
+            for record in requests {
+                let data = try encoder.encode(record), json = String(decoding: data,as: UTF8.self)
+                try bound("UPDATE requests SET received=?,category=?,bytes=?,payload=? WHERE id=?",[String(record.receivedAtMs),record.outcome,String(data.count),json,record.id])
+                if sqlite3_changes(connection) == 0 {
+                    try bound("INSERT INTO requests(id,received,category,bytes,payload) VALUES(?,?,?,?,?)",[record.id,String(record.receivedAtMs),record.outcome,String(data.count),json])
+                }
+            }
+            for event in events {
+                let data = try encoder.encode(event)
+                try bound("INSERT OR IGNORE INTO request_events(id,attempt,received,payload,bytes) VALUES(?,?,?,?,?)",[event.id,event.fields["attemptKey"],String(event.receivedAtMs),String(decoding: data,as: UTF8.self),String(data.count)])
+            }
+            try pruneJournal("requests",count: 1000,bytes: 8*1024*1024,now: now)
+            try pruneJournal("request_events",count: 2000,bytes: 4*1024*1024,now: now)
+        }
+        journalRevision += 1
+    }
+    private func expireJournal(_ table: String, now: Int64) throws {
+        try execute("DELETE FROM \(table) WHERE received<\(now-limits.ageMs)")
+    }
+    private func pruneJournal(_ table: String, count: Int, bytes: Int, now: Int64) throws {
+        try expireJournal(table, now: now)
+        var total = try scalar("SELECT COALESCE(SUM(bytes),0) FROM \(table)"), rows = try scalar("SELECT COUNT(*) FROM \(table)")
+        guard rows > count || total > bytes else { return }
+        let query = try statement("SELECT id,bytes FROM \(table) ORDER BY received,id")
+        var remove = [String]()
+        while sqlite3_step(query) == SQLITE_ROW && (rows > count || total > bytes) {
+            remove.append(String(cString: sqlite3_column_text(query,0))); rows -= 1; total -= Int(sqlite3_column_int64(query,1))
+        }
+        sqlite3_finalize(query)
+        for id in remove { try bound("DELETE FROM \(table) WHERE id=?",[id]) }
+    }
+    func events(attemptKey: String?, now: Int64) throws -> [InspectorHistoryRecord] {
+        try expireJournal("request_events", now: now)
+        let query = try statement("SELECT payload FROM request_events" + (attemptKey == nil ? "" : " WHERE attempt=?") + " ORDER BY received DESC,id DESC LIMIT 2000")
+        defer { sqlite3_finalize(query) }
+        if let attemptKey { sqlite3_bind_text(query,1,attemptKey,-1,transient) }
+        var rows = [InspectorHistoryRecord](), code = sqlite3_step(query)
         while code == SQLITE_ROW {
-            let text = String(cString: sqlite3_column_text(query, 0))
-            records.append(try JSONDecoder().decode(InspectorHistoryRecord.self, from: Data(text.utf8)))
+            rows.append(try JSONDecoder().decode(InspectorHistoryRecord.self,from: Data(String(cString: sqlite3_column_text(query,0)).utf8)))
             code = sqlite3_step(query)
         }
-        guard code == SQLITE_DONE else { throw failure(code) }
-        return Page(records: records, counts: selectedCounts, bytes: selectedBytes)
+        guard code == SQLITE_DONE else { throw failure(code) }; return rows
     }
     func clear() throws {
+        try transaction {
         try execute("DELETE FROM observations")
+        try execute("DELETE FROM observation_requests")
+        try execute("DELETE FROM requests")
+        try execute("DELETE FROM request_events")
+        }
         counts.removeAll(); retainedCount = 0; retainedBytes = 0; oldest = .max
         try execute("PRAGMA incremental_vacuum")
     }

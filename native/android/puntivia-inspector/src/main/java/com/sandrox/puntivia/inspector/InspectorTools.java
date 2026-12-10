@@ -17,7 +17,7 @@ final class InspectorTools {
         HISTORY,
         BACKGROUND_RECORDS,
         HISTORY_RECORD,
-        HISTORY_DIAGNOSTICS,
+        HISTORY_DIAGNOSTICS, HISTORY_REQUEST, HISTORY_EVENTS,
         APPLICATION,
         ACCESS,
         PLACE_PICKER,
@@ -95,7 +95,12 @@ final class InspectorTools {
     private final InspectorHistoryPage historyPage;
     private InspectorHistoryQuery taskHistory;
     InspectorHistoryQuery historyQuery() {
-        return page == Page.BACKGROUND_RECORDS ? taskHistory : host.history.all;
+        return page == Page.BACKGROUND_RECORDS ? taskHistory : page == Page.HISTORY_DIAGNOSTICS ? host.history.requests() : host.history.all;
+    }
+    void openRequestHistory(InspectorHistoryDatabase.Record record) {
+        taskHistory = host.history.query(null, s(pv_history_request_samples) + " · " + host.fmt.clock(record.receivedAtMs), record.id, false);
+        positions.remove(Page.BACKGROUND_RECORDS);
+        open(Page.BACKGROUND_RECORDS);
     }
     void openBackgroundHistory(InspectorBackgroundTask.Run run) {
         taskHistory =
@@ -297,6 +302,7 @@ final class InspectorTools {
         timeline = null;
         attemptCards.clear();
         rendered.clear();
+        historyPage.suspend();
         switch (page) {
             case GEOCODING: case REVERSE_GEOCODING: case COORDINATE_CONVERSION:
                 coordinates.show(); break;
@@ -310,16 +316,8 @@ final class InspectorTools {
             case BACKGROUND_RECORDS:
             case HISTORY:
             case HISTORY_RECORD:
+            case HISTORY_DIAGNOSTICS: case HISTORY_REQUEST: case HISTORY_EVENTS:
                 historyPage.show();
-                break;
-            case HISTORY_DIAGNOSTICS:
-                layout.note(s(pv_recent_history_scope));
-                layout.gap(layout.page, 12);
-                LinearLayout records = layout.panel();
-                destination(records, Page.SNAPSHOT, pv_snapshot, "snapshot", pv_request_history_hint);
-                destination(records, Page.CALLBACKS, pv_callbacks, "callbacks", pv_callback_history_hint);
-                destination(records, Page.ATTACHED, pv_attached_result, "attached_result", 0);
-                destination(records, Page.HEALTH, pv_attempt_timeline, "health", 0);
                 break;
             case APPLICATION:
                 layout.section(pv_application_preferences);
@@ -425,9 +423,11 @@ final class InspectorTools {
         if (page == Page.STARS) return pv_stars;
         if (page == Page.OFFLINE_MAPS)
             return pv_offline_maps;
-        return page == Page.BACKGROUND_RECORDS ? pv_background_records
+        return page == Page.BACKGROUND_RECORDS ? (taskHistory != null && taskHistory.request != null ? pv_history_request_samples : pv_background_records)
             : page == Page.HISTORY             ? pv_history
             : page == Page.HISTORY_DIAGNOSTICS ? pv_history_diagnostics
+            : page == Page.HISTORY_EVENTS      ? pv_history_events
+            : page == Page.HISTORY_REQUEST     ? pv_history_diagnostics
             : page == Page.HISTORY_RECORD      ? pv_history_record
             : page == Page.APPLICATION         ? pv_application
             : page == Page.ACCESS              ? pv_access_tab
@@ -541,7 +541,7 @@ final class InspectorTools {
             return;
         }
         if (page == Page.MAP_SETTINGS) { mapSettings.refreshIndoor(); return; }
-        if (page == Page.HISTORY || page == Page.BACKGROUND_RECORDS || page == Page.HISTORY_RECORD) {
+        if (page == Page.HISTORY || page == Page.BACKGROUND_RECORDS || page == Page.HISTORY_RECORD || page == Page.HISTORY_DIAGNOSTICS || page == Page.HISTORY_REQUEST || page == Page.HISTORY_EVENTS) {
             historyPage.update();
             return;
         }

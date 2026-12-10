@@ -30,11 +30,13 @@ final class InspectorHistoryDatabaseTests: XCTestCase {
         var legacy: OpaquePointer?
         XCTAssertEqual(sqlite3_open(file.path, &legacy), SQLITE_OK)
         XCTAssertEqual(sqlite3_exec(legacy, "CREATE TABLE observations (id TEXT PRIMARY KEY, received INTEGER NOT NULL, category TEXT NOT NULL, bytes INTEGER NOT NULL, payload TEXT NOT NULL)", nil, nil, nil), SQLITE_OK)
-        let data = try JSONEncoder().encode(record("legacy", time: 100))
+        let data = try JSONEncoder().encode(record("legacy", time: 100, fields: ["source":"system"]))
         let payload = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "'", with: "''")
         XCTAssertEqual(sqlite3_exec(legacy, "INSERT INTO observations VALUES ('legacy',100,'accepted',\(data.count),'\(payload)')", nil, nil, nil), SQLITE_OK)
+        XCTAssertEqual(sqlite3_exec(legacy, "ALTER TABLE observations ADD COLUMN source TEXT; ALTER TABLE observations ADD COLUMN outcome TEXT", nil, nil, nil), SQLITE_OK)
         sqlite3_close(legacy)
         let database = try InspectorHistoryDatabase(url: file)
+        XCTAssertEqual(try database.read(filter: .init(source:"system",outcome:"fixAccepted"),now:100).records.map(\.id),["legacy"])
         try database.append(record("task", time: 101, fields: ["backgroundTaskID": "a"]), now: 101)
         XCTAssertEqual(try database.read(category: nil, limit: 50, now: 101).records.map(\.id), ["task", "legacy"])
         XCTAssertEqual(try database.read(category: nil, limit: 50, now: 101, task: "a").records.map(\.id), ["task"])
@@ -119,5 +121,37 @@ final class InspectorHistoryDatabaseTests: XCTestCase {
         XCTAssertEqual(before.counts, after.counts); XCTAssertEqual(before.bytes, after.bytes)
         try database.append(record("3", time: 102), now: 102)
         XCTAssertEqual(try database.read(category: nil, limit: 50, now: 102).records.map(\.id), ["3", "2"])
+    }
+
+    func testFrozenBoundaryFiltersAndRequestMembership() throws {
+        let db = try InspectorHistoryDatabase(url:nil)
+        try db.append([record("a",time:100,fields:["source":"system","requestIDs":"r1\nr2","snapshotVersion":"1","address":"captured"]),
+                       record("b",time:101,outcome:"sampleOutOfOrder",fields:["source":"system","requestIDs":"r2"]),record("c",time:102)],now:102)
+        let initial = try db.read(filter:InspectorHistoryFilter(),now:102)
+        try db.append(record("d",time:103),now:103)
+        let frozen = try db.read(filter:InspectorHistoryFilter(ceiling:initial.ceiling),now:103)
+        XCTAssertEqual(frozen.records.map(\.id),["c","b","a"]);XCTAssertEqual(frozen.newer,1)
+        let linked = try db.read(filter:InspectorHistoryFilter(request:"r1"),now:103)
+        XCTAssertEqual(linked.records.map(\.id),["a"]);XCTAssertEqual(linked.records[0].fields["address"],"captured")
+        let filtered = try db.read(filter:InspectorHistoryFilter(category:"discarded",source:"system",outcome:"sampleOutOfOrder",from:101,until:102),now:103)
+        XCTAssertEqual(filtered.records.map(\.id),["b"])
+        XCTAssertTrue(try db.read(filter:InspectorHistoryFilter(request:"missing"),now:103).records.isEmpty)
+    }
+    func testRequestUpdateKeepsBoundaryAndTimeoutWithoutCallback() throws {
+        let db = try InspectorHistoryDatabase(url:nil)
+        func request(_ state:String)->InspectorHistoryRecord {
+            record("r",time:100,outcome:state,fields:["recordKind":"request","callbackCount":"0","errorCode":"firstFixTimeout"])
+        }
+        try db.saveRequests([request("waiting")],events:[],now:100)
+        let first = try db.read(filter:InspectorHistoryFilter(requests:true),now:100)
+        try db.saveRequests([request("failed")],events:[record("event",time:102,outcome:"firstFixTimeout",fields:["attemptKey":"a"])],now:102)
+        let last = try db.read(filter:InspectorHistoryFilter(ceiling:first.ceiling,requests:true),now:102)
+        XCTAssertEqual(last.records.first?.outcome,"failed");XCTAssertEqual(last.newer,0)
+        XCTAssertEqual(last.records.first?.fields["callbackCount"],"0")
+        XCTAssertEqual(try db.events(attemptKey:"a",now:102).count,1)
+        XCTAssertEqual(try db.read(filter:InspectorHistoryFilter(),now:102).total,0)
+        let expired: Int64 = 103 + 7 * 24 * 60 * 60 * 1000
+        XCTAssertEqual(try db.read(filter:InspectorHistoryFilter(requests:true),now:expired).total,0)
+        XCTAssertTrue(try db.events(attemptKey:nil,now:expired).isEmpty)
     }
 }

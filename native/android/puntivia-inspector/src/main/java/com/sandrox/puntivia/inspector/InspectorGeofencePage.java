@@ -181,8 +181,7 @@ final class InspectorGeofencePage {
                     layout.row(rows,"fenceRecord."+value.id,name,times(value),R.drawable.pv_chevron,()->{record=value;eventLimit=30;tools.open(InspectorTools.Page.FENCE_RECORD);});
                 }
                 layout.gap(layout.page,12);
-                if(offset>0)layout.button(layout.page,pv_history_previous,"fencePrevious",0,()->{offset=Math.max(0,offset-30);refresh();},false);
-                if(page.more)layout.button(layout.page,pv_history_next,"fenceNext",0,()->{offset+=30;refresh();},false);
+                if(page.total>0)layout.page.addView(new InspectorPagination(layout,offset/30,Math.max(1,(page.total+29)/30),false,"fence",n->{offset=n*30;refresh();}));
                 layout.gap(layout.page,10);layout.note(s(pv_fence_storage_hint));
             });
         });
@@ -284,8 +283,7 @@ final class InspectorGeofencePage {
                         host.getString(pv_fence_archive_summary,clock(area.updated),area.count),R.drawable.pv_chevron,()->{regionId=area.id;record=null;offset=0;tools.open(InspectorTools.Page.FENCE_DETAIL);});
                 }
                 layout.gap(layout.page,12);
-                if(archiveOffset>0)layout.button(layout.page,pv_history_previous,"fenceArchivePrevious",0,()->{archiveOffset=Math.max(0,archiveOffset-30);refresh();},false);
-                if(areas.size()>archiveOffset+30)layout.button(layout.page,pv_history_next,"fenceArchiveNext",0,()->{archiveOffset+=30;refresh();},false);
+                if(!areas.isEmpty())layout.page.addView(new InspectorPagination(layout,archiveOffset/30,Math.max(1,(areas.size()+29)/30),false,"fenceArchive",n->{archiveOffset=n*30;refresh();}));
             });
         });
     }

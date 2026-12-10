@@ -64,6 +64,8 @@ final class InspectorToolSurface extends LinearLayout {
         return list;
     }
     void showList(ListView retained) {
+        if (list != null && list != retained) removeView(list);
+        if (retained.getParent() == this) { list = retained; scroll.setVisibility(GONE); readingInset(ui, cover); return; }
         list = retained; scroll.setVisibility(GONE);
         addView(list, indexOfChild(scroll) + 1, new LayoutParams(MATCH_PARENT, 0, 1));
         readingInset(ui, cover);

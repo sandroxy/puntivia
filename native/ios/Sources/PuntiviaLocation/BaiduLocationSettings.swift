@@ -192,4 +192,8 @@ public struct ProviderObservation {
     public let outcome: String
     public let nativeCode: Int?
     public let floor, buildingID, buildingName: String?
+    /// A snapshot of this callback, never substituted with the latest accepted location.
+    public internal(set) var details: LocationDetails? = nil
+    /// Logical requests observing this exact callback.
+    public internal(set) var requestIDs: [Int] = []
 }

@@ -21,6 +21,8 @@ import SwiftUI
     VStack(spacing: 0) {
       if screen.page == .history {
         InspectorHistoryPage(screen: screen, history: owner.history.all)
+      } else if screen.page == .historyDiagnostics {
+        InspectorHistoryPage(screen: screen, history: owner.history.requests)
       } else if screen.page == .backgroundRecords, let query = screen.taskHistory {
         InspectorHistoryPage(screen: screen, history: query)
       } else if screen.page == .settings {
@@ -36,7 +38,7 @@ import SwiftUI
           case .mapSearch: InspectorPlaceSearchPage(screen: screen, search: screen.placeSearch)
           case .home: InspectorTaskMenu(screen: screen)
           case .geocoding, .reverseGeocoding, .coordinateConversion: InspectorCoordinateToolsPage(screen: screen)
-          case .historyDiagnostics: historyHome
+          case .historyEvents: InspectorHistoryEvents(screen: screen)
           case .historyRecord: if let record = screen.historyRecord { InspectorHistoryDetail(screen: screen, record: record) }
           case .application: application
           case .access: InspectorAccessPage(screen: screen, state: screen.locationTools)
@@ -95,15 +97,6 @@ import SwiftUI
     control(id ?? page.rawValue, action: { screen.open(page) }) {
       InspectorToolComponents.row(t(label ?? page.rawValue), hint: hint.map(t.callAsFunction), icon: "chevron")
     }
-  }
-  @ViewBuilder private var historyHome: some View {
-    note(t("recent_history_scope")).padding(.bottom, 12)
-    VStack(spacing: 0) {
-      destination(.snapshot, hint: "request_history_hint"); InspectorToolComponents.rule
-      destination(.callbacks, hint: "callback_history_hint"); InspectorToolComponents.rule
-      destination(.attached); InspectorToolComponents.rule
-      destination(.health, "attempt_timeline")
-    }.toolPanel()
   }
   @ViewBuilder private var application: some View {
     InspectorToolComponents.section(t("application_preferences"))

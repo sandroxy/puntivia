@@ -34,6 +34,11 @@ public final class PuntiviaLocation {
     private final RequestHistory history = new RequestHistory(main);
     private final ProviderObservationStream observationStream = new ProviderObservationStream(main::post);
     public java.util.List<LocationRequestSnapshot> requestHistory() { requireMain(); return history.snapshots(); }
+    /** Immutable request transitions on the main thread; observing never starts positioning.
+     * Closing or withdrawing consent suppresses queued deliveries. Storage remains host-owned. */
+    public Subscription observeRequests(java.util.function.Consumer<LocationRequestSnapshot> observer) {
+        requireMain(); return history.observe(observer);
+    }
     private final java.util.Map<Object, java.util.function.Consumer<Boolean>> consentObservers = new java.util.LinkedHashMap<>();
     private final Set<Runnable> revocations = new LinkedHashSet<>();
     private final FixRequests requests = new FixRequests(this::stopProvider);
@@ -528,7 +533,7 @@ public final class PuntiviaLocation {
     }
     private void observed(BDLocation raw, long received, String outcome, GeoPoint point) {
         callbacks++;
-        lastCallback = new ProviderObservation(attempt, callbacks, raw, received, outcome, LocationAccess.permission(context), point);
+        lastCallback = new ProviderObservation(attempt, callbacks, raw, received, outcome, LocationAccess.permission(context), point, history.activeIDs(attempt));
         history.observed(lastCallback);
         observationStream.publish(lastCallback, lastConfiguration);
         if (providerSingle && (outcome.equals("providerUnavailable") || outcome.equals("coordinateRejected") ||

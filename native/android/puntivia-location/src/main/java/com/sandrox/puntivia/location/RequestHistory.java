@@ -32,17 +32,33 @@ final class RequestHistory {
     private final ArrayDeque<Entry> finished = new ArrayDeque<>();
     private final Runnable expire = this::prune;
     private long scheduledExpiry = -1;
+    private final LinkedHashMap<Object, java.util.function.Consumer<LocationRequestSnapshot>> observers = new LinkedHashMap<>();
+    private long revision;
+    Subscription observe(java.util.function.Consumer<LocationRequestSnapshot> observer) {
+        Object token = new Object(); observers.put(token, java.util.Objects.requireNonNull(observer));
+        return () -> observers.remove(token);
+    }
+    private void publish(Entry entry) {
+        LocationRequestSnapshot snapshot = new LocationRequestSnapshot(entry); long expected = revision;
+        for (Object token : new ArrayList<>(observers.keySet())) main.post(() -> {
+            java.util.function.Consumer<LocationRequestSnapshot> observer = observers.get(token);
+            if (revision == expected && observer != null) observer.accept(snapshot);
+        });
+    }
     RequestHistory(Handler main) { this.main = main; }
     void open(long id, boolean single, long timeoutMs, LocationRequestSnapshot.Origin origin) {
-        live.put(id, new Entry(id, single, timeoutMs, origin));
+        Entry entry = new Entry(id, single, timeoutMs, origin); live.put(id, entry); publish(entry);
     }
     void bind(long id, long attempt, ProviderConfiguration configuration) {
         Entry entry = live.get(id);
-        if (entry != null) { entry.attempt = attempt; entry.configuration = configuration; }
+        if (entry != null) { entry.attempt = attempt; entry.configuration = configuration; publish(entry); }
+    }
+    List<Long> activeIDs(long attempt) {
+        List<Long> ids=new ArrayList<>(); for(Entry entry:live.values())if(entry.attempt==attempt)ids.add(entry.id); return ids;
     }
     void observed(ProviderObservation sample) {
         for (Entry entry : live.values()) {
-            if (entry.attempt == sample.attempt) { entry.lastCallback = sample; entry.callbackCount++; }
+            if (entry.attempt == sample.attempt) { entry.lastCallback = sample; entry.callbackCount++; publish(entry); }
         }
     }
     void delivered(long id, ProviderObservation sample) {
@@ -52,6 +68,7 @@ final class RequestHistory {
         entry.deliveredCount++;
         entry.state = LocationRequestSnapshot.State.ACTIVE;
         if (entry.single) finish(id, LocationRequestSnapshot.State.COMPLETED, null);
+        else publish(entry);
     }
     boolean finish(long id, LocationRequestSnapshot.State state, LocationProblem problem) {
         Entry entry = live.remove(id);
@@ -59,7 +76,7 @@ final class RequestHistory {
         entry.state = state; entry.endedAtMs = System.currentTimeMillis();
         if (problem != null) { entry.errorCode = problem.code; entry.errorStage = problem.stage; entry.nativeCode = problem.nativeCode; }
         entry.expiresAt = SystemClock.elapsedRealtime() + 300000L;
-        finished.addLast(entry);
+        publish(entry); finished.addLast(entry);
         if (finished.size() > 8) finished.removeFirst();
         prune();
         return true;
@@ -81,5 +98,5 @@ final class RequestHistory {
         main.removeCallbacks(expire);
         if (next >= 0) main.postDelayed(expire, Math.max(1L, next - now));
     }
-    void clear() { main.removeCallbacks(expire); scheduledExpiry = -1; live.clear(); finished.clear(); }
+    void clear() { revision++; main.removeCallbacks(expire); scheduledExpiry = -1; live.clear(); finished.clear(); }
 }

@@ -17,6 +17,7 @@ final class InspectorFenceJournal implements AutoCloseable {
         final List<InspectorFenceProjection.Record> visits=new ArrayList<>();
         final List<HistoryRegion> archive=new ArrayList<>();
         boolean more;
+        int total;
         InspectorFenceRun selected;
     }
     static final class HistoryRegion {
@@ -84,6 +85,7 @@ final class InspectorFenceJournal implements AutoCloseable {
                         String key=row.session+":"+row.region;if(regions.containsKey(key))page.regions.put(key,regions.get(key));
                     }
                     if(!Objects.equals(region,row.region))continue;
+                    page.total++;
                     if(matched++<offset)continue;
                     if(page.rows.size()==30){page.more=true;continue;}
                     page.rows.add(new InspectorFenceRun(row));

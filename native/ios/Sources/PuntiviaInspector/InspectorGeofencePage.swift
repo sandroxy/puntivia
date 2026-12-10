@@ -135,11 +135,7 @@ import SwiftUI
                     }
                 }.toolPanel()
             }
-            HStack {
-                if journal.canPrevious { Button(t("history_previous")) { journal.move(-1) }.padding(.vertical, 12).accessibilityIdentifier("puntivia.fencePrevious") }
-                Spacer()
-                if journal.more { Button(t("history_next")) { journal.move(1) }.padding(.vertical, 12).accessibilityIdentifier("puntivia.fenceNext") }
-            }
+            if journal.total > 0 { InspectorPagination(t:t,page:journal.pageIndex,pages:journal.pageCount,loading:journal.loading,id:"fence",jump:journal.jump).padding(.top,12) }
             Text(t("fence_storage_hint")).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.top, 10)
         }
     }
@@ -216,11 +212,7 @@ import SwiftUI
                         if area.id != areas.last?.id { UI.rule }
                     }
                 }.toolPanel()
-                HStack {
-                    if archivePage > 0 { Button(t("history_previous")) { archivePage -= 1 }.padding(.vertical, 12) }
-                    Spacer()
-                    if historyRegions.count > (archivePage + 1) * 30 { Button(t("history_next")) { archivePage += 1 }.padding(.vertical, 12) }
-                }
+                InspectorPagination(t:t,page:archivePage,pages:max(1,(historyRegions.count+29)/30),id:"fenceArchive"){archivePage=$0}.padding(.top,12)
             }
         }
     }

@@ -87,6 +87,7 @@ struct InspectorFenceHistoryRegion: Identifiable {
     @Published private(set) var archive = [InspectorFenceHistoryRegion]()
     @Published private(set) var selected: InspectorFenceRun?
     @Published private(set) var more = false
+    @Published private(set) var total = 0
     @Published private(set) var error: String?
     @Published private(set) var loading = false
     private let queue = DispatchQueue(label: "puntivia.fence.records", qos: .utility)
@@ -105,6 +106,9 @@ struct InspectorFenceHistoryRegion: Identifiable {
     }
     func move(_ step: Int) { page = max(0, page + step); pages[filter ?? ""] = page; reload() }
     var canPrevious: Bool { page > 0 }
+    var pageIndex: Int { page }
+    var pageCount: Int { max(1,(total+29)/30) }
+    func jump(_ index: Int) { guard !loading else { return }; page = max(0,min(pageCount-1,index)); pages[filter ?? ""] = page; reload() }
     func reload() {
         revision += 1; let token = revision, filter = filter, record = recordID, offset = page * 30
         loading = true
@@ -132,6 +136,7 @@ struct InspectorFenceHistoryRegion: Identifiable {
                 let archive = areas.values.sorted { $0.updated == $1.updated ? $0.id < $1.id : $0.updated > $1.updated }
                 Task { @MainActor in
                     guard let self, self.revision == token else { return }
+                    self.total = all.count
                     self.selected = selected; self.rows = rows; self.more = more; self.snapshots = snapshots; self.details = details
                     self.visits = visits; self.archive = archive
                     self.error = nil; self.loading = false

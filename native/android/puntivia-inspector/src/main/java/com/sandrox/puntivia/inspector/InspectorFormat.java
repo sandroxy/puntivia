@@ -150,6 +150,32 @@ final class InspectorFormat {
     }
     String eventName(String stage) {
         switch (stage) {
+            case "providerFailed": return s(pv_history_event_failure);
+            case "permissionDenied": return s(pv_history_event_denied);
+            case "servicesDisabled": return s(pv_history_event_services);
+            case "consentRequired": return s(pv_history_event_consent);
+            case "missingKey": return s(pv_history_event_key);
+            case "providerCallback": return s(pv_history_event_callback);
+            case "configurationConflict": return s(pv_history_event_conflict);
+            case "backgroundModeMissing": return s(pv_history_event_background);
+            case "invalidTimeout": return s(pv_history_event_timeout_invalid);
+            case "timeout": return s(pv_first_timeout);
+            case "coordinateSystemUnavailable": return s(pv_attempt_rejected);
+            case "sdkDiagnostic": return s(pv_history_sdk_diagnostic);
+            case "indoorDeclined": return s(pv_indoor_declined);
+            case "checkingPermission": return s(pv_history_event_permission);
+            case "authenticationResult": return s(pv_history_event_auth);
+            case "requestCancelled": return s(pv_history_event_cancel);
+            case "joinedProvider": return s(pv_history_event_join);
+            case "watchStale": return s(pv_history_event_stale);
+            case "watchRecovered": return s(pv_history_event_recovered);
+            case "recoveryRestart": return s(pv_history_event_restart);
+            case "recoveryRequest": return s(pv_history_event_retry);
+            case "singleRetry": return s(pv_history_event_single_retry);
+            case "indoorRequested": return s(pv_history_event_indoor);
+            case "invalidFix": return s(pv_history_event_invalid);
+            case "supplementUnavailable": return s(pv_history_event_supplement);
+
             case "initializing":
                 return s(pv_attempt_init);
             case "coordinateRejected":
