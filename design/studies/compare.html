@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>工具首页 · 三版对照</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #e8e8e1; color: #1f2a28; font: 14px/1.6 -apple-system, BlinkMacSystemFont, sans-serif; }
+    header { max-width: 1250px; margin: 0 auto; padding: 28px 24px 18px; }
+    header p { font-size: 12px; color: #52605a; margin: 8px 0; }
+    h1 { font-size: 24px; font-weight: 500; margin: 0; }
+    a { color: inherit; }
+    main { display: grid; grid-template-columns: repeat(3,390px); gap: 24px; justify-content: center; padding: 0 24px 32px; }
+    figure { margin: 0; min-width: 0; }
+    figcaption { padding: 12px 0 16px; }
+    figcaption b { display: block; font-size: 16px; font-weight: 500; }
+    figcaption span { font-size: 10px; color: #52605a; }
+    img { display: block; width: 100%; height: auto; box-shadow: 0 8px 24px #13272019; }
+    @media(max-width:1270px) { main { grid-template-columns: repeat(3,minmax(0,390px)); } }
+    @media(max-width:680px) { main { grid-template-columns: minmax(0,390px); gap: 28px; padding: 0 12px 28px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>整页构成对照</h1>
+    <p>三张完整页面按相同宽度展示，保留各自真实长度；没有拉伸高度或截掉下半页。</p>
+    <a href="index.html#proposal">打开可滚动的本轮 HTML →</a>
+  </header>
+  <main>{{FIGURES}}</main>
+</body>
+</html>

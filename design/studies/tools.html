@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="data:,">
+  <title>空间工具 · 构图研究</title>
+  <style>{{CSS}}</style>
+</head>
+<body data-view="book">
+  <header class="review-header">
+    <div><span class="review-eyebrow">PUNTIVIA / COMPOSITION STUDY</span><h1>深色工具首页</h1></div>
+    <p>独立候选 · 尚未并入正式手册</p>
+    <nav aria-label="评审视图"><a href="#proposal">看完整页面</a>{{COMPARISON_LINK}}<a href="{{HANDBOOK}}#page/tools?appearance=dark&amp;width=390&amp;text=1">现有手册 ↗</a></nav>
+  </header>
+  <main id="handbook-main">
+    <div class="study-layout" id="proposal">
+      <div class="device-column">
+        <article class="tool-screen" data-optical-root data-appearance="dark" aria-label="工具首页视觉候选">
+          <div class="status-bar" aria-hidden="true"><span>9:41</span><span>[icon:signal][icon:wifi][icon:battery-full]</span></div>
+          <header class="tool-heading">
+            <p class="eyebrow">PUNTIVIA <span>/ FIELDWORK</span></p>
+            <div><h2>空间工具</h2><p>探索 · 测量<br>绘制 · 监测</p></div>
+          </header>
+          <div class="tool-content">
+            <section class="configuration" aria-labelledby="configuration-label">
+              <div class="setup-panel">
+                <h3 class="section-label" id="configuration-label"><span class="index">I</span> 参数配置 <span class="section-aside">SETUP</span></h3>
+                <a class="setup-primary" data-tool="configuration" href="{{HANDBOOK}}#page/configuration">
+                  <span class="setup-copy"><strong>定位参数</strong><small>精度、频率与采集选项</small></span>
+                  <svg class="setup-dial" viewBox="0 0 108 108" fill="none" aria-hidden="true">
+                    <circle cx="54" cy="54" r="43" stroke="currentColor" opacity=".24"/>
+                    <circle cx="54" cy="54" r="35" stroke="currentColor" stroke-dasharray="1 7.7"/>
+                    <path d="M54 10v12M98 54H86M54 98V86M10 54h12" stroke="currentColor"/>
+                    <circle cx="54" cy="54" r="23" stroke="currentColor" opacity=".22"/>
+                    <path d="M54 54 78 30" stroke="currentColor" stroke-width="1.2"/>
+                    <circle cx="54" cy="54" r="3" fill="currentColor"/>
+                    <path d="M46 70h16" stroke="currentColor" opacity=".4"/>
+                  </svg>
+                  <span class="setup-arrow">[icon:arrow-up-right]</span>
+                </a>
+                <a class="setup-secondary" data-tool="map-settings" href="{{HANDBOOK}}#page/map-settings"><span>[icon:layers-2] 地图配置</span><small>显示与交互</small>[icon:arrow-up-right]</a>
+              </div>
+            </section>
+
+            <section class="coordinates" aria-labelledby="coordinates-label">
+              <h3 class="section-label" id="coordinates-label"><span class="index">II</span> 地址与坐标 <span class="section-aside">LNG / LAT</span></h3>
+              <div class="coordinate-heading"><p>位置的另一种语言</p><div class="coordinate-scale" aria-hidden="true"><span>x / y</span></div></div>
+              <div class="coordinate-links">
+                <a data-tool="geocoding" href="{{HANDBOOK}}#page/geocoding"><span>正地理编码 [icon:arrow-up-right]</span><small>地址 → 坐标</small></a>
+                <a data-tool="reverse-geocoding" href="{{HANDBOOK}}#page/reverse-geocoding"><span>逆地理编码 [icon:arrow-up-right]</span><small>坐标 → 地址</small></a>
+                <a data-tool="coordinate-conversion" href="{{HANDBOOK}}#page/coordinate-conversion"><span>坐标转换 [icon:arrow-up-right]</span><small>不同坐标系之间</small></a>
+                <a data-tool="distance" href="{{HANDBOOK}}#page/distance"><span>两点测距 [icon:arrow-up-right]</span><small>两处位置的距离</small></a>
+              </div>
+            </section>
+
+            <section class="places" aria-labelledby="places-label">
+              <h3 class="section-label" id="places-label"><span class="index">III</span> 地点与路线</h3>
+              <div class="place-links">
+                <a data-tool="search" href="{{HANDBOOK}}#page/search"><span class="place-name">地点检索 [icon:arrow-up-right]</span><small>关键词、附近与城市</small><span class="place-caption"><span class="search-mark" aria-hidden="true"></span>寻找一个地方</span></a>
+                <a data-tool="routes" href="{{HANDBOOK}}#page/routes"><span class="place-name">路线规划 [icon:arrow-up-right]</span><small>步行、骑行、驾车与公交</small><span class="route-mark" aria-hidden="true"><i></i><b></b><i></i></span></a>
+              </div>
+            </section>
+
+            <section class="drawing" aria-labelledby="drawing-label">
+              <h3 class="section-label" id="drawing-label"><span class="index">IV</span> 绘制与星标</h3>
+              <div class="drawing-links">
+                <a class="drawing-primary" data-tool="objects" href="{{HANDBOOK}}#page/objects">
+                  <svg class="geometry" viewBox="0 0 200 42" fill="none" aria-hidden="true"><circle cx="8" cy="24" r="3" fill="currentColor"/><path d="m38 29 19-18 23 14" stroke="currentColor"/><path d="m105 8 28 4 8 25-34-5Z" stroke="currentColor"/><circle cx="177" cy="22" r="15" stroke="currentColor"/><path d="M177 3v6m0 26v6m-19-19h6m26 0h6" stroke="currentColor" opacity=".5"/></svg>
+                  <span class="drawing-title">地图绘制 [icon:arrow-up-right]</span><small>点、线、多边形与圆</small>
+                </a>
+                <a class="stars-link" data-tool="stars" href="{{HANDBOOK}}#page/stars">[icon:star]<span>星标 [icon:arrow-up-right]</span><small>留住重要位置</small></a>
+              </div>
+            </section>
+
+            <section class="monitoring" aria-labelledby="monitoring-label">
+              <h3 class="section-label" id="monitoring-label"><span class="index">V</span> 定位与监测</h3>
+              <div class="monitor-links">
+                <a data-tool="fences" href="{{HANDBOOK}}#page/fences"><span class="monitor-symbol" aria-hidden="true">[icon:pentagon]</span><span><strong>地理围栏</strong><small>边界与进出事件</small></span>[icon:arrow-up-right]</a>
+                <a data-tool="background" href="{{HANDBOOK}}#page/background"><span class="monitor-symbol" aria-hidden="true">[icon:locate-fixed]</span><span><strong>后台定位</strong><small>任务与运行状态</small></span>[icon:arrow-up-right]</a>
+              </div>
+            </section>
+
+            <section class="resources" aria-labelledby="resources-label">
+              <h3 class="section-label" id="resources-label"><span class="index">VI</span> 地图资源</h3>
+              <a data-tool="offline" href="{{HANDBOOK}}#page/offline">[icon:download]<span>离线底图<small>城市数据与下载管理</small></span>[icon:arrow-up-right]</a>
+            </section>
+          </div>
+          <nav class="tool-dock" data-optical="capsule" data-optical-selector="navigate" aria-label="主导航 · 链接到正式手册示意页">
+            <a href="{{HANDBOOK}}#page/map"><span class="optical-ink">[icon:map]<span>地图</span></span></a>
+            <a class="active" aria-current="page" href="#proposal"><span class="optical-ink">[icon:sliders-horizontal]<span>工具</span></span></a>
+            <a href="{{HANDBOOK}}#page/history"><span class="optical-ink">[icon:history]<span>历史</span></span></a>
+            <a href="{{HANDBOOK}}#page/settings"><span class="optical-ink">[icon:settings]<span>设置</span></span></a>
+          </nav>
+          <div class="home-indicator" aria-hidden="true"></div>
+        </article>
+        <p class="optical-status" role="status"></p>
+        <p class="preview-note">视觉参考；入口打开正式手册对应页，不执行产品操作。表盘与刻度为构图标识，不代表设备读数。</p>
+      </div>
+      <aside class="review-notes" aria-label="本轮评审重点">
+        <p class="review-eyebrow">WHAT TO LOOK FOR</p><h2>先看整页，再看材质。</h2>
+        <section><span>01 / 明暗的次序</span><h3>深底、局部反光、纸面转折</h3><p>环境退到蓝黑色。光集中在配置面板，暖色只落在少量刻度；绘制区的浅纸面承担整页的明暗转换。</p></section>
+        <section><span>02 / 内容决定构图</span><h3>六组内容，六种阅读节奏</h3><p>配置像仪器，坐标像索引，路线有起终点，绘制展开为工作纸，监测与资源则收束为紧凑入口。</p></section>
+        <section><span>03 / 玻璃的位置</span><h3>悬浮操作层保持液态</h3><p>底栏沿用已认可的折射与按压透镜。它承载导航；正文以稳定的材质和排版保持清晰。</p></section>
+        <p class="review-boundary">本轮只评审深色工具首页的完整构成。浅色、其他主题及跨页推广留待这一页确认之后。正式手册和原生实现未替换。</p>
+      </aside>
+    </div>
+  </main>
+  <footer class="review-footer">SOURCE {{DIGEST}} · <a href="licenses.html">字体与材质许可</a></footer>
+  <script id="glass-recipe" type="application/json">{{GLASS_RECIPE}}</script>
+  <script>{{DOM_SAMPLER}}</script>
+  <script>{{GLASS_JS}}</script>
+</body>
+</html>
