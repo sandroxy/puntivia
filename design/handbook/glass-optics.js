@@ -58,10 +58,10 @@
   const rgb = hex => 'vec3(' + [1,3,5].map(i => f(parseInt(hex.slice(i,i+2),16)/255)).join(',') + ')';
   const optical = header + `
     uniform sampler2D u_source, u_blur;
-    uniform vec2 u_size, u_lensScale;
+    uniform vec2 u_size, u_sourceSize, u_offset, u_lensScale, u_lumaRange;
     uniform vec4 u_bar;
-    uniform float u_position, u_press, u_glow, u_panel, u_dark;
-    vec2 uv(vec2 p) { return clamp(vec2(p.x / u_size.x, 1.0 - p.y / u_size.y), vec2(0.0), vec2(1.0)); }
+    uniform float u_position, u_press, u_glow, u_panel, u_dark, u_radius, u_count, u_overlay;
+    vec2 uv(vec2 p) { p += u_offset; return clamp(vec2(p.x / u_sourceSize.x, 1.0 - p.y / u_sourceSize.y), vec2(0.0), vec2(1.0)); }
     vec2 safeUnit(vec2 v) { return v / max(length(v), 0.0001); }
     float rounded(vec2 p, vec2 halfSize, float radius) {
       vec2 q = abs(p) - (halfSize - radius);
@@ -91,13 +91,21 @@
     vec3 vibrant(vec3 c) {
       return clamp(vec3(dot(c, vec3(1.3935,-.3575,-.036)), dot(c, vec3(-.1065,1.1425,-.036)), dot(c, vec3(-.1065,-.3575,1.464))), 0.0, 1.0);
     }
+    vec3 readable(vec3 color) {
+      vec3 c=clamp(color,0.0,1.0);
+      vec3 linear=mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(vec3(.04045),c));
+      float luminance=dot(linear,vec3(.2126,.7152,.0722));
+      if(luminance>u_lumaRange.y)linear*=u_lumaRange.y/max(luminance,.0001);
+      else if(luminance<u_lumaRange.x)linear=mix(linear,vec3(1.0),(u_lumaRange.x-luminance)/max(1.0-luminance,.0001));
+      return mix(linear*12.92,1.055*pow(linear,vec3(1.0/2.4))-.055,step(vec3(.0031308),linear));
+    }
     vec3 bodyAt(vec2 p) {
       vec3 raw = texture2D(u_source, uv(p)).rgb;
       float scale = 1.0 + ${f(recipe.body.pressGrowth)} / u_bar.z * u_press;
       vec2 halfSize = u_bar.zw * .5 * scale;
       vec2 center = u_bar.xy + u_bar.zw * .5 + vec2(u_panel, 0.0);
       vec2 local = p - center;
-      float radius = halfSize.y;
+      float radius = min(u_radius * scale, min(halfSize.x,halfSize.y));
       float sd = rounded(local, halfSize, radius);
       float mask = 1.0 - smoothstep(-.65, .65, sd);
       float shadowDistance = max(rounded(local - vec2(0.0, ${f(recipe.shadow.offsetY)}), halfSize, radius), 0.0);
@@ -107,7 +115,7 @@
       vec2 shift = bend(p, center, halfSize, radius, ${f(recipe.body.band)}, ${f(recipe.body.refraction)});
       vec3 c = vibrant(texture2D(u_blur, uv(p + shift)).rgb);
       c = mix(c, mix(${rgb(recipe.body.lightTint)}, ${rgb(recipe.body.darkTint)}, u_dark), ${f(recipe.body.tint)});
-      vec2 lightCenter = vec2(u_bar.x + ${f(recipe.body.inset)} + (u_position + .5) * (u_bar.z - ${f(recipe.body.inset*2)}) / 4.0 + u_panel, center.y);
+      vec2 lightCenter = u_count > 1.0 ? vec2(u_bar.x + ${f(recipe.body.inset)} + (u_position + .5) * (u_bar.z - ${f(recipe.body.inset*2)}) / u_count + u_panel, center.y) : center;
       float glowRadius = u_bar.w * 1.5;
       float glow = 1.0 - smoothstep(glowRadius*.5, glowRadius, distance(p, lightCenter));
       // Keep bright environments from clipping to a featureless white press state.
@@ -132,7 +140,18 @@
     void main() {
       vec2 p = vec2(v_uv.x * u_size.x, (1.0 - v_uv.y) * u_size.y);
       vec3 color = bodyAt(p);
-      float slot = (u_bar.z - ${f(recipe.body.inset*2)}) / 4.0;
+      float baseScale = 1.0 + ${f(recipe.body.pressGrowth)} / u_bar.z * u_press;
+      vec2 baseHalf = u_bar.zw * .5 * baseScale;
+      vec2 baseLocal = p - (u_bar.xy + u_bar.zw * .5 + vec2(u_panel,0.0));
+      float baseRadius = min(u_radius * baseScale,min(baseHalf.x,baseHalf.y));
+      float baseSd = rounded(baseLocal,baseHalf,baseRadius);
+      float baseMask = 1.0-smoothstep(-.65,.65,baseSd);
+      float baseShadowDistance = max(rounded(baseLocal-vec2(0.0,${f(recipe.shadow.offsetY)}),baseHalf,baseRadius),0.0);
+      float baseShadow = exp(-baseShadowDistance*baseShadowDistance/${f(2*(recipe.shadow.blur/2)**2)})*${f(recipe.shadow.opacity)};
+      float baseEdge = (1.0-smoothstep(.2,1.25,abs(baseSd)))*edgeLight(baseLocal,baseHalf,baseRadius)*${f(recipe.light.edgeOpacity)};
+      float alpha = max(baseMask,baseEdge) + baseShadow*(1.0-baseMask);
+      if (u_count > 1.0) {
+      float slot = (u_bar.z - ${f(recipe.body.inset*2)}) / u_count;
       vec2 halfSize = vec2(slot, u_bar.w - ${f(recipe.body.inset*2)}) * .5 * u_lensScale;
       vec2 center = vec2(u_bar.x + ${f(recipe.body.inset)} + (u_position + .5) * slot + u_panel, u_bar.y + u_bar.w * .5);
       center.x = clamp(center.x, halfSize.x + 1.0, u_size.x - halfSize.x - 1.0);
@@ -140,7 +159,9 @@
       vec2 local = p - center;
       float sd = rounded(local, halfSize, radius);
       float lensShadowDistance = max(rounded(local - vec2(0.0, ${f(recipe.shadow.offsetY)}), halfSize, radius),0.0);
-      color *= 1.0 - exp(-lensShadowDistance*lensShadowDistance/${f(2*(recipe.shadow.blur/2)**2)}) * ${f(recipe.shadow.opacity)} * u_press * smoothstep(-.65,.65,sd);
+      float lensShadow = exp(-lensShadowDistance*lensShadowDistance/${f(2*(recipe.shadow.blur/2)**2)}) * ${f(recipe.shadow.opacity)} * u_press * smoothstep(-.65,.65,sd);
+      color *= 1.0-lensShadow;
+      alpha += lensShadow*(1.0-alpha);
       if (sd < 1.5) {
         vec2 shift = bend(p, center, halfSize, radius, ${f(recipe.lens.band)} * u_press, ${f(recipe.lens.refraction)} * u_press);
         float intensity = local.x * local.y / max(halfSize.x * halfSize.y, .001);
@@ -149,17 +170,31 @@
         lens *= 1.0 - ${f(recipe.lens.pressedTint)} * u_press;
         float insideEdge = 1.0 - smoothstep(0.0, ${f(recipe.lens.innerShadow)}, -sd);
         lens *= 1.0 - .15 * u_press * insideEdge * smoothstep(-radius, radius, local.y);
-        color = mix(color, lens, 1.0-smoothstep(-.65,.65,sd));
+        float lensMask = 1.0-smoothstep(-.65,.65,sd);
+        color = mix(color, lens, lensMask);
+        alpha += lensMask*(1.0-alpha);
         float edge = (1.0-smoothstep(.15,1.15,abs(sd))) * edgeLight(local,halfSize,radius);
         color += edge * ${f(recipe.light.edgeOpacity)} * u_press;
+        alpha = max(alpha,edge * ${f(recipe.light.edgeOpacity)} * u_press);
       }
-      gl_FragColor = vec4(clamp(color,0.0,1.0),1.0);
+      }
+      if (u_overlay > .5) {
+        // Keep the text-bearing interior legible over light/dark content while
+        // leaving the outer optical edge intact. The study uses its own scenes.
+        color=mix(color,readable(color),1.0-smoothstep(-6.0,-2.0,baseSd));
+        alpha = clamp(alpha,0.0,1.0);
+        // bodyAt includes the sampled background. Remove its uncovered part so
+        // DOM text outside the optical shape is never painted over or duplicated.
+        vec3 raw = texture2D(u_source,uv(p)).rgb;
+        color = (color-raw*(1.0-alpha))/max(alpha,.0001);
+        gl_FragColor = vec4(clamp(color,0.0,1.0),alpha);
+      } else gl_FragColor = vec4(clamp(color,0.0,1.0),1.0);
     }`;
 
   class Renderer {
-    constructor(canvas, dark) {
-      this.canvas = canvas; this.dark = dark;
-      const gl = canvas.getContext('webgl', {alpha:false, antialias:false, depth:false, stencil:false, preserveDrawingBuffer:false, powerPreference:'low-power'});
+    constructor(canvas, dark, {overlay=false}={}) {
+      this.canvas = canvas; this.dark = dark; this.overlay = overlay;
+      const gl = canvas.getContext('webgl', {alpha:overlay, premultipliedAlpha:true, antialias:false, depth:false, stencil:false, preserveDrawingBuffer:false, powerPreference:'low-power'});
       if (!gl) throw new Error('此浏览器未能提供 WebGL，当前显示实底。');
       this.gl = gl; this.textures = []; this.programs = []; this.frames = [];
       try {
@@ -202,12 +237,16 @@
       return program.uniform;
     }
     bind(texture, unit) { const gl=this.gl; gl.activeTexture(gl.TEXTURE0+unit); gl.bindTexture(gl.TEXTURE_2D,texture); }
-    update(source, width, height, bar) {
-      const gl=this.gl; this.width=width; this.height=height; this.bar=bar;
-      if (this.canvas.width!==source.width || this.canvas.height!==source.height) { this.canvas.width=source.width; this.canvas.height=source.height; }
+    update(source, width, height, bar, view) {
+      const gl=this.gl; this.sourceWidth=width; this.sourceHeight=height; this.bar=bar;
+      const limit=gl.getParameter(gl.MAX_TEXTURE_SIZE);
+      if(source.width>limit||source.height>limit)throw new Error('当前页面超过设备采样纹理上限，使用实底。');
+      this.setView(view||{x:0,y:0,width,height,dpr:source.width/width});
+      gl.disable(gl.BLEND);gl.disable(gl.SCISSOR_TEST);
       this.bind(this.source,0); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);
-      const w=Math.ceil(width/2), h=Math.ceil(height/2);
+      const blurScale=Math.min(.5,limit/width,limit/height);
+      const w=Math.max(1,Math.ceil(width*blurScale)), h=Math.max(1,Math.ceil(height*blurScale));
       if (this.blurWidth!==w || this.blurHeight!==h) {
         for (const texture of [this.low,this.ping,this.soft]) { this.bind(texture,0); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null); }
         this.blurWidth=w; this.blurHeight=h;
@@ -228,14 +267,34 @@
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
       this.check();
     }
-    draw(motion) {
+    setView({x=0,y=0,width,height,dpr=1}) {
+      this.width=width;this.height=height;this.offset=[x,y];this.dpr=dpr;
+      const w=Math.max(1,Math.round(width*dpr)),h=Math.max(1,Math.round(height*dpr));
+      if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;}
+    }
+    beginFrame() {
+      const gl=this.gl;gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.disable(gl.SCISSOR_TEST);
+      gl.viewport(0,0,this.canvas.width,this.canvas.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+    }
+    draw(motion,options={}) {
       const gl=this.gl; if (gl.isContextLost()) throw new Error('图形上下文暂时中断，当前显示实底。');
+      const bar=options.bar||this.bar,count=options.count??4,radius=options.radius??Math.min(bar[2],bar[3])/2;
+      if(this.overlay){
+        if(options.clear!==false)this.beginFrame();
+        gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+        const margin=recipe.shadow.blur+recipe.body.pressGrowth;
+        const x=Math.max(0,Math.floor((bar[0]-margin)*this.dpr)),right=Math.min(this.canvas.width,Math.ceil((bar[0]+bar[2]+margin)*this.dpr));
+        const y=Math.max(0,Math.floor((this.height-bar[1]-bar[3]-margin)*this.dpr)),top=Math.min(this.canvas.height,Math.ceil((this.height-bar[1]+margin)*this.dpr));
+        gl.enable(gl.SCISSOR_TEST);gl.scissor(x,y,Math.max(0,right-x),Math.max(0,top-y));
+      }else{gl.disable(gl.BLEND);gl.disable(gl.SCISSOR_TEST);}
       const u=this.use(this.opticalProgram); gl.bindFramebuffer(gl.FRAMEBUFFER,null); gl.viewport(0,0,this.canvas.width,this.canvas.height);
       this.bind(this.source,0); this.bind(this.soft,1); gl.uniform1i(u.u_source,0); gl.uniform1i(u.u_blur,1);
-      gl.uniform2f(u.u_size,this.width,this.height); gl.uniform4fv(u.u_bar,this.bar);
+      gl.uniform2f(u.u_size,this.width,this.height);gl.uniform2f(u.u_sourceSize,this.sourceWidth,this.sourceHeight);gl.uniform2fv(u.u_offset,this.offset);gl.uniform4fv(u.u_bar,bar);
+      gl.uniform1f(u.u_radius,radius);gl.uniform1f(u.u_count,count);gl.uniform1f(u.u_overlay,this.overlay?1:0);
+      gl.uniform2fv(u.u_lumaRange,options.lumaRange||[0,1]);
       gl.uniform1f(u.u_dark,this.dark?1:0); gl.uniform1f(u.u_position,motion.position.value);
       gl.uniform1f(u.u_press,clamp(motion.press.value,0,1)); gl.uniform1f(u.u_glow,clamp(motion.glow.value,0,1));
-      const fraction=clamp(motion.panel.value/this.bar[2],-1,1), offset=4*Math.sign(fraction)*(1-(1-Math.abs(fraction))**3);
+      const fraction=clamp(motion.panel.value/bar[2],-1,1), offset=4*Math.sign(fraction)*(1-(1-Math.abs(fraction))**3);
       gl.uniform1f(u.u_panel,offset);
       gl.uniform2f(u.u_lensScale,motion.scaleX.value/(1-clamp(motion.speed.value/10*.75,-.2,.2)),motion.scaleY.value*(1-clamp(motion.speed.value/10*.25,-.2,.2)));
       gl.drawArrays(gl.TRIANGLES,0,6);

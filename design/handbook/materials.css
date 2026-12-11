@@ -1,0 +1,31 @@
+/* Shared product materials. Reading surfaces never depend on live refraction. */
+.jade{position:relative;background:linear-gradient(145deg,color-mix(in srgb,var(--highlight) 9%,transparent),transparent 48%),var(--surface);border:1px solid var(--line);border-top-color:color-mix(in srgb,var(--highlight) calc(var(--opacity-edge)*100%),var(--line));border-radius:var(--dimension-radius-jade);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--highlight) calc(var(--opacity-highlight)*100%),transparent),inset -1px -1px 0 color-mix(in srgb,var(--canvas) 25%,transparent),var(--shadow-jade)}
+.floating{background:var(--surface);border:1px solid var(--line);border-top-color:color-mix(in srgb,var(--highlight) 40%,var(--line));border-radius:var(--dimension-radius-sheet);box-shadow:var(--shadow-sheet)}
+.flat{background:var(--surface);border-radius:0}
+.specimen,.cover-instrument{background:linear-gradient(145deg,var(--environmentTop),var(--canvas) 54%,var(--environmentBottom))}
+[data-optical-root]{position:relative;isolation:isolate}
+.optical-canvas{position:absolute;z-index:5;pointer-events:none;display:block;contain:strict}
+[data-optical]{position:relative;z-index:6;color:var(--glassInk);background:var(--glassSolid);border:1px solid color-mix(in srgb,var(--highlight) 20%,var(--line));box-shadow:0 4px 24px #0000001a;border-radius:999px;isolation:isolate;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
+[data-optical]>a,[data-optical]>button{color:inherit}
+[data-optical] .optical-ink{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;transform-origin:center;pointer-events:none}
+[data-optical] .active,[data-optical] .selected,[data-optical] [aria-checked="true"]{color:var(--glassSelected);background:var(--glassSolidSelected)}
+[data-optical][data-optical-state="ready"]{background:transparent!important;box-shadow:none!important;border-color:transparent!important}
+[data-optical][data-optical-state="ready"] .active,[data-optical][data-optical-state="ready"] .selected,[data-optical][data-optical-state="ready"] [aria-checked="true"]{background:transparent!important;box-shadow:none!important}
+.optical-status{font-size:11px;line-height:1.7;color:var(--book-muted);margin:10px 0 0}
+.dock[data-optical]{grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:3px;min-height:68px;border-radius:999px}
+.dock[data-optical]>button{border:0;border-radius:999px;background:transparent;min-height:60px;padding:6px 4px;font-size:12px;display:flex;align-items:center;justify-content:center;color:inherit}
+.dock[data-optical] .optical-ink{flex-direction:column;gap:4px}
+.material-control{padding:12px 20px;min-height:48px;display:inline-flex;align-items:center;gap:9px;font-size:13px}
+.material-control .icon{width:18px;height:18px}
+.material-stage .material-tile{position:relative}
+.material-stage .material-tile.optical-example{background:transparent;padding:18px 4px;box-shadow:none;border:0}
+.optical-example h3,.optical-example p{color:var(--ink)}
+.screen .glass-segments{padding:0;border:0;background:transparent;display:block}
+.screen .glass-segments>.page-section-title{padding:0 0 9px}
+.segment-control{display:flex;width:100%;padding:3px;gap:0;min-height:50px;border-radius:999px}
+.segment-control>.page-choice{min-width:0;flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;border:0!important;border-radius:999px;padding:8px 10px;background:transparent;font-size:calc(var(--dimension-font-support)*var(--text-scale));line-height:1.5}
+.segment-control>.page-choice.selected{color:var(--glassSelected)}
+@media(prefers-reduced-transparency:reduce){[data-optical]{background:var(--glassSolid)!important}.optical-canvas{display:none!important}}
+@media(max-width:560px){.dock[data-optical]>button{font-size:11px}.material-control{font-size:12px}}
+
+.material-stage{grid-template-columns:repeat(2,minmax(0,1fr))}.overlay-search,.overlay-controls{border-radius:999px}.overlay-controls[data-optical]{position:absolute}.map-test-stage{isolation:auto;gap:180px}.overlay-reading{z-index:auto}.map-overlay-specimen [data-optical]{z-index:6}

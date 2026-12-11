@@ -15,4 +15,8 @@
 
 ## 光学程序
 
-`handbook/glass-optics.js` 与 `glass.js` 的光学、运动部分参考 Fluvetro 的固定版本，源修订见 `tokens/glass-optics.json`。原始算法与原生改写的归属、浏览器适配说明保存在 `optics/NOTICE.txt`，Apache-2.0 全文在 `optics/LICENSE.txt`；构建器将这两项一并带入离线手册。背景由 Canvas 实时绘制，不引入图片素材或逐版本导出物。
+`handbook/glass-optics.js`、`glass-surfaces.js` 与 `glass.js` 的光学、运动部分参考 Fluvetro 的固定版本，源修订见 `tokens/glass-optics.json`。原始算法与原生改写的归属、浏览器适配说明保存在 `optics/NOTICE.txt`，Apache-2.0 全文在 `optics/LICENSE.txt`；构建器将这两项一并带入离线手册。独立样板背景由 Canvas 绘制；图册背景由当前 HTML 在内存中采样，不引入图片素材或逐版本导出物。
+
+## 手册 DOM 采样器
+
+[html2canvas-pro](https://github.com/yorickshan/html2canvas-pro) 2.6.6 采用 MIT 许可。版本与完整性由 `handbook/package.json`、`package-lock.json` 固定；`dependencies.py` 将其安装到忽略的构建目录。构建器内联发布包并复制原始 LICENSE 到当前输出。采样、缓存与资源释放由手册自己管理，不用于采集任意网站或原生地图。

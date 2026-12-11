@@ -69,8 +69,9 @@
     const c=canvas.getContext('2d');if(!c) throw new Error('背景画布不可用，当前仅显示实底控件。');
     c.setTransform(physicalW/w,0,0,physicalH/h,0,0);c.clearRect(0,0,w,h);
     const dark=panel.dark, phase=Number(offset.value)/100;
-    const ink=dark?'#eceee1':'#1f4034', secondary=dark?'#a6b7a7':'#5a7362', line=dark?'#577260':'#a7bba4', accent=dark?'#d4b18b':'#816341';
-    const base=c.createLinearGradient(0,0,w,h);base.addColorStop(0,dark?'#294238':'#f1f1df');base.addColorStop(.58,dark?'#122c27':'#d9e5d5');base.addColorStop(1,dark?'#0c1d20':'#d2e0da');c.fillStyle=base;c.fillRect(0,0,w,h);
+    const style=getComputedStyle(panel.node),color=name=>style.getPropertyValue('--'+name).trim();
+    const ink=color('ink'),secondary=color('secondary'),line=color('line'),accent=color('action');
+    const base=c.createLinearGradient(0,0,w,h);base.addColorStop(0,color('environmentTop'));base.addColorStop(.54,color('canvas'));base.addColorStop(1,color('environmentBottom'));c.fillStyle=base;c.fillRect(0,0,w,h);
     function text(value,x,y,size,color=ink,font='system-ui',align='left'){c.fillStyle=color;c.font=size+'px '+font;c.textAlign=align;c.fillText(value,x,y);c.textAlign='left';}
     function rule(x1,y1,x2,y2,color=line,width=.7){c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();}
     c.save();

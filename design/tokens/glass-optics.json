@@ -8,7 +8,7 @@
   "lens": {"band": 10, "refraction": 14, "dispersionSamples": 7, "restTint": 0.1, "pressedTint": 0.03, "innerShadow": 8},
   "light": {"angle": 45, "edgeOpacity": 0.5, "ambientPress": 0.08, "localPress": 0.15},
   "shadow": {"blur": 24, "offsetY": 4, "opacity": 0.1},
-  "browser": {"pressHighlightShoulder": 0.6},
+  "browser": {"pressHighlightShoulder": 0.6, "overlayTextContrast": 4.8},
   "springs": {
     "position": {"damping": 1, "stiffness": 1000, "threshold": 0.001},
     "press": {"damping": 1, "stiffness": 1000, "threshold": 0.001},

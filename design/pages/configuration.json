@@ -1641,7 +1641,7 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "用当前坐标作为锚点，参数按任务直接展开，差异形成独立的对照区。长列表依靠排版分组，玻璃集中用于摘要。",
+    "intent": "用当前坐标作为锚点，参数按任务直接展开，差异形成独立的对照区。长列表依靠排版分组，玉色阅读面集中用于摘要。",
     "preserve": [
       "Android、iOS 的实际字段分别保留，不强行合并。",
       "页面只有一份全局草稿；不建立回中专用配置。",

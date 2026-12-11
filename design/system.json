@@ -1,7 +1,7 @@
 {
   "name": "光学图志",
   "englishName": "Optical Atlas",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "status": "review",
   "directionStatus": "accepted",
   "nativeStatus": "not-migrated",
@@ -115,5 +115,7 @@
       "title": "验收与维护",
       "group": "Delivery"
     }
-  ]
+  ],
+  "appearanceStatus": "accepted",
+  "materialStatus": "accepted"
 }

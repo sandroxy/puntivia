@@ -16,6 +16,7 @@ import markdown
 sys.dont_write_bytecode = True
 from tokens import Tokens
 import atlas
+import dependencies
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parent
@@ -52,7 +53,7 @@ def specimens(tokens):
     palette=[]
     for mode,label in [('dark','深色'),('light','浅色')]:
         swatches=[]
-        for name in ['canvas','surface','raised','ink','secondary','action','paper','danger','warning','success','info','controlLine']:
+        for name in ['environmentTop','canvas','environmentBottom','surface','raised','paper','ink','secondary','action','glassInk','glassSelected','glassSolid','danger','warning','success','info','controlLine','highlight']:
             key=f'color.{mode}.{name}'
             swatches.append(f'<div class="swatch"><span style="background:{tokens.display(key)}"></span><strong>{name}</strong><code>{tokens.display(key)}</code></div>')
         palette.append(f'<div class="palette-set" data-appearance="{mode}"><h3>{label} / {mode}</h3><div class="swatches">'+''.join(swatches)+'</div></div>')
@@ -111,6 +112,8 @@ def validate(manifest,tokens,coverage,samples):
     for name in ['fonts/NotoSerifSC-headings.woff2','fonts/NotoSerifSC-OFL.txt','icons/LICENSE','optics/LICENSE.txt','optics/NOTICE.txt']:
         if not (ROOT/'assets'/name).is_file():raise ValueError(f'Missing required asset: {name}')
     recipe=json.loads((ROOT/'tokens/glass-optics.json').read_text())
+    if recipe['browser']['overlayTextContrast'] < 4.5:
+        raise ValueError('Optical content protection must retain at least 4.5:1 text contrast')
     if recipe['lens']['dispersionSamples']!=7:
         raise ValueError('The adapted dispersion program requires exactly seven samples')
     if recipe['body']['height']-recipe['body']['inset']*2<44:
@@ -138,11 +141,13 @@ def build(manifest,tokens,coverage,samples,pages):
     digest=source_digest()
     release=OUTPUT/'release.json'
     fontroot=REPO/'native/ios/Sources/PuntiviaInspector/Resources/Type'
+    sampler=dependencies.package()
     assets={
         'assets/fonts/NotoSerifSC-headings.woff2':ROOT/'assets/fonts/NotoSerifSC-headings.woff2',
         'assets/fonts/NotoSerifSC-OFL.txt':ROOT/'assets/fonts/NotoSerifSC-OFL.txt',
         'assets/Lucide-LICENSE.txt':ROOT/'assets/icons/LICENSE',
         **{'assets/optics/'+name:ROOT/'assets/optics'/name for name in ('LICENSE.txt','NOTICE.txt')},
+        'assets/html2canvas-pro-LICENSE.txt':sampler/'LICENSE',
         **{'assets/fonts/'+name:fontroot/name for name in ('InstrumentSerif-Regular.ttf','InstrumentSerif-Italic.ttf','OFL.txt')},
     }
     generated={'index.html','release.json',*assets}
@@ -177,10 +182,10 @@ def build(manifest,tokens,coverage,samples,pages):
     tokenrows=[(f'<code>{escape(k)}</code>',escape(tokens.display(k)),escape(v['$description'])) for k,v in tokens.items.items() if not k.startswith('color.palette.')]
     chapters.append(f'<section class="chapter" id="token-reference"><div class="chapter-kicker">{token_number:02} / Tokens</div><h2 class="chapter-title">精确设计变量</h2><p>来源：tokens/optical-atlas.tokens.json。尺寸为逻辑设计单位，原生按平台映射。玻璃需在合成背景上复核。</p>'+table(['语义名称','值','用途'],tokenrows)+'</section>')
     cover=icons((HERE/'cover.html').read_text()).replace('{{VERSION}}',manifest['version'])
-    css=tokens.css()+'\n'+(HERE/'style.css').read_text().replace('{{VERSION}}',manifest['version'])+'\n'+(HERE/'atlas.css').read_text()+'\n'+(HERE/'glass.css').read_text()
-    js='\n'.join((HERE/name).read_text() for name in ('app.js','atlas.js','glass-optics.js','glass.js'))
+    css=tokens.css()+'\n'+'\n'.join((HERE/name).read_text().replace('{{VERSION}}',manifest['version']) for name in ('style.css','materials.css','atlas.css','glass.css'))
+    js='\n'.join((HERE/name).read_text() for name in ('app.js','atlas.js','glass-optics.js','glass-backdrop.js','glass-surfaces.js','glass.js'))
     document=(HERE/'template.html').read_text()
-    replacements={'{{TITLE}}':'Puntivia · 光学图志视觉规范','{{VERSION}}':manifest['version'],'{{CSS}}':css,'{{JS}}':js,'{{NAV}}':''.join(nav),'{{COVER}}':cover,'{{CHAPTERS}}':''.join(chapters),'{{DIGEST}}':digest[:12],'{{ATLAS}}':atlas.render(pages,icons),'{{GLASS}}':icons((HERE/'glass.html').read_text()),'{{GLASS_RECIPE}}':json.dumps(json.loads((ROOT/'tokens/glass-optics.json').read_text()),ensure_ascii=False).replace('<','\\u003c')}
+    replacements={'{{TITLE}}':'Puntivia · 光学图志视觉规范','{{VERSION}}':manifest['version'],'{{CSS}}':css,'{{JS}}':js,'{{DOM_SAMPLER}}':(sampler/'dist/html2canvas-pro.min.js').read_text().replace('</script','<\\/script'),'{{NAV}}':''.join(nav),'{{COVER}}':cover,'{{CHAPTERS}}':''.join(chapters),'{{DIGEST}}':digest[:12],'{{ATLAS}}':atlas.render(pages,icons),'{{GLASS}}':icons((HERE/'glass.html').read_text()),'{{GLASS_RECIPE}}':json.dumps(json.loads((ROOT/'tokens/glass-optics.json').read_text()),ensure_ascii=False).replace('<','\\u003c')}
     for key,value in replacements.items():document=document.replace(key,value)
     # Product source links are readable in Markdown; offline HTML uses in-book anchors.
     path_ids={x['path']:x['id'] for x in manifest['chapters']}

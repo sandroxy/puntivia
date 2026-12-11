@@ -1,4 +1,4 @@
-Puntivia HTML liquid-glass specimen
+Puntivia HTML liquid-glass materials
 
 Contains adaptations of optical programs and motion from:
 
@@ -20,13 +20,18 @@ Revision c1a33edfcc0b03c08136f2b646e355d7c3de9fcf
 
 Modifications for this handbook:
 - AGSL programs translated to WebGL 1 GLSL; dp mapped to CSS pixels.
-- Background supplied by a live, controlled Canvas2D scene, not a native View.
+- Background supplied by a controlled Canvas2D scene or an in-memory rendering
+  of handbook-owned DOM, not a native View.
 - Blur approximated with separable Gaussian passes; bounded texture resolution.
 - Optical layers composed in one fragment program; foreground labels remain DOM.
+- Transparent overlays share a cached page texture; viewport offsets and rounded
+  control bounds support docks, floating controls and task selectors.
 - Press illumination rolls off in bright regions to retain transmitted detail,
   rather than clipping native PLUS-style light to flat white in the preview.
 - Analytic springs ported to JavaScript with pointer, keyboard and reduced-motion
   bindings; browser lifecycle releases textures and suspends idle frame work.
+- Page overlays constrain the text-bearing interior luminance from foreground
+  colors; optical edges remain separate from this browser readability guard.
 - The sample is not a native adapter or a claim of pixel-identical output.
 
 No endorsement by upstream authors is implied.

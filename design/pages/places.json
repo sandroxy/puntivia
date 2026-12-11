@@ -60,7 +60,8 @@
           "星标",
           "坐标输入"
         ],
-        "selected": "名称搜索"
+        "selected": "名称搜索",
+        "material": "liquid"
       },
       {
         "type": "field",
@@ -124,7 +125,8 @@
                 "星标",
                 "坐标输入"
               ],
-              "selected": "星标"
+              "selected": "星标",
+              "material": "liquid"
             }
           ],
           "city": [],
@@ -171,7 +173,8 @@
                 "星标",
                 "坐标输入"
               ],
-              "selected": "坐标输入"
+              "selected": "坐标输入",
+              "material": "liquid"
             }
           ],
           "city": [
@@ -320,7 +323,8 @@
           "附近",
           "城市"
         ],
-        "selected": "附近"
+        "selected": "附近",
+        "material": "liquid"
       },
       {
         "type": "rows",
@@ -412,7 +416,8 @@
                 "附近",
                 "城市"
               ],
-              "selected": "城市"
+              "selected": "城市",
+              "material": "liquid"
             }
           ],
           "center": [

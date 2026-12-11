@@ -79,8 +79,12 @@ def block(b):
             selected = item['label'] == b.get('selected') or item.get('selected')
             control = '<span class="choice-mark"></span>' if kind == 'choices' else ''
             hint = f'<small>{e(item["hint"])}</small>' if item.get('hint') else ''
-            items.append(f'<div class="page-choice {"selected" if selected else ""}">{control}<span>{e(item["label"])}</span>{hint}</div>')
+            ink = f'<span class="optical-ink">{e(item["label"])}</span>' if b.get('material') == 'liquid' else f'<span>{e(item["label"])}</span>'
+            items.append(f'<div class="page-choice {"selected" if selected else ""}">{control}{ink}{hint}</div>')
         body = ''.join(items)
+        if kind == 'segments' and b.get('material') == 'liquid':
+            classes += ' glass-segments'
+            body = '<div class="segment-control" data-optical="capsule" data-optical-selector="state">' + body + '</div>'
     elif kind == 'readout':
         values = b.get('values', [b.get('value', '')])
         textual = any(any('\u4e00' <= c <= '\u9fff' for c in str(v)) for v in values)
@@ -126,7 +130,7 @@ def block(b):
     elif kind == 'tools':
         body = '<div class="tools-directory">'
         for i,section in enumerate(b['groups']):
-            body += f'<section class="tool-band band-{i}{" glass" if i == 0 else ""}"><div class="tool-band-label">{i+1:02} / {e(section["label"])}</div>'
+            body += f'<section class="tool-band band-{i}{" jade" if i == 0 else ""}"><div class="tool-band-label">{i+1:02} / {e(section["label"])}</div>'
             if section.get('headline'):
                 body += f'<h3>{e(section["headline"])}</h3>'
             body += '<div class="tool-band-links">'+''.join(f'<a{target_attrs(x["target"])}><span>{e(x["label"])}</span>{icon(x.get("icon", "arrow-up-right"))}</a>' for x in section['items'])+'</div></section>'
@@ -158,7 +162,7 @@ def blocks(items):
 
 
 def dock(active):
-    return '<nav class="page-dock" aria-label="页面底栏">'+''.join(f'<a{target_attrs(key)} class="{"active" if active == key else ""}">{icon(symbol)}<span>{label}</span></a>' for key,symbol,label in [('map','map','地图'),('tools','compass','工具'),('history','history','历史'),('settings','sliders-horizontal','设置')])+'</nav>'
+    return '<nav class="page-dock" data-optical="capsule" data-optical-selector="navigate" aria-label="页面底栏">'+''.join(f'<a{target_attrs(key)} class="{"active" if active == key else ""}"'+(' aria-current="page"' if active == key else '')+f'><span class="optical-ink">{icon(symbol)}<span>{label}</span></span></a>' for key,symbol,label in [('map','map','地图'),('tools','compass','工具'),('history','history','历史'),('settings','sliders-horizontal','设置')])+'</nav>'
 
 
 def header(page, compact=False):
@@ -179,13 +183,14 @@ def screen(page, pages):
         phone += f'<div class="scene-underlay" aria-hidden="true" inert>{underlay}</div><div class="scene-scrim"></div><div class="{surface}"><span class="sheet-handle"></span><div class="sheet-title"><h2>{e(page["title"])}</h2></div><div class="active-content">{content}</div><div class="sheet-actions" data-header-actions>'+''.join(action(x) for x in page.get('actions', []))+'</div></div>'
     elif layout == 'map':
         phone += '<div class="map-plane"><div class="map-neutral-label">SDK 底图区域</div><div class="map-reticle"><span></span></div></div>'
-        phone += f'<a{target_attrs("search")} class="map-search-bar glass">'+icon('search')+'<span>搜索地点、坐标或地址</span></a>'
-        phone += '<div class="map-tool-rail glass"><button type="button" data-visual-action aria-label="放大地图">'+icon('plus')+'</button><button type="button" data-visual-action aria-label="缩小地图">'+icon('minus')+f'</button><a{target_attrs("map-settings")} aria-label="地图配置">{icon("layers-2")}</a></div>'
-        phone += '<button type="button" class="map-north" data-visual-action aria-label="恢复朝北">'+icon('compass')+'</button>'
-        phone += '<div class="map-top-action"><button type="button" data-visual-action aria-label="回到设备位置">'+icon('locate-fixed')+'</button></div>'
-        phone += f'<div class="map-reading-surface glass"><div class="active-content">{content}</div></div><div class="map-attribution"><span>比例尺位置</span><span>SDK 归属标识位置</span></div>'+dock('map')
+        phone += f'<a{target_attrs("search")} class="map-search-bar" data-optical="capsule">'+icon('search')+'<span>搜索地点、坐标或地址</span></a>'
+        phone += '<div class="map-tool-rail" data-optical="capsule"><button type="button" data-visual-action aria-label="放大地图">'+icon('plus')+'</button><button type="button" data-visual-action aria-label="缩小地图">'+icon('minus')+f'</button><a{target_attrs("map-settings")} aria-label="地图配置">{icon("layers-2")}</a></div>'
+        phone += '<button type="button" class="map-north" data-optical="capsule" data-visual-action aria-label="恢复朝北">'+icon('compass')+'</button>'
+        phone += '<div class="map-top-action"><button type="button" data-optical="capsule" data-visual-action aria-label="回到设备位置">'+icon('locate-fixed')+'</button></div>'
+        phone += f'<div class="map-reading-surface jade"><div class="active-content">{content}</div></div><div class="map-attribution"><span>比例尺位置</span><span>SDK 归属标识位置</span></div>'+dock('map')
     else:
         phone += header(page) + f'<div class="screen-page-content">{heading}<div class="active-content">{content}</div></div>'
         if page.get('tab'):
             phone += dock(page['tab'])
-    return f'<div class="screen layout-{e(layout)}" data-appearance="dark" data-device="ios">{phone}</div>'
+    dock_class = ' has-dock' if page.get('tab') or layout == 'map' else ''
+    return f'<div class="screen layout-{e(layout)}{dock_class}" data-optical-root data-appearance="dark" data-device="ios">{phone}</div>'

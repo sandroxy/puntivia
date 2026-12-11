@@ -662,7 +662,7 @@
         ],
         "unit": "m",
         "detail": "地表直线距离，不代表道路行程。",
-        "material": "glass"
+        "material": "jade"
       },
       {
         "type": "text",

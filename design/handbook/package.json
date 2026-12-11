@@ -1,0 +1,8 @@
+{
+  "name": "puntivia-design-handbook",
+  "private": true,
+  "description": "Offline browser sampling dependency for the visual handbook.",
+  "dependencies": {
+    "html2canvas-pro": "2.6.6"
+  }
+}

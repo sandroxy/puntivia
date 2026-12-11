@@ -2,7 +2,7 @@
 
 **光学图志 · Optical Atlas**
 
-一台有地图册气质的光学测绘仪。当前版本见 `system.json`。总体方向已确认，扩展组件与逐页面方案为设计评审版；原生界面尚未迁移。
+一台有地图册气质的光学测绘仪。当前版本见 `system.json`。总体方向、深浅外观与材质已确认，逐页面组合为设计评审版；原生界面尚未迁移。
 
 ## 当前交付
 
@@ -10,7 +10,7 @@
 
 当前图册包括 **144 个页面及子状态、333 个状态视图**，覆盖 Android 49 个与 iOS 44 个原生页面枚举，以及地图上下文、抽屉和确认框。可以切换平台、状态、宽度、文字大小、明暗外观与强调色；每页附构图理由、必须保留的关系和允许适配的条件。
 
-同一 HTML 的“玻璃样板”入口（`#glass`）提供参考 Fluvetro 的深浅底栏、实时背景折射、按压与拖动透镜、三种受控背景和实底对照。它独立于当前逐页图册，供手机浏览器评审后决定推广范围；不表示原生玻璃已经实现。全项目候选与理由见[液态玻璃的使用边界](components/glass-placement.md)，配方与来源见 [glass-optics.json](tokens/glass-optics.json)。
+同一 HTML 的“玻璃样板”入口（`#glass`）提供参考 Fluvetro 的深浅底栏、实时背景折射、按压与拖动透镜、三种受控背景和实底对照。逐页图册已将同一配方用于底栏、地图浮动控件、搜索入口与重要任务切换；读数、表单、列表和长抽屉使用稳定衬底。它不表示原生玻璃已经实现。采用范围与理由见[液态玻璃的使用边界](components/glass-placement.md)，配方与来源见 [glass-optics.json](tokens/glass-optics.json)。
 
 - [设计原则](foundations/intent.md)：视觉语言与功能边界。
 - [设计变量](tokens/optical-atlas.tokens.json)：颜色、尺寸、时间和材料参数。
@@ -20,14 +20,17 @@
 
 ## 生成与检查
 
-需要 Python 3.10 或更高版本。构建器读取设计源和原生页面定义，不修改应用实现。
+需要 Python 3.10 或更高版本，以及 Node.js 24 或更高版本与 npm。构建器读取设计源和原生页面定义，不修改应用实现。
 
 ```sh
 python3 -m venv .build/design-handbook-tools
 .build/design-handbook-tools/bin/python -m pip install -r design/handbook/requirements.txt
+python3 design/handbook/dependencies.py
 .build/design-handbook-tools/bin/python design/handbook/build.py --check
 .build/design-handbook-tools/bin/python design/handbook/build.py
 ```
+
+浏览器依赖通过锁文件安装在 `.build/design-handbook-webdeps/`，仅用于手册构建。html2canvas-pro 在内存中采样当前手册内容；不会生成或保存页面截图。生成的 HTML 内置采样器与光学程序，离线浏览不需要网络。
 
 ## 一套持续维护的依据
 

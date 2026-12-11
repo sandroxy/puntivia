@@ -104,6 +104,7 @@
       screen.style.setProperty('--action', 'var(' + prefix + ')');
       screen.style.setProperty('--onAction', 'var(' + prefix + 'Ink)');
       screen.style.setProperty('--focus', 'var(' + prefix + ')');
+      screen.style.setProperty('--glassSelected', 'var(' + prefix + ')');
     }
     screen.querySelectorAll('[data-platform]').forEach(el => { el.hidden = el.dataset.platform !== preferences.platform; });
     const caller = trail.at(-1);
@@ -132,6 +133,7 @@
     document.title = page.title + ' · Puntivia 光学图志';
     if (changedPage && pendingNavigation) document.querySelector('.atlas-workspace').scrollIntoView({block:'start', behavior:'instant'});
     pendingNavigation = false;
+    document.dispatchEvent(new Event('handbook:render'));
   }
   document.addEventListener('click', event => {
     const link = event.target.closest('[data-open-page], [data-catalog-page]');

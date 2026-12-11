@@ -74,12 +74,13 @@ class Tokens:
     def css(self):
         base = []
         for name in self.items:
-            if name.startswith(("color.dark.", "color.light.")):
+            if name.startswith(("color.dark.", "color.light.", "shadow.dark.", "shadow.light.")):
                 continue
             base.append(f"--{name.replace('.', '-')}: {self.css_value(name)};")
         chunks = [":root {\n" + "\n".join(base) + "\n}"]
         for mode in ("dark", "light"):
             declarations = [f"--{name.rsplit('.',1)[-1]}: {self.css_value(name)};" for name in self.items if name.startswith(f"color.{mode}.")]
+            declarations += [f"--shadow-{name.rsplit('.',1)[-1]}: {self.css_value(name)};" for name in self.items if name.startswith(f"shadow.{mode}.")]
             selector = '[data-appearance="dark"]' if mode == "dark" else '[data-appearance="light"]'
             chunks.append(selector + " {\n" + "\n".join(declarations) + "\n}")
         return "\n".join(chunks)
@@ -95,7 +96,7 @@ class Tokens:
     def contrast_rows(self):
         rows=[]
         for mode in ("dark","light"):
-            for fg,bg in [("ink","canvas"),("ink","surface"),("secondary","surface"),("muted","surface"),("onAction","action"),("onPaper","paper"),("danger","surface"),("warning","surface"),("success","surface"),("info","surface")]:
+            for fg,bg in [("ink","canvas"),("ink","surface"),("secondary","surface"),("muted","surface"),("onAction","action"),("onPaper","paper"),("danger","surface"),("warning","surface"),("success","surface"),("info","surface"),("glassInk","glassSolid"),("glassSelected","glassSolidSelected")]:
                 ratio=self.contrast(f"color.{mode}.{fg}",f"color.{mode}.{bg}")
                 rows.append((mode,fg,bg,ratio))
         return rows

@@ -137,7 +137,7 @@ def render(pages, icons):
           <label>外观<select id="atlas-appearance"><option value="dark">深色</option><option value="light">浅色</option></select></label>
           <label>强调色<select id="atlas-accent"><option value="clay">赤陶</option><option value="pine">松绿</option><option value="lake">湖蓝</option></select></label>
         </div>
-        <div class="atlas-composition"><div class="atlas-stage"><div class="stage-caption"><span>完整概念 · 可纵向阅读</span><span id="stage-size">390 LU</span></div><div id="screen-mount"></div><p class="stage-note">示例数据 · 点击入口可对照相关页面<br>操作按钮与表单只展示视觉，不发起真实请求。</p></div>
+        <div class="atlas-composition"><div class="atlas-stage"><div class="stage-caption"><span>完整概念 · 可纵向阅读</span><span id="stage-size">390 LU</span></div><div id="screen-mount"></div><p class="optical-status" id="atlas-material-status" role="status"></p><p class="stage-note">示例数据 · 点击入口可对照相关页面<br>业务状态从上方切换；操作按钮与表单不发起真实请求。</p></div>
           <aside class="atlas-notes" aria-label="设计与实现边界"><p id="atlas-context"></p><section><h3>构图理由</h3><p id="atlas-intent"></p></section><section><h3>必须保持</h3><ul id="atlas-preserve"></ul></section><section><h3>允许适配</h3><ul id="atlas-flex"></ul></section><section class="atlas-source"><h3>功能依据</h3><p id="atlas-native"></p><details><summary>查看真实代码与设计源</summary><ul id="atlas-sources"></ul></details></section><a href="#validation" class="atlas-rule-link">阅读更新与偏移判定规则 →</a></aside>
         </div>
       </div>
