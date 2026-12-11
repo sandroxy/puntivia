@@ -32,6 +32,10 @@ def note(text, tone='muted'):
     return f'<p class="page-note {e(tone)}">{e(text)}</p>'
 
 
+def sequence_classes(index, count):
+    return ' sequence-item' + (' sequence-first' if index == 0 else '') + (' sequence-last' if index == count - 1 else '')
+
+
 def row(item):
     label = item['label']
     platform = f' data-platform="{e(item["platform"])}"' if item.get('platform') else ''
@@ -98,16 +102,19 @@ def block(b):
     elif kind == 'stats':
         body = '<div class="page-stats">' + ''.join(f'<div><small>{e(x["label"])}</small><strong>{e(x["value"])}</strong><span>{e(x.get("unit", ""))}</span></div>' for x in b['items']) + '</div>'
     elif kind in ('results', 'journal'):
-        for item in b['items']:
+        for i, item in enumerate(b['items']):
             tag = 'a' if item.get('target') else 'div'
             stamp = f'<span class="entry-stamp">{e(item["stamp"])}</span>' if item.get('stamp') else ''
             value = f'<span class="entry-value">{e(item["value"])}</span>' if item.get('value') else ''
             tone = item.get('tone', '')
+            sequence = sequence_classes(i, len(b['items'])) if kind == 'journal' else ''
+            if sequence and item.get('stamp'):
+                sequence += ' sequence-stamped'
             details = ''.join(f'<p data-platform="{e(key)}">{e(value)}</p>' for key,value in item['details'].items()) if item.get('details') else f'<p>{e(item.get("detail", ""))}</p>'
-            body += f'<{tag}{target_attrs(item.get("target"))} class="page-entry {e(tone)}">{stamp}<div><strong>{e(item["label"])}</strong>{details}</div>{value}{icon("chevron-right") if item.get("target") else ""}</{tag}>'
+            body += f'<{tag}{target_attrs(item.get("target"))} class="page-entry {e(tone)}{sequence}">{stamp}<div><strong>{e(item["label"])}</strong>{details}</div>{value}{icon("chevron-right") if item.get("target") else ""}</{tag}>'
     elif kind == 'timeline':
-        for item in b['items']:
-            body += f'<div class="timeline-event {e(item.get("tone", ""))}"><span class="timeline-dot"></span><time>{e(item["time"])}</time><div><strong>{e(item["label"])}</strong><p>{e(item.get("detail", ""))}</p></div></div>'
+        for i, item in enumerate(b['items']):
+            body += f'<div class="timeline-event {e(item.get("tone", ""))}{sequence_classes(i, len(b["items"]))}"><time>{e(item["time"])}</time><div><strong>{e(item["label"])}</strong><p>{e(item.get("detail", ""))}</p></div></div>'
     elif kind == 'progress':
         for item in b['items']:
             value = item.get('value')

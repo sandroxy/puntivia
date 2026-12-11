@@ -2,7 +2,7 @@
   "$extensions": {
     "io.github.sandroxy.puntivia": {
       "system": "Optical Atlas",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "status": "review",
       "dimensionConvention": "Logical design units: px in interchange, pt/dp for native layout, pt/sp for type."
     }
