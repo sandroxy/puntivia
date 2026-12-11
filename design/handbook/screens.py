@@ -198,4 +198,5 @@ def screen(page, pages):
         if page.get('tab'):
             phone += dock(page['tab'])
     dock_class = ' has-dock' if page.get('tab') or layout == 'map' else ''
-    return f'<div class="screen layout-{e(layout)}{dock_class}" data-optical-root data-appearance="dark" data-device="ios">{phone}</div>'
+    scheme = f' data-color-scheme="{e(page["colorScheme"])}"' if page.get('colorScheme') else ''
+    return f'<div class="screen layout-{e(layout)}{dock_class}" data-optical-root data-appearance="dark" data-device="ios"{scheme}>{phone}</div>'

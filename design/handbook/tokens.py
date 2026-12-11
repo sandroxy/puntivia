@@ -87,7 +87,21 @@ class Tokens:
             for mode, roles in appearances.items():
                 declarations = [f"--{role}: {self.css_value(f'color.accent.{accent}.{mode}.{role}')};" for role in roles]
                 chunks.append(f'[data-appearance="{mode}"][data-accent="{accent}"] {{\n' + '\n'.join(declarations) + '\n}')
+        for scheme, appearances in self.document['color']['scheme'].items():
+            for mode, roles in appearances.items():
+                declarations = [f"--{role}: {self.css_value(f'color.scheme.{scheme}.{mode}.{role}')};" for role in roles]
+                chunks.append(f'[data-appearance="{mode}"][data-color-scheme="{scheme}"] {{\n' + '\n'.join(declarations) + '\n}')
         return "\n".join(chunks)
+
+    def scheme_contrast_rows(self):
+        rows=[]
+        for scheme, appearances in self.document['color']['scheme'].items():
+            for mode, roles in appearances.items():
+                def name(role):
+                    return f'color.scheme.{scheme}.{mode}.{role}' if role in roles else f'color.{mode}.{role}'
+                for fg,bg,minimum in [('onAction','action',4.5),('onSwitch','switchOn',4.5),('switchOn','surface',3),('onAccentSoft','accentSoft',4.5),('accentInk','surface',4.5),('glassSelected','glassSolidSelected',4.5),('focus','surface',3),('focus','raised',3),('focusOnPaper','paper',3),('accentBorder','accentSoft',3)]:
+                    rows.append((scheme,mode,fg,bg,self.contrast(name(fg),name(bg)),minimum))
+        return rows
 
     def accent_contrast_rows(self):
         rows=[]

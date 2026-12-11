@@ -1,0 +1,10 @@
+/* Page-scoped color composition; jade surfaces and the optical renderer are shared. */
+.screen[data-color-scheme] .page-switch.on{background:var(--switchOn)}
+.screen[data-color-scheme] .page-switch.on:after{background:var(--onSwitch)}
+.screen[data-color-scheme] .page-action.secondary:where(:not([disabled]):not([aria-disabled="true"])){background:transparent;color:var(--ink);box-shadow:none}
+.screen[data-color-scheme] .page-dock .active{font-weight:600}
+.accent-chip{display:inline-block;width:16px;height:16px;border-radius:50%;border:1px solid var(--controlLine);background:var(--choice-dark);flex-shrink:0}
+.screen[data-appearance="light"] .accent-chip{background:var(--choice-light)}
+.atlas-accent-link{font-size:11px;align-self:center;color:var(--book-muted);text-underline-offset:3px}
+#atlas-color-scheme{align-self:center;font-size:12px;padding:9px 12px;border:1px solid var(--book-line);border-radius:6px;color:var(--book-muted)}
+html{scroll-padding-top:calc(var(--book-bar-height,70px) + 16px)}

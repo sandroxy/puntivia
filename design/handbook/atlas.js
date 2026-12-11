@@ -73,6 +73,10 @@
     }
     Object.values(fields).forEach(control => { control.disabled = false; });
     const page = pages[parsed.id];
+    document.getElementById('atlas-accent-control').hidden=!!page.colorScheme;
+    document.getElementById('atlas-color-scheme').hidden=!page.colorScheme;
+    setText('atlas-color-scheme',page.colorSchemeName? page.colorSchemeName+' · 评审中':'');
+    fields.accent.disabled=!!page.colorScheme;
     const unavailableAccent=parsed.options.accent&&!([...fields.accent.options].some(option=>option.value===parsed.options.accent));
     if(unavailableAccent)preferences.accent=defaultAccent;
     const changedPage = current !== page.id;
@@ -117,7 +121,8 @@
     setText('stage-size', preferences.width + ' LU · ' + preferences.platform.toUpperCase());
     setText('atlas-breadcrumb', page.groupTitle + ' / ' + page.id);
     setText('atlas-title', page.title);
-    setText('atlas-context', page.context+(unavailableAccent?' · 链接中的主题已不可用，当前显示默认主题。':''));
+    const accentNote=unavailableAccent?(page.colorScheme?' · 此页使用统一配色，链接中的主题未采用。':' · 链接中的主题已不可用，当前显示默认主题。'):'';
+    setText('atlas-context', page.context+accentNote);
     setText('atlas-intent', page.intent);
     list('atlas-preserve', page.preserve); list('atlas-flex', page.flex);
     const native = ['android','ios'].filter(k => page.native[k].length).map(k => (k === 'ios' ? 'iOS' : 'Android') + ' · ' + page.native[k].join(', '));

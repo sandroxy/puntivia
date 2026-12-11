@@ -1,7 +1,7 @@
 {
   "name": "光学图志",
   "englishName": "Optical Atlas",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "status": "review",
   "directionStatus": "accepted",
   "nativeStatus": "not-migrated",
@@ -22,7 +22,7 @@
     {
       "path": "foundations/accents.md",
       "id": "accents",
-      "title": "主题色对照",
+      "title": "配色与强调",
       "group": "Foundations"
     },
     {
@@ -124,26 +124,33 @@
   ],
   "appearanceStatus": "accepted",
   "materialStatus": "accepted",
-  "accentStatus": "review",
+  "accentStatus": "deferred",
   "defaultAccent": "gold",
   "accents": [
     {
       "id": "gold",
       "name": "暖金",
       "description": "香槟与古铜。温暖的操作强调，与深浅玉色形成清楚的冷暖关系。",
-      "position": "默认主题"
+      "position": "待定候选"
     },
     {
       "id": "blue",
       "name": "雾蓝",
       "description": "钢蓝与墨蓝。保留玉色环境，让操作呈现更清冷、精密的气质。",
-      "position": "冷色选择"
+      "position": "待定候选"
     },
     {
       "id": "silver",
       "name": "月银",
       "description": "珍珠与石墨。减少彩色强调，依靠明暗、选择形状与玻璃厚度建立层级。",
-      "position": "中性选择"
+      "position": "待定候选"
     }
-  ]
+  ],
+  "colorSchemes": {
+    "jade": {
+      "name": "统一配色",
+      "status": "review",
+      "description": "工具首页与定位参数的深浅配色；其他主题待定。"
+    }
+  }
 }

@@ -2202,8 +2202,9 @@
       }
     ],
     "intro": "",
-    "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移"
+    "context": "完整页面 · 统一配色评审",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "colorScheme": "jade"
   },
   {
     "id": "configuration-menu",

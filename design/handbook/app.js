@@ -13,23 +13,6 @@
     themeButton.setAttribute('aria-pressed', String(light));
     document.dispatchEvent(new Event('handbook:material-change'));
   });
-  scope.querySelectorAll('[data-accent-comparison]').forEach(comparison=>{
-    comparison.querySelectorAll('[data-accent-choice]').forEach(button=>button.addEventListener('click',()=>{
-      const accent=button.dataset.accentChoice;
-      comparison.querySelectorAll('[data-accent-choice]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
-      comparison.querySelectorAll('.accent-example').forEach(example=>{example.dataset.accent=accent;});
-      comparison.querySelector('[data-accent-description]').textContent=button.dataset.description;
-      comparison.querySelectorAll('[data-accent-page-link]').forEach(link=>{
-        const appearance=link.closest('.accent-column').querySelector('[data-appearance]').dataset.appearance;
-        link.href='#page/tools?appearance='+appearance+'&accent='+accent;
-      });
-    }));
-    comparison.querySelectorAll('[data-accent-option]').forEach(button=>button.addEventListener('click',()=>{
-      button.parentElement.querySelectorAll('button').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
-      document.dispatchEvent(new Event('handbook:material-change'));
-    }));
-    comparison.querySelectorAll('.toggle input').forEach(input=>input.addEventListener('change',()=>document.dispatchEvent(new Event('handbook:material-change'))));
-  });
   scope.querySelectorAll('.ui-field').forEach((field, index) => {
     const help = field.querySelector('[data-field-help]');
     if (help) { help.id = 'handbook-field-help-' + index; field.querySelector('input').setAttribute('aria-describedby', help.id); }
