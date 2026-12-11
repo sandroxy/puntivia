@@ -1,7 +1,7 @@
 {
   "name": "光学图志",
   "englishName": "Optical Atlas",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "status": "review",
   "directionStatus": "accepted",
   "nativeStatus": "not-migrated",
@@ -24,6 +24,12 @@
       "id": "materials",
       "title": "材质与光影",
       "group": "Foundations"
+    },
+    {
+      "path": "components/glass-placement.md",
+      "id": "glass-placement",
+      "title": "液态玻璃的使用边界",
+      "group": "Components"
     },
     {
       "path": "foundations/typography.md",

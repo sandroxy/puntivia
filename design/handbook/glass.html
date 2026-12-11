@@ -1,0 +1,54 @@
+<section id="glass-lab" class="glass-lab" hidden aria-labelledby="glass-title">
+  <header class="glass-intro">
+    <div><p class="glass-eyebrow">OPTICAL ATLAS / MATERIAL STUDY</p><h1 id="glass-title">Liquid glass<span>光穿过，边缘留下厚度。</span></h1></div>
+    <p class="glass-lead">同一块玻璃，两种环境。<br>点击或横向拖动底栏，观察透镜的移动与回弹；再移动背景，看内容如何穿过边缘。</p>
+  </header>
+  <div class="glass-controls" aria-label="玻璃样板观察条件">
+    <label>背景<select id="glass-background"><option value="workspace">工具工作面</option><option value="ruler">刻度与细线</option><option value="color">色块与曲面</option></select></label>
+    <label class="glass-range">移动背后的内容<input id="glass-offset" type="range" min="0" max="100" value="38"><output id="glass-offset-value" for="glass-offset">38%</output></label>
+    <button type="button" id="glass-sweep">[icon:play]移动一次</button>
+    <label class="glass-solid-option"><input id="glass-solid" type="checkbox">实底对照</label>
+  </div>
+  <div class="glass-pair">
+    <article class="glass-example" data-glass-theme="dark">
+      <header><div><span>01 / DARK</span><h2>深玉 · 暖光</h2></div><p>在深处留住光</p></header>
+      <div class="glass-viewport">
+        <canvas class="glass-scene" aria-hidden="true"></canvas>
+        <canvas class="glass-render" aria-hidden="true"></canvas>
+        <div class="glass-scene-caption"><span>puntivia.</span><span>材质样板 · 示例内容</span></div>
+        <div class="liquid-dock" role="radiogroup" aria-label="深色底栏选中项，材质演示" aria-describedby="glass-selection-note">
+          <button type="button" role="radio" aria-checked="false" tabindex="-1" data-index="0"><span>[icon:map]<span>地图</span></span></button>
+          <button type="button" role="radio" aria-checked="true" tabindex="0" data-index="1"><span>[icon:sliders-horizontal]<span>工具</span></span></button>
+          <button type="button" role="radio" aria-checked="false" tabindex="-1" data-index="2"><span>[icon:history]<span>历史</span></span></button>
+          <button type="button" role="radio" aria-checked="false" tabindex="-1" data-index="3"><span>[icon:settings]<span>设置</span></span></button>
+        </div>
+        <div class="glass-home-indicator" aria-hidden="true"></div>
+      </div>
+      <p class="glass-render-status" role="status">进入视野后加载材质。</p>
+    </article>
+    <article class="glass-example" data-glass-theme="light">
+      <header><div><span>02 / LIGHT</span><h2>浅玉 · 日光</h2></div><p>让厚度显现在边缘</p></header>
+      <div class="glass-viewport">
+        <canvas class="glass-scene" aria-hidden="true"></canvas>
+        <canvas class="glass-render" aria-hidden="true"></canvas>
+        <div class="glass-scene-caption"><span>puntivia.</span><span>材质样板 · 示例内容</span></div>
+        <div class="liquid-dock" role="radiogroup" aria-label="浅色底栏选中项，材质演示" aria-describedby="glass-selection-note">
+          <button type="button" role="radio" aria-checked="false" tabindex="-1" data-index="0"><span>[icon:map]<span>地图</span></span></button>
+          <button type="button" role="radio" aria-checked="true" tabindex="0" data-index="1"><span>[icon:sliders-horizontal]<span>工具</span></span></button>
+          <button type="button" role="radio" aria-checked="false" tabindex="-1" data-index="2"><span>[icon:history]<span>历史</span></span></button>
+          <button type="button" role="radio" aria-checked="false" tabindex="-1" data-index="3"><span>[icon:settings]<span>设置</span></span></button>
+        </div>
+        <div class="glass-home-indicator" aria-hidden="true"></div>
+      </div>
+      <p class="glass-render-status" role="status">进入视野后加载材质。</p>
+    </article>
+  </div>
+  <p id="glass-selection-note" class="glass-selection-note">两组底栏同步选中，仅演示材质，不跳转页面。按住拖动可预览选项，松手后确认；纵向滑动仍用于浏览手册。当前选中：<strong id="glass-selection">工具</strong>。</p>
+  <div class="glass-observations">
+    <div><span>01 / TRANSMISSION</span><h3>看穿过去</h3><p>模糊压低细碎信息，保留背景的颜色与明暗。切到“刻度与细线”并移动背景，最容易辨认边缘的折射。</p></div>
+    <div><span>02 / VOLUME</span><h3>触到厚度</h3><p>上缘的细光与下方投影共同确定体积。浅色的高光仍是光，不随文字颜色变成暗描边。</p></div>
+    <div><span>03 / RESPONSE</span><h3>透镜跟着手走</h3><p>选中项静置时克制；按压与滑动时，透镜扩大、折射增强，松手后收回。颜色不承担任务成败的含义。</p></div>
+  </div>
+  <details class="glass-scope"><summary>样板范围与后续使用建议</summary><p>这是参考 Fluvetro 光学程序的浏览器样板：实时折射的是本页绘制的背景，前景图标与文字保持清楚。它不读取 SDK 地图或其他页面，也不表示两端原生实现已完成。逐页图册尚未套用这份新材质。</p><p>降低动态效果时不播放回弹；降低透明度时默认使用实底。渲染不可用时明确显示实底及原因。<a href="#glass-placement">阅读完整的组件适用清单与原生边界 →</a></p></details>
+</section>
+<script id="glass-recipe" type="application/json">{{GLASS_RECIPE}}</script>

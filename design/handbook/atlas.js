@@ -4,6 +4,7 @@
   const pages = JSON.parse(document.getElementById('atlas-data').textContent);
   const atlas = document.getElementById('page-atlas');
   const book = document.getElementById('book-layout');
+  const glass = document.getElementById('glass-lab');
   const mount = document.getElementById('screen-mount');
   const fields = Object.fromEntries(['state','platform','width','text','appearance','accent'].map(key => [key, document.getElementById('atlas-' + key)]));
   const preferences = {platform:'ios',width:'390',text:'1',appearance:'dark',accent:'clay'};
@@ -42,13 +43,17 @@
     const parsed = route();
     if (!pendingNavigation) trail.splice(0, trail.length, ...(history.state?.atlasTrail || []));
     const isAtlas = !!parsed;
-    atlas.hidden = !isAtlas; book.hidden = isAtlas;
-    document.body.dataset.view = isAtlas ? 'atlas' : 'book';
+    const isGlass = location.hash === '#glass';
+    const view = isGlass ? 'glass' : isAtlas ? 'atlas' : 'book';
+    atlas.hidden = !isAtlas; book.hidden = isAtlas || isGlass; glass.hidden = !isGlass;
+    document.body.dataset.view = view;
     document.querySelectorAll('[data-view-link]').forEach(link => {
-      if (link.dataset.viewLink === (isAtlas ? 'atlas' : 'book')) link.setAttribute('aria-current', 'page');
+      if (link.dataset.viewLink === view) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     });
+    if (isGlass) { document.title = 'Puntivia · 液态玻璃样板'; window.scrollTo({top:0, behavior:'instant'}); return; }
     if (!isAtlas) {
+      document.title = 'Puntivia · 光学图志视觉规范';
       const anchor = document.getElementById(location.hash.slice(1));
       if (anchor && book.contains(anchor)) requestAnimationFrame(() => anchor.scrollIntoView({block:'start', behavior:'instant'}));
       return;

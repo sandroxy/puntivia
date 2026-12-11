@@ -12,3 +12,7 @@
 `icons/` 保存 lucide-static 1.90.0 的实际使用子集，原始来源为 npm 官方包。许可见 `icons/LICENSE`，依照 ISC 条款分发。示例按 24 网格、1.75 描边显示；不用于替换 SDK 归属标识。
 
 页面效果由 HTML 与共享组件直接呈现，不保存截图参考图。
+
+## 光学程序
+
+`handbook/glass-optics.js` 与 `glass.js` 的光学、运动部分参考 Fluvetro 的固定版本，源修订见 `tokens/glass-optics.json`。原始算法与原生改写的归属、浏览器适配说明保存在 `optics/NOTICE.txt`，Apache-2.0 全文在 `optics/LICENSE.txt`；构建器将这两项一并带入离线手册。背景由 Canvas 实时绘制，不引入图片素材或逐版本导出物。

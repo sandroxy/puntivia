@@ -1,0 +1,32 @@
+Puntivia HTML liquid-glass specimen
+
+Contains adaptations of optical programs and motion from:
+
+Fluvetro, revision ae3485c8317f5c604ddb19aebfacbc60c35bf743
+https://github.com/sandroxy/fluvetro
+Source files: OpticalPrograms.java, OpticalRenderer.java, Spring.java,
+PressMotion.java, SelectionMotion.java and GlassSelection.java.
+
+Optical programs and layer recipe: Copyright 2025 Kyant.
+Native rendering and motion adaptations: Copyright 2026 SandroX.
+Licensed under the Apache License, Version 2.0. See LICENSE.txt.
+
+Upstream provenance preserved by Fluvetro:
+AndroidLiquidGlass / Kyant0
+https://github.com/Kyant0/AndroidLiquidGlass
+Revision eb4a0ea2e17542ea28c2e71088f7dd9acf77aad5
+Osservio / SandroX
+Revision c1a33edfcc0b03c08136f2b646e355d7c3de9fcf
+
+Modifications for this handbook:
+- AGSL programs translated to WebGL 1 GLSL; dp mapped to CSS pixels.
+- Background supplied by a live, controlled Canvas2D scene, not a native View.
+- Blur approximated with separable Gaussian passes; bounded texture resolution.
+- Optical layers composed in one fragment program; foreground labels remain DOM.
+- Press illumination rolls off in bright regions to retain transmitted detail,
+  rather than clipping native PLUS-style light to flat white in the preview.
+- Analytic springs ported to JavaScript with pointer, keyboard and reduced-motion
+  bindings; browser lifecycle releases textures and suspends idle frame work.
+- The sample is not a native adapter or a claim of pixel-identical output.
+
+No endorsement by upstream authors is implied.

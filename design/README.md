@@ -10,6 +10,8 @@
 
 当前图册包括 **144 个页面及子状态、333 个状态视图**，覆盖 Android 49 个与 iOS 44 个原生页面枚举，以及地图上下文、抽屉和确认框。可以切换平台、状态、宽度、文字大小、明暗外观与强调色；每页附构图理由、必须保留的关系和允许适配的条件。
 
+同一 HTML 的“玻璃样板”入口（`#glass`）提供参考 Fluvetro 的深浅底栏、实时背景折射、按压与拖动透镜、三种受控背景和实底对照。它独立于当前逐页图册，供手机浏览器评审后决定推广范围；不表示原生玻璃已经实现。全项目候选与理由见[液态玻璃的使用边界](components/glass-placement.md)，配方与来源见 [glass-optics.json](tokens/glass-optics.json)。
+
 - [设计原则](foundations/intent.md)：视觉语言与功能边界。
 - [设计变量](tokens/optical-atlas.tokens.json)：颜色、尺寸、时间和材料参数。
 - [页面覆盖](patterns/coverage.json)：原生枚举与地图上下文的对应关系。

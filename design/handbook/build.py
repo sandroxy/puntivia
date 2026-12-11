@@ -108,8 +108,15 @@ def validate(manifest,tokens,coverage,samples):
     for row in coverage['pages']:
         if row['pattern'] not in ids:raise ValueError(f'Unknown pattern: {row["pattern"]}')
         if not row.get('preserve') or not row.get('states'):raise ValueError('Incomplete coverage '+row['id'])
-    for name in ['fonts/NotoSerifSC-headings.woff2','fonts/NotoSerifSC-OFL.txt','icons/LICENSE']:
+    for name in ['fonts/NotoSerifSC-headings.woff2','fonts/NotoSerifSC-OFL.txt','icons/LICENSE','optics/LICENSE.txt','optics/NOTICE.txt']:
         if not (ROOT/'assets'/name).is_file():raise ValueError(f'Missing required asset: {name}')
+    recipe=json.loads((ROOT/'tokens/glass-optics.json').read_text())
+    if recipe['lens']['dispersionSamples']!=7:
+        raise ValueError('The adapted dispersion program requires exactly seven samples')
+    if recipe['body']['height']-recipe['body']['inset']*2<44:
+        raise ValueError('Glass specimen choices must retain a 44px minimum height')
+    if not re.fullmatch(r'[0-9a-f]{40}',recipe['source']['revision']):
+        raise ValueError('Glass recipe must pin its source revision')
     print(f'Validated {len(tokens.items)} tokens, {len(manifest["chapters"])} chapters, {len(coverage["pages"])} groups; Android {len(actual[0])} / iOS {len(actual[1])} pages.')
 
 
@@ -135,6 +142,7 @@ def build(manifest,tokens,coverage,samples,pages):
         'assets/fonts/NotoSerifSC-headings.woff2':ROOT/'assets/fonts/NotoSerifSC-headings.woff2',
         'assets/fonts/NotoSerifSC-OFL.txt':ROOT/'assets/fonts/NotoSerifSC-OFL.txt',
         'assets/Lucide-LICENSE.txt':ROOT/'assets/icons/LICENSE',
+        **{'assets/optics/'+name:ROOT/'assets/optics'/name for name in ('LICENSE.txt','NOTICE.txt')},
         **{'assets/fonts/'+name:fontroot/name for name in ('InstrumentSerif-Regular.ttf','InstrumentSerif-Italic.ttf','OFL.txt')},
     }
     generated={'index.html','release.json',*assets}
@@ -158,23 +166,27 @@ def build(manifest,tokens,coverage,samples,pages):
         content=re.sub(r'id="([^"]+)"',lambda m:f'id="{key}-{m[1]}"',content)
         nav.append(f'<a href="#{key}"><span>{index:02}</span>{escape(chapter["title"])}</a>')
         chapters.append(f'<section class="chapter" id="{key}"><div class="chapter-kicker">{index:02} / {escape(chapter["group"])}</div>{content}<div class="source-note">规范源：{escape(chapter["path"])}</div></section>')
-    nav.extend(['<a href="#coverage"><span>18</span>全项目覆盖索引</a>','<a href="#token-reference"><span>19</span>变量参考</a>'])
+    coverage_number=len(manifest['chapters'])+1
+    token_number=coverage_number+1
+    nav.extend([f'<a href="#coverage"><span>{coverage_number:02}</span>全项目覆盖索引</a>',f'<a href="#token-reference"><span>{token_number:02}</span>变量参考</a>'])
     coverage_rows=[]
     for row in coverage['pages']:
         platforms=' / '.join(x for x in ('Android' if row['android'] else '', 'iOS' if row['ios'] else '') if x) or '地图上下文'
         coverage_rows.append((f'<strong>{escape(row["title"])}</strong><br><small>{platforms}</small>',f'<a href="#{row["pattern"]}">{escape(row["pattern"])}</a>',escape(row['preserve']),escape(row['states'])))
-    chapters.append('<section class="chapter" id="coverage"><div class="chapter-kicker">18 / Coverage</div><h2 class="chapter-title">全项目覆盖索引</h2><p>规范覆盖不等于原生迁移完成。以下每一项均需在迁移时保留能力与重要状态；枚举映射由构建器校验。</p>'+table(['场景','范式','保留内容','重要状态'],coverage_rows)+'</section>')
+    chapters.append(f'<section class="chapter" id="coverage"><div class="chapter-kicker">{coverage_number:02} / Coverage</div><h2 class="chapter-title">全项目覆盖索引</h2><p>规范覆盖不等于原生迁移完成。以下每一项均需在迁移时保留能力与重要状态；枚举映射由构建器校验。</p>'+table(['场景','范式','保留内容','重要状态'],coverage_rows)+'</section>')
     tokenrows=[(f'<code>{escape(k)}</code>',escape(tokens.display(k)),escape(v['$description'])) for k,v in tokens.items.items() if not k.startswith('color.palette.')]
-    chapters.append('<section class="chapter" id="token-reference"><div class="chapter-kicker">19 / Tokens</div><h2 class="chapter-title">精确设计变量</h2><p>来源：tokens/optical-atlas.tokens.json。尺寸为逻辑设计单位，原生按平台映射。玻璃需在合成背景上复核。</p>'+table(['语义名称','值','用途'],tokenrows)+'</section>')
+    chapters.append(f'<section class="chapter" id="token-reference"><div class="chapter-kicker">{token_number:02} / Tokens</div><h2 class="chapter-title">精确设计变量</h2><p>来源：tokens/optical-atlas.tokens.json。尺寸为逻辑设计单位，原生按平台映射。玻璃需在合成背景上复核。</p>'+table(['语义名称','值','用途'],tokenrows)+'</section>')
     cover=icons((HERE/'cover.html').read_text()).replace('{{VERSION}}',manifest['version'])
-    css=tokens.css()+'\n'+(HERE/'style.css').read_text().replace('{{VERSION}}',manifest['version'])+'\n'+(HERE/'atlas.css').read_text()
-    js=(HERE/'app.js').read_text()+'\n'+(HERE/'atlas.js').read_text()
+    css=tokens.css()+'\n'+(HERE/'style.css').read_text().replace('{{VERSION}}',manifest['version'])+'\n'+(HERE/'atlas.css').read_text()+'\n'+(HERE/'glass.css').read_text()
+    js='\n'.join((HERE/name).read_text() for name in ('app.js','atlas.js','glass-optics.js','glass.js'))
     document=(HERE/'template.html').read_text()
-    replacements={'{{TITLE}}':'Puntivia · 光学图志视觉规范','{{VERSION}}':manifest['version'],'{{CSS}}':css,'{{JS}}':js,'{{NAV}}':''.join(nav),'{{COVER}}':cover,'{{CHAPTERS}}':''.join(chapters),'{{DIGEST}}':digest[:12],'{{ATLAS}}':atlas.render(pages,icons)}
+    replacements={'{{TITLE}}':'Puntivia · 光学图志视觉规范','{{VERSION}}':manifest['version'],'{{CSS}}':css,'{{JS}}':js,'{{NAV}}':''.join(nav),'{{COVER}}':cover,'{{CHAPTERS}}':''.join(chapters),'{{DIGEST}}':digest[:12],'{{ATLAS}}':atlas.render(pages,icons),'{{GLASS}}':icons((HERE/'glass.html').read_text()),'{{GLASS_RECIPE}}':json.dumps(json.loads((ROOT/'tokens/glass-optics.json').read_text()),ensure_ascii=False).replace('<','\\u003c')}
     for key,value in replacements.items():document=document.replace(key,value)
     # Product source links are readable in Markdown; offline HTML uses in-book anchors.
     path_ids={x['path']:x['id'] for x in manifest['chapters']}
-    for path,key in path_ids.items():document=document.replace(f'href="{path}"',f'href="#{key}"')
+    for path,key in path_ids.items():
+        for prefix in ('','../'):
+            document=document.replace(f'href="{prefix}{path}"',f'href="#{key}"')
     (OUTPUT/'index.html').write_text(document)
     release.write_text(json.dumps({'version':manifest['version'],'status':manifest['status'],'sourceDigest':digest,'functionalSourceRevision':manifest['sourceRevision'],'pageConcepts':len(pages),'stateViews':sum(len(p['variants']) for p in pages),'generatedFiles':sorted(generated)},indent=2)+'\n')
     print('Built',OUTPUT.relative_to(REPO)/'index.html')

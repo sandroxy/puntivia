@@ -1,0 +1,21 @@
+{
+  "source": {
+    "repository": "https://github.com/sandroxy/fluvetro",
+    "revision": "ae3485c8317f5c604ddb19aebfacbc60c35bf743",
+    "units": "Fluvetro dp mapped to CSS px for this browser specimen; not a native adapter."
+  },
+  "body": {"height": 68, "inset": 4, "blur": 8, "band": 24, "refraction": 24, "tint": 0.4, "lightTint": "#fafafa", "darkTint": "#121212", "pressGrowth": 16},
+  "lens": {"band": 10, "refraction": 14, "dispersionSamples": 7, "restTint": 0.1, "pressedTint": 0.03, "innerShadow": 8},
+  "light": {"angle": 45, "edgeOpacity": 0.5, "ambientPress": 0.08, "localPress": 0.15},
+  "shadow": {"blur": 24, "offsetY": 4, "opacity": 0.1},
+  "browser": {"pressHighlightShoulder": 0.6},
+  "springs": {
+    "position": {"damping": 1, "stiffness": 1000, "threshold": 0.001},
+    "press": {"damping": 1, "stiffness": 1000, "threshold": 0.001},
+    "scaleX": {"damping": 0.6, "stiffness": 250, "threshold": 0.001},
+    "scaleY": {"damping": 0.7, "stiffness": 250, "threshold": 0.001},
+    "speed": {"damping": 0.5, "stiffness": 300, "threshold": 0.01},
+    "panel": {"damping": 1, "stiffness": 300, "threshold": 0.5},
+    "glow": {"damping": 0.5, "stiffness": 300, "threshold": 0.001}
+  }
+}
