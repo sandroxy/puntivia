@@ -1,0 +1,7 @@
+{
+  "direction": "Optical Atlas",
+  "status": "accepted-direction",
+  "referenceSha256": "d661bcd1672ed7b7d6ca305465c50de3cc36981a16a1a94cc86320e5d5950e39",
+  "mapAttribution": "OpenStreetMap contributors; concept geography, not a required SDK basemap style.",
+  "scope": "Composition, atmosphere, materials and typography; not native acceptance or every measurement."
+}

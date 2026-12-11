@@ -1,0 +1,28 @@
+# Android 与 iOS 的实现映射
+
+本章提供迁移依据，不表示本次已经修改原生组件。
+
+| 规范对象 | Android 入口 | iOS 入口 | 映射要求 |
+| --- | --- | --- | --- |
+| 色彩与外观 | InspectorPalette、InspectorDisplay、InspectorViews | InspectorPalette、InspectorDisplay、InspectorStyle | 使用语义角色，保留宿主与用户覆盖 |
+| 操作按钮 | InspectorActionButton、InspectorToolbarActions | InspectorActionButton、InspectorNavigationBar | 同一动作层级、状态与触达 |
+| 输入与选择 | InspectorInputField、InspectorChoiceField、InspectorParameterEditor | InspectorInputField、InspectorChoiceField、InspectorParameterSheet | 保留草稿确认与字段校验 |
+| 面板与导航 | InspectorToolSurface、InspectorSheet、InspectorDialog | InspectorReadingView、InspectorMapSheet、InspectorNavigationBar | 表面分层与行为分别验证 |
+| 历史与读数 | InspectorHistoryPage、InspectorMapReadings | InspectorHistoryPage、InspectorMapReadings | 原始值、时间和状态含义不变 |
+| 图标与字体 | inspector 资源与 assets/type | InspectorAssets 与 Resources/Type | 相同语义、完整字形与许可 |
+
+以上名称是当前源代码的对照入口，实际模块边界可按责任调整；不得为了复用视觉组件把业务任务所有权移动到视图中。
+
+## 单位、字体与材料
+
+JSON 的 dimension 使用 px 作为跨工具逻辑设计单位。原生布局映射为 dp/pt，字体映射为 sp/pt，不把屏幕物理像素直接当作逻辑尺寸。细线按设备像素栅格校准。
+
+字体要检查中文覆盖、基线、数字宽度和缩放。实际中文标题字体与手册不同必须说明。材料按最终视觉效果校准；模糊半径、阴影参数与颜色插值不可机械复制 CSS 后宣称两端一致。
+
+系统权限、系统警告框、导航手势和安全区尊重平台能力。应用自有层使用共同视觉语言。Android 地图渲染层与 iOS 地图容器是否支持正确的背景采样须在实际宿主验证，失败时采用规定的实底方案。
+
+## 重构实施顺序
+
+先建立语义变量与基础材料，再实现动作、输入、面板、导航和读数；随后以参数页、历史详情与地图浮层验证组合，最后覆盖其余页面。每个迁移单元同时核对能力、状态、外观和双端行为。
+
+本轮不增加原生依赖，不运行设备任务，也不改变 SDK 参数、权限策略、路线配色或业务代码。后续原生实现按仓库约定分别报告构建、模拟器与设备证据。

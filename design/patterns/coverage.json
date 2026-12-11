@@ -1,0 +1,607 @@
+{
+  "scope": "页面枚举与地图上下文的规范覆盖，不代表原生迁移完成。",
+  "sourceRevision": "79d41912ba58045b659dd96d5be1046037a42768",
+  "pages": [
+    {
+      "id": "tools",
+      "title": "工具首页",
+      "pattern": "workspaces",
+      "android": [
+        "HOME"
+      ],
+      "ios": [
+        "home"
+      ],
+      "preserve": "六组十三入口；不创建独立全局定位配置。",
+      "states": "无运行信息、运行摘要、嵌入入口",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "configuration",
+      "title": "定位参数",
+      "pattern": "workspaces",
+      "android": [
+        "SETTINGS"
+      ],
+      "ios": [
+        "settings"
+      ],
+      "preserve": "全局配置、差异、恢复、当前与下次启动语义。",
+      "states": "未修改、草稿、锁定、应用失败、待启动",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "map-settings",
+      "title": "地图配置",
+      "pattern": "workspaces",
+      "android": [
+        "MAP_SETTINGS"
+      ],
+      "ios": [
+        "mapSettings"
+      ],
+      "preserve": "启动中心/缩放、底图、图层、手势、控件、室内地图；确认边界。",
+      "states": "即时开关、抽屉草稿、取消、恢复",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "geocoding",
+      "title": "正地理编码",
+      "pattern": "workspaces",
+      "android": [
+        "GEOCODING"
+      ],
+      "ios": [
+        "geocoding"
+      ],
+      "preserve": "地址输入、原始查询坐标、地图显示、复制。",
+      "states": "未提交、加载、成功、无结果、失败、输入失效",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "reverse-geocoding",
+      "title": "逆地理编码",
+      "pattern": "workspaces",
+      "android": [
+        "REVERSE_GEOCODING"
+      ],
+      "ios": [
+        "reverseGeocoding"
+      ],
+      "preserve": "经纬顺序、坐标系、地址和附加地点。",
+      "states": "未提交、加载、失败、结果、输入失效",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "coordinate-conversion",
+      "title": "坐标转换",
+      "pattern": "workspaces",
+      "android": [
+        "COORDINATE_CONVERSION"
+      ],
+      "ios": [
+        "coordinateConversion"
+      ],
+      "preserve": "输入输出坐标系、转换原因和原值。",
+      "states": "有效、无效、不支持、复制",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "distance",
+      "title": "两点测距",
+      "pattern": "workspaces",
+      "android": [
+        "TWO_POINT_DISTANCE"
+      ],
+      "ios": [
+        "twoPointDistance"
+      ],
+      "preserve": "两个独立地点上下文、直线距离、不改道路含义。",
+      "states": "未选点、已选点、计算、失败",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "place-picker",
+      "title": "地点选择",
+      "pattern": "inputs",
+      "android": [
+        "PLACE_PICKER"
+      ],
+      "ios": [
+        "placePicker"
+      ],
+      "preserve": "候选选定才成为地点，独立草稿与取消保留。",
+      "states": "搜索、城市、手动坐标、当前位置不可用、取消",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "search",
+      "title": "地点检索",
+      "pattern": "workspaces",
+      "android": [
+        "MAP_SEARCH"
+      ],
+      "ios": [
+        "mapSearch"
+      ],
+      "preserve": "城市/附近/分类、固定本轮中心、SDK排序和继续加载。",
+      "states": "加载、候选、无结果、分页失败、条件失效",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "routes",
+      "title": "路线规划与详情",
+      "pattern": "workspaces",
+      "android": [
+        "ROUTES",
+        "NAV_CONDITIONS"
+      ],
+      "ios": [
+        "routes",
+        "navConditions"
+      ],
+      "preserve": "起终点、四种方式、全部方案、原生路段与官方线路色。",
+      "states": "查询、无路线、失败、方案切换、详情、绘制失败",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "objects",
+      "title": "绘制对象总集",
+      "pattern": "workspaces",
+      "android": [
+        "MAP_LAB"
+      ],
+      "ios": [
+        "mapLab"
+      ],
+      "preserve": "点线面圆、改名、星标、删除、独立命中区。",
+      "states": "空、选中、临时、星标、正在编辑",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "stars",
+      "title": "星标子集",
+      "pattern": "workspaces",
+      "android": [
+        "STARS"
+      ],
+      "ios": [
+        "stars"
+      ],
+      "preserve": "同一对象身份、搜索分页、原始坐标、取消星标仍留本会话。",
+      "states": "空、筛选、分页、删除确认、转换不可用",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "geometry",
+      "title": "区域关系",
+      "pattern": "maps",
+      "android": [
+        "REGION_GEOMETRY"
+      ],
+      "ios": [
+        "regionGeometry"
+      ],
+      "preserve": "原区域、面积、点包含；不是围栏事件。",
+      "states": "地点选择、计算、失败、返回保留选中",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "fences",
+      "title": "围栏选择与任务",
+      "pattern": "records-settings",
+      "android": [
+        "FENCES"
+      ],
+      "ios": [
+        "fences"
+      ],
+      "preserve": "多区域批次选择、固定任务、独立判定、其他来源。",
+      "states": "选择、注册、运行、停止、权限或SDK失败",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "fence-detail",
+      "title": "区域记录",
+      "pattern": "records-settings",
+      "android": [
+        "FENCE_DETAIL"
+      ],
+      "ios": [
+        "fenceDetail"
+      ],
+      "preserve": "区域身份、每次监测记录和分页。",
+      "states": "空、分页、任务运行、记录选择",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "fence-archive",
+      "title": "历史区域",
+      "pattern": "records-settings",
+      "android": [
+        "FENCE_ARCHIVE"
+      ],
+      "ios": [
+        "fenceArchive"
+      ],
+      "preserve": "已删和会话结束区域的记录、旧无关联记录。",
+      "states": "空、加载、选择、删除历史限制",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "fence-record",
+      "title": "围栏事件详情",
+      "pattern": "records-settings",
+      "android": [
+        "FENCE_RECORD"
+      ],
+      "ios": [
+        "fenceRecord"
+      ],
+      "preserve": "进入/离开/停留、观测时长、中断原因、原始回调。",
+      "states": "缺失进入、未离开、主动停止、中断、缺失触发点",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "background",
+      "title": "后台定位",
+      "pattern": "records-settings",
+      "android": [
+        "SERVICES"
+      ],
+      "ios": [
+        "services"
+      ],
+      "preserve": "显式任务生命周期、最近回调、计数、手动停止。",
+      "states": "未运行、运行、未有新回调、结束、进程中断",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "background-records",
+      "title": "本次任务/请求记录",
+      "pattern": "records-settings",
+      "android": [
+        "BACKGROUND_RECORDS"
+      ],
+      "ios": [
+        "backgroundRecords"
+      ],
+      "preserve": "按任务或请求筛选已有历史，独立分页位置。",
+      "states": "空、筛选、分页、有更新、详情返回",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "offline",
+      "title": "离线底图",
+      "pattern": "workspaces",
+      "android": [
+        "OFFLINE_MAPS"
+      ],
+      "ios": [
+        "offline"
+      ],
+      "preserve": "本地记录、城市目录、SDK省包标识、动作与删除确认。",
+      "states": "下载、等待、暂停、导入、可用、失败、更新",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "history",
+      "title": "位置历史",
+      "pattern": "records-settings",
+      "android": [
+        "HISTORY"
+      ],
+      "ios": [
+        "history"
+      ],
+      "preserve": "筛选、每页50条、跳页、有更新、存储边界。",
+      "states": "空、记录、筛选空、加载、有更新",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "history-record",
+      "title": "位置详情",
+      "pattern": "records-settings",
+      "android": [
+        "HISTORY_RECORD"
+      ],
+      "ios": [
+        "historyRecord"
+      ],
+      "preserve": "当次观测、时间、实际配置、原始字段、上图。",
+      "states": "采用、丢弃、失败、缺失值、转换失败",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "requests",
+      "title": "请求记录与详情",
+      "pattern": "records-settings",
+      "android": [
+        "HISTORY_DIAGNOSTICS",
+        "HISTORY_REQUEST"
+      ],
+      "ios": [
+        "historyDiagnostics"
+      ],
+      "preserve": "无位置的失败请求仍可查，关联回包和真实结束。",
+      "states": "运行、结束、无结果、未知结束、分页",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "events",
+      "title": "关键事件",
+      "pattern": "records-settings",
+      "android": [
+        "HISTORY_EVENTS"
+      ],
+      "ios": [
+        "historyEvents"
+      ],
+      "preserve": "当前进程事件与原生诊断，不补造旧字段。",
+      "states": "空、事件、展开技术信息",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "settings",
+      "title": "设置首页",
+      "pattern": "records-settings",
+      "android": [
+        "APPLICATION"
+      ],
+      "ios": [
+        "application"
+      ],
+      "preserve": "偏好、权限、环境、参考能力。",
+      "states": "独立与嵌入、平台差异",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "preferences",
+      "title": "显示偏好",
+      "pattern": "records-settings",
+      "android": [
+        "PREFERENCES"
+      ],
+      "ios": [
+        "preferences"
+      ],
+      "preserve": "语言、明暗、主题色、恢复、宿主继承和即时生效。",
+      "states": "系统、深色、浅色、自定义强调、恢复",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "access",
+      "title": "权限与隐私",
+      "pattern": "records-settings",
+      "android": [
+        "ACCESS"
+      ],
+      "ios": [
+        "access"
+      ],
+      "preserve": "同意、授权、精度、服务分别显示；撤回确认。",
+      "states": "未知、允许、拒绝、近似、服务关闭、撤回",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "runtime",
+      "title": "运行环境",
+      "pattern": "records-settings",
+      "android": [
+        "COMPONENTS"
+      ],
+      "ios": [
+        "components"
+      ],
+      "preserve": "读取时刻、四类信息、复制同一快照、刷新保留位置。",
+      "states": "未读取、可用、部分失败、刷新",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "samples",
+      "title": "能力样例目录",
+      "pattern": "records-settings",
+      "android": [
+        "SAMPLES"
+      ],
+      "ios": [
+        "samples"
+      ],
+      "preserve": "分类、名称用途搜索、平台专属与宿主条件。",
+      "states": "筛选空、匹配、不可用原因",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "render-samples",
+      "title": "地图呈现样例",
+      "pattern": "maps",
+      "android": [
+        "SAMPLE_CLUSTER",
+        "SAMPLE_HEAT",
+        "SAMPLE_TRACE"
+      ],
+      "ios": [
+        "sampleCluster",
+        "sampleHeat",
+        "sampleTrace"
+      ],
+      "preserve": "聚合/热力/轨迹，独立样例图层和清理。",
+      "states": "无位置、准备、运行、结束、替换",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "projection",
+      "title": "投影样例",
+      "pattern": "workspaces",
+      "android": [
+        "SAMPLE_PROJECTION"
+      ],
+      "ios": [
+        "sampleProjection"
+      ],
+      "preserve": "地点选择、坐标系、准确计算结果。",
+      "states": "输入、结果、无效或不可用",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "sdk-favorites",
+      "title": "SDK收藏样例",
+      "pattern": "workspaces",
+      "android": [
+        "SAMPLE_FAVORITES"
+      ],
+      "ios": [
+        "sampleFavorites"
+      ],
+      "preserve": "与应用星标独立，仅删除自身创建记录。",
+      "states": "空、读取、创建、失败、删除确认",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "query-samples",
+      "title": "专项查询",
+      "pattern": "workspaces",
+      "android": [
+        "SAMPLE_QUERY"
+      ],
+      "ios": [
+        "sampleQuery"
+      ],
+      "preserve": "各查询真实输入、候选、结果与原生失败。",
+      "states": "输入、加载、成功、无结果、失败、失效",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "hotspot",
+      "title": "移动热点样例",
+      "pattern": "workspaces",
+      "android": [
+        "SAMPLE_HOTSPOT"
+      ],
+      "ios": [
+        "sampleHotspot"
+      ],
+      "preserve": "主动启动、完成与离页释放，不解释为网络质量。",
+      "states": "未运行、准备、查询、结果、失败",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "startup",
+      "title": "启动流程样例",
+      "pattern": "records-settings",
+      "android": [
+        "SAMPLE_STARTUP"
+      ],
+      "ios": [
+        "sampleStartup"
+      ],
+      "preserve": "仅影响下次完整启动，不混入权限开关。",
+      "states": "未安排、已安排、取消安排",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "stored-position",
+      "title": "SDK最近位置样例",
+      "pattern": "workspaces",
+      "android": [
+        "SAMPLE_STORED_POSITION"
+      ],
+      "ios": [],
+      "preserve": "Android专属，原采样与读取时刻。",
+      "states": "准备、无缓存、结果、失败",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "offline-location",
+      "title": "离线定位样例",
+      "pattern": "workspaces",
+      "android": [
+        "SAMPLE_OFFLINE_LOCATION"
+      ],
+      "ios": [],
+      "preserve": "Android专属，提交返回码与离线回包分别显示。",
+      "states": "准备、提交、等待、无回包、失败",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "reminder",
+      "title": "接近提醒样例",
+      "pattern": "workspaces",
+      "android": [
+        "SAMPLE_REMINDER"
+      ],
+      "ios": [],
+      "preserve": "Android专属，按实际订阅生命周期显示。",
+      "states": "设置、注册、提醒、结束、失败",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "web",
+      "title": "Web定位样例",
+      "pattern": "workspaces",
+      "android": [
+        "SAMPLE_WEB"
+      ],
+      "ios": [],
+      "preserve": "Android专属，宿主协作与实际权限条件。",
+      "states": "未启动、授权条件、运行、失败、结束",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "address-details",
+      "title": "地址详情",
+      "pattern": "maps",
+      "android": [
+        "NEARBY"
+      ],
+      "ios": [
+        "nearby"
+      ],
+      "preserve": "同一选点、逆地理附带地点和原始UID；不混同完整搜索。",
+      "states": "加载、结果、无附加地点、失败、重试",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "host-location",
+      "title": "宿主定位与附加能力",
+      "pattern": "workspaces",
+      "android": [
+        "ATTACHED",
+        "REQUESTS",
+        "HEALTH",
+        "SNAPSHOT",
+        "CALLBACKS"
+      ],
+      "ios": [
+        "attached",
+        "requests",
+        "health",
+        "snapshot",
+        "callbacks"
+      ],
+      "preserve": "兼容/嵌入专项页，保持宿主可用性，不能据枚举制造新入口。",
+      "states": "未运行、单次、持续、取消、诊断、配置快照、附加观测",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "map-contexts",
+      "title": "地图摘要与展开",
+      "pattern": "maps",
+      "android": [],
+      "ios": [],
+      "preserve": "设备、临时点、绘制物、星标、历史、路线各自真实上下文。",
+      "states": "新鲜、过期、未知、地址限频/查询/失败、展开/折叠",
+      "implementation": "not-migrated"
+    },
+    {
+      "id": "map-edit",
+      "title": "地图内编辑",
+      "pattern": "maps",
+      "android": [],
+      "ios": [],
+      "preserve": "点/线/面/圆、准星、顶点、半径、撤销与取消。",
+      "states": "草稿、调整顶点、无效几何、提交、取消恢复",
+      "implementation": "not-migrated"
+    }
+  ]
+}

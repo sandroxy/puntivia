@@ -4,6 +4,8 @@ Puntivia 基于百度地图开放平台，为移动应用提供统一的前台�
 
 [English](README-EN.md)
 
+[光学图志视觉设计系统](design/README.md)提供 Inspector 视觉重构的规则、组件样例、设计变量与页面覆盖索引。当前为设计评审版，原生界面尚未迁移；本指南继续描述现有行为。
+
 | 模块 | Android | iOS |
 | --- | --- | --- |
 | 单次定位、连续定位、取消、首点超时与诊断 | `puntivia-location` | `PuntiviaLocation` |

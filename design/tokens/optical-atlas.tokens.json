@@ -1,0 +1,1162 @@
+{
+  "$extensions": {
+    "io.github.sandroxy.puntivia": {
+      "system": "Optical Atlas",
+      "version": "1.0.0",
+      "status": "review",
+      "dimensionConvention": "Logical design units: px in interchange, pt/dp for native layout, pt/sp for type."
+    }
+  },
+  "color": {
+    "palette": {
+      "ink": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.062745,
+            0.105882,
+            0.113725
+          ],
+          "alpha": 1
+        },
+        "$description": "基础色；组件应引用语义角色。"
+      },
+      "deepJade": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.105882,
+            0.184314,
+            0.164706
+          ],
+          "alpha": 1
+        },
+        "$description": "基础色；组件应引用语义角色。"
+      },
+      "jade": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.160784,
+            0.282353,
+            0.239216
+          ],
+          "alpha": 1
+        },
+        "$description": "基础色；组件应引用语义角色。"
+      },
+      "jadeRaised": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.160784,
+            0.258824,
+            0.219608
+          ],
+          "alpha": 1
+        },
+        "$description": "基础色；组件应引用语义角色。"
+      },
+      "paper": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.878431,
+            0.894118,
+            0.819608
+          ],
+          "alpha": 1
+        },
+        "$description": "基础色；组件应引用语义角色。"
+      },
+      "ivory": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.952941,
+            0.94902,
+            0.909804
+          ],
+          "alpha": 1
+        },
+        "$description": "基础色；组件应引用语义角色。"
+      },
+      "porcelain": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.984314,
+            0.988235,
+            0.968627
+          ],
+          "alpha": 1
+        },
+        "$description": "基础色；组件应引用语义角色。"
+      },
+      "champagne": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.905882,
+            0.717647,
+            0.545098
+          ],
+          "alpha": 1
+        },
+        "$description": "基础色；组件应引用语义角色。"
+      },
+      "umber": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.458824,
+            0.254902,
+            0.113725
+          ],
+          "alpha": 1
+        },
+        "$description": "基础色；组件应引用语义角色。"
+      },
+      "paleInk": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.933333,
+            0.933333,
+            0.890196
+          ],
+          "alpha": 1
+        },
+        "$description": "基础色；组件应引用语义角色。"
+      },
+      "softInk": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.72549,
+            0.796078,
+            0.745098
+          ],
+          "alpha": 1
+        },
+        "$description": "基础色；组件应引用语义角色。"
+      },
+      "quietInk": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.65098,
+            0.721569,
+            0.678431
+          ],
+          "alpha": 1
+        },
+        "$description": "基础色；组件应引用语义角色。"
+      },
+      "darkText": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.098039,
+            0.215686,
+            0.180392
+          ],
+          "alpha": 1
+        },
+        "$description": "基础色；组件应引用语义角色。"
+      },
+      "lightSecondary": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.262745,
+            0.368627,
+            0.313725
+          ],
+          "alpha": 1
+        },
+        "$description": "基础色；组件应引用语义角色。"
+      },
+      "lightMuted": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.321569,
+            0.411765,
+            0.364706
+          ],
+          "alpha": 1
+        },
+        "$description": "基础色；组件应引用语义角色。"
+      }
+    },
+    "dark": {
+      "canvas": {
+        "$type": "color",
+        "$value": "{color.palette.ink}",
+        "$description": "页面背景"
+      },
+      "surface": {
+        "$type": "color",
+        "$value": "{color.palette.deepJade}",
+        "$description": "稳定阅读表面"
+      },
+      "raised": {
+        "$type": "color",
+        "$value": "{color.palette.jadeRaised}",
+        "$description": "较高一级表面"
+      },
+      "ink": {
+        "$type": "color",
+        "$value": "{color.palette.paleInk}",
+        "$description": "主要文字"
+      },
+      "secondary": {
+        "$type": "color",
+        "$value": "{color.palette.softInk}",
+        "$description": "辅助文字"
+      },
+      "muted": {
+        "$type": "color",
+        "$value": "{color.palette.quietInk}",
+        "$description": "元信息"
+      },
+      "action": {
+        "$type": "color",
+        "$value": "{color.palette.champagne}",
+        "$description": "主操作与选中强调"
+      },
+      "onAction": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.176471,
+            0.141176,
+            0.113725
+          ],
+          "alpha": 1
+        },
+        "$description": "主操作上的文字"
+      },
+      "paper": {
+        "$type": "color",
+        "$value": "{color.palette.paper}",
+        "$description": "暖纸工作区"
+      },
+      "onPaper": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.145098,
+            0.235294,
+            0.196078
+          ],
+          "alpha": 1
+        },
+        "$description": "暖纸上的文字"
+      },
+      "line": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.254902,
+            0.356863,
+            0.301961
+          ],
+          "alpha": 1
+        },
+        "$description": "结构分隔线"
+      },
+      "controlLine": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.505882,
+            0.603922,
+            0.537255
+          ],
+          "alpha": 1
+        },
+        "$description": "识别控件边界"
+      },
+      "success": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.713725,
+            0.823529,
+            0.639216
+          ],
+          "alpha": 1
+        },
+        "$description": "成功结果"
+      },
+      "warning": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.894118,
+            0.74902,
+            0.458824
+          ],
+          "alpha": 1
+        },
+        "$description": "警告状态"
+      },
+      "danger": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.937255,
+            0.623529,
+            0.6
+          ],
+          "alpha": 1
+        },
+        "$description": "错误与危险操作"
+      },
+      "info": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.639216,
+            0.807843,
+            0.862745
+          ],
+          "alpha": 1
+        },
+        "$description": "说明状态"
+      },
+      "disabledFill": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.180392,
+            0.239216,
+            0.211765
+          ],
+          "alpha": 1
+        },
+        "$description": "禁用背景"
+      },
+      "disabledInk": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.568627,
+            0.635294,
+            0.592157
+          ],
+          "alpha": 1
+        },
+        "$description": "禁用内容"
+      },
+      "focus": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.941176,
+            0.807843,
+            0.619608
+          ],
+          "alpha": 1
+        },
+        "$description": "键盘或输入焦点"
+      },
+      "scrim": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.019608,
+            0.070588,
+            0.058824
+          ],
+          "alpha": 1
+        },
+        "$description": "蒙层基础色"
+      }
+    },
+    "light": {
+      "canvas": {
+        "$type": "color",
+        "$value": "{color.palette.ivory}",
+        "$description": "页面背景"
+      },
+      "surface": {
+        "$type": "color",
+        "$value": "{color.palette.porcelain}",
+        "$description": "稳定阅读表面"
+      },
+      "raised": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.898039,
+            0.917647,
+            0.858824
+          ],
+          "alpha": 1
+        },
+        "$description": "较高一级表面"
+      },
+      "ink": {
+        "$type": "color",
+        "$value": "{color.palette.darkText}",
+        "$description": "主要文字"
+      },
+      "secondary": {
+        "$type": "color",
+        "$value": "{color.palette.lightSecondary}",
+        "$description": "辅助文字"
+      },
+      "muted": {
+        "$type": "color",
+        "$value": "{color.palette.lightMuted}",
+        "$description": "元信息"
+      },
+      "action": {
+        "$type": "color",
+        "$value": "{color.palette.umber}",
+        "$description": "主操作与选中强调"
+      },
+      "onAction": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            1.0,
+            0.976471,
+            0.929412
+          ],
+          "alpha": 1
+        },
+        "$description": "主操作上的文字"
+      },
+      "paper": {
+        "$type": "color",
+        "$value": "{color.palette.paper}",
+        "$description": "暖纸工作区"
+      },
+      "onPaper": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.145098,
+            0.235294,
+            0.196078
+          ],
+          "alpha": 1
+        },
+        "$description": "暖纸上的文字"
+      },
+      "line": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.796078,
+            0.827451,
+            0.756863
+          ],
+          "alpha": 1
+        },
+        "$description": "结构分隔线"
+      },
+      "controlLine": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.443137,
+            0.513725,
+            0.45098
+          ],
+          "alpha": 1
+        },
+        "$description": "识别控件边界"
+      },
+      "success": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.176471,
+            0.392157,
+            0.243137
+          ],
+          "alpha": 1
+        },
+        "$description": "成功结果"
+      },
+      "warning": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.470588,
+            0.32549,
+            0.109804
+          ],
+          "alpha": 1
+        },
+        "$description": "警告状态"
+      },
+      "danger": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.603922,
+            0.188235,
+            0.168627
+          ],
+          "alpha": 1
+        },
+        "$description": "错误与危险操作"
+      },
+      "info": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.141176,
+            0.360784,
+            0.435294
+          ],
+          "alpha": 1
+        },
+        "$description": "说明状态"
+      },
+      "disabledFill": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.858824,
+            0.878431,
+            0.827451
+          ],
+          "alpha": 1
+        },
+        "$description": "禁用背景"
+      },
+      "disabledInk": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.392157,
+            0.45098,
+            0.4
+          ],
+          "alpha": 1
+        },
+        "$description": "禁用内容"
+      },
+      "focus": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.458824,
+            0.254902,
+            0.113725
+          ],
+          "alpha": 1
+        },
+        "$description": "键盘或输入焦点"
+      },
+      "scrim": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.019608,
+            0.070588,
+            0.058824
+          ],
+          "alpha": 1
+        },
+        "$description": "蒙层基础色"
+      }
+    }
+  },
+  "dimension": {
+    "space": {
+      "xs": {
+        "$type": "dimension",
+        "$value": {
+          "value": 4,
+          "unit": "px"
+        },
+        "$description": "逻辑间距；按内容关系使用。"
+      },
+      "sm": {
+        "$type": "dimension",
+        "$value": {
+          "value": 8,
+          "unit": "px"
+        },
+        "$description": "逻辑间距；按内容关系使用。"
+      },
+      "md": {
+        "$type": "dimension",
+        "$value": {
+          "value": 12,
+          "unit": "px"
+        },
+        "$description": "逻辑间距；按内容关系使用。"
+      },
+      "lg": {
+        "$type": "dimension",
+        "$value": {
+          "value": 16,
+          "unit": "px"
+        },
+        "$description": "逻辑间距；按内容关系使用。"
+      },
+      "xl": {
+        "$type": "dimension",
+        "$value": {
+          "value": 20,
+          "unit": "px"
+        },
+        "$description": "逻辑间距；按内容关系使用。"
+      },
+      "section": {
+        "$type": "dimension",
+        "$value": {
+          "value": 24,
+          "unit": "px"
+        },
+        "$description": "逻辑间距；按内容关系使用。"
+      },
+      "chapter": {
+        "$type": "dimension",
+        "$value": {
+          "value": 32,
+          "unit": "px"
+        },
+        "$description": "逻辑间距；按内容关系使用。"
+      },
+      "display": {
+        "$type": "dimension",
+        "$value": {
+          "value": 40,
+          "unit": "px"
+        },
+        "$description": "逻辑间距；按内容关系使用。"
+      },
+      "major": {
+        "$type": "dimension",
+        "$value": {
+          "value": 48,
+          "unit": "px"
+        },
+        "$description": "逻辑间距；按内容关系使用。"
+      }
+    },
+    "radius": {
+      "control": {
+        "$type": "dimension",
+        "$value": {
+          "value": 10,
+          "unit": "px"
+        },
+        "$description": "按组件职责选择圆角。"
+      },
+      "panel": {
+        "$type": "dimension",
+        "$value": {
+          "value": 16,
+          "unit": "px"
+        },
+        "$description": "按组件职责选择圆角。"
+      },
+      "glass": {
+        "$type": "dimension",
+        "$value": {
+          "value": 24,
+          "unit": "px"
+        },
+        "$description": "按组件职责选择圆角。"
+      },
+      "sheet": {
+        "$type": "dimension",
+        "$value": {
+          "value": 28,
+          "unit": "px"
+        },
+        "$description": "按组件职责选择圆角。"
+      }
+    },
+    "size": {
+      "touch": {
+        "$type": "dimension",
+        "$value": {
+          "value": 48,
+          "unit": "px"
+        },
+        "$description": "逻辑尺寸，须适配安全区与内容。"
+      },
+      "row": {
+        "$type": "dimension",
+        "$value": {
+          "value": 52,
+          "unit": "px"
+        },
+        "$description": "逻辑尺寸，须适配安全区与内容。"
+      },
+      "icon": {
+        "$type": "dimension",
+        "$value": {
+          "value": 20,
+          "unit": "px"
+        },
+        "$description": "逻辑尺寸，须适配安全区与内容。"
+      },
+      "navigationIcon": {
+        "$type": "dimension",
+        "$value": {
+          "value": 24,
+          "unit": "px"
+        },
+        "$description": "逻辑尺寸，须适配安全区与内容。"
+      },
+      "readingMax": {
+        "$type": "dimension",
+        "$value": {
+          "value": 560,
+          "unit": "px"
+        },
+        "$description": "逻辑尺寸，须适配安全区与内容。"
+      },
+      "pageNarrow": {
+        "$type": "dimension",
+        "$value": {
+          "value": 16,
+          "unit": "px"
+        },
+        "$description": "逻辑尺寸，须适配安全区与内容。"
+      },
+      "page": {
+        "$type": "dimension",
+        "$value": {
+          "value": 20,
+          "unit": "px"
+        },
+        "$description": "逻辑尺寸，须适配安全区与内容。"
+      },
+      "pageWide": {
+        "$type": "dimension",
+        "$value": {
+          "value": 24,
+          "unit": "px"
+        },
+        "$description": "逻辑尺寸，须适配安全区与内容。"
+      }
+    },
+    "font": {
+      "display": {
+        "$type": "dimension",
+        "$value": {
+          "value": 36,
+          "unit": "px"
+        },
+        "$description": "原生文字映射 pt/sp，按现有字号政策缩放。"
+      },
+      "section": {
+        "$type": "dimension",
+        "$value": {
+          "value": 22,
+          "unit": "px"
+        },
+        "$description": "原生文字映射 pt/sp，按现有字号政策缩放。"
+      },
+      "body": {
+        "$type": "dimension",
+        "$value": {
+          "value": 15,
+          "unit": "px"
+        },
+        "$description": "原生文字映射 pt/sp，按现有字号政策缩放。"
+      },
+      "support": {
+        "$type": "dimension",
+        "$value": {
+          "value": 13,
+          "unit": "px"
+        },
+        "$description": "原生文字映射 pt/sp，按现有字号政策缩放。"
+      },
+      "meta": {
+        "$type": "dimension",
+        "$value": {
+          "value": 12,
+          "unit": "px"
+        },
+        "$description": "原生文字映射 pt/sp，按现有字号政策缩放。"
+      },
+      "reading": {
+        "$type": "dimension",
+        "$value": {
+          "value": 36,
+          "unit": "px"
+        },
+        "$description": "原生文字映射 pt/sp，按现有字号政策缩放。"
+      },
+      "readingNarrow": {
+        "$type": "dimension",
+        "$value": {
+          "value": 30,
+          "unit": "px"
+        },
+        "$description": "原生文字映射 pt/sp，按现有字号政策缩放。"
+      }
+    },
+    "blur": {
+      "glass": {
+        "$type": "dimension",
+        "$value": {
+          "value": 18,
+          "unit": "px"
+        },
+        "$description": "视觉参考半径；原生按合成结果校准。"
+      },
+      "sheet": {
+        "$type": "dimension",
+        "$value": {
+          "value": 24,
+          "unit": "px"
+        },
+        "$description": "视觉参考半径；原生按合成结果校准。"
+      }
+    },
+    "stroke": {
+      "structure": {
+        "$type": "dimension",
+        "$value": {
+          "value": 1,
+          "unit": "px"
+        },
+        "$description": "结构、焦点与图标线宽分别使用。"
+      },
+      "focus": {
+        "$type": "dimension",
+        "$value": {
+          "value": 2,
+          "unit": "px"
+        },
+        "$description": "结构、焦点与图标线宽分别使用。"
+      },
+      "icon": {
+        "$type": "dimension",
+        "$value": {
+          "value": 1.75,
+          "unit": "px"
+        },
+        "$description": "结构、焦点与图标线宽分别使用。"
+      }
+    }
+  },
+  "opacity": {
+    "glass": {
+      "$type": "number",
+      "$value": 0.94,
+      "$description": "玻璃基底最低遮蔽比例。"
+    },
+    "sheet": {
+      "$type": "number",
+      "$value": 0.98,
+      "$description": "浮动面基底最低遮蔽比例。"
+    },
+    "highlight": {
+      "$type": "number",
+      "$value": 0.18,
+      "$description": "暖高光峰值透明度。"
+    },
+    "edge": {
+      "$type": "number",
+      "$value": 0.28,
+      "$description": "边缘明暗透明度；上缘使用 ink，右下暗缘使用 canvas。"
+    },
+    "scrim": {
+      "$type": "number",
+      "$value": 0.42,
+      "$description": "模态蒙层透明度。"
+    },
+    "bloom": {
+      "$type": "number",
+      "$value": 0.12,
+      "$description": "局部活跃反射峰值，不代表成功。"
+    }
+  },
+  "duration": {
+    "press": {
+      "$type": "duration",
+      "$value": {
+        "value": 100,
+        "unit": "ms"
+      },
+      "$description": "按压反馈。"
+    },
+    "state": {
+      "$type": "duration",
+      "$value": {
+        "value": 160,
+        "unit": "ms"
+      },
+      "$description": "状态选择。"
+    },
+    "sheet": {
+      "$type": "duration",
+      "$value": {
+        "value": 260,
+        "unit": "ms"
+      },
+      "$description": "应用自有抽屉展开。"
+    },
+    "content": {
+      "$type": "duration",
+      "$value": {
+        "value": 200,
+        "unit": "ms"
+      },
+      "$description": "内容组织切换。"
+    },
+    "notice": {
+      "$type": "duration",
+      "$value": {
+        "value": 2200,
+        "unit": "ms"
+      },
+      "$description": "短提示建议停留时间；错误另保留。"
+    }
+  },
+  "ease": {
+    "standard": {
+      "$type": "cubicBezier",
+      "$value": [
+        0.2,
+        0,
+        0,
+        1
+      ],
+      "$description": "应用自有动效曲线，尊重原生手势。"
+    },
+    "enter": {
+      "$type": "cubicBezier",
+      "$value": [
+        0.16,
+        1,
+        0.3,
+        1
+      ],
+      "$description": "应用自有动效曲线，尊重原生手势。"
+    },
+    "exit": {
+      "$type": "cubicBezier",
+      "$value": [
+        0.4,
+        0,
+        1,
+        1
+      ],
+      "$description": "应用自有动效曲线，尊重原生手势。"
+    }
+  },
+  "font": {
+    "family": {
+      "display": {
+        "$type": "fontFamily",
+        "$value": [
+          "Instrument Serif",
+          "Noto Serif SC",
+          "serif"
+        ],
+        "$description": "静态展示标题。"
+      },
+      "body": {
+        "$type": "fontFamily",
+        "$value": [
+          "system-ui",
+          "sans-serif"
+        ],
+        "$description": "系统正文，保持平台可读性。"
+      },
+      "technical": {
+        "$type": "fontFamily",
+        "$value": [
+          "ui-monospace",
+          "monospace"
+        ],
+        "$description": "坐标、时间与动态读数。"
+      }
+    },
+    "weight": {
+      "regular": {
+        "$type": "fontWeight",
+        "$value": 400,
+        "$description": "正文常规。"
+      },
+      "medium": {
+        "$type": "fontWeight",
+        "$value": 500,
+        "$description": "控件与层级。"
+      }
+    },
+    "lineHeight": {
+      "body": {
+        "$type": "number",
+        "$value": 1.6,
+        "$description": "正文行高倍率。"
+      },
+      "control": {
+        "$type": "number",
+        "$value": 1.4,
+        "$description": "控件行高倍率。"
+      },
+      "display": {
+        "$type": "number",
+        "$value": 1.15,
+        "$description": "展示标题行高倍率。"
+      }
+    },
+    "maxScale": {
+      "$type": "number",
+      "$value": 1.3,
+      "$description": "现有应用字号政策，变更须单独评审。"
+    }
+  },
+  "shadow": {
+    "control": {
+      "$type": "shadow",
+      "$value": {
+        "color": {
+          "colorSpace": "srgb",
+          "components": [
+            0.019608,
+            0.070588,
+            0.058824
+          ],
+          "alpha": 0.16
+        },
+        "offsetX": {
+          "value": 0,
+          "unit": "px"
+        },
+        "offsetY": {
+          "value": 2,
+          "unit": "px"
+        },
+        "blur": {
+          "value": 6,
+          "unit": "px"
+        },
+        "spread": {
+          "value": 0,
+          "unit": "px"
+        }
+      },
+      "$description": "向下投影；按压缩短，禁用取消。"
+    },
+    "glass": {
+      "$type": "shadow",
+      "$value": {
+        "color": {
+          "colorSpace": "srgb",
+          "components": [
+            0.019608,
+            0.070588,
+            0.058824
+          ],
+          "alpha": 0.22
+        },
+        "offsetX": {
+          "value": 0,
+          "unit": "px"
+        },
+        "offsetY": {
+          "value": 8,
+          "unit": "px"
+        },
+        "blur": {
+          "value": 24,
+          "unit": "px"
+        },
+        "spread": {
+          "value": 0,
+          "unit": "px"
+        }
+      },
+      "$description": "向下投影；按压缩短，禁用取消。"
+    },
+    "sheet": {
+      "$type": "shadow",
+      "$value": {
+        "color": {
+          "colorSpace": "srgb",
+          "components": [
+            0.019608,
+            0.070588,
+            0.058824
+          ],
+          "alpha": 0.28
+        },
+        "offsetX": {
+          "value": 0,
+          "unit": "px"
+        },
+        "offsetY": {
+          "value": 16,
+          "unit": "px"
+        },
+        "blur": {
+          "value": 40,
+          "unit": "px"
+        },
+        "spread": {
+          "value": 0,
+          "unit": "px"
+        }
+      },
+      "$description": "向下投影；按压缩短，禁用取消。"
+    }
+  },
+  "motion": {
+    "pressedScale": {
+      "$type": "number",
+      "$value": 0.985,
+      "$description": "仅独立按钮；列表行不缩放。"
+    }
+  }
+}

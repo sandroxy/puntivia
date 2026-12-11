@@ -1,0 +1,101 @@
+"""Resolve the project's DTCG token subset without guessing missing values."""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+
+class Tokens:
+    def __init__(self, path: Path):
+        self.document = json.loads(path.read_text())
+        self.items: dict[str, dict] = {}
+        self._walk(self.document)
+        for name in self.items:
+            self.value(name)
+
+    def _walk(self, node, prefix=""):
+        if "$value" in node:
+            if "$type" not in node or not node.get("$description"):
+                raise ValueError(f"Token requires type and description: {prefix}")
+            self.items[prefix] = node
+            return
+        for key, value in node.items():
+            if not key.startswith("$") and isinstance(value, dict):
+                self._walk(value, f"{prefix}.{key}".strip("."))
+
+    def value(self, name, stack=()):
+        if name not in self.items:
+            raise ValueError(f"Unknown token: {name}")
+        if name in stack:
+            raise ValueError(f"Cyclic token: {' -> '.join((*stack, name))}")
+
+        def resolve(value):
+            if isinstance(value, str) and re.fullmatch(r"\{[^{}]+\}", value):
+                return self.value(value[1:-1], (*stack, name))
+            if isinstance(value, dict):
+                return {k: resolve(v) for k, v in value.items()}
+            if isinstance(value, list):
+                return [resolve(v) for v in value]
+            return value
+
+        return resolve(self.items[name]["$value"])
+
+    def css_value(self, name):
+        value = self.value(name)
+        kind = self.items[name]["$type"]
+        if kind == "color":
+            if value.get("colorSpace") != "srgb" or len(value.get("components", [])) != 3:
+                raise ValueError(f"Unsupported color representation: {name}")
+            rgb = [round(x * 255) for x in value["components"]]
+            alpha = value.get("alpha", 1)
+            return f"rgba({rgb[0]}, {rgb[1]}, {rgb[2]}, {alpha})"
+        if kind in ("dimension", "duration"):
+            return f'{value["value"]}{value["unit"]}'
+        if kind in ("number", "fontWeight"):
+            return str(value)
+        if kind == "fontFamily":
+            return ", ".join(f'"{x}"' if " " in x else x for x in value)
+        if kind == "cubicBezier":
+            return "cubic-bezier(" + ",".join(map(str, value)) + ")"
+        if kind == "shadow":
+            c = value["color"]
+            rgb = [round(x * 255) for x in c["components"]]
+            dimensions = " ".join(f'{value[k]["value"]}{value[k]["unit"]}' for k in ("offsetX", "offsetY", "blur", "spread"))
+            return f'{dimensions} rgba({rgb[0]},{rgb[1]},{rgb[2]},{c.get("alpha",1)})'
+        raise ValueError(f"Unsupported token type: {kind}")
+
+    def display(self, name):
+        value = self.value(name)
+        if self.items[name]["$type"] == "color":
+            return "#" + "".join(f"{round(x*255):02X}" for x in value["components"])
+        return self.css_value(name)
+
+    def css(self):
+        base = []
+        for name in self.items:
+            if name.startswith(("color.dark.", "color.light.")):
+                continue
+            base.append(f"--{name.replace('.', '-')}: {self.css_value(name)};")
+        chunks = [":root {\n" + "\n".join(base) + "\n}"]
+        for mode in ("dark", "light"):
+            declarations = [f"--{name.rsplit('.',1)[-1]}: {self.css_value(name)};" for name in self.items if name.startswith(f"color.{mode}.")]
+            selector = '[data-appearance="dark"]' if mode == "dark" else '[data-appearance="light"]'
+            chunks.append(selector + " {\n" + "\n".join(declarations) + "\n}")
+        return "\n".join(chunks)
+
+    def contrast(self, foreground, background):
+        def luminance(name):
+            components = self.value(name)["components"]
+            linear = [x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in components]
+            return sum(a*b for a,b in zip(linear,(.2126,.7152,.0722)))
+        a,b=sorted([luminance(foreground),luminance(background)])
+        return (b+.05)/(a+.05)
+
+    def contrast_rows(self):
+        rows=[]
+        for mode in ("dark","light"):
+            for fg,bg in [("ink","canvas"),("ink","surface"),("secondary","surface"),("muted","surface"),("onAction","action"),("onPaper","paper"),("danger","surface"),("warning","surface"),("success","surface"),("info","surface")]:
+                ratio=self.contrast(f"color.{mode}.{fg}",f"color.{mode}.{bg}")
+                rows.append((mode,fg,bg,ratio))
+        return rows

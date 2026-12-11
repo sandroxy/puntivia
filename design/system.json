@@ -1,0 +1,113 @@
+{
+  "name": "光学图志",
+  "englishName": "Optical Atlas",
+  "version": "1.0.0",
+  "status": "review",
+  "directionStatus": "accepted",
+  "nativeStatus": "not-migrated",
+  "sourceRevision": "79d41912ba58045b659dd96d5be1046037a42768",
+  "chapters": [
+    {
+      "path": "foundations/intent.md",
+      "id": "intent",
+      "title": "设计原则",
+      "group": "Foundations"
+    },
+    {
+      "path": "foundations/color.md",
+      "id": "color",
+      "title": "色彩与外观",
+      "group": "Foundations"
+    },
+    {
+      "path": "foundations/materials.md",
+      "id": "materials",
+      "title": "材质与光影",
+      "group": "Foundations"
+    },
+    {
+      "path": "foundations/typography.md",
+      "id": "typography",
+      "title": "字体与读数",
+      "group": "Foundations"
+    },
+    {
+      "path": "foundations/space.md",
+      "id": "space",
+      "title": "空间与形状",
+      "group": "Foundations"
+    },
+    {
+      "path": "foundations/motion.md",
+      "id": "motion",
+      "title": "动效与反馈",
+      "group": "Foundations"
+    },
+    {
+      "path": "foundations/icons-accessibility.md",
+      "id": "icons-accessibility",
+      "title": "图标与可访问性",
+      "group": "Foundations"
+    },
+    {
+      "path": "components/actions.md",
+      "id": "actions",
+      "title": "按钮与操作",
+      "group": "Components"
+    },
+    {
+      "path": "components/inputs.md",
+      "id": "inputs",
+      "title": "输入与选择",
+      "group": "Components"
+    },
+    {
+      "path": "components/surfaces.md",
+      "id": "surfaces",
+      "title": "面板与抽屉",
+      "group": "Components"
+    },
+    {
+      "path": "components/navigation.md",
+      "id": "navigation",
+      "title": "导航与列表",
+      "group": "Components"
+    },
+    {
+      "path": "components/information.md",
+      "id": "information",
+      "title": "读数与状态",
+      "group": "Components"
+    },
+    {
+      "path": "patterns/workspaces.md",
+      "id": "workspaces",
+      "title": "工具工作面",
+      "group": "Patterns"
+    },
+    {
+      "path": "patterns/records-settings.md",
+      "id": "records-settings",
+      "title": "历史与设置",
+      "group": "Patterns"
+    },
+    {
+      "path": "patterns/maps.md",
+      "id": "maps",
+      "title": "地图覆盖层",
+      "group": "Patterns"
+    },
+    {
+      "path": "implementation/platforms.md",
+      "id": "platforms",
+      "title": "原生映射",
+      "group": "Delivery"
+    },
+    {
+      "path": "implementation/validation.md",
+      "id": "validation",
+      "title": "验收与维护",
+      "group": "Delivery"
+    }
+  ]
+}
