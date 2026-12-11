@@ -1,0 +1,2732 @@
+[
+  {
+    "id": "place-picker",
+    "title": "选择地点",
+    "group": "places",
+    "coverage": "place-picker",
+    "parent": "distance",
+    "layout": "editorial",
+    "tab": "tools",
+    "native": {
+      "android": [
+        "PLACE_PICKER"
+      ],
+      "ios": [
+        "placePicker"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorPlacePicker.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorPlaceDraft.swift"
+    ],
+    "intent": "地点选择保留独立草稿，来源分区清楚，只有选定候选才成为返回的地点。",
+    "preserve": [
+      "名称候选、星标与手动坐标三种来源全部保留。",
+      "取消返回不改变调用页面原有地点；共享选择器沿用调用上下文。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "quick",
+        "title": "快速使用",
+        "items": [
+          {
+            "label": "当前位置",
+            "value": "14:32:07 · 新鲜",
+            "target": "distance"
+          },
+          {
+            "label": "地图所选地点",
+            "value": "湖滨公园",
+            "target": "distance"
+          }
+        ]
+      },
+      {
+        "type": "segments",
+        "id": "source",
+        "title": "地点来源",
+        "items": [
+          "名称搜索",
+          "星标",
+          "坐标输入"
+        ],
+        "selected": "名称搜索"
+      },
+      {
+        "type": "field",
+        "id": "city",
+        "label": "城市",
+        "value": "杭州",
+        "hint": "可选；缺少城市时按当前可用上下文查询。"
+      },
+      {
+        "type": "field",
+        "id": "query",
+        "label": "地点名称",
+        "value": "湖滨"
+      },
+      {
+        "type": "results",
+        "id": "candidates",
+        "title": "候选地点",
+        "items": [
+          {
+            "label": "湖滨公园",
+            "value": "320 m",
+            "target": "distance",
+            "detail": "浙江省杭州市 · 湖滨路",
+            "stamp": "01"
+          },
+          {
+            "label": "西湖博物馆",
+            "value": "860 m",
+            "target": "distance",
+            "detail": "浙江省杭州市 · 南山路",
+            "stamp": "02"
+          },
+          {
+            "label": "长桥公园",
+            "value": "1.3 km",
+            "target": "distance",
+            "detail": "浙江省杭州市 · 南山路",
+            "stamp": "03"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "名称候选",
+        "replace": {}
+      },
+      {
+        "id": "stars",
+        "label": "从星标选择",
+        "replace": {
+          "source": [
+            {
+              "type": "segments",
+              "id": "source",
+              "title": "地点来源",
+              "items": [
+                "名称搜索",
+                "星标",
+                "坐标输入"
+              ],
+              "selected": "星标"
+            }
+          ],
+          "city": [],
+          "query": [
+            {
+              "type": "field",
+              "id": "query",
+              "label": "搜索星标",
+              "value": "名称或地址"
+            }
+          ],
+          "candidates": [
+            {
+              "type": "results",
+              "id": "candidates",
+              "title": "星标地点",
+              "items": [
+                {
+                  "label": "湖滨集合点",
+                  "target": "distance",
+                  "detail": "BD-09LL · 杭州"
+                },
+                {
+                  "label": "车站出口",
+                  "target": "distance",
+                  "detail": "WGS-84 · 已保存"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "coordinates",
+        "label": "手动坐标",
+        "replace": {
+          "source": [
+            {
+              "type": "segments",
+              "id": "source",
+              "title": "地点来源",
+              "items": [
+                "名称搜索",
+                "星标",
+                "坐标输入"
+              ],
+              "selected": "坐标输入"
+            }
+          ],
+          "city": [
+            {
+              "type": "segments",
+              "id": "city",
+              "title": "来源坐标系",
+              "items": [
+                "WGS-84",
+                "GCJ-02",
+                "BD-09LL"
+              ],
+              "selected": "BD-09LL"
+            }
+          ],
+          "query": [
+            {
+              "type": "field",
+              "id": "query",
+              "label": "经度,纬度",
+              "value": "120.158223,30.256295",
+              "mono": true
+            }
+          ],
+          "candidates": [
+            {
+              "type": "actions",
+              "id": "candidates",
+              "items": [
+                {
+                  "label": "确定地点",
+                  "target": "distance",
+                  "style": "primary"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "no-location",
+        "label": "当前位置不可用",
+        "replace": {
+          "quick": [
+            {
+              "type": "rows",
+              "id": "quick",
+              "title": "快速使用",
+              "items": [
+                {
+                  "label": "当前位置",
+                  "value": "暂不可用",
+                  "hint": "可继续搜索或输入坐标。"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "empty",
+        "label": "没有候选",
+        "replace": {
+          "candidates": [
+            {
+              "type": "empty",
+              "id": "candidates",
+              "text": "没有匹配地点",
+              "detail": "调整名称或城市后继续搜索。"
+            }
+          ]
+        }
+      },
+      {
+        "id": "invalid",
+        "label": "坐标输入无效",
+        "replace": {
+          "query": [
+            {
+              "type": "field",
+              "id": "query",
+              "label": "经度,纬度",
+              "value": "120.15,",
+              "error": "请输入完整的经度与纬度。"
+            }
+          ],
+          "candidates": []
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "search",
+    "title": "地点检索",
+    "group": "places",
+    "coverage": "search",
+    "parent": "tools",
+    "layout": "editorial",
+    "tab": "tools",
+    "native": {
+      "android": [
+        "MAP_SEARCH"
+      ],
+      "ios": [
+        "mapSearch"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
+    ],
+    "intent": "地点检索采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "SDK 排序、已加载结果与继续加载语义保留。",
+      "本轮中心固定；条件改变后旧结果失效。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "检索",
+        "style": "primary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "field",
+        "id": "keyword",
+        "label": "关键词",
+        "value": "咖啡"
+      },
+      {
+        "type": "segments",
+        "id": "scope",
+        "title": "搜索范围",
+        "items": [
+          "附近",
+          "城市"
+        ],
+        "selected": "附近"
+      },
+      {
+        "type": "rows",
+        "id": "center",
+        "title": "搜索中心",
+        "items": [
+          {
+            "label": "湖滨公园",
+            "value": "地图所选地点",
+            "target": "place-picker"
+          }
+        ]
+      },
+      {
+        "type": "field",
+        "id": "radius",
+        "label": "半径",
+        "value": "2000",
+        "unit": "m"
+      },
+      {
+        "type": "rows",
+        "id": "category",
+        "title": "",
+        "items": [
+          {
+            "label": "分类",
+            "value": "美食 · 咖啡厅",
+            "target": "place-category",
+            "mode": "choice"
+          }
+        ]
+      },
+      {
+        "type": "results",
+        "id": "results",
+        "title": "已加载 3 个地点",
+        "items": [
+          {
+            "label": "湖滨公园",
+            "value": "320 m",
+            "target": "map-selected",
+            "detail": "浙江省杭州市 · 湖滨路",
+            "stamp": "01"
+          },
+          {
+            "label": "西湖博物馆",
+            "value": "860 m",
+            "target": "map-selected",
+            "detail": "浙江省杭州市 · 南山路",
+            "stamp": "02"
+          },
+          {
+            "label": "长桥公园",
+            "value": "1.3 km",
+            "target": "map-selected",
+            "detail": "浙江省杭州市 · 南山路",
+            "stamp": "03"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "more",
+        "items": [
+          {
+            "label": "加载更多",
+            "style": "secondary"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "附近检索结果",
+        "replace": {}
+      },
+      {
+        "id": "city",
+        "label": "城市检索",
+        "replace": {
+          "scope": [
+            {
+              "type": "segments",
+              "id": "scope",
+              "title": "搜索范围",
+              "items": [
+                "附近",
+                "城市"
+              ],
+              "selected": "城市"
+            }
+          ],
+          "center": [
+            {
+              "type": "field",
+              "id": "center",
+              "label": "城市",
+              "value": "杭州"
+            }
+          ],
+          "radius": []
+        }
+      },
+      {
+        "id": "idle",
+        "label": "尚未查询",
+        "replace": {
+          "results": [
+            {
+              "type": "empty",
+              "id": "results",
+              "text": "设定条件后检索",
+              "detail": "关键词和分类沿用 SDK 查询语义。"
+            }
+          ],
+          "more": []
+        }
+      },
+      {
+        "id": "loading",
+        "label": "查询中",
+        "replace": {
+          "results": [
+            {
+              "type": "notice",
+              "id": "results",
+              "text": "正在检索",
+              "detail": "本轮中心已固定；设备位置更新不改变本轮结果。",
+              "tone": "info"
+            }
+          ],
+          "more": []
+        }
+      },
+      {
+        "id": "empty",
+        "label": "无结果",
+        "replace": {
+          "results": [
+            {
+              "type": "empty",
+              "id": "results",
+              "text": "没有找到地点",
+              "detail": "扩大范围或调整关键词。"
+            }
+          ],
+          "more": []
+        }
+      },
+      {
+        "id": "page-error",
+        "label": "继续加载失败",
+        "replace": {
+          "more": [
+            {
+              "type": "notice",
+              "id": "more",
+              "text": "未能加载更多",
+              "detail": "保留已显示的结果，可重试。",
+              "tone": "danger"
+            },
+            {
+              "type": "actions",
+              "id": "retry",
+              "items": [
+                {
+                  "label": "重试加载",
+                  "style": "secondary"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "intro": "以确定的地点为中心，发现周围。",
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移"
+  },
+  {
+    "id": "place-category",
+    "title": "地点分类",
+    "group": "places",
+    "coverage": "search",
+    "parent": "search",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java",
+      "native/ios/Sources/PuntiviaInspector/Resources/place-categories.json",
+      "native/android/puntivia-inspector/src/main/assets/place-categories.json"
+    ],
+    "intent": "地点分类采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "完整分类来源于项目 place-categories.json；页面示例不替换分类数据。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "返回",
+        "target": "search",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "category",
+        "title": "地点分类",
+        "items": [
+          {
+            "label": "不限分类",
+            "value": "当前选择",
+            "target": "search"
+          },
+          {
+            "label": "美食",
+            "target": "place-subcategory-1"
+          },
+          {
+            "label": "酒店",
+            "target": "place-subcategory-2"
+          },
+          {
+            "label": "购物",
+            "target": "place-subcategory-3"
+          },
+          {
+            "label": "生活服务",
+            "target": "place-subcategory-4"
+          },
+          {
+            "label": "丽人",
+            "target": "place-subcategory-5"
+          },
+          {
+            "label": "旅游景点",
+            "target": "place-subcategory-6"
+          },
+          {
+            "label": "休闲娱乐",
+            "target": "place-subcategory-7"
+          },
+          {
+            "label": "运动健身",
+            "target": "place-subcategory-8"
+          },
+          {
+            "label": "教育培训",
+            "target": "place-subcategory-9"
+          },
+          {
+            "label": "文化传媒",
+            "target": "place-subcategory-10"
+          },
+          {
+            "label": "医疗",
+            "target": "place-subcategory-11"
+          },
+          {
+            "label": "汽车服务",
+            "target": "place-subcategory-12"
+          },
+          {
+            "label": "交通设施",
+            "target": "place-subcategory-13"
+          },
+          {
+            "label": "金融",
+            "target": "place-subcategory-14"
+          },
+          {
+            "label": "房地产",
+            "target": "place-subcategory-15"
+          },
+          {
+            "label": "公司企业",
+            "target": "place-subcategory-16"
+          },
+          {
+            "label": "政府机构",
+            "target": "place-subcategory-17"
+          },
+          {
+            "label": "出入口",
+            "target": "place-subcategory-18"
+          },
+          {
+            "label": "自然地物",
+            "target": "place-subcategory-19"
+          },
+          {
+            "label": "行政地标",
+            "target": "place-subcategory-20"
+          },
+          {
+            "label": "门址",
+            "target": "place-subcategory-21"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "address-details",
+    "title": "地址详情",
+    "group": "places",
+    "coverage": "address-details",
+    "parent": "map-selected",
+    "layout": "editorial",
+    "tab": "map",
+    "native": {
+      "android": [
+        "NEARBY"
+      ],
+      "ios": [
+        "nearby"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorToolsPage.swift"
+    ],
+    "intent": "地址详情采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "同一选点、逆地理附带地点和原始UID；不混同完整搜索。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "readout",
+        "id": "source",
+        "title": "查询位置",
+        "values": [
+          "120.158223",
+          "30.256295"
+        ],
+        "technical": true,
+        "detail": "BD-09LL"
+      },
+      {
+        "type": "readout",
+        "id": "address",
+        "title": "地址",
+        "values": [
+          "浙江省杭州市"
+        ],
+        "detail": "上城区 · 湖滨路"
+      },
+      {
+        "type": "results",
+        "id": "nearby",
+        "title": "附近地点",
+        "items": [
+          {
+            "label": "湖滨公园",
+            "detail": "杭州市上城区湖滨路"
+          },
+          {
+            "label": "公共服务点",
+            "detail": "湖滨路沿线"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "technical",
+        "title": "技术详情",
+        "items": [
+          {
+            "label": "POI UID",
+            "value": "按原始查询结果显示",
+            "mono": true
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "地址与附近地点",
+        "replace": {}
+      },
+      {
+        "id": "loading",
+        "label": "加载中",
+        "replace": {
+          "address": [
+            {
+              "type": "notice",
+              "id": "address",
+              "text": "正在查询地址",
+              "detail": "",
+              "tone": "info"
+            }
+          ],
+          "nearby": [],
+          "technical": []
+        }
+      },
+      {
+        "id": "empty-nearby",
+        "label": "地址有结果 / 附近地点为空",
+        "replace": {
+          "nearby": [
+            {
+              "type": "empty",
+              "id": "nearby",
+              "text": "没有附近地点",
+              "detail": "地址结果仍然可读。"
+            }
+          ]
+        }
+      },
+      {
+        "id": "failure",
+        "label": "查询失败",
+        "replace": {
+          "address": [
+            {
+              "type": "notice",
+              "id": "address",
+              "text": "地址查询失败",
+              "detail": "保留原始查询点，可再次查询。",
+              "tone": "danger"
+            },
+            {
+              "type": "actions",
+              "id": "retry",
+              "items": [
+                {
+                  "label": "重试",
+                  "style": "primary"
+                }
+              ]
+            }
+          ],
+          "nearby": [],
+          "technical": []
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "place-subcategory-1",
+    "title": "美食",
+    "group": "places",
+    "coverage": "search",
+    "parent": "place-category",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
+    ],
+    "intent": "美食采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "分类标签原样取项目资源；选择后返回原搜索草稿。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "返回分类",
+        "target": "place-category",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "children",
+        "title": "细分分类",
+        "items": [
+          {
+            "label": "全部美食",
+            "target": "search"
+          },
+          {
+            "label": "中餐厅",
+            "target": "search"
+          },
+          {
+            "label": "外国餐厅",
+            "target": "search"
+          },
+          {
+            "label": "小吃快餐店",
+            "target": "search"
+          },
+          {
+            "label": "蛋糕甜品店",
+            "target": "search"
+          },
+          {
+            "label": "咖啡厅",
+            "target": "search"
+          },
+          {
+            "label": "茶座",
+            "target": "search"
+          },
+          {
+            "label": "酒吧",
+            "target": "search"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "place-subcategory-2",
+    "title": "酒店",
+    "group": "places",
+    "coverage": "search",
+    "parent": "place-category",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
+    ],
+    "intent": "酒店采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "分类标签原样取项目资源；选择后返回原搜索草稿。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "返回分类",
+        "target": "place-category",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "children",
+        "title": "细分分类",
+        "items": [
+          {
+            "label": "全部酒店",
+            "target": "search"
+          },
+          {
+            "label": "星级酒店",
+            "target": "search"
+          },
+          {
+            "label": "快捷酒店",
+            "target": "search"
+          },
+          {
+            "label": "公寓式酒店",
+            "target": "search"
+          },
+          {
+            "label": "民宿",
+            "target": "search"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "place-subcategory-3",
+    "title": "购物",
+    "group": "places",
+    "coverage": "search",
+    "parent": "place-category",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
+    ],
+    "intent": "购物采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "分类标签原样取项目资源；选择后返回原搜索草稿。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "返回分类",
+        "target": "place-category",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "children",
+        "title": "细分分类",
+        "items": [
+          {
+            "label": "全部购物",
+            "target": "search"
+          },
+          {
+            "label": "购物中心",
+            "target": "search"
+          },
+          {
+            "label": "百货商场",
+            "target": "search"
+          },
+          {
+            "label": "超市",
+            "target": "search"
+          },
+          {
+            "label": "便利店",
+            "target": "search"
+          },
+          {
+            "label": "家居建材",
+            "target": "search"
+          },
+          {
+            "label": "家电数码",
+            "target": "search"
+          },
+          {
+            "label": "商铺",
+            "target": "search"
+          },
+          {
+            "label": "市场",
+            "target": "search"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "place-subcategory-4",
+    "title": "生活服务",
+    "group": "places",
+    "coverage": "search",
+    "parent": "place-category",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
+    ],
+    "intent": "生活服务采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "分类标签原样取项目资源；选择后返回原搜索草稿。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "返回分类",
+        "target": "place-category",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "children",
+        "title": "细分分类",
+        "items": [
+          {
+            "label": "全部生活服务",
+            "target": "search"
+          },
+          {
+            "label": "通讯营业厅",
+            "target": "search"
+          },
+          {
+            "label": "邮局",
+            "target": "search"
+          },
+          {
+            "label": "物流公司",
+            "target": "search"
+          },
+          {
+            "label": "售票处",
+            "target": "search"
+          },
+          {
+            "label": "洗衣店",
+            "target": "search"
+          },
+          {
+            "label": "图文快印店",
+            "target": "search"
+          },
+          {
+            "label": "照相馆",
+            "target": "search"
+          },
+          {
+            "label": "房产中介机构",
+            "target": "search"
+          },
+          {
+            "label": "公用事业",
+            "target": "search"
+          },
+          {
+            "label": "维修点",
+            "target": "search"
+          },
+          {
+            "label": "家政服务",
+            "target": "search"
+          },
+          {
+            "label": "殡葬服务",
+            "target": "search"
+          },
+          {
+            "label": "彩票销售点",
+            "target": "search"
+          },
+          {
+            "label": "宠物服务",
+            "target": "search"
+          },
+          {
+            "label": "报刊亭",
+            "target": "search"
+          },
+          {
+            "label": "公共厕所",
+            "target": "search"
+          },
+          {
+            "label": "步骑行专用道驿站",
+            "target": "search"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "place-subcategory-5",
+    "title": "丽人",
+    "group": "places",
+    "coverage": "search",
+    "parent": "place-category",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
+    ],
+    "intent": "丽人采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "分类标签原样取项目资源；选择后返回原搜索草稿。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "返回分类",
+        "target": "place-category",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "children",
+        "title": "细分分类",
+        "items": [
+          {
+            "label": "全部丽人",
+            "target": "search"
+          },
+          {
+            "label": "美容",
+            "target": "search"
+          },
+          {
+            "label": "美发",
+            "target": "search"
+          },
+          {
+            "label": "美甲",
+            "target": "search"
+          },
+          {
+            "label": "美体",
+            "target": "search"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "place-subcategory-6",
+    "title": "旅游景点",
+    "group": "places",
+    "coverage": "search",
+    "parent": "place-category",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
+    ],
+    "intent": "旅游景点采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "分类标签原样取项目资源；选择后返回原搜索草稿。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "返回分类",
+        "target": "place-category",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "children",
+        "title": "细分分类",
+        "items": [
+          {
+            "label": "全部旅游景点",
+            "target": "search"
+          },
+          {
+            "label": "公园",
+            "target": "search"
+          },
+          {
+            "label": "动物园",
+            "target": "search"
+          },
+          {
+            "label": "植物园",
+            "target": "search"
+          },
+          {
+            "label": "游乐园",
+            "target": "search"
+          },
+          {
+            "label": "博物馆",
+            "target": "search"
+          },
+          {
+            "label": "水族馆",
+            "target": "search"
+          },
+          {
+            "label": "海滨浴场",
+            "target": "search"
+          },
+          {
+            "label": "文物古迹",
+            "target": "search"
+          },
+          {
+            "label": "教堂",
+            "target": "search"
+          },
+          {
+            "label": "风景区",
+            "target": "search"
+          },
+          {
+            "label": "景点",
+            "target": "search"
+          },
+          {
+            "label": "寺庙",
+            "target": "search"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "place-subcategory-7",
+    "title": "休闲娱乐",
+    "group": "places",
+    "coverage": "search",
+    "parent": "place-category",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
+    ],
+    "intent": "休闲娱乐采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "分类标签原样取项目资源；选择后返回原搜索草稿。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "返回分类",
+        "target": "place-category",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "children",
+        "title": "细分分类",
+        "items": [
+          {
+            "label": "全部休闲娱乐",
+            "target": "search"
+          },
+          {
+            "label": "度假村",
+            "target": "search"
+          },
+          {
+            "label": "农家院",
+            "target": "search"
+          },
+          {
+            "label": "电影院",
+            "target": "search"
+          },
+          {
+            "label": "ktv",
+            "target": "search"
+          },
+          {
+            "label": "剧院",
+            "target": "search"
+          },
+          {
+            "label": "歌舞厅",
+            "target": "search"
+          },
+          {
+            "label": "网吧",
+            "target": "search"
+          },
+          {
+            "label": "游戏场所",
+            "target": "search"
+          },
+          {
+            "label": "洗浴按摩",
+            "target": "search"
+          },
+          {
+            "label": "休闲广场",
+            "target": "search"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "place-subcategory-8",
+    "title": "运动健身",
+    "group": "places",
+    "coverage": "search",
+    "parent": "place-category",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
+    ],
+    "intent": "运动健身采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "分类标签原样取项目资源；选择后返回原搜索草稿。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "返回分类",
+        "target": "place-category",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "children",
+        "title": "细分分类",
+        "items": [
+          {
+            "label": "全部运动健身",
+            "target": "search"
+          },
+          {
+            "label": "体育场馆",
+            "target": "search"
+          },
+          {
+            "label": "极限运动场所",
+            "target": "search"
+          },
+          {
+            "label": "健身中心",
+            "target": "search"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "place-subcategory-9",
+    "title": "教育培训",
+    "group": "places",
+    "coverage": "search",
+    "parent": "place-category",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
+    ],
+    "intent": "教育培训采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "分类标签原样取项目资源；选择后返回原搜索草稿。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "返回分类",
+        "target": "place-category",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "children",
+        "title": "细分分类",
+        "items": [
+          {
+            "label": "全部教育培训",
+            "target": "search"
+          },
+          {
+            "label": "高等院校",
+            "target": "search"
+          },
+          {
+            "label": "中学",
+            "target": "search"
+          },
+          {
+            "label": "小学",
+            "target": "search"
+          },
+          {
+            "label": "幼儿园",
+            "target": "search"
+          },
+          {
+            "label": "成人教育",
+            "target": "search"
+          },
+          {
+            "label": "亲子教育",
+            "target": "search"
+          },
+          {
+            "label": "特殊教育学校",
+            "target": "search"
+          },
+          {
+            "label": "留学中介机构",
+            "target": "search"
+          },
+          {
+            "label": "科研机构",
+            "target": "search"
+          },
+          {
+            "label": "培训机构",
+            "target": "search"
+          },
+          {
+            "label": "图书馆",
+            "target": "search"
+          },
+          {
+            "label": "科技馆",
+            "target": "search"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "place-subcategory-10",
+    "title": "文化传媒",
+    "group": "places",
+    "coverage": "search",
+    "parent": "place-category",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
+    ],
+    "intent": "文化传媒采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "分类标签原样取项目资源；选择后返回原搜索草稿。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "返回分类",
+        "target": "place-category",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "children",
+        "title": "细分分类",
+        "items": [
+          {
+            "label": "全部文化传媒",
+            "target": "search"
+          },
+          {
+            "label": "新闻出版",
+            "target": "search"
+          },
+          {
+            "label": "广播电视",
+            "target": "search"
+          },
+          {
+            "label": "艺术团体",
+            "target": "search"
+          },
+          {
+            "label": "美术馆",
+            "target": "search"
+          },
+          {
+            "label": "展览馆",
+            "target": "search"
+          },
+          {
+            "label": "文化宫",
+            "target": "search"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "place-subcategory-11",
+    "title": "医疗",
+    "group": "places",
+    "coverage": "search",
+    "parent": "place-category",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
+    ],
+    "intent": "医疗采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "分类标签原样取项目资源；选择后返回原搜索草稿。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "返回分类",
+        "target": "place-category",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "children",
+        "title": "细分分类",
+        "items": [
+          {
+            "label": "全部医疗",
+            "target": "search"
+          },
+          {
+            "label": "综合医院",
+            "target": "search"
+          },
+          {
+            "label": "专科医院",
+            "target": "search"
+          },
+          {
+            "label": "诊所",
+            "target": "search"
+          },
+          {
+            "label": "药店",
+            "target": "search"
+          },
+          {
+            "label": "体检机构",
+            "target": "search"
+          },
+          {
+            "label": "疗养院",
+            "target": "search"
+          },
+          {
+            "label": "急救中心",
+            "target": "search"
+          },
+          {
+            "label": "疾控中心",
+            "target": "search"
+          },
+          {
+            "label": "医疗器械",
+            "target": "search"
+          },
+          {
+            "label": "医疗保健",
+            "target": "search"
+          },
+          {
+            "label": "核酸检测点",
+            "target": "search"
+          },
+          {
+            "label": "新冠疫苗接种点",
+            "target": "search"
+          },
+          {
+            "label": "风险点",
+            "target": "search"
+          },
+          {
+            "label": "方舱医院",
+            "target": "search"
+          },
+          {
+            "label": "发热门诊",
+            "target": "search"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "place-subcategory-12",
+    "title": "汽车服务",
+    "group": "places",
+    "coverage": "search",
+    "parent": "place-category",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
+    ],
+    "intent": "汽车服务采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "分类标签原样取项目资源；选择后返回原搜索草稿。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "返回分类",
+        "target": "place-category",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "children",
+        "title": "细分分类",
+        "items": [
+          {
+            "label": "全部汽车服务",
+            "target": "search"
+          },
+          {
+            "label": "汽车销售",
+            "target": "search"
+          },
+          {
+            "label": "汽车维修",
+            "target": "search"
+          },
+          {
+            "label": "汽车美容",
+            "target": "search"
+          },
+          {
+            "label": "汽车配件",
+            "target": "search"
+          },
+          {
+            "label": "汽车租赁",
+            "target": "search"
+          },
+          {
+            "label": "汽车检测场",
+            "target": "search"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "place-subcategory-13",
+    "title": "交通设施",
+    "group": "places",
+    "coverage": "search",
+    "parent": "place-category",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
+    ],
+    "intent": "交通设施采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "分类标签原样取项目资源；选择后返回原搜索草稿。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "返回分类",
+        "target": "place-category",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "children",
+        "title": "细分分类",
+        "items": [
+          {
+            "label": "全部交通设施",
+            "target": "search"
+          },
+          {
+            "label": "飞机场",
+            "target": "search"
+          },
+          {
+            "label": "火车站",
+            "target": "search"
+          },
+          {
+            "label": "地铁站",
+            "target": "search"
+          },
+          {
+            "label": "地铁线路",
+            "target": "search"
+          },
+          {
+            "label": "长途汽车站",
+            "target": "search"
+          },
+          {
+            "label": "公交车站",
+            "target": "search"
+          },
+          {
+            "label": "港口",
+            "target": "search"
+          },
+          {
+            "label": "停车场",
+            "target": "search"
+          },
+          {
+            "label": "停车区",
+            "target": "search"
+          },
+          {
+            "label": "停车位",
+            "target": "search"
+          },
+          {
+            "label": "加油加气站",
+            "target": "search"
+          },
+          {
+            "label": "服务区",
+            "target": "search"
+          },
+          {
+            "label": "收费站",
+            "target": "search"
+          },
+          {
+            "label": "桥",
+            "target": "search"
+          },
+          {
+            "label": "充电站",
+            "target": "search"
+          },
+          {
+            "label": "路侧停车位",
+            "target": "search"
+          },
+          {
+            "label": "普通停车位",
+            "target": "search"
+          },
+          {
+            "label": "接送点",
+            "target": "search"
+          },
+          {
+            "label": "电动自行车充电站",
+            "target": "search"
+          },
+          {
+            "label": "高速公路停车区",
+            "target": "search"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "place-subcategory-14",
+    "title": "金融",
+    "group": "places",
+    "coverage": "search",
+    "parent": "place-category",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
+    ],
+    "intent": "金融采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "分类标签原样取项目资源；选择后返回原搜索草稿。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "返回分类",
+        "target": "place-category",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "children",
+        "title": "细分分类",
+        "items": [
+          {
+            "label": "全部金融",
+            "target": "search"
+          },
+          {
+            "label": "银行",
+            "target": "search"
+          },
+          {
+            "label": "ATM",
+            "target": "search"
+          },
+          {
+            "label": "信用社",
+            "target": "search"
+          },
+          {
+            "label": "投资理财",
+            "target": "search"
+          },
+          {
+            "label": "典当行",
+            "target": "search"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "place-subcategory-15",
+    "title": "房地产",
+    "group": "places",
+    "coverage": "search",
+    "parent": "place-category",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
+    ],
+    "intent": "房地产采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "分类标签原样取项目资源；选择后返回原搜索草稿。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "返回分类",
+        "target": "place-category",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "children",
+        "title": "细分分类",
+        "items": [
+          {
+            "label": "全部房地产",
+            "target": "search"
+          },
+          {
+            "label": "写字楼",
+            "target": "search"
+          },
+          {
+            "label": "住宅区",
+            "target": "search"
+          },
+          {
+            "label": "宿舍",
+            "target": "search"
+          },
+          {
+            "label": "内部楼栋",
+            "target": "search"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "place-subcategory-16",
+    "title": "公司企业",
+    "group": "places",
+    "coverage": "search",
+    "parent": "place-category",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
+    ],
+    "intent": "公司企业采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "分类标签原样取项目资源；选择后返回原搜索草稿。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "返回分类",
+        "target": "place-category",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "children",
+        "title": "细分分类",
+        "items": [
+          {
+            "label": "全部公司企业",
+            "target": "search"
+          },
+          {
+            "label": "公司",
+            "target": "search"
+          },
+          {
+            "label": "园区",
+            "target": "search"
+          },
+          {
+            "label": "农林园艺",
+            "target": "search"
+          },
+          {
+            "label": "厂矿",
+            "target": "search"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "place-subcategory-17",
+    "title": "政府机构",
+    "group": "places",
+    "coverage": "search",
+    "parent": "place-category",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
+    ],
+    "intent": "政府机构采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "分类标签原样取项目资源；选择后返回原搜索草稿。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "返回分类",
+        "target": "place-category",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "children",
+        "title": "细分分类",
+        "items": [
+          {
+            "label": "全部政府机构",
+            "target": "search"
+          },
+          {
+            "label": "中央机构",
+            "target": "search"
+          },
+          {
+            "label": "各级政府",
+            "target": "search"
+          },
+          {
+            "label": "行政单位",
+            "target": "search"
+          },
+          {
+            "label": "公检法机构",
+            "target": "search"
+          },
+          {
+            "label": "涉外机构",
+            "target": "search"
+          },
+          {
+            "label": "党派团体",
+            "target": "search"
+          },
+          {
+            "label": "福利机构",
+            "target": "search"
+          },
+          {
+            "label": "政治教育机构",
+            "target": "search"
+          },
+          {
+            "label": "社会团体",
+            "target": "search"
+          },
+          {
+            "label": "民主党派",
+            "target": "search"
+          },
+          {
+            "label": "居民委员会",
+            "target": "search"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "place-subcategory-18",
+    "title": "出入口",
+    "group": "places",
+    "coverage": "search",
+    "parent": "place-category",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
+    ],
+    "intent": "出入口采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "分类标签原样取项目资源；选择后返回原搜索草稿。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "返回分类",
+        "target": "place-category",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "children",
+        "title": "细分分类",
+        "items": [
+          {
+            "label": "全部出入口",
+            "target": "search"
+          },
+          {
+            "label": "高速公路出口",
+            "target": "search"
+          },
+          {
+            "label": "高速公路入口",
+            "target": "search"
+          },
+          {
+            "label": "机场出口",
+            "target": "search"
+          },
+          {
+            "label": "机场入口",
+            "target": "search"
+          },
+          {
+            "label": "车站出口",
+            "target": "search"
+          },
+          {
+            "label": "车站入口",
+            "target": "search"
+          },
+          {
+            "label": "门",
+            "target": "search"
+          },
+          {
+            "label": "停车场出入口",
+            "target": "search"
+          },
+          {
+            "label": "自行车高速出口",
+            "target": "search"
+          },
+          {
+            "label": "自行车高速入口",
+            "target": "search"
+          },
+          {
+            "label": "自行车高速出入口",
+            "target": "search"
+          },
+          {
+            "label": "停车场出口",
+            "target": "search"
+          },
+          {
+            "label": "停车场入口",
+            "target": "search"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "place-subcategory-19",
+    "title": "自然地物",
+    "group": "places",
+    "coverage": "search",
+    "parent": "place-category",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
+    ],
+    "intent": "自然地物采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "分类标签原样取项目资源；选择后返回原搜索草稿。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "返回分类",
+        "target": "place-category",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "children",
+        "title": "细分分类",
+        "items": [
+          {
+            "label": "全部自然地物",
+            "target": "search"
+          },
+          {
+            "label": "岛屿",
+            "target": "search"
+          },
+          {
+            "label": "山峰",
+            "target": "search"
+          },
+          {
+            "label": "水系",
+            "target": "search"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "place-subcategory-20",
+    "title": "行政地标",
+    "group": "places",
+    "coverage": "search",
+    "parent": "place-category",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
+    ],
+    "intent": "行政地标采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "分类标签原样取项目资源；选择后返回原搜索草稿。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "返回分类",
+        "target": "place-category",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "children",
+        "title": "细分分类",
+        "items": [
+          {
+            "label": "全部行政地标",
+            "target": "search"
+          },
+          {
+            "label": "省",
+            "target": "search"
+          },
+          {
+            "label": "省级城市",
+            "target": "search"
+          },
+          {
+            "label": "城市",
+            "target": "search"
+          },
+          {
+            "label": "地级市",
+            "target": "search"
+          },
+          {
+            "label": "区县",
+            "target": "search"
+          },
+          {
+            "label": "商圈",
+            "target": "search"
+          },
+          {
+            "label": "乡镇",
+            "target": "search"
+          },
+          {
+            "label": "村庄",
+            "target": "search"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "place-subcategory-21",
+    "title": "门址",
+    "group": "places",
+    "coverage": "search",
+    "parent": "place-category",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
+    ],
+    "intent": "门址采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "分类标签原样取项目资源；选择后返回原搜索草稿。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "返回分类",
+        "target": "place-category",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "children",
+        "title": "细分分类",
+        "items": [
+          {
+            "label": "全部门址",
+            "target": "search"
+          },
+          {
+            "label": "门址点",
+            "target": "search"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  }
+]

@@ -9,8 +9,9 @@
   <style>{{CSS}}</style>
 </head>
 <body>
-  <header class="book-bar"><a class="wordmark" href="#cover">puntivia.</a><span class="book-label">DESIGN SYSTEM / {{VERSION}}</span><div class="book-actions"><button type="button" data-theme-toggle aria-pressed="false">样例：深色</button><button type="button" data-print>打印 / PDF</button></div></header>
-  <div class="book-layout">
+  <header class="book-bar"><a class="wordmark" href="#page/tools">puntivia.</a><span class="book-label">DESIGN SYSTEM / {{VERSION}}</span><nav class="book-modes" aria-label="手册视图"><a href="#page/tools" data-view-link="atlas">页面图册</a><a href="#cover" data-view-link="book">规范手册</a></nav><div class="book-actions"><button type="button" data-theme-toggle aria-pressed="false">样例：深色</button></div></header>
+  {{ATLAS}}
+  <div class="book-layout" id="book-layout">
     <aside class="book-nav"><div class="nav-title">光学图志</div><div class="nav-subtitle">Optical Atlas</div><nav aria-label="手册目录"><a href="#cover"><span>00</span>阅读起点</a>{{NAV}}</nav><div class="nav-status">方向已确认<br>扩展规范待评审<br>原生实现尚未迁移</div></aside>
     <main id="handbook-main">{{COVER}}{{CHAPTERS}}<footer class="book-end">Puntivia · Optical Atlas · {{VERSION}}<br>源文件摘要 {{DIGEST}} · 静态样例不代表原生验收</footer></main>
   </div>

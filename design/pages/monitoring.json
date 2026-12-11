@@ -1,0 +1,878 @@
+[
+  {
+    "id": "fences",
+    "title": "地理围栏",
+    "group": "monitoring",
+    "coverage": "fences",
+    "parent": "tools",
+    "layout": "editorial",
+    "tab": "tools",
+    "native": {
+      "android": [
+        "FENCES"
+      ],
+      "ios": [
+        "fences"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorGeofencePage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGeofencePage.java"
+    ],
+    "intent": "以任务状态统领区域列表，事件与独立定位回包分区呈现。选择状态与正在监测状态分别表达。",
+    "preserve": [
+      "多区域批次选择、独立判定与其他来源任务不混淆。",
+      "尚无事件不能显示成在外或已离开。",
+      "任务进行中不证明有新回调。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "停止监测",
+        "style": "danger"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "notice",
+        "id": "task",
+        "text": "2 个区域正在监测",
+        "detail": "返回或切换底栏会继续；关闭应用后不会自动恢复。",
+        "tone": "info"
+      },
+      {
+        "type": "results",
+        "id": "regions",
+        "title": "监测区域",
+        "items": [
+          {
+            "label": "湖滨范围",
+            "value": "在内",
+            "target": "fence-detail",
+            "stamp": "01",
+            "detail": "多边形 · 任务进行中"
+          },
+          {
+            "label": "参考范围",
+            "value": "尚无事件",
+            "target": "fence-detail",
+            "stamp": "02",
+            "detail": "圆形 · 半径 1000 m"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "selection",
+        "title": "本批次选择",
+        "items": [
+          {
+            "label": "湖滨范围",
+            "value": "已选择"
+          },
+          {
+            "label": "参考范围",
+            "value": "已选择"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "journal",
+        "title": "",
+        "items": [
+          {
+            "label": "历史区域",
+            "target": "fence-archive"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "callback",
+        "title": "最近围栏定位回包",
+        "items": [
+          {
+            "label": "接收时间",
+            "value": "14:32:07.602"
+          },
+          {
+            "label": "坐标系",
+            "value": "BD-09LL"
+          },
+          {
+            "label": "说明",
+            "value": "独立于进出事件，不代表事件触发位置"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "监测进行中",
+        "replace": {}
+      },
+      {
+        "id": "ready",
+        "label": "已选区域 / 未启动",
+        "replace": {
+          "task": [
+            {
+              "type": "notice",
+              "id": "task",
+              "text": "已选择 2 个区域",
+              "detail": "启动后为本批次创建固定监测任务。",
+              "tone": "info"
+            }
+          ],
+          "callback": []
+        },
+        "actions": [
+          {
+            "label": "开始监测",
+            "style": "primary"
+          }
+        ]
+      },
+      {
+        "id": "empty",
+        "label": "没有可用区域",
+        "replace": {
+          "regions": [
+            {
+              "type": "empty",
+              "id": "regions",
+              "text": "暂无可用区域",
+              "detail": "在地图绘制中创建圆形或多边形。",
+              "actions": [
+                {
+                  "label": "地图绘制",
+                  "target": "objects",
+                  "style": "primary"
+                }
+              ]
+            }
+          ],
+          "selection": [],
+          "task": [],
+          "callback": []
+        },
+        "actions": [
+          {
+            "label": "开始监测",
+            "style": "primary",
+            "disabled": true
+          }
+        ]
+      },
+      {
+        "id": "failed",
+        "label": "监测失败",
+        "replace": {
+          "task": [
+            {
+              "type": "notice",
+              "id": "task",
+              "text": "监测未能启动",
+              "detail": "保留区域选择及权限或 SDK 的实际失败原因。",
+              "tone": "danger"
+            }
+          ],
+          "callback": []
+        },
+        "actions": [
+          {
+            "label": "重试监测",
+            "style": "primary"
+          }
+        ]
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "fence-detail",
+    "title": "区域监测记录",
+    "group": "monitoring",
+    "coverage": "fence-detail",
+    "parent": "fences",
+    "layout": "editorial",
+    "tab": "tools",
+    "native": {
+      "android": [
+        "FENCE_DETAIL"
+      ],
+      "ios": [
+        "fenceDetail"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorGeofencePage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGeofencePage.java"
+    ],
+    "intent": "区域监测记录采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "区域身份、每次监测记录和分页。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "geometry",
+        "id": "shape",
+        "shape": "polygon",
+        "caption": "湖滨范围"
+      },
+      {
+        "type": "rows",
+        "id": "identity",
+        "title": "区域信息",
+        "items": [
+          {
+            "label": "来源坐标系",
+            "value": "BD-09LL"
+          },
+          {
+            "label": "监测规则",
+            "value": "进入、离开、停留"
+          },
+          {
+            "label": "原始坐标",
+            "target": "object-coordinates"
+          }
+        ]
+      },
+      {
+        "type": "journal",
+        "id": "runs",
+        "title": "监测记录",
+        "items": [
+          {
+            "label": "本次监测",
+            "value": "12 min",
+            "target": "fence-record",
+            "stamp": "14:20",
+            "detail": "进行中 · 2 次进入 / 1 次离开"
+          },
+          {
+            "label": "此前监测",
+            "value": "24 min",
+            "target": "fence-record",
+            "stamp": "昨天",
+            "detail": "已停止 · 1 次进入 / 1 次离开"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "more",
+        "items": [
+          {
+            "label": "加载更多",
+            "style": "secondary"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "有监测记录",
+        "replace": {}
+      },
+      {
+        "id": "empty",
+        "label": "尚无记录",
+        "replace": {
+          "runs": [
+            {
+              "type": "empty",
+              "id": "runs",
+              "text": "尚无监测记录",
+              "detail": "区域存在；开始监测后记录本次过程。"
+            }
+          ],
+          "more": []
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "fence-archive",
+    "title": "历史区域",
+    "group": "monitoring",
+    "coverage": "fence-archive",
+    "parent": "fences",
+    "layout": "editorial",
+    "tab": "tools",
+    "native": {
+      "android": [
+        "FENCE_ARCHIVE"
+      ],
+      "ios": [
+        "fenceArchive"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorGeofencePage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGeofencePage.java"
+    ],
+    "intent": "历史区域采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "已删和会话结束区域的记录、旧无关联记录。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "text",
+        "id": "scope",
+        "text": "查看已删除或此前会话区域的监测记录。"
+      },
+      {
+        "type": "journal",
+        "id": "regions",
+        "items": [
+          {
+            "label": "旧公园范围",
+            "target": "fence-detail",
+            "stamp": "面",
+            "detail": "区域已删除 · 3 次监测"
+          },
+          {
+            "label": "未关联区域的旧记录",
+            "target": "fence-record",
+            "stamp": "—",
+            "detail": "原区域信息未保存，保留原始事件"
+          }
+        ]
+      },
+      {
+        "type": "pagination",
+        "id": "paging",
+        "value": "1 / 2"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "历史区域",
+        "replace": {}
+      },
+      {
+        "id": "empty",
+        "label": "没有历史区域",
+        "replace": {
+          "regions": [
+            {
+              "type": "empty",
+              "id": "regions",
+              "text": "暂无历史区域",
+              "detail": ""
+            }
+          ],
+          "paging": []
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "fence-record",
+    "title": "围栏事件详情",
+    "group": "monitoring",
+    "coverage": "fence-record",
+    "parent": "fence-detail",
+    "layout": "editorial",
+    "tab": "tools",
+    "native": {
+      "android": [
+        "FENCE_RECORD"
+      ],
+      "ios": [
+        "fenceRecord"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorGeofencePage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGeofencePage.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorFenceRecord.swift"
+    ],
+    "intent": "围栏事件详情采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "进入、离开、停留按实际事件表达。",
+      "观测时长不能写成完整实际停留；缺失进入与未离开分别呈现。",
+      "事件触发定位和独立定位回包严格分开。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "notice",
+        "id": "status",
+        "text": "本次监测仍在进行",
+        "detail": "湖滨范围 · 本次在内观测 8 分 12 秒",
+        "tone": "info"
+      },
+      {
+        "type": "timeline",
+        "id": "events",
+        "title": "事件过程",
+        "items": [
+          {
+            "time": "14:20:00",
+            "label": "开始监测",
+            "detail": "任务身份固定，区域独立判定"
+          },
+          {
+            "time": "14:24:10",
+            "label": "进入区域",
+            "detail": "收到进入事件"
+          },
+          {
+            "time": "14:29:10",
+            "label": "停留事件",
+            "detail": "SDK 报告停留"
+          },
+          {
+            "time": "14:32:22",
+            "label": "尚未离开",
+            "detail": "只累计本次已有记录的在内观测"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "trigger",
+        "title": "触发定位",
+        "items": [
+          {
+            "label": "坐标",
+            "value": "120.158223, 30.256295",
+            "mono": true
+          },
+          {
+            "label": "坐标系",
+            "value": "BD-09LL"
+          },
+          {
+            "label": "SDK 事件时间",
+            "value": "14:29:09.800"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "technical",
+        "title": "原始记录",
+        "items": [
+          {
+            "label": "事件类型",
+            "value": "停留"
+          },
+          {
+            "label": "SDK 围栏标识",
+            "value": "example-region-01",
+            "mono": true
+          },
+          {
+            "label": "本次监测标识",
+            "value": "example-run-01",
+            "mono": true
+          },
+          {
+            "label": "记录原因",
+            "value": "正常事件"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "进入后仍在内",
+        "replace": {}
+      },
+      {
+        "id": "no-enter",
+        "label": "未观察到进入",
+        "replace": {
+          "status": [
+            {
+              "type": "notice",
+              "id": "status",
+              "text": "未观察到进入",
+              "detail": "保留离开事件，完整停留时长无法确定。",
+              "tone": "warning"
+            }
+          ],
+          "events": [
+            {
+              "type": "timeline",
+              "id": "events",
+              "items": [
+                {
+                  "time": "14:20:00",
+                  "label": "开始监测"
+                },
+                {
+                  "time": "14:22:12",
+                  "label": "离开区域",
+                  "detail": "此前进入事件未保留"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "stopped",
+        "label": "主动停止 / 未观察到离开",
+        "replace": {
+          "status": [
+            {
+              "type": "notice",
+              "id": "status",
+              "text": "监测已停止",
+              "detail": "停止前未检测到离开；显示本次在内观测，不推测真实离开时间。",
+              "tone": "info"
+            }
+          ]
+        }
+      },
+      {
+        "id": "interrupted",
+        "label": "任务中断",
+        "replace": {
+          "status": [
+            {
+              "type": "notice",
+              "id": "status",
+              "text": "监测中断",
+              "detail": "保留实际中断原因与最后观测；缺少结束时刻时明确标记。",
+              "tone": "warning"
+            }
+          ]
+        }
+      },
+      {
+        "id": "no-trigger",
+        "label": "没有触发定位",
+        "replace": {
+          "trigger": [
+            {
+              "type": "notice",
+              "id": "trigger",
+              "text": "SDK 未提供触发定位",
+              "detail": "不会使用最近一次围栏定位回包补填。",
+              "tone": "info"
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "background",
+    "title": "后台定位",
+    "group": "monitoring",
+    "coverage": "background",
+    "parent": "tools",
+    "layout": "editorial",
+    "tab": "tools",
+    "native": {
+      "android": [
+        "SERVICES"
+      ],
+      "ios": [
+        "services"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorBackgroundPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorBackgroundPage.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorBackgroundTask.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorBackgroundTask.java"
+    ],
+    "intent": "突出最近真实回调和本次任务身份，统计置于稳定的阅读区域；活跃光只表达任务仍在运行。",
+    "preserve": [
+      "显式任务生命周期、最近回调、计数、手动停止。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "结束任务",
+        "style": "danger"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "notice",
+        "id": "status",
+        "text": "任务进行中",
+        "detail": "离开页面、切换底栏或退到后台均继续。",
+        "tone": "info"
+      },
+      {
+        "type": "readout",
+        "id": "latest",
+        "title": "最近收到",
+        "values": [
+          "14:32:07"
+        ],
+        "detail": "开始于 14:20:00 · 最近实际回调"
+      },
+      {
+        "type": "stats",
+        "id": "counts",
+        "items": [
+          {
+            "label": "已采用",
+            "value": "124"
+          },
+          {
+            "label": "已丢弃",
+            "value": "6"
+          },
+          {
+            "label": "未能定位",
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "current",
+        "title": "本次采集",
+        "items": [
+          {
+            "label": "后台期间收到",
+            "value": "86 次"
+          },
+          {
+            "label": "开始时间",
+            "value": "14:20:00"
+          },
+          {
+            "label": "结束时间",
+            "value": "尚未结束"
+          },
+          {
+            "label": "本次定位记录",
+            "target": "background-records"
+          }
+        ]
+      },
+      {
+        "type": "journal",
+        "id": "previous",
+        "title": "此前采集",
+        "items": [
+          {
+            "label": "昨天 16:05",
+            "target": "background-records",
+            "detail": "已手动结束 · 42 条采用记录"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "任务进行中",
+        "replace": {}
+      },
+      {
+        "id": "idle",
+        "label": "没有当前任务",
+        "replace": {
+          "status": [
+            {
+              "type": "notice",
+              "id": "status",
+              "text": "后台定位未运行",
+              "detail": "",
+              "tone": "info"
+            }
+          ],
+          "latest": [],
+          "counts": [],
+          "current": []
+        },
+        "actions": [
+          {
+            "label": "开始任务",
+            "style": "primary"
+          }
+        ]
+      },
+      {
+        "id": "waiting",
+        "label": "尚无回调",
+        "replace": {
+          "latest": [
+            {
+              "type": "empty",
+              "id": "latest",
+              "text": "尚未收到定位回调",
+              "detail": "任务仍在运行，等待实际位置。"
+            }
+          ],
+          "counts": [
+            {
+              "type": "stats",
+              "id": "counts",
+              "items": [
+                {
+                  "label": "已采用",
+                  "value": "0"
+                },
+                {
+                  "label": "已丢弃",
+                  "value": "0"
+                },
+                {
+                  "label": "未能定位",
+                  "value": "0"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "ended",
+        "label": "任务已结束",
+        "replace": {
+          "status": [
+            {
+              "type": "notice",
+              "id": "status",
+              "text": "任务已结束",
+              "detail": "手动停止 · 记录仍可查看。",
+              "tone": "info"
+            }
+          ],
+          "current": [
+            {
+              "type": "rows",
+              "id": "current",
+              "title": "本次采集",
+              "items": [
+                {
+                  "label": "开始时间",
+                  "value": "14:20:00"
+                },
+                {
+                  "label": "结束时间",
+                  "value": "14:35:00"
+                },
+                {
+                  "label": "本次定位记录",
+                  "target": "background-records"
+                }
+              ]
+            }
+          ]
+        },
+        "actions": [
+          {
+            "label": "开始新任务",
+            "style": "primary"
+          }
+        ]
+      },
+      {
+        "id": "interrupted",
+        "label": "进程中断",
+        "replace": {
+          "status": [
+            {
+              "type": "notice",
+              "id": "status",
+              "text": "上次任务未正常结束",
+              "detail": "实际结束时刻未知；不会自动续接。",
+              "tone": "warning"
+            }
+          ],
+          "current": [
+            {
+              "type": "rows",
+              "id": "current",
+              "title": "本次采集",
+              "items": [
+                {
+                  "label": "开始时间",
+                  "value": "14:20:00"
+                },
+                {
+                  "label": "结束时间",
+                  "value": "无法确定"
+                },
+                {
+                  "label": "本次定位记录",
+                  "target": "background-records"
+                }
+              ]
+            }
+          ]
+        },
+        "actions": [
+          {
+            "label": "开始新任务",
+            "style": "primary"
+          }
+        ]
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  }
+]

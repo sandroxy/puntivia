@@ -1,20 +1,20 @@
 # Puntivia visual design system
 
-**Optical Atlas · 1.0.0**
+**Optical Atlas**
 
-A spatial instrument with the editorial character of an atlas. The system combines deliberate composition, precise relationships between readings, jade glass and warm champagne light.
+An editorial atlas with precise instruments, jade glass and warm champagne light. The direction is accepted; extended components and page designs remain proposals for visual review. Native UI migration is a separate milestone.
 
-The visual direction has been accepted. The extended components, light appearance and page patterns in this edition are proposals for visual review, not evidence of a completed native migration. Chinese chapters are the authoritative design guidance; stable English identifiers connect tokens, patterns and native implementations.
+Open `.build/design-handbook/index.html` for the current offline handbook and page atlas. Chinese Markdown defines design intent, JSON defines values and page content, and shared HTML components render the examples. See [the guide](README.md), [tokens](tokens/optical-atlas.tokens.json), [coverage](patterns/coverage.json) and [validation](implementation/validation.md).
 
-Start with [the guide](README.md), [platform mapping](implementation/platforms.md) and [acceptance criteria](implementation/validation.md). Source values live in [the token file](tokens/optical-atlas.tokens.json); [coverage](patterns/coverage.json) maps both native page enums and map contexts to design patterns.
+The current atlas contains **144 page and substate concepts with 333 state views**, mapped to all 49 Android and 44 iOS page identifiers plus map contexts, sheets and confirmations. Switch platform, state, width, text scale, appearance and accent; read the rationale, preserved relationships and permitted adaptation beside each page. [Page maintenance](pages/README.md) describes authored sources, functional-source fingerprints and retirement. These are complete visual references with example data, not a working product or device acceptance evidence.
 
 ```sh
 python3 -m venv .build/design-handbook-tools
 .build/design-handbook-tools/bin/python -m pip install -r design/handbook/requirements.txt
 .build/design-handbook-tools/bin/python design/handbook/build.py --check
-.build/design-handbook-tools/bin/python design/handbook/build.py --pdf
+.build/design-handbook-tools/bin/python design/handbook/build.py
 ```
 
-Python 3.10+ is required. PDF export uses an existing Chrome/Chromium installation; HTML generation does not need a browser. Open `.build/design-handbook/index.html` directly for the offline handbook. Generated HTML, PDF and ZIP packages stay outside Git. Review references and required assets are versioned inputs.
+Python 3.10+ is required. Keep one current HTML build and its required assets. PDF, screenshots, ZIP archives and versioned output copies are not maintained. Retire replaced outputs and unused assets; keep source history in Git. Generated output stays in `.build/`.
 
-SDK basemaps, official route/transit colors, geometry and attribution are external constraints. This system governs application-owned overlays and interface elements. Existing functionality, coordinate semantics, privacy ownership and task lifecycles remain authoritative. Native visual validation is a separate milestone.
+Accepted design changes must update the relevant source. Content and platform adaptation follow documented conditions. SDK basemaps, official route/transit colors, geometry and attribution remain external constraints. Existing functionality, privacy ownership and task lifecycles remain authoritative.

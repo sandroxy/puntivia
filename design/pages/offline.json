@@ -1,0 +1,832 @@
+[
+  {
+    "id": "offline",
+    "title": "离线底图",
+    "group": "offline",
+    "coverage": "offline",
+    "parent": "tools",
+    "layout": "editorial",
+    "tab": "tools",
+    "native": {
+      "android": [
+        "OFFLINE_MAPS"
+      ],
+      "ios": [
+        "offline"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorOfflinePage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorOfflinePage.java"
+    ],
+    "intent": "以城市与实际资源状态组成清晰的资源书架。进度是细长刻度，已可用资源保持平静，避免把下载百分比当成可用标识。",
+    "preserve": [
+      "城市目录、热区、本地包和状态都来自 SDK。",
+      "下载状态跨页面保持；应用退到后台时遵循 SDK 与系统能力。",
+      "离线底图不等于离线检索、路线或离线定位。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "field",
+        "id": "city-search",
+        "label": "搜索城市",
+        "value": "杭州"
+      },
+      {
+        "type": "progress",
+        "id": "local",
+        "title": "本地与下载中",
+        "items": [
+          {
+            "label": "杭州市",
+            "status": "可用",
+            "detail": "大小与版本按 SDK 返回值显示",
+            "actions": [
+              {
+                "label": "查看",
+                "target": "offline-city",
+                "style": "secondary"
+              }
+            ]
+          },
+          {
+            "label": "宁波市",
+            "status": "正在下载 · 42%",
+            "value": 42,
+            "detail": "离开本页后继续",
+            "actions": [
+              {
+                "label": "暂停",
+                "style": "secondary"
+              },
+              {
+                "label": "详情",
+                "target": "offline-city",
+                "style": "secondary"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "catalog",
+        "title": "城市目录",
+        "items": [
+          {
+            "label": "热门城市",
+            "target": "offline-hot"
+          },
+          {
+            "label": "全国城市",
+            "target": "offline-catalog"
+          }
+        ]
+      },
+      {
+        "type": "notice",
+        "id": "scope",
+        "text": "仅用于地图底图",
+        "detail": "地点检索、路线规划和定位不因此具备离线能力。",
+        "tone": "info"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "已有资源与下载",
+        "replace": {}
+      },
+      {
+        "id": "empty",
+        "label": "未下载底图",
+        "replace": {
+          "local": [
+            {
+              "type": "empty",
+              "id": "local",
+              "text": "还没有离线底图",
+              "detail": "从城市目录选择需要保存的地图。"
+            }
+          ]
+        }
+      },
+      {
+        "id": "loading",
+        "label": "读取城市目录",
+        "replace": {
+          "catalog": [
+            {
+              "type": "notice",
+              "id": "catalog",
+              "text": "正在读取城市目录",
+              "detail": "",
+              "tone": "info"
+            }
+          ]
+        }
+      },
+      {
+        "id": "search-empty",
+        "label": "没有匹配城市",
+        "replace": {
+          "local": [
+            {
+              "type": "empty",
+              "id": "local",
+              "text": "没有匹配的城市",
+              "detail": "检查城市名称或浏览全国目录。"
+            }
+          ]
+        }
+      },
+      {
+        "id": "failed",
+        "label": "SDK 资源读取失败",
+        "replace": {
+          "local": [
+            {
+              "type": "notice",
+              "id": "local",
+              "text": "暂时无法读取离线资源",
+              "detail": "显示 SDK 的实际失败原因，允许重新读取。",
+              "tone": "danger"
+            },
+            {
+              "type": "actions",
+              "id": "retry",
+              "items": [
+                {
+                  "label": "重试",
+                  "style": "secondary"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "offline-catalog",
+    "title": "全国城市",
+    "group": "offline",
+    "coverage": "offline",
+    "parent": "offline",
+    "layout": "editorial",
+    "tab": "tools",
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorOfflinePage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorOfflinePage.java"
+    ],
+    "intent": "全国城市采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "目录按 SDK 实际层级和顺序展示，示例地区不是硬编码范围。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "field",
+        "id": "search",
+        "label": "搜索城市",
+        "value": ""
+      },
+      {
+        "type": "rows",
+        "id": "provinces",
+        "title": "按省份浏览",
+        "items": [
+          {
+            "label": "北京市",
+            "target": "offline-province"
+          },
+          {
+            "label": "上海市",
+            "target": "offline-province"
+          },
+          {
+            "label": "浙江省",
+            "target": "offline-province"
+          },
+          {
+            "label": "江苏省",
+            "target": "offline-province"
+          },
+          {
+            "label": "安徽省",
+            "target": "offline-province"
+          },
+          {
+            "label": "福建省",
+            "target": "offline-province"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "id": "catalog-source",
+        "text": "目录按 SDK 返回的完整省市集合继续排列。"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "offline-hot",
+    "title": "热门城市",
+    "group": "offline",
+    "coverage": "offline",
+    "parent": "offline",
+    "layout": "editorial",
+    "tab": "tools",
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorOfflinePage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorOfflinePage.java"
+    ],
+    "intent": "热门城市采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "热门城市集合来自 SDK；名称、包大小和状态按实际返回值。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "results",
+        "id": "cities",
+        "items": [
+          {
+            "label": "杭州市",
+            "target": "offline-city",
+            "stamp": "01",
+            "detail": "已下载 · 可用"
+          },
+          {
+            "label": "北京市",
+            "target": "offline-city",
+            "stamp": "02",
+            "detail": "未下载"
+          },
+          {
+            "label": "上海市",
+            "target": "offline-city",
+            "stamp": "03",
+            "detail": "未下载"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "offline-province",
+    "title": "浙江省",
+    "group": "offline",
+    "coverage": "offline",
+    "parent": "offline-catalog",
+    "layout": "editorial",
+    "tab": "tools",
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorOfflinePage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorOfflinePage.java"
+    ],
+    "intent": "浙江省采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "本地记录、城市目录、SDK省包标识、动作与删除确认。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "province-package",
+        "title": "省级资源",
+        "items": [
+          {
+            "label": "省级地图包",
+            "value": "SDK 有提供时显示",
+            "target": "offline-city"
+          }
+        ]
+      },
+      {
+        "type": "results",
+        "id": "cities",
+        "items": [
+          {
+            "label": "杭州市",
+            "target": "offline-city",
+            "stamp": "01",
+            "detail": "包大小与本地状态按实际显示"
+          },
+          {
+            "label": "宁波市",
+            "target": "offline-city",
+            "stamp": "02",
+            "detail": "包大小与本地状态按实际显示"
+          },
+          {
+            "label": "温州市",
+            "target": "offline-city",
+            "stamp": "03",
+            "detail": "包大小与本地状态按实际显示"
+          },
+          {
+            "label": "嘉兴市",
+            "target": "offline-city",
+            "stamp": "04",
+            "detail": "包大小与本地状态按实际显示"
+          },
+          {
+            "label": "湖州市",
+            "target": "offline-city",
+            "stamp": "05",
+            "detail": "包大小与本地状态按实际显示"
+          },
+          {
+            "label": "绍兴市",
+            "target": "offline-city",
+            "stamp": "06",
+            "detail": "包大小与本地状态按实际显示"
+          },
+          {
+            "label": "金华市",
+            "target": "offline-city",
+            "stamp": "07",
+            "detail": "包大小与本地状态按实际显示"
+          },
+          {
+            "label": "衢州市",
+            "target": "offline-city",
+            "stamp": "08",
+            "detail": "包大小与本地状态按实际显示"
+          },
+          {
+            "label": "舟山市",
+            "target": "offline-city",
+            "stamp": "09",
+            "detail": "包大小与本地状态按实际显示"
+          },
+          {
+            "label": "台州市",
+            "target": "offline-city",
+            "stamp": "10",
+            "detail": "包大小与本地状态按实际显示"
+          },
+          {
+            "label": "丽水市",
+            "target": "offline-city",
+            "stamp": "11",
+            "detail": "包大小与本地状态按实际显示"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "有省级资源",
+        "replace": {}
+      },
+      {
+        "id": "cities-only",
+        "label": "SDK 未提供省级包",
+        "replace": {
+          "province-package": []
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "offline-city",
+    "title": "杭州市 · 离线底图",
+    "group": "offline",
+    "coverage": "offline",
+    "parent": "offline",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorOfflinePage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorOfflinePage.java"
+    ],
+    "intent": "杭州市 · 离线底图采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "同一城市详情随状态变化更新，不反复弹出新页面。",
+      "可下载、暂停、继续、更新、移除只在 SDK 支持的状态出现。",
+      "进度为 100% 与可用是两个不同状态。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "收起",
+        "target": "offline",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "progress",
+        "id": "package",
+        "items": [
+          {
+            "label": "杭州市",
+            "status": "已下载 · 可用",
+            "detail": "当前版本可用于底图；更新时间和大小以 SDK 为准"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "facts",
+        "title": "资源信息",
+        "items": [
+          {
+            "label": "城市标识",
+            "value": "SDK 城市 ID"
+          },
+          {
+            "label": "已下载大小",
+            "value": "按 SDK 返回值"
+          },
+          {
+            "label": "可用状态",
+            "value": "已导入"
+          },
+          {
+            "label": "可更新",
+            "value": "当前没有更新"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "remove",
+        "items": [
+          {
+            "label": "移除本地资源",
+            "target": "offline-remove",
+            "style": "danger"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "可用",
+        "replace": {}
+      },
+      {
+        "id": "not-downloaded",
+        "label": "尚未下载",
+        "replace": {
+          "package": [
+            {
+              "type": "progress",
+              "id": "package",
+              "items": [
+                {
+                  "label": "杭州市",
+                  "status": "未下载",
+                  "detail": "确认包大小后开始下载",
+                  "actions": [
+                    {
+                      "label": "下载",
+                      "style": "primary"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "remove": [],
+          "facts": [
+            {
+              "type": "rows",
+              "id": "facts",
+              "title": "资源信息",
+              "items": [
+                {
+                  "label": "资源大小",
+                  "value": "以 SDK 目录显示值为准"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "downloading",
+        "label": "下载中",
+        "replace": {
+          "package": [
+            {
+              "type": "progress",
+              "id": "package",
+              "items": [
+                {
+                  "label": "杭州市",
+                  "status": "正在下载 · 42%",
+                  "value": 42,
+                  "actions": [
+                    {
+                      "label": "暂停",
+                      "style": "secondary"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "facts": [
+            {
+              "type": "rows",
+              "id": "facts",
+              "title": "资源信息",
+              "items": [
+                {
+                  "label": "可用状态",
+                  "value": "尚未导入"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "waiting",
+        "label": "等待下载",
+        "replace": {
+          "package": [
+            {
+              "type": "notice",
+              "id": "package",
+              "text": "等待下载",
+              "detail": "按 SDK 队列状态显示。",
+              "tone": "info"
+            }
+          ],
+          "facts": []
+        }
+      },
+      {
+        "id": "paused",
+        "label": "已暂停",
+        "replace": {
+          "package": [
+            {
+              "type": "progress",
+              "id": "package",
+              "items": [
+                {
+                  "label": "杭州市",
+                  "status": "已暂停 · 42%",
+                  "value": 42,
+                  "actions": [
+                    {
+                      "label": "继续下载",
+                      "style": "primary"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "facts": []
+        }
+      },
+      {
+        "id": "importing",
+        "label": "下载完成 / 尚未可用",
+        "replace": {
+          "package": [
+            {
+              "type": "progress",
+              "id": "package",
+              "items": [
+                {
+                  "label": "杭州市",
+                  "status": "正在导入",
+                  "value": 100,
+                  "detail": "100% 只代表传输结束；导入完成后才标记可用。"
+                }
+              ]
+            }
+          ],
+          "facts": [
+            {
+              "type": "rows",
+              "id": "facts",
+              "title": "资源信息",
+              "items": [
+                {
+                  "label": "可用状态",
+                  "value": "等待 SDK 确认"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "update",
+        "label": "SDK 报告可更新",
+        "replace": {
+          "package": [
+            {
+              "type": "progress",
+              "id": "package",
+              "items": [
+                {
+                  "label": "杭州市",
+                  "status": "可用 · 有更新",
+                  "actions": [
+                    {
+                      "label": "更新",
+                      "style": "primary"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "failed",
+        "label": "下载或导入失败",
+        "replace": {
+          "package": [
+            {
+              "type": "notice",
+              "id": "package",
+              "text": "资源处理失败",
+              "detail": "保留 SDK 返回的状态与原本已可用的资源信息。",
+              "tone": "danger"
+            },
+            {
+              "type": "actions",
+              "id": "retry",
+              "items": [
+                {
+                  "label": "重试",
+                  "style": "secondary"
+                }
+              ]
+            }
+          ],
+          "facts": [
+            {
+              "type": "rows",
+              "id": "facts",
+              "title": "资源信息",
+              "items": [
+                {
+                  "label": "可用状态",
+                  "value": "以 SDK 实际状态为准"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "offline-remove",
+    "title": "移除本地底图",
+    "group": "offline",
+    "coverage": "offline",
+    "parent": "offline-city",
+    "layout": "dialog",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorOfflinePage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorOfflinePage.java"
+    ],
+    "intent": "移除本地底图采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "本地记录、城市目录、SDK省包标识、动作与删除确认。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "取消",
+        "target": "offline-city",
+        "style": "secondary"
+      },
+      {
+        "label": "移除",
+        "target": "offline",
+        "style": "danger"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "text",
+        "id": "warning",
+        "text": "移除杭州市已下载的地图资源。再次查看时仍可使用在线底图；需要离线使用时可以重新下载。"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  }
+]

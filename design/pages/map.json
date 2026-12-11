@@ -1,0 +1,990 @@
+[
+  {
+    "id": "map",
+    "title": "地图",
+    "group": "map",
+    "coverage": "map-contexts",
+    "parent": null,
+    "layout": "map",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorMapScreen.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapReadings.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapReadings.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapContext.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapContext.java"
+    ],
+    "intent": "让真实地图保持主场，应用界面集中为顶部搜索、侧边工具和一整块玉色读数面。暖光只落在定位操作与读数边缘。",
+    "preserve": [
+      "底图、道路、公交颜色与 SDK 归属保持官方呈现。",
+      "设备点、选点和当前卡片始终对应同一个明确上下文。",
+      "比例尺与归属位置独立于卡片高度。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "readout",
+        "id": "position",
+        "title": "当前位置",
+        "values": [
+          "120.158223",
+          "30.256295"
+        ],
+        "units": [
+          "E",
+          "N"
+        ],
+        "detail": "WGS-84 · 经度在前，纬度在后",
+        "actions": [
+          {
+            "label": "复制坐标",
+            "style": "secondary",
+            "icon": "copy"
+          },
+          {
+            "label": "查看详情",
+            "target": "map-expanded",
+            "style": "secondary"
+          }
+        ],
+        "technical": true
+      },
+      {
+        "type": "rows",
+        "id": "live",
+        "title": "",
+        "items": [
+          {
+            "label": "水平精度",
+            "value": "±18 m"
+          },
+          {
+            "label": "连续定位",
+            "value": "运行中",
+            "hint": "最近收到 14:32:07 · 2.0 s"
+          },
+          {
+            "label": "所选对象",
+            "value": "设备位置"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "新鲜设备位置",
+        "replace": {}
+      },
+      {
+        "id": "waiting",
+        "label": "等待首个位置",
+        "replace": {
+          "position": [
+            {
+              "type": "empty",
+              "id": "position",
+              "text": "正在获取位置",
+              "detail": "尚无可用坐标；首个位置等待上限 15 s。",
+              "icon": "locate-fixed"
+            }
+          ],
+          "live": [
+            {
+              "type": "rows",
+              "id": "live",
+              "title": "",
+              "items": [
+                {
+                  "label": "定位请求",
+                  "value": "进行中"
+                },
+                {
+                  "label": "最近收到",
+                  "value": "尚无回调"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "stale",
+        "label": "旧位置 / 已过期",
+        "replace": {
+          "live": [
+            {
+              "type": "notice",
+              "id": "live",
+              "text": "位置已过期",
+              "detail": "最后收到 14:30:12；保留旧坐标并明确标记。",
+              "tone": "warning"
+            },
+            {
+              "type": "actions",
+              "id": "retry",
+              "items": [
+                {
+                  "label": "重新定位",
+                  "style": "primary"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "denied",
+        "label": "权限不可用",
+        "replace": {
+          "position": [
+            {
+              "type": "empty",
+              "id": "position",
+              "text": "需要定位权限",
+              "detail": "可在地图上选点，或到系统设置调整定位权限。",
+              "actions": [
+                {
+                  "label": "查看权限",
+                  "target": "access",
+                  "style": "primary"
+                }
+              ]
+            }
+          ],
+          "live": []
+        }
+      },
+      {
+        "id": "failure",
+        "label": "本次定位失败",
+        "replace": {
+          "live": [
+            {
+              "type": "notice",
+              "id": "live",
+              "text": "未能取得新位置",
+              "detail": "保留现有位置；错误详情展示实际请求原因。",
+              "tone": "danger"
+            },
+            {
+              "type": "actions",
+              "id": "retry",
+              "items": [
+                {
+                  "label": "重试定位",
+                  "style": "primary"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "map-expanded",
+    "title": "设备位置详情",
+    "group": "map",
+    "coverage": "map-contexts",
+    "parent": "map",
+    "layout": "map",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorMapScreen.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapReadings.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapReadings.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapContext.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapContext.java"
+    ],
+    "intent": "设备位置详情采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "摘要和展开详情属于同一个设备位置。",
+      "采样与接收分开，未知字段不补零。",
+      "展开只改变面板，不自动缩放或移动地图。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "readout",
+        "id": "position",
+        "title": "当前位置",
+        "values": [
+          "120.158223",
+          "30.256295"
+        ],
+        "units": [
+          "E",
+          "N"
+        ],
+        "detail": "WGS-84 · 经度在前，纬度在后",
+        "actions": [
+          {
+            "label": "复制坐标",
+            "style": "secondary",
+            "icon": "copy"
+          },
+          {
+            "label": "查看详情",
+            "target": "map-expanded",
+            "style": "secondary"
+          }
+        ],
+        "technical": true
+      },
+      {
+        "type": "readout",
+        "id": "accuracy",
+        "title": "水平精度",
+        "values": [
+          "±18"
+        ],
+        "unit": "m",
+        "scale": true
+      },
+      {
+        "type": "rows",
+        "id": "observations",
+        "title": "现场观测",
+        "items": [
+          {
+            "label": "设备朝向",
+            "value": "042°"
+          },
+          {
+            "label": "行进方向",
+            "value": "未提供"
+          },
+          {
+            "label": "速度",
+            "value": "0.8 m/s"
+          },
+          {
+            "label": "海拔",
+            "value": "12.4 m"
+          },
+          {
+            "label": "室内状态",
+            "value": "室外"
+          },
+          {
+            "label": "建筑与楼层",
+            "value": "未提供"
+          },
+          {
+            "label": "卫星观测",
+            "value": "依实际回包显示"
+          }
+        ]
+      },
+      {
+        "type": "timeline",
+        "id": "timing",
+        "title": "采样与接收",
+        "items": [
+          {
+            "time": "14:32:07.418",
+            "label": "采样时间",
+            "detail": "此位置的实际采样时刻"
+          },
+          {
+            "time": "14:32:07.602",
+            "label": "接收时间",
+            "detail": "间隔 184 ms · 不等同于网络耗时"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "address",
+        "title": "地址",
+        "items": [
+          {
+            "label": "浙江省杭州市上城区湖滨路",
+            "target": "address-details",
+            "hint": "地址查询基于此处显示的点"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "place-actions",
+        "items": [
+          {
+            "label": "周边检索",
+            "target": "search",
+            "style": "secondary"
+          },
+          {
+            "label": "添加星标",
+            "target": "object-rename",
+            "style": "secondary"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "map-selected",
+    "title": "地图选点",
+    "group": "map",
+    "coverage": "map-contexts",
+    "parent": "map",
+    "layout": "map",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorMapScreen.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapReadings.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapReadings.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapContext.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapContext.java"
+    ],
+    "intent": "地图选点采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "摘要、地址和复制均切换到所选点；设备点仍独立更新。",
+      "只有添加星标后，临时选点才进入对象总集。",
+      "新鲜设备位置可回到设备；无新鲜设备位置时就地结束选点。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "readout",
+        "id": "position",
+        "title": "所选地点",
+        "values": [
+          "120.160012",
+          "30.258213"
+        ],
+        "units": [
+          "E",
+          "N"
+        ],
+        "detail": "湖滨公园 · BD-09LL",
+        "actions": [
+          {
+            "label": "复制坐标",
+            "style": "secondary",
+            "icon": "copy"
+          },
+          {
+            "label": "添加星标",
+            "target": "object-rename",
+            "style": "secondary",
+            "icon": "star"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "selected-actions",
+        "title": "地点操作",
+        "items": [
+          {
+            "label": "地址详情",
+            "target": "address-details"
+          },
+          {
+            "label": "到这里去",
+            "target": "routes"
+          },
+          {
+            "label": "周边检索",
+            "target": "search"
+          },
+          {
+            "label": "参考半径",
+            "value": "1000 m",
+            "target": "map-radius",
+            "mode": "choice"
+          },
+          {
+            "label": "显示范围圆",
+            "mode": "switch",
+            "on": true
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "reference",
+        "title": "设备参考",
+        "items": [
+          {
+            "label": "设备位置年龄",
+            "value": "2 s"
+          },
+          {
+            "label": "设备定位精度",
+            "value": "±18 m"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "exit",
+        "items": [
+          {
+            "label": "回到设备位置",
+            "target": "map",
+            "style": "primary"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "设备位置新鲜",
+        "replace": {}
+      },
+      {
+        "id": "old-device",
+        "label": "设备位置不可用",
+        "replace": {
+          "exit": [
+            {
+              "type": "actions",
+              "id": "exit",
+              "items": [
+                {
+                  "label": "结束选点",
+                  "target": "map",
+                  "style": "primary"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "map-radius",
+    "title": "参考半径",
+    "group": "map",
+    "coverage": "map-contexts",
+    "parent": "map-selected",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorMapScreen.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapReadings.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapReadings.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapContext.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapContext.java"
+    ],
+    "intent": "参考半径采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "设备、临时点、绘制物、星标、历史、路线各自真实上下文。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "取消",
+        "target": "map-selected",
+        "style": "secondary"
+      },
+      {
+        "label": "确定",
+        "target": "map-selected",
+        "style": "primary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "field",
+        "id": "radius",
+        "label": "半径",
+        "value": "1000",
+        "unit": "m"
+      },
+      {
+        "type": "text",
+        "id": "scope",
+        "text": "只修改当前选点的参考半径；与地图启动偏好和定位精度分开。"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "有效输入",
+        "replace": {}
+      },
+      {
+        "id": "invalid",
+        "label": "输入校验",
+        "replace": {
+          "radius": [
+            {
+              "type": "field",
+              "id": "radius",
+              "label": "半径",
+              "value": "-5",
+              "unit": "m",
+              "error": "请输入有效的正数半径。"
+            }
+          ]
+        }
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "map-shape",
+    "title": "选中绘制对象",
+    "group": "map",
+    "coverage": "map-contexts",
+    "parent": "objects",
+    "layout": "map",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorMapScreen.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapReadings.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapReadings.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapContext.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapContext.java"
+    ],
+    "intent": "选中绘制对象采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "列表和地图使用同一个对象身份。",
+      "面积是几何结果，不能暗示围栏事件。",
+      "选中只强调轮廓和锚点，不改变地理位置。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "geometry",
+        "id": "shape",
+        "shape": "polygon",
+        "caption": "湖滨范围 · 对象轮廓示意"
+      },
+      {
+        "type": "readout",
+        "id": "measure",
+        "title": "区域面积",
+        "values": [
+          "18,420"
+        ],
+        "unit": "m²",
+        "detail": "多边形 · 5 个顶点 · 已星标"
+      },
+      {
+        "type": "rows",
+        "id": "shape-actions",
+        "title": "对象操作",
+        "items": [
+          {
+            "label": "改名",
+            "value": "湖滨范围",
+            "target": "object-rename"
+          },
+          {
+            "label": "编辑形状",
+            "target": "map-draw"
+          },
+          {
+            "label": "区域关系",
+            "target": "geometry"
+          },
+          {
+            "label": "原始坐标",
+            "target": "object-coordinates"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "shape-footer",
+        "items": [
+          {
+            "label": "取消星标",
+            "style": "secondary",
+            "icon": "star"
+          },
+          {
+            "label": "删除对象",
+            "target": "object-delete",
+            "style": "danger"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      },
+      {
+        "id": "line",
+        "label": "折线对象",
+        "replace": {
+          "shape": [
+            {
+              "type": "geometry",
+              "id": "shape",
+              "shape": "line",
+              "caption": "步行记录线"
+            }
+          ],
+          "measure": [
+            {
+              "type": "readout",
+              "id": "measure",
+              "title": "折线长度",
+              "values": [
+                "842.6"
+              ],
+              "unit": "m",
+              "detail": "折线 · 4 个顶点"
+            }
+          ],
+          "shape-actions": [
+            {
+              "type": "rows",
+              "id": "shape-actions",
+              "title": "对象操作",
+              "items": [
+                {
+                  "label": "改名",
+                  "value": "步行记录线",
+                  "target": "object-rename"
+                },
+                {
+                  "label": "编辑形状",
+                  "target": "map-draw"
+                },
+                {
+                  "label": "原始坐标",
+                  "target": "object-coordinates"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "circle",
+        "label": "圆形对象",
+        "replace": {
+          "shape": [
+            {
+              "type": "geometry",
+              "id": "shape",
+              "shape": "circle",
+              "caption": "参考范围"
+            }
+          ],
+          "measure": [
+            {
+              "type": "readout",
+              "id": "measure",
+              "title": "圆形面积",
+              "values": [
+                "3,141,592.7"
+              ],
+              "unit": "m²",
+              "detail": "圆形 · 半径 1000 m"
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "map-route",
+    "title": "地图路线摘要",
+    "group": "map",
+    "coverage": "map-contexts",
+    "parent": "routes",
+    "layout": "map",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorMapScreen.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapReadings.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapReadings.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapContext.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapContext.java"
+    ],
+    "intent": "地图路线摘要采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "卡片与地图所选方案一致；切换方案不丢失其他查询结果。",
+      "公交色仅取官方匹配结果，保留既有回退逻辑。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "readout",
+        "id": "route-summary",
+        "title": "所选路线",
+        "values": [
+          "38"
+        ],
+        "unit": "min",
+        "detail": "4.8 km · 步行 820 m · 换乘 1 次"
+      },
+      {
+        "type": "route",
+        "id": "journey",
+        "items": [
+          {
+            "duration": "38 min",
+            "detail": "当前位置 → 杭州东站",
+            "legs": [
+              "步行",
+              "地铁 1 号线",
+              "地铁 4 号线"
+            ],
+            "target": "route-detail",
+            "note": "线路色取 SDK 原始数据，示例不定义配色"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "route-actions",
+        "title": "",
+        "items": [
+          {
+            "label": "行程详情",
+            "target": "route-detail"
+          },
+          {
+            "label": "使用说明",
+            "target": "nav-conditions"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "remove",
+        "items": [
+          {
+            "label": "移除路线",
+            "style": "secondary"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "map-history",
+    "title": "地图中的历史记录",
+    "group": "map",
+    "coverage": "map-contexts",
+    "parent": "history-record",
+    "layout": "map",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorMapScreen.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapReadings.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapReadings.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapContext.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapContext.java"
+    ],
+    "intent": "地图中的历史记录采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "历史位置保留历史身份和时间，不能显示为当前位置。",
+      "原坐标和坐标系可查看、复制；转换失败时保留记录。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "readout",
+        "id": "past-position",
+        "title": "历史位置",
+        "values": [
+          "120.158223",
+          "30.256295"
+        ],
+        "units": [
+          "E",
+          "N"
+        ],
+        "detail": "记录于 14:32:07 · 与当前设备位置独立"
+      },
+      {
+        "type": "rows",
+        "id": "historical",
+        "title": "",
+        "items": [
+          {
+            "label": "水平精度",
+            "value": "±18 m"
+          },
+          {
+            "label": "来源",
+            "value": "GNSS",
+            "platform": "android"
+          },
+          {
+            "label": "来源",
+            "value": "系统定位",
+            "platform": "ios"
+          },
+          {
+            "label": "处理结果",
+            "value": "已采用"
+          },
+          {
+            "label": "完整记录",
+            "target": "history-record"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "history-time",
+        "title": "历史证据",
+        "items": [
+          {
+            "label": "采样时间",
+            "value": "14:32:07.418"
+          },
+          {
+            "label": "接收时间",
+            "value": "14:32:07.602"
+          },
+          {
+            "label": "原始坐标",
+            "value": "120.158223, 30.256295",
+            "mono": true
+          },
+          {
+            "label": "原始坐标系",
+            "value": "BD-09LL"
+          },
+          {
+            "label": "记录标识",
+            "value": "example-record-01",
+            "mono": true
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  }
+]

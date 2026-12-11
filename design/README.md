@@ -1,22 +1,24 @@
 # Puntivia 视觉设计系统
 
-**光学图志 · Optical Atlas · 1.0.0**
+**光学图志 · Optical Atlas**
 
-一台有地图册气质的光学测绘仪。地图册提供阅读节奏，仪器提供精确的信息关系，玉色玻璃与香槟色光提供空间和触感。
+一台有地图册气质的光学测绘仪。当前版本见 `system.json`。总体方向已确认，扩展组件与逐页面方案为设计评审版；原生界面尚未迁移。
 
-本手册是视觉重构的设计依据。光学图志的总体方向已确认；本版扩展的组件、浅色外观和页面范式为完整设计提案，等待视觉评审。原生应用尚未按本系统迁移，本文不表示已完成设备验收。
+## 当前交付
 
-## 阅读入口
+唯一的可视化入口是 `.build/design-handbook/index.html`，可直接在浏览器离线打开。规则、组件与逐页面效果在同一入口查看；示例内容不代表真实设备读数。
 
-- 先读 [设计原则](foundations/intent.md)，理解自由度与必须保留的功能事实。
-- 查精确值： [设计变量](tokens/optical-atlas.tokens.json)。查所有页面： [覆盖索引](patterns/coverage.json)。
-- 查实现与验收： [平台映射](implementation/platforms.md)、[验收与维护](implementation/validation.md)。
-- 查看效果：生成后打开仓库根目录下 `.build/design-handbook/index.html`，无需服务器或网络。
-- 方向参考保存在 [references](references/README.md)。地图背景仅为概念环境，不规定 SDK 底图的颜色与绘制方式。
+当前图册包括 **144 个页面及子状态、333 个状态视图**，覆盖 Android 49 个与 iOS 44 个原生页面枚举，以及地图上下文、抽屉和确认框。可以切换平台、状态、宽度、文字大小、明暗外观与强调色；每页附构图理由、必须保留的关系和允许适配的条件。
+
+- [设计原则](foundations/intent.md)：视觉语言与功能边界。
+- [设计变量](tokens/optical-atlas.tokens.json)：颜色、尺寸、时间和材料参数。
+- [页面覆盖](patterns/coverage.json)：原生枚举与地图上下文的对应关系。
+- [逐页面源与维护方式](pages/README.md)：完整页面、状态、代码依据与退役规则。
+- [平台映射](implementation/platforms.md)、[验收与维护](implementation/validation.md)：原生实现与视觉差异的处理。
 
 ## 生成与检查
 
-需要 Python 3.10 或更高版本。构建器只读取本目录及已有的字体资源，不修改应用代码。
+需要 Python 3.10 或更高版本。构建器读取设计源和原生页面定义，不修改应用实现。
 
 ```sh
 python3 -m venv .build/design-handbook-tools
@@ -25,27 +27,19 @@ python3 -m venv .build/design-handbook-tools
 .build/design-handbook-tools/bin/python design/handbook/build.py
 ```
 
-HTML、设计变量 CSS、离线包输出到 `.build/design-handbook/`。PDF 可从手册的打印入口保存；支持通过 `--pdf` 调用本机 Chrome/Chromium 输出同内容的 PDF。打印前会固定静态样例，浏览版继续保留状态切换。
+## 一套持续维护的依据
 
-```sh
-.build/design-handbook-tools/bin/python design/handbook/build.py --pdf
-```
+| 内容 | 权威来源 |
+| --- | --- |
+| 意图、组件语义、适配条件 | 本目录 Markdown |
+| 可度量的设计值 | `tokens/optical-atlas.tokens.json` |
+| 逐页面内容、状态、设计关系与来源 | `pages/` |
+| 渲染与共享组件 | `handbook/` |
+| 实际使用的字体与图标 | `assets/`，许可见 [素材说明](assets/README.md) |
+| 当前可浏览结果 | `.build/design-handbook/`，可重建，不加入 Git |
 
-## 维护边界
+采纳新的设计细节时，同步修改规范、变量或页面源。运行数据、文案长度、SDK 地图与平台字体差异按页面的适配条件处理。实现偏差不自动升级为规范。
 
-| 内容 | 权威来源 | 使用方式 |
-| --- | --- | --- |
-| 原则、使用条件、语义、构图和验收要求 | 本目录 Markdown | 按职责修改对应章节 |
-| 可度量的颜色、尺寸、时间与材料参数 | `tokens/optical-atlas.tokens.json` | 使用语义名称，避免页面私有数值 |
-| 页面映射与完整性 | `patterns/coverage.json` | 每个原生页面枚举都有明确归属，另列地图上下文 |
-| 视觉呈现 | `handbook/`、`assets/` | 示例读取同一套变量，展示本规范的组合方式 |
-| 方向参照与后续确认基准 | `references/` | 保留来源、确认范围与版本，明确尚未验收的部分 |
-| HTML、PDF、ZIP | `.build/design-handbook/` | 可重复生成的交付文件，不加入 Git |
+版本号说明当前依据，不创建旧版本副本。只保留当前 HTML 及必需资源；不生成或保存页面截图、PDF、ZIP 图册。检查用临时文件在检查结束后清理。文本历史由 Git 管理，不将可再生的大文件加入历史。
 
-MD 规定意图和使用条件，JSON 规定数值。若示例与二者不一致，应修复示例或显式修订规范，不能以截图覆盖功能语义。素材许可见 [素材说明](assets/README.md)。
-
-## 使用到原生项目
-
-每个待重构场景先匹配页面范式，再选择组件和材料，最后映射到两端实现。业务与权限生命周期沿用现有契约。超出当前布局的构图变化可以提出，但必须说明阅读焦点、空间关系或审美上的目的；实质流程变化要单独评审。
-
-本目录是产品规范，不保存调查记录、聊天记录、机器路径、凭据或临时测试输出。
+源目录不保存调查记录、聊天记录、机器路径、凭据或临时测试输出。

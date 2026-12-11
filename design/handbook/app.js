@@ -9,7 +9,6 @@
     themeButton.textContent = light ? '样例：浅色' : '样例：深色';
     themeButton.setAttribute('aria-pressed', String(light));
   });
-  document.querySelector('[data-print]').addEventListener('click', () => window.print());
   scope.querySelectorAll('.ui-field').forEach((field, index) => {
     const help = field.querySelector('[data-field-help]');
     if (help) { help.id = 'handbook-field-help-' + index; field.querySelector('input').setAttribute('aria-describedby', help.id); }
@@ -50,5 +49,4 @@
       specimen.querySelector('[data-motion-status]').textContent = reduced ? '已按降低动态效果显示终态。' : '已播放一次展开示例。';
     });
   });
-  if (new URLSearchParams(location.search).has('print')) document.documentElement.classList.add('print-export');
 })();

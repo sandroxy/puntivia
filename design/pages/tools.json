@@ -1,0 +1,144 @@
+[
+  {
+    "id": "tools",
+    "title": "工具",
+    "group": "tools",
+    "coverage": "tools",
+    "parent": null,
+    "layout": "editorial",
+    "tab": "tools",
+    "native": {
+      "android": [
+        "HOME"
+      ],
+      "ios": [
+        "home"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorTaskMenu.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTaskMenu.java"
+    ],
+    "intent": "用大小不同的工作段落建立节奏：配置以玻璃承载，坐标以精确分栏表达，绘制以整幅暖纸转换阅读速度。",
+    "preserve": [
+      "六组十三个入口全部可达。",
+      "各组具有不同构图；玻璃、开放分栏与暖纸各有任务。",
+      "配置摘要仅引用真实全局状态，不创造新的定位开关。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "tools",
+        "id": "directory",
+        "groups": [
+          {
+            "label": "参数配置",
+            "headline": "当前配置",
+            "items": [
+              {
+                "label": "定位参数",
+                "target": "configuration"
+              },
+              {
+                "label": "地图配置",
+                "target": "map-settings"
+              }
+            ]
+          },
+          {
+            "label": "地址与坐标",
+            "headline": "位置的另一种语言",
+            "items": [
+              {
+                "label": "正地理编码",
+                "target": "geocoding"
+              },
+              {
+                "label": "逆地理编码",
+                "target": "reverse-geocoding"
+              },
+              {
+                "label": "坐标转换",
+                "target": "coordinate-conversion"
+              },
+              {
+                "label": "两点测距",
+                "target": "distance"
+              }
+            ]
+          },
+          {
+            "label": "地点与路线",
+            "items": [
+              {
+                "label": "地点检索",
+                "target": "search"
+              },
+              {
+                "label": "路线规划",
+                "target": "routes"
+              }
+            ]
+          },
+          {
+            "label": "绘制与星标",
+            "items": [
+              {
+                "label": "地图绘制",
+                "target": "objects",
+                "icon": "spline"
+              },
+              {
+                "label": "星标",
+                "target": "stars",
+                "icon": "star"
+              }
+            ]
+          },
+          {
+            "label": "定位与监测",
+            "items": [
+              {
+                "label": "地理围栏",
+                "target": "fences"
+              },
+              {
+                "label": "后台定位",
+                "target": "background"
+              }
+            ]
+          },
+          {
+            "label": "地图资源",
+            "items": [
+              {
+                "label": "离线底图",
+                "target": "offline",
+                "icon": "layers-2"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "displayTitle": "空间工具",
+    "intro": "探索 · 测量 · 绘制 · 监测",
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移"
+  }
+]

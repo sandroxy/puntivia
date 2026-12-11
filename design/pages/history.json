@@ -1,0 +1,2044 @@
+[
+  {
+    "id": "history",
+    "title": "历史",
+    "group": "history",
+    "coverage": "history",
+    "parent": null,
+    "layout": "journal",
+    "tab": "history",
+    "native": {
+      "android": [
+        "HISTORY"
+      ],
+      "ios": [
+        "history"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorHistoryPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java"
+    ],
+    "intent": "时间构成纵向脊线，位置精度与结果状态形成第二条阅读线。减少卡片边框，保留记录之间的连续性。",
+    "preserve": [
+      "采用、丢弃和失败都保留；失败没有位置也属于记录。",
+      "按接收时间、处理结果和精度组织阅读，不按每条大数字争夺注意。",
+      "筛选、分页和阅读位置稳定；新记录不自动插入当前阅读快照。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "更多",
+        "target": "history-menu",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "filter",
+        "title": "",
+        "items": [
+          {
+            "label": "全部记录",
+            "value": "全部来源",
+            "target": "history-filter",
+            "mode": "choice"
+          }
+        ]
+      },
+      {
+        "type": "notice",
+        "id": "updates",
+        "text": "新增 3 条记录",
+        "detail": "当前阅读快照保持稳定，点更新后显示。",
+        "tone": "info"
+      },
+      {
+        "type": "actions",
+        "id": "refresh",
+        "items": [
+          {
+            "label": "更新记录",
+            "style": "secondary"
+          }
+        ]
+      },
+      {
+        "type": "journal",
+        "id": "records",
+        "title": "今天 · 记录序列",
+        "items": [
+          {
+            "label": "已采用",
+            "value": "±18 m",
+            "target": "history-record",
+            "stamp": "14:32:07",
+            "tone": "success",
+            "details": {
+              "android": "GNSS · BD-09LL · 湖滨路",
+              "ios": "系统定位 · BD-09LL · 湖滨路"
+            }
+          },
+          {
+            "label": "已丢弃",
+            "value": "重复",
+            "target": "history-record",
+            "stamp": "14:31:58",
+            "detail": "相同采样时间 · 保留处理原因",
+            "tone": "warning"
+          },
+          {
+            "label": "未能定位",
+            "value": "失败",
+            "target": "history-record",
+            "stamp": "14:31:42",
+            "detail": "请求失败 · 无坐标",
+            "tone": "danger"
+          }
+        ]
+      },
+      {
+        "type": "pagination",
+        "id": "pagination",
+        "value": "1 / 8"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "稳定阅读 / 有更新",
+        "replace": {}
+      },
+      {
+        "id": "empty",
+        "label": "没有记录",
+        "replace": {
+          "records": [
+            {
+              "type": "empty",
+              "id": "records",
+              "text": "还没有位置记录",
+              "detail": "定位后查看采用、丢弃和失败结果。"
+            }
+          ],
+          "pagination": [],
+          "updates": [],
+          "refresh": []
+        }
+      },
+      {
+        "id": "filtered-empty",
+        "label": "筛选结果为空",
+        "replace": {
+          "records": [
+            {
+              "type": "empty",
+              "id": "records",
+              "text": "这一类暂时没有记录",
+              "detail": "可以重置筛选查看其他记录。",
+              "actions": [
+                {
+                  "label": "重置筛选",
+                  "style": "secondary"
+                }
+              ]
+            }
+          ],
+          "pagination": []
+        }
+      },
+      {
+        "id": "loading",
+        "label": "读取中",
+        "replace": {
+          "records": [
+            {
+              "type": "notice",
+              "id": "records",
+              "text": "正在读取记录",
+              "detail": "",
+              "tone": "info"
+            }
+          ],
+          "pagination": []
+        }
+      },
+      {
+        "id": "storage-failure",
+        "label": "存储失败",
+        "replace": {
+          "records": [
+            {
+              "type": "notice",
+              "id": "records",
+              "text": "历史记录暂时无法保存或读取",
+              "detail": "保留实际存储错误，不能显示为正常空列表。",
+              "tone": "danger"
+            }
+          ],
+          "pagination": []
+        }
+      },
+      {
+        "id": "consent",
+        "label": "未同意隐私",
+        "replace": {
+          "records": [
+            {
+              "type": "empty",
+              "id": "records",
+              "text": "需要位置隐私同意",
+              "detail": "同意后查看已保存的位置。",
+              "actions": [
+                {
+                  "label": "查看隐私授权",
+                  "target": "access",
+                  "style": "primary"
+                }
+              ]
+            }
+          ],
+          "pagination": [],
+          "filter": [],
+          "updates": [],
+          "refresh": []
+        }
+      }
+    ],
+    "displayTitle": "位置的记录",
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "background-records",
+    "title": "本次定位记录",
+    "group": "history",
+    "coverage": "background-records",
+    "parent": "background",
+    "layout": "journal",
+    "tab": "tools",
+    "native": {
+      "android": [
+        "BACKGROUND_RECORDS"
+      ],
+      "ios": [
+        "backgroundRecords"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorHistoryPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorBackgroundPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorBackgroundPage.java"
+    ],
+    "intent": "本次定位记录采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "按原任务标识筛选已有历史，不复制存储。",
+      "从详情返回继续本次任务记录，不跳转到全局历史。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "筛选",
+        "target": "history-filter",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "notice",
+        "id": "task",
+        "text": "限定本次后台任务",
+        "detail": "example-task-01 · 与历史页签分别保留筛选、页码和阅读位置。",
+        "tone": "info"
+      },
+      {
+        "type": "rows",
+        "id": "filter",
+        "title": "",
+        "items": [
+          {
+            "label": "全部记录",
+            "value": "全部来源",
+            "target": "history-filter",
+            "mode": "choice"
+          }
+        ]
+      },
+      {
+        "type": "notice",
+        "id": "updates",
+        "text": "新增 3 条记录",
+        "detail": "当前阅读快照保持稳定，点更新后显示。",
+        "tone": "info"
+      },
+      {
+        "type": "actions",
+        "id": "refresh",
+        "items": [
+          {
+            "label": "更新记录",
+            "style": "secondary"
+          }
+        ]
+      },
+      {
+        "type": "journal",
+        "id": "records",
+        "title": "今天 · 记录序列",
+        "items": [
+          {
+            "label": "已采用",
+            "value": "±18 m",
+            "target": "history-record",
+            "stamp": "14:32:07",
+            "tone": "success",
+            "details": {
+              "android": "GNSS · BD-09LL · 湖滨路",
+              "ios": "系统定位 · BD-09LL · 湖滨路"
+            }
+          },
+          {
+            "label": "已丢弃",
+            "value": "重复",
+            "target": "history-record",
+            "stamp": "14:31:58",
+            "detail": "相同采样时间 · 保留处理原因",
+            "tone": "warning"
+          },
+          {
+            "label": "未能定位",
+            "value": "失败",
+            "target": "history-record",
+            "stamp": "14:31:42",
+            "detail": "请求失败 · 无坐标",
+            "tone": "danger"
+          }
+        ]
+      },
+      {
+        "type": "pagination",
+        "id": "pagination",
+        "value": "1 / 8"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "稳定阅读 / 有更新",
+        "replace": {}
+      },
+      {
+        "id": "empty",
+        "label": "没有记录",
+        "replace": {
+          "records": [
+            {
+              "type": "empty",
+              "id": "records",
+              "text": "还没有位置记录",
+              "detail": "定位后查看采用、丢弃和失败结果。"
+            }
+          ],
+          "pagination": [],
+          "updates": [],
+          "refresh": []
+        }
+      },
+      {
+        "id": "filtered-empty",
+        "label": "筛选结果为空",
+        "replace": {
+          "records": [
+            {
+              "type": "empty",
+              "id": "records",
+              "text": "这一类暂时没有记录",
+              "detail": "可以重置筛选查看其他记录。",
+              "actions": [
+                {
+                  "label": "重置筛选",
+                  "style": "secondary"
+                }
+              ]
+            }
+          ],
+          "pagination": []
+        }
+      },
+      {
+        "id": "loading",
+        "label": "读取中",
+        "replace": {
+          "records": [
+            {
+              "type": "notice",
+              "id": "records",
+              "text": "正在读取记录",
+              "detail": "",
+              "tone": "info"
+            }
+          ],
+          "pagination": []
+        }
+      },
+      {
+        "id": "storage-failure",
+        "label": "存储失败",
+        "replace": {
+          "records": [
+            {
+              "type": "notice",
+              "id": "records",
+              "text": "历史记录暂时无法保存或读取",
+              "detail": "保留实际存储错误，不能显示为正常空列表。",
+              "tone": "danger"
+            }
+          ],
+          "pagination": []
+        }
+      },
+      {
+        "id": "consent",
+        "label": "未同意隐私",
+        "replace": {
+          "records": [
+            {
+              "type": "empty",
+              "id": "records",
+              "text": "需要位置隐私同意",
+              "detail": "同意后查看已保存的位置。",
+              "actions": [
+                {
+                  "label": "查看隐私授权",
+                  "target": "access",
+                  "style": "primary"
+                }
+              ]
+            }
+          ],
+          "pagination": [],
+          "filter": [],
+          "updates": [],
+          "refresh": []
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "history-filter",
+    "title": "筛选记录",
+    "group": "history",
+    "coverage": "history",
+    "parent": "history",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorHistoryPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java"
+    ],
+    "intent": "筛选记录采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "筛选先在抽屉内编辑，确认后应用；取消保留原筛选。",
+      "后台任务记录沿用调用上下文，不解除任务范围。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "取消",
+        "target": "history",
+        "style": "secondary"
+      },
+      {
+        "label": "确定",
+        "target": "history",
+        "style": "primary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "choices",
+        "id": "range",
+        "title": "时间范围",
+        "items": [
+          "全部时间",
+          "最近一小时",
+          "最近一天",
+          "今天",
+          "最近一周"
+        ],
+        "selected": "今天"
+      },
+      {
+        "type": "choices",
+        "id": "category",
+        "title": "处理结果",
+        "items": [
+          "全部",
+          "已采用",
+          "已丢弃",
+          "未能定位"
+        ],
+        "selected": "全部"
+      },
+      {
+        "type": "choices",
+        "id": "android-source",
+        "title": "位置来源",
+        "items": [
+          "不限",
+          "GNSS",
+          "Wi-Fi",
+          "基站",
+          "网络",
+          "离线",
+          "缓存",
+          "未知"
+        ],
+        "selected": "不限",
+        "platform": "android"
+      },
+      {
+        "type": "choices",
+        "id": "ios-source",
+        "title": "位置来源",
+        "items": [
+          "不限",
+          "系统定位",
+          "未知"
+        ],
+        "selected": "不限",
+        "platform": "ios"
+      },
+      {
+        "type": "choices",
+        "id": "reason",
+        "title": "处理原因",
+        "items": [
+          "不限",
+          "无效坐标",
+          "缓存回放",
+          "重复采样",
+          "乱序采样"
+        ],
+        "selected": "不限"
+      },
+      {
+        "type": "actions",
+        "id": "reset",
+        "items": [
+          {
+            "label": "重置筛选",
+            "style": "secondary"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "history-menu",
+    "title": "记录管理",
+    "group": "history",
+    "coverage": "history",
+    "parent": "history",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorHistoryPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java"
+    ],
+    "intent": "记录管理采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "筛选、每页50条、跳页、有更新、存储边界。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "收起",
+        "target": "history",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "destinations",
+        "title": "",
+        "items": [
+          {
+            "label": "请求记录",
+            "target": "requests"
+          },
+          {
+            "label": "关键事件",
+            "target": "events"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "clear",
+        "items": [
+          {
+            "label": "清空记录",
+            "target": "history-clear",
+            "style": "danger"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "history-clear",
+    "title": "清空记录",
+    "group": "history",
+    "coverage": "history",
+    "parent": "history",
+    "layout": "dialog",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorHistoryPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java"
+    ],
+    "intent": "清空记录采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "筛选、每页50条、跳页、有更新、存储边界。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "取消",
+        "target": "history",
+        "style": "secondary"
+      },
+      {
+        "label": "清空记录",
+        "target": "history",
+        "style": "danger"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "text",
+        "id": "warning",
+        "text": "删除本应用保留的全部定位记录、后台定位记录、请求记录和关键事件。定位配置与星标保持保留。"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "history-record",
+    "title": "位置详情",
+    "group": "history",
+    "coverage": "history-record",
+    "parent": "history",
+    "layout": "instrument",
+    "tab": "history",
+    "native": {
+      "android": [
+        "HISTORY_RECORD"
+      ],
+      "ios": [
+        "historyRecord"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorHistoryDetail.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryDetail.java",
+      "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
+      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
+    ],
+    "intent": "位置详情采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "时刻、授权、来源、实际配置都绑定这条记录。",
+      "原始字段与临时附加字段分开，明确临时数据不持久保存。",
+      "缺失、未知、测量为零和失败不混同。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "notice",
+        "id": "outcome",
+        "text": "已采用",
+        "detail": "14:32:07.602 · 本次记录",
+        "tone": "info"
+      },
+      {
+        "type": "readout",
+        "id": "position",
+        "title": "记录位置",
+        "values": [
+          "120.158223",
+          "30.256295"
+        ],
+        "technical": true,
+        "detail": "BD-09LL · 浙江省杭州市上城区湖滨路",
+        "actions": [
+          {
+            "label": "复制坐标",
+            "style": "secondary",
+            "icon": "copy"
+          },
+          {
+            "label": "在地图查看",
+            "target": "map-history",
+            "style": "secondary"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "observations",
+        "title": "现场观测",
+        "items": [
+          {
+            "label": "水平精度",
+            "value": "±18 m"
+          },
+          {
+            "label": "来源",
+            "value": "GNSS",
+            "platform": "android"
+          },
+          {
+            "label": "来源",
+            "value": "系统定位",
+            "platform": "ios"
+          },
+          {
+            "label": "当时授权",
+            "value": "精确位置"
+          },
+          {
+            "label": "海拔",
+            "value": "12.4 m"
+          },
+          {
+            "label": "速度",
+            "value": "0.8 m/s"
+          },
+          {
+            "label": "行进方向",
+            "value": "042°"
+          },
+          {
+            "label": "卫星",
+            "value": "按本次回包显示",
+            "platform": "android"
+          },
+          {
+            "label": "环境",
+            "value": "室外"
+          },
+          {
+            "label": "建筑与楼层",
+            "value": "未提供"
+          },
+          {
+            "label": "室内服务状态",
+            "value": "未提供"
+          },
+          {
+            "label": "模拟位置风险",
+            "value": "未提供"
+          }
+        ]
+      },
+      {
+        "type": "timeline",
+        "id": "timing",
+        "title": "采样与接收",
+        "items": [
+          {
+            "time": "14:32:07.418",
+            "label": "采样时间"
+          },
+          {
+            "time": "14:32:07.602",
+            "label": "接收时间",
+            "detail": "间隔 184 ms · 可能包含缓存与时钟差异"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "more",
+        "title": "详细证据",
+        "items": [
+          {
+            "label": "当时实际配置",
+            "target": "history-configuration"
+          },
+          {
+            "label": "原始字段",
+            "target": "history-raw"
+          },
+          {
+            "label": "临时附加字段",
+            "target": "history-extras"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "采用记录",
+        "replace": {}
+      },
+      {
+        "id": "discarded",
+        "label": "丢弃记录",
+        "replace": {
+          "outcome": [
+            {
+              "type": "notice",
+              "id": "outcome",
+              "text": "已丢弃",
+              "detail": "采样时间重复；保留原始位置与处理原因。",
+              "tone": "warning"
+            }
+          ]
+        }
+      },
+      {
+        "id": "no-coordinate",
+        "label": "失败且没有坐标",
+        "replace": {
+          "outcome": [
+            {
+              "type": "notice",
+              "id": "outcome",
+              "text": "未能定位",
+              "detail": "本次请求未取得有效位置。",
+              "tone": "danger"
+            }
+          ],
+          "position": [
+            {
+              "type": "empty",
+              "id": "position",
+              "text": "没有可展示的坐标",
+              "detail": "记录仍然存在，可查看实际原因与当时配置。"
+            }
+          ],
+          "observations": [
+            {
+              "type": "rows",
+              "id": "observations",
+              "title": "现场观测",
+              "items": [
+                {
+                  "label": "水平精度",
+                  "value": "未提供"
+                },
+                {
+                  "label": "来源",
+                  "value": "未知"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "legacy",
+        "label": "旧记录字段未保存",
+        "replace": {
+          "position": [
+            {
+              "type": "readout",
+              "id": "position",
+              "title": "记录位置",
+              "values": [
+                "120.158223",
+                "30.256295"
+              ],
+              "technical": true,
+              "detail": "地址未记录 · 不使用当前位置补填"
+            }
+          ],
+          "observations": [
+            {
+              "type": "notice",
+              "id": "observations",
+              "text": "旧记录未保存附加观测",
+              "detail": "缺失字段保持未记录。",
+              "tone": "info"
+            }
+          ]
+        }
+      },
+      {
+        "id": "map-failure",
+        "label": "地图转换失败",
+        "replace": {
+          "outcome": [
+            {
+              "type": "notice",
+              "id": "outcome",
+              "text": "原记录可读，当前地图暂不能显示",
+              "detail": "保留原始坐标和复制操作；不丢弃历史记录。",
+              "tone": "warning"
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "history-configuration",
+    "title": "当时实际配置",
+    "group": "history",
+    "coverage": "history-record",
+    "parent": "history-record",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorHistoryDetail.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryDetail.java",
+      "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
+      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
+    ],
+    "intent": "当时实际配置采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "当次观测、时间、实际配置、原始字段、上图。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "收起",
+        "target": "history-record",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "notice",
+        "id": "scope",
+        "text": "请求时刻的配置",
+        "detail": "仅有差异时补充提交值，不读取当前全局配置替换。",
+        "tone": "info"
+      },
+      {
+        "type": "rows",
+        "id": "full-android",
+        "title": "实际配置",
+        "items": [
+          {
+            "label": "场景预设",
+            "value": "未提供读回值",
+            "hint": "提交值按本次请求记录显示"
+          },
+          {
+            "label": "定位模式",
+            "value": "未提供读回值",
+            "hint": "提交值按本次请求记录显示"
+          },
+          {
+            "label": "首次返回策略",
+            "value": "速度优先",
+            "hint": ""
+          },
+          {
+            "label": "SDK 单次定位",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "扫描间隔",
+            "value": "1000 ms",
+            "hint": ""
+          },
+          {
+            "label": "启用 GNSS",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "有效 GNSS 每秒回报",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "SDK 网络超时",
+            "value": "12000 ms",
+            "hint": ""
+          },
+          {
+            "label": "Wi-Fi 缓存有效期",
+            "value": "2147483647 ms",
+            "hint": ""
+          },
+          {
+            "label": "返回地址",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "位置描述",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "附近兴趣点",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "兴趣点区域",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "常规语义信息",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "新版逆地理数据",
+            "value": "开启",
+            "hint": ""
+          },
+          {
+            "label": "设备方向信息",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "附加海拔",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "北斗模式",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "仅北斗",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "旧版定位优先级",
+            "value": "1",
+            "hint": ""
+          },
+          {
+            "label": "自动通知模式",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "自动通知最短间隔",
+            "value": "0 ms",
+            "hint": ""
+          },
+          {
+            "label": "自动通知最短距离",
+            "value": "0 m",
+            "hint": ""
+          },
+          {
+            "label": "自动通知灵敏度",
+            "value": "0.5",
+            "hint": ""
+          },
+          {
+            "label": "自动通知最长间隔",
+            "value": "0 ms",
+            "hint": ""
+          },
+          {
+            "label": "允许 SDK 缓存",
+            "value": "开启",
+            "hint": ""
+          },
+          {
+            "label": "禁用旧版定位缓存",
+            "value": "开启",
+            "hint": ""
+          },
+          {
+            "label": "系统网络定位回退",
+            "value": "开启",
+            "hint": ""
+          },
+          {
+            "label": "允许模拟 GNSS",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "忽略缓存异常",
+            "value": "开启",
+            "hint": ""
+          },
+          {
+            "label": "忽略服务进程退出",
+            "value": "开启",
+            "hint": ""
+          },
+          {
+            "label": "SDK 定位状态标志",
+            "value": "开启",
+            "hint": ""
+          },
+          {
+            "label": "使用全球服务地址",
+            "value": "未提供读回值",
+            "hint": "提交值按本次请求记录显示"
+          },
+          {
+            "label": "产品标识",
+            "value": "未提供读回值",
+            "hint": "提交值按本次请求记录显示"
+          },
+          {
+            "label": "服务名称（旧接口）",
+            "value": "未提供读回值",
+            "hint": "提交值按本次请求记录显示"
+          },
+          {
+            "label": "HTTP 代理主机",
+            "value": "未提供读回值",
+            "hint": "提交值按本次请求记录显示"
+          },
+          {
+            "label": "HTTP 代理端口",
+            "value": "未提供读回值",
+            "hint": "提交值按本次请求记录显示"
+          },
+          {
+            "label": "代理用户名",
+            "value": "未提供读回值",
+            "hint": "提交值按本次请求记录显示"
+          },
+          {
+            "label": "代理密码",
+            "value": "未提供读回值",
+            "hint": "提交值按本次请求记录显示"
+          },
+          {
+            "label": "尝试高精度室内定位",
+            "value": "关闭",
+            "hint": ""
+          }
+        ],
+        "platform": "android"
+      },
+      {
+        "type": "rows",
+        "id": "full-ios",
+        "title": "实际配置",
+        "items": [
+          {
+            "label": "目标水平精度",
+            "value": "最佳",
+            "hint": ""
+          },
+          {
+            "label": "最小位移",
+            "value": "不按位移过滤",
+            "hint": ""
+          },
+          {
+            "label": "显示方向校准界面",
+            "value": "未提供读回值",
+            "hint": "提交值按本次请求记录显示"
+          },
+          {
+            "label": "朝向变化阈值",
+            "value": "1°",
+            "hint": ""
+          },
+          {
+            "label": "活动类型",
+            "value": "汽车",
+            "hint": ""
+          },
+          {
+            "label": "允许自动暂停",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "允许后台更新",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "后台定位指示器",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "SDK 单次定位超时",
+            "value": "10 s",
+            "hint": ""
+          },
+          {
+            "label": "SDK 单次逆地理超时",
+            "value": "10 s",
+            "hint": ""
+          },
+          {
+            "label": "持续定位返回地址",
+            "value": "开启",
+            "hint": ""
+          },
+          {
+            "label": "新版逆地理数据",
+            "value": "开启",
+            "hint": ""
+          },
+          {
+            "label": "单次定位请求地址",
+            "value": "未提供读回值",
+            "hint": "提交值按本次请求记录显示"
+          },
+          {
+            "label": "单次定位请求网络状态",
+            "value": "未提供读回值",
+            "hint": "提交值按本次请求记录显示"
+          },
+          {
+            "label": "供应商用户标识",
+            "value": "未提供读回值",
+            "hint": "提交值按本次请求记录显示"
+          },
+          {
+            "label": "尝试高精度室内定位",
+            "value": "关闭",
+            "hint": ""
+          }
+        ],
+        "platform": "ios"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "history-raw",
+    "title": "原始字段",
+    "group": "history",
+    "coverage": "history-record",
+    "parent": "history-record",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorHistoryDetail.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryDetail.java",
+      "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
+      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
+    ],
+    "intent": "原始字段采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "当次观测、时间、实际配置、原始字段、上图。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "收起",
+        "target": "history-record",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "raw",
+        "title": "完整键值排版示例",
+        "items": [
+          {
+            "label": "recordID",
+            "value": "example-record-01",
+            "mono": true
+          },
+          {
+            "label": "outcome",
+            "value": "fixAccepted",
+            "mono": true
+          },
+          {
+            "label": "longitude",
+            "value": "120.158223",
+            "mono": true
+          },
+          {
+            "label": "latitude",
+            "value": "30.256295",
+            "mono": true
+          },
+          {
+            "label": "coordinateSystem",
+            "value": "BD09LL",
+            "mono": true
+          },
+          {
+            "label": "accuracyMeters",
+            "value": "18",
+            "mono": true
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "id": "keys",
+        "text": "实际按记录保存的完整键集合展开；长值换行并允许复制。"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "history-extras",
+    "title": "临时附加字段",
+    "group": "history",
+    "coverage": "history-record",
+    "parent": "history-record",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorHistoryDetail.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryDetail.java",
+      "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
+      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
+    ],
+    "intent": "临时附加字段采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "当次观测、时间、实际配置、原始字段、上图。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "收起",
+        "target": "history-record",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "notice",
+        "id": "lifetime",
+        "text": "仅在本次进程短暂保留",
+        "detail": "未写入历史存储，进程结束后不能重建。",
+        "tone": "info"
+      },
+      {
+        "type": "rows",
+        "id": "extras",
+        "title": "字段示例",
+        "items": [
+          {
+            "label": "providerField",
+            "value": "原生附加值",
+            "mono": true
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "requests",
+    "title": "请求记录",
+    "group": "history",
+    "coverage": "requests",
+    "parent": "history",
+    "layout": "journal",
+    "tab": "history",
+    "native": {
+      "android": [
+        "HISTORY_DIAGNOSTICS"
+      ],
+      "ios": [
+        "historyDiagnostics"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorHistoryDetail.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryDetail.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorHistoryPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java"
+    ],
+    "intent": "请求记录采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "无位置的失败请求仍可查，关联回包和真实结束。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "range",
+        "title": "",
+        "items": [
+          {
+            "label": "时间范围",
+            "value": "今天",
+            "target": "request-filter",
+            "mode": "choice"
+          }
+        ]
+      },
+      {
+        "type": "journal",
+        "id": "requests",
+        "items": [
+          {
+            "label": "持续定位",
+            "value": "#24",
+            "target": "request-detail",
+            "stamp": "14:20:00",
+            "detail": "进行中 · 已采用 124 / 回调 132"
+          },
+          {
+            "label": "单次定位",
+            "value": "#23",
+            "target": "request-detail",
+            "stamp": "13:45:12",
+            "detail": "已完成 · 首个有效位置 1.82 s"
+          },
+          {
+            "label": "单次定位",
+            "value": "#22",
+            "target": "request-detail",
+            "stamp": "13:40:10",
+            "detail": "超时 · 没有采用结果",
+            "tone": "danger"
+          }
+        ]
+      },
+      {
+        "type": "pagination",
+        "id": "pagination",
+        "value": "1 / 3"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "request-filter",
+    "title": "筛选请求记录",
+    "group": "history",
+    "coverage": "requests",
+    "parent": "requests",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorHistoryDetail.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryDetail.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorHistoryPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java"
+    ],
+    "intent": "筛选请求记录采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "无位置的失败请求仍可查，关联回包和真实结束。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "取消",
+        "target": "requests",
+        "style": "secondary"
+      },
+      {
+        "label": "确定",
+        "target": "requests",
+        "style": "primary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "choices",
+        "id": "range",
+        "title": "时间范围",
+        "items": [
+          "全部时间",
+          "最近一小时",
+          "最近一天",
+          "今天",
+          "最近一周"
+        ],
+        "selected": "今天"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "request-detail",
+    "title": "请求详情",
+    "group": "history",
+    "coverage": "requests",
+    "parent": "requests",
+    "layout": "editorial",
+    "tab": "history",
+    "native": {
+      "android": [
+        "HISTORY_REQUEST"
+      ],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorHistoryDetail.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryDetail.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorHistoryPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java"
+    ],
+    "intent": "请求详情采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "iOS 复用 historyRecord 的请求详情呈现；Android 使用 HISTORY_REQUEST。",
+      "结束、首个采用和回调计数按实际保存字段表达。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "notice",
+        "id": "state",
+        "text": "持续定位 · 进行中",
+        "detail": "#24 · 本次请求",
+        "tone": "info"
+      },
+      {
+        "type": "rows",
+        "id": "request",
+        "title": "请求状态",
+        "items": [
+          {
+            "label": "开始时间",
+            "value": "14:20:00"
+          },
+          {
+            "label": "首个采用结果",
+            "value": "14:20:01.820"
+          },
+          {
+            "label": "结束时间",
+            "value": "尚未结束"
+          },
+          {
+            "label": "回调数",
+            "value": "132"
+          },
+          {
+            "label": "采用数",
+            "value": "124"
+          },
+          {
+            "label": "关联定位记录",
+            "target": "request-records"
+          }
+        ]
+      },
+      {
+        "type": "timeline",
+        "id": "events",
+        "title": "关键事件",
+        "items": [
+          {
+            "time": "+0 ms",
+            "label": "请求开始"
+          },
+          {
+            "time": "+184 ms",
+            "label": "客户端就绪"
+          },
+          {
+            "time": "+1820 ms",
+            "label": "首个有效位置"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "configuration",
+        "title": "",
+        "items": [
+          {
+            "label": "当时实际配置",
+            "target": "history-configuration"
+          },
+          {
+            "label": "原始字段",
+            "target": "history-raw"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "运行中的请求",
+        "replace": {}
+      },
+      {
+        "id": "interrupted",
+        "label": "上次进程未正常结束",
+        "replace": {
+          "state": [
+            {
+              "type": "notice",
+              "id": "state",
+              "text": "请求结束时刻未知",
+              "detail": "这是上次进程留下的未结束请求，不能推测实际结束时间。",
+              "tone": "warning"
+            }
+          ],
+          "request": [
+            {
+              "type": "rows",
+              "id": "request",
+              "title": "请求状态",
+              "items": [
+                {
+                  "label": "开始时间",
+                  "value": "14:20:00"
+                },
+                {
+                  "label": "首个采用结果",
+                  "value": "未收到采用结果"
+                },
+                {
+                  "label": "结束时间",
+                  "value": "未记录"
+                },
+                {
+                  "label": "关联定位记录",
+                  "target": "request-records"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "request-records",
+    "title": "关联定位记录",
+    "group": "history",
+    "coverage": "requests",
+    "parent": "request-detail",
+    "layout": "journal",
+    "tab": "history",
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorHistoryDetail.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryDetail.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorHistoryPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java"
+    ],
+    "intent": "关联定位记录采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "无位置的失败请求仍可查，关联回包和真实结束。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "notice",
+        "id": "scope",
+        "text": "限定请求 #24",
+        "detail": "保留请求范围，筛选与分页沿用历史阅读方式。",
+        "tone": "info"
+      },
+      {
+        "type": "rows",
+        "id": "filter",
+        "title": "",
+        "items": [
+          {
+            "label": "全部记录",
+            "value": "全部来源",
+            "target": "history-filter",
+            "mode": "choice"
+          }
+        ]
+      },
+      {
+        "type": "notice",
+        "id": "updates",
+        "text": "新增 3 条记录",
+        "detail": "当前阅读快照保持稳定，点更新后显示。",
+        "tone": "info"
+      },
+      {
+        "type": "actions",
+        "id": "refresh",
+        "items": [
+          {
+            "label": "更新记录",
+            "style": "secondary"
+          }
+        ]
+      },
+      {
+        "type": "journal",
+        "id": "records",
+        "title": "今天 · 记录序列",
+        "items": [
+          {
+            "label": "已采用",
+            "value": "±18 m",
+            "target": "history-record",
+            "stamp": "14:32:07",
+            "tone": "success",
+            "details": {
+              "android": "GNSS · BD-09LL · 湖滨路",
+              "ios": "系统定位 · BD-09LL · 湖滨路"
+            }
+          },
+          {
+            "label": "已丢弃",
+            "value": "重复",
+            "target": "history-record",
+            "stamp": "14:31:58",
+            "detail": "相同采样时间 · 保留处理原因",
+            "tone": "warning"
+          },
+          {
+            "label": "未能定位",
+            "value": "失败",
+            "target": "history-record",
+            "stamp": "14:31:42",
+            "detail": "请求失败 · 无坐标",
+            "tone": "danger"
+          }
+        ]
+      },
+      {
+        "type": "pagination",
+        "id": "pagination",
+        "value": "1 / 8"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "events",
+    "title": "关键事件",
+    "group": "history",
+    "coverage": "events",
+    "parent": "history",
+    "layout": "journal",
+    "tab": "history",
+    "native": {
+      "android": [
+        "HISTORY_EVENTS"
+      ],
+      "ios": [
+        "historyEvents"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorHistoryDetail.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryDetail.java"
+    ],
+    "intent": "关键事件采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "当前进程事件与原生诊断，不补造旧字段。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "text",
+        "id": "scope",
+        "text": "保留启停、超时、鉴权等关键事件；定位回包在关联记录中查看。"
+      },
+      {
+        "type": "timeline",
+        "id": "events",
+        "items": [
+          {
+            "time": "14:32:07",
+            "label": "请求取消",
+            "detail": "requestCancelled · #24 · +727000 ms"
+          },
+          {
+            "time": "14:20:01",
+            "label": "首个有效位置",
+            "detail": "firstFix · #24 · +1820 ms"
+          },
+          {
+            "time": "14:20:00",
+            "label": "客户端就绪",
+            "detail": "clientStarted · #24 · +184 ms"
+          }
+        ]
+      },
+      {
+        "type": "pagination",
+        "id": "pagination",
+        "value": "1 / 2"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "有关键事件",
+        "replace": {}
+      },
+      {
+        "id": "empty",
+        "label": "没有事件",
+        "replace": {
+          "events": [
+            {
+              "type": "empty",
+              "id": "events",
+              "text": "没有保留的关键事件",
+              "detail": ""
+            }
+          ],
+          "pagination": []
+        }
+      },
+      {
+        "id": "failure",
+        "label": "读取失败",
+        "replace": {
+          "events": [
+            {
+              "type": "notice",
+              "id": "events",
+              "text": "关键事件暂时无法读取",
+              "detail": "保留实际存储原因。",
+              "tone": "danger"
+            }
+          ],
+          "pagination": []
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  }
+]

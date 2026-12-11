@@ -1,0 +1,739 @@
+[
+  {
+    "id": "geocoding",
+    "title": "正地理编码",
+    "group": "coordinates",
+    "coverage": "geocoding",
+    "parent": "tools",
+    "layout": "instrument",
+    "tab": "tools",
+    "native": {
+      "android": [
+        "GEOCODING"
+      ],
+      "ios": [
+        "geocoding"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorCoordinateTools.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorCoordinateTools.java"
+    ],
+    "intent": "输入保持紧凑，结果按坐标系纵向展开并对齐完整数字；状态信息紧邻结果区域。",
+    "preserve": [
+      "编辑条件后取消旧请求并清除旧结果。",
+      "经度在前，纬度在后；显示舍入不改变复制和计算使用的原值。",
+      "结果、无结果、失败与不支持转换分别表达。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "field",
+        "id": "city",
+        "label": "城市",
+        "value": "杭州"
+      },
+      {
+        "type": "field",
+        "id": "query",
+        "label": "地址",
+        "value": "湖滨路"
+      },
+      {
+        "type": "actions",
+        "id": "submit",
+        "items": [
+          {
+            "label": "查询坐标",
+            "style": "primary"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "result",
+        "title": "三种坐标表达",
+        "items": [
+          {
+            "label": "WGS-84",
+            "value": "120.14751, 30.25207",
+            "mono": true,
+            "actions": [
+              {
+                "label": "复制坐标",
+                "icon": "copy"
+              },
+              {
+                "label": "在地图查看",
+                "target": "map-selected"
+              }
+            ]
+          },
+          {
+            "label": "GCJ-02",
+            "value": "120.15172, 30.25436",
+            "mono": true,
+            "actions": [
+              {
+                "label": "复制坐标",
+                "icon": "copy"
+              },
+              {
+                "label": "在地图查看",
+                "target": "map-selected"
+              }
+            ]
+          },
+          {
+            "label": "BD-09LL",
+            "value": "120.158223, 30.256295",
+            "mono": true,
+            "actions": [
+              {
+                "label": "复制坐标",
+                "icon": "copy"
+              },
+              {
+                "label": "在地图查看",
+                "target": "map-selected"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "有结果",
+        "replace": {}
+      },
+      {
+        "id": "idle",
+        "label": "尚未提交",
+        "replace": {
+          "result": [
+            {
+              "type": "empty",
+              "id": "result",
+              "text": "等待输入",
+              "detail": "完成输入后提交；不会显示上一组输入的结果。"
+            }
+          ]
+        }
+      },
+      {
+        "id": "loading",
+        "label": "查询中",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "正在查询",
+              "detail": "保留本次输入，等待服务返回。",
+              "tone": "info"
+            }
+          ]
+        },
+        "actions": []
+      },
+      {
+        "id": "empty",
+        "label": "没有结果",
+        "replace": {
+          "result": [
+            {
+              "type": "empty",
+              "id": "result",
+              "text": "没有找到结果",
+              "detail": "检查地址或坐标后再次提交。"
+            }
+          ]
+        }
+      },
+      {
+        "id": "failure",
+        "label": "请求失败",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "本次查询未完成",
+              "detail": "保留输入；失败详情显示实际原生错误信息。",
+              "tone": "danger"
+            }
+          ]
+        }
+      },
+      {
+        "id": "invalid",
+        "label": "输入无效",
+        "replace": {
+          "query": [
+            {
+              "type": "field",
+              "id": "query",
+              "label": "地址",
+              "value": "120.15,",
+              "error": "请填写完整、有效的查询条件。"
+            }
+          ],
+          "result": []
+        }
+      }
+    ],
+    "intro": "",
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移"
+  },
+  {
+    "id": "reverse-geocoding",
+    "title": "逆地理编码",
+    "group": "coordinates",
+    "coverage": "reverse-geocoding",
+    "parent": "tools",
+    "layout": "instrument",
+    "tab": "tools",
+    "native": {
+      "android": [
+        "REVERSE_GEOCODING"
+      ],
+      "ios": [
+        "reverseGeocoding"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorCoordinateTools.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorCoordinateTools.java"
+    ],
+    "intent": "输入保持紧凑，结果按坐标系纵向展开并对齐完整数字；状态信息紧邻结果区域。",
+    "preserve": [
+      "编辑条件后取消旧请求并清除旧结果。",
+      "经度在前，纬度在后；显示舍入不改变复制和计算使用的原值。",
+      "结果、无结果、失败与不支持转换分别表达。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "system",
+        "title": "",
+        "items": [
+          {
+            "label": "来源坐标系",
+            "value": "BD-09LL",
+            "target": "coordinate-source",
+            "mode": "choice"
+          }
+        ]
+      },
+      {
+        "type": "field",
+        "id": "query",
+        "label": "经度,纬度",
+        "value": "120.158223,30.256295",
+        "mono": true
+      },
+      {
+        "type": "actions",
+        "id": "submit",
+        "items": [
+          {
+            "label": "查询地址",
+            "style": "primary"
+          }
+        ]
+      },
+      {
+        "type": "readout",
+        "id": "result",
+        "title": "查询地址",
+        "values": [
+          "浙江省杭州市"
+        ],
+        "detail": "上城区 · 湖滨路",
+        "actions": [
+          {
+            "label": "复制地址",
+            "style": "secondary",
+            "icon": "copy"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "有结果",
+        "replace": {}
+      },
+      {
+        "id": "idle",
+        "label": "尚未提交",
+        "replace": {
+          "result": [
+            {
+              "type": "empty",
+              "id": "result",
+              "text": "等待输入",
+              "detail": "完成输入后提交；不会显示上一组输入的结果。"
+            }
+          ]
+        }
+      },
+      {
+        "id": "loading",
+        "label": "查询中",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "正在查询",
+              "detail": "保留本次输入，等待服务返回。",
+              "tone": "info"
+            }
+          ]
+        },
+        "actions": []
+      },
+      {
+        "id": "empty",
+        "label": "没有结果",
+        "replace": {
+          "result": [
+            {
+              "type": "empty",
+              "id": "result",
+              "text": "没有找到结果",
+              "detail": "检查地址或坐标后再次提交。"
+            }
+          ]
+        }
+      },
+      {
+        "id": "failure",
+        "label": "请求失败",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "本次查询未完成",
+              "detail": "保留输入；失败详情显示实际原生错误信息。",
+              "tone": "danger"
+            }
+          ]
+        }
+      },
+      {
+        "id": "invalid",
+        "label": "输入无效",
+        "replace": {
+          "query": [
+            {
+              "type": "field",
+              "id": "query",
+              "label": "经度,纬度",
+              "value": "120.15,",
+              "error": "请填写完整、有效的查询条件。"
+            }
+          ],
+          "result": []
+        }
+      }
+    ],
+    "intro": "",
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移"
+  },
+  {
+    "id": "coordinate-conversion",
+    "title": "坐标转换",
+    "group": "coordinates",
+    "coverage": "coordinate-conversion",
+    "parent": "tools",
+    "layout": "instrument",
+    "tab": "tools",
+    "native": {
+      "android": [
+        "COORDINATE_CONVERSION"
+      ],
+      "ios": [
+        "coordinateConversion"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorCoordinateTools.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorCoordinateTools.java"
+    ],
+    "intent": "输入保持紧凑，结果按坐标系纵向展开并对齐完整数字；状态信息紧邻结果区域。",
+    "preserve": [
+      "编辑条件后取消旧请求并清除旧结果。",
+      "经度在前，纬度在后；显示舍入不改变复制和计算使用的原值。",
+      "结果、无结果、失败与不支持转换分别表达。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "system",
+        "title": "",
+        "items": [
+          {
+            "label": "来源坐标系",
+            "value": "BD-09LL",
+            "target": "coordinate-source",
+            "mode": "choice"
+          }
+        ]
+      },
+      {
+        "type": "field",
+        "id": "query",
+        "label": "经度,纬度",
+        "value": "120.158223,30.256295",
+        "mono": true
+      },
+      {
+        "type": "actions",
+        "id": "submit",
+        "items": [
+          {
+            "label": "转换坐标",
+            "style": "primary"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "result",
+        "title": "三种坐标表达",
+        "items": [
+          {
+            "label": "WGS-84",
+            "value": "120.14751, 30.25207",
+            "mono": true,
+            "actions": [
+              {
+                "label": "复制坐标",
+                "icon": "copy"
+              }
+            ]
+          },
+          {
+            "label": "GCJ-02",
+            "value": "120.15172, 30.25436",
+            "mono": true,
+            "actions": [
+              {
+                "label": "复制坐标",
+                "icon": "copy"
+              }
+            ]
+          },
+          {
+            "label": "BD-09LL",
+            "value": "120.158223, 30.256295",
+            "mono": true,
+            "actions": [
+              {
+                "label": "复制坐标",
+                "icon": "copy"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "有结果",
+        "replace": {}
+      },
+      {
+        "id": "idle",
+        "label": "尚未提交",
+        "replace": {
+          "result": [
+            {
+              "type": "empty",
+              "id": "result",
+              "text": "等待输入",
+              "detail": "完成输入后提交；不会显示上一组输入的结果。"
+            }
+          ]
+        }
+      },
+      {
+        "id": "failure",
+        "label": "转换不支持",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "当前坐标无法转换",
+              "detail": "保留原输入与转换范围错误。",
+              "tone": "danger"
+            }
+          ]
+        }
+      },
+      {
+        "id": "invalid",
+        "label": "输入无效",
+        "replace": {
+          "query": [
+            {
+              "type": "field",
+              "id": "query",
+              "label": "经度,纬度",
+              "value": "120.15,",
+              "error": "请填写完整、有效的查询条件。"
+            }
+          ],
+          "result": []
+        }
+      }
+    ],
+    "intro": "",
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移"
+  },
+  {
+    "id": "coordinate-source",
+    "title": "来源坐标系",
+    "group": "coordinates",
+    "coverage": "coordinate-conversion",
+    "parent": "coordinate-conversion",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorCoordinateTools.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorCoordinateTools.java"
+    ],
+    "intent": "来源坐标系采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "只选择输入坐标系，不改变全局定位坐标系。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "返回",
+        "target": "coordinate-conversion",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "choices",
+        "id": "source",
+        "title": "输入坐标所属坐标系",
+        "items": [
+          "WGS-84",
+          "GCJ-02",
+          "BD-09LL"
+        ],
+        "selected": "BD-09LL"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "distance",
+    "title": "两点测距",
+    "group": "coordinates",
+    "coverage": "distance",
+    "parent": "tools",
+    "layout": "instrument",
+    "tab": "tools",
+    "native": {
+      "android": [
+        "TWO_POINT_DISTANCE"
+      ],
+      "ios": [
+        "twoPointDistance"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorPlacePicker.swift"
+    ],
+    "intent": "两点测距采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "两个独立地点上下文、直线距离、不改道路含义。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "测距",
+        "style": "primary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "pair",
+        "title": "测量端点",
+        "items": [
+          {
+            "label": "A · 起点",
+            "value": "湖滨公园",
+            "target": "place-picker"
+          },
+          {
+            "label": "B · 终点",
+            "value": "西湖博物馆",
+            "target": "place-picker"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "swap",
+        "items": [
+          {
+            "label": "交换端点",
+            "style": "secondary",
+            "icon": "arrow-left-right"
+          }
+        ]
+      },
+      {
+        "type": "readout",
+        "id": "result",
+        "title": "两点直线距离",
+        "values": [
+          "842.6"
+        ],
+        "unit": "m",
+        "detail": "地表直线距离，不代表道路行程。",
+        "material": "glass"
+      },
+      {
+        "type": "text",
+        "id": "precision",
+        "text": "两个地点各自保留来源坐标与地址，修改任一端点后重新计算。"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "已计算",
+        "replace": {}
+      },
+      {
+        "id": "empty",
+        "label": "尚未选齐地点",
+        "replace": {
+          "pair": [
+            {
+              "type": "rows",
+              "id": "pair",
+              "title": "测量端点",
+              "items": [
+                {
+                  "label": "A · 起点",
+                  "value": "选择地点",
+                  "target": "place-picker"
+                },
+                {
+                  "label": "B · 终点",
+                  "value": "选择地点",
+                  "target": "place-picker"
+                }
+              ]
+            }
+          ],
+          "result": [
+            {
+              "type": "empty",
+              "id": "result",
+              "text": "选择两个地点",
+              "detail": "端点可以来自地址候选、星标或带坐标系的坐标输入。"
+            }
+          ]
+        },
+        "actions": [
+          {
+            "label": "测距",
+            "style": "primary",
+            "disabled": true
+          }
+        ]
+      },
+      {
+        "id": "failed",
+        "label": "计算失败",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "暂时无法计算",
+              "detail": "保留两个端点与实际失败原因。",
+              "tone": "danger"
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  }
+]

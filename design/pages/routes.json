@@ -1,0 +1,417 @@
+[
+  {
+    "id": "routes",
+    "title": "路线规划",
+    "group": "routes",
+    "coverage": "routes",
+    "parent": "tools",
+    "layout": "editorial",
+    "tab": "tools",
+    "native": {
+      "android": [
+        "ROUTES"
+      ],
+      "ios": [
+        "routes"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorMapLabPage.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorRouteViews.swift"
+    ],
+    "intent": "起终点形成明确的纵向关系，方案用用时、步行与换乘组合建立可比较的阅读结构。",
+    "preserve": [
+      "四种出行方式、全部方案、方案切换和原始路段全部保留。",
+      "线路配色遵循官方数据及既有匹配逻辑。",
+      "查询结果与地图绘制状态分别表达。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "规划",
+        "style": "primary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "endpoints",
+        "title": "",
+        "items": [
+          {
+            "label": "起点",
+            "value": "湖滨公园",
+            "target": "place-picker"
+          },
+          {
+            "label": "终点",
+            "value": "杭州东站",
+            "target": "place-picker"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "swap",
+        "items": [
+          {
+            "label": "交换起终点",
+            "style": "secondary",
+            "icon": "arrow-left-right"
+          }
+        ]
+      },
+      {
+        "type": "segments",
+        "id": "mode",
+        "title": "出行方式",
+        "items": [
+          "步行",
+          "骑行",
+          "驾车",
+          "公交"
+        ],
+        "selected": "公交"
+      },
+      {
+        "type": "route",
+        "id": "results",
+        "title": "路线方案",
+        "items": [
+          {
+            "duration": "38 min",
+            "detail": "4.8 km · 步行 820 m · 换乘 1 次",
+            "legs": [
+              "步行",
+              "地铁 1 号线",
+              "地铁 4 号线"
+            ],
+            "note": "线路名称与线路色以原始方案为准。"
+          },
+          {
+            "duration": "46 min",
+            "detail": "5.2 km · 步行 430 m · 无换乘",
+            "legs": [
+              "步行",
+              "公交 28 路"
+            ],
+            "note": "全部方案保留，不擅自排序或删减。"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "route-footer",
+        "items": [
+          {
+            "label": "移除地图上的路线",
+            "style": "secondary"
+          },
+          {
+            "label": "使用说明",
+            "target": "nav-conditions",
+            "style": "secondary"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "公交方案",
+        "replace": {}
+      },
+      {
+        "id": "walk",
+        "label": "步行方案",
+        "replace": {
+          "mode": [
+            {
+              "type": "segments",
+              "id": "mode",
+              "title": "出行方式",
+              "items": [
+                "步行",
+                "骑行",
+                "驾车",
+                "公交"
+              ],
+              "selected": "步行"
+            }
+          ],
+          "results": [
+            {
+              "type": "route",
+              "id": "results",
+              "title": "路线方案",
+              "items": [
+                {
+                  "duration": "24 min",
+                  "detail": "1.8 km · 步行",
+                  "legs": [
+                    "湖滨路",
+                    "南山路"
+                  ],
+                  "target": "route-detail"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "idle",
+        "label": "尚未规划",
+        "replace": {
+          "results": [
+            {
+              "type": "empty",
+              "id": "results",
+              "text": "选择起点与终点",
+              "detail": "按出行方式查询路线。"
+            }
+          ],
+          "route-footer": []
+        }
+      },
+      {
+        "id": "loading",
+        "label": "规划中",
+        "replace": {
+          "results": [
+            {
+              "type": "notice",
+              "id": "results",
+              "text": "正在规划路线",
+              "detail": "",
+              "tone": "info"
+            }
+          ],
+          "route-footer": []
+        }
+      },
+      {
+        "id": "empty",
+        "label": "没有可用路线",
+        "replace": {
+          "results": [
+            {
+              "type": "empty",
+              "id": "results",
+              "text": "没有找到可用方案",
+              "detail": "调整地点或出行方式。"
+            }
+          ]
+        }
+      },
+      {
+        "id": "draw-failure",
+        "label": "查询成功 / 绘制失败",
+        "replace": {
+          "route-footer": [
+            {
+              "type": "notice",
+              "id": "route-footer",
+              "text": "方案已取得，地图绘制失败",
+              "detail": "保留全部方案与原始路段，可继续查看详情。",
+              "tone": "warning"
+            }
+          ]
+        }
+      },
+      {
+        "id": "changed",
+        "label": "条件已改变",
+        "replace": {
+          "results": [
+            {
+              "type": "empty",
+              "id": "results",
+              "text": "条件已改变，请重新规划",
+              "detail": "地图上原路线仍保留，直到明确移除或新方案替换。"
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "route-detail",
+    "title": "行程详情",
+    "group": "routes",
+    "coverage": "routes",
+    "parent": "routes",
+    "layout": "editorial",
+    "tab": "tools",
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorMapLabPage.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorRouteViews.swift"
+    ],
+    "intent": "行程详情采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "每段的起终点、站数、换乘和同段备选线路可读。",
+      "未提供的时长显示未提供，不补零。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "在地图查看",
+        "target": "map-route",
+        "style": "primary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "readout",
+        "id": "summary",
+        "title": "湖滨公园 → 杭州东站",
+        "values": [
+          "38"
+        ],
+        "unit": "min",
+        "detail": "4.8 km · 步行 820 m · 换乘 1 次"
+      },
+      {
+        "type": "timeline",
+        "id": "legs",
+        "items": [
+          {
+            "time": "01",
+            "label": "步行至龙翔桥站",
+            "detail": "420 m · 约 6 分钟"
+          },
+          {
+            "time": "02",
+            "label": "地铁 1 号线",
+            "detail": "龙翔桥 → 近江 · 4 站"
+          },
+          {
+            "time": "03",
+            "label": "同站换乘地铁 4 号线",
+            "detail": "近江 → 火车东站 · 7 站"
+          },
+          {
+            "time": "04",
+            "label": "步行至终点",
+            "detail": "400 m · 约 6 分钟"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "native-legs",
+        "title": "SDK 原始路段信息",
+        "items": [
+          {
+            "label": "同段其他可乘线路",
+            "value": "按 SDK 方案展开"
+          },
+          {
+            "label": "所选方案",
+            "value": "方案 01"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "nav-conditions",
+    "title": "路线使用说明",
+    "group": "routes",
+    "coverage": "routes",
+    "parent": "routes",
+    "layout": "editorial",
+    "tab": "tools",
+    "native": {
+      "android": [
+        "NAV_CONDITIONS"
+      ],
+      "ios": [
+        "navConditions"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorMapLabPage.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorRouteViews.swift"
+    ],
+    "intent": "路线使用说明采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "起终点、四种方式、全部方案、原生路段与官方线路色。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "notice",
+        "id": "scope",
+        "text": "路线用于方案预览",
+        "detail": "不提供实时导航、语音指引或偏航重算。",
+        "tone": "info"
+      },
+      {
+        "type": "rows",
+        "id": "selected",
+        "title": "所选路线",
+        "items": [
+          {
+            "label": "湖滨公园 → 杭州东站",
+            "value": "公交 · 38 min"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "id": "notice",
+        "text": "实际道路、运营与通行条件可能变化，请以现场和官方信息为准。"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  }
+]

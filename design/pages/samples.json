@@ -1,0 +1,3025 @@
+[
+  {
+    "id": "samples",
+    "title": "能力示例",
+    "group": "samples",
+    "coverage": "samples",
+    "parent": "settings",
+    "layout": "editorial",
+    "tab": "settings",
+    "native": {
+      "android": [
+        "SAMPLES"
+      ],
+      "ios": [
+        "samples"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorCapabilitySamples.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorCapabilitySamples.java"
+    ],
+    "intent": "以能力分区的紧凑目录表达技术功能，避免将示例误认为普通用户必须经过的产品步骤。",
+    "preserve": [
+      "示例按平台实际能力出现，Android 专属入口不出现在 iOS。",
+      "进入页面不隐式发起定位或查询。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "field",
+        "id": "search",
+        "label": "搜索示例",
+        "value": "按能力或名称搜索"
+      },
+      {
+        "type": "rows",
+        "id": "rendering",
+        "title": "地图呈现",
+        "items": [
+          {
+            "label": "点聚合",
+            "target": "sample-cluster"
+          },
+          {
+            "label": "热力图",
+            "target": "sample-heat"
+          },
+          {
+            "label": "轨迹动画",
+            "target": "sample-trace"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "coordinates",
+        "title": "坐标与投影",
+        "items": [
+          {
+            "label": "百度墨卡托投影",
+            "target": "projection"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "location",
+        "title": "定位能力",
+        "items": [
+          {
+            "label": "热点 / 网络状态",
+            "target": "hotspot"
+          },
+          {
+            "label": "读取 SDK 缓存位置",
+            "target": "stored-position",
+            "platform": "android"
+          },
+          {
+            "label": "离线定位请求",
+            "target": "offline-location",
+            "platform": "android"
+          },
+          {
+            "label": "位置提醒",
+            "target": "reminder",
+            "platform": "android"
+          },
+          {
+            "label": "网页定位助手",
+            "target": "web",
+            "platform": "android"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "queries",
+        "title": "服务查询",
+        "items": [
+          {
+            "label": "AOI 查询",
+            "target": "query-aoi"
+          },
+          {
+            "label": "公交线路查询",
+            "target": "query-bus"
+          },
+          {
+            "label": "天气查询",
+            "target": "query-weather"
+          },
+          {
+            "label": "推荐上车点",
+            "target": "query-pickup"
+          },
+          {
+            "label": "行政区划",
+            "target": "query-district"
+          },
+          {
+            "label": "室内地点查询",
+            "target": "query-indoor-poi",
+            "platform": "android"
+          },
+          {
+            "label": "建筑物查询",
+            "target": "query-building"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "host",
+        "title": "宿主与资源",
+        "items": [
+          {
+            "label": "SDK 收藏",
+            "target": "sdk-favorites"
+          },
+          {
+            "label": "下次启动设置",
+            "target": "startup"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "独立应用",
+        "replace": {}
+      },
+      {
+        "id": "embedded",
+        "label": "嵌入宿主",
+        "replace": {
+          "host": [
+            {
+              "type": "rows",
+              "id": "host",
+              "title": "宿主与资源",
+              "items": [
+                {
+                  "label": "SDK 收藏",
+                  "target": "sdk-favorites"
+                },
+                {
+                  "label": "定位请求",
+                  "target": "host-requests"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "empty",
+        "label": "搜索无匹配",
+        "replace": {
+          "rendering": [],
+          "coordinates": [],
+          "location": [],
+          "queries": [],
+          "host": [
+            {
+              "type": "empty",
+              "id": "host",
+              "text": "没有匹配的示例",
+              "detail": "尝试其他名称。"
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "sample-cluster",
+    "title": "点聚合",
+    "group": "samples",
+    "coverage": "render-samples",
+    "parent": "samples",
+    "layout": "editorial",
+    "tab": "settings",
+    "native": {
+      "android": [
+        "SAMPLE_CLUSTER"
+      ],
+      "ios": [
+        "sampleCluster"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorCapabilitySamples.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorCapabilitySamples.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapExamples.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapExamples.java"
+    ],
+    "intent": "点聚合采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "聚合/热力/轨迹，独立样例图层和清理。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "text",
+        "id": "scope",
+        "text": "启动后在地图页呈现；切换页面保留效果，结束后移除。"
+      },
+      {
+        "type": "geometry",
+        "id": "preview",
+        "shape": "cluster",
+        "caption": "效果类型示意 · 真实渲染由 SDK 完成"
+      },
+      {
+        "type": "notice",
+        "id": "status",
+        "text": "此示例正在呈现",
+        "detail": "其他渲染示例启动后会替换当前效果。",
+        "tone": "info"
+      },
+      {
+        "type": "actions",
+        "id": "actions",
+        "items": [
+          {
+            "label": "重新开始",
+            "style": "primary"
+          },
+          {
+            "label": "查看地图",
+            "target": "map",
+            "style": "secondary"
+          },
+          {
+            "label": "结束示例",
+            "style": "secondary"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "已启动",
+        "replace": {}
+      },
+      {
+        "id": "idle",
+        "label": "未启动",
+        "replace": {
+          "status": [
+            {
+              "type": "notice",
+              "id": "status",
+              "text": "尚未运行此示例",
+              "detail": "",
+              "tone": "info"
+            }
+          ],
+          "actions": [
+            {
+              "type": "actions",
+              "id": "actions",
+              "items": [
+                {
+                  "label": "开始示例",
+                  "style": "primary"
+                },
+                {
+                  "label": "结束示例",
+                  "style": "secondary",
+                  "disabled": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "replaced",
+        "label": "被其他示例替换",
+        "replace": {
+          "status": [
+            {
+              "type": "notice",
+              "id": "status",
+              "text": "已被其他渲染示例替换",
+              "detail": "",
+              "tone": "info"
+            }
+          ],
+          "actions": [
+            {
+              "type": "actions",
+              "id": "actions",
+              "items": [
+                {
+                  "label": "重新开始",
+                  "style": "primary"
+                },
+                {
+                  "label": "结束示例",
+                  "style": "secondary",
+                  "disabled": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "unavailable",
+        "label": "地图尚未就绪",
+        "replace": {
+          "status": [
+            {
+              "type": "notice",
+              "id": "status",
+              "text": "地图暂不可用",
+              "detail": "保留实际失败原因，地图就绪后才能启动。",
+              "tone": "warning"
+            }
+          ],
+          "actions": [
+            {
+              "type": "actions",
+              "id": "actions",
+              "items": [
+                {
+                  "label": "开始示例",
+                  "style": "primary",
+                  "disabled": true
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "sample-heat",
+    "title": "热力图",
+    "group": "samples",
+    "coverage": "render-samples",
+    "parent": "samples",
+    "layout": "editorial",
+    "tab": "settings",
+    "native": {
+      "android": [
+        "SAMPLE_HEAT"
+      ],
+      "ios": [
+        "sampleHeat"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorCapabilitySamples.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorCapabilitySamples.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapExamples.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapExamples.java"
+    ],
+    "intent": "热力图采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "聚合/热力/轨迹，独立样例图层和清理。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "text",
+        "id": "scope",
+        "text": "启动后在地图页呈现；切换页面保留效果，结束后移除。"
+      },
+      {
+        "type": "geometry",
+        "id": "preview",
+        "shape": "heat",
+        "caption": "效果类型示意 · 真实渲染由 SDK 完成"
+      },
+      {
+        "type": "notice",
+        "id": "status",
+        "text": "此示例正在呈现",
+        "detail": "其他渲染示例启动后会替换当前效果。",
+        "tone": "info"
+      },
+      {
+        "type": "actions",
+        "id": "actions",
+        "items": [
+          {
+            "label": "重新开始",
+            "style": "primary"
+          },
+          {
+            "label": "查看地图",
+            "target": "map",
+            "style": "secondary"
+          },
+          {
+            "label": "结束示例",
+            "style": "secondary"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "已启动",
+        "replace": {}
+      },
+      {
+        "id": "idle",
+        "label": "未启动",
+        "replace": {
+          "status": [
+            {
+              "type": "notice",
+              "id": "status",
+              "text": "尚未运行此示例",
+              "detail": "",
+              "tone": "info"
+            }
+          ],
+          "actions": [
+            {
+              "type": "actions",
+              "id": "actions",
+              "items": [
+                {
+                  "label": "开始示例",
+                  "style": "primary"
+                },
+                {
+                  "label": "结束示例",
+                  "style": "secondary",
+                  "disabled": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "replaced",
+        "label": "被其他示例替换",
+        "replace": {
+          "status": [
+            {
+              "type": "notice",
+              "id": "status",
+              "text": "已被其他渲染示例替换",
+              "detail": "",
+              "tone": "info"
+            }
+          ],
+          "actions": [
+            {
+              "type": "actions",
+              "id": "actions",
+              "items": [
+                {
+                  "label": "重新开始",
+                  "style": "primary"
+                },
+                {
+                  "label": "结束示例",
+                  "style": "secondary",
+                  "disabled": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "unavailable",
+        "label": "地图尚未就绪",
+        "replace": {
+          "status": [
+            {
+              "type": "notice",
+              "id": "status",
+              "text": "地图暂不可用",
+              "detail": "保留实际失败原因，地图就绪后才能启动。",
+              "tone": "warning"
+            }
+          ],
+          "actions": [
+            {
+              "type": "actions",
+              "id": "actions",
+              "items": [
+                {
+                  "label": "开始示例",
+                  "style": "primary",
+                  "disabled": true
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "sample-trace",
+    "title": "轨迹动画",
+    "group": "samples",
+    "coverage": "render-samples",
+    "parent": "samples",
+    "layout": "editorial",
+    "tab": "settings",
+    "native": {
+      "android": [
+        "SAMPLE_TRACE"
+      ],
+      "ios": [
+        "sampleTrace"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorCapabilitySamples.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorCapabilitySamples.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapExamples.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapExamples.java"
+    ],
+    "intent": "轨迹动画采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "聚合/热力/轨迹，独立样例图层和清理。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "text",
+        "id": "scope",
+        "text": "启动后在地图页呈现；切换页面保留效果，结束后移除。"
+      },
+      {
+        "type": "geometry",
+        "id": "preview",
+        "shape": "line",
+        "caption": "效果类型示意 · 真实渲染由 SDK 完成"
+      },
+      {
+        "type": "notice",
+        "id": "status",
+        "text": "此示例正在呈现",
+        "detail": "其他渲染示例启动后会替换当前效果。",
+        "tone": "info"
+      },
+      {
+        "type": "actions",
+        "id": "actions",
+        "items": [
+          {
+            "label": "重新开始",
+            "style": "primary"
+          },
+          {
+            "label": "查看地图",
+            "target": "map",
+            "style": "secondary"
+          },
+          {
+            "label": "结束示例",
+            "style": "secondary"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "已启动",
+        "replace": {}
+      },
+      {
+        "id": "idle",
+        "label": "未启动",
+        "replace": {
+          "status": [
+            {
+              "type": "notice",
+              "id": "status",
+              "text": "尚未运行此示例",
+              "detail": "",
+              "tone": "info"
+            }
+          ],
+          "actions": [
+            {
+              "type": "actions",
+              "id": "actions",
+              "items": [
+                {
+                  "label": "开始示例",
+                  "style": "primary"
+                },
+                {
+                  "label": "结束示例",
+                  "style": "secondary",
+                  "disabled": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "replaced",
+        "label": "被其他示例替换",
+        "replace": {
+          "status": [
+            {
+              "type": "notice",
+              "id": "status",
+              "text": "已被其他渲染示例替换",
+              "detail": "",
+              "tone": "info"
+            }
+          ],
+          "actions": [
+            {
+              "type": "actions",
+              "id": "actions",
+              "items": [
+                {
+                  "label": "重新开始",
+                  "style": "primary"
+                },
+                {
+                  "label": "结束示例",
+                  "style": "secondary",
+                  "disabled": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "unavailable",
+        "label": "地图尚未就绪",
+        "replace": {
+          "status": [
+            {
+              "type": "notice",
+              "id": "status",
+              "text": "地图暂不可用",
+              "detail": "保留实际失败原因，地图就绪后才能启动。",
+              "tone": "warning"
+            }
+          ],
+          "actions": [
+            {
+              "type": "actions",
+              "id": "actions",
+              "items": [
+                {
+                  "label": "开始示例",
+                  "style": "primary",
+                  "disabled": true
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "projection",
+    "title": "百度墨卡托投影",
+    "group": "samples",
+    "coverage": "projection",
+    "parent": "samples",
+    "layout": "editorial",
+    "tab": "settings",
+    "native": {
+      "android": [
+        "SAMPLE_PROJECTION"
+      ],
+      "ios": [
+        "sampleProjection"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorCapabilitySamples.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorCapabilitySamples.java"
+    ],
+    "intent": "百度墨卡托投影采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "地点选择、坐标系、准确计算结果。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "point",
+        "title": "输入地点",
+        "items": [
+          {
+            "label": "示例位置",
+            "value": "湖滨公园",
+            "target": "place-picker"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "run",
+        "items": [
+          {
+            "label": "计算投影",
+            "style": "primary"
+          }
+        ]
+      },
+      {
+        "type": "readout",
+        "id": "result",
+        "title": "BD-09MC",
+        "values": [
+          "13376295.384",
+          "3518012.206"
+        ],
+        "technical": true,
+        "detail": "上行为东向值，下行为北向值"
+      },
+      {
+        "type": "text",
+        "id": "scope",
+        "text": "先按支持范围转换为 BD-09LL，再投影为百度墨卡托。"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "已有结果",
+        "replace": {}
+      },
+      {
+        "id": "idle",
+        "label": "尚未选择地点",
+        "replace": {
+          "point": [
+            {
+              "type": "rows",
+              "id": "point",
+              "title": "输入地点",
+              "items": [
+                {
+                  "label": "示例位置",
+                  "value": "选择地点",
+                  "target": "place-picker"
+                }
+              ]
+            }
+          ],
+          "result": [],
+          "run": [
+            {
+              "type": "actions",
+              "id": "run",
+              "items": [
+                {
+                  "label": "计算投影",
+                  "style": "primary",
+                  "disabled": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "failed",
+        "label": "转换不可用",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "当前位置无法投影",
+              "detail": "保留坐标转换的实际范围或输入错误。",
+              "tone": "danger"
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "sdk-favorites",
+    "title": "SDK 收藏",
+    "group": "samples",
+    "coverage": "sdk-favorites",
+    "parent": "samples",
+    "layout": "editorial",
+    "tab": "settings",
+    "native": {
+      "android": [
+        "SAMPLE_FAVORITES"
+      ],
+      "ios": [
+        "sampleFavorites"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorCapabilitySamples.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorCapabilitySamples.java"
+    ],
+    "intent": "SDK 收藏采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "与应用星标独立，仅删除自身创建记录。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "notice",
+        "id": "scope",
+        "text": "SDK 收藏库",
+        "detail": "与应用星标分开；只允许删除此示例创建的记录。",
+        "tone": "info"
+      },
+      {
+        "type": "rows",
+        "id": "place",
+        "title": "添加位置",
+        "items": [
+          {
+            "label": "示例位置",
+            "value": "湖滨公园",
+            "target": "place-picker"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "add",
+        "items": [
+          {
+            "label": "添加到 SDK 收藏",
+            "style": "primary"
+          }
+        ]
+      },
+      {
+        "type": "results",
+        "id": "favorites",
+        "title": "已有收藏",
+        "items": [
+          {
+            "label": "湖滨公园",
+            "target": "sdk-favorite-delete",
+            "detail": "此示例创建 · 120.158223, 30.256295"
+          },
+          {
+            "label": "其他应用保存的地点",
+            "detail": "只读 · 由其他来源创建"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "refresh",
+        "items": [
+          {
+            "label": "刷新",
+            "style": "secondary"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "有收藏",
+        "replace": {}
+      },
+      {
+        "id": "empty",
+        "label": "没有收藏",
+        "replace": {
+          "favorites": [
+            {
+              "type": "empty",
+              "id": "favorites",
+              "text": "SDK 收藏库为空",
+              "detail": ""
+            }
+          ]
+        }
+      },
+      {
+        "id": "failure",
+        "label": "读写失败",
+        "replace": {
+          "favorites": [
+            {
+              "type": "notice",
+              "id": "favorites",
+              "text": "SDK 收藏操作失败",
+              "detail": "保留原生原因，不改动应用星标。",
+              "tone": "danger"
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "sdk-favorite-delete",
+    "title": "删除此 SDK 收藏",
+    "group": "samples",
+    "coverage": "sdk-favorites",
+    "parent": "sdk-favorites",
+    "layout": "dialog",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorCapabilitySamples.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorCapabilitySamples.java"
+    ],
+    "intent": "删除此 SDK 收藏采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "与应用星标独立，仅删除自身创建记录。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "取消",
+        "target": "sdk-favorites",
+        "style": "secondary"
+      },
+      {
+        "label": "删除",
+        "target": "sdk-favorites",
+        "style": "danger"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "text",
+        "id": "scope",
+        "text": "删除此示例创建的“湖滨公园”。只影响 SDK 收藏库，不删除应用星标或地图对象。"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "query-aoi",
+    "title": "AOI 查询",
+    "group": "samples",
+    "coverage": "query-samples",
+    "parent": "samples",
+    "layout": "editorial",
+    "tab": "settings",
+    "native": {
+      "android": [
+        "SAMPLE_QUERY"
+      ],
+      "ios": [
+        "sampleQuery"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorGuideSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGuideSearch.java"
+    ],
+    "intent": "AOI 查询采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "编辑输入立即取消旧请求并清除旧结果；不展示过期查询。",
+      "AOI、建筑、上车点与天气只保留原生已实现的数量摘要；不编造服务详情页。",
+      "Android 公交查询只需线路 UID；iOS 还需城市。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "inputs",
+        "title": "查询地点",
+        "items": [
+          {
+            "label": "示例位置",
+            "value": "湖滨公园",
+            "target": "place-picker"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "run",
+        "items": [
+          {
+            "label": "提交查询",
+            "style": "primary"
+          }
+        ]
+      },
+      {
+        "type": "readout",
+        "id": "result",
+        "title": "返回数量",
+        "values": [
+          "3"
+        ],
+        "unit": "条",
+        "detail": "仅展示当前能力实际返回的摘要。"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "查询结果",
+        "replace": {}
+      },
+      {
+        "id": "idle",
+        "label": "尚未查询",
+        "replace": {
+          "result": []
+        }
+      },
+      {
+        "id": "pending",
+        "label": "查询中",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "正在查询",
+              "detail": "",
+              "tone": "info"
+            }
+          ],
+          "run": [
+            {
+              "type": "actions",
+              "id": "run",
+              "items": [
+                {
+                  "label": "正在查询",
+                  "style": "secondary",
+                  "disabled": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "empty",
+        "label": "空结果或未提供",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "返回数量 · 0",
+              "detail": "零项和 SDK 没有提供结果字段分别呈现。",
+              "tone": "info"
+            }
+          ]
+        }
+      },
+      {
+        "id": "failed",
+        "label": "查询失败",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "查询未能完成",
+              "detail": "展示原生错误与发生阶段。",
+              "tone": "danger"
+            },
+            {
+              "type": "rows",
+              "id": "technical",
+              "title": "技术详情",
+              "items": [
+                {
+                  "label": "操作标识",
+                  "value": "失败时的实际查询操作",
+                  "mono": true
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "query-bus",
+    "title": "公交线路查询",
+    "group": "samples",
+    "coverage": "query-samples",
+    "parent": "samples",
+    "layout": "editorial",
+    "tab": "settings",
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorGuideSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGuideSearch.java"
+    ],
+    "intent": "公交线路查询采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "编辑输入立即取消旧请求并清除旧结果；不展示过期查询。",
+      "AOI、建筑、上车点与天气只保留原生已实现的数量摘要；不编造服务详情页。",
+      "Android 公交查询只需线路 UID；iOS 还需城市。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "field",
+        "id": "city",
+        "label": "城市",
+        "value": "杭州",
+        "platform": "ios"
+      },
+      {
+        "type": "field",
+        "id": "term",
+        "label": "公交线路 UID",
+        "value": "示例线路 UID"
+      },
+      {
+        "type": "actions",
+        "id": "run",
+        "items": [
+          {
+            "label": "提交查询",
+            "style": "primary"
+          }
+        ]
+      },
+      {
+        "type": "readout",
+        "id": "result",
+        "title": "查询结果",
+        "values": [
+          "示例线路名称"
+        ],
+        "unit": "",
+        "detail": "仅展示当前能力实际返回的摘要。"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "查询结果",
+        "replace": {}
+      },
+      {
+        "id": "idle",
+        "label": "尚未查询",
+        "replace": {
+          "result": []
+        }
+      },
+      {
+        "id": "pending",
+        "label": "查询中",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "正在查询",
+              "detail": "",
+              "tone": "info"
+            }
+          ],
+          "run": [
+            {
+              "type": "actions",
+              "id": "run",
+              "items": [
+                {
+                  "label": "正在查询",
+                  "style": "secondary",
+                  "disabled": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "empty",
+        "label": "空结果或未提供",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "结果未提供",
+              "detail": "零项和 SDK 没有提供结果字段分别呈现。",
+              "tone": "info"
+            }
+          ]
+        }
+      },
+      {
+        "id": "failed",
+        "label": "查询失败",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "查询未能完成",
+              "detail": "展示原生错误与发生阶段。",
+              "tone": "danger"
+            },
+            {
+              "type": "rows",
+              "id": "technical",
+              "title": "技术详情",
+              "items": [
+                {
+                  "label": "操作标识",
+                  "value": "失败时的实际查询操作",
+                  "mono": true
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "query-weather",
+    "title": "天气查询",
+    "group": "samples",
+    "coverage": "query-samples",
+    "parent": "samples",
+    "layout": "editorial",
+    "tab": "settings",
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorGuideSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGuideSearch.java"
+    ],
+    "intent": "天气查询采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "编辑输入立即取消旧请求并清除旧结果；不展示过期查询。",
+      "AOI、建筑、上车点与天气只保留原生已实现的数量摘要；不编造服务详情页。",
+      "Android 公交查询只需线路 UID；iOS 还需城市。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "field",
+        "id": "term",
+        "label": "行政区划代码",
+        "value": "330102"
+      },
+      {
+        "type": "actions",
+        "id": "run",
+        "items": [
+          {
+            "label": "提交查询",
+            "style": "primary"
+          }
+        ]
+      },
+      {
+        "type": "readout",
+        "id": "result",
+        "title": "返回数量",
+        "values": [
+          "5"
+        ],
+        "unit": "条",
+        "detail": "仅展示当前能力实际返回的摘要。"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "查询结果",
+        "replace": {}
+      },
+      {
+        "id": "idle",
+        "label": "尚未查询",
+        "replace": {
+          "result": []
+        }
+      },
+      {
+        "id": "pending",
+        "label": "查询中",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "正在查询",
+              "detail": "",
+              "tone": "info"
+            }
+          ],
+          "run": [
+            {
+              "type": "actions",
+              "id": "run",
+              "items": [
+                {
+                  "label": "正在查询",
+                  "style": "secondary",
+                  "disabled": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "empty",
+        "label": "空结果或未提供",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "返回数量 · 0",
+              "detail": "零项和 SDK 没有提供结果字段分别呈现。",
+              "tone": "info"
+            }
+          ]
+        }
+      },
+      {
+        "id": "failed",
+        "label": "查询失败",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "查询未能完成",
+              "detail": "展示原生错误与发生阶段。",
+              "tone": "danger"
+            },
+            {
+              "type": "rows",
+              "id": "technical",
+              "title": "技术详情",
+              "items": [
+                {
+                  "label": "操作标识",
+                  "value": "失败时的实际查询操作",
+                  "mono": true
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "query-pickup",
+    "title": "推荐上车点",
+    "group": "samples",
+    "coverage": "query-samples",
+    "parent": "samples",
+    "layout": "editorial",
+    "tab": "settings",
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorGuideSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGuideSearch.java"
+    ],
+    "intent": "推荐上车点采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "编辑输入立即取消旧请求并清除旧结果；不展示过期查询。",
+      "AOI、建筑、上车点与天气只保留原生已实现的数量摘要；不编造服务详情页。",
+      "Android 公交查询只需线路 UID；iOS 还需城市。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "inputs",
+        "title": "查询地点",
+        "items": [
+          {
+            "label": "示例位置",
+            "value": "湖滨公园",
+            "target": "place-picker"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "run",
+        "items": [
+          {
+            "label": "提交查询",
+            "style": "primary"
+          }
+        ]
+      },
+      {
+        "type": "readout",
+        "id": "result",
+        "title": "返回数量",
+        "values": [
+          "2"
+        ],
+        "unit": "条",
+        "detail": "仅展示当前能力实际返回的摘要。"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "查询结果",
+        "replace": {}
+      },
+      {
+        "id": "idle",
+        "label": "尚未查询",
+        "replace": {
+          "result": []
+        }
+      },
+      {
+        "id": "pending",
+        "label": "查询中",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "正在查询",
+              "detail": "",
+              "tone": "info"
+            }
+          ],
+          "run": [
+            {
+              "type": "actions",
+              "id": "run",
+              "items": [
+                {
+                  "label": "正在查询",
+                  "style": "secondary",
+                  "disabled": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "empty",
+        "label": "空结果或未提供",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "返回数量 · 0",
+              "detail": "零项和 SDK 没有提供结果字段分别呈现。",
+              "tone": "info"
+            }
+          ]
+        }
+      },
+      {
+        "id": "failed",
+        "label": "查询失败",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "查询未能完成",
+              "detail": "展示原生错误与发生阶段。",
+              "tone": "danger"
+            },
+            {
+              "type": "rows",
+              "id": "technical",
+              "title": "技术详情",
+              "items": [
+                {
+                  "label": "操作标识",
+                  "value": "失败时的实际查询操作",
+                  "mono": true
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "query-district",
+    "title": "行政区划",
+    "group": "samples",
+    "coverage": "query-samples",
+    "parent": "samples",
+    "layout": "editorial",
+    "tab": "settings",
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorGuideSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGuideSearch.java"
+    ],
+    "intent": "行政区划采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "编辑输入立即取消旧请求并清除旧结果；不展示过期查询。",
+      "AOI、建筑、上车点与天气只保留原生已实现的数量摘要；不编造服务详情页。",
+      "Android 公交查询只需线路 UID；iOS 还需城市。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "field",
+        "id": "city",
+        "label": "城市",
+        "value": "杭州"
+      },
+      {
+        "type": "field",
+        "id": "term",
+        "label": "关键词",
+        "value": "上城区"
+      },
+      {
+        "type": "actions",
+        "id": "run",
+        "items": [
+          {
+            "label": "提交查询",
+            "style": "primary"
+          }
+        ]
+      },
+      {
+        "type": "readout",
+        "id": "result",
+        "title": "查询结果",
+        "values": [
+          "杭州市"
+        ],
+        "unit": "",
+        "detail": "仅展示当前能力实际返回的摘要。"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "查询结果",
+        "replace": {}
+      },
+      {
+        "id": "idle",
+        "label": "尚未查询",
+        "replace": {
+          "result": []
+        }
+      },
+      {
+        "id": "pending",
+        "label": "查询中",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "正在查询",
+              "detail": "",
+              "tone": "info"
+            }
+          ],
+          "run": [
+            {
+              "type": "actions",
+              "id": "run",
+              "items": [
+                {
+                  "label": "正在查询",
+                  "style": "secondary",
+                  "disabled": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "empty",
+        "label": "空结果或未提供",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "结果未提供",
+              "detail": "零项和 SDK 没有提供结果字段分别呈现。",
+              "tone": "info"
+            }
+          ]
+        }
+      },
+      {
+        "id": "failed",
+        "label": "查询失败",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "查询未能完成",
+              "detail": "展示原生错误与发生阶段。",
+              "tone": "danger"
+            },
+            {
+              "type": "rows",
+              "id": "technical",
+              "title": "技术详情",
+              "items": [
+                {
+                  "label": "操作标识",
+                  "value": "失败时的实际查询操作",
+                  "mono": true
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "query-indoor-poi",
+    "title": "室内地点查询",
+    "group": "samples",
+    "coverage": "query-samples",
+    "parent": "samples",
+    "layout": "editorial",
+    "tab": "settings",
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorGuideSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGuideSearch.java"
+    ],
+    "intent": "室内地点查询采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "编辑输入立即取消旧请求并清除旧结果；不展示过期查询。",
+      "AOI、建筑、上车点与天气只保留原生已实现的数量摘要；不编造服务详情页。",
+      "Android 公交查询只需线路 UID；iOS 还需城市。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "field",
+        "id": "building",
+        "label": "建筑物 UID",
+        "value": "示例建筑物 UID"
+      },
+      {
+        "type": "field",
+        "id": "term",
+        "label": "关键词",
+        "value": "咖啡"
+      },
+      {
+        "type": "actions",
+        "id": "run",
+        "items": [
+          {
+            "label": "提交查询",
+            "style": "primary"
+          }
+        ]
+      },
+      {
+        "type": "readout",
+        "id": "result",
+        "title": "返回数量",
+        "values": [
+          "4"
+        ],
+        "unit": "条",
+        "detail": "仅展示当前能力实际返回的摘要。"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "查询结果",
+        "replace": {}
+      },
+      {
+        "id": "idle",
+        "label": "尚未查询",
+        "replace": {
+          "result": []
+        }
+      },
+      {
+        "id": "pending",
+        "label": "查询中",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "正在查询",
+              "detail": "",
+              "tone": "info"
+            }
+          ],
+          "run": [
+            {
+              "type": "actions",
+              "id": "run",
+              "items": [
+                {
+                  "label": "正在查询",
+                  "style": "secondary",
+                  "disabled": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "empty",
+        "label": "空结果或未提供",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "返回数量 · 0",
+              "detail": "零项和 SDK 没有提供结果字段分别呈现。",
+              "tone": "info"
+            }
+          ]
+        }
+      },
+      {
+        "id": "failed",
+        "label": "查询失败",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "查询未能完成",
+              "detail": "展示原生错误与发生阶段。",
+              "tone": "danger"
+            },
+            {
+              "type": "rows",
+              "id": "technical",
+              "title": "技术详情",
+              "items": [
+                {
+                  "label": "操作标识",
+                  "value": "失败时的实际查询操作",
+                  "mono": true
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "query-building",
+    "title": "建筑物查询",
+    "group": "samples",
+    "coverage": "query-samples",
+    "parent": "samples",
+    "layout": "editorial",
+    "tab": "settings",
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorGuideSearch.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGuideSearch.java"
+    ],
+    "intent": "建筑物查询采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "编辑输入立即取消旧请求并清除旧结果；不展示过期查询。",
+      "AOI、建筑、上车点与天气只保留原生已实现的数量摘要；不编造服务详情页。",
+      "Android 公交查询只需线路 UID；iOS 还需城市。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "inputs",
+        "title": "查询地点",
+        "items": [
+          {
+            "label": "示例位置",
+            "value": "湖滨公园",
+            "target": "place-picker"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "run",
+        "items": [
+          {
+            "label": "提交查询",
+            "style": "primary"
+          }
+        ]
+      },
+      {
+        "type": "readout",
+        "id": "result",
+        "title": "返回数量",
+        "values": [
+          "2"
+        ],
+        "unit": "条",
+        "detail": "仅展示当前能力实际返回的摘要。"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "查询结果",
+        "replace": {}
+      },
+      {
+        "id": "idle",
+        "label": "尚未查询",
+        "replace": {
+          "result": []
+        }
+      },
+      {
+        "id": "pending",
+        "label": "查询中",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "正在查询",
+              "detail": "",
+              "tone": "info"
+            }
+          ],
+          "run": [
+            {
+              "type": "actions",
+              "id": "run",
+              "items": [
+                {
+                  "label": "正在查询",
+                  "style": "secondary",
+                  "disabled": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "empty",
+        "label": "空结果或未提供",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "返回数量 · 0",
+              "detail": "零项和 SDK 没有提供结果字段分别呈现。",
+              "tone": "info"
+            }
+          ]
+        }
+      },
+      {
+        "id": "failed",
+        "label": "查询失败",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "查询未能完成",
+              "detail": "展示原生错误与发生阶段。",
+              "tone": "danger"
+            },
+            {
+              "type": "rows",
+              "id": "technical",
+              "title": "技术详情",
+              "items": [
+                {
+                  "label": "操作标识",
+                  "value": "失败时的实际查询操作",
+                  "mono": true
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "hotspot",
+    "title": "热点与网络状态",
+    "group": "samples",
+    "coverage": "hotspot",
+    "parent": "samples",
+    "layout": "editorial",
+    "tab": "settings",
+    "native": {
+      "android": [
+        "SAMPLE_HOTSPOT"
+      ],
+      "ios": [
+        "sampleHotspot"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorHotspotSample.swift"
+    ],
+    "intent": "热点与网络状态采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "主动启动、完成与离页释放，不解释为网络质量。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "text",
+        "id": "scope",
+        "text": "用户发起一次 SDK 查询，查询完成或离开后释放支持监听。"
+      },
+      {
+        "type": "actions",
+        "id": "run",
+        "items": [
+          {
+            "label": "开始识别",
+            "style": "primary"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "values",
+        "title": "SDK 返回",
+        "items": [
+          {
+            "label": "识别结果",
+            "value": "Wi-Fi"
+          },
+          {
+            "label": "接收时间",
+            "value": "14:32:07"
+          },
+          {
+            "label": "SDK 状态值",
+            "value": "1",
+            "platform": "ios"
+          },
+          {
+            "label": "SDK 状态值",
+            "value": "按实际返回值",
+            "platform": "android"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "wifi",
+        "items": [
+          {
+            "label": "打开 Wi-Fi 设置",
+            "style": "secondary"
+          }
+        ],
+        "platform": "android"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "收到结果",
+        "replace": {}
+      },
+      {
+        "id": "idle",
+        "label": "尚未运行",
+        "replace": {
+          "values": [
+            {
+              "type": "notice",
+              "id": "values",
+              "text": "尚未识别",
+              "detail": "",
+              "tone": "info"
+            }
+          ]
+        }
+      },
+      {
+        "id": "preparing",
+        "label": "服务准备中",
+        "replace": {
+          "values": [
+            {
+              "type": "notice",
+              "id": "values",
+              "text": "正在准备定位服务",
+              "detail": "",
+              "tone": "info"
+            }
+          ],
+          "run": [
+            {
+              "type": "actions",
+              "id": "run",
+              "items": [
+                {
+                  "label": "准备中",
+                  "style": "secondary",
+                  "disabled": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "waiting",
+        "label": "等待结果",
+        "replace": {
+          "values": [
+            {
+              "type": "notice",
+              "id": "values",
+              "text": "等待 SDK 结果",
+              "detail": "",
+              "tone": "info"
+            }
+          ],
+          "run": [
+            {
+              "type": "actions",
+              "id": "run",
+              "items": [
+                {
+                  "label": "等待中",
+                  "style": "secondary",
+                  "disabled": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "none",
+        "label": "未收到结果",
+        "replace": {
+          "values": [
+            {
+              "type": "notice",
+              "id": "values",
+              "text": "等待期内未收到结果",
+              "detail": "不等于确认没有网络。",
+              "tone": "warning"
+            }
+          ]
+        }
+      },
+      {
+        "id": "failed",
+        "label": "查询失败",
+        "replace": {
+          "values": [
+            {
+              "type": "notice",
+              "id": "values",
+              "text": "识别失败",
+              "detail": "保留原生原因。",
+              "tone": "danger"
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "startup",
+    "title": "下次启动设置",
+    "group": "samples",
+    "coverage": "startup",
+    "parent": "samples",
+    "layout": "editorial",
+    "tab": "settings",
+    "native": {
+      "android": [
+        "SAMPLE_STARTUP"
+      ],
+      "ios": [
+        "sampleStartup"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorCapabilitySamples.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorCapabilitySamples.java"
+    ],
+    "intent": "下次启动设置采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "仅独立应用具有此策略时显示入口；宿主嵌入场景不伪造该能力。",
+      "即时修改的是安排状态，不声称当前进程已经冷启动。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "cold",
+        "title": "独立应用启动",
+        "items": [
+          {
+            "label": "下次冷启动直接进入工具",
+            "mode": "switch",
+            "on": true
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "id": "effect",
+        "text": "下次完全关闭并重新打开应用时，直接进入工具，跳过地图与自动定位。仅该次启动生效，之后恢复正常启动。"
+      },
+      {
+        "type": "notice",
+        "id": "status",
+        "text": "已安排",
+        "detail": "可以关闭此选项取消安排。",
+        "tone": "info"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "已安排",
+        "replace": {}
+      },
+      {
+        "id": "off",
+        "label": "未安排",
+        "replace": {
+          "cold": [
+            {
+              "type": "rows",
+              "id": "cold",
+              "title": "独立应用启动",
+              "items": [
+                {
+                  "label": "下次冷启动直接进入工具",
+                  "mode": "switch",
+                  "on": false
+                }
+              ]
+            }
+          ],
+          "status": []
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "stored-position",
+    "title": "SDK 缓存位置",
+    "group": "samples",
+    "coverage": "stored-position",
+    "parent": "samples",
+    "layout": "editorial",
+    "tab": "settings",
+    "native": {
+      "android": [
+        "SAMPLE_STORED_POSITION"
+      ],
+      "ios": []
+    },
+    "platforms": [
+      "android"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorLocationSamples.java"
+    ],
+    "intent": "SDK 缓存位置采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "Android专属，原采样与读取时刻。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "text",
+        "id": "scope",
+        "text": "显式读取 SDK 已保存的位置；它可能早于当前会话。"
+      },
+      {
+        "type": "actions",
+        "id": "read",
+        "items": [
+          {
+            "label": "读取缓存位置",
+            "style": "primary"
+          }
+        ]
+      },
+      {
+        "type": "notice",
+        "id": "status",
+        "text": "缓存位置可用",
+        "detail": "",
+        "tone": "info"
+      },
+      {
+        "type": "readout",
+        "id": "position",
+        "title": "已保存位置",
+        "values": [
+          "120.158223",
+          "30.256295"
+        ],
+        "technical": true,
+        "detail": "坐标系按 SDK 已保存值显示"
+      },
+      {
+        "type": "rows",
+        "id": "facts",
+        "title": "来源与时间",
+        "items": [
+          {
+            "label": "水平精度",
+            "value": "±25 m"
+          },
+          {
+            "label": "位置来源",
+            "value": "Wi-Fi"
+          },
+          {
+            "label": "采样时间",
+            "value": "14:20:07"
+          },
+          {
+            "label": "读取时间",
+            "value": "14:32:07"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "有缓存位置",
+        "replace": {}
+      },
+      {
+        "id": "empty",
+        "label": "SDK 没有保存位置",
+        "replace": {
+          "status": [
+            {
+              "type": "notice",
+              "id": "status",
+              "text": "没有可读取的缓存位置",
+              "detail": "",
+              "tone": "info"
+            }
+          ],
+          "position": [],
+          "facts": []
+        }
+      },
+      {
+        "id": "failure",
+        "label": "读取失败",
+        "replace": {
+          "status": [
+            {
+              "type": "notice",
+              "id": "status",
+              "text": "读取失败",
+              "detail": "保留 SDK 实际错误。",
+              "tone": "danger"
+            }
+          ],
+          "position": [],
+          "facts": []
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "offline-location",
+    "title": "离线定位请求",
+    "group": "samples",
+    "coverage": "offline-location",
+    "parent": "samples",
+    "layout": "editorial",
+    "tab": "settings",
+    "native": {
+      "android": [
+        "SAMPLE_OFFLINE_LOCATION"
+      ],
+      "ios": []
+    },
+    "platforms": [
+      "android"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorLocationSamples.java"
+    ],
+    "intent": "离线定位请求采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "Android专属，提交返回码与离线回包分别显示。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "text",
+        "id": "scope",
+        "text": "使用 SDK 离线定位请求，不等同于下载离线地图。"
+      },
+      {
+        "type": "actions",
+        "id": "run",
+        "items": [
+          {
+            "label": "请求离线定位",
+            "style": "primary"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "submission",
+        "title": "请求提交",
+        "items": [
+          {
+            "label": "提交状态",
+            "value": "已提交"
+          },
+          {
+            "label": "SDK 请求码",
+            "value": "实际返回值"
+          }
+        ]
+      },
+      {
+        "type": "notice",
+        "id": "status",
+        "text": "已收到离线回调",
+        "detail": "",
+        "tone": "info"
+      },
+      {
+        "type": "readout",
+        "id": "position",
+        "title": "回调位置",
+        "values": [
+          "120.158223",
+          "30.256295"
+        ],
+        "technical": true
+      },
+      {
+        "type": "rows",
+        "id": "facts",
+        "title": "回调详情",
+        "items": [
+          {
+            "label": "水平精度",
+            "value": "±80 m"
+          },
+          {
+            "label": "来源",
+            "value": "离线"
+          },
+          {
+            "label": "采样时间",
+            "value": "14:32:07.418"
+          },
+          {
+            "label": "接收时间",
+            "value": "14:32:07.602"
+          },
+          {
+            "label": "SDK 状态值",
+            "value": "实际返回值"
+          },
+          {
+            "label": "处理结果",
+            "value": "已采用"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "已收到回调",
+        "replace": {}
+      },
+      {
+        "id": "submitted",
+        "label": "提交成功 / 没有回调",
+        "replace": {
+          "status": [
+            {
+              "type": "notice",
+              "id": "status",
+              "text": "已提交，尚无回调",
+              "detail": "提交成功不能写成定位成功。",
+              "tone": "info"
+            }
+          ],
+          "position": [],
+          "facts": []
+        }
+      },
+      {
+        "id": "none",
+        "label": "等待结束 / 未收到结果",
+        "replace": {
+          "status": [
+            {
+              "type": "notice",
+              "id": "status",
+              "text": "未收到离线定位结果",
+              "detail": "提交码仍可查看。",
+              "tone": "warning"
+            }
+          ],
+          "position": [],
+          "facts": []
+        }
+      },
+      {
+        "id": "failure",
+        "label": "离线回调失败",
+        "replace": {
+          "status": [
+            {
+              "type": "notice",
+              "id": "status",
+              "text": "离线回调失败",
+              "detail": "保留回调原始状态及处理结果。",
+              "tone": "danger"
+            }
+          ],
+          "position": []
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "reminder",
+    "title": "位置提醒",
+    "group": "samples",
+    "coverage": "reminder",
+    "parent": "samples",
+    "layout": "editorial",
+    "tab": "settings",
+    "native": {
+      "android": [
+        "SAMPLE_REMINDER"
+      ],
+      "ios": []
+    },
+    "platforms": [
+      "android"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorLocationSamples.java"
+    ],
+    "intent": "位置提醒采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "仅 Android SDK 提供此入口；目标和半径保留实际校验。",
+      "停止与离开时遵循现有前台示例生命周期。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "place",
+        "title": "目标",
+        "items": [
+          {
+            "label": "目标位置",
+            "value": "湖滨公园",
+            "target": "place-picker"
+          }
+        ]
+      },
+      {
+        "type": "field",
+        "id": "radius",
+        "label": "提醒半径",
+        "value": "500",
+        "unit": "m"
+      },
+      {
+        "type": "actions",
+        "id": "run",
+        "items": [
+          {
+            "label": "开始提醒",
+            "style": "primary"
+          },
+          {
+            "label": "停止提醒",
+            "style": "secondary",
+            "disabled": true
+          }
+        ]
+      },
+      {
+        "type": "notice",
+        "id": "status",
+        "text": "尚未启动",
+        "detail": "",
+        "tone": "info"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "准备启动",
+        "replace": {}
+      },
+      {
+        "id": "running",
+        "label": "运行中",
+        "replace": {
+          "run": [
+            {
+              "type": "actions",
+              "id": "run",
+              "items": [
+                {
+                  "label": "开始提醒",
+                  "style": "secondary",
+                  "disabled": true
+                },
+                {
+                  "label": "停止提醒",
+                  "style": "danger"
+                }
+              ]
+            }
+          ],
+          "status": [
+            {
+              "type": "notice",
+              "id": "status",
+              "text": "位置提醒运行中",
+              "detail": "",
+              "tone": "info"
+            }
+          ]
+        }
+      },
+      {
+        "id": "received",
+        "label": "收到提醒",
+        "replace": {
+          "status": [
+            {
+              "type": "readout",
+              "id": "status",
+              "title": "收到位置提醒",
+              "values": [
+                "420"
+              ],
+              "unit": "m",
+              "detail": "SDK 回调距离"
+            }
+          ]
+        }
+      },
+      {
+        "id": "invalid",
+        "label": "半径无效",
+        "replace": {
+          "radius": [
+            {
+              "type": "field",
+              "id": "radius",
+              "label": "提醒半径",
+              "value": "-5",
+              "unit": "m",
+              "error": "请输入有效的正数半径。"
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "web",
+    "title": "网页定位助手",
+    "group": "samples",
+    "coverage": "web",
+    "parent": "samples",
+    "layout": "editorial",
+    "tab": "settings",
+    "native": {
+      "android": [
+        "SAMPLE_WEB"
+      ],
+      "ios": []
+    },
+    "platforms": [
+      "android"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorWebLocation.java"
+    ],
+    "intent": "网页定位助手采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "Android专属，宿主协作与实际权限条件。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "text",
+        "id": "scope",
+        "text": "打开随应用提供的网页，验证网页单次定位。"
+      },
+      {
+        "type": "actions",
+        "id": "open",
+        "items": [
+          {
+            "label": "打开定位助手",
+            "target": "web-assistant",
+            "style": "primary"
+          }
+        ]
+      },
+      {
+        "type": "notice",
+        "id": "status",
+        "text": "助手尚未打开",
+        "detail": "",
+        "tone": "info"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "web-assistant",
+    "title": "网页定位助手",
+    "group": "samples",
+    "coverage": "web",
+    "parent": "web",
+    "layout": "dialog",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorWebLocation.java"
+    ],
+    "intent": "网页定位助手采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "只允许内置文档使用定位助手；不引入外部网址输入。",
+      "关闭或撤回隐私同意后解绑、释放网页及定位资源。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "关闭",
+        "target": "web",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "actions",
+        "id": "request",
+        "items": [
+          {
+            "label": "单次定位",
+            "style": "primary"
+          }
+        ]
+      },
+      {
+        "type": "readout",
+        "id": "result",
+        "title": "网页定位返回",
+        "values": [
+          "120.158223",
+          "30.256295"
+        ],
+        "technical": true,
+        "detail": "±18 m"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "网页返回位置",
+        "replace": {}
+      },
+      {
+        "id": "idle",
+        "label": "等待发起",
+        "replace": {
+          "result": []
+        }
+      },
+      {
+        "id": "failure",
+        "label": "网页定位错误",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "定位未能完成",
+              "detail": "显示浏览器定位接口返回的错误码与消息。",
+              "tone": "danger"
+            }
+          ]
+        }
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  }
+]

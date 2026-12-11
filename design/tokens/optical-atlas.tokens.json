@@ -2,7 +2,7 @@
   "$extensions": {
     "io.github.sandroxy.puntivia": {
       "system": "Optical Atlas",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "review",
       "dimensionConvention": "Logical design units: px in interchange, pt/dp for native layout, pt/sp for type."
     }
@@ -608,6 +608,116 @@
         },
         "$description": "蒙层基础色"
       }
+    },
+    "accent": {
+      "dark": {
+        "pine": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.7137254901960784,
+              0.8235294117647058,
+              0.6392156862745098
+            ],
+            "alpha": 1
+          },
+          "$description": "松绿主题的语义强调色；材质暖光和状态色保持独立。"
+        },
+        "pineInk": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.09411764705882353,
+              0.17254901960784313,
+              0.12549019607843137
+            ],
+            "alpha": 1
+          },
+          "$description": "松绿主题的成对文字前景；材质暖光和状态色保持独立。"
+        },
+        "lake": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.6392156862745098,
+              0.807843137254902,
+              0.8627450980392157
+            ],
+            "alpha": 1
+          },
+          "$description": "湖蓝主题的语义强调色；材质暖光和状态色保持独立。"
+        },
+        "lakeInk": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.09803921568627451,
+              0.18823529411764706,
+              0.2235294117647059
+            ],
+            "alpha": 1
+          },
+          "$description": "湖蓝主题的成对文字前景；材质暖光和状态色保持独立。"
+        }
+      },
+      "light": {
+        "pine": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.18823529411764706,
+              0.3686274509803922,
+              0.27058823529411763
+            ],
+            "alpha": 1
+          },
+          "$description": "松绿主题的语义强调色；材质暖光和状态色保持独立。"
+        },
+        "pineInk": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              1.0,
+              0.9764705882352941,
+              0.9294117647058824
+            ],
+            "alpha": 1
+          },
+          "$description": "松绿主题的成对文字前景；材质暖光和状态色保持独立。"
+        },
+        "lake": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.1411764705882353,
+              0.3607843137254902,
+              0.43529411764705883
+            ],
+            "alpha": 1
+          },
+          "$description": "湖蓝主题的语义强调色；材质暖光和状态色保持独立。"
+        },
+        "lakeInk": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              1.0,
+              0.9764705882352941,
+              0.9294117647058824
+            ],
+            "alpha": 1
+          },
+          "$description": "湖蓝主题的成对文字前景；材质暖光和状态色保持独立。"
+        }
+      }
     }
   },
   "dimension": {
@@ -841,6 +951,38 @@
           "unit": "px"
         },
         "$description": "原生文字映射 pt/sp，按现有字号政策缩放。"
+      },
+      "displayNarrow": {
+        "$type": "dimension",
+        "$value": {
+          "value": 32,
+          "unit": "px"
+        },
+        "$description": "窄屏主标题；允许换行，不缩小正文。"
+      },
+      "readingCompact": {
+        "$type": "dimension",
+        "$value": {
+          "value": 24,
+          "unit": "px"
+        },
+        "$description": "紧凑摘要或完整技术读数；字体按动态、冻结语义选择。"
+      },
+      "readingCompactNarrow": {
+        "$type": "dimension",
+        "$value": {
+          "value": 20,
+          "unit": "px"
+        },
+        "$description": "窄屏紧凑读数，保留完整数字和单位。"
+      },
+      "readingRow": {
+        "$type": "dimension",
+        "$value": {
+          "value": 18,
+          "unit": "px"
+        },
+        "$description": "坐标系对照行的完整等宽坐标。"
       }
     },
     "blur": {

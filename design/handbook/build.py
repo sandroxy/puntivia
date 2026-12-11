@@ -6,19 +6,16 @@ import argparse
 import hashlib
 import html
 import json
-import os
 import re
 import shutil
-import subprocess
 import sys
-import tempfile
-import zipfile
 from pathlib import Path
 
 import markdown
 
 sys.dont_write_bytecode = True
 from tokens import Tokens
+import atlas
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parent
@@ -39,7 +36,8 @@ def icons(text):
             raise ValueError(f"Missing icon: {match[1]}")
         svg=path.read_text()
         svg=re.sub(r'<!--.*?-->', '', svg, flags=re.S)
-        svg=svg.replace('<svg ', '<svg aria-hidden="true" class="icon" ', 1)
+        svg=re.sub(r'\sclass="[^"]*"', '', svg, count=1)
+        svg=re.sub(r'<svg\b', '<svg aria-hidden="true" class="icon"', svg, count=1)
         return svg
     return ICON.sub(replace,text)
 
@@ -94,6 +92,13 @@ def validate(manifest,tokens,coverage,samples):
             if sample not in samples:raise ValueError(f'Missing specimen: {sample}')
     for mode,fg,bg,ratio in tokens.contrast_rows():
         if ratio<4.5:raise ValueError(f'Contrast below 4.5: {mode} {fg}/{bg}: {ratio:.2f}')
+    for mode in ('dark','light'):
+        for accent in ('pine','lake'):
+            name=f'color.accent.{mode}.{accent}'
+            ratio=tokens.contrast(name+'Ink',name)
+            if ratio<4.5:raise ValueError(f'Accent contrast below 4.5: {name}: {ratio:.2f}')
+    if tokens.document['$extensions']['io.github.sandroxy.puntivia']['version']!=manifest['version']:
+        raise ValueError('Token and handbook versions differ')
     actual=native_enums()
     for platform,required in zip(('android','ios'),actual):
         declared=[name for row in coverage['pages'] for name in row[platform]]
@@ -105,8 +110,6 @@ def validate(manifest,tokens,coverage,samples):
         if not row.get('preserve') or not row.get('states'):raise ValueError('Incomplete coverage '+row['id'])
     for name in ['fonts/NotoSerifSC-headings.woff2','fonts/NotoSerifSC-OFL.txt','icons/LICENSE']:
         if not (ROOT/'assets'/name).is_file():raise ValueError(f'Missing required asset: {name}')
-    for name in ['optical-atlas-map.png','optical-atlas-tools.png']:
-        if not (ROOT/'references'/name).is_file():raise ValueError(f'Missing direction reference: {name}')
     print(f'Validated {len(tokens.items)} tokens, {len(manifest["chapters"])} chapters, {len(coverage["pages"])} groups; Android {len(actual[0])} / iOS {len(actual[1])} pages.')
 
 
@@ -123,21 +126,28 @@ def source_digest():
     return digest.hexdigest()
 
 
-def build(manifest,tokens,coverage,samples):
+def build(manifest,tokens,coverage,samples,pages):
     OUTPUT.mkdir(parents=True,exist_ok=True)
     digest=source_digest()
     release=OUTPUT/'release.json'
-    previous=json.loads(release.read_text()) if release.is_file() else {}
-    if previous.get('sourceDigest') != digest:
-        (OUTPUT/'optical-atlas.pdf').unlink(missing_ok=True)
-    assets=OUTPUT/'assets';assets.mkdir(exist_ok=True)
-    shutil.copytree(ROOT/'assets/fonts',assets/'fonts',dirs_exist_ok=True)
-    shutil.copy2(ROOT/'assets/icons/LICENSE',assets/'Lucide-LICENSE.txt')
-    shutil.copy2(ROOT/'assets/README.md',assets/'README.md')
     fontroot=REPO/'native/ios/Sources/PuntiviaInspector/Resources/Type'
-    for name in ('InstrumentSerif-Regular.ttf','InstrumentSerif-Italic.ttf','OFL.txt'):
-        shutil.copy2(fontroot/name,assets/'fonts'/name)
-    shutil.copytree(ROOT/'references',assets/'references',dirs_exist_ok=True)
+    assets={
+        'assets/fonts/NotoSerifSC-headings.woff2':ROOT/'assets/fonts/NotoSerifSC-headings.woff2',
+        'assets/fonts/NotoSerifSC-OFL.txt':ROOT/'assets/fonts/NotoSerifSC-OFL.txt',
+        'assets/Lucide-LICENSE.txt':ROOT/'assets/icons/LICENSE',
+        **{'assets/fonts/'+name:fontroot/name for name in ('InstrumentSerif-Regular.ttf','InstrumentSerif-Italic.ttf','OFL.txt')},
+    }
+    generated={'index.html','release.json',*assets}
+    previous=set(json.loads(release.read_text()).get('generatedFiles',[])) if release.exists() else set()
+    previous.update(['tokens.css','design-tokens.json','assets/README.md','assets/fonts/source.json'])
+    for name in sorted(previous-generated):
+        obsolete=(OUTPUT/name).resolve()
+        if not obsolete.is_relative_to(OUTPUT.resolve()):
+            raise ValueError('Generated-file manifest points outside the build directory')
+        if obsolete.is_file():obsolete.unlink()
+    for name,source in assets.items():
+        destination=OUTPUT/name;destination.parent.mkdir(parents=True,exist_ok=True)
+        shutil.copy2(source,destination)
     nav=[];chapters=[]
     for index,chapter in enumerate(manifest['chapters'],1):
         key=chapter['id']; source=(ROOT/chapter['path']).read_text()
@@ -148,7 +158,7 @@ def build(manifest,tokens,coverage,samples):
         content=re.sub(r'id="([^"]+)"',lambda m:f'id="{key}-{m[1]}"',content)
         nav.append(f'<a href="#{key}"><span>{index:02}</span>{escape(chapter["title"])}</a>')
         chapters.append(f'<section class="chapter" id="{key}"><div class="chapter-kicker">{index:02} / {escape(chapter["group"])}</div>{content}<div class="source-note">规范源：{escape(chapter["path"])}</div></section>')
-    nav.extend(['<a href="#coverage"><span>18</span>全项目覆盖索引</a>','<a href="#token-reference"><span>19</span>变量参考</a>','<a href="#references"><span>20</span>已确认方向参考</a>'])
+    nav.extend(['<a href="#coverage"><span>18</span>全项目覆盖索引</a>','<a href="#token-reference"><span>19</span>变量参考</a>'])
     coverage_rows=[]
     for row in coverage['pages']:
         platforms=' / '.join(x for x in ('Android' if row['android'] else '', 'iOS' if row['ios'] else '') if x) or '地图上下文'
@@ -156,64 +166,39 @@ def build(manifest,tokens,coverage,samples):
     chapters.append('<section class="chapter" id="coverage"><div class="chapter-kicker">18 / Coverage</div><h2 class="chapter-title">全项目覆盖索引</h2><p>规范覆盖不等于原生迁移完成。以下每一项均需在迁移时保留能力与重要状态；枚举映射由构建器校验。</p>'+table(['场景','范式','保留内容','重要状态'],coverage_rows)+'</section>')
     tokenrows=[(f'<code>{escape(k)}</code>',escape(tokens.display(k)),escape(v['$description'])) for k,v in tokens.items.items() if not k.startswith('color.palette.')]
     chapters.append('<section class="chapter" id="token-reference"><div class="chapter-kicker">19 / Tokens</div><h2 class="chapter-title">精确设计变量</h2><p>来源：tokens/optical-atlas.tokens.json。尺寸为逻辑设计单位，原生按平台映射。玻璃需在合成背景上复核。</p>'+table(['语义名称','值','用途'],tokenrows)+'</section>')
-    chapters.append('<section class="chapter" id="references"><div class="chapter-kicker">20 / References</div><h2 class="chapter-title">已确认的视觉方向</h2><p>用于气质、构图、光影和材料关系。演示数据、艺术化地图、逐个尺寸和原生效果不在确认范围内。</p><div class="reference-grid"><figure><img src="assets/references/optical-atlas-map.png" alt="已确认的光学图志地图页概念"/><figcaption>地图方向 · SDK 底图不按此图重绘</figcaption></figure><figure><img src="assets/references/optical-atlas-tools.png" alt="已确认的光学图志工具页概念"/><figcaption>工具方向 · 六组十三入口</figcaption></figure></div></section>')
     cover=icons((HERE/'cover.html').read_text()).replace('{{VERSION}}',manifest['version'])
-    css=tokens.css()+'\n'+(HERE/'style.css').read_text().replace('{{VERSION}}',manifest['version'])
-    js=(HERE/'app.js').read_text()
+    css=tokens.css()+'\n'+(HERE/'style.css').read_text().replace('{{VERSION}}',manifest['version'])+'\n'+(HERE/'atlas.css').read_text()
+    js=(HERE/'app.js').read_text()+'\n'+(HERE/'atlas.js').read_text()
     document=(HERE/'template.html').read_text()
-    replacements={'{{TITLE}}':'Puntivia · 光学图志视觉规范','{{VERSION}}':manifest['version'],'{{CSS}}':css,'{{JS}}':js,'{{NAV}}':''.join(nav),'{{COVER}}':cover,'{{CHAPTERS}}':''.join(chapters),'{{DIGEST}}':digest[:12]}
+    replacements={'{{TITLE}}':'Puntivia · 光学图志视觉规范','{{VERSION}}':manifest['version'],'{{CSS}}':css,'{{JS}}':js,'{{NAV}}':''.join(nav),'{{COVER}}':cover,'{{CHAPTERS}}':''.join(chapters),'{{DIGEST}}':digest[:12],'{{ATLAS}}':atlas.render(pages,icons)}
     for key,value in replacements.items():document=document.replace(key,value)
     # Product source links are readable in Markdown; offline HTML uses in-book anchors.
     path_ids={x['path']:x['id'] for x in manifest['chapters']}
     for path,key in path_ids.items():document=document.replace(f'href="{path}"',f'href="#{key}"')
     (OUTPUT/'index.html').write_text(document)
-    (OUTPUT/'tokens.css').write_text(tokens.css())
-    (OUTPUT/'design-tokens.json').write_text(json.dumps(tokens.document,ensure_ascii=False,indent=2)+'\n')
-    release.write_text(json.dumps({'version':manifest['version'],'status':manifest['status'],'sourceDigest':digest,'functionalSourceRevision':manifest['sourceRevision']},indent=2)+'\n')
+    release.write_text(json.dumps({'version':manifest['version'],'status':manifest['status'],'sourceDigest':digest,'functionalSourceRevision':manifest['sourceRevision'],'pageConcepts':len(pages),'stateViews':sum(len(p['variants']) for p in pages),'generatedFiles':sorted(generated)},indent=2)+'\n')
     print('Built',OUTPUT.relative_to(REPO)/'index.html')
-
-
-def pdf():
-    candidates=[os.environ.get('PUNTIVIA_CHROME',''),'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',shutil.which('google-chrome'),shutil.which('chromium'),shutil.which('chromium-browser')]
-    browser=next((x for x in candidates if x and Path(x).is_file()),None)
-    if not browser:raise RuntimeError('PDF export requires local Chrome/Chromium. Set PUNTIVIA_CHROME or print index.html from your browser.')
-    (OUTPUT/'optical-atlas.pdf').unlink(missing_ok=True)
-    with tempfile.TemporaryDirectory(prefix='pdf-profile-',dir=OUTPUT) as profile:
-        command=[browser,'--headless','--disable-gpu','--no-pdf-header-footer',f'--user-data-dir={profile}','--run-all-compositor-stages-before-draw','--virtual-time-budget=5000',f'--print-to-pdf={OUTPUT / "optical-atlas.pdf"}',(OUTPUT/'index.html').as_uri()+'?print=1']
-        result=subprocess.run(command,capture_output=True,text=True,timeout=60)
-        if result.returncode or not (OUTPUT/'optical-atlas.pdf').is_file():raise RuntimeError('Chrome PDF export failed: '+result.stderr[-1200:])
-    print('Exported', (OUTPUT/'optical-atlas.pdf').relative_to(REPO))
-
-
-def package(manifest):
-    target=OUTPUT/f'optical-atlas-{manifest["version"]}.zip'
-    with zipfile.ZipFile(target,'w',compression=zipfile.ZIP_DEFLATED) as archive:
-        for name in ['index.html','tokens.css','design-tokens.json','release.json','optical-atlas.pdf']:
-            path=OUTPUT/name
-            if path.exists():archive.write(path,'optical-atlas/'+name)
-        for path in sorted((OUTPUT/'assets').rglob('*')):
-            if path.is_file():archive.write(path,'optical-atlas/'+str(path.relative_to(OUTPUT)))
-        for path in sorted(ROOT.rglob('*')):
-            if path.is_file() and '__pycache__' not in path.parts:archive.write(path,'source/design/'+str(path.relative_to(ROOT)))
-    print('Packaged',target.relative_to(REPO))
 
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--check',action='store_true',help='Validate sources without generating output')
-    parser.add_argument('--pdf',action='store_true',help='Also export PDF using local Chrome/Chromium')
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument('--check',action='store_true',help='Validate sources without generating output')
+    mode.add_argument('--accept-source-review',action='store_true',help='Record native-source fingerprints after reviewing and updating affected page concepts')
     args=parser.parse_args()
     manifest=json.loads((ROOT/'system.json').read_text())
     coverage=json.loads((ROOT/'patterns/coverage.json').read_text())
     tokens=Tokens(ROOT/'tokens/optical-atlas.tokens.json');samples=specimens(tokens)
     validate(manifest,tokens,coverage,samples)
-    if args.check:return
-    build(manifest,tokens,coverage,samples)
-    if args.pdf:pdf()
-    package(manifest)
+    pages=atlas.load(ROOT)
+    if args.accept_source_review:
+        atlas.accept_source_review(pages,ROOT)
+    atlas.validate(pages,ROOT,native_enums(),coverage)
+    if args.check or args.accept_source_review:return
+    build(manifest,tokens,coverage,samples,pages)
 
 
 if __name__=='__main__':
     try:main()
-    except (ValueError,RuntimeError,OSError,subprocess.TimeoutExpired) as error:
+    except (ValueError,RuntimeError,OSError) as error:
         print(f'Handbook build failed: {error}',file=sys.stderr);sys.exit(1)

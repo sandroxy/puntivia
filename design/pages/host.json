@@ -1,0 +1,1374 @@
+[
+  {
+    "id": "attached",
+    "title": "定位附加信息",
+    "group": "host",
+    "coverage": "host-location",
+    "parent": "host-requests",
+    "layout": "editorial",
+    "tab": null,
+    "native": {
+      "android": [
+        "ATTACHED"
+      ],
+      "ios": [
+        "attached"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorToolsPage.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorConfigurationPage.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorLocationPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorSettings.java",
+      "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
+      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
+    ],
+    "intent": "定位附加信息采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "嵌入或兼容检查器页面，不能因此新增独立应用主入口。",
+      "只展示同一条定位回包的附加信息；风险字段是 SDK 报告，不是应用判定。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "readout",
+        "id": "point",
+        "title": "最近地图位置",
+        "values": [
+          "120.158223",
+          "30.256295"
+        ],
+        "technical": true,
+        "detail": "收到于 14:32:07"
+      },
+      {
+        "type": "rows",
+        "id": "details",
+        "title": "定位附加",
+        "items": [
+          {
+            "label": "楼层",
+            "value": "未提供"
+          },
+          {
+            "label": "建筑",
+            "value": "未提供"
+          },
+          {
+            "label": "模拟位置风险",
+            "value": "未提供"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "address",
+        "title": "地址字段",
+        "items": [
+          {
+            "label": "城市",
+            "value": "杭州市"
+          },
+          {
+            "label": "区县",
+            "value": "上城区"
+          },
+          {
+            "label": "街道",
+            "value": "湖滨路"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "region",
+        "title": "区域字段",
+        "items": [
+          {
+            "label": "区域信息",
+            "value": "依本次回包显示"
+          }
+        ]
+      },
+      {
+        "type": "results",
+        "id": "pois",
+        "title": "附近地点字段",
+        "items": [
+          {
+            "label": "湖滨公园",
+            "detail": "仅展示本次回包实际提供的名称、标签和地址"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "vendor",
+        "title": "厂商原始字段",
+        "items": [
+          {
+            "label": "完整字段集合",
+            "value": "按实际键值展开"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "extras",
+        "title": "临时附加字段",
+        "items": [
+          {
+            "label": "完整字段集合",
+            "value": "按实际键值展开"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "有位置",
+        "replace": {}
+      },
+      {
+        "id": "empty",
+        "label": "尚无位置",
+        "replace": {
+          "details": [],
+          "address": [],
+          "region": [],
+          "pois": [],
+          "vendor": [],
+          "extras": [],
+          "point": [
+            {
+              "type": "empty",
+              "id": "point",
+              "text": "尚无可用位置",
+              "detail": ""
+            }
+          ]
+        }
+      }
+    ],
+    "context": "嵌入宿主 / 已有兼容路径",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "host-requests",
+    "title": "定位请求",
+    "group": "host",
+    "coverage": "host-location",
+    "parent": "samples",
+    "layout": "editorial",
+    "tab": null,
+    "native": {
+      "android": [
+        "REQUESTS"
+      ],
+      "ios": [
+        "requests"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorToolsPage.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorConfigurationPage.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorLocationPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorSettings.java",
+      "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
+      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
+    ],
+    "intent": "定位请求采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "仅宿主检查器或已有兼容路径使用此构图，不加入独立应用工具首页。",
+      "首个新位置等待上限与 SDK 自身超时不同。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "notice",
+        "id": "state",
+        "text": "定位请求未运行",
+        "detail": "",
+        "tone": "info"
+      },
+      {
+        "type": "rows",
+        "id": "commands",
+        "title": "发起请求",
+        "items": [
+          {
+            "label": "单次定位",
+            "value": "取得一个结果"
+          },
+          {
+            "label": "连续定位",
+            "value": "持续观察回调"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "start",
+        "items": [
+          {
+            "label": "单次定位",
+            "style": "primary"
+          },
+          {
+            "label": "开始连续定位",
+            "style": "secondary"
+          }
+        ]
+      },
+      {
+        "type": "segments",
+        "id": "deadline",
+        "title": "首个新位置等待上限",
+        "items": [
+          "15 s",
+          "90 s"
+        ],
+        "selected": "15 s"
+      },
+      {
+        "type": "rows",
+        "id": "receipts",
+        "title": "请求记录",
+        "items": [
+          {
+            "label": "最近回执",
+            "value": "#24",
+            "target": "host-snapshot"
+          },
+          {
+            "label": "定位参数",
+            "target": "configuration"
+          },
+          {
+            "label": "诊断过程",
+            "target": "host-health"
+          },
+          {
+            "label": "定位附加信息",
+            "target": "attached"
+          }
+        ]
+      },
+      {
+        "type": "readout",
+        "id": "accuracy",
+        "title": "最近有效位置",
+        "values": [
+          "±18"
+        ],
+        "unit": "m",
+        "detail": "BD-09LL"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "等待发起",
+        "replace": {}
+      },
+      {
+        "id": "running",
+        "label": "连续定位运行中",
+        "replace": {
+          "state": [
+            {
+              "type": "notice",
+              "id": "state",
+              "text": "连续定位进行中",
+              "detail": "回调按实际时刻更新。",
+              "tone": "info"
+            }
+          ],
+          "start": [
+            {
+              "type": "actions",
+              "id": "start",
+              "items": [
+                {
+                  "label": "停止连续定位",
+                  "style": "danger"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "no-fix",
+        "label": "尚无有效位置",
+        "replace": {
+          "accuracy": [
+            {
+              "type": "empty",
+              "id": "accuracy",
+              "text": "尚无有效位置",
+              "detail": ""
+            }
+          ]
+        }
+      }
+    ],
+    "context": "嵌入宿主 / 已有兼容路径",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "host-health",
+    "title": "诊断过程",
+    "group": "host",
+    "coverage": "host-location",
+    "parent": "host-requests",
+    "layout": "editorial",
+    "tab": null,
+    "native": {
+      "android": [
+        "HEALTH"
+      ],
+      "ios": [
+        "health"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorToolsPage.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorConfigurationPage.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorLocationPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorSettings.java",
+      "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
+      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
+    ],
+    "intent": "诊断过程采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "兼容/嵌入专项页，保持宿主可用性，不能据枚举制造新入口。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "stats",
+        "id": "summary",
+        "items": [
+          {
+            "label": "首次失败码",
+            "value": "未发生"
+          },
+          {
+            "label": "最近首次定位",
+            "value": "1.82 s"
+          }
+        ]
+      },
+      {
+        "type": "timeline",
+        "id": "attempts",
+        "title": "请求过程",
+        "items": [
+          {
+            "time": "14:20:00",
+            "label": "请求开始",
+            "detail": "#24"
+          },
+          {
+            "time": "+184 ms",
+            "label": "定位客户端就绪"
+          },
+          {
+            "time": "+1.82 s",
+            "label": "收到首个有效位置"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "有诊断过程",
+        "replace": {}
+      },
+      {
+        "id": "empty",
+        "label": "尚无请求",
+        "replace": {
+          "summary": [],
+          "attempts": [
+            {
+              "type": "empty",
+              "id": "attempts",
+              "text": "尚无定位请求",
+              "detail": ""
+            }
+          ]
+        }
+      }
+    ],
+    "context": "嵌入宿主 / 已有兼容路径",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "host-snapshot",
+    "title": "请求配置回执",
+    "group": "host",
+    "coverage": "host-location",
+    "parent": "host-requests",
+    "layout": "editorial",
+    "tab": null,
+    "native": {
+      "android": [
+        "SNAPSHOT"
+      ],
+      "ios": [
+        "snapshot"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorToolsPage.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorConfigurationPage.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorLocationPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorSettings.java",
+      "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
+      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
+    ],
+    "intent": "请求配置回执采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "固定请求身份；回执与当前编辑草稿不混同。",
+      "没有 SDK 读回值时不能宣称应用已确认该值。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "notice",
+        "id": "request",
+        "text": "请求 #24",
+        "detail": "显示这一请求的配置和读回结果。",
+        "tone": "info"
+      },
+      {
+        "type": "rows",
+        "id": "receipt",
+        "title": "所选请求",
+        "items": [
+          {
+            "label": "请求选择",
+            "value": "#24 · 地图 · 连续定位",
+            "target": "host-request-picker",
+            "mode": "choice"
+          },
+          {
+            "label": "请求状态",
+            "value": "进行中"
+          },
+          {
+            "label": "来源",
+            "value": "地图"
+          },
+          {
+            "label": "开始时间",
+            "value": "14:20:00.000"
+          },
+          {
+            "label": "首个新位置等待上限",
+            "value": "15000 ms"
+          },
+          {
+            "label": "提供方尝试",
+            "value": "#24"
+          },
+          {
+            "label": "回调 / 采用",
+            "value": "132 / 124"
+          },
+          {
+            "label": "进程标识",
+            "value": "示例进程"
+          },
+          {
+            "label": "配置时刻",
+            "value": "14:20:00.184"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "identity",
+        "title": "请求",
+        "items": [
+          {
+            "label": "相关回调",
+            "target": "host-callbacks"
+          },
+          {
+            "label": "请求开始",
+            "value": "14:20:00"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "diff",
+        "title": "与上次同类型请求的差异",
+        "items": [
+          {
+            "label": "扫描间隔",
+            "value": "500 → 1000 ms",
+            "platform": "android"
+          },
+          {
+            "label": "目标水平精度",
+            "value": "最佳",
+            "platform": "ios"
+          }
+        ]
+      },
+      {
+        "type": "notice",
+        "id": "readback",
+        "text": "未提供读回值的字段保持明确标记",
+        "detail": "回执不等于当前配置。",
+        "tone": "info"
+      },
+      {
+        "type": "rows",
+        "id": "full-android",
+        "title": "实际配置",
+        "items": [
+          {
+            "label": "场景预设",
+            "value": "未提供读回值",
+            "hint": "提交值按本次请求记录显示"
+          },
+          {
+            "label": "定位模式",
+            "value": "未提供读回值",
+            "hint": "提交值按本次请求记录显示"
+          },
+          {
+            "label": "首次返回策略",
+            "value": "速度优先",
+            "hint": ""
+          },
+          {
+            "label": "SDK 单次定位",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "扫描间隔",
+            "value": "1000 ms",
+            "hint": ""
+          },
+          {
+            "label": "启用 GNSS",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "有效 GNSS 每秒回报",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "SDK 网络超时",
+            "value": "12000 ms",
+            "hint": ""
+          },
+          {
+            "label": "Wi-Fi 缓存有效期",
+            "value": "2147483647 ms",
+            "hint": ""
+          },
+          {
+            "label": "返回地址",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "位置描述",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "附近兴趣点",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "兴趣点区域",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "常规语义信息",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "新版逆地理数据",
+            "value": "开启",
+            "hint": ""
+          },
+          {
+            "label": "设备方向信息",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "附加海拔",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "北斗模式",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "仅北斗",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "旧版定位优先级",
+            "value": "1",
+            "hint": ""
+          },
+          {
+            "label": "自动通知模式",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "自动通知最短间隔",
+            "value": "0 ms",
+            "hint": ""
+          },
+          {
+            "label": "自动通知最短距离",
+            "value": "0 m",
+            "hint": ""
+          },
+          {
+            "label": "自动通知灵敏度",
+            "value": "0.5",
+            "hint": ""
+          },
+          {
+            "label": "自动通知最长间隔",
+            "value": "0 ms",
+            "hint": ""
+          },
+          {
+            "label": "允许 SDK 缓存",
+            "value": "开启",
+            "hint": ""
+          },
+          {
+            "label": "禁用旧版定位缓存",
+            "value": "开启",
+            "hint": ""
+          },
+          {
+            "label": "系统网络定位回退",
+            "value": "开启",
+            "hint": ""
+          },
+          {
+            "label": "允许模拟 GNSS",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "忽略缓存异常",
+            "value": "开启",
+            "hint": ""
+          },
+          {
+            "label": "忽略服务进程退出",
+            "value": "开启",
+            "hint": ""
+          },
+          {
+            "label": "SDK 定位状态标志",
+            "value": "开启",
+            "hint": ""
+          },
+          {
+            "label": "使用全球服务地址",
+            "value": "未提供读回值",
+            "hint": "提交值按本次请求记录显示"
+          },
+          {
+            "label": "产品标识",
+            "value": "未提供读回值",
+            "hint": "提交值按本次请求记录显示"
+          },
+          {
+            "label": "服务名称（旧接口）",
+            "value": "未提供读回值",
+            "hint": "提交值按本次请求记录显示"
+          },
+          {
+            "label": "HTTP 代理主机",
+            "value": "未提供读回值",
+            "hint": "提交值按本次请求记录显示"
+          },
+          {
+            "label": "HTTP 代理端口",
+            "value": "未提供读回值",
+            "hint": "提交值按本次请求记录显示"
+          },
+          {
+            "label": "代理用户名",
+            "value": "未提供读回值",
+            "hint": "提交值按本次请求记录显示"
+          },
+          {
+            "label": "代理密码",
+            "value": "未提供读回值",
+            "hint": "提交值按本次请求记录显示"
+          },
+          {
+            "label": "尝试高精度室内定位",
+            "value": "关闭",
+            "hint": ""
+          }
+        ],
+        "platform": "android"
+      },
+      {
+        "type": "rows",
+        "id": "full-ios",
+        "title": "实际配置",
+        "items": [
+          {
+            "label": "目标水平精度",
+            "value": "最佳",
+            "hint": ""
+          },
+          {
+            "label": "最小位移",
+            "value": "不按位移过滤",
+            "hint": ""
+          },
+          {
+            "label": "显示方向校准界面",
+            "value": "未提供读回值",
+            "hint": "提交值按本次请求记录显示"
+          },
+          {
+            "label": "朝向变化阈值",
+            "value": "1°",
+            "hint": ""
+          },
+          {
+            "label": "活动类型",
+            "value": "汽车",
+            "hint": ""
+          },
+          {
+            "label": "允许自动暂停",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "允许后台更新",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "后台定位指示器",
+            "value": "关闭",
+            "hint": ""
+          },
+          {
+            "label": "SDK 单次定位超时",
+            "value": "10 s",
+            "hint": ""
+          },
+          {
+            "label": "SDK 单次逆地理超时",
+            "value": "10 s",
+            "hint": ""
+          },
+          {
+            "label": "持续定位返回地址",
+            "value": "开启",
+            "hint": ""
+          },
+          {
+            "label": "新版逆地理数据",
+            "value": "开启",
+            "hint": ""
+          },
+          {
+            "label": "单次定位请求地址",
+            "value": "未提供读回值",
+            "hint": "提交值按本次请求记录显示"
+          },
+          {
+            "label": "单次定位请求网络状态",
+            "value": "未提供读回值",
+            "hint": "提交值按本次请求记录显示"
+          },
+          {
+            "label": "供应商用户标识",
+            "value": "未提供读回值",
+            "hint": "提交值按本次请求记录显示"
+          },
+          {
+            "label": "尝试高精度室内定位",
+            "value": "关闭",
+            "hint": ""
+          }
+        ],
+        "platform": "ios"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "请求配置回执",
+        "replace": {}
+      },
+      {
+        "id": "empty",
+        "label": "没有回执",
+        "replace": {
+          "request": [],
+          "identity": [],
+          "diff": [],
+          "readback": [],
+          "full-android": [
+            {
+              "type": "empty",
+              "id": "full-android",
+              "text": "尚无请求回执",
+              "detail": ""
+            }
+          ],
+          "full-ios": [],
+          "receipt": []
+        }
+      },
+      {
+        "id": "expired",
+        "label": "所选请求已过期",
+        "replace": {
+          "receipt": [
+            {
+              "type": "notice",
+              "id": "receipt",
+              "text": "所选请求记录已过期",
+              "detail": "请重新选择仍保留的请求。",
+              "tone": "info"
+            }
+          ],
+          "full-android": [],
+          "full-ios": [],
+          "diff": [],
+          "readback": []
+        }
+      }
+    ],
+    "context": "嵌入宿主 / 已有兼容路径",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "host-callbacks",
+    "title": "相关回调",
+    "group": "host",
+    "coverage": "host-location",
+    "parent": "host-snapshot",
+    "layout": "editorial",
+    "tab": null,
+    "native": {
+      "android": [
+        "CALLBACKS"
+      ],
+      "ios": [
+        "callbacks"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorToolsPage.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorConfigurationPage.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorLocationPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorSettings.java",
+      "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
+      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
+    ],
+    "intent": "相关回调采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "兼容/嵌入专项页，保持宿主可用性，不能据枚举制造新入口。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "notice",
+        "id": "scope",
+        "text": "请求 #24 的回调",
+        "detail": "",
+        "tone": "info"
+      },
+      {
+        "type": "rows",
+        "id": "receipt",
+        "title": "所选请求",
+        "items": [
+          {
+            "label": "请求选择",
+            "value": "#24 · 地图 · 连续定位",
+            "target": "host-request-picker",
+            "mode": "choice"
+          },
+          {
+            "label": "请求状态",
+            "value": "进行中"
+          },
+          {
+            "label": "来源",
+            "value": "地图"
+          },
+          {
+            "label": "开始时间",
+            "value": "14:20:00.000"
+          },
+          {
+            "label": "首个新位置等待上限",
+            "value": "15000 ms"
+          },
+          {
+            "label": "提供方尝试",
+            "value": "#24"
+          },
+          {
+            "label": "回调 / 采用",
+            "value": "132 / 124"
+          },
+          {
+            "label": "进程标识",
+            "value": "示例进程"
+          },
+          {
+            "label": "配置时刻",
+            "value": "14:20:00.184"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "counts",
+        "title": "回包与采用",
+        "items": [
+          {
+            "label": "当前状态",
+            "value": "本次回包未采用，保留先前位置"
+          },
+          {
+            "label": "SDK 回调 / 已采用",
+            "value": "132 / 124"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "raw",
+        "title": "最近 SDK 回包",
+        "items": [
+          {
+            "label": "回包身份",
+            "value": "#24 · C132"
+          },
+          {
+            "label": "来源",
+            "value": "GNSS",
+            "platform": "android"
+          },
+          {
+            "label": "来源",
+            "value": "系统定位",
+            "platform": "ios"
+          },
+          {
+            "label": "水平精度",
+            "value": "±18 m"
+          },
+          {
+            "label": "采样时间",
+            "value": "14:32:07.418"
+          },
+          {
+            "label": "接收时间",
+            "value": "14:32:07.602"
+          },
+          {
+            "label": "处理结果",
+            "value": "重复采样"
+          },
+          {
+            "label": "完整字段",
+            "target": "host-observation"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "adopted",
+        "title": "最近采用的定位",
+        "items": [
+          {
+            "label": "回包身份",
+            "value": "#24 · C131"
+          },
+          {
+            "label": "水平精度",
+            "value": "±18 m"
+          },
+          {
+            "label": "采样时间",
+            "value": "14:32:05.418"
+          },
+          {
+            "label": "接收时间",
+            "value": "14:32:05.602"
+          },
+          {
+            "label": "处理结果",
+            "value": "已采用"
+          },
+          {
+            "label": "完整字段",
+            "target": "host-observation"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "links",
+        "title": "",
+        "items": [
+          {
+            "label": "配置回执",
+            "value": "#24",
+            "target": "host-snapshot"
+          },
+          {
+            "label": "诊断过程",
+            "target": "host-health"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "indoor",
+        "title": "室内状态",
+        "items": [
+          {
+            "label": "室内定位服务",
+            "value": "未请求"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "android-diagnostic",
+        "title": "SDK 诊断",
+        "items": [
+          {
+            "label": "最近诊断",
+            "value": "尚无诊断"
+          },
+          {
+            "label": "恢复策略",
+            "value": "被动恢复"
+          }
+        ],
+        "platform": "android"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "最近回包与最近采用不同",
+        "replace": {}
+      },
+      {
+        "id": "empty",
+        "label": "尚无回调",
+        "replace": {
+          "raw": [
+            {
+              "type": "empty",
+              "id": "raw",
+              "text": "尚无 SDK 回包",
+              "detail": ""
+            }
+          ],
+          "adopted": [
+            {
+              "type": "empty",
+              "id": "adopted",
+              "text": "尚无采用的定位",
+              "detail": ""
+            }
+          ],
+          "counts": [
+            {
+              "type": "rows",
+              "id": "counts",
+              "title": "回包与采用",
+              "items": [
+                {
+                  "label": "SDK 回调 / 已采用",
+                  "value": "0 / 0"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "no-adopted",
+        "label": "已有回包 / 没有采用",
+        "replace": {
+          "adopted": [
+            {
+              "type": "empty",
+              "id": "adopted",
+              "text": "尚无采用的定位",
+              "detail": ""
+            }
+          ],
+          "counts": [
+            {
+              "type": "rows",
+              "id": "counts",
+              "title": "回包与采用",
+              "items": [
+                {
+                  "label": "SDK 回调 / 已采用",
+                  "value": "1 / 0"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "context": "嵌入宿主 / 已有兼容路径",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "host-request-picker",
+    "title": "选择请求",
+    "group": "host",
+    "coverage": "host-location",
+    "parent": "host-snapshot",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorToolsPage.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorConfigurationPage.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorLocationPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorSettings.java",
+      "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
+      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
+    ],
+    "intent": "选择请求采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "只切换检查器内选中的请求，不发起新请求。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "返回回执",
+        "target": "host-snapshot",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "choices",
+        "id": "requests",
+        "title": "现有请求",
+        "items": [
+          "#24 · 地图 · 连续定位",
+          "#23 · 调用方 · 单次定位",
+          "#22 · 地图 · 单次定位"
+        ],
+        "selected": "#24 · 地图 · 连续定位"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "已有回执的展开状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移"
+  },
+  {
+    "id": "host-observation",
+    "title": "定位回包字段",
+    "group": "host",
+    "coverage": "host-location",
+    "parent": "host-callbacks",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorToolsPage.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorConfigurationPage.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorLocationPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorSettings.java",
+      "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
+      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
+    ],
+    "intent": "定位回包字段采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "这是最近回包或最近采用条目的展开状态；两者身份与字段分别保持。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "收起",
+        "target": "host-callbacks",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "readout",
+        "id": "position",
+        "title": "回包坐标",
+        "values": [
+          "120.158223",
+          "30.256295"
+        ],
+        "technical": true,
+        "detail": "#24 · C132 · BD-09LL"
+      },
+      {
+        "type": "rows",
+        "id": "fields",
+        "title": "完整证据",
+        "items": [
+          {
+            "label": "处理结果",
+            "value": "duplicateSample"
+          },
+          {
+            "label": "原生状态码",
+            "value": "未提供"
+          },
+          {
+            "label": "当时权限",
+            "value": "精确位置"
+          },
+          {
+            "label": "模拟软件输入",
+            "value": "未知",
+            "platform": "ios"
+          },
+          {
+            "label": "外设输入",
+            "value": "未知",
+            "platform": "ios"
+          },
+          {
+            "label": "SDK 延迟",
+            "value": "未提供"
+          },
+          {
+            "label": "建筑与楼层",
+            "value": "未提供"
+          },
+          {
+            "label": "覆盖建筑标识",
+            "value": "未知",
+            "platform": "android"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "已有回执的展开状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移"
+  }
+]

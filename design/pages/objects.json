@@ -1,0 +1,1175 @@
+[
+  {
+    "id": "map-draw",
+    "title": "地图绘制与编辑",
+    "group": "objects",
+    "coverage": "map-edit",
+    "parent": "objects",
+    "layout": "map",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawing.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawing.java"
+    ],
+    "intent": "地图绘制与编辑采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "撤销、取消、完成始终可达；取消编辑恢复原对象。",
+      "顶点和圆半径仍使用现有几何校验。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "notice",
+        "id": "mode",
+        "text": "正在绘制多边形",
+        "detail": "在地图上添加顶点；取消将放弃本次编辑。",
+        "tone": "info"
+      },
+      {
+        "type": "geometry",
+        "id": "shape",
+        "shape": "polygon",
+        "caption": "5 个顶点 · 当前编辑形状"
+      },
+      {
+        "type": "actions",
+        "id": "add-vertex",
+        "items": [
+          {
+            "label": "添加中心点",
+            "style": "primary"
+          },
+          {
+            "label": "修改名称",
+            "target": "object-rename",
+            "style": "secondary"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "vertices",
+        "title": "",
+        "items": [
+          {
+            "label": "调整顶点",
+            "value": "5 个",
+            "target": "drawing-vertices"
+          },
+          {
+            "label": "图形类型",
+            "value": "多边形"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "draw-actions",
+        "items": [
+          {
+            "label": "撤销",
+            "style": "secondary",
+            "icon": "arrow-left-right"
+          },
+          {
+            "label": "取消",
+            "target": "objects",
+            "style": "secondary"
+          },
+          {
+            "label": "完成",
+            "target": "map-shape",
+            "style": "primary"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "多边形编辑",
+        "replace": {}
+      },
+      {
+        "id": "circle",
+        "label": "圆形编辑",
+        "replace": {
+          "shape": [
+            {
+              "type": "geometry",
+              "id": "shape",
+              "shape": "circle",
+              "caption": "圆心与半径"
+            }
+          ],
+          "vertices": [
+            {
+              "type": "rows",
+              "id": "vertices",
+              "title": "",
+              "items": [
+                {
+                  "label": "半径",
+                  "value": "1000 m",
+                  "target": "drawing-radius"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "line",
+        "label": "折线编辑",
+        "replace": {
+          "shape": [
+            {
+              "type": "geometry",
+              "id": "shape",
+              "shape": "line",
+              "caption": "4 个顶点"
+            }
+          ],
+          "vertices": [
+            {
+              "type": "rows",
+              "id": "vertices",
+              "title": "",
+              "items": [
+                {
+                  "label": "调整顶点",
+                  "value": "4 个",
+                  "target": "drawing-vertices"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "point",
+        "label": "点对象编辑",
+        "replace": {
+          "shape": [
+            {
+              "type": "geometry",
+              "id": "shape",
+              "shape": "point",
+              "caption": "地图点对象"
+            }
+          ],
+          "vertices": [
+            {
+              "type": "rows",
+              "id": "vertices",
+              "title": "",
+              "items": [
+                {
+                  "label": "坐标",
+                  "value": "120.160012, 30.258213",
+                  "mono": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "invalid",
+        "label": "几何校验失败",
+        "replace": {
+          "mode": [
+            {
+              "type": "notice",
+              "id": "mode",
+              "text": "多边形不能自交",
+              "detail": "保留已输入的顶点，请调整后再次完成。",
+              "tone": "danger"
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "drawing-vertices",
+    "title": "调整顶点",
+    "group": "objects",
+    "coverage": "map-edit",
+    "parent": "map-draw",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawing.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawing.java"
+    ],
+    "intent": "调整顶点采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "点/线/面/圆、准星、顶点、半径、撤销与取消。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "返回编辑",
+        "target": "map-draw",
+        "style": "primary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "vertex-list",
+        "title": "顶点顺序",
+        "items": [
+          {
+            "label": "顶点 1",
+            "value": "120.1582, 30.2562",
+            "hint": "可移除；顺序决定线面结构"
+          },
+          {
+            "label": "顶点 2",
+            "value": "120.1590, 30.2571",
+            "hint": "可移除；顺序决定线面结构"
+          },
+          {
+            "label": "顶点 3",
+            "value": "120.1603, 30.2568",
+            "hint": "可移除；顺序决定线面结构"
+          },
+          {
+            "label": "顶点 4",
+            "value": "120.1608, 30.2556",
+            "hint": "可移除；顺序决定线面结构"
+          },
+          {
+            "label": "顶点 5",
+            "value": "120.1594, 30.2551",
+            "hint": "可移除；顺序决定线面结构"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "vertex-action",
+        "items": [
+          {
+            "label": "移除所选顶点",
+            "style": "danger"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "drawing-radius",
+    "title": "调整圆形半径",
+    "group": "objects",
+    "coverage": "map-edit",
+    "parent": "map-draw",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawing.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawing.java"
+    ],
+    "intent": "调整圆形半径采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "点/线/面/圆、准星、顶点、半径、撤销与取消。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "取消",
+        "target": "map-draw",
+        "style": "secondary"
+      },
+      {
+        "label": "确定",
+        "target": "map-draw",
+        "style": "primary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "field",
+        "id": "circle-radius",
+        "label": "半径",
+        "value": "1000",
+        "unit": "m"
+      },
+      {
+        "type": "text",
+        "id": "circle-help",
+        "text": "保留圆心；确认后更新当前编辑形状。"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "objects",
+    "title": "地图绘制",
+    "group": "objects",
+    "coverage": "objects",
+    "parent": "tools",
+    "layout": "editorial",
+    "tab": "tools",
+    "native": {
+      "android": [
+        "MAP_LAB"
+      ],
+      "ios": [
+        "mapLab"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingList.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift"
+    ],
+    "intent": "用对象轮廓、来源和持久状态组织目录。全列表与星标子集共享身份，不把每个操作做成新的大卡片。",
+    "preserve": [
+      "点线面圆、改名、星标、删除、独立命中区。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "actions",
+        "id": "create",
+        "items": [
+          {
+            "label": "新建对象",
+            "target": "object-kind",
+            "style": "primary",
+            "icon": "plus"
+          }
+        ]
+      },
+      {
+        "type": "results",
+        "id": "objects",
+        "title": "全部地图对象",
+        "items": [
+          {
+            "label": "湖滨范围",
+            "value": "18,420 m²",
+            "target": "map-shape",
+            "stamp": "面",
+            "detail": "5 个顶点 · 已星标"
+          },
+          {
+            "label": "步行记录线",
+            "target": "map-shape",
+            "stamp": "线",
+            "detail": "4 个顶点 · 本次会话"
+          },
+          {
+            "label": "参考范围",
+            "target": "map-shape",
+            "stamp": "圆",
+            "detail": "半径 1000 m · 已星标"
+          },
+          {
+            "label": "集合点",
+            "target": "map-selected",
+            "stamp": "点",
+            "detail": "BD-09LL · 本次会话"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "object-management",
+        "title": "所选对象",
+        "items": [
+          {
+            "label": "改名",
+            "target": "object-rename"
+          },
+          {
+            "label": "添加 / 取消星标",
+            "target": "stars"
+          },
+          {
+            "label": "删除",
+            "target": "object-delete"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "clear",
+        "items": [
+          {
+            "label": "清除未星标对象",
+            "target": "objects-clear",
+            "style": "danger"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "包含临时与星标对象",
+        "replace": {}
+      },
+      {
+        "id": "empty",
+        "label": "没有对象",
+        "replace": {
+          "objects": [
+            {
+              "type": "empty",
+              "id": "objects",
+              "text": "还没有绘制对象",
+              "detail": "从点、线、面或圆开始；未星标对象保留到本次会话结束。"
+            }
+          ],
+          "object-management": []
+        }
+      },
+      {
+        "id": "editing",
+        "label": "有正在编辑的形状",
+        "replace": {
+          "create": [
+            {
+              "type": "actions",
+              "id": "create",
+              "items": [
+                {
+                  "label": "返回地图继续编辑",
+                  "target": "map-draw",
+                  "style": "primary"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "deleted",
+        "label": "删除后可恢复",
+        "replace": {
+          "clear": [
+            {
+              "type": "actions",
+              "id": "clear",
+              "items": [
+                {
+                  "label": "恢复上一个对象",
+                  "style": "secondary",
+                  "icon": "arrow-left-right"
+                },
+                {
+                  "label": "清除未星标对象",
+                  "target": "objects-clear",
+                  "style": "danger"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "object-kind",
+    "title": "新建对象",
+    "group": "objects",
+    "coverage": "objects",
+    "parent": "objects",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingList.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift"
+    ],
+    "intent": "新建对象采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "点线面圆、改名、星标、删除、独立命中区。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "取消",
+        "target": "objects",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "choices",
+        "id": "kind",
+        "title": "图形类型",
+        "items": [
+          "点",
+          "折线",
+          "多边形",
+          "圆形"
+        ],
+        "selected": "多边形"
+      },
+      {
+        "type": "actions",
+        "id": "begin",
+        "items": [
+          {
+            "label": "进入地图绘制",
+            "target": "map-draw",
+            "style": "primary"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "object-rename",
+    "title": "对象名称",
+    "group": "objects",
+    "coverage": "objects",
+    "parent": "objects",
+    "layout": "dialog",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingList.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift"
+    ],
+    "intent": "对象名称采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "iOS 保留系统输入确认界面；示例规定内容层级，不替换系统弹窗样式。",
+      "改名不能改写原始坐标。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "取消",
+        "target": "objects",
+        "style": "secondary"
+      },
+      {
+        "label": "确定",
+        "target": "objects",
+        "style": "primary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "field",
+        "id": "name",
+        "label": "名称",
+        "value": "湖滨范围"
+      },
+      {
+        "type": "text",
+        "id": "identity",
+        "text": "名称变化保持原对象身份、原始坐标和星标状态。"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "object-delete",
+    "title": "删除对象",
+    "group": "objects",
+    "coverage": "objects",
+    "parent": "objects",
+    "layout": "dialog",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingList.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift"
+    ],
+    "intent": "删除对象采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "点线面圆、改名、星标、删除、独立命中区。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "取消",
+        "target": "objects",
+        "style": "secondary"
+      },
+      {
+        "label": "删除",
+        "target": "objects",
+        "style": "danger"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "text",
+        "id": "warning",
+        "text": "将删除“湖滨范围”。若已添加星标，也会移除本机保存记录与地图图形。"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "objects-clear",
+    "title": "清除未星标对象",
+    "group": "objects",
+    "coverage": "objects",
+    "parent": "objects",
+    "layout": "dialog",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingList.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift"
+    ],
+    "intent": "清除未星标对象采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "点线面圆、改名、星标、删除、独立命中区。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "取消",
+        "target": "objects",
+        "style": "secondary"
+      },
+      {
+        "label": "清除",
+        "target": "objects",
+        "style": "danger"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "text",
+        "id": "warning",
+        "text": "清除本次会话中未加星标的对象。已星标对象、路线与能力样例覆盖物保持保留。"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "object-coordinates",
+    "title": "对象原始坐标",
+    "group": "objects",
+    "coverage": "objects",
+    "parent": "map-shape",
+    "layout": "editorial",
+    "tab": "map",
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingList.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift"
+    ],
+    "intent": "对象原始坐标采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "原始坐标和地图显示坐标分开，未编辑顶点不因改名或星标流转而改写。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "coordinate-source",
+        "title": "来源",
+        "items": [
+          {
+            "label": "坐标系",
+            "value": "BD-09LL"
+          },
+          {
+            "label": "图形",
+            "value": "多边形"
+          },
+          {
+            "label": "名称",
+            "value": "湖滨范围"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "vertices",
+        "title": "顶点",
+        "items": [
+          {
+            "label": "01",
+            "value": "120.1582, 30.2562",
+            "mono": true
+          },
+          {
+            "label": "02",
+            "value": "120.1590, 30.2571",
+            "mono": true
+          },
+          {
+            "label": "03",
+            "value": "120.1603, 30.2568",
+            "mono": true
+          },
+          {
+            "label": "04",
+            "value": "120.1608, 30.2556",
+            "mono": true
+          },
+          {
+            "label": "05",
+            "value": "120.1594, 30.2551",
+            "mono": true
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "对象坐标展开状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "stars",
+    "title": "星标",
+    "group": "objects",
+    "coverage": "stars",
+    "parent": "tools",
+    "layout": "editorial",
+    "tab": "tools",
+    "native": {
+      "android": [
+        "STARS"
+      ],
+      "ios": [
+        "stars"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorStarsPage.swift"
+    ],
+    "intent": "星标采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "同一对象身份、搜索分页、原始坐标、取消星标仍留本会话。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "field",
+        "id": "search",
+        "label": "搜索星标",
+        "value": "名称或地址"
+      },
+      {
+        "type": "results",
+        "id": "results",
+        "title": "保存在本机",
+        "items": [
+          {
+            "label": "湖滨范围",
+            "target": "map-shape",
+            "stamp": "面",
+            "detail": "BD-09LL · 5 个顶点"
+          },
+          {
+            "label": "参考范围",
+            "target": "map-shape",
+            "stamp": "圆",
+            "detail": "WGS-84 · 半径 1000 m"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "star-actions",
+        "title": "对象操作",
+        "items": [
+          {
+            "label": "改名",
+            "target": "object-rename"
+          },
+          {
+            "label": "取消星标",
+            "hint": "对象仍留在本次会话"
+          },
+          {
+            "label": "删除",
+            "target": "object-delete"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "more",
+        "items": [
+          {
+            "label": "加载更多",
+            "style": "secondary"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "星标列表",
+        "replace": {}
+      },
+      {
+        "id": "empty",
+        "label": "没有星标",
+        "replace": {
+          "results": [
+            {
+              "type": "empty",
+              "id": "results",
+              "text": "还没有星标",
+              "detail": "在地图或绘制列表中添加星标，保存在本机。"
+            }
+          ],
+          "star-actions": [],
+          "more": []
+        }
+      },
+      {
+        "id": "unavailable",
+        "label": "显示转换不可用",
+        "replace": {
+          "results": [
+            {
+              "type": "notice",
+              "id": "results",
+              "text": "此对象暂时无法在当前地图显示",
+              "detail": "原始坐标、名称与星标记录仍保留。",
+              "tone": "warning"
+            },
+            {
+              "type": "rows",
+              "id": "original",
+              "title": "原始信息",
+              "items": [
+                {
+                  "label": "坐标系",
+                  "value": "WGS-84"
+                },
+                {
+                  "label": "原始坐标",
+                  "target": "object-coordinates"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "intro": "",
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移"
+  },
+  {
+    "id": "geometry",
+    "title": "区域关系",
+    "group": "objects",
+    "coverage": "geometry",
+    "parent": "map-shape",
+    "layout": "instrument",
+    "tab": "map",
+    "native": {
+      "android": [
+        "REGION_GEOMETRY"
+      ],
+      "ios": [
+        "regionGeometry"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorRegionGeometry.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRegionGeometry.java"
+    ],
+    "intent": "区域关系采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "原区域、面积、点包含；不是围栏事件。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "geometry",
+        "id": "shape",
+        "shape": "polygon",
+        "caption": "湖滨范围 · 原区域"
+      },
+      {
+        "type": "readout",
+        "id": "area",
+        "title": "区域面积",
+        "values": [
+          "18,420"
+        ],
+        "unit": "m²"
+      },
+      {
+        "type": "rows",
+        "id": "point",
+        "title": "待判断地点",
+        "items": [
+          {
+            "label": "湖滨公园",
+            "value": "BD-09LL",
+            "target": "place-picker"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "test",
+        "items": [
+          {
+            "label": "判断点是否在区域内",
+            "style": "primary"
+          }
+        ]
+      },
+      {
+        "type": "notice",
+        "id": "result",
+        "text": "点在区域内",
+        "detail": "结果表示坐标与区域的几何关系，不代表实际人员位置或围栏事件。",
+        "tone": "info"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "在区域内",
+        "replace": {}
+      },
+      {
+        "id": "outside",
+        "label": "在区域外",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "点在区域外",
+              "detail": "保留原区域和待判断地点。",
+              "tone": "info"
+            }
+          ]
+        }
+      },
+      {
+        "id": "no-point",
+        "label": "尚未选择地点",
+        "replace": {
+          "point": [
+            {
+              "type": "rows",
+              "id": "point",
+              "title": "待判断地点",
+              "items": [
+                {
+                  "label": "选择地点",
+                  "target": "place-picker"
+                }
+              ]
+            }
+          ],
+          "result": []
+        }
+      },
+      {
+        "id": "unsupported",
+        "label": "坐标转换不适用",
+        "replace": {
+          "result": [
+            {
+              "type": "notice",
+              "id": "result",
+              "text": "该区域不适用此坐标系",
+              "detail": "保留原区域和输入，不给出猜测结果。",
+              "tone": "warning"
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  }
+]

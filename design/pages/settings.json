@@ -1,0 +1,934 @@
+[
+  {
+    "id": "settings",
+    "title": "设置",
+    "group": "settings",
+    "coverage": "settings",
+    "parent": null,
+    "layout": "editorial",
+    "tab": "settings",
+    "native": {
+      "android": [
+        "APPLICATION"
+      ],
+      "ios": [
+        "application"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorToolsPage.swift"
+    ],
+    "intent": "用开放留白和安静的分组呈现低频配置，减少视觉竞争。每个入口说明用途，保持与工作页相同的材料和字阶。",
+    "preserve": [
+      "偏好、权限、环境、参考能力。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "personal",
+        "title": "应用偏好",
+        "items": [
+          {
+            "label": "显示与语言",
+            "value": "跟随系统",
+            "target": "preferences"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "environment",
+        "title": "运行环境",
+        "items": [
+          {
+            "label": "权限与隐私",
+            "value": "查看当前状态",
+            "target": "access"
+          },
+          {
+            "label": "运行信息",
+            "value": "应用、系统与 SDK",
+            "target": "runtime"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "reference",
+        "title": "参考与帮助",
+        "items": [
+          {
+            "label": "能力示例",
+            "value": "地图与定位能力",
+            "target": "samples"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "displayTitle": "使用的方式",
+    "intro": "让工具适合眼前的环境。",
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移"
+  },
+  {
+    "id": "preferences",
+    "title": "显示与语言",
+    "group": "settings",
+    "coverage": "preferences",
+    "parent": "settings",
+    "layout": "editorial",
+    "tab": "settings",
+    "native": {
+      "android": [
+        "PREFERENCES"
+      ],
+      "ios": [
+        "preferences"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorDisplay.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDisplay.java"
+    ],
+    "intent": "显示与语言采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "语言与显示偏好即时生效，不套用参数配置的应用草稿机制。",
+      "系统外观、宿主覆盖和本地选择来源明确。",
+      "保留赤陶、松绿、湖蓝与宿主默认选项，浅深色均通过语义色映射。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "language",
+        "title": "语言",
+        "items": [
+          {
+            "label": "应用语言",
+            "value": "跟随系统",
+            "target": "preference-language",
+            "mode": "choice"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "appearance",
+        "title": "外观",
+        "items": [
+          {
+            "label": "明暗外观",
+            "value": "跟随系统",
+            "target": "preference-appearance",
+            "mode": "choice"
+          },
+          {
+            "label": "强调色",
+            "value": "赤陶",
+            "target": "preference-accent",
+            "mode": "choice"
+          }
+        ]
+      },
+      {
+        "type": "notice",
+        "id": "scope",
+        "text": "选择后立即生效",
+        "detail": "独立应用保存偏好；嵌入宿主时的临时覆盖仅作用于本次查看。",
+        "tone": "info"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "独立应用",
+        "replace": {}
+      },
+      {
+        "id": "embedded",
+        "label": "嵌入宿主",
+        "replace": {
+          "appearance": [
+            {
+              "type": "rows",
+              "id": "appearance",
+              "title": "本次查看",
+              "items": [
+                {
+                  "label": "明暗外观",
+                  "value": "跟随宿主",
+                  "target": "preference-appearance",
+                  "mode": "choice"
+                },
+                {
+                  "label": "强调色",
+                  "value": "宿主默认",
+                  "target": "preference-accent",
+                  "mode": "choice"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "preference-language",
+    "title": "应用语言",
+    "group": "settings",
+    "coverage": "preferences",
+    "parent": "preferences",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorDisplay.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDisplay.java"
+    ],
+    "intent": "应用语言采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "选项立即生效，不增加应用确认。",
+      "英语标签保持原文，跟随系统与显式语言分别存储。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "收起",
+        "target": "preferences",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "choices",
+        "id": "language",
+        "title": "",
+        "items": [
+          "跟随系统",
+          "简体中文",
+          "English"
+        ],
+        "selected": "跟随系统"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "preference-appearance",
+    "title": "明暗外观",
+    "group": "settings",
+    "coverage": "preferences",
+    "parent": "preferences",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorDisplay.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDisplay.java"
+    ],
+    "intent": "明暗外观采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "语言、明暗、主题色、恢复、宿主继承和即时生效。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "收起",
+        "target": "preferences",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "choices",
+        "id": "appearance",
+        "title": "",
+        "items": [
+          "跟随系统",
+          "浅色",
+          "深色"
+        ],
+        "selected": "跟随系统"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "独立应用",
+        "replace": {}
+      },
+      {
+        "id": "embedded",
+        "label": "嵌入宿主",
+        "replace": {
+          "appearance": [
+            {
+              "type": "choices",
+              "id": "appearance",
+              "title": "",
+              "items": [
+                "跟随宿主",
+                "浅色",
+                "深色"
+              ],
+              "selected": "跟随宿主"
+            }
+          ]
+        }
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "preference-accent",
+    "title": "强调色",
+    "group": "settings",
+    "coverage": "preferences",
+    "parent": "preferences",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorDisplay.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDisplay.java"
+    ],
+    "intent": "色选项沿用真实功能。光学图志以香槟材质光保持统一，三种强调色只改变语义强调和选中状态；待迁移时使用同一映射表。",
+    "preserve": [
+      "语言、明暗、主题色、恢复、宿主继承和即时生效。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "收起",
+        "target": "preferences",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "choices",
+        "id": "accent",
+        "title": "",
+        "items": [
+          "赤陶",
+          "松绿",
+          "湖蓝"
+        ],
+        "selected": "赤陶"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "独立应用",
+        "replace": {}
+      },
+      {
+        "id": "embedded",
+        "label": "嵌入宿主",
+        "replace": {
+          "accent": [
+            {
+              "type": "choices",
+              "id": "accent",
+              "title": "",
+              "items": [
+                "宿主默认",
+                "赤陶",
+                "松绿",
+                "湖蓝"
+              ],
+              "selected": "宿主默认"
+            }
+          ]
+        }
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "access",
+    "title": "权限与隐私",
+    "group": "settings",
+    "coverage": "access",
+    "parent": "settings",
+    "layout": "editorial",
+    "tab": "settings",
+    "native": {
+      "android": [
+        "ACCESS"
+      ],
+      "ios": [
+        "access"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorAccessPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorAccessPage.java"
+    ],
+    "intent": "权限与隐私采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "隐私同意、系统权限、精度授权和系统服务分开。",
+      "系统权限弹窗维持系统样式，图册只规定应用自己的前后说明。",
+      "宿主拥有隐私决定，不能在检查器内伪造独立许可。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "notice",
+        "id": "consent",
+        "text": "已同意位置隐私",
+        "detail": "此同意与系统定位权限分别管理。",
+        "tone": "info"
+      },
+      {
+        "type": "rows",
+        "id": "system",
+        "title": "系统权限",
+        "items": [
+          {
+            "label": "位置权限",
+            "value": "使用应用期间"
+          },
+          {
+            "label": "精度授权",
+            "value": "精确位置"
+          },
+          {
+            "label": "系统定位服务",
+            "value": "已开启"
+          },
+          {
+            "label": "后台定位",
+            "value": "按实际权限与宿主配置显示"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "system-actions",
+        "items": [
+          {
+            "label": "打开系统设置",
+            "style": "secondary"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "precision",
+        "title": "精度授权",
+        "items": [
+          {
+            "label": "临时精确位置",
+            "value": "宿主已声明用途时可申请",
+            "platform": "ios"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "withdraw",
+        "items": [
+          {
+            "label": "撤回隐私同意",
+            "target": "access-withdraw",
+            "style": "danger"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "已同意 / 权限可用",
+        "replace": {}
+      },
+      {
+        "id": "not-consented",
+        "label": "尚未同意",
+        "replace": {
+          "consent": [
+            {
+              "type": "notice",
+              "id": "consent",
+              "text": "尚未同意位置隐私",
+              "detail": "同意后才能启动涉及位置的能力。",
+              "tone": "warning"
+            }
+          ],
+          "withdraw": [
+            {
+              "type": "actions",
+              "id": "withdraw",
+              "items": [
+                {
+                  "label": "同意位置隐私",
+                  "style": "primary"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "denied",
+        "label": "系统权限被拒绝",
+        "replace": {
+          "system": [
+            {
+              "type": "rows",
+              "id": "system",
+              "title": "系统权限",
+              "items": [
+                {
+                  "label": "位置权限",
+                  "value": "已拒绝"
+                },
+                {
+                  "label": "精度授权",
+                  "value": "未知"
+                },
+                {
+                  "label": "系统定位服务",
+                  "value": "已开启"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "approximate",
+        "label": "近似位置",
+        "replace": {
+          "system": [
+            {
+              "type": "rows",
+              "id": "system",
+              "title": "系统权限",
+              "items": [
+                {
+                  "label": "位置权限",
+                  "value": "使用应用期间"
+                },
+                {
+                  "label": "精度授权",
+                  "value": "近似位置"
+                },
+                {
+                  "label": "系统定位服务",
+                  "value": "已开启"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "service-off",
+        "label": "系统定位服务关闭",
+        "replace": {
+          "system": [
+            {
+              "type": "rows",
+              "id": "system",
+              "title": "系统权限",
+              "items": [
+                {
+                  "label": "位置权限",
+                  "value": "使用应用期间"
+                },
+                {
+                  "label": "精度授权",
+                  "value": "精确位置"
+                },
+                {
+                  "label": "系统定位服务",
+                  "value": "已关闭"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "host-owned",
+        "label": "宿主管理隐私",
+        "replace": {
+          "consent": [
+            {
+              "type": "notice",
+              "id": "consent",
+              "text": "由宿主管理位置隐私",
+              "detail": "本页读取宿主状态，按宿主提供的入口处理。",
+              "tone": "info"
+            }
+          ],
+          "withdraw": [
+            {
+              "type": "actions",
+              "id": "withdraw",
+              "items": [
+                {
+                  "label": "查看宿主隐私设置",
+                  "style": "secondary"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "no-purpose",
+        "label": "iOS 未配置临时精确用途",
+        "replace": {
+          "precision": [
+            {
+              "type": "notice",
+              "id": "precision",
+              "text": "未提供临时精确位置申请",
+              "detail": "宿主未声明相应用途；可以前往系统设置。",
+              "tone": "info"
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "access-withdraw",
+    "title": "撤回位置隐私同意",
+    "group": "settings",
+    "coverage": "access",
+    "parent": "access",
+    "layout": "dialog",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorAccessPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorAccessPage.java"
+    ],
+    "intent": "撤回位置隐私同意采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "同意、授权、精度、服务分别显示；撤回确认。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "取消",
+        "target": "access",
+        "style": "secondary"
+      },
+      {
+        "label": "撤回同意",
+        "target": "access",
+        "style": "danger"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "text",
+        "id": "warning",
+        "text": "撤回后按宿主隐私策略停止涉及位置的能力，关闭当前监听和相关资源。再次使用时需要重新同意。"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ],
+    "context": "独立展开的子状态；不要求新增原生路由",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  },
+  {
+    "id": "runtime",
+    "title": "运行信息",
+    "group": "settings",
+    "coverage": "runtime",
+    "parent": "settings",
+    "layout": "editorial",
+    "tab": "settings",
+    "native": {
+      "android": [
+        "COMPONENTS"
+      ],
+      "ios": [
+        "components"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorRuntimePage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRuntimePage.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRuntimeInfo.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRuntimeInfo.java"
+    ],
+    "intent": "运行信息采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "preserve": [
+      "读取时刻、四类信息、复制同一快照、刷新保留位置。"
+    ],
+    "flex": [
+      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
+      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+    ],
+    "actions": [
+      {
+        "label": "复制全部",
+        "style": "secondary",
+        "icon": "copy"
+      },
+      {
+        "label": "刷新",
+        "style": "secondary"
+      }
+    ],
+    "blocks": [
+      {
+        "type": "text",
+        "id": "read",
+        "text": "读取于 14:32:07"
+      },
+      {
+        "type": "rows",
+        "id": "host",
+        "title": "应用",
+        "items": [
+          {
+            "label": "名称",
+            "value": "Puntivia"
+          },
+          {
+            "label": "应用标识",
+            "value": "未提供",
+            "mono": true
+          },
+          {
+            "label": "版本",
+            "value": "未提供"
+          },
+          {
+            "label": "构建号",
+            "value": "未提供"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "android",
+        "title": "Android 运行环境",
+        "items": [
+          {
+            "label": "目标 API",
+            "value": "未提供"
+          },
+          {
+            "label": "定位服务声明",
+            "value": "已声明"
+          }
+        ],
+        "platform": "android"
+      },
+      {
+        "type": "rows",
+        "id": "system",
+        "title": "设备与系统",
+        "items": [
+          {
+            "label": "系统版本",
+            "value": "未提供"
+          },
+          {
+            "label": "设备型号",
+            "value": "未提供"
+          },
+          {
+            "label": "低电量模式",
+            "value": "关闭"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "sdk",
+        "title": "SDK",
+        "items": [
+          {
+            "label": "定位 SDK",
+            "value": "未提供"
+          },
+          {
+            "label": "地图 SDK",
+            "value": "未提供"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "integration",
+        "title": "集成配置",
+        "items": [
+          {
+            "label": "AK 配置",
+            "value": "已配置"
+          },
+          {
+            "label": "后台定位模式",
+            "value": "已声明",
+            "platform": "ios"
+          },
+          {
+            "label": "临时精确位置用途",
+            "value": "已声明",
+            "platform": "ios"
+          }
+        ]
+      },
+      {
+        "type": "notice",
+        "id": "key",
+        "text": "配置存在不等于鉴权成功",
+        "detail": "不展示密钥原文；鉴权失败保留原生错误。",
+        "tone": "info"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整读取",
+        "replace": {}
+      },
+      {
+        "id": "partial",
+        "label": "部分读取失败",
+        "replace": {
+          "sdk": [
+            {
+              "type": "rows",
+              "id": "sdk",
+              "title": "SDK",
+              "items": [
+                {
+                  "label": "定位 SDK",
+                  "value": "无法读取"
+                },
+                {
+                  "label": "地图 SDK",
+                  "value": "实际版本"
+                }
+              ]
+            },
+            {
+              "type": "notice",
+              "id": "sdk-error",
+              "text": "部分运行信息未读取",
+              "detail": "其余真实字段保留；错误按失败来源显示。",
+              "tone": "warning"
+            }
+          ]
+        }
+      }
+    ],
+    "context": "当前完整页面概念",
+    "review": "待视觉评审 · 原生尚未迁移",
+    "intro": ""
+  }
+]
