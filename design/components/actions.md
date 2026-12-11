@@ -7,7 +7,7 @@
 | 类型 | 外观 | 用途 |
 | --- | --- | --- |
 | Primary | action 实底与 onAction 文字，微弱上缘高光 | 当前任务的主要提交或执行 |
-| Secondary | 中性 raised 底，action 文字，controlLine 边界 | 与主任务相关的次级操作 |
+| Secondary | 中性 raised 底，accentInk 文字，controlLine 边界 | 与主任务相关的次级操作 |
 | Quiet | 透明底，清晰文字和图标 | 复制、更多等低强调操作 |
 | Destructive | danger 角色，清晰的删除或撤回标签 | 有实际破坏或中断含义的操作 |
 | Icon | 可视图标与至少 48 的触达区 | 地图、导航和明确的行尾动作 |

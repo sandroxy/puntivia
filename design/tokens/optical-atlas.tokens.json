@@ -2,7 +2,7 @@
   "$extensions": {
     "io.github.sandroxy.puntivia": {
       "system": "Optical Atlas",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "status": "review",
       "dimensionConvention": "Logical design units: px in interchange, pt/dp for native layout, pt/sp for type."
     }
@@ -43,19 +43,6 @@
             0.878431,
             0.894118,
             0.819608
-          ],
-          "alpha": 1
-        },
-        "$description": "基础色；组件应引用语义角色。"
-      },
-      "champagne": {
-        "$type": "color",
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.905882,
-            0.717647,
-            0.545098
           ],
           "alpha": 1
         },
@@ -194,21 +181,13 @@
       },
       "action": {
         "$type": "color",
-        "$value": "{color.palette.champagne}",
-        "$description": "主操作与选中强调"
+        "$value": "{color.accent.gold.dark.action}",
+        "$description": "主操作、开关和活动进度的填色；默认暖金，随主题切换。"
       },
       "onAction": {
         "$type": "color",
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.176471,
-            0.141176,
-            0.113725
-          ],
-          "alpha": 1
-        },
-        "$description": "主操作上的文字"
+        "$value": "{color.accent.gold.dark.onAction}",
+        "$description": "主操作填色上的文字；默认暖金，随主题切换。"
       },
       "paper": {
         "$type": "color",
@@ -334,16 +313,8 @@
       },
       "focus": {
         "$type": "color",
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.941176,
-            0.807843,
-            0.619608
-          ],
-          "alpha": 1
-        },
-        "$description": "键盘或输入焦点"
+        "$value": "{color.accent.gold.dark.focus}",
+        "$description": "键盘或输入焦点；默认暖金，随主题切换。"
       },
       "scrim": {
         "$type": "color",
@@ -412,16 +383,8 @@
       },
       "glassSelected": {
         "$type": "color",
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            1.0,
-            0.827451,
-            0.65098
-          ],
-          "alpha": 1
-        },
-        "$description": "默认液态选择透镜内的内容"
+        "$value": "{color.accent.gold.dark.glassSelected}",
+        "$description": "液态透镜内的选中图标与标签；默认暖金，随主题切换。"
       },
       "glassSolid": {
         "$type": "color",
@@ -448,6 +411,31 @@
           "alpha": 1
         },
         "$description": "实底方案的当前项底色"
+      },
+      "accentInk": {
+        "$type": "color",
+        "$value": "{color.accent.gold.dark.accentInk}",
+        "$description": "普通表面上的操作与选择前景；默认暖金，随主题切换。"
+      },
+      "accentSoft": {
+        "$type": "color",
+        "$value": "{color.accent.gold.dark.accentSoft}",
+        "$description": "平面选择的轻衬底；默认暖金，随主题切换。"
+      },
+      "onAccentSoft": {
+        "$type": "color",
+        "$value": "{color.accent.gold.dark.onAccentSoft}",
+        "$description": "轻衬底内的选中前景；默认暖金，随主题切换。"
+      },
+      "accentBorder": {
+        "$type": "color",
+        "$value": "{color.accent.gold.dark.accentBorder}",
+        "$description": "需要识别的选中边界；默认暖金，随主题切换。"
+      },
+      "focusOnPaper": {
+        "$type": "color",
+        "$value": "{color.accent.gold.dark.focusOnPaper}",
+        "$description": "浅色章节面上的焦点；默认暖金，随主题切换。"
       }
     },
     "light": {
@@ -507,21 +495,13 @@
       },
       "action": {
         "$type": "color",
-        "$value": "{color.palette.umber}",
-        "$description": "主操作与选中强调"
+        "$value": "{color.accent.gold.light.action}",
+        "$description": "主操作、开关和活动进度的填色；默认暖金，随主题切换。"
       },
       "onAction": {
         "$type": "color",
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            1.0,
-            0.976471,
-            0.929412
-          ],
-          "alpha": 1
-        },
-        "$description": "主操作上的文字"
+        "$value": "{color.accent.gold.light.onAction}",
+        "$description": "主操作填色上的文字；默认暖金，随主题切换。"
       },
       "paper": {
         "$type": "color",
@@ -655,16 +635,8 @@
       },
       "focus": {
         "$type": "color",
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.458824,
-            0.254902,
-            0.113725
-          ],
-          "alpha": 1
-        },
-        "$description": "键盘或输入焦点"
+        "$value": "{color.accent.gold.light.focus}",
+        "$description": "键盘或输入焦点；默认暖金，随主题切换。"
       },
       "scrim": {
         "$type": "color",
@@ -733,16 +705,8 @@
       },
       "glassSelected": {
         "$type": "color",
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.082353,
-            0.243137,
-            0.180392
-          ],
-          "alpha": 1
-        },
-        "$description": "默认液态选择透镜内的内容"
+        "$value": "{color.accent.gold.light.glassSelected}",
+        "$description": "液态透镜内的选中图标与标签；默认暖金，随主题切换。"
       },
       "glassSolid": {
         "$type": "color",
@@ -769,115 +733,704 @@
           "alpha": 1
         },
         "$description": "实底方案的当前项底色"
+      },
+      "accentInk": {
+        "$type": "color",
+        "$value": "{color.accent.gold.light.accentInk}",
+        "$description": "普通表面上的操作与选择前景；默认暖金，随主题切换。"
+      },
+      "accentSoft": {
+        "$type": "color",
+        "$value": "{color.accent.gold.light.accentSoft}",
+        "$description": "平面选择的轻衬底；默认暖金，随主题切换。"
+      },
+      "onAccentSoft": {
+        "$type": "color",
+        "$value": "{color.accent.gold.light.onAccentSoft}",
+        "$description": "轻衬底内的选中前景；默认暖金，随主题切换。"
+      },
+      "accentBorder": {
+        "$type": "color",
+        "$value": "{color.accent.gold.light.accentBorder}",
+        "$description": "需要识别的选中边界；默认暖金，随主题切换。"
+      },
+      "focusOnPaper": {
+        "$type": "color",
+        "$value": "{color.accent.gold.light.focusOnPaper}",
+        "$description": "浅色章节面上的焦点；默认暖金，随主题切换。"
       }
     },
     "accent": {
-      "dark": {
-        "pine": {
-          "$type": "color",
-          "$value": {
-            "colorSpace": "srgb",
-            "components": [
-              0.7137254901960784,
-              0.8235294117647058,
-              0.6392156862745098
-            ],
-            "alpha": 1
+      "gold": {
+        "dark": {
+          "action": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.905882,
+                0.717647,
+                0.545098
+              ],
+              "alpha": 1
+            },
+            "$description": "暖金：主操作、开关和活动进度的填色"
           },
-          "$description": "松绿主题的语义强调色；材质暖光和状态色保持独立。"
+          "onAction": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.176471,
+                0.141176,
+                0.113725
+              ],
+              "alpha": 1
+            },
+            "$description": "暖金：主操作填色上的文字"
+          },
+          "accentInk": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.941176,
+                0.803922,
+                0.662745
+              ],
+              "alpha": 1
+            },
+            "$description": "暖金：普通表面上的操作与选择前景"
+          },
+          "accentSoft": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.239216,
+                0.231373,
+                0.172549
+              ],
+              "alpha": 1
+            },
+            "$description": "暖金：平面选择的轻衬底"
+          },
+          "onAccentSoft": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.956863,
+                0.839216,
+                0.713725
+              ],
+              "alpha": 1
+            },
+            "$description": "暖金：轻衬底内的选中前景"
+          },
+          "accentBorder": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.713725,
+                0.556863,
+                0.4
+              ],
+              "alpha": 1
+            },
+            "$description": "暖金：需要识别的选中边界"
+          },
+          "focus": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.960784,
+                0.839216,
+                0.686275
+              ],
+              "alpha": 1
+            },
+            "$description": "暖金：键盘或输入焦点"
+          },
+          "glassSelected": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1.0,
+                0.827451,
+                0.65098
+              ],
+              "alpha": 1
+            },
+            "$description": "暖金：液态透镜内的选中图标与标签"
+          },
+          "focusOnPaper": {
+            "$type": "color",
+            "$value": "{color.accent.gold.light.focus}",
+            "$description": "浅色章节面上的焦点；按实际衬底选择，避免深色主题的明亮焦点消失在纸色面上。"
+          }
         },
-        "pineInk": {
-          "$type": "color",
-          "$value": {
-            "colorSpace": "srgb",
-            "components": [
-              0.09411764705882353,
-              0.17254901960784313,
-              0.12549019607843137
-            ],
-            "alpha": 1
+        "light": {
+          "action": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.458824,
+                0.254902,
+                0.113725
+              ],
+              "alpha": 1
+            },
+            "$description": "暖金：主操作、开关和活动进度的填色"
           },
-          "$description": "松绿主题的成对文字前景；材质暖光和状态色保持独立。"
-        },
-        "lake": {
-          "$type": "color",
-          "$value": {
-            "colorSpace": "srgb",
-            "components": [
-              0.6392156862745098,
-              0.807843137254902,
-              0.8627450980392157
-            ],
-            "alpha": 1
+          "onAction": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1.0,
+                0.976471,
+                0.929412
+              ],
+              "alpha": 1
+            },
+            "$description": "暖金：主操作填色上的文字"
           },
-          "$description": "湖蓝主题的语义强调色；材质暖光和状态色保持独立。"
-        },
-        "lakeInk": {
-          "$type": "color",
-          "$value": {
-            "colorSpace": "srgb",
-            "components": [
-              0.09803921568627451,
-              0.18823529411764706,
-              0.2235294117647059
-            ],
-            "alpha": 1
+          "accentInk": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.443137,
+                0.270588,
+                0.133333
+              ],
+              "alpha": 1
+            },
+            "$description": "暖金：普通表面上的操作与选择前景"
           },
-          "$description": "湖蓝主题的成对文字前景；材质暖光和状态色保持独立。"
+          "accentSoft": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.898039,
+                0.854902,
+                0.768627
+              ],
+              "alpha": 1
+            },
+            "$description": "暖金：平面选择的轻衬底"
+          },
+          "onAccentSoft": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.364706,
+                0.231373,
+                0.117647
+              ],
+              "alpha": 1
+            },
+            "$description": "暖金：轻衬底内的选中前景"
+          },
+          "accentBorder": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.572549,
+                0.419608,
+                0.25098
+              ],
+              "alpha": 1
+            },
+            "$description": "暖金：需要识别的选中边界"
+          },
+          "focus": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.501961,
+                0.313725,
+                0.172549
+              ],
+              "alpha": 1
+            },
+            "$description": "暖金：键盘或输入焦点"
+          },
+          "glassSelected": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.419608,
+                0.270588,
+                0.14902
+              ],
+              "alpha": 1
+            },
+            "$description": "暖金：液态透镜内的选中图标与标签"
+          },
+          "focusOnPaper": {
+            "$type": "color",
+            "$value": "{color.accent.gold.light.focus}",
+            "$description": "浅色章节面上的焦点；按实际衬底选择，避免深色主题的明亮焦点消失在纸色面上。"
+          }
         }
       },
-      "light": {
-        "pine": {
-          "$type": "color",
-          "$value": {
-            "colorSpace": "srgb",
-            "components": [
-              0.18823529411764706,
-              0.3686274509803922,
-              0.27058823529411763
-            ],
-            "alpha": 1
+      "blue": {
+        "dark": {
+          "action": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.65098,
+                0.737255,
+                0.831373
+              ],
+              "alpha": 1
+            },
+            "$description": "雾蓝：主操作、开关和活动进度的填色"
           },
-          "$description": "松绿主题的语义强调色；材质暖光和状态色保持独立。"
+          "onAction": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.113725,
+                0.176471,
+                0.235294
+              ],
+              "alpha": 1
+            },
+            "$description": "雾蓝：主操作填色上的文字"
+          },
+          "accentInk": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.713725,
+                0.807843,
+                0.898039
+              ],
+              "alpha": 1
+            },
+            "$description": "雾蓝：普通表面上的操作与选择前景"
+          },
+          "accentSoft": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.172549,
+                0.239216,
+                0.301961
+              ],
+              "alpha": 1
+            },
+            "$description": "雾蓝：平面选择的轻衬底"
+          },
+          "onAccentSoft": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.819608,
+                0.87451,
+                0.929412
+              ],
+              "alpha": 1
+            },
+            "$description": "雾蓝：轻衬底内的选中前景"
+          },
+          "accentBorder": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.470588,
+                0.592157,
+                0.709804
+              ],
+              "alpha": 1
+            },
+            "$description": "雾蓝：需要识别的选中边界"
+          },
+          "focus": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.678431,
+                0.788235,
+                0.909804
+              ],
+              "alpha": 1
+            },
+            "$description": "雾蓝：键盘或输入焦点"
+          },
+          "glassSelected": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.780392,
+                0.862745,
+                0.941176
+              ],
+              "alpha": 1
+            },
+            "$description": "雾蓝：液态透镜内的选中图标与标签"
+          },
+          "focusOnPaper": {
+            "$type": "color",
+            "$value": "{color.accent.blue.light.focus}",
+            "$description": "浅色章节面上的焦点；按实际衬底选择，避免深色主题的明亮焦点消失在纸色面上。"
+          }
         },
-        "pineInk": {
-          "$type": "color",
-          "$value": {
-            "colorSpace": "srgb",
-            "components": [
-              1.0,
-              0.9764705882352941,
-              0.9294117647058824
-            ],
-            "alpha": 1
+        "light": {
+          "action": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.219608,
+                0.345098,
+                0.458824
+              ],
+              "alpha": 1
+            },
+            "$description": "雾蓝：主操作、开关和活动进度的填色"
           },
-          "$description": "松绿主题的成对文字前景；材质暖光和状态色保持独立。"
+          "onAction": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.980392,
+                0.988235,
+                0.992157
+              ],
+              "alpha": 1
+            },
+            "$description": "雾蓝：主操作填色上的文字"
+          },
+          "accentInk": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.211765,
+                0.329412,
+                0.45098
+              ],
+              "alpha": 1
+            },
+            "$description": "雾蓝：普通表面上的操作与选择前景"
+          },
+          "accentSoft": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.831373,
+                0.87451,
+                0.901961
+              ],
+              "alpha": 1
+            },
+            "$description": "雾蓝：平面选择的轻衬底"
+          },
+          "onAccentSoft": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.27451,
+                0.372549
+              ],
+              "alpha": 1
+            },
+            "$description": "雾蓝：轻衬底内的选中前景"
+          },
+          "accentBorder": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.384314,
+                0.490196,
+                0.572549
+              ],
+              "alpha": 1
+            },
+            "$description": "雾蓝：需要识别的选中边界"
+          },
+          "focus": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.294118,
+                0.423529,
+                0.537255
+              ],
+              "alpha": 1
+            },
+            "$description": "雾蓝：键盘或输入焦点"
+          },
+          "glassSelected": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.180392,
+                0.301961,
+                0.403922
+              ],
+              "alpha": 1
+            },
+            "$description": "雾蓝：液态透镜内的选中图标与标签"
+          },
+          "focusOnPaper": {
+            "$type": "color",
+            "$value": "{color.accent.blue.light.focus}",
+            "$description": "浅色章节面上的焦点；按实际衬底选择，避免深色主题的明亮焦点消失在纸色面上。"
+          }
+        }
+      },
+      "silver": {
+        "dark": {
+          "action": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.831373,
+                0.862745,
+                0.843137
+              ],
+              "alpha": 1
+            },
+            "$description": "月银：主操作、开关和活动进度的填色"
+          },
+          "onAction": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.12549,
+                0.188235,
+                0.164706
+              ],
+              "alpha": 1
+            },
+            "$description": "月银：主操作填色上的文字"
+          },
+          "accentInk": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.862745,
+                0.898039,
+                0.870588
+              ],
+              "alpha": 1
+            },
+            "$description": "月银：普通表面上的操作与选择前景"
+          },
+          "accentSoft": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.2,
+                0.262745,
+                0.235294
+              ],
+              "alpha": 1
+            },
+            "$description": "月银：平面选择的轻衬底"
+          },
+          "onAccentSoft": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.929412,
+                0.945098,
+                0.909804
+              ],
+              "alpha": 1
+            },
+            "$description": "月银：轻衬底内的选中前景"
+          },
+          "accentBorder": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.572549,
+                0.643137,
+                0.603922
+              ],
+              "alpha": 1
+            },
+            "$description": "月银：需要识别的选中边界"
+          },
+          "focus": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.85098,
+                0.890196,
+                0.854902
+              ],
+              "alpha": 1
+            },
+            "$description": "月银：键盘或输入焦点"
+          },
+          "glassSelected": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.905882,
+                0.933333,
+                0.901961
+              ],
+              "alpha": 1
+            },
+            "$description": "月银：液态透镜内的选中图标与标签"
+          },
+          "focusOnPaper": {
+            "$type": "color",
+            "$value": "{color.accent.silver.light.focus}",
+            "$description": "浅色章节面上的焦点；按实际衬底选择，避免深色主题的明亮焦点消失在纸色面上。"
+          }
         },
-        "lake": {
-          "$type": "color",
-          "$value": {
-            "colorSpace": "srgb",
-            "components": [
-              0.1411764705882353,
-              0.3607843137254902,
-              0.43529411764705883
-            ],
-            "alpha": 1
+        "light": {
+          "action": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.27451,
+                0.329412,
+                0.305882
+              ],
+              "alpha": 1
+            },
+            "$description": "月银：主操作、开关和活动进度的填色"
           },
-          "$description": "湖蓝主题的语义强调色；材质暖光和状态色保持独立。"
-        },
-        "lakeInk": {
-          "$type": "color",
-          "$value": {
-            "colorSpace": "srgb",
-            "components": [
-              1.0,
-              0.9764705882352941,
-              0.9294117647058824
-            ],
-            "alpha": 1
+          "onAction": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.968627,
+                0.980392,
+                0.968627
+              ],
+              "alpha": 1
+            },
+            "$description": "月银：主操作填色上的文字"
           },
-          "$description": "湖蓝主题的成对文字前景；材质暖光和状态色保持独立。"
+          "accentInk": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.231373,
+                0.298039,
+                0.266667
+              ],
+              "alpha": 1
+            },
+            "$description": "月银：普通表面上的操作与选择前景"
+          },
+          "accentSoft": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.839216,
+                0.870588,
+                0.843137
+              ],
+              "alpha": 1
+            },
+            "$description": "月银：平面选择的轻衬底"
+          },
+          "onAccentSoft": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.188235,
+                0.258824,
+                0.223529
+              ],
+              "alpha": 1
+            },
+            "$description": "月银：轻衬底内的选中前景"
+          },
+          "accentBorder": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.423529,
+                0.498039,
+                0.45098
+              ],
+              "alpha": 1
+            },
+            "$description": "月银：需要识别的选中边界"
+          },
+          "focus": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.345098,
+                0.431373,
+                0.380392
+              ],
+              "alpha": 1
+            },
+            "$description": "月银：键盘或输入焦点"
+          },
+          "glassSelected": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.203922,
+                0.294118,
+                0.247059
+              ],
+              "alpha": 1
+            },
+            "$description": "月银：液态透镜内的选中图标与标签"
+          },
+          "focusOnPaper": {
+            "$type": "color",
+            "$value": "{color.accent.silver.light.focus}",
+            "$description": "浅色章节面上的焦点；按实际衬底选择，避免深色主题的明亮焦点消失在纸色面上。"
+          }
         }
       }
     }

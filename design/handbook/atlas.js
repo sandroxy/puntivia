@@ -7,7 +7,8 @@
   const glass = document.getElementById('glass-lab');
   const mount = document.getElementById('screen-mount');
   const fields = Object.fromEntries(['state','platform','width','text','appearance','accent'].map(key => [key, document.getElementById('atlas-' + key)]));
-  const preferences = {platform:'ios',width:'390',text:'1',appearance:'dark',accent:'clay'};
+  const defaultAccent=fields.accent.value;
+  const preferences = {platform:'ios',width:'390',text:'1',appearance:'dark',accent:fields.accent.value};
   const remembered = new Map();
   const trail = [];
   let current = null;
@@ -72,6 +73,8 @@
     }
     Object.values(fields).forEach(control => { control.disabled = false; });
     const page = pages[parsed.id];
+    const unavailableAccent=parsed.options.accent&&!([...fields.accent.options].some(option=>option.value===parsed.options.accent));
+    if(unavailableAccent)preferences.accent=defaultAccent;
     const changedPage = current !== page.id;
     current = page.id;
     for (const key of Object.keys(preferences)) {
@@ -99,13 +102,8 @@
     screen.dataset.device = preferences.platform;
     screen.dataset.accent = preferences.accent;
     screen.style.setProperty('--text-scale', preferences.text);
-    if (preferences.accent !== 'clay') {
-      const prefix = '--color-accent-' + preferences.appearance + '-' + preferences.accent;
-      screen.style.setProperty('--action', 'var(' + prefix + ')');
-      screen.style.setProperty('--onAction', 'var(' + prefix + 'Ink)');
-      screen.style.setProperty('--focus', 'var(' + prefix + ')');
-      screen.style.setProperty('--glassSelected', 'var(' + prefix + ')');
-    }
+    screen.querySelectorAll('[data-current-accent]').forEach(el=>{el.textContent=fields.accent.selectedOptions[0].textContent;});
+    screen.querySelectorAll('[data-accent-selection] .page-choice').forEach(el=>{el.classList.toggle('selected',el.dataset.choiceAccent===preferences.accent);});
     screen.querySelectorAll('[data-platform]').forEach(el => { el.hidden = el.dataset.platform !== preferences.platform; });
     const caller = trail.at(-1);
     if (caller) {
@@ -119,7 +117,7 @@
     setText('stage-size', preferences.width + ' LU · ' + preferences.platform.toUpperCase());
     setText('atlas-breadcrumb', page.groupTitle + ' / ' + page.id);
     setText('atlas-title', page.title);
-    setText('atlas-context', page.context);
+    setText('atlas-context', page.context+(unavailableAccent?' · 链接中的主题已不可用，当前显示默认主题。':''));
     setText('atlas-intent', page.intent);
     list('atlas-preserve', page.preserve); list('atlas-flex', page.flex);
     const native = ['android','ios'].filter(k => page.native[k].length).map(k => (k === 'ios' ? 'iOS' : 'Android') + ' · ' + page.native[k].join(', '));

@@ -2,11 +2,13 @@
 
 **Optical Atlas**
 
-An editorial atlas with precise instruments, opaque jade reading surfaces and liquid-glass controls. The direction, light/dark palettes and material system are accepted; page compositions remain subject to visual review. Native UI migration is a separate milestone.
+An editorial atlas with precise instruments, opaque jade reading surfaces and liquid-glass controls. The direction, light/dark palettes and material system are accepted; accent palettes and page compositions remain subject to visual review. Native UI migration is a separate milestone.
 
 Open `.build/design-handbook/index.html` for the current offline handbook and page atlas. Chinese Markdown defines design intent, JSON defines values and page content, and shared HTML components render the examples. See [the guide](README.md), [tokens](tokens/optical-atlas.tokens.json), [coverage](patterns/coverage.json) and [validation](implementation/validation.md).
 
 The current atlas contains **144 page and substate concepts with 333 state views**, mapped to all 49 Android and 44 iOS page identifiers plus map contexts, sheets and confirmations. Switch platform, state, width, text scale, appearance and accent; read the rationale, preserved relationships and permitted adaptation beside each page. [Page maintenance](pages/README.md) describes authored sources, functional-source fingerprints and retirement. These are complete visual references with example data, not a working product or device acceptance evidence.
+
+The **Accent comparison** (`#accents`) shows Warm Gold, Mist Blue and Moon Silver on identical dark/light components. Each palette defines paired colors for filled actions, selection surfaces, focus and glass labels. Reading content, material lighting and status colors remain independent. Warm Gold is the default; native preference migration is still pending.
 
 The same HTML includes a **Glass study** (`#glass`): paired dark/light bottom bars, live refraction, a press-and-drag selection lens, three controlled backgrounds, and an opaque comparison. It adapts a pinned Fluvetro optical recipe for browser review; the page atlas now applies the same recipe to navigation docks, floating map controls, collapsed search, and key task selectors. Reading surfaces, forms, lists and long sheets stay opaque. Native code has not been migrated. See the [placement inventory](components/glass-placement.md) for adopted roles and boundaries, and [the optical recipe](tokens/glass-optics.json) for source provenance. Rendering failures are explicit, motion respects system preferences, and temporary graphics resources are released when leaving the study.
 

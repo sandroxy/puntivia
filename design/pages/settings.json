@@ -114,7 +114,7 @@
     "preserve": [
       "语言与显示偏好即时生效，不套用参数配置的应用草稿机制。",
       "系统外观、宿主覆盖和本地选择来源明确。",
-      "保留赤陶、松绿、湖蓝与宿主默认选项，浅深色均通过语义色映射。"
+      "保留主题选择、宿主默认和即时生效；当前候选使用暖金、雾蓝、月银的完整深浅配方。"
     ],
     "flex": [
       "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
@@ -147,10 +147,11 @@
             "mode": "choice"
           },
           {
-            "label": "强调色",
-            "value": "赤陶",
+            "label": "主题色",
+            "value": "暖金",
             "target": "preference-accent",
-            "mode": "choice"
+            "mode": "choice",
+            "valueRole": "accent"
           }
         ]
       },
@@ -185,7 +186,7 @@
                   "mode": "choice"
                 },
                 {
-                  "label": "强调色",
+                  "label": "主题色",
                   "value": "宿主默认",
                   "target": "preference-accent",
                   "mode": "choice"
@@ -340,7 +341,7 @@
   },
   {
     "id": "preference-accent",
-    "title": "强调色",
+    "title": "主题色",
     "group": "settings",
     "coverage": "preferences",
     "parent": "preferences",
@@ -358,7 +359,7 @@
       "native/ios/Sources/PuntiviaInspector/InspectorDisplay.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDisplay.java"
     ],
-    "intent": "色选项沿用真实功能。光学图志以香槟材质光保持统一，三种强调色只改变语义强调和选中状态；待迁移时使用同一映射表。",
+    "intent": "主题色只影响操作、选择与焦点。环境、玻璃反光、读数与状态保持各自的固定角色；宿主继承仍是独立的来源选项。",
     "preserve": [
       "语言、明暗、主题色、恢复、宿主继承和即时生效。"
     ],
@@ -379,11 +380,24 @@
         "id": "accent",
         "title": "",
         "items": [
-          "赤陶",
-          "松绿",
-          "湖蓝"
+          {
+            "label": "暖金",
+            "accent": "gold",
+            "hint": "香槟 / 古铜"
+          },
+          {
+            "label": "雾蓝",
+            "accent": "blue",
+            "hint": "钢蓝 / 墨蓝"
+          },
+          {
+            "label": "月银",
+            "accent": "silver",
+            "hint": "珍珠 / 石墨"
+          }
         ],
-        "selected": "赤陶"
+        "selected": "暖金",
+        "bindAccent": true
       }
     ],
     "variants": [
@@ -403,9 +417,21 @@
               "title": "",
               "items": [
                 "宿主默认",
-                "赤陶",
-                "松绿",
-                "湖蓝"
+                {
+                  "label": "暖金",
+                  "accent": "gold",
+                  "hint": "香槟 / 古铜"
+                },
+                {
+                  "label": "雾蓝",
+                  "accent": "blue",
+                  "hint": "钢蓝 / 墨蓝"
+                },
+                {
+                  "label": "月银",
+                  "accent": "silver",
+                  "hint": "珍珠 / 石墨"
+                }
               ],
               "selected": "宿主默认"
             }

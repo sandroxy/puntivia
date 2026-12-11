@@ -47,7 +47,8 @@ def row(item):
     if mode == 'switch':
         value = f'<span class="page-switch {"on" if item.get("on") else ""}" role="img" aria-label="{e(label)}：{"开启" if item.get("on") else "关闭"}"></span>'
     else:
-        value = f'<span class="row-value {"mono" if item.get("mono") else ""}">{e(item.get("value", ""))}</span>'
+        binding = ' data-current-accent' if item.get('valueRole') == 'accent' else ''
+        value = f'<span class="row-value {"mono" if item.get("mono") else ""}"{binding}>{e(item.get("value", ""))}</span>'
         if item.get('target') or mode == 'choice':
             value += icon('chevron-down' if mode == 'choice' else 'chevron-right')
     content = f'<{tag}{attrs} class="page-row"><span class="row-label">{e(label)}{badge}{hint}</span><span class="row-end">{value}</span></{tag}>'
@@ -60,6 +61,8 @@ def block(b):
     kind = b['type']
     name = b.get('id', '')
     attrs = f' data-block="{e(name)}"' if name else ''
+    if b.get('bindAccent'):
+        attrs += ' data-accent-selection'
     if b.get('platform'):
         attrs += f' data-platform="{e(b["platform"])}"'
     classes = 'page-block ' + e(kind) + ' ' + e(b.get('material', ''))
@@ -80,7 +83,9 @@ def block(b):
             control = '<span class="choice-mark"></span>' if kind == 'choices' else ''
             hint = f'<small>{e(item["hint"])}</small>' if item.get('hint') else ''
             ink = f'<span class="optical-ink">{e(item["label"])}</span>' if b.get('material') == 'liquid' else f'<span>{e(item["label"])}</span>'
-            items.append(f'<div class="page-choice {"selected" if selected else ""}">{control}{ink}{hint}</div>')
+            choice = f' data-choice-accent="{e(item["accent"])}"' if item.get('accent') else ''
+            chip = f'<i class="accent-chip" style="--choice-dark:var(--color-accent-{e(item["accent"])}-dark-action);--choice-light:var(--color-accent-{e(item["accent"])}-light-action)" aria-hidden="true"></i>' if item.get('accent') else ''
+            items.append(f'<div class="page-choice {"selected" if selected else ""}"{choice}>{control}{chip}{ink}{hint}</div>')
         body = ''.join(items)
         if kind == 'segments' and b.get('material') == 'liquid':
             classes += ' glass-segments'

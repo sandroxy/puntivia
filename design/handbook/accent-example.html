@@ -1,0 +1,28 @@
+<div class="accent-column">
+  <div class="accent-example-heading"><span>{{APPEARANCE_NAME}}</span><a data-accent-page-link href="#page/tools?appearance={{APPEARANCE}}&accent={{ACCENT}}">在工具页查看 →</a></div>
+  <div class="specimen accent-example" data-fixed-appearance data-optical-root data-appearance="{{APPEARANCE}}" data-accent="{{ACCENT}}">
+    <div class="meta">PUNTIVIA / FIELDWORK</div>
+    <h3>定位参数</h3>
+    <div class="accent-reading jade">
+      <div class="meta">当前坐标 · WGS-84</div>
+      <div class="accent-coordinate">120.158223<sup>E</sup><br>30.256295<sup>N</sup></div>
+      <div class="accent-reading-footer"><span>水平精度 <b>±18 m</b></span><span class="status success">[icon:circle-check]已采用</span></div>
+    </div>
+    <div class="accent-choice-caption meta">定位精度 · 选择态</div>
+    <div class="accent-flat-choices" role="group" aria-label="精度外观示例">
+      <button type="button" aria-pressed="true" data-accent-option>高精度</button>
+      <button type="button" aria-pressed="false" data-accent-option>低功耗</button>
+    </div>
+    <div class="sample-row"><span>连续定位</span><label class="toggle"><input type="checkbox" checked aria-label="连续定位外观示例"><i></i></label></div>
+    <label class="ui-field accent-focus-example"><span>查询半径 · 焦点示例</span><div class="input-shell"><input value="1000" readonly aria-label="查询半径示例，单位米"><span>m</span></div></label>
+    <div class="accent-action-pair"><button class="ui-button primary" type="button" data-state-only>[icon:check]应用修改</button><button class="ui-button secondary" type="button" data-state-only>重置</button></div>
+    <div class="accent-error"><span>[icon:circle-alert]查询失败</span><small>请求未完成，请重试。</small></div>
+    <div class="dock" data-optical="capsule" data-optical-selector="demo" role="radiogroup" aria-label="底栏主题示例">
+      <button type="button" role="radio" aria-checked="false" tabindex="-1"><span class="optical-ink">[icon:map]<span>地图</span></span></button>
+      <button type="button" role="radio" aria-checked="true" tabindex="0"><span class="optical-ink">[icon:compass]<span>工具</span></span></button>
+      <button type="button" role="radio" aria-checked="false" tabindex="-1"><span class="optical-ink">[icon:history]<span>历史</span></span></button>
+      <button type="button" role="radio" aria-checked="false" tabindex="-1"><span class="optical-ink">[icon:sliders-horizontal]<span>设置</span></span></button>
+    </div>
+  </div>
+  <p class="optical-status" role="status">正在准备玻璃背景…</p>
+</div>

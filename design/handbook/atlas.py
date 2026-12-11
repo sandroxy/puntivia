@@ -95,7 +95,7 @@ def validate(pages, root, actual, coverage):
     print(f'Validated {len(pages)} page concepts and {sum(len(p["variants"]) for p in pages)} states; source contract covers {len(source_paths)} files.')
 
 
-def render(pages, icons):
+def render(pages, icons, accents, default_accent):
     index = {p['id']: p for p in pages}
     templates, data, navigation = [], {}, []
     for group, label in GROUPS.items():
@@ -121,6 +121,7 @@ def render(pages, icons):
         data[page['id']] = metadata
     count = len(pages)
     state_count = sum(len(p['variants']) for p in pages)
+    accent_options=''.join(f'<option value="{escape(a["id"])}"'+(' selected' if a['id']==default_accent else '')+f'>{escape(a["name"])}</option>' for a in accents)
     shell = f'''<div id="page-atlas" hidden>
       <aside class="atlas-catalog" aria-label="页面目录">
         <div class="atlas-name"><span>OPTICAL ATLAS</span><h1>光学图志</h1><p>{count} 个页面与子状态 · {state_count} 个状态视图</p></div>
@@ -135,7 +136,7 @@ def render(pages, icons):
           <label>宽度<select id="atlas-width"><option value="390">390</option><option value="320">320</option><option value="430">430</option></select></label>
           <label>文字<select id="atlas-text"><option value="1">100%</option><option value="1.3">130%</option></select></label>
           <label>外观<select id="atlas-appearance"><option value="dark">深色</option><option value="light">浅色</option></select></label>
-          <label>强调色<select id="atlas-accent"><option value="clay">赤陶</option><option value="pine">松绿</option><option value="lake">湖蓝</option></select></label>
+          <label>主题色<select id="atlas-accent">{accent_options}</select></label><a class="atlas-accent-link" href="#accents">主题对照 →</a>
         </div>
         <div class="atlas-composition"><div class="atlas-stage"><div class="stage-caption"><span>完整概念 · 可纵向阅读</span><span id="stage-size">390 LU</span></div><div id="screen-mount"></div><p class="optical-status" id="atlas-material-status" role="status"></p><p class="stage-note">示例数据 · 点击入口可对照相关页面<br>业务状态从上方切换；操作按钮与表单不发起真实请求。</p></div>
           <aside class="atlas-notes" aria-label="设计与实现边界"><p id="atlas-context"></p><section><h3>构图理由</h3><p id="atlas-intent"></p></section><section><h3>必须保持</h3><ul id="atlas-preserve"></ul></section><section><h3>允许适配</h3><ul id="atlas-flex"></ul></section><section class="atlas-source"><h3>功能依据</h3><p id="atlas-native"></p><details><summary>查看真实代码与设计源</summary><ul id="atlas-sources"></ul></details></section><a href="#validation" class="atlas-rule-link">阅读更新与偏移判定规则 →</a></aside>

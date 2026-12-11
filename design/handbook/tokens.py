@@ -83,7 +83,24 @@ class Tokens:
             declarations += [f"--shadow-{name.rsplit('.',1)[-1]}: {self.css_value(name)};" for name in self.items if name.startswith(f"shadow.{mode}.")]
             selector = '[data-appearance="dark"]' if mode == "dark" else '[data-appearance="light"]'
             chunks.append(selector + " {\n" + "\n".join(declarations) + "\n}")
+        for accent, appearances in self.document['color']['accent'].items():
+            for mode, roles in appearances.items():
+                declarations = [f"--{role}: {self.css_value(f'color.accent.{accent}.{mode}.{role}')};" for role in roles]
+                chunks.append(f'[data-appearance="{mode}"][data-accent="{accent}"] {{\n' + '\n'.join(declarations) + '\n}')
         return "\n".join(chunks)
+
+    def accent_contrast_rows(self):
+        rows=[]
+        for accent in self.document['color']['accent']:
+            for mode in ('dark','light'):
+                prefix=f'color.accent.{accent}.{mode}.'
+                pairs=[('onAction','action',4.5),('onAccentSoft','accentSoft',4.5)]
+                for fg,bg,minimum in pairs:
+                    rows.append((accent,mode,fg,bg,self.contrast(prefix+fg,prefix+bg),minimum))
+                for fg,backgrounds,minimum in [('accentInk',['canvas','surface','raised'],4.5),('glassSelected',['glassSolidSelected'],4.5),('focus',['canvas','surface','raised'],3),('focusOnPaper',['paper'],3),('accentBorder',['canvas','surface'],3)]:
+                    for bg in backgrounds:
+                        rows.append((accent,mode,fg,bg,self.contrast(prefix+fg,f'color.{mode}.{bg}'),minimum))
+        return rows
 
     def contrast(self, foreground, background):
         def luminance(name):

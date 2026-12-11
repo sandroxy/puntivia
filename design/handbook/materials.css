@@ -14,6 +14,7 @@
 .optical-status{font-size:11px;line-height:1.7;color:var(--book-muted);margin:10px 0 0}
 .dock[data-optical]{grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:3px;min-height:68px;border-radius:999px}
 .dock[data-optical]>button{border:0;border-radius:999px;background:transparent;min-height:60px;padding:6px 4px;font-size:12px;display:flex;align-items:center;justify-content:center;color:inherit}
+.dock[data-optical]>button[aria-checked="true"]{color:var(--glassSelected);background:var(--glassSolidSelected)}
 .dock[data-optical] .optical-ink{flex-direction:column;gap:4px}
 .material-control{padding:12px 20px;min-height:48px;display:inline-flex;align-items:center;gap:9px;font-size:13px}
 .material-control .icon{width:18px;height:18px}
@@ -29,3 +30,5 @@
 @media(max-width:560px){.dock[data-optical]>button{font-size:11px}.material-control{font-size:12px}}
 
 .material-stage{grid-template-columns:repeat(2,minmax(0,1fr))}.overlay-search,.overlay-controls{border-radius:999px}.overlay-controls[data-optical]{position:absolute}.map-test-stage{isolation:auto;gap:180px}.overlay-reading{z-index:auto}.map-overlay-specimen [data-optical]{z-index:6}
+
+.paper-workspace,.page-block.paper,.band-3{--focus:var(--focusOnPaper)}

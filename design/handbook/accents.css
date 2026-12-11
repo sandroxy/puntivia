@@ -1,0 +1,27 @@
+/* One shared composition isolates the effect of each accent family. */
+.accent-switcher{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0 12px;padding:10px 0;position:sticky;top:var(--book-bar-height,70px);z-index:10;background:var(--book-bg)}
+.accent-switcher button{display:flex;align-items:center;gap:9px;min-height:44px;padding:10px 17px;border:1px solid var(--book-line);border-radius:999px;background:transparent;color:var(--book-ink);font-size:13px;cursor:pointer}
+.accent-switcher button[aria-pressed="true"]{background:#203c33;border-color:#203c33;color:#f3f2e8}
+.accent-chip{display:inline-block;width:14px;height:14px;border-radius:50%;border:1px solid #ffffff55;background:var(--choice-light);flex-shrink:0}
+.accent-switcher button[aria-pressed="true"] .accent-chip{background:var(--choice-dark)}
+.accent-description{font-size:13px;line-height:1.8;min-height:3.6em;color:var(--book-muted);margin-bottom:22px}
+.accent-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start}
+.accent-column{min-width:0;width:100%;max-width:420px;margin-inline:auto}.accent-example-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;font-size:11px;color:var(--book-muted)}
+.accent-example-heading>span{font:10px ui-monospace,monospace;letter-spacing:.1em}.accent-example-heading a{font-size:11px;text-decoration:none;border-bottom:1px solid var(--book-line);padding:5px 0}
+.accent-example{margin:0;padding:26px 22px 20px;border:1px solid var(--line);border-radius:24px;overflow:hidden}
+.accent-example>h3{font:32px/1.4 var(--book-serif);margin:10px 0 25px}
+.accent-reading{padding:20px 17px;margin-bottom:24px}.accent-coordinate{font:39px/1.2 "Instrument Serif",serif;letter-spacing:.01em;margin-top:15px}.accent-coordinate sup{font:11px system-ui,sans-serif;color:var(--secondary);margin-left:6px}
+.accent-reading-footer{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between;font-size:11px;color:var(--secondary);margin-top:16px}.accent-reading-footer b{font-weight:500;color:var(--ink)}.accent-reading-footer .status{font-size:10px}
+.accent-choice-caption{margin-bottom:9px}.accent-flat-choices{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--raised)}
+.accent-flat-choices button{min-height:44px;padding:9px 8px;border-radius:8px;color:var(--secondary);background:transparent;border:1px solid transparent;font-size:13px}
+.accent-flat-choices button[aria-pressed="true"]{background:var(--accentSoft);border-color:var(--accentBorder);color:var(--onAccentSoft);font-weight:600}
+.accent-example .sample-row{font-size:13px;margin:8px 0 16px}.accent-focus-example{display:block;margin:0 0 18px}.accent-focus-example>span{font-size:12px}.accent-focus-example .input-shell{outline:2px solid var(--focus);outline-offset:2px;margin-top:9px}.accent-focus-example input{min-width:0}
+.accent-action-pair{display:grid;grid-template-columns:1.5fr 1fr;gap:8px}.accent-action-pair .ui-button{padding:10px 6px;font-size:13px}
+.accent-error{border-left:2px solid var(--danger);padding:10px 12px;margin:20px 0 28px;color:var(--danger);background:var(--surface)}.accent-error>span{display:flex;align-items:center;gap:8px;font-size:13px}.accent-error .icon{width:17px;height:17px}.accent-error small{display:block;font-size:11px;margin:5px 0 0 25px;color:var(--secondary)}
+.accent-example .dock{margin-top:10px}.accent-example .dock>button{font-size:11px}.accent-example .dock .icon{width:20px;height:20px}
+.screen .accent-chip{width:16px;height:16px;background:var(--choice-dark);border-color:var(--controlLine)}.screen[data-appearance="light"] .accent-chip{background:var(--choice-light)}
+@media(max-width:1050px){.accent-pair{grid-template-columns:1fr}.accent-column{width:100%;max-width:440px;margin:0 auto}.accent-example{padding:24px 20px}}
+@media(max-width:370px){.accent-example{padding:22px 15px 17px}.accent-reading{padding:18px 13px}.accent-coordinate{font-size:34px}.accent-reading-footer{gap:8px}.accent-switcher button{padding:9px 14px}}
+
+.atlas-accent-link{font-size:11px;align-self:center;color:var(--book-muted);text-underline-offset:3px}
+html{scroll-padding-top:calc(var(--book-bar-height,70px) + 16px)}

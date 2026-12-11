@@ -2,7 +2,7 @@
 
 **光学图志 · Optical Atlas**
 
-一台有地图册气质的光学测绘仪。当前版本见 `system.json`。总体方向、深浅外观与材质已确认，逐页面组合为设计评审版；原生界面尚未迁移。
+一台有地图册气质的光学测绘仪。当前版本见 `system.json`。总体方向、深浅外观与材质已确认，主题配色和逐页面组合为设计评审版；原生界面尚未迁移。
 
 ## 当前交付
 
@@ -13,6 +13,7 @@
 同一 HTML 的“玻璃样板”入口（`#glass`）提供参考 Fluvetro 的深浅底栏、实时背景折射、按压与拖动透镜、三种受控背景和实底对照。逐页图册已将同一配方用于底栏、地图浮动控件、搜索入口与重要任务切换；读数、表单、列表和长抽屉使用稳定衬底。它不表示原生玻璃已经实现。采用范围与理由见[液态玻璃的使用边界](components/glass-placement.md)，配方与来源见 [glass-optics.json](tokens/glass-optics.json)。
 
 - [设计原则](foundations/intent.md)：视觉语言与功能边界。
+- [主题色对照](foundations/accents.md)：暖金、雾蓝、月银的深浅组件对照与使用边界。
 - [设计变量](tokens/optical-atlas.tokens.json)：颜色、尺寸、时间和材料参数。
 - [页面覆盖](patterns/coverage.json)：原生枚举与地图上下文的对应关系。
 - [逐页面源与维护方式](pages/README.md)：完整页面、状态、代码依据与退役规则。
