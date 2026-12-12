@@ -25,54 +25,58 @@
           </header>
           <div class="tool-content">
             <section class="configuration" aria-labelledby="configuration-label">
-              <h3 class="section-label" id="configuration-label"><span class="index">I</span> 参数配置 <span class="section-aside">SETUP</span></h3>
               <div class="setup-panel">
-                <a data-tool="configuration" href="{{HANDBOOK}}#page/configuration">
-                  <span class="setup-symbol" aria-hidden="true"><svg viewBox="0 0 60 36" fill="none"><path d="M8 29a22 22 0 0 1 44 0" stroke="currentColor" opacity=".45"/><path d="m12 18 4 3m7-12 2 6m14-6-2 6m11 3-4 3M30 29l9-10" stroke="currentColor"/><circle cx="30" cy="29" r="2" fill="currentColor"/></svg></span>
-                  <span class="setup-name">定位参数 [icon:arrow-up-right]</span><small>精度、频率与采集选项</small>
+                <h3 class="section-label" id="configuration-label"><span class="index">I</span> 参数配置 <span class="section-aside">SETUP</span></h3>
+                <a class="setup-primary" data-tool="configuration" href="{{HANDBOOK}}#page/configuration">
+                  <span class="setup-copy"><strong>定位参数</strong><small>精度、频率与采集选项</small></span>
+                  <svg class="setup-dial" viewBox="0 16 104 64" fill="none" aria-hidden="true">
+                    <path d="M13 64a39 39 0 1 1 78 0" stroke="currentColor" opacity=".25"/>
+                    <path d="M20 64a32 32 0 1 1 64 0" stroke="currentColor" stroke-dasharray="1 5.7"/>
+                    <path d="M52 20v9M22 29l6 6m54-6-6 6M9 64h12m62 0h12" stroke="currentColor" opacity=".7"/>
+                    <path d="M32 64a20 20 0 1 1 40 0M34 72h36" stroke="currentColor" opacity=".22"/>
+                    <path d="M52 64 70 43" stroke="currentColor"/>
+                    <circle cx="52" cy="64" r="2.7" fill="currentColor"/>
+                  </svg>
+                  <span class="setup-arrow">[icon:arrow-up-right]</span>
                 </a>
-                <a data-tool="map-settings" href="{{HANDBOOK}}#page/map-settings">
-                  <span class="setup-symbol" aria-hidden="true"><svg viewBox="0 0 60 36" fill="none"><path d="m10 13 20-9 20 9-20 9Z" stroke="currentColor"/><path d="m10 19 20 9 20-9m-40 6 20 9 20-9" stroke="currentColor" opacity=".45"/></svg></span>
-                  <span class="setup-name">地图配置 [icon:arrow-up-right]</span><small>地图显示与交互选项</small>
-                </a>
+                <a class="setup-secondary" data-tool="map-settings" href="{{HANDBOOK}}#page/map-settings"><span>[icon:layers-2] 地图配置</span><small>显示与交互</small>[icon:arrow-up-right]</a>
               </div>
             </section>
 
             <section class="coordinates" aria-labelledby="coordinates-label">
-              <h3 class="section-label" id="coordinates-label"><span class="index">II</span> 地址与坐标 <span class="section-aside">LNG / LAT</span></h3>
-              <div class="conversion-panel">
-                <div class="conversion-bridge" aria-hidden="true"><svg viewBox="0 0 42 30" fill="none"><path d="M3 10h34m-5-5 5 5-5 5M39 22H5m5-5-5 5 5 5" stroke="currentColor"/></svg></div>
-                <a data-tool="geocoding" href="{{HANDBOOK}}#page/geocoding">
-                  <span class="conversion-term">地址</span><span class="notation address-notation" aria-hidden="true"><i></i><i></i><i></i></span>
-                  <span class="conversion-action">正地理编码 [icon:arrow-up-right]</span><small>地址 → 坐标</small>
-                </a>
-                <a data-tool="reverse-geocoding" href="{{HANDBOOK}}#page/reverse-geocoding">
-                  <span class="conversion-term">坐标</span><span class="notation coordinate-notation" aria-hidden="true">λ <i></i> φ</span>
-                  <span class="conversion-action">逆地理编码 [icon:arrow-up-right]</span><small>坐标 → 地址</small>
-                </a>
+              <div class="coordinate-heading">
+                <div><p class="section-kicker"><span class="index">II</span><span>LNG / LAT</span></p><h3 id="coordinates-label">地址与坐标</h3></div>
+                <svg class="coordinate-scale" viewBox="0 0 90 62" fill="none" aria-hidden="true">
+                  <path d="m20 8 66 0-14 47H6Z" fill="currentColor" opacity=".035"/>
+                  <path d="M20 8h66M6 55h66" stroke="currentColor" opacity=".4"/>
+                  <path d="m19 27-2 7m11-7-2 4m11-4-2 7m11-7-2 4m11-4-2 7m11-7-2 4m11-4-2 7" stroke="currentColor" opacity=".65"/>
+                  <path d="m32 43 5 6m0-6-5 6m20-6 3 3 3-3m-3 3v3" stroke="currentColor"/>
+                </svg>
               </div>
-              <div class="coordinate-utilities">
-                <a data-tool="coordinate-conversion" href="{{HANDBOOK}}#page/coordinate-conversion"><span>[icon:arrow-left-right] 坐标转换</span><small>不同坐标系之间</small></a>
-                <a data-tool="distance" href="{{HANDBOOK}}#page/distance"><span>[icon:ruler] 两点测距</span><small>两处位置的距离</small></a>
+              <div class="coordinate-links">
+                <a data-tool="geocoding" href="{{HANDBOOK}}#page/geocoding"><span>正地理编码 [icon:arrow-up-right]</span><small>地址 → 坐标</small></a>
+                <a data-tool="reverse-geocoding" href="{{HANDBOOK}}#page/reverse-geocoding"><span>逆地理编码 [icon:arrow-up-right]</span><small>坐标 → 地址</small></a>
+                <a data-tool="coordinate-conversion" href="{{HANDBOOK}}#page/coordinate-conversion"><span>坐标转换 [icon:arrow-up-right]</span><small>不同坐标系之间</small></a>
+                <a data-tool="distance" href="{{HANDBOOK}}#page/distance"><span>两点测距 [icon:arrow-up-right]</span><small>两处位置的距离</small></a>
               </div>
             </section>
 
             <section class="places" aria-labelledby="places-label">
               <h3 class="section-label" id="places-label"><span class="index">III</span> 地点与路线</h3>
               <div class="place-links">
-                <a data-tool="search" href="{{HANDBOOK}}#page/search"><span class="place-name">地点检索 [icon:arrow-up-right]</span><small>关键词、附近与城市</small><span class="place-caption"><span class="search-mark" aria-hidden="true"></span>寻找一个地方</span></a>
-                <a data-tool="routes" href="{{HANDBOOK}}#page/routes"><span class="place-name">路线规划 [icon:arrow-up-right]</span><small>步行、骑行、驾车与公交</small><span class="route-mark" aria-hidden="true"><i></i><b></b><i></i></span></a>
+                <a data-tool="search" href="{{HANDBOOK}}#page/search"><span class="place-name">地点检索 [icon:arrow-up-right]</span><small>关键词、附近与城市</small><svg class="place-mark" viewBox="0 0 150 15" fill="none" aria-hidden="true"><path d="M1 8h148" stroke="currentColor" opacity=".3"/><circle cx="3" cy="8" r="2" fill="currentColor"/><circle cx="143" cy="8" r="4" stroke="currentColor"/><path d="M143 1v3m0 8v3m-7-7h3m8 0h3" stroke="currentColor" opacity=".5"/></svg></a>
+                <a data-tool="routes" href="{{HANDBOOK}}#page/routes"><span class="place-name">路线规划 [icon:arrow-up-right]</span><small>步行、骑行、驾车与公交</small><svg class="place-mark" viewBox="0 0 150 15" fill="none" aria-hidden="true"><path d="M3 11h44l13-7h83" stroke="currentColor" opacity=".55"/><circle cx="3" cy="11" r="2" fill="currentColor"/><circle cx="143" cy="4" r="3" stroke="currentColor"/></svg></a>
               </div>
             </section>
 
             <section class="drawing" aria-labelledby="drawing-label">
               <h3 class="section-label" id="drawing-label"><span class="index">IV</span> 绘制与星标</h3>
-              <div class="sketch-panel">
+              <div class="drawing-links">
                 <a class="drawing-primary" data-tool="objects" href="{{HANDBOOK}}#page/objects">
-                  <svg class="geometry" viewBox="0 0 200 54" fill="none" aria-hidden="true"><path d="M0 43h200M17 0v54m60-54v54m60-54v54m60-54v54" stroke="currentColor" opacity=".12"/><circle cx="17" cy="30" r="2.4" fill="currentColor"/><path d="m41 35 19-18 23 14" stroke="currentColor"/><path d="m105 14 27-5 9 29-34-5Z" stroke="currentColor"/><circle cx="176" cy="25" r="15" stroke="currentColor"/><path d="M176 4v6m0 30v6m-21-21h6m30 0h6" stroke="currentColor" opacity=".45"/></svg>
                   <span class="drawing-title">地图绘制 [icon:arrow-up-right]</span><small>点、线、多边形与圆</small>
+                  <svg class="geometry" viewBox="0 0 200 42" fill="none" aria-hidden="true"><path d="M0 31h200" stroke="currentColor" opacity=".12"/><circle cx="8" cy="24" r="2.4" fill="currentColor"/><path d="m38 29 19-18 23 14" stroke="currentColor"/><path d="m105 8 28 4 8 25-34-5Z" stroke="currentColor"/><circle cx="177" cy="22" r="15" stroke="currentColor"/><path d="M177 3v6m0 26v6m-19-19h6m26 0h6" stroke="currentColor" opacity=".45"/></svg>
                 </a>
-                <a class="stars-link" data-tool="stars" href="{{HANDBOOK}}#page/stars">[icon:star]<span>星标 [icon:arrow-up-right]</span><small>留住重要位置</small></a>
+                <a class="stars-link" data-tool="stars" href="{{HANDBOOK}}#page/stars">[icon:star]<span>星标 [icon:arrow-up-right]</span><small>位置收藏</small></a>
               </div>
             </section>
 
@@ -98,13 +102,13 @@
           <div class="home-indicator" aria-hidden="true"></div>
         </article>
         <p class="optical-status" role="status"></p>
-        <p class="preview-note">视觉参考；入口打开正式手册对应页，不执行产品操作。刻度、转换箭头与几何图形说明功能关系，不代表实时读数。</p>
+        <p class="preview-note">视觉参考；入口打开正式手册对应页，不执行产品操作。表盘、刻度与几何图形为功能意象，不代表实时读数。</p>
       </div>
       <aside class="review-notes" aria-label="本轮评审重点">
         <p class="review-eyebrow">WHAT TO LOOK FOR</p><h2>先看整页，再看材质。</h2>
-        <section><span>01 / 为什么放在一起</span><h3>容器表达内容关系</h3><p>两种配置共用控制面板；正、逆地理编码在同一转换面上表达地址与坐标的双向关系。坐标转换和测距有不同输入与任务，保留为独立的开放入口。</p></section>
-        <section><span>02 / 材质与开放排版</span><h3>不同内容，各有形态</h3><p>配置用沉稳的反光面，地理编码用内透光的光学面，绘制与星标共享细刻线的标注面。地点与路线、监测和离线资源以开放排版保持任务可辨。</p></section>
-        <section><span>03 / 环境与玻璃</span><h3>漫射光连接整个空间</h3><p>背景只有来自画面之外的宽幅漫射光，不追随具体入口或辅助文字。局部受光留在材质内部，液态底栏继续折射当前页面。</p></section>
+        <section><span>01 / 阅读顺序</span><h3>功能名称成为落点</h3><p>配置面板负责开篇；地址与坐标用明确的标题组织四项查询、转换和测量任务；地点与路线直接以入口名称展开。字号与留白随内容密度变化。</p></section>
+        <section><span>02 / 开放与收束</span><h3>不同尺度的边界</h3><p>配置有完整的控制面，坐标和地点采用开放排版，绘制用几何刻线展开，星标收在一个小型入口中。容器、细线和空白共同组织页面，十三个目标各自独立。</p></section>
+        <section><span>03 / 环境与材质</span><h3>光属于空间，反光属于表面</h3><p>低对比度的环境光从画面之外铺开；配置面的边缘和内侧保留局部反光。底栏沿用真实采样与按压透镜，正文保持稳定的阅读层。</p></section>
         <p class="review-boundary">本轮只评审深色工具首页的完整构成。浅色、其他主题及跨页推广留待这一页确认之后。正式手册和原生实现未替换。</p>
       </aside>
     </div>

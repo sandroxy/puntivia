@@ -23,7 +23,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true')
     parser.add_argument('--handbook-url', default='../design-handbook/index.html')
-    parser.add_argument('--review-images', type=Path, nargs=3, metavar=('ORIGINAL', 'CURRENT', 'CANDIDATE'))
+    parser.add_argument('--review-images', type=Path, nargs=3, metavar=('ORIGINAL', 'BASELINE', 'CANDIDATE'))
     args = parser.parse_args()
     source = (HERE / 'tools.html').read_text()
     page = json.loads((DESIGN / 'pages/tools.json').read_text())[0]
@@ -79,7 +79,7 @@ def main() -> None:
     licenses = [DESIGN / 'assets/fonts/NotoSerifSC-OFL.txt', fonts / 'OFL.txt', DESIGN / 'assets/icons/LICENSE', DESIGN / 'assets/optics/LICENSE.txt', DESIGN / 'assets/optics/NOTICE.txt', sampler / 'LICENSE']
     generated['licenses.html'] = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Attribution</title><body><h1>Fonts, icons and optical materials</h1>' + ''.join('<h2>' + escape(p.parent.name + '/' + p.name) + '</h2><pre style="white-space:pre-wrap">' + escape(p.read_text()) + '</pre>' for p in licenses) + '</body></html>'
     if args.review_images:
-        captions = [('最初认可的概念', '原始参考图 · d43237e'), ('当前正式手册', '本轮修改前 · 390 px / 默认字号'), ('本轮候选', '完整构成研究 · 390 px / 默认字号')]
+        captions = [('最初认可的概念', '原始参考图 · d43237e'), ('开放式构图底稿', '600ecf4 · 390 px / 默认字号'), ('本轮候选', '完整构成研究 · 390 px / 默认字号')]
         figures = ''.join('<figure><figcaption><b>' + title + '</b><span>' + subtitle + '</span></figcaption><img alt="' + title + '工具首页" src="' + data_url(path, 'image/png') + '"></figure>' for path, (title, subtitle) in zip(args.review_images, captions))
         generated['compare.html'] = (HERE / 'compare.html').read_text().replace('{{FIGURES}}', figures)
     OUTPUT.mkdir(parents=True, exist_ok=True)
