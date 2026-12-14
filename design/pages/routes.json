@@ -29,10 +29,6 @@
       "线路配色遵循官方数据及既有匹配逻辑。",
       "查询结果与地图绘制状态分别表达。"
     ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
-    ],
     "actions": [
       {
         "label": "规划",
@@ -93,8 +89,7 @@
               "步行",
               "地铁 1 号线",
               "地铁 4 号线"
-            ],
-            "note": "线路名称与线路色以原始方案为准。"
+            ]
           },
           {
             "duration": "46 min",
@@ -102,8 +97,7 @@
             "legs": [
               "步行",
               "公交 28 路"
-            ],
-            "note": "全部方案保留，不擅自排序或删减。"
+            ]
           }
         ]
       },
@@ -245,7 +239,11 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "journey",
+    "flex": [
+      "地名过长允许换行，连接线的端点仍对齐两行中心。交换入口跟随两个端点。"
+    ]
   },
   {
     "id": "route-detail",
@@ -267,14 +265,10 @@
       "native/ios/Sources/PuntiviaInspector/InspectorMapLabPage.swift",
       "native/ios/Sources/PuntiviaInspector/InspectorRouteViews.swift"
     ],
-    "intent": "行程详情采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "行程总量在前，各段时间与换乘按发生顺序相连。具体说明留在对应路段旁。",
     "preserve": [
       "每段的起终点、站数、换乘和同段备选线路可读。",
       "未提供的时长显示未提供，不补零。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -292,7 +286,8 @@
           "38"
         ],
         "unit": "min",
-        "detail": "4.8 km · 步行 820 m · 换乘 1 次"
+        "detail": "4.8 km · 步行 820 m · 换乘 1 次",
+        "material": "jade"
       },
       {
         "type": "timeline",
@@ -345,7 +340,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "journey"
   },
   {
     "id": "nav-conditions",
@@ -371,13 +367,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorMapLabPage.swift",
       "native/ios/Sources/PuntiviaInspector/InspectorRouteViews.swift"
     ],
-    "intent": "路线使用说明采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "先指出路线仅用于预览，再列当前行程和实际使用约束，避免呈现为导航指令。",
     "preserve": [
       "起终点、四种方式、全部方案、原生路段与官方线路色。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -414,6 +406,7 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "journey"
   }
 ]

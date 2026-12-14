@@ -23,15 +23,11 @@
       "native/ios/Sources/PuntiviaInspector/InspectorOfflinePage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorOfflinePage.java"
     ],
-    "intent": "以城市与实际资源状态组成清晰的资源书架。进度是细长刻度，已可用资源保持平静，避免把下载百分比当成可用标识。",
+    "intent": "进度以细刻线显示已传输的比例，旁边保留百分数。完成导入的资源收成短行，以文字明确可用状态，避免把下载完成当作导入成功。",
     "preserve": [
       "城市目录、热区、本地包和状态都来自 SDK。",
       "下载状态跨页面保持；应用退到后台时遵循 SDK 与系统能力。",
       "离线底图不等于离线检索、路线或离线定位。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -39,7 +35,8 @@
         "type": "field",
         "id": "city-search",
         "label": "搜索城市",
-        "value": "杭州"
+        "value": "",
+        "placeholder": "按城市名称搜索"
       },
       {
         "type": "progress",
@@ -49,7 +46,7 @@
           {
             "label": "杭州市",
             "status": "可用",
-            "detail": "大小与版本按 SDK 返回值显示",
+            "detail": "128 MB · 已导入",
             "actions": [
               {
                 "label": "查看",
@@ -62,7 +59,7 @@
             "label": "宁波市",
             "status": "正在下载 · 42%",
             "value": 42,
-            "detail": "离开本页后继续",
+            "detail": "离开本页后继续下载",
             "actions": [
               {
                 "label": "暂停",
@@ -146,6 +143,15 @@
               "text": "没有匹配的城市",
               "detail": "检查城市名称或浏览全国目录。"
             }
+          ],
+          "city-search": [
+            {
+              "type": "field",
+              "id": "city-search",
+              "label": "搜索城市",
+              "value": "示例词",
+              "placeholder": "按城市名称搜索"
+            }
           ]
         }
       },
@@ -177,7 +183,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "resources"
   },
   {
     "id": "offline-catalog",
@@ -199,13 +206,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorOfflinePage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorOfflinePage.java"
     ],
-    "intent": "全国城市采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "城市搜索压缩为一行，省级目录以名称和入口排列，目录来源单独列于末尾。",
     "preserve": [
       "目录按 SDK 实际层级和顺序展示，示例地区不是硬编码范围。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -213,7 +216,8 @@
         "type": "field",
         "id": "search",
         "label": "搜索城市",
-        "value": ""
+        "value": "",
+        "placeholder": "按城市名称搜索"
       },
       {
         "type": "rows",
@@ -249,7 +253,7 @@
       {
         "type": "text",
         "id": "catalog-source",
-        "text": "目录按 SDK 返回的完整省市集合继续排列。"
+        "text": "城市目录由地图服务提供。"
       }
     ],
     "variants": [
@@ -261,7 +265,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "resources"
   },
   {
     "id": "offline-hot",
@@ -283,13 +288,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorOfflinePage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorOfflinePage.java"
     ],
-    "intent": "热门城市采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "城市名优先于状态与操作，热门仅表明目录来源，不代表已经安装。",
     "preserve": [
       "热门城市集合来自 SDK；名称、包大小和状态按实际返回值。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -327,7 +328,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "resources"
   },
   {
     "id": "offline-province",
@@ -349,13 +351,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorOfflinePage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorOfflinePage.java"
     ],
-    "intent": "浙江省采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "先给出整省资源，再列城市级范围。包状态紧跟名称，避免误删整省数据。",
     "preserve": [
       "本地记录、城市目录、SDK省包标识、动作与删除确认。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -366,7 +364,7 @@
         "items": [
           {
             "label": "省级地图包",
-            "value": "SDK 有提供时显示",
+            "value": "未下载",
             "target": "offline-city"
           }
         ]
@@ -379,67 +377,67 @@
             "label": "杭州市",
             "target": "offline-city",
             "stamp": "01",
-            "detail": "包大小与本地状态按实际显示"
+            "detail": "128 MB · 已导入"
           },
           {
             "label": "宁波市",
             "target": "offline-city",
             "stamp": "02",
-            "detail": "包大小与本地状态按实际显示"
+            "detail": "正在下载 · 42%"
           },
           {
             "label": "温州市",
             "target": "offline-city",
             "stamp": "03",
-            "detail": "包大小与本地状态按实际显示"
+            "detail": "尚未下载"
           },
           {
             "label": "嘉兴市",
             "target": "offline-city",
             "stamp": "04",
-            "detail": "包大小与本地状态按实际显示"
+            "detail": "尚未下载"
           },
           {
             "label": "湖州市",
             "target": "offline-city",
             "stamp": "05",
-            "detail": "包大小与本地状态按实际显示"
+            "detail": "尚未下载"
           },
           {
             "label": "绍兴市",
             "target": "offline-city",
             "stamp": "06",
-            "detail": "包大小与本地状态按实际显示"
+            "detail": "尚未下载"
           },
           {
             "label": "金华市",
             "target": "offline-city",
             "stamp": "07",
-            "detail": "包大小与本地状态按实际显示"
+            "detail": "尚未下载"
           },
           {
             "label": "衢州市",
             "target": "offline-city",
             "stamp": "08",
-            "detail": "包大小与本地状态按实际显示"
+            "detail": "尚未下载"
           },
           {
             "label": "舟山市",
             "target": "offline-city",
             "stamp": "09",
-            "detail": "包大小与本地状态按实际显示"
+            "detail": "尚未下载"
           },
           {
             "label": "台州市",
             "target": "offline-city",
             "stamp": "10",
-            "detail": "包大小与本地状态按实际显示"
+            "detail": "尚未下载"
           },
           {
             "label": "丽水市",
             "target": "offline-city",
             "stamp": "11",
-            "detail": "包大小与本地状态按实际显示"
+            "detail": "尚未下载"
           }
         ]
       }
@@ -460,7 +458,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "resources"
   },
   {
     "id": "offline-city",
@@ -482,15 +481,11 @@
       "native/ios/Sources/PuntiviaInspector/InspectorOfflinePage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorOfflinePage.java"
     ],
-    "intent": "杭州市 · 离线底图采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "下载进度和可用状态并读，资源详情在后，移除操作远离下载控制。",
     "preserve": [
       "同一城市详情随状态变化更新，不反复弹出新页面。",
       "可下载、暂停、继续、更新、移除只在 SDK 支持的状态出现。",
       "进度为 100% 与可用是两个不同状态。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -507,7 +502,7 @@
           {
             "label": "杭州市",
             "status": "已下载 · 可用",
-            "detail": "当前版本可用于底图；更新时间和大小以 SDK 为准"
+            "detail": "128 MB · 已导入"
           }
         ]
       },
@@ -518,11 +513,11 @@
         "items": [
           {
             "label": "城市标识",
-            "value": "SDK 城市 ID"
+            "value": "未提供"
           },
           {
             "label": "已下载大小",
-            "value": "按 SDK 返回值"
+            "value": "128 MB"
           },
           {
             "label": "可用状态",
@@ -769,7 +764,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "resources"
   },
   {
     "id": "offline-remove",
@@ -791,13 +787,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorOfflinePage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorOfflinePage.java"
     ],
-    "intent": "移除本地底图采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "明确移除的是本地资源包，取消与移除并列，保留可恢复的选择路径。",
     "preserve": [
       "本地记录、城市目录、SDK省包标识、动作与删除确认。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -827,6 +819,7 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "confirmation"
   }
 ]

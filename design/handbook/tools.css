@@ -1,0 +1,108 @@
+.tool-content small {display:block;color:var(--secondary);font-size:calc(var(--dimension-font-meta) * var(--text-scale));line-height:1.55}
+.tool-content strong {font-weight:400}
+.tool-heading {padding:14px var(--page-space) 20px}
+.eyebrow {font:var(--dimension-font-legend)/1.4 ui-monospace,monospace;letter-spacing:.14em;color:var(--secondary)}
+.eyebrow span {color:var(--secondary)}
+.tool-heading>div {flex-wrap:wrap;display:flex;justify-content:space-between;align-items:end;gap:12px;margin-top:8px}
+.tool-heading h2 {white-space:nowrap;font:calc(var(--dimension-font-cover) * var(--text-scale))/1.25 var(--book-serif);letter-spacing:.025em}
+.tool-heading>div>p {white-space:pre-line;font-size:calc(var(--dimension-font-index) * var(--text-scale));line-height:1.9;letter-spacing:.11em;color:var(--secondary);padding-bottom:4px;flex-shrink:0}
+.tool-content {line-height:1.5;padding:0 var(--page-space) 7px}
+.section-label {display:flex;align-items:baseline;gap:8px;font-size:calc(var(--dimension-font-index) * var(--text-scale));letter-spacing:.05em;margin-bottom:10px;color:var(--secondary)}
+.index {font:italic 13px/1 "Instrument Serif",serif;color:var(--etch);min-width:13px}
+.section-aside {margin-left:auto;font:var(--dimension-font-legend)/1.5 ui-monospace,monospace;letter-spacing:.15em;color:var(--muted)}
+
+/* The two global settings share one control surface. */
+.setup-panel {border-radius:var(--dimension-radius-jade) var(--dimension-radius-jade) var(--dimension-radius-inset) var(--dimension-radius-inset)}
+.setup-panel>.section-label {margin:12px 17px 0;color:var(--secondary)}
+.setup-panel .section-aside {color:var(--secondary)}
+.setup-primary {position:relative;display:flex;align-items:center;min-height:86px;padding:5px 17px 10px;gap:10px}
+.setup-copy {flex:1;min-width:0}
+.setup-copy strong {display:block;font:calc(28px * var(--text-scale))/1.35 var(--book-serif);letter-spacing:.025em}
+.setup-copy small {margin-top:5px;color:var(--secondary)}
+.setup-dial {width:86px;height:66px;flex-shrink:0;color:var(--etch);margin-right:12px;stroke-width:1;filter:drop-shadow(0 1px 1px #09151126)}
+.setup-arrow {position:absolute;right:16px;bottom:12px;color:var(--secondary)}
+.setup-arrow .icon {width:13px;height:13px}
+.setup-secondary {display:flex;align-items:center;gap:9px;min-height:48px;margin:0 17px;padding:9px 0 10px;border-top:1px solid color-mix(in srgb,var(--secondary) 24%,transparent)}
+.setup-secondary>span {display:flex;align-items:center;gap:9px;font-size:calc(13px * var(--text-scale))}
+.setup-secondary>span>.icon {width:16px;height:16px;color:var(--secondary)}
+.setup-secondary small {margin-left:auto;color:var(--secondary)}
+.setup-secondary>.icon {width:13px;height:13px;color:var(--secondary)}
+
+/* An open coordinate index uses a scale as a small spatial cue, not a second hero panel. */
+.coordinates {margin-top:25px}
+.coordinate-heading {display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:11px}
+.section-kicker {display:flex;align-items:center;gap:9px;font:var(--dimension-font-legend)/1.5 ui-monospace,monospace;letter-spacing:.13em;color:var(--muted)}
+.coordinate-heading h3 {font:calc(var(--dimension-font-chapter) * var(--text-scale))/1.4 var(--book-serif);letter-spacing:.02em;margin-top:7px}
+.coordinate-scale {width:78px;height:54px;flex-shrink:0;color:var(--secondary);stroke-width:.8}
+.coordinate-links {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:23px;border-top:1px solid var(--line)}
+.coordinate-links>a {min-width:0;min-height:63px;padding:11px 0 10px;border-bottom:1px solid var(--line)}
+.coordinate-links>a>span {display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:calc(14px * var(--text-scale));letter-spacing:.01em}
+.coordinate-links .icon {width:13px;height:13px;color:var(--secondary)}
+.coordinate-links small {margin-top:3px;color:var(--secondary)}
+
+/* Discovery has two peer destinations, each with its own compact line signature. */
+.places {margin-top:24px}
+.place-links {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:23px}
+.place-links>a {min-width:0;display:flex;flex-direction:column}
+.place-name {display:flex;align-items:center;justify-content:space-between;gap:5px;font:calc(var(--dimension-font-section) * var(--text-scale))/1.4 var(--book-serif)}
+.place-name .icon {width:13px;height:13px;color:var(--secondary)}
+.place-links small {margin:5px 0 11px}
+.place-mark {display:block;width:100%;height:15px;margin-top:auto;color:var(--etch);stroke-width:.8}
+
+/* Drawing remains an open workspace; a small bounded destination identifies saved places. */
+.drawing {margin-top:23px;padding-top:17px;border-top:1px solid var(--line)}
+.drawing-links {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:22px;align-items:stretch}
+.drawing-primary {min-width:0;padding-top:1px}
+.drawing-title {display:flex;flex-wrap:wrap;align-items:center;gap:15px;font:calc(24px * var(--text-scale))/1.4 var(--book-serif)}
+.drawing-title .icon {width:14px;height:14px;color:var(--secondary)}
+.drawing-primary small {margin-top:3px}
+.drawing-symbol {width:175px;height:32px;max-width:100%;margin-top:9px;color:var(--etch);stroke-width:1}
+.stars-link {
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:92px;padding:10px 10px;
+  border:1px solid var(--line);border-top-color:color-mix(in srgb,var(--etch) 42%,transparent);border-radius:7px;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--secondary) 10%,transparent),transparent 82%);box-shadow:inset 0 1px 0 #e5dec013,0 3px 8px #030d101c;
+}
+.stars-link>.icon {width:20px;height:20px;stroke-width:1.1;margin-bottom:7px;color:var(--etch)}
+.stars-link>span {display:flex;align-items:center;justify-content:space-between;gap:7px;width:100%;white-space:nowrap;font:calc(18px * var(--text-scale))/1.4 var(--book-serif)}
+.stars-link>span>.icon {width:12px;height:12px;color:var(--secondary)}
+.stars-link small {margin-top:2px;font-size:calc(var(--dimension-font-index) * var(--text-scale));white-space:nowrap}
+
+/* Compact monitoring entries close the working tools, followed by a distinct resource row. */
+.monitoring {margin-top:23px}
+.monitor-links {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:23px}
+.monitor-links>a {display:flex;align-items:center;gap:8px;min-width:0;min-height:54px}
+.monitor-links>a>span:nth-child(2) {min-width:0;flex:1}
+.monitor-symbol {flex-shrink:0;color:var(--secondary)}
+.monitor-symbol>.icon {width:21px;height:21px;stroke-width:1.1}
+.monitor-links strong {display:block;font-size:calc(13px * var(--text-scale));white-space:nowrap}
+.monitor-links small {margin-top:3px;font-size:calc(var(--dimension-font-index) * var(--text-scale))}
+.monitor-links>a>.icon {width:12px;height:12px;align-self:flex-start;margin-top:11px;color:var(--secondary)}
+.resources {margin-top:15px;padding-top:13px;border-top:1px solid var(--line);display:flex;gap:15px;align-items:center}
+.resources .section-label {margin:0;flex-shrink:0;display:block;font-size:calc(var(--dimension-font-index) * var(--text-scale));color:var(--secondary);line-height:1.9}
+.resources .index {display:block;line-height:1.4}
+.resources>a {display:flex;align-items:center;gap:10px;flex:1;min-height:52px;font-size:calc(13px * var(--text-scale))}
+.resources>a>.icon {width:18px;height:18px;color:var(--secondary)}
+.resources>a>.icon:last-child {margin-left:auto;width:13px;height:13px}
+.resources small {margin-top:2px}
+@container(max-width:355px) {
+  .tool-heading{padding-left:18px;padding-right:18px}
+  .tool-heading h2{font-size:calc(36px * var(--text-scale))}
+  .tool-heading>div>p{font-size:calc(10px * var(--text-scale))}
+  .tool-content{padding-left:18px;padding-right:18px}
+  .setup-panel>.section-label{margin-left:15px;margin-right:15px}
+  .setup-primary{padding-left:15px;padding-right:15px;gap:5px}
+  .setup-copy strong{font-size:calc(25px * var(--text-scale))}
+  .setup-dial{width:68px;height:58px;margin-right:7px}
+  .setup-secondary{margin-left:15px;margin-right:15px;gap:7px}
+  .setup-secondary>span{gap:7px}
+  .setup-secondary small{font-size:calc(9px * var(--text-scale))}
+  .coordinate-heading h3{font-size:calc(24px * var(--text-scale))}
+  .coordinate-scale{width:64px}
+  .coordinate-links,.place-links,.monitor-links{column-gap:17px}
+  .coordinate-links>a>span{font-size:calc(13px * var(--text-scale))}
+  .place-name{font-size:calc(20px * var(--text-scale))}
+  .drawing-links{gap:15px}
+  .drawing-title{font-size:calc(var(--dimension-font-section) * var(--text-scale));gap:10px}
+  .stars-link{min-width:86px;padding-left:10px;padding-right:10px}
+  .monitor-symbol{display:none}
+}

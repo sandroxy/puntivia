@@ -39,8 +39,15 @@
     button.addEventListener('click', () => {
       const field = button.closest('.specimen').querySelector('.ui-field');
       const error = field.classList.toggle('has-error');
-      field.querySelector('input').setAttribute('aria-invalid', String(error));
-      field.querySelector('[data-field-help]').textContent = error ? '请输入有效的正数半径。错误紧邻字段，保留原输入。' : '输入有效的米制半径；此处仅演示字段样式。';
+      const input = field.querySelector('input');
+      if (error) {
+        input.dataset.previewValue = input.value;
+        input.value = '-5';
+      } else if (input.value === '-5') {
+        input.value = input.dataset.previewValue;
+      }
+      input.setAttribute('aria-invalid', String(error));
+      field.querySelector('[data-field-help]').textContent = error ? '半径必须大于零。' : '以米为单位，半径须大于零。';
     });
   });
   scope.querySelectorAll('[data-motion-play]').forEach(button => {

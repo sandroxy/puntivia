@@ -53,19 +53,20 @@ def specimens(tokens,manifest):
     palette=[]
     for mode,label in [('dark','深色'),('light','浅色')]:
         swatches=[]
-        for name in ['environmentTop','canvas','environmentBottom','surface','raised','paper','ink','secondary','action','glassInk','glassSelected','glassSolid','danger','warning','success','info','controlLine','highlight']:
+        for name in ['environmentTop','canvas','environmentBottom','ambient','faceStart','face','faceEnd','reflection','etch','switchOn','surface','raised','paper','ink','secondary','action','glassInk','glassSelected','glassSolid','danger','warning','success','info','controlLine','highlight']:
             key=f'color.{mode}.{name}'
             swatches.append(f'<div class="swatch"><span style="background:{tokens.display(key)}"></span><strong>{name}</strong><code>{tokens.display(key)}</code></div>')
         palette.append(f'<div class="palette-set" data-appearance="{mode}"><h3>{label} / {mode}</h3><div class="swatches">'+''.join(swatches)+'</div></div>')
     samples['palette']='<div class="palette-pair">'+''.join(palette)+'</div>'
-    scheme_rows=[]
-    for name,scheme in manifest['colorSchemes'].items():
-        for role in tokens.document['color']['scheme'][name]['dark']:
-            prefix='color.scheme.'+name+'.'
-            scheme_rows.append((f'<code>{escape(role)}</code>',tokens.display(prefix+'dark.'+role),tokens.display(prefix+'light.'+role),escape(tokens.items[prefix+'dark.'+role]['$description'])))
-    samples['scheme-values']=table(['语义角色','深色','浅色','用途'],scheme_rows)
-    checks=tokens.scheme_contrast_rows()
-    samples['scheme-contrast']=table(['外观','文字最低对比度','控件边界最低对比度'],[(label,f'{min(row[4] for row in checks if row[1]==mode and row[5]==4.5):.2f}:1',f'{min(row[4] for row in checks if row[1]==mode and row[5]==3):.2f}:1') for mode,label in [('dark','深色'),('light','浅色')]])
+    checks=tokens.accent_contrast_rows()
+    rows=[]
+    for accent in manifest['accents']:
+        name=accent['id']
+        for mode,label in [('dark','深色'),('light','浅色')]:
+            colors=[tokens.display(f'color.accent.{name}.{mode}.{role}') for role in ('action','accentInk','glassSelected')]
+            ratios=[min(row[4] for row in checks if row[0:2]==(name,mode) and row[5]==limit) for limit in (4.5,3)]
+            rows.append((escape(accent['name']),label,*colors,*(f'{ratio:.2f}:1' for ratio in ratios)))
+    samples['accent-values']=table(['主题','外观','提交填色','选项文字','底栏选中','文字最低','边界最低'],rows)
     contrast={}
     for mode,fg,bg,ratio in tokens.contrast_rows():
         contrast.setdefault((fg,bg),{})[mode]=ratio
@@ -101,6 +102,11 @@ def validate(manifest,tokens,coverage,samples):
             if sample not in samples:raise ValueError(f'Missing specimen: {sample}')
     for mode,fg,bg,ratio in tokens.contrast_rows():
         if ratio<4.5:raise ValueError(f'Contrast below 4.5: {mode} {fg}/{bg}: {ratio:.2f}')
+    for mode in ('dark', 'light'):
+        for fg,minimum in [('controlLine',3),('danger',4.5),('success',4.5),('warning',4.5),('info',4.5)]:
+            for bg in ('canvas','surface','raised','faceStart','face','faceEnd','environmentTop','environmentBottom'):
+                ratio=tokens.contrast(f'color.{mode}.{fg}',f'color.{mode}.{bg}')
+                if ratio<minimum:raise ValueError(f'Contrast below {minimum}: {mode} {fg}/{bg}: {ratio:.2f}')
     accent_ids=[a['id'] for a in manifest['accents']]
     if len(accent_ids)!=len(set(accent_ids)) or set(accent_ids)!=set(tokens.document['color']['accent']):
         raise ValueError('Accent catalog and token families must match')
@@ -115,15 +121,6 @@ def validate(manifest,tokens,coverage,samples):
             if set(tokens.document['color']['accent'][accent][mode])!=roles:raise ValueError('Incomplete accent roles: '+accent+'/'+mode)
     for accent,mode,fg,bg,ratio,minimum in tokens.accent_contrast_rows():
         if ratio<minimum:raise ValueError(f'Accent contrast below {minimum}: {accent}/{mode} {fg}/{bg}: {ratio:.2f}')
-    if set(manifest['colorSchemes'])!=set(tokens.document['color']['scheme']):
-        raise ValueError('Color scheme catalog and token families must match')
-    for name,scheme in tokens.document['color']['scheme'].items():
-        if set(scheme)!= {'dark','light'}:raise ValueError('Color scheme needs both appearances: '+name)
-        for mode,palette in scheme.items():
-            if set(palette)!=roles|{'switchOn','onSwitch'}:
-                raise ValueError('Color scheme must preserve fixed material roles: '+name+'/'+mode)
-    for scheme,mode,fg,bg,ratio,minimum in tokens.scheme_contrast_rows():
-        if ratio<minimum:raise ValueError(f'Color scheme contrast below {minimum}: {scheme}/{mode} {fg}/{bg}: {ratio:.2f}')
     if tokens.document['$extensions']['io.github.sandroxy.puntivia']['version']!=manifest['version']:
         raise ValueError('Token and handbook versions differ')
     actual=native_enums()
@@ -205,13 +202,13 @@ def build(manifest,tokens,coverage,samples,pages):
         platforms=' / '.join(x for x in ('Android' if row['android'] else '', 'iOS' if row['ios'] else '') if x) or '地图上下文'
         coverage_rows.append((f'<strong>{escape(row["title"])}</strong><br><small>{platforms}</small>',f'<a href="#{row["pattern"]}">{escape(row["pattern"])}</a>',escape(row['preserve']),escape(row['states'])))
     chapters.append(f'<section class="chapter" id="coverage"><div class="chapter-kicker">{coverage_number:02} / Coverage</div><h2 class="chapter-title">全项目覆盖索引</h2><p>规范覆盖不等于原生迁移完成。以下每一项均需在迁移时保留能力与重要状态；枚举映射由构建器校验。</p>'+table(['场景','范式','保留内容','重要状态'],coverage_rows)+'</section>')
-    tokenrows=[(f'<code>{escape(k)}</code>',escape(tokens.display(k)),escape(v['$description'])) for k,v in tokens.items.items() if not k.startswith('color.palette.')]
+    tokenrows=[(f'<code>{escape(k)}</code>',escape(tokens.display(k)),escape(v['$description'])) for k,v in tokens.items.items()]
     chapters.append(f'<section class="chapter" id="token-reference"><div class="chapter-kicker">{token_number:02} / Tokens</div><h2 class="chapter-title">精确设计变量</h2><p>来源：tokens/optical-atlas.tokens.json。尺寸为逻辑设计单位，原生按平台映射。玻璃需在合成背景上复核。</p>'+table(['语义名称','值','用途'],tokenrows)+'</section>')
     cover=icons((HERE/'cover.html').read_text()).replace('{{VERSION}}',manifest['version'])
-    css=tokens.css()+'\n'+'\n'.join((HERE/name).read_text().replace('{{VERSION}}',manifest['version']) for name in ('style.css','materials.css','atlas.css','glass.css','color-schemes.css'))
+    css=tokens.css()+'\n'+'\n'.join((HERE/name).read_text().replace('{{VERSION}}',manifest['version']) for name in ('style.css','materials.css','atlas.css','screens.css','scenes.css','glass.css','tools.css'))
     js='\n'.join((HERE/name).read_text() for name in ('app.js','atlas.js','glass-optics.js','glass-backdrop.js','glass-surfaces.js','glass.js'))
     document=(HERE/'template.html').read_text()
-    replacements={'{{TITLE}}':'Puntivia · 光学图志视觉规范','{{VERSION}}':manifest['version'],'{{CSS}}':css,'{{JS}}':js,'{{DOM_SAMPLER}}':(sampler/'dist/html2canvas-pro.min.js').read_text().replace('</script','<\\/script'),'{{NAV}}':''.join(nav),'{{COVER}}':cover,'{{CHAPTERS}}':''.join(chapters),'{{DIGEST}}':digest[:12],'{{ATLAS}}':atlas.render(pages,icons,manifest['accents'],manifest['defaultAccent'],manifest['colorSchemes']),'{{GLASS}}':icons((HERE/'glass.html').read_text()),'{{GLASS_RECIPE}}':json.dumps(json.loads((ROOT/'tokens/glass-optics.json').read_text()),ensure_ascii=False).replace('<','\\u003c')}
+    replacements={'{{TITLE}}':'Puntivia · 光学图志视觉规范','{{VERSION}}':manifest['version'],'{{CSS}}':css,'{{JS}}':js,'{{DOM_SAMPLER}}':(sampler/'dist/html2canvas-pro.min.js').read_text().replace('</script','<\\/script'),'{{NAV}}':''.join(nav),'{{COVER}}':cover,'{{CHAPTERS}}':''.join(chapters),'{{DIGEST}}':digest[:12],'{{ATLAS}}':atlas.render(pages,icons,manifest['accents'],manifest['defaultAccent']),'{{GLASS}}':icons((HERE/'glass.html').read_text()),'{{GLASS_RECIPE}}':json.dumps(json.loads((ROOT/'tokens/glass-optics.json').read_text()),ensure_ascii=False).replace('<','\\u003c')}
     for key,value in replacements.items():document=document.replace(key,value)
     # Product source links are readable in Markdown; offline HTML uses in-book anchors.
     path_ids={x['path']:x['id'] for x in manifest['chapters']}
@@ -234,9 +231,6 @@ def main():
     tokens=Tokens(ROOT/'tokens/optical-atlas.tokens.json');samples=specimens(tokens,manifest)
     validate(manifest,tokens,coverage,samples)
     pages=atlas.load(ROOT)
-    for page in pages:
-        if page.get('colorScheme') and page['colorScheme'] not in manifest['colorSchemes']:
-            raise ValueError('Unknown page color scheme: '+page['id'])
     if args.accept_source_review:
         atlas.accept_source_review(pages,ROOT)
     atlas.validate(pages,ROOT,native_enums(),coverage)

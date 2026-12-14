@@ -1,6 +1,6 @@
 # 历史、监测与设置
 
-<!-- sample: history -->
+[查看历史 · 深色](#page/history?appearance=dark) · [查看浅色](#page/history?appearance=light)
 
 ## 历史：可阅读的证据序列
 
@@ -16,7 +16,7 @@
 
 ## 设置：安静且可预测
 
-<!-- sample: settings -->
+[查看设置 · 深色](#page/settings?appearance=dark) · [查看浅色](#page/settings?appearance=light)
 
 设置以显示偏好、权限与隐私、运行环境、参考能力组织。大面积使用实底与分隔线，玻璃用于底部导航；弹出参数选择保持稳定实底。语言、外观和主题色即选即生效的行为保留。
 
@@ -27,3 +27,5 @@
 ## 密度与独特性
 
 历史用时间关系建立辨识度，设置用清楚的选择与安静的层次建立质感。它们与工具页共用字体、材料和尺度，但不复制工具页的大色块构图。
+
+[后台采集](#page/background) · [围栏记录](#page/fence-record) · [撤回隐私同意](#page/access-withdraw) · [请求回执](#page/host-snapshot)

@@ -22,13 +22,9 @@
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorToolsPage.swift"
     ],
-    "intent": "用开放留白和安静的分组呈现低频配置，减少视觉竞争。每个入口说明用途，保持与工作页相同的材料和字阶。",
+    "intent": "以字号和行距区分常用偏好、运行环境和示例。显示与语言保留更醒目的入口，权限与运行信息同列，技术样例独立收尾。",
     "preserve": [
       "偏好、权限、环境、参考能力。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -81,10 +77,11 @@
         "replace": {}
       }
     ],
-    "displayTitle": "使用的方式",
-    "intro": "让工具适合眼前的环境。",
+    "displayTitle": "偏好与环境",
+    "intro": "",
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移"
+    "review": "待视觉评审 · 原生尚未迁移",
+    "adaptation": "settings"
   },
   {
     "id": "preferences",
@@ -110,15 +107,11 @@
       "native/ios/Sources/PuntiviaInspector/InspectorDisplay.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDisplay.java"
     ],
-    "intent": "显示与语言采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "将语言与外观分组，同一行读到当前选择和进入方式，立即生效的说明留在末尾。",
     "preserve": [
       "语言与显示偏好即时生效，不套用参数配置的应用草稿机制。",
       "系统外观、宿主覆盖和本地选择来源明确。",
       "保留主题选择、宿主默认和即时生效；当前候选使用暖金、雾蓝、月银的完整深浅配方。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -199,7 +192,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "settings"
   },
   {
     "id": "preference-language",
@@ -221,14 +215,10 @@
       "native/ios/Sources/PuntiviaInspector/InspectorDisplay.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDisplay.java"
     ],
-    "intent": "应用语言采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "语言按自身名称展示，选中记号与宿主继承分别表达来源和选择。",
     "preserve": [
       "选项立即生效，不增加应用确认。",
       "英语标签保持原文，跟随系统与显式语言分别存储。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -259,7 +249,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "options"
   },
   {
     "id": "preference-appearance",
@@ -281,13 +272,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorDisplay.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDisplay.java"
     ],
-    "intent": "明暗外观采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "让跟随与手动明暗选项同级出现，当前选择只占一处明确记号。",
     "preserve": [
       "语言、明暗、主题色、恢复、宿主继承和即时生效。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -337,7 +324,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "options"
   },
   {
     "id": "preference-accent",
@@ -362,10 +350,6 @@
     "intent": "主题色只影响操作、选择与焦点。环境、玻璃反光、读数与状态保持各自的固定角色；宿主继承仍是独立的来源选项。",
     "preserve": [
       "语言、明暗、主题色、恢复、宿主继承和即时生效。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -441,7 +425,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "options"
   },
   {
     "id": "access",
@@ -467,15 +452,11 @@
       "native/ios/Sources/PuntiviaInspector/InspectorAccessPage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorAccessPage.java"
     ],
-    "intent": "权限与隐私采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "按隐私决定、系统权限与精度逐层展开。将撤回决定与系统授权操作分隔。",
     "preserve": [
       "隐私同意、系统权限、精度授权和系统服务分开。",
       "系统权限弹窗维持系统样式，图册只规定应用自己的前后说明。",
       "宿主拥有隐私决定，不能在检查器内伪造独立许可。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -529,7 +510,8 @@
             "value": "宿主已声明用途时可申请",
             "platform": "ios"
           }
-        ]
+        ],
+        "platform": "ios"
       },
       {
         "type": "actions",
@@ -697,12 +679,14 @@
               "tone": "info"
             }
           ]
-        }
+        },
+        "platform": "ios"
       }
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "settings"
   },
   {
     "id": "access-withdraw",
@@ -724,13 +708,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorAccessPage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorAccessPage.java"
     ],
-    "intent": "撤回位置隐私同意采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "在最终操作前明确撤回的后果，保留原有隐私决定直到用户确认。",
     "preserve": [
       "同意、授权、精度、服务分别显示；撤回确认。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -760,7 +740,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "confirmation"
   },
   {
     "id": "runtime",
@@ -788,13 +769,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorRuntimeInfo.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRuntimeInfo.java"
     ],
-    "intent": "运行信息采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "读取操作先于诊断信息，分层区分宿主、平台、SDK 与集成事实。长标识保留可读性。",
     "preserve": [
       "读取时刻、四类信息、复制同一快照、刷新保留位置。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -955,6 +932,7 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "evidence"
   }
 ]

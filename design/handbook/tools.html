@@ -1,0 +1,74 @@
+<header class="tool-heading">
+  <p class="eyebrow">PUNTIVIA <span>/ FIELDWORK</span></p>
+  <div><h2>{title}</h2><p>{intro}</p></div>
+</header>
+<div class="tool-content">
+  <section class="configuration" aria-labelledby="configuration-label">
+    <div class="setup-panel jade">
+      <h3 class="section-label" id="configuration-label"><span class="index">I</span> {groups[configuration]} <span class="section-aside">SETUP</span></h3>
+      <a class="setup-primary" data-tool="configuration" {links[configuration]}>
+        <span class="setup-copy"><strong>{labels[configuration]}</strong><small>{hints[configuration]}</small></span>
+        <svg class="setup-dial" viewBox="0 16 104 64" fill="none" aria-hidden="true">
+          <path d="M13 64a39 39 0 1 1 78 0" stroke="currentColor" opacity=".25"/>
+          <path d="M20 64a32 32 0 1 1 64 0" stroke="currentColor" stroke-dasharray="1 5.7"/>
+          <path d="M52 20v9M22 29l6 6m54-6-6 6M9 64h12m62 0h12" stroke="currentColor" opacity=".7"/>
+          <path d="M32 64a20 20 0 1 1 40 0M34 72h36" stroke="currentColor" opacity=".22"/>
+          <path d="M52 64 70 43" stroke="currentColor"/>
+          <circle cx="52" cy="64" r="2.7" fill="currentColor"/>
+        </svg>
+        <span class="setup-arrow">[icon:arrow-up-right]</span>
+      </a>
+      <a class="setup-secondary" data-tool="map-settings" {links[map-settings]}><span>[icon:layers-2] {labels[map-settings]}</span><small>{hints[map-settings]}</small>[icon:arrow-up-right]</a>
+    </div>
+  </section>
+
+  <section class="coordinates" aria-labelledby="coordinates-label">
+    <div class="coordinate-heading">
+      <div><p class="section-kicker"><span class="index">II</span><span>LNG / LAT</span></p><h3 id="coordinates-label">{groups[coordinates]}</h3></div>
+      <svg class="coordinate-scale" viewBox="0 0 90 62" fill="none" aria-hidden="true">
+        <path d="m20 8 66 0-14 47H6Z" fill="currentColor" opacity=".035"/>
+        <path d="M20 8h66M6 55h66" stroke="currentColor" opacity=".4"/>
+        <path d="m19 27-2 7m11-7-2 4m11-4-2 7m11-7-2 4m11-4-2 7m11-7-2 4m11-4-2 7" stroke="currentColor" opacity=".65"/>
+        <path d="m32 43 5 6m0-6-5 6m20-6 3 3 3-3m-3 3v3" stroke="currentColor"/>
+      </svg>
+    </div>
+    <div class="coordinate-links">
+      <a data-tool="geocoding" {links[geocoding]}><span>{labels[geocoding]} [icon:arrow-up-right]</span><small>{hints[geocoding]}</small></a>
+      <a data-tool="reverse-geocoding" {links[reverse-geocoding]}><span>{labels[reverse-geocoding]} [icon:arrow-up-right]</span><small>{hints[reverse-geocoding]}</small></a>
+      <a data-tool="coordinate-conversion" {links[coordinate-conversion]}><span>{labels[coordinate-conversion]} [icon:arrow-up-right]</span><small>{hints[coordinate-conversion]}</small></a>
+      <a data-tool="distance" {links[distance]}><span>{labels[distance]} [icon:arrow-up-right]</span><small>{hints[distance]}</small></a>
+    </div>
+  </section>
+
+  <section class="places" aria-labelledby="places-label">
+    <h3 class="section-label" id="places-label"><span class="index">III</span> {groups[places]}</h3>
+    <div class="place-links">
+      <a data-tool="search" {links[search]}><span class="place-name">{labels[search]} [icon:arrow-up-right]</span><small>{hints[search]}</small><svg class="place-mark" viewBox="0 0 150 15" fill="none" aria-hidden="true"><path d="M1 8h148" stroke="currentColor" opacity=".3"/><circle cx="3" cy="8" r="2" fill="currentColor"/><circle cx="143" cy="8" r="4" stroke="currentColor"/><path d="M143 1v3m0 8v3m-7-7h3m8 0h3" stroke="currentColor" opacity=".5"/></svg></a>
+      <a data-tool="routes" {links[routes]}><span class="place-name">{labels[routes]} [icon:arrow-up-right]</span><small>{hints[routes]}</small><svg class="place-mark" viewBox="0 0 150 15" fill="none" aria-hidden="true"><path d="M3 11h44l13-7h83" stroke="currentColor" opacity=".55"/><circle cx="3" cy="11" r="2" fill="currentColor"/><circle cx="143" cy="4" r="3" stroke="currentColor"/></svg></a>
+    </div>
+  </section>
+
+  <section class="drawing" aria-labelledby="drawing-label">
+    <h3 class="section-label" id="drawing-label"><span class="index">IV</span> {groups[drawing]}</h3>
+    <div class="drawing-links">
+      <a class="drawing-primary" data-tool="objects" {links[objects]}>
+        <span class="drawing-title">{labels[objects]} [icon:arrow-up-right]</span><small>{hints[objects]}</small>
+        <svg class="drawing-symbol" viewBox="0 0 200 42" fill="none" aria-hidden="true"><path d="M0 31h200" stroke="currentColor" opacity=".12"/><circle cx="8" cy="24" r="2.4" fill="currentColor"/><path d="m38 29 19-18 23 14" stroke="currentColor"/><path d="m105 8 28 4 8 25-34-5Z" stroke="currentColor"/><circle cx="177" cy="22" r="15" stroke="currentColor"/><path d="M177 3v6m0 26v6m-19-19h6m26 0h6" stroke="currentColor" opacity=".45"/></svg>
+      </a>
+      <a class="stars-link" data-tool="stars" {links[stars]}>[icon:star]<span>{labels[stars]} [icon:arrow-up-right]</span><small>{hints[stars]}</small></a>
+    </div>
+  </section>
+
+  <section class="monitoring" aria-labelledby="monitoring-label">
+    <h3 class="section-label" id="monitoring-label"><span class="index">V</span> {groups[monitoring]}</h3>
+    <div class="monitor-links">
+      <a data-tool="fences" {links[fences]}><span class="monitor-symbol" aria-hidden="true">[icon:pentagon]</span><span><strong>{labels[fences]}</strong><small>{hints[fences]}</small></span>[icon:arrow-up-right]</a>
+      <a data-tool="background" {links[background]}><span class="monitor-symbol" aria-hidden="true">[icon:locate-fixed]</span><span><strong>{labels[background]}</strong><small>{hints[background]}</small></span>[icon:arrow-up-right]</a>
+    </div>
+  </section>
+
+  <section class="resources" aria-labelledby="resources-label">
+    <h3 class="section-label" id="resources-label"><span class="index">VI</span> {groups[resources]}</h3>
+    <a data-tool="offline" {links[offline]}>[icon:download]<span>{labels[offline]}<small>{hints[offline]}</small></span>[icon:arrow-up-right]</a>
+  </section>
+</div>

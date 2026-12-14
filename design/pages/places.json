@@ -28,10 +28,6 @@
       "名称候选、星标与手动坐标三种来源全部保留。",
       "取消返回不改变调用页面原有地点；共享选择器沿用调用上下文。"
     ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
-    ],
     "actions": [],
     "blocks": [
       {
@@ -267,7 +263,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "locations"
   },
   {
     "id": "search",
@@ -293,14 +290,10 @@
       "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
     ],
-    "intent": "地点检索采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "将关键词和范围置前，中心点、半径、类别依次限定结果。候选的名称与距离共用一行视线。",
     "preserve": [
       "SDK 排序、已加载结果与继续加载语义保留。",
       "本轮中心固定；条件改变后旧结果失效。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -343,7 +336,8 @@
         "id": "radius",
         "label": "半径",
         "value": "2000",
-        "unit": "m"
+        "unit": "m",
+        "mono": true
       },
       {
         "type": "rows",
@@ -505,7 +499,8 @@
     ],
     "intro": "以确定的地点为中心，发现周围。",
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移"
+    "review": "待视觉评审 · 原生尚未迁移",
+    "adaptation": "locations"
   },
   {
     "id": "place-category",
@@ -529,13 +524,9 @@
       "native/ios/Sources/PuntiviaInspector/Resources/place-categories.json",
       "native/android/puntivia-inspector/src/main/assets/place-categories.json"
     ],
-    "intent": "地点分类采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "用分类目录代替重复卡片，保留进入细分与直接选择大类的路径。",
     "preserve": [
       "完整分类来源于项目 place-categories.json；页面示例不替换分类数据。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -548,7 +539,6 @@
       {
         "type": "rows",
         "id": "category",
-        "title": "地点分类",
         "items": [
           {
             "label": "不限分类",
@@ -651,7 +641,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "categories"
   },
   {
     "id": "address-details",
@@ -676,13 +667,9 @@
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorToolsPage.swift"
     ],
-    "intent": "地址详情采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "先交代所查位置，再放大地址。周边与技术字段分层，长地址始终能完整读出。",
     "preserve": [
       "同一选点、逆地理附带地点和原始UID；不混同完整搜索。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -704,7 +691,8 @@
         "values": [
           "浙江省杭州市"
         ],
-        "detail": "上城区 · 湖滨路"
+        "detail": "上城区 · 湖滨路",
+        "material": "jade"
       },
       {
         "type": "results",
@@ -801,7 +789,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "locations"
   },
   {
     "id": "place-subcategory-1",
@@ -823,13 +812,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
     ],
-    "intent": "美食采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "在「美食」内展开细分类。沿用原始名称和顺序，当前类别与具体选项分层，便于退回更换大类。",
     "preserve": [
       "分类标签原样取项目资源；选择后返回原搜索草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -888,7 +873,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "categories"
   },
   {
     "id": "place-subcategory-2",
@@ -910,13 +896,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
     ],
-    "intent": "酒店采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "在「酒店」内展开细分类。沿用原始名称和顺序，当前类别与具体选项分层，便于退回更换大类。",
     "preserve": [
       "分类标签原样取项目资源；选择后返回原搜索草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -963,7 +945,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "categories"
   },
   {
     "id": "place-subcategory-3",
@@ -985,13 +968,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
     ],
-    "intent": "购物采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "在「购物」内展开细分类。沿用原始名称和顺序，当前类别与具体选项分层，便于退回更换大类。",
     "preserve": [
       "分类标签原样取项目资源；选择后返回原搜索草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -1054,7 +1033,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "categories"
   },
   {
     "id": "place-subcategory-4",
@@ -1076,13 +1056,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
     ],
-    "intent": "生活服务采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "在「生活服务」内展开细分类。沿用原始名称和顺序，当前类别与具体选项分层，便于退回更换大类。",
     "preserve": [
       "分类标签原样取项目资源；选择后返回原搜索草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -1181,7 +1157,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "categories"
   },
   {
     "id": "place-subcategory-5",
@@ -1203,13 +1180,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
     ],
-    "intent": "丽人采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "在「丽人」内展开细分类。沿用原始名称和顺序，当前类别与具体选项分层，便于退回更换大类。",
     "preserve": [
       "分类标签原样取项目资源；选择后返回原搜索草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -1256,7 +1229,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "categories"
   },
   {
     "id": "place-subcategory-6",
@@ -1278,13 +1252,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
     ],
-    "intent": "旅游景点采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "在「旅游景点」内展开细分类。沿用原始名称和顺序，当前类别与具体选项分层，便于退回更换大类。",
     "preserve": [
       "分类标签原样取项目资源；选择后返回原搜索草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -1363,7 +1333,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "categories"
   },
   {
     "id": "place-subcategory-7",
@@ -1385,13 +1356,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
     ],
-    "intent": "休闲娱乐采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "在「休闲娱乐」内展开细分类。沿用原始名称和顺序，当前类别与具体选项分层，便于退回更换大类。",
     "preserve": [
       "分类标签原样取项目资源；选择后返回原搜索草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -1462,7 +1429,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "categories"
   },
   {
     "id": "place-subcategory-8",
@@ -1484,13 +1452,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
     ],
-    "intent": "运动健身采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "在「运动健身」内展开细分类。沿用原始名称和顺序，当前类别与具体选项分层，便于退回更换大类。",
     "preserve": [
       "分类标签原样取项目资源；选择后返回原搜索草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -1533,7 +1497,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "categories"
   },
   {
     "id": "place-subcategory-9",
@@ -1555,13 +1520,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
     ],
-    "intent": "教育培训采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "在「教育培训」内展开细分类。沿用原始名称和顺序，当前类别与具体选项分层，便于退回更换大类。",
     "preserve": [
       "分类标签原样取项目资源；选择后返回原搜索草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -1640,7 +1601,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "categories"
   },
   {
     "id": "place-subcategory-10",
@@ -1662,13 +1624,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
     ],
-    "intent": "文化传媒采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "在「文化传媒」内展开细分类。沿用原始名称和顺序，当前类别与具体选项分层，便于退回更换大类。",
     "preserve": [
       "分类标签原样取项目资源；选择后返回原搜索草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -1723,7 +1681,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "categories"
   },
   {
     "id": "place-subcategory-11",
@@ -1745,13 +1704,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
     ],
-    "intent": "医疗采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "在「医疗」内展开细分类。沿用原始名称和顺序，当前类别与具体选项分层，便于退回更换大类。",
     "preserve": [
       "分类标签原样取项目资源；选择后返回原搜索草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -1842,7 +1797,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "categories"
   },
   {
     "id": "place-subcategory-12",
@@ -1864,13 +1820,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
     ],
-    "intent": "汽车服务采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "在「汽车服务」内展开细分类。沿用原始名称和顺序，当前类别与具体选项分层，便于退回更换大类。",
     "preserve": [
       "分类标签原样取项目资源；选择后返回原搜索草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -1925,7 +1877,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "categories"
   },
   {
     "id": "place-subcategory-13",
@@ -1947,13 +1900,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
     ],
-    "intent": "交通设施采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "在「交通设施」内展开细分类。沿用原始名称和顺序，当前类别与具体选项分层，便于退回更换大类。",
     "preserve": [
       "分类标签原样取项目资源；选择后返回原搜索草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -2064,7 +2013,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "categories"
   },
   {
     "id": "place-subcategory-14",
@@ -2086,13 +2036,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
     ],
-    "intent": "金融采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "在「金融」内展开细分类。沿用原始名称和顺序，当前类别与具体选项分层，便于退回更换大类。",
     "preserve": [
       "分类标签原样取项目资源；选择后返回原搜索草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -2143,7 +2089,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "categories"
   },
   {
     "id": "place-subcategory-15",
@@ -2165,13 +2112,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
     ],
-    "intent": "房地产采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "在「房地产」内展开细分类。沿用原始名称和顺序，当前类别与具体选项分层，便于退回更换大类。",
     "preserve": [
       "分类标签原样取项目资源；选择后返回原搜索草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -2218,7 +2161,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "categories"
   },
   {
     "id": "place-subcategory-16",
@@ -2240,13 +2184,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
     ],
-    "intent": "公司企业采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "在「公司企业」内展开细分类。沿用原始名称和顺序，当前类别与具体选项分层，便于退回更换大类。",
     "preserve": [
       "分类标签原样取项目资源；选择后返回原搜索草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -2293,7 +2233,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "categories"
   },
   {
     "id": "place-subcategory-17",
@@ -2315,13 +2256,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
     ],
-    "intent": "政府机构采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "在「政府机构」内展开细分类。沿用原始名称和顺序，当前类别与具体选项分层，便于退回更换大类。",
     "preserve": [
       "分类标签原样取项目资源；选择后返回原搜索草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -2396,7 +2333,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "categories"
   },
   {
     "id": "place-subcategory-18",
@@ -2418,13 +2356,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
     ],
-    "intent": "出入口采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "在「出入口」内展开细分类。沿用原始名称和顺序，当前类别与具体选项分层，便于退回更换大类。",
     "preserve": [
       "分类标签原样取项目资源；选择后返回原搜索草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -2507,7 +2441,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "categories"
   },
   {
     "id": "place-subcategory-19",
@@ -2529,13 +2464,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
     ],
-    "intent": "自然地物采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "在「自然地物」内展开细分类。沿用原始名称和顺序，当前类别与具体选项分层，便于退回更换大类。",
     "preserve": [
       "分类标签原样取项目资源；选择后返回原搜索草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -2578,7 +2509,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "categories"
   },
   {
     "id": "place-subcategory-20",
@@ -2600,13 +2532,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
     ],
-    "intent": "行政地标采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "在「行政地标」内展开细分类。沿用原始名称和顺序，当前类别与具体选项分层，便于退回更换大类。",
     "preserve": [
       "分类标签原样取项目资源；选择后返回原搜索草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -2669,7 +2597,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "categories"
   },
   {
     "id": "place-subcategory-21",
@@ -2691,13 +2620,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorPlaceSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java"
     ],
-    "intent": "门址采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "在「门址」内展开细分类。沿用原始名称和顺序，当前类别与具体选项分层，便于退回更换大类。",
     "preserve": [
       "分类标签原样取项目资源；选择后返回原搜索草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -2732,6 +2657,7 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "categories"
   }
 ]

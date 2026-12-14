@@ -1,7 +1,7 @@
 {
   "name": "光学图志",
   "englishName": "Optical Atlas",
-  "version": "2.2.0",
+  "version": "3.0.0",
   "status": "review",
   "directionStatus": "accepted",
   "nativeStatus": "not-migrated",
@@ -122,35 +122,28 @@
       "group": "Delivery"
     }
   ],
-  "appearanceStatus": "accepted",
-  "materialStatus": "accepted",
-  "accentStatus": "deferred",
+  "appearanceStatus": "review",
+  "materialStatus": "review",
+  "accentStatus": "review",
   "defaultAccent": "gold",
   "accents": [
     {
       "id": "gold",
       "name": "暖金",
-      "description": "香槟与古铜。温暖的操作强调，与深浅玉色形成清楚的冷暖关系。",
-      "position": "待定候选"
+      "description": "暖白与浅金用于提交和当前选项。深色底栏保留浅金文字。",
+      "position": "全册评审"
     },
     {
       "id": "blue",
       "name": "雾蓝",
-      "description": "钢蓝与墨蓝。保留玉色环境，让操作呈现更清冷、精密的气质。",
-      "position": "待定候选"
+      "description": "用灰蓝标出提交与选择，环境和刻度保留原色。",
+      "position": "全册评审"
     },
     {
       "id": "silver",
       "name": "月银",
-      "description": "珍珠与石墨。减少彩色强调，依靠明暗、选择形状与玻璃厚度建立层级。",
-      "position": "待定候选"
+      "description": "主要操作靠明度形成差异，选择仍有透镜、轮廓与标记。",
+      "position": "全册评审"
     }
-  ],
-  "colorSchemes": {
-    "jade": {
-      "name": "统一配色",
-      "status": "review",
-      "description": "工具首页与定位参数的深浅配色；其他主题待定。"
-    }
-  }
+  ]
 }

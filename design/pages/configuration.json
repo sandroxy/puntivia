@@ -22,14 +22,10 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "用一层完整工作面承载 场景预设 的选项与说明，关联字段在同一抽屉中对照。",
+    "intent": "以场景名称对照整组预设，连带修改的范围紧跟选择区，确定后仍能回到草稿核对。",
     "preserve": [
       "参数 PURPOSE 使用原生编辑与校验语义。",
       "确认仅写入全局草稿；取消不污染此前草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -47,7 +43,6 @@
       {
         "type": "choices",
         "id": "value",
-        "title": "场景预设",
         "items": [
           "签到",
           "运动",
@@ -63,7 +58,7 @@
       {
         "type": "text",
         "id": "draft",
-        "text": "取消或收起放弃本次编辑；此前已确认的草稿保持不变。"
+        "text": "取消或收起将放弃本次编辑，已确认的草稿不变。"
       }
     ],
     "variants": [
@@ -75,7 +70,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "options"
   },
   {
     "id": "config-android-mode",
@@ -100,14 +96,10 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "用一层完整工作面承载 定位模式 的选项与说明，关联字段在同一抽屉中对照。",
+    "intent": "把定位模式放在同一选择列，突出当前值。与来源有关的开关仍由上级页面承载。",
     "preserve": [
       "参数 MODE 使用原生编辑与校验语义。",
       "确认仅写入全局草稿；取消不污染此前草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -125,7 +117,6 @@
       {
         "type": "choices",
         "id": "value",
-        "title": "定位模式",
         "items": [
           "高精度",
           "低功耗",
@@ -142,7 +133,7 @@
       {
         "type": "text",
         "id": "draft",
-        "text": "取消或收起放弃本次编辑；此前已确认的草稿保持不变。"
+        "text": "取消或收起将放弃本次编辑，已确认的草稿不变。"
       }
     ],
     "variants": [
@@ -154,7 +145,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "options"
   },
   {
     "id": "config-android-first-fix",
@@ -179,14 +171,10 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "用一层完整工作面承载 首次返回策略 的选项与说明，关联字段在同一抽屉中对照。",
+    "intent": "让首次返回的取舍独占短列表，避免与连续请求的扫描间隔混淆。",
     "preserve": [
       "参数 FIRST_FIX 使用原生编辑与校验语义。",
       "确认仅写入全局草稿；取消不污染此前草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -204,7 +192,6 @@
       {
         "type": "choices",
         "id": "value",
-        "title": "首次返回策略",
         "items": [
           "速度优先",
           "精度优先"
@@ -219,7 +206,7 @@
       {
         "type": "text",
         "id": "draft",
-        "text": "取消或收起放弃本次编辑；此前已确认的草稿保持不变。"
+        "text": "取消或收起将放弃本次编辑，已确认的草稿不变。"
       }
     ],
     "variants": [
@@ -231,7 +218,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "options"
   },
   {
     "id": "config-android-priority",
@@ -256,14 +244,10 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "用一层完整工作面承载 旧版定位优先级 的选项与说明，关联字段在同一抽屉中对照。",
+    "intent": "旧接口的数字枚举原样显示，选择标记承担高亮，数字大小不表达推荐程度。",
     "preserve": [
       "参数 PRIORITY 使用原生编辑与校验语义。",
       "确认仅写入全局草稿；取消不污染此前草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -281,7 +265,6 @@
       {
         "type": "choices",
         "id": "value",
-        "title": "旧版定位优先级",
         "items": [
           "1",
           "3"
@@ -296,7 +279,7 @@
       {
         "type": "text",
         "id": "draft",
-        "text": "取消或收起放弃本次编辑；此前已确认的草稿保持不变。"
+        "text": "取消或收起将放弃本次编辑，已确认的草稿不变。"
       }
     ],
     "variants": [
@@ -308,7 +291,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "options"
   },
   {
     "id": "config-android-scan-ms",
@@ -333,14 +317,10 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "用一层完整工作面承载 扫描间隔 的选项与说明，关联字段在同一抽屉中对照。",
+    "intent": "把扫描间隔与毫秒放在同一基线，允许零值。越界提示就地取代范围说明。",
     "preserve": [
       "参数 SCAN_MS 使用原生编辑与校验语义。",
       "确认仅写入全局草稿；取消不污染此前草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -359,14 +339,15 @@
         "type": "field",
         "id": "value",
         "label": "扫描间隔",
-        "value": "1000 ms",
+        "value": "1000",
         "unit": "ms",
-        "hint": "输入范围：ms:0:2147483647"
+        "hint": "范围 0 – 2147483647 ms",
+        "mono": true
       },
       {
         "type": "text",
         "id": "draft",
-        "text": "取消或收起放弃本次编辑；此前已确认的草稿保持不变。"
+        "text": "取消或收起将放弃本次编辑，已确认的草稿不变。"
       }
     ],
     "variants": [
@@ -384,10 +365,11 @@
               "type": "field",
               "id": "value",
               "label": "扫描间隔",
-              "value": "1000 ms",
+              "value": "-1",
               "unit": "ms",
-              "hint": "输入范围：ms:0:2147483647",
-              "error": "输入值不符合该参数的范围或关联条件。"
+              "hint": "范围 0 – 2147483647 ms",
+              "mono": true,
+              "error": "请输入 0 至 2147483647 之间的数值。"
             }
           ]
         }
@@ -395,7 +377,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "parameters"
   },
   {
     "id": "config-android-timeout-ms",
@@ -420,14 +403,10 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "用一层完整工作面承载 SDK 网络超时 的选项与说明，关联字段在同一抽屉中对照。",
+    "intent": "用毫秒区分 SDK 网络等待和页面的首个位置等待。输入错误保留原值供核对。",
     "preserve": [
       "参数 TIMEOUT_MS 使用原生编辑与校验语义。",
       "确认仅写入全局草稿；取消不污染此前草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -446,14 +425,15 @@
         "type": "field",
         "id": "value",
         "label": "SDK 网络超时",
-        "value": "12000 ms",
+        "value": "12000",
         "unit": "ms",
-        "hint": "输入范围：ms:1:2147483647"
+        "hint": "范围 1 – 2147483647 ms",
+        "mono": true
       },
       {
         "type": "text",
         "id": "draft",
-        "text": "取消或收起放弃本次编辑；此前已确认的草稿保持不变。"
+        "text": "取消或收起将放弃本次编辑，已确认的草稿不变。"
       }
     ],
     "variants": [
@@ -471,10 +451,11 @@
               "type": "field",
               "id": "value",
               "label": "SDK 网络超时",
-              "value": "12000 ms",
+              "value": "0",
               "unit": "ms",
-              "hint": "输入范围：ms:1:2147483647",
-              "error": "输入值不符合该参数的范围或关联条件。"
+              "hint": "范围 1 – 2147483647 ms",
+              "mono": true,
+              "error": "请输入 1 至 2147483647 之间的数值。"
             }
           ]
         }
@@ -482,7 +463,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "parameters"
   },
   {
     "id": "config-android-wifi-cache-ms",
@@ -507,14 +489,10 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "用一层完整工作面承载 Wi-Fi 缓存有效期 的选项与说明，关联字段在同一抽屉中对照。",
+    "intent": "给长整型和单位留足横向空间，最短缓存时长留在字段下方便于检查。",
     "preserve": [
       "参数 WIFI_CACHE_MS 使用原生编辑与校验语义。",
       "确认仅写入全局草稿；取消不污染此前草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -533,14 +511,15 @@
         "type": "field",
         "id": "value",
         "label": "Wi-Fi 缓存有效期",
-        "value": "2147483647 ms",
+        "value": "2147483647",
         "unit": "ms",
-        "hint": "输入范围：ms:10000:2147483647"
+        "hint": "范围 10000 – 2147483647 ms",
+        "mono": true
       },
       {
         "type": "text",
         "id": "draft",
-        "text": "取消或收起放弃本次编辑；此前已确认的草稿保持不变。"
+        "text": "取消或收起将放弃本次编辑，已确认的草稿不变。"
       }
     ],
     "variants": [
@@ -558,10 +537,11 @@
               "type": "field",
               "id": "value",
               "label": "Wi-Fi 缓存有效期",
-              "value": "2147483647 ms",
+              "value": "5000",
               "unit": "ms",
-              "hint": "输入范围：ms:10000:2147483647",
-              "error": "输入值不符合该参数的范围或关联条件。"
+              "hint": "范围 10000 – 2147483647 ms",
+              "mono": true,
+              "error": "请输入 10000 至 2147483647 之间的数值。"
             }
           ]
         }
@@ -569,7 +549,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "parameters"
   },
   {
     "id": "config-android-auto-notify",
@@ -594,14 +575,10 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "用一层完整工作面承载 自动通知模式 的选项与说明，关联字段在同一抽屉中对照。",
+    "intent": "由总开关引出一对时间边界，距离与灵敏度紧随其后。错误只占用关联字段的说明行。",
     "preserve": [
       "参数 AUTO_NOTIFY 使用原生编辑与校验语义。",
       "确认仅写入全局草稿；取消不污染此前草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -633,21 +610,24 @@
         "id": "min-time",
         "label": "最短间隔",
         "value": "1000",
-        "unit": "ms"
+        "unit": "ms",
+        "mono": true
       },
       {
         "type": "field",
         "id": "max-time",
         "label": "最长间隔",
         "value": "10000",
-        "unit": "ms"
+        "unit": "ms",
+        "mono": true
       },
       {
         "type": "field",
         "id": "distance",
         "label": "最短距离",
         "value": "10",
-        "unit": "m"
+        "unit": "m",
+        "mono": true
       },
       {
         "type": "choices",
@@ -663,7 +643,7 @@
       {
         "type": "text",
         "id": "draft",
-        "text": "取消或收起放弃本次编辑；此前已确认的草稿保持不变。"
+        "text": "取消或收起将放弃本次编辑，已确认的草稿不变。"
       }
     ],
     "variants": [
@@ -681,9 +661,10 @@
               "type": "field",
               "id": "min-time",
               "label": "最短间隔",
-              "value": "1000",
+              "value": "-1",
               "unit": "ms",
-              "error": "输入值不符合该参数的范围或关联条件。"
+              "error": "最短时间不能为负数。",
+              "mono": true
             }
           ]
         }
@@ -691,7 +672,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "parameters"
   },
   {
     "id": "config-android-product",
@@ -716,14 +698,10 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "用一层完整工作面承载 产品标识 的选项与说明，关联字段在同一抽屉中对照。",
+    "intent": "标识沿用名称原文与大小写，输入框容纳版本号等非数值内容。",
     "preserve": [
       "参数 PRODUCT 使用原生编辑与校验语义。",
       "确认仅写入全局草稿；取消不污染此前草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -743,13 +721,12 @@
         "id": "value",
         "label": "产品标识",
         "value": "SDK6.0",
-        "unit": "",
-        "hint": "按当前参数校验规则检查。"
+        "unit": ""
       },
       {
         "type": "text",
         "id": "draft",
-        "text": "取消或收起放弃本次编辑；此前已确认的草稿保持不变。"
+        "text": "取消或收起将放弃本次编辑，已确认的草稿不变。"
       }
     ],
     "variants": [
@@ -761,7 +738,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "parameters"
   },
   {
     "id": "config-android-service",
@@ -786,14 +764,10 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "用一层完整工作面承载 服务名称（旧接口） 的选项与说明，关联字段在同一抽屉中对照。",
+    "intent": "旧服务名允许长字符串自然换行，避免用省略号隐藏不同的包名后缀。",
     "preserve": [
       "参数 SERVICE 使用原生编辑与校验语义。",
       "确认仅写入全局草稿；取消不污染此前草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -813,13 +787,12 @@
         "id": "value",
         "label": "服务名称（旧接口）",
         "value": "com.baidu.location.service_v2.9",
-        "unit": "",
-        "hint": "按当前参数校验规则检查。"
+        "unit": ""
       },
       {
         "type": "text",
         "id": "draft",
-        "text": "取消或收起放弃本次编辑；此前已确认的草稿保持不变。"
+        "text": "取消或收起将放弃本次编辑，已确认的草稿不变。"
       }
     ],
     "variants": [
@@ -831,7 +804,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "parameters"
   },
   {
     "id": "config-android-proxy-host",
@@ -856,14 +830,10 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "用一层完整工作面承载 HTTP 代理主机 的选项与说明，关联字段在同一抽屉中对照。",
+    "intent": "将主机、端口和凭据留在同一工作面。空白字段配合不回显说明，端口问题独立定位。",
     "preserve": [
       "参数 PROXY_HOST 使用原生编辑与校验语义。",
       "确认仅写入全局草稿；取消不污染此前草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -908,7 +878,7 @@
       {
         "type": "text",
         "id": "draft",
-        "text": "取消或收起放弃本次编辑；此前已确认的草稿保持不变。"
+        "text": "取消或收起将放弃本次编辑，已确认的草稿不变。"
       }
     ],
     "variants": [
@@ -921,14 +891,13 @@
         "id": "invalid",
         "label": "校验失败",
         "replace": {
-          "host": [
+          "port": [
             {
               "type": "field",
-              "id": "host",
-              "label": "HTTP 代理主机",
-              "value": "",
-              "hint": "已有值不回显；输入替换，清空移除。",
-              "error": "输入值不符合该参数的范围或关联条件。"
+              "id": "port",
+              "label": "端口",
+              "value": "65536",
+              "error": "端口号不能超过 65535。"
             }
           ]
         }
@@ -936,7 +905,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "parameters"
   },
   {
     "id": "config-ios-desiredaccuracy",
@@ -961,14 +931,10 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "用一层完整工作面承载 目标水平精度 的选项与说明，关联字段在同一抽屉中对照。",
+    "intent": "将系统精度选项排成一列，以选择记号区分目标档位，避免误解为已测精度。",
     "preserve": [
       "参数 desiredAccuracy 使用原生编辑与校验语义。",
       "确认仅写入全局草稿；取消不污染此前草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -986,7 +952,6 @@
       {
         "type": "choices",
         "id": "value",
-        "title": "目标水平精度",
         "items": [
           "导航级",
           "最佳",
@@ -1006,7 +971,7 @@
       {
         "type": "text",
         "id": "draft",
-        "text": "取消或收起放弃本次编辑；此前已确认的草稿保持不变。"
+        "text": "取消或收起将放弃本次编辑，已确认的草稿不变。"
       }
     ],
     "variants": [
@@ -1018,7 +983,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "options"
   },
   {
     "id": "config-ios-activitytype",
@@ -1043,14 +1009,10 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "用一层完整工作面承载 活动类型 的选项与说明，关联字段在同一抽屉中对照。",
+    "intent": "以活动名称组织单选列表，保持系统类别间的同级关系，不暗示某类精度更高。",
     "preserve": [
       "参数 activityType 使用原生编辑与校验语义。",
       "确认仅写入全局草稿；取消不污染此前草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -1068,7 +1030,6 @@
       {
         "type": "choices",
         "id": "value",
-        "title": "活动类型",
         "items": [
           "其他活动",
           "汽车",
@@ -1086,7 +1047,7 @@
       {
         "type": "text",
         "id": "draft",
-        "text": "取消或收起放弃本次编辑；此前已确认的草稿保持不变。"
+        "text": "取消或收起将放弃本次编辑，已确认的草稿不变。"
       }
     ],
     "variants": [
@@ -1098,7 +1059,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "options"
   },
   {
     "id": "config-ios-indoor",
@@ -1123,14 +1085,10 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "用一层完整工作面承载 尝试高精度室内定位 的选项与说明，关联字段在同一抽屉中对照。",
+    "intent": "室内定位选择与蓝牙可用性相邻。仅当宿主支持请求时显示相应授权操作。",
     "preserve": [
       "参数 indoor 使用原生编辑与校验语义。",
       "确认仅写入全局草稿；取消不污染此前草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -1148,7 +1106,6 @@
       {
         "type": "choices",
         "id": "value",
-        "title": "尝试高精度室内定位",
         "items": [
           "开启",
           "关闭"
@@ -1158,12 +1115,12 @@
       {
         "type": "text",
         "id": "boundary",
-        "text": "确定后加入页面草稿，应用后按参数适用范围生效。"
+        "text": "室内定位依赖蓝牙和场地支持。"
       },
       {
         "type": "text",
         "id": "draft",
-        "text": "取消或收起放弃本次编辑；此前已确认的草稿保持不变。"
+        "text": "取消或收起将放弃本次编辑，已确认的草稿不变。"
       }
     ],
     "variants": [
@@ -1171,11 +1128,37 @@
         "id": "default",
         "label": "编辑中",
         "replace": {}
+      },
+      {
+        "id": "bluetooth",
+        "label": "蓝牙尚未授权 · 宿主可请求",
+        "replace": {
+          "boundary": [
+            {
+              "type": "notice",
+              "id": "boundary",
+              "text": "蓝牙尚未授权",
+              "detail": "启用室内定位前，请允许使用蓝牙。",
+              "tone": "warning"
+            },
+            {
+              "type": "actions",
+              "id": "authorization",
+              "items": [
+                {
+                  "label": "授权蓝牙",
+                  "style": "secondary"
+                }
+              ]
+            }
+          ]
+        }
       }
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "options"
   },
   {
     "id": "config-ios-distancefilter",
@@ -1200,14 +1183,10 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "用一层完整工作面承载 最小位移 的选项与说明，关联字段在同一抽屉中对照。",
+    "intent": "先显式选择过滤方式，仅在指定阈值时显示米数。内部哨兵值不作为负距离展示。",
     "preserve": [
       "参数 distanceFilter 使用原生编辑与校验语义。",
       "确认仅写入全局草稿；取消不污染此前草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -1227,7 +1206,7 @@
         "id": "filter",
         "title": "过滤方式",
         "items": [
-          "不按变化过滤",
+          "不过滤",
           "指定阈值"
         ],
         "selected": "指定阈值"
@@ -1235,21 +1214,22 @@
       {
         "type": "field",
         "id": "value",
-        "label": "最小位移",
-        "value": "不按位移过滤",
+        "label": "位移阈值",
+        "value": "10",
         "unit": "m",
-        "hint": "输入范围：m:-1:2147483647"
+        "hint": "范围 0 – 2147483647 m",
+        "mono": true
       },
       {
         "type": "text",
         "id": "draft",
-        "text": "取消或收起放弃本次编辑；此前已确认的草稿保持不变。"
+        "text": "取消或收起将放弃本次编辑，已确认的草稿不变。"
       }
     ],
     "variants": [
       {
         "id": "default",
-        "label": "编辑中",
+        "label": "指定阈值",
         "replace": {}
       },
       {
@@ -1260,19 +1240,40 @@
             {
               "type": "field",
               "id": "value",
-              "label": "最小位移",
-              "value": "不按位移过滤",
+              "label": "位移阈值",
+              "value": "-2",
               "unit": "m",
-              "hint": "输入范围：m:-1:2147483647",
-              "error": "输入值不符合该参数的范围或关联条件。"
+              "hint": "范围 0 – 2147483647 m",
+              "mono": true,
+              "error": "请输入 0 至 2147483647 之间的数值。"
             }
           ]
+        }
+      },
+      {
+        "id": "no-filter",
+        "label": "不过滤",
+        "replace": {
+          "filter": [
+            {
+              "type": "choices",
+              "id": "filter",
+              "title": "过滤方式",
+              "items": [
+                "不过滤",
+                "指定阈值"
+              ],
+              "selected": "不过滤"
+            }
+          ],
+          "value": []
         }
       }
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "parameters"
   },
   {
     "id": "config-ios-headingfilter",
@@ -1297,14 +1298,10 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "用一层完整工作面承载 朝向变化阈值 的选项与说明，关联字段在同一抽屉中对照。",
+    "intent": "先选择是否过滤，再填写角度。度数与位移使用各自单位，越界时保留输入。",
     "preserve": [
       "参数 headingFilter 使用原生编辑与校验语义。",
       "确认仅写入全局草稿；取消不污染此前草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -1320,17 +1317,28 @@
     ],
     "blocks": [
       {
+        "type": "choices",
+        "id": "filter",
+        "title": "过滤方式",
+        "items": [
+          "不过滤",
+          "指定阈值"
+        ],
+        "selected": "指定阈值"
+      },
+      {
         "type": "field",
         "id": "value",
-        "label": "朝向变化阈值",
-        "value": "1°",
+        "label": "角度阈值",
+        "value": "1",
         "unit": "°",
-        "hint": "输入范围：°:-1:360"
+        "hint": "范围 0 – 360 °",
+        "mono": true
       },
       {
         "type": "text",
         "id": "draft",
-        "text": "取消或收起放弃本次编辑；此前已确认的草稿保持不变。"
+        "text": "取消或收起将放弃本次编辑，已确认的草稿不变。"
       }
     ],
     "variants": [
@@ -1347,19 +1355,40 @@
             {
               "type": "field",
               "id": "value",
-              "label": "朝向变化阈值",
-              "value": "1°",
+              "label": "角度阈值",
+              "value": "361",
               "unit": "°",
-              "hint": "输入范围：°:-1:360",
-              "error": "输入值不符合该参数的范围或关联条件。"
+              "hint": "范围 0 – 360 °",
+              "mono": true,
+              "error": "请输入 0 至 360 之间的数值。"
             }
           ]
+        }
+      },
+      {
+        "id": "no-filter",
+        "label": "不过滤",
+        "replace": {
+          "filter": [
+            {
+              "type": "choices",
+              "id": "filter",
+              "title": "过滤方式",
+              "items": [
+                "不过滤",
+                "指定阈值"
+              ],
+              "selected": "不过滤"
+            }
+          ],
+          "value": []
         }
       }
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "parameters"
   },
   {
     "id": "config-ios-pausesautomatically",
@@ -1384,14 +1413,10 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "用一层完整工作面承载 允许自动暂停 的选项与说明，关联字段在同一抽屉中对照。",
+    "intent": "让暂停策略保持独立的两态决定，减少与后台更新权限之间的视觉混淆。",
     "preserve": [
       "参数 pausesAutomatically 使用原生编辑与校验语义。",
       "确认仅写入全局草稿；取消不污染此前草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -1409,7 +1434,6 @@
       {
         "type": "choices",
         "id": "value",
-        "title": "允许自动暂停",
         "items": [
           "跟随系统",
           "开启",
@@ -1425,7 +1449,7 @@
       {
         "type": "text",
         "id": "draft",
-        "text": "取消或收起放弃本次编辑；此前已确认的草稿保持不变。"
+        "text": "取消或收起将放弃本次编辑，已确认的草稿不变。"
       }
     ],
     "variants": [
@@ -1437,7 +1461,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "options"
   },
   {
     "id": "config-ios-locationtimeout",
@@ -1462,14 +1487,10 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "用一层完整工作面承载 SDK 单次定位超时 的选项与说明，关联字段在同一抽屉中对照。",
+    "intent": "单次定位上限使用秒，范围和校验就在数字下方，保留与逆地理请求的区别。",
     "preserve": [
       "参数 locationTimeout 使用原生编辑与校验语义。",
       "确认仅写入全局草稿；取消不污染此前草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -1488,14 +1509,15 @@
         "type": "field",
         "id": "value",
         "label": "SDK 单次定位超时",
-        "value": "10 s",
+        "value": "10",
         "unit": "s",
-        "hint": "输入范围：s:2:2147483647"
+        "hint": "范围 2 – 2147483647 s",
+        "mono": true
       },
       {
         "type": "text",
         "id": "draft",
-        "text": "取消或收起放弃本次编辑；此前已确认的草稿保持不变。"
+        "text": "取消或收起将放弃本次编辑，已确认的草稿不变。"
       }
     ],
     "variants": [
@@ -1513,10 +1535,11 @@
               "type": "field",
               "id": "value",
               "label": "SDK 单次定位超时",
-              "value": "10 s",
+              "value": "1",
               "unit": "s",
-              "hint": "输入范围：s:2:2147483647",
-              "error": "输入值不符合该参数的范围或关联条件。"
+              "hint": "范围 2 – 2147483647 s",
+              "mono": true,
+              "error": "请输入 2 至 2147483647 之间的数值。"
             }
           ]
         }
@@ -1524,7 +1547,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "parameters"
   },
   {
     "id": "config-ios-regeocodetimeout",
@@ -1549,14 +1573,10 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "用一层完整工作面承载 SDK 单次逆地理超时 的选项与说明，关联字段在同一抽屉中对照。",
+    "intent": "标题写明逆地理请求，秒值与有效范围共用一个编辑区，避免误改定位等待时间。",
     "preserve": [
       "参数 reGeocodeTimeout 使用原生编辑与校验语义。",
       "确认仅写入全局草稿；取消不污染此前草稿。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -1575,14 +1595,15 @@
         "type": "field",
         "id": "value",
         "label": "SDK 单次逆地理超时",
-        "value": "10 s",
+        "value": "10",
         "unit": "s",
-        "hint": "输入范围：s:2:2147483647"
+        "hint": "范围 2 – 2147483647 s",
+        "mono": true
       },
       {
         "type": "text",
         "id": "draft",
-        "text": "取消或收起放弃本次编辑；此前已确认的草稿保持不变。"
+        "text": "取消或收起将放弃本次编辑，已确认的草稿不变。"
       }
     ],
     "variants": [
@@ -1600,10 +1621,11 @@
               "type": "field",
               "id": "value",
               "label": "SDK 单次逆地理超时",
-              "value": "10 s",
+              "value": "1",
               "unit": "s",
-              "hint": "输入范围：s:2:2147483647",
-              "error": "输入值不符合该参数的范围或关联条件。"
+              "hint": "范围 2 – 2147483647 s",
+              "mono": true,
+              "error": "请输入 2 至 2147483647 之间的数值。"
             }
           ]
         }
@@ -1611,7 +1633,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "parameters"
   },
   {
     "id": "configuration",
@@ -1641,15 +1664,11 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "用当前坐标作为锚点，参数按任务直接展开，差异形成独立的对照区。长列表依靠排版分组，玉色阅读面集中用于摘要。",
+    "intent": "让读者先确认当前坐标基准，再从两列差异核对即将提交的值。用短标题和细线分开平台参数，避免每个开关都变成卡片。",
     "preserve": [
       "Android、iOS 的实际字段分别保留，不强行合并。",
       "页面只有一份全局草稿；不建立回中专用配置。",
       "当前运行、待应用、已保存待启动三种状态可明确区分。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -1667,23 +1686,56 @@
         "type": "field",
         "id": "search",
         "label": "搜索参数",
-        "value": "按名称或 SDK 字段搜索"
+        "placeholder": "按名称或 SDK 字段搜索",
+        "value": ""
       },
       {
         "type": "readout",
         "id": "coordinate",
-        "title": "本进程正在使用",
+        "title": "当前坐标系",
         "values": [
           "BD-09LL"
         ],
-        "detail": "地图、回中与工具使用同一套全局配置",
+        "detail": "本进程使用 · 全局",
         "actions": [
           {
             "label": "编辑坐标系",
             "target": "config-coordinate",
             "style": "secondary"
           }
+        ],
+        "material": "jade"
+      },
+      {
+        "type": "comparison",
+        "id": "changes",
+        "title": "待应用",
+        "items": [
+          {
+            "label": "首个位置等待上限",
+            "before": "10 s",
+            "after": "15 s"
+          },
+          {
+            "label": "位置过期提醒",
+            "before": "关闭",
+            "after": "10 s"
+          }
+        ],
+        "columns": [
+          "当前",
+          "草稿"
         ]
+      },
+      {
+        "type": "text",
+        "id": "configuration-status",
+        "text": "确定后写入草稿，点「应用」统一保存。"
+      },
+      {
+        "type": "text",
+        "id": "configuration-error",
+        "text": "普通参数用于后续请求。坐标系和境外偏好在下次启动生效。"
       },
       {
         "type": "rows",
@@ -1696,13 +1748,6 @@
             "on": false
           }
         ]
-      },
-      {
-        "type": "notice",
-        "id": "configuration-status",
-        "text": "本次修改尚未应用",
-        "detail": "确认抽屉只写入草稿；页面右上角应用后保存。",
-        "tone": "info"
       },
       {
         "type": "rows",
@@ -1961,7 +2006,7 @@
         "items": [
           {
             "label": "最小位移",
-            "value": "不按位移过滤",
+            "value": "不过滤",
             "target": "config-ios-distancefilter",
             "mode": "choice"
           },
@@ -2060,28 +2105,6 @@
             "platform": "android"
           }
         ]
-      },
-      {
-        "type": "rows",
-        "id": "changes",
-        "title": "本次修改",
-        "items": [
-          {
-            "label": "首个位置等待上限",
-            "value": "10 s → 15 s",
-            "badge": "草稿"
-          },
-          {
-            "label": "位置过期提醒",
-            "value": "关闭 → 10 s",
-            "badge": "草稿"
-          }
-        ]
-      },
-      {
-        "type": "text",
-        "id": "configuration-error",
-        "text": "普通参数供后续新请求使用；坐标系与境外偏好在下次启动生效。"
       }
     ],
     "variants": [
@@ -2102,6 +2125,33 @@
               "text": "配置与已应用值一致",
               "detail": "",
               "tone": "info"
+            }
+          ],
+          "timing": [
+            {
+              "type": "rows",
+              "id": "timing",
+              "title": "请求与恢复",
+              "items": [
+                {
+                  "label": "首个位置等待上限",
+                  "value": "10 s",
+                  "target": "config-deadline",
+                  "mode": "choice"
+                },
+                {
+                  "label": "位置过期提醒",
+                  "value": "关闭",
+                  "target": "config-stale",
+                  "mode": "choice"
+                },
+                {
+                  "label": "主动恢复策略",
+                  "mode": "switch",
+                  "on": false,
+                  "platform": "android"
+                }
+              ]
             }
           ]
         },
@@ -2124,13 +2174,18 @@
         "replace": {
           "changes": [
             {
-              "type": "rows",
+              "type": "comparison",
               "id": "changes",
-              "title": "下次启动生效",
+              "title": "已保存",
+              "columns": [
+                "当前",
+                "下次启动"
+              ],
               "items": [
                 {
                   "label": "坐标系",
-                  "value": "BD-09LL → GCJ-02"
+                  "before": "BD-09LL",
+                  "after": "GCJ-02"
                 }
               ]
             }
@@ -2139,9 +2194,36 @@
             {
               "type": "notice",
               "id": "configuration-status",
-              "text": "偏好已保存",
-              "detail": "本进程继续使用 BD-09LL；下次启动使用 GCJ-02。",
+              "text": "下次启动生效",
+              "detail": "本进程继续使用 BD-09LL。",
               "tone": "info"
+            }
+          ],
+          "timing": [
+            {
+              "type": "rows",
+              "id": "timing",
+              "title": "请求与恢复",
+              "items": [
+                {
+                  "label": "首个位置等待上限",
+                  "value": "10 s",
+                  "target": "config-deadline",
+                  "mode": "choice"
+                },
+                {
+                  "label": "位置过期提醒",
+                  "value": "关闭",
+                  "target": "config-stale",
+                  "mode": "choice"
+                },
+                {
+                  "label": "主动恢复策略",
+                  "mode": "switch",
+                  "on": false,
+                  "platform": "android"
+                }
+              ]
             }
           ]
         },
@@ -2167,8 +2249,36 @@
               "type": "notice",
               "id": "configuration-status",
               "text": "当前宿主不允许修改配置",
-              "detail": "保留配置的读取与说明。",
+              "detail": "仅可查看当前设置。",
               "tone": "warning"
+            }
+          ],
+          "changes": [],
+          "timing": [
+            {
+              "type": "rows",
+              "id": "timing",
+              "title": "请求与恢复",
+              "items": [
+                {
+                  "label": "首个位置等待上限",
+                  "value": "10 s",
+                  "target": "config-deadline",
+                  "mode": "choice"
+                },
+                {
+                  "label": "位置过期提醒",
+                  "value": "关闭",
+                  "target": "config-stale",
+                  "mode": "choice"
+                },
+                {
+                  "label": "主动恢复策略",
+                  "mode": "switch",
+                  "on": false,
+                  "platform": "android"
+                }
+              ]
             }
           ]
         },
@@ -2194,17 +2304,91 @@
               "type": "notice",
               "id": "configuration-error",
               "text": "配置尚未应用",
-              "detail": "保留草稿与实际错误原因；修正后可再次应用。",
+              "detail": "保存失败，草稿仍在。请检查后重新应用。",
               "tone": "danger"
+            }
+          ]
+        }
+      },
+      {
+        "id": "search",
+        "label": "搜索参数",
+        "replace": {
+          "coordinate": [],
+          "configuration-error": [],
+          "overseas": [],
+          "parameters-android-0": [],
+          "parameters-android-1": [],
+          "parameters-android-2": [],
+          "parameters-android-3": [],
+          "parameters-ios-0": [],
+          "parameters-ios-1": [],
+          "parameters-ios-2": [],
+          "search": [
+            {
+              "type": "field",
+              "id": "search",
+              "label": "搜索参数",
+              "placeholder": "按名称或 SDK 字段搜索",
+              "value": "位置过期"
+            }
+          ],
+          "timing": [
+            {
+              "type": "rows",
+              "id": "timing",
+              "title": "请求与恢复",
+              "items": [
+                {
+                  "label": "位置过期提醒",
+                  "value": "10 s",
+                  "target": "config-stale",
+                  "mode": "choice"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "no-match",
+        "label": "无匹配参数",
+        "replace": {
+          "coordinate": [],
+          "configuration-error": [],
+          "overseas": [],
+          "parameters-android-0": [],
+          "parameters-android-1": [],
+          "parameters-android-2": [],
+          "parameters-android-3": [],
+          "parameters-ios-0": [],
+          "parameters-ios-1": [],
+          "parameters-ios-2": [],
+          "search": [
+            {
+              "type": "field",
+              "id": "search",
+              "label": "搜索参数",
+              "placeholder": "按名称或 SDK 字段搜索",
+              "value": "示例词"
+            }
+          ],
+          "timing": [
+            {
+              "type": "empty",
+              "id": "timing",
+              "text": "没有匹配的参数",
+              "detail": "尝试其他名称或 SDK 字段。",
+              "icon": "search"
             }
           ]
         }
       }
     ],
     "intro": "",
-    "context": "完整页面 · 统一配色评审",
+    "context": "定位参数 · 全局草稿与当前进程",
     "review": "待视觉评审 · 原生尚未迁移",
-    "colorScheme": "jade"
+    "adaptation": "configuration"
   },
   {
     "id": "configuration-menu",
@@ -2230,13 +2414,9 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "配置操作采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "恢复偏好与影响范围共同出现，说明后续仍需应用，避免把动作误读为立刻重置。",
     "preserve": [
       "全局配置、差异、恢复、当前与下次启动语义。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -2272,7 +2452,11 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "parameters-list",
+    "flex": [
+      "恢复偏好涉及的字段可以随宿主变化，先写入草稿的行为保持。"
+    ]
   },
   {
     "id": "config-coordinate",
@@ -2298,13 +2482,9 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "坐标系采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "用完整坐标系标识区分选项，把下次启动边界放在选择列表之后。",
     "preserve": [
       "全局配置、差异、恢复、当前与下次启动语义。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -2346,7 +2526,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "options"
   },
   {
     "id": "config-deadline",
@@ -2372,13 +2553,9 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "首个位置等待上限采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "数值与秒对齐，紧随说明等待从何时开始，区别于底层网络超时。",
     "preserve": [
       "全局配置、差异、恢复、当前与下次启动语义。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -2399,7 +2576,8 @@
         "label": "等待上限",
         "value": "15",
         "unit": "s",
-        "hint": "开始定位后等待首个有效位置的最长时间。"
+        "hint": "开始定位后等待首个有效位置的最长时间。",
+        "mono": true
       },
       {
         "type": "text",
@@ -2416,7 +2594,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "parameters"
   },
   {
     "id": "config-stale",
@@ -2442,13 +2621,9 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "位置过期提醒采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "提醒开关决定秒数字段是否出现，关闭后仍说明定位继续运行。",
     "preserve": [
       "全局配置、差异、恢复、当前与下次启动语义。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -2480,7 +2655,8 @@
         "id": "seconds",
         "label": "多久没有更新算过期",
         "value": "10",
-        "unit": "s"
+        "unit": "s",
+        "mono": true
       },
       {
         "type": "text",
@@ -2493,11 +2669,40 @@
         "id": "default",
         "label": "完整效果",
         "replace": {}
+      },
+      {
+        "id": "disabled",
+        "label": "关闭提醒",
+        "replace": {
+          "mode": [
+            {
+              "type": "rows",
+              "id": "mode",
+              "title": "",
+              "items": [
+                {
+                  "label": "启用过期提醒",
+                  "mode": "switch",
+                  "on": false
+                }
+              ]
+            }
+          ],
+          "seconds": [],
+          "limit": [
+            {
+              "type": "text",
+              "id": "limit",
+              "text": "关闭提醒后，定位仍会继续。"
+            }
+          ]
+        }
       }
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "parameters"
   },
   {
     "id": "map-settings",
@@ -2524,15 +2729,11 @@
       "native/ios/Sources/PuntiviaInspector/InspectorMapPreferences.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapPreferences.java"
     ],
-    "intent": "地图配置采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "把启动视野作为一组空间参数。地图显示、手势、控件和室内能力按可达性向下展开。",
     "preserve": [
       "开关即时保存；输入与选项在抽屉确认后保存。",
       "启动中心和默认缩放不会被手势或当前设备位置覆盖。",
       "官方底图与交通色保持官方语义；保留用户已有自定义路况能力。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -2558,7 +2759,8 @@
             "target": "map-setting-center",
             "mode": "choice"
           }
-        ]
+        ],
+        "material": "jade"
       },
       {
         "type": "rows",
@@ -2739,7 +2941,8 @@
     ],
     "intro": "管理启动视野与地图表现。",
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移"
+    "review": "待视觉评审 · 原生尚未迁移",
+    "adaptation": "parameters-list"
   },
   {
     "id": "map-setting-zoom",
@@ -2762,13 +2965,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorMapPreferences.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapPreferences.java"
     ],
-    "intent": "默认缩放采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "缩放级别独占编辑线，合法输入与实际可显示范围分开说明。",
     "preserve": [
       "启动中心/缩放、底图、图层、手势、控件、室内地图；确认边界。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -2800,7 +2999,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "parameters-list"
   },
   {
     "id": "map-setting-center",
@@ -2823,13 +3023,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorMapPreferences.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapPreferences.java"
     ],
-    "intent": "启动中心采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "先确定中心来源，再依次读取经纬度和基准。数值保留全部小数位。",
     "preserve": [
       "启动中心/缩放、底图、图层、手势、控件、室内地图；确认边界。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -2883,7 +3079,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "parameters-list"
   },
   {
     "id": "map-setting-basemap",
@@ -2906,13 +3103,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorMapPreferences.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapPreferences.java"
     ],
-    "intent": "底图类型采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "底图类型以原始名称排列，空白底图的影响跟随选择区，不绘制仿制缩略图。",
     "preserve": [
       "启动中心/缩放、底图、图层、手势、控件、室内地图；确认边界。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -2953,7 +3146,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "options"
   },
   {
     "id": "map-setting-poi",
@@ -2976,13 +3170,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorMapPreferences.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapPreferences.java"
     ],
-    "intent": "地点标签分类采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "将总开关放在分类清单之前，保留每类地点标签的独立选择。",
     "preserve": [
       "启动中心/缩放、底图、图层、手势、控件、室内地图；确认边界。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -3041,7 +3231,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "parameters-list"
   },
   {
     "id": "map-setting-traffic",
@@ -3064,13 +3255,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorMapPreferences.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapPreferences.java"
     ],
-    "intent": "路况颜色采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "先区分默认与自定义路径。沿用 SDK 默认色，自定义状态只暴露现有编辑项。",
     "preserve": [
       "启动中心/缩放、底图、图层、手势、控件、室内地图；确认边界。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -3100,7 +3287,7 @@
       {
         "type": "text",
         "id": "official",
-        "text": "默认使用 SDK 路况颜色；这里保留原有自定义能力，设计系统不重新指定官方线路色。"
+        "text": "未开启自定义时，使用 SDK 默认路况颜色。"
       }
     ],
     "variants": [
@@ -3156,7 +3343,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "parameters-list"
   },
   {
     "id": "map-setting-floor",
@@ -3179,13 +3367,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorMapPreferences.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapPreferences.java"
     ],
-    "intent": "显示楼层采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "楼层名称和可用性同屏，未进入室内范围时明确指出没有可选楼层。",
     "preserve": [
       "启动中心/缩放、底图、图层、手势、控件、室内地图；确认边界。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -3227,6 +3411,7 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "options"
   }
 ]

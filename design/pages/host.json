@@ -27,14 +27,10 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "定位附加信息采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "以单个点为索引，分层阅读附加地址、区域、附近地点和扩展字段。",
     "preserve": [
       "嵌入或兼容检查器页面，不能因此新增独立应用主入口。",
       "只展示同一条定位回包的附加信息；风险字段是 SDK 报告，不是应用判定。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -47,7 +43,8 @@
           "30.256295"
         ],
         "technical": true,
-        "detail": "收到于 14:32:07"
+        "detail": "收到于 14:32:07",
+        "material": "jade"
       },
       {
         "type": "rows",
@@ -161,7 +158,8 @@
     ],
     "context": "嵌入宿主 / 已有兼容路径",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "host"
   },
   {
     "id": "host-requests",
@@ -191,14 +189,10 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "定位请求采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "当前请求状态先于命令，等待上限与回执紧随。最近有效位置不替代新请求结果。",
     "preserve": [
       "仅宿主检查器或已有兼容路径使用此构图，不加入独立应用工具首页。",
       "首个新位置等待上限与 SDK 自身超时不同。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -280,7 +274,8 @@
           "±18"
         ],
         "unit": "m",
-        "detail": "BD-09LL"
+        "detail": "BD-09LL",
+        "material": "jade"
       }
     ],
     "variants": [
@@ -333,7 +328,8 @@
     ],
     "context": "嵌入宿主 / 已有兼容路径",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "host"
   },
   {
     "id": "host-health",
@@ -363,13 +359,9 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "诊断过程采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "汇总诊断结果后沿尝试顺序展开，每次尝试保留独立时间与原因。",
     "preserve": [
       "兼容/嵌入专项页，保持宿主可用性，不能据枚举制造新入口。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -432,7 +424,8 @@
     ],
     "context": "嵌入宿主 / 已有兼容路径",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "host"
   },
   {
     "id": "host-snapshot",
@@ -462,14 +455,10 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "请求配置回执采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "请求身份、回执与差异在完整参数之前，明确读回值的来源与适用平台。",
     "preserve": [
       "固定请求身份；回执与当前编辑草稿不混同。",
       "没有 SDK 读回值时不能宣称应用已确认该值。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -909,7 +898,8 @@
     ],
     "context": "嵌入宿主 / 已有兼容路径",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "host"
   },
   {
     "id": "host-callbacks",
@@ -939,13 +929,9 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "相关回调采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "以回执和计数界定范围，再并读原始与已采用回包。平台诊断各自归位。",
     "preserve": [
       "兼容/嵌入专项页，保持宿主可用性，不能据枚举制造新入口。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -1203,7 +1189,8 @@
     ],
     "context": "嵌入宿主 / 已有兼容路径",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "host"
   },
   {
     "id": "host-request-picker",
@@ -1229,13 +1216,9 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "选择请求采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "以请求标识和时间区分候选，选定后回到发起选择的上下文。",
     "preserve": [
       "只切换检查器内选中的请求，不发起新请求。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -1265,7 +1248,8 @@
       }
     ],
     "context": "已有回执的展开状态；不要求新增原生路由",
-    "review": "待视觉评审 · 原生尚未迁移"
+    "review": "待视觉评审 · 原生尚未迁移",
+    "adaptation": "options"
   },
   {
     "id": "host-observation",
@@ -1291,13 +1275,9 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "定位回包字段采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "坐标保留为回包锚点，字段按名称与原始值对应，缺失值不转换成零。",
     "preserve": [
       "这是最近回包或最近采用条目的展开状态；两者身份与字段分别保持。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -1316,7 +1296,8 @@
           "30.256295"
         ],
         "technical": true,
-        "detail": "#24 · C132 · BD-09LL"
+        "detail": "#24 · C132 · BD-09LL",
+        "material": "jade"
       },
       {
         "type": "rows",
@@ -1369,6 +1350,7 @@
       }
     ],
     "context": "已有回执的展开状态；不要求新增原生路由",
-    "review": "待视觉评审 · 原生尚未迁移"
+    "review": "待视觉评审 · 原生尚未迁移",
+    "adaptation": "host"
   }
 ]

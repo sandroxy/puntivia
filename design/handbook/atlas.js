@@ -6,6 +6,18 @@
   const book = document.getElementById('book-layout');
   const glass = document.getElementById('glass-lab');
   const mount = document.getElementById('screen-mount');
+  const catalogToggle = document.getElementById('catalog-toggle');
+  function expandCatalog(open) {
+    catalogToggle.setAttribute('aria-expanded', String(open));
+    catalogToggle.querySelector('span').textContent = open ? '收起' : '展开';
+  }
+  catalogToggle.addEventListener('click', () => expandCatalog(catalogToggle.getAttribute('aria-expanded') !== 'true'));
+  const previewToggle = document.getElementById('preview-toggle');
+  previewToggle.addEventListener('click', () => {
+    const open = previewToggle.getAttribute('aria-expanded') !== 'true';
+    previewToggle.setAttribute('aria-expanded', String(open));
+    previewToggle.querySelector('b').textContent = open ? '收起' : '调整预览';
+  });
   const fields = Object.fromEntries(['state','platform','width','text','appearance','accent'].map(key => [key, document.getElementById('atlas-' + key)]));
   const defaultAccent=fields.accent.value;
   const preferences = {platform:'ios',width:'390',text:'1',appearance:'dark',accent:fields.accent.value};
@@ -24,6 +36,12 @@
     const [id, query = ''] = raw.slice(5).split('?');
     return {id, options: Object.fromEntries(new URLSearchParams(query))};
   }
+  function updateSize() {
+    const shown = Math.round(mount.getBoundingClientRect().width);
+    const size = shown && shown < Number(preferences.width) ? shown + ' LU · 适应窗口' : preferences.width + ' LU';
+    setText('stage-size', size + ' · ' + fields.platform.selectedOptions[0].textContent);
+  }
+  new ResizeObserver(updateSize).observe(mount);
   function setHash(id, state, replace = false) {
     const query = new URLSearchParams({...preferences, state});
     const hash = '#page/' + id + '?' + query;
@@ -34,8 +52,11 @@
   }
   function go(id, {back = false, catalog = false} = {}) {
     if (!pages[id]) return;
-    if (catalog) trail.length = 0;
-    else if (back) trail.pop();
+    if (catalog) {
+      trail.length = 0;
+      expandCatalog(false);
+    }
+    else if (back || trail.at(-1) === id) trail.pop();
     else if (current && current !== id) trail.push(current);
     pendingNavigation = true;
     setHash(id, remembered.get(id) || 'default');
@@ -61,6 +82,7 @@
     }
     if (!pages[parsed.id]) {
       current = null;
+      previewToggle.querySelector('span').textContent = '没有可预览的页面';
       setText('atlas-title', '未找到这个页面');
       setText('atlas-breadcrumb', parsed.id);
       setText('atlas-context', '此链接没有对应的当前页面');
@@ -73,10 +95,6 @@
     }
     Object.values(fields).forEach(control => { control.disabled = false; });
     const page = pages[parsed.id];
-    document.getElementById('atlas-accent-control').hidden=!!page.colorScheme;
-    document.getElementById('atlas-color-scheme').hidden=!page.colorScheme;
-    setText('atlas-color-scheme',page.colorSchemeName? page.colorSchemeName+' · 评审中':'');
-    fields.accent.disabled=!!page.colorScheme;
     const unavailableAccent=parsed.options.accent&&!([...fields.accent.options].some(option=>option.value===parsed.options.accent));
     if(unavailableAccent)preferences.accent=defaultAccent;
     const changedPage = current !== page.id;
@@ -88,8 +106,9 @@
     if (!page.platforms.includes(preferences.platform)) preferences.platform = page.platforms[0];
     fields.platform.querySelectorAll('option').forEach(option => { option.disabled = !page.platforms.includes(option.value); });
     for (const key of Object.keys(preferences)) fields[key].value = preferences[key];
-    fields.state.replaceChildren(...page.variants.map(state => new Option(state.label, state.id)));
-    const state = page.variants.find(s => s.id === parsed.options.state) || page.variants[0];
+    const variants = page.variants.filter(s => !s.platform || s.platform === preferences.platform);
+    fields.state.replaceChildren(...variants.map(state => new Option(state.label, state.id)));
+    const state = variants.find(s => s.id === parsed.options.state) || variants[0];
     fields.state.value = state.id;
     remembered.set(page.id, state.id);
     mount.replaceChildren(document.getElementById('screen-' + page.id).content.cloneNode(true));
@@ -101,7 +120,11 @@
       const fragment = document.createElement('template'); fragment.innerHTML = html;
       target.replaceWith(fragment.content);
     }
+    const plane = screen.querySelector(':scope > .map-plane');
+    const geometry = content.querySelector('.geometry-preview svg');
+    if (plane && geometry) plane.append(geometry);
     if (Object.hasOwn(state, 'actions')) screen.querySelector(':scope > .page-toolbar [data-header-actions], .sheet-surface > [data-header-actions], .dialog-surface > [data-header-actions]').innerHTML = state.actions;
+    screen.dataset.state = state.id;
     screen.dataset.appearance = preferences.appearance;
     screen.dataset.device = preferences.platform;
     screen.dataset.accent = preferences.accent;
@@ -109,32 +132,50 @@
     screen.querySelectorAll('[data-current-accent]').forEach(el=>{el.textContent=fields.accent.selectedOptions[0].textContent;});
     screen.querySelectorAll('[data-accent-selection] .page-choice').forEach(el=>{el.classList.toggle('selected',el.dataset.choiceAccent===preferences.accent);});
     screen.querySelectorAll('[data-platform]').forEach(el => { el.hidden = el.dataset.platform !== preferences.platform; });
+    if (page.id === 'configuration' && state.id === 'locked') {
+      screen.querySelectorAll('.active-content a, [data-header-actions] a').forEach(link => {
+        link.setAttribute('aria-disabled', 'true');
+        link.removeAttribute('href');
+        link.removeAttribute('data-open-page');
+      });
+    }
     const caller = trail.at(-1);
-    if (caller) {
+    if (caller && pages[caller]) {
       const shared = ['place-picker','coordinate-source','history-filter','history-record','history-configuration','history-raw','history-extras','request-detail','host-request-picker'].includes(page.id);
-      screen.querySelectorAll('[data-context-back]').forEach(link => { link.dataset.openPage = caller; link.href = '#page/' + caller; });
+      screen.querySelectorAll('[data-context-back]').forEach(link => {
+        link.dataset.openPage = caller;
+        link.href = '#page/' + caller;
+        link.querySelector('span').textContent = pages[caller].title;
+      });
       if (shared) screen.querySelectorAll('[data-open-page]').forEach(link => {
         if (link.dataset.openPage === page.parent) { link.dataset.openPage = caller; link.href = '#page/' + caller; link.dataset.contextBack = ''; }
       });
     }
     document.querySelector('.atlas-stage').style.setProperty('--preview-width', preferences.width + 'px');
-    setText('stage-size', preferences.width + ' LU · ' + preferences.platform.toUpperCase());
+    previewToggle.querySelector('span').textContent = [state.label, fields.platform.selectedOptions[0].textContent, fields.appearance.selectedOptions[0].textContent].join(' · ');
+    updateSize();
     setText('atlas-breadcrumb', page.groupTitle + ' / ' + page.id);
     setText('atlas-title', page.title);
-    const accentNote=unavailableAccent?(page.colorScheme?' · 此页使用统一配色，链接中的主题未采用。':' · 链接中的主题已不可用，当前显示默认主题。'):'';
-    setText('atlas-context', page.context+accentNote);
+    const stateNote = parsed.options.state && parsed.options.state !== state.id ? ' · 当前平台没有此状态，显示默认示例。' : '';
+    const accentNote=unavailableAccent?' · 链接中的主题已不可用，当前显示默认主题。':'';
+    setText('atlas-context', page.context+stateNote+accentNote);
     setText('atlas-intent', page.intent);
     list('atlas-preserve', page.preserve); list('atlas-flex', page.flex);
     const native = ['android','ios'].filter(k => page.native[k].length).map(k => (k === 'ios' ? 'iOS' : 'Android') + ' · ' + page.native[k].join(', '));
     setText('atlas-native', native.length ? native.join(' / ') : '现有页面的展开、选择或上下文状态，不新增功能。');
-    list('atlas-sources', ['design/' + page.source, ...page.sources]);
+    const designFiles = ['design/' + page.source];
+    if (page.adaptation) designFiles.push('design/pages/adaptations.json · ' + page.adaptation);
+    list('atlas-sources', [...designFiles, ...page.sources]);
     document.querySelectorAll('[data-catalog-page]').forEach(link => {
       const active = link.dataset.catalogPage === page.id;
       if (active) { link.setAttribute('aria-current', 'page'); link.closest('details').open = true; }
       else link.removeAttribute('aria-current');
     });
     document.title = page.title + ' · Puntivia 光学图志';
-    if (changedPage && pendingNavigation) document.querySelector('.atlas-workspace').scrollIntoView({block:'start', behavior:'instant'});
+    if (changedPage && pendingNavigation) {
+      if (matchMedia('(max-width:760px)').matches) window.scrollTo({top:0,behavior:'instant'});
+      else document.querySelector('.atlas-workspace').scrollIntoView({block:'start', behavior:'instant'});
+    }
     pendingNavigation = false;
     document.dispatchEvent(new Event('handbook:render'));
   }
@@ -144,12 +185,13 @@
     event.preventDefault();
     if (link.getAttribute('aria-disabled') === 'true') return;
     const id = link.dataset.openPage || link.dataset.catalogPage;
-    go(id, {catalog: !!link.dataset.catalogPage, back: link.hasAttribute('data-context-back')});
+    go(id, {catalog: !!link.dataset.catalogPage || !!link.closest('.page-dock'), back: link.hasAttribute('data-context-back')});
   });
   for (const [key, control] of Object.entries(fields)) {
     control.addEventListener('change', () => {
       if (key !== 'state') preferences[key] = control.value;
-      setHash(current, fields.state.value, true);
+      const state = pages[current].variants.find(item => item.id === fields.state.value);
+      setHash(current, state.platform && state.platform !== preferences.platform ? 'default' : state.id, true);
     });
   }
   document.getElementById('atlas-search').addEventListener('input', event => {

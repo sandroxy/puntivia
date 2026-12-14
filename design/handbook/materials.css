@@ -1,8 +1,12 @@
 /* Shared product materials. Reading surfaces never depend on live refraction. */
-.jade{position:relative;background:linear-gradient(145deg,color-mix(in srgb,var(--highlight) 9%,transparent),transparent 48%),var(--surface);border:1px solid var(--line);border-top-color:color-mix(in srgb,var(--highlight) calc(var(--opacity-edge)*100%),var(--line));border-radius:var(--dimension-radius-jade);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--highlight) calc(var(--opacity-highlight)*100%),transparent),inset -1px -1px 0 color-mix(in srgb,var(--canvas) 25%,transparent),var(--shadow-jade)}
+.jade{position:relative;background:radial-gradient(ellipse 100% 65% at 100% 0%,color-mix(in srgb,var(--reflection) calc(var(--opacity-highlight)*100%),transparent),transparent 85%),linear-gradient(115deg,var(--faceStart),var(--face) 60%,var(--faceEnd));border:1px solid var(--line);border-top-color:color-mix(in srgb,var(--reflection) calc(var(--opacity-edge)*100%),var(--line));border-radius:var(--dimension-radius-jade);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--reflection) calc(var(--opacity-highlight)*100%),transparent),inset -1px -1px 0 color-mix(in srgb,var(--canvas) 25%,transparent),var(--shadow-jade)}
 .floating{background:var(--surface);border:1px solid var(--line);border-top-color:color-mix(in srgb,var(--highlight) 40%,var(--line));border-radius:var(--dimension-radius-sheet);box-shadow:var(--shadow-sheet)}
 .flat{background:var(--surface);border-radius:0}
-.specimen,.cover-instrument{background:linear-gradient(145deg,var(--environmentTop),var(--canvas) 54%,var(--environmentBottom))}
+.specimen,.cover-instrument,.screen {
+  background:radial-gradient(ellipse 175% 135% at -90% -8%,color-mix(in srgb,var(--ambient) 34%,transparent),color-mix(in srgb,var(--ambient) 13%,transparent) 48%,transparent 82%) top center / 100% 1120px no-repeat,
+             linear-gradient(156deg,var(--environmentTop),var(--canvas) 48%,var(--environmentBottom)) top center / 100% 1250px no-repeat,
+             var(--environmentBottom);
+}
 [data-optical-root]{position:relative;isolation:isolate}
 .optical-canvas{position:absolute;z-index:5;pointer-events:none;display:block;contain:strict}
 [data-optical]{position:relative;z-index:6;color:var(--glassInk);background:var(--glassSolid);border:1px solid color-mix(in srgb,var(--highlight) 20%,var(--line));box-shadow:0 4px 24px #0000001a;border-radius:999px;isolation:isolate;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
@@ -31,4 +35,4 @@
 
 .material-stage{grid-template-columns:repeat(2,minmax(0,1fr))}.overlay-search,.overlay-controls{border-radius:999px}.overlay-controls[data-optical]{position:absolute}.map-test-stage{isolation:auto;gap:180px}.overlay-reading{z-index:auto}.map-overlay-specimen [data-optical]{z-index:6}
 
-.paper-workspace,.page-block.paper,.band-3{--focus:var(--focusOnPaper)}
+.page-block.paper{--focus:var(--focusOnPaper)}

@@ -28,17 +28,14 @@
       "示例按平台实际能力出现，Android 专属入口不出现在 iOS。",
       "进入页面不隐式发起定位或查询。"
     ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
-    ],
     "actions": [],
     "blocks": [
       {
         "type": "field",
         "id": "search",
         "label": "搜索示例",
-        "value": "按能力或名称搜索"
+        "value": "",
+        "placeholder": "按能力或名称搜索"
       },
       {
         "type": "rows",
@@ -203,7 +200,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "samples"
   },
   {
     "id": "sample-cluster",
@@ -231,13 +229,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorMapExamples.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapExamples.java"
     ],
-    "intent": "点聚合采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "用点簇示意区分聚合尺度，实测反馈与执行操作置于示意下方。",
     "preserve": [
       "聚合/热力/轨迹，独立样例图层和清理。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -380,7 +374,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "samples"
   },
   {
     "id": "sample-heat",
@@ -408,13 +403,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorMapExamples.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapExamples.java"
     ],
-    "intent": "热力图采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "以连续密度轮廓说明热力示例，保留样例边界和运行状态，不推断真实人流。",
     "preserve": [
       "聚合/热力/轨迹，独立样例图层和清理。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -557,7 +548,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "samples"
   },
   {
     "id": "sample-trace",
@@ -585,13 +577,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorMapExamples.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapExamples.java"
     ],
-    "intent": "轨迹动画采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "轨迹轮廓交代运动路径，播放控制和当前状态独立于图形，静态图也能理解。",
     "preserve": [
       "聚合/热力/轨迹，独立样例图层和清理。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -734,7 +722,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "samples"
   },
   {
     "id": "projection",
@@ -760,13 +749,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorCapabilitySamples.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorCapabilitySamples.java"
     ],
-    "intent": "百度墨卡托投影采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "先核对源点，再看投影后的平面坐标。保留轴与单位，避免当作经纬度。",
     "preserve": [
       "地点选择、坐标系、准确计算结果。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -801,7 +786,8 @@
           "3518012.206"
         ],
         "technical": true,
-        "detail": "上行为东向值，下行为北向值"
+        "detail": "上行为东向值，下行为北向值",
+        "material": "jade"
       },
       {
         "type": "text",
@@ -867,7 +853,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "samples"
   },
   {
     "id": "sdk-favorites",
@@ -893,13 +880,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorCapabilitySamples.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorCapabilitySamples.java"
     ],
-    "intent": "SDK 收藏采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "首先说明 SDK 收藏的独立范围。待添加的地点与既有条目分开，刷新留在清单侧。",
     "preserve": [
       "与应用星标独立，仅删除自身创建记录。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -997,7 +980,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "objects"
   },
   {
     "id": "sdk-favorite-delete",
@@ -1019,13 +1003,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorCapabilitySamples.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorCapabilitySamples.java"
     ],
-    "intent": "删除此 SDK 收藏采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "删除确认明确限定在 SDK 收藏中，避免误解为移除应用星标。",
     "preserve": [
       "与应用星标独立，仅删除自身创建记录。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -1055,7 +1035,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "confirmation"
   },
   {
     "id": "query-aoi",
@@ -1081,15 +1062,11 @@
       "native/ios/Sources/PuntiviaInspector/InspectorGuideSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGuideSearch.java"
     ],
-    "intent": "AOI 查询采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "以输入位置引出周围区域结果，保留区域名称与返回范围，允许多行。",
     "preserve": [
       "编辑输入立即取消旧请求并清除旧结果；不展示过期查询。",
       "AOI、建筑、上车点与天气只保留原生已实现的数量摘要；不编造服务详情页。",
       "Android 公交查询只需线路 UID；iOS 还需城市。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -1122,8 +1099,7 @@
         "values": [
           "3"
         ],
-        "unit": "条",
-        "detail": "仅展示当前能力实际返回的摘要。"
+        "unit": "条"
       }
     ],
     "variants": [
@@ -1212,7 +1188,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "samples"
   },
   {
     "id": "query-bus",
@@ -1234,15 +1211,11 @@
       "native/ios/Sources/PuntiviaInspector/InspectorGuideSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGuideSearch.java"
     ],
-    "intent": "公交线路查询采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "城市和线路标识成对输入，查询结果在操作后单独展开，线路名称不截断。",
     "preserve": [
       "编辑输入立即取消旧请求并清除旧结果；不展示过期查询。",
       "AOI、建筑、上车点与天气只保留原生已实现的数量摘要；不编造服务详情页。",
       "Android 公交查询只需线路 UID；iOS 还需城市。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -1274,10 +1247,10 @@
         "id": "result",
         "title": "查询结果",
         "values": [
-          "示例线路名称"
+          "28 路"
         ],
         "unit": "",
-        "detail": "仅展示当前能力实际返回的摘要。"
+        "detail": "杭州市 · 公交线路"
       }
     ],
     "variants": [
@@ -1366,7 +1339,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "samples"
   },
   {
     "id": "query-weather",
@@ -1388,15 +1362,11 @@
       "native/ios/Sources/PuntiviaInspector/InspectorGuideSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGuideSearch.java"
     ],
-    "intent": "天气查询采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "区划代码与天气读数分开，避免以当前设备位置替代实际查询对象。",
     "preserve": [
       "编辑输入立即取消旧请求并清除旧结果；不展示过期查询。",
       "AOI、建筑、上车点与天气只保留原生已实现的数量摘要；不编造服务详情页。",
       "Android 公交查询只需线路 UID；iOS 还需城市。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -1423,8 +1393,7 @@
         "values": [
           "5"
         ],
-        "unit": "条",
-        "detail": "仅展示当前能力实际返回的摘要。"
+        "unit": "条"
       }
     ],
     "variants": [
@@ -1513,7 +1482,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "samples"
   },
   {
     "id": "query-pickup",
@@ -1535,15 +1505,11 @@
       "native/ios/Sources/PuntiviaInspector/InspectorGuideSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGuideSearch.java"
     ],
-    "intent": "推荐上车点采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "输入地点与推荐上车结果分层，先读推荐点，再核对返回的补充信息。",
     "preserve": [
       "编辑输入立即取消旧请求并清除旧结果；不展示过期查询。",
       "AOI、建筑、上车点与天气只保留原生已实现的数量摘要；不编造服务详情页。",
       "Android 公交查询只需线路 UID；iOS 还需城市。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -1576,8 +1542,7 @@
         "values": [
           "2"
         ],
-        "unit": "条",
-        "detail": "仅展示当前能力实际返回的摘要。"
+        "unit": "条"
       }
     ],
     "variants": [
@@ -1666,7 +1631,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "samples"
   },
   {
     "id": "query-district",
@@ -1688,15 +1654,11 @@
       "native/ios/Sources/PuntiviaInspector/InspectorGuideSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGuideSearch.java"
     ],
-    "intent": "行政区划采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "城市与区域词限定查询范围，行政区划名称优先于辅助代码。",
     "preserve": [
       "编辑输入立即取消旧请求并清除旧结果；不展示过期查询。",
       "AOI、建筑、上车点与天气只保留原生已实现的数量摘要；不编造服务详情页。",
       "Android 公交查询只需线路 UID；iOS 还需城市。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -1729,8 +1691,7 @@
         "values": [
           "杭州市"
         ],
-        "unit": "",
-        "detail": "仅展示当前能力实际返回的摘要。"
+        "unit": ""
       }
     ],
     "variants": [
@@ -1819,7 +1780,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "samples"
   },
   {
     "id": "query-indoor-poi",
@@ -1840,15 +1802,11 @@
       "native/ios/Sources/PuntiviaInspector/InspectorGuideSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGuideSearch.java"
     ],
-    "intent": "室内地点查询采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "建筑标识先于室内关键词，两者共同限定结果，避免误读为全城检索。",
     "preserve": [
       "编辑输入立即取消旧请求并清除旧结果；不展示过期查询。",
       "AOI、建筑、上车点与天气只保留原生已实现的数量摘要；不编造服务详情页。",
       "Android 公交查询只需线路 UID；iOS 还需城市。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -1881,8 +1839,7 @@
         "values": [
           "4"
         ],
-        "unit": "条",
-        "detail": "仅展示当前能力实际返回的摘要。"
+        "unit": "条"
       }
     ],
     "variants": [
@@ -1971,7 +1928,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "samples"
   },
   {
     "id": "query-building",
@@ -1993,15 +1951,11 @@
       "native/ios/Sources/PuntiviaInspector/InspectorGuideSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGuideSearch.java"
     ],
-    "intent": "建筑物查询采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "输入坐标与建筑结果上下对照，缺失建筑时不补造名称或轮廓。",
     "preserve": [
       "编辑输入立即取消旧请求并清除旧结果；不展示过期查询。",
       "AOI、建筑、上车点与天气只保留原生已实现的数量摘要；不编造服务详情页。",
       "Android 公交查询只需线路 UID；iOS 还需城市。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -2034,8 +1988,7 @@
         "values": [
           "2"
         ],
-        "unit": "条",
-        "detail": "仅展示当前能力实际返回的摘要。"
+        "unit": "条"
       }
     ],
     "variants": [
@@ -2124,7 +2077,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "samples"
   },
   {
     "id": "hotspot",
@@ -2149,13 +2103,9 @@
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorHotspotSample.swift"
     ],
-    "intent": "热点与网络状态采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "将主动读取与已有网络事实分开，Wi-Fi 信息独立呈现，缺失与空值各自可辨。",
     "preserve": [
       "主动启动、完成与离页释放，不解释为网络质量。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -2321,7 +2271,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "samples"
   },
   {
     "id": "startup",
@@ -2347,14 +2298,10 @@
       "native/ios/Sources/PuntiviaInspector/InspectorCapabilitySamples.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorCapabilitySamples.java"
     ],
-    "intent": "下次启动设置采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "以冷启动选项和生效时机组成一组，状态明确是否已应用于本进程。",
     "preserve": [
       "仅独立应用具有此策略时显示入口；宿主嵌入场景不伪造该能力。",
       "即时修改的是安排状态，不声称当前进程已经冷启动。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -2413,7 +2360,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "samples"
   },
   {
     "id": "stored-position",
@@ -2435,13 +2383,9 @@
     "sources": [
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorLocationSamples.java"
     ],
-    "intent": "SDK 缓存位置采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "先交代 SDK 缓存来源，时间与位置并列供核对，防止误认为实时结果。",
     "preserve": [
       "Android专属，原采样与读取时刻。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -2476,7 +2420,8 @@
           "30.256295"
         ],
         "technical": true,
-        "detail": "坐标系按 SDK 已保存值显示"
+        "detail": "坐标系按 SDK 已保存值显示",
+        "material": "jade"
       },
       {
         "type": "rows",
@@ -2545,7 +2490,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "samples"
   },
   {
     "id": "offline-location",
@@ -2567,13 +2513,9 @@
     "sources": [
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorLocationSamples.java"
     ],
-    "intent": "离线定位请求采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "单独表现提交与回调结果。位置和来源仅在实际返回时可读。",
     "preserve": [
       "Android专属，提交返回码与离线回包分别显示。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -2622,7 +2564,8 @@
           "120.158223",
           "30.256295"
         ],
-        "technical": true
+        "technical": true,
+        "material": "jade"
       },
       {
         "type": "rows",
@@ -2715,7 +2658,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "samples"
   },
   {
     "id": "reminder",
@@ -2737,14 +2681,10 @@
     "sources": [
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorLocationSamples.java"
     ],
-    "intent": "位置提醒采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "将地点与提醒半径放在操作之前，结果状态说明本次请求的去向。",
     "preserve": [
       "仅 Android SDK 提供此入口；目标和半径保留实际校验。",
       "停止与离开时遵循现有前台示例生命周期。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -2765,7 +2705,8 @@
         "id": "radius",
         "label": "提醒半径",
         "value": "500",
-        "unit": "m"
+        "unit": "m",
+        "mono": true
       },
       {
         "type": "actions",
@@ -2857,7 +2798,8 @@
               "label": "提醒半径",
               "value": "-5",
               "unit": "m",
-              "error": "请输入有效的正数半径。"
+              "error": "请输入有效的正数半径。",
+              "mono": true
             }
           ]
         }
@@ -2865,7 +2807,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "samples"
   },
   {
     "id": "web",
@@ -2887,13 +2830,9 @@
     "sources": [
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorWebLocation.java"
     ],
-    "intent": "网页定位助手采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "先说明网页定位的使用范围，再显示打开操作和当前状态，避免进入页面即请求。",
     "preserve": [
       "Android专属，宿主协作与实际权限条件。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -2930,7 +2869,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "samples"
   },
   {
     "id": "web-assistant",
@@ -2950,14 +2890,10 @@
     "sources": [
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorWebLocation.java"
     ],
-    "intent": "网页定位助手采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "网页请求与返回内容分区，结果保留来源及失败信息，便于返回上级对照。",
     "preserve": [
       "只允许内置文档使用定位助手；不引入外部网址输入。",
       "关闭或撤回隐私同意后解绑、释放网页及定位资源。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -3020,6 +2956,7 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "confirmation"
   }
 ]

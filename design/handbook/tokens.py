@@ -87,21 +87,7 @@ class Tokens:
             for mode, roles in appearances.items():
                 declarations = [f"--{role}: {self.css_value(f'color.accent.{accent}.{mode}.{role}')};" for role in roles]
                 chunks.append(f'[data-appearance="{mode}"][data-accent="{accent}"] {{\n' + '\n'.join(declarations) + '\n}')
-        for scheme, appearances in self.document['color']['scheme'].items():
-            for mode, roles in appearances.items():
-                declarations = [f"--{role}: {self.css_value(f'color.scheme.{scheme}.{mode}.{role}')};" for role in roles]
-                chunks.append(f'[data-appearance="{mode}"][data-color-scheme="{scheme}"] {{\n' + '\n'.join(declarations) + '\n}')
         return "\n".join(chunks)
-
-    def scheme_contrast_rows(self):
-        rows=[]
-        for scheme, appearances in self.document['color']['scheme'].items():
-            for mode, roles in appearances.items():
-                def name(role):
-                    return f'color.scheme.{scheme}.{mode}.{role}' if role in roles else f'color.{mode}.{role}'
-                for fg,bg,minimum in [('onAction','action',4.5),('onSwitch','switchOn',4.5),('switchOn','surface',3),('onAccentSoft','accentSoft',4.5),('accentInk','surface',4.5),('glassSelected','glassSolidSelected',4.5),('focus','surface',3),('focus','raised',3),('focusOnPaper','paper',3),('accentBorder','accentSoft',3)]:
-                    rows.append((scheme,mode,fg,bg,self.contrast(name(fg),name(bg)),minimum))
-        return rows
 
     def accent_contrast_rows(self):
         rows=[]
@@ -111,7 +97,7 @@ class Tokens:
                 pairs=[('onAction','action',4.5),('onAccentSoft','accentSoft',4.5)]
                 for fg,bg,minimum in pairs:
                     rows.append((accent,mode,fg,bg,self.contrast(prefix+fg,prefix+bg),minimum))
-                for fg,backgrounds,minimum in [('accentInk',['canvas','surface','raised'],4.5),('glassSelected',['glassSolidSelected'],4.5),('focus',['canvas','surface','raised'],3),('focusOnPaper',['paper'],3),('accentBorder',['canvas','surface'],3)]:
+                for fg,backgrounds,minimum in [('accentInk',['canvas','surface','raised','face','faceStart','faceEnd'],4.5),('glassSelected',['glassSolidSelected'],4.5),('focus',['canvas','surface','raised'],3),('focusOnPaper',['paper'],3),('accentBorder',['canvas','surface'],3)]:
                     for bg in backgrounds:
                         rows.append((accent,mode,fg,bg,self.contrast(prefix+fg,f'color.{mode}.{bg}'),minimum))
         return rows
@@ -127,7 +113,9 @@ class Tokens:
     def contrast_rows(self):
         rows=[]
         for mode in ("dark","light"):
-            for fg,bg in [("ink","canvas"),("ink","surface"),("secondary","surface"),("muted","surface"),("onAction","action"),("onPaper","paper"),("danger","surface"),("warning","surface"),("success","surface"),("info","surface"),("glassInk","glassSolid"),("glassSelected","glassSolidSelected")]:
+            pairs = [("ink","canvas"),("ink","surface"),("secondary","surface"),("muted","surface"),("onAction","action"),("onSwitch","switchOn"),("onPaper","paper"),("danger","surface"),("warning","surface"),("success","surface"),("info","surface"),("glassInk","glassSolid"),("glassSelected","glassSolidSelected")]
+            pairs += [(ink,bg) for ink in ('ink','secondary','muted','etch') for bg in ('environmentTop','environmentBottom','faceStart','face','faceEnd')]
+            for fg,bg in pairs:
                 ratio=self.contrast(f"color.{mode}.{fg}",f"color.{mode}.{bg}")
                 rows.append((mode,fg,bg,ratio))
         return rows

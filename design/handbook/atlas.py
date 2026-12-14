@@ -20,8 +20,18 @@ GROUPS = {
 
 def load(root):
     pages = []
+    adaptation = json.loads((root / 'pages/adaptations.json').read_text())
     for group in GROUPS:
-        pages.extend(json.loads((root / 'pages' / (group + '.json')).read_text()))
+        members = json.loads((root / 'pages' / (group + '.json')).read_text())
+        if any(page.get('group') != group for page in members):
+            raise ValueError('Page declared in the wrong group file: ' + group)
+        pages.extend(members)
+    for page in pages:
+        policy = page.get('adaptation')
+        if policy:
+            if policy not in adaptation:
+                raise ValueError(f"Unknown adaptation for {page['id']}: {policy}")
+            page['flex'] = [*adaptation[policy], *page.get('flex', [])]
     return pages
 
 
@@ -55,9 +65,11 @@ def validate(pages, root, actual, coverage):
         prefix = page['id'] + ': '
         if not re.fullmatch(r'[a-z][a-z0-9-]+', page['id']):
             raise ValueError(prefix + 'Invalid page ID')
+        if not page['platforms'] or not set(page['platforms']) <= {'android', 'ios'}:
+            raise ValueError(prefix + 'Unknown platform')
         if page['parent'] and page['parent'] not in known:
             raise ValueError(prefix + 'Unknown parent')
-        if not page['sources'] or not page['preserve'] or not page['intent'] or not page['blocks']:
+        if not all(page.get(key) for key in ('sources','preserve','intent','blocks','flex')):
             raise ValueError(prefix + 'Missing design or functional source')
         for path in page['sources']:
             if not (root.parent / path).is_file():
@@ -67,9 +79,11 @@ def validate(pages, root, actual, coverage):
         if len(block_ids) != len(set(block_ids)):
             raise ValueError(prefix + 'Duplicate base block IDs')
         states = page['variants']
-        if not states or states[0]['id'] != 'default' or len({s['id'] for s in states}) != len(states):
+        if not states or states[0]['id'] != 'default' or 'platform' in states[0] or len({s['id'] for s in states}) != len(states):
             raise ValueError(prefix + 'Invalid state IDs')
         for state in states:
+            if 'platform' in state and state['platform'] not in page['platforms']:
+                raise ValueError(prefix + 'Variant on unsupported platform: ' + state['id'])
             if not set(state['replace']).issubset(block_ids):
                 raise ValueError(prefix + 'State references an absent block: ' + state['id'])
             result = [x for b in page['blocks'] for x in state['replace'].get(b.get('id'), [b])]
@@ -77,6 +91,10 @@ def validate(pages, root, actual, coverage):
             if any(count > 1 for count in counts.values()):
                 raise ValueError(prefix + 'State has duplicate block IDs: ' + state['id'])
         for item in walk(page):
+            if item.get('type') == 'field' and item.get('unit') and str(item.get('value', '')).endswith(item['unit']):
+                raise ValueError(prefix + 'Keep the unit separate from the field value')
+            if item.get('type') == 'comparison' and (len(item['columns']) != 2 or not item['items']):
+                raise ValueError(prefix + 'A comparison needs two columns and at least one change')
             if 'target' in item and item['target'] not in known:
                 raise ValueError(prefix + 'Unknown link: ' + item['target'])
     for platform, required in zip(('android', 'ios'), actual):
@@ -95,7 +113,7 @@ def validate(pages, root, actual, coverage):
     print(f'Validated {len(pages)} page concepts and {sum(len(p["variants"]) for p in pages)} states; source contract covers {len(source_paths)} files.')
 
 
-def render(pages, icons, accents, default_accent, color_schemes):
+def render(pages, icons, accents, default_accent):
     index = {p['id']: p for p in pages}
     templates, data, navigation = [], {}, []
     for group, label in GROUPS.items():
@@ -112,11 +130,11 @@ def render(pages, icons, accents, default_accent, color_schemes):
         metadata = {k: v for k, v in page.items() if k not in ('blocks', 'actions', 'variants')}
         metadata['source'] = 'pages/' + page['group'] + '.json'
         metadata['groupTitle'] = GROUPS[page['group']]
-        if page.get('colorScheme'):
-            metadata['colorSchemeName'] = color_schemes[page['colorScheme']]['name']
         metadata['variants'] = []
         for state in page['variants']:
             rendered = {'id': state['id'], 'label': state['label'], 'replace': {key: icons(screens.blocks(value)) for key, value in state['replace'].items()}}
+            if 'platform' in state:
+                rendered['platform'] = state['platform']
             if 'actions' in state:
                 rendered['actions'] = icons(''.join(screens.action(x) for x in state['actions']))
             metadata['variants'].append(rendered)
@@ -127,18 +145,20 @@ def render(pages, icons, accents, default_accent, color_schemes):
     shell = f'''<div id="page-atlas" hidden>
       <aside class="atlas-catalog" aria-label="页面目录">
         <div class="atlas-name"><span>OPTICAL ATLAS</span><h1>光学图志</h1><p>{count} 个页面与子状态 · {state_count} 个状态视图</p></div>
-        <label class="catalog-search"><span class="sr-only">搜索页面</span><input id="atlas-search" type="search" placeholder="搜索页面、状态或能力" autocomplete="off"></label>
-        <nav>{''.join(navigation)}</nav><p id="catalog-empty" hidden>没有匹配项。</p>
+        <button type="button" id="catalog-toggle" aria-expanded="false" aria-controls="catalog-panel">页面目录 · {count} <span>展开</span></button>
+        <div id="catalog-panel"><label class="catalog-search"><span class="sr-only">搜索页面</span><input id="atlas-search" type="search" placeholder="搜索页面、状态或能力" autocomplete="off"></label>
+        <nav>{''.join(navigation)}</nav><p id="catalog-empty" hidden>没有匹配项。</p></div>
       </aside>
       <div class="atlas-workspace">
         <header class="atlas-heading"><div><p id="atlas-breadcrumb"></p><h2 id="atlas-title"></h2></div><span class="review-stamp">视觉评审稿<br>原生尚未迁移</span></header>
-        <div class="atlas-controls" aria-label="效果预览控制">
+        <button type="button" id="preview-toggle" aria-expanded="false" aria-controls="preview-controls"><span></span><b>调整预览</b></button>
+        <div class="atlas-controls" id="preview-controls" aria-label="效果预览控制">
           <label class="state-control">状态<select id="atlas-state"></select></label>
           <label>平台<select id="atlas-platform"><option value="ios">iOS</option><option value="android">Android</option></select></label>
           <label>宽度<select id="atlas-width"><option value="390">390</option><option value="320">320</option><option value="430">430</option></select></label>
           <label>文字<select id="atlas-text"><option value="1">100%</option><option value="1.3">130%</option></select></label>
           <label>外观<select id="atlas-appearance"><option value="dark">深色</option><option value="light">浅色</option></select></label>
-          <label id="atlas-accent-control">主题色<select id="atlas-accent">{accent_options}</select></label><span id="atlas-color-scheme" hidden></span><a class="atlas-accent-link" href="#accents">配色说明 →</a>
+          <label id="atlas-accent-control">主题色<select id="atlas-accent">{accent_options}</select></label><a class="atlas-accent-link" href="#accents">配色说明 →</a>
         </div>
         <div class="atlas-composition"><div class="atlas-stage"><div class="stage-caption"><span>完整概念 · 可纵向阅读</span><span id="stage-size">390 LU</span></div><div id="screen-mount"></div><p class="optical-status" id="atlas-material-status" role="status"></p><p class="stage-note">示例数据 · 点击入口可对照相关页面<br>业务状态从上方切换；操作按钮与表单不发起真实请求。</p></div>
           <aside class="atlas-notes" aria-label="设计与实现边界"><p id="atlas-context"></p><section><h3>构图理由</h3><p id="atlas-intent"></p></section><section><h3>必须保持</h3><ul id="atlas-preserve"></ul></section><section><h3>允许适配</h3><ul id="atlas-flex"></ul></section><section class="atlas-source"><h3>功能依据</h3><p id="atlas-native"></p><details><summary>查看真实代码与设计源</summary><ul id="atlas-sources"></ul></details></section><a href="#validation" class="atlas-rule-link">阅读更新与偏移判定规则 →</a></aside>

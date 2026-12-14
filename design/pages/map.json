@@ -22,15 +22,11 @@
       "native/ios/Sources/PuntiviaInspector/InspectorMapContext.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapContext.java"
     ],
-    "intent": "让真实地图保持主场，应用界面集中为顶部搜索、侧边工具和一整块玉色读数面。暖光只落在定位操作与读数边缘。",
+    "intent": "让真实地图占据主视野。悬浮控件负责移动与查找，坐标和时间收在稳定读数面上。无定位时撤下点标，保留等待或权限原因。",
     "preserve": [
       "底图、道路、公交颜色与 SDK 归属保持官方呈现。",
       "设备点、选点和当前卡片始终对应同一个明确上下文。",
       "比例尺与归属位置独立于卡片高度。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -46,7 +42,7 @@
           "E",
           "N"
         ],
-        "detail": "WGS-84 · 经度在前，纬度在后",
+        "detail": "WGS-84 · 经度 / 纬度",
         "actions": [
           {
             "label": "复制坐标",
@@ -129,7 +125,7 @@
               "type": "notice",
               "id": "live",
               "text": "位置已过期",
-              "detail": "最后收到 14:30:12；保留旧坐标并明确标记。",
+              "detail": "最后收到 14:30:12。上方为上次有效位置。",
               "tone": "warning"
             },
             {
@@ -176,7 +172,7 @@
               "type": "notice",
               "id": "live",
               "text": "未能取得新位置",
-              "detail": "保留现有位置；错误详情展示实际请求原因。",
+              "detail": "本次定位超时。上方保留上次有效位置。",
               "tone": "danger"
             },
             {
@@ -195,7 +191,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "map"
   },
   {
     "id": "map-expanded",
@@ -220,15 +217,11 @@
       "native/ios/Sources/PuntiviaInspector/InspectorMapContext.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapContext.java"
     ],
-    "intent": "设备位置详情采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "主坐标保持原位，精度刻度与采样、接收时刻按阅读顺序向下展开。收起后仍回到同一设备位置。",
     "preserve": [
       "摘要和展开详情属于同一个设备位置。",
       "采样与接收分开，未知字段不补零。",
       "展开只改变面板，不自动缩放或移动地图。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -244,7 +237,7 @@
           "E",
           "N"
         ],
-        "detail": "WGS-84 · 经度在前，纬度在后",
+        "detail": "WGS-84 · 经度 / 纬度",
         "actions": [
           {
             "label": "复制坐标",
@@ -252,8 +245,8 @@
             "icon": "copy"
           },
           {
-            "label": "查看详情",
-            "target": "map-expanded",
+            "label": "收起详情",
+            "target": "map",
             "style": "secondary"
           }
         ],
@@ -267,7 +260,10 @@
           "±18"
         ],
         "unit": "m",
-        "scale": true
+        "scale": {
+          "max": 50,
+          "reading": 18
+        }
       },
       {
         "type": "rows",
@@ -300,7 +296,7 @@
           },
           {
             "label": "卫星观测",
-            "value": "依实际回包显示"
+            "value": "未提供"
           }
         ]
       },
@@ -359,7 +355,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "map"
   },
   {
     "id": "map-selected",
@@ -384,15 +381,11 @@
       "native/ios/Sources/PuntiviaInspector/InspectorMapContext.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapContext.java"
     ],
-    "intent": "地图选点采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "先识别选中点及其来源，再提供地点操作。参考范围和回到设备位置分列，避免把选点当成实时定位。",
     "preserve": [
       "摘要、地址和复制均切换到所选点；设备点仍独立更新。",
       "只有添加星标后，临时选点才进入对象总集。",
       "新鲜设备位置可回到设备；无新鲜设备位置时就地结束选点。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -508,7 +501,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "map"
   },
   {
     "id": "map-radius",
@@ -533,13 +527,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorMapContext.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapContext.java"
     ],
-    "intent": "参考半径采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "让半径与米共用一条输入线。范围说明放在下方，输入失败时紧贴数值说明原因。",
     "preserve": [
       "设备、临时点、绘制物、星标、历史、路线各自真实上下文。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -559,7 +549,8 @@
         "id": "radius",
         "label": "半径",
         "value": "1000",
-        "unit": "m"
+        "unit": "m",
+        "mono": true
       },
       {
         "type": "text",
@@ -584,7 +575,8 @@
               "label": "半径",
               "value": "-5",
               "unit": "m",
-              "error": "请输入有效的正数半径。"
+              "error": "请输入有效的正数半径。",
+              "mono": true
             }
           ]
         }
@@ -592,7 +584,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "parameters-list"
   },
   {
     "id": "map-shape",
@@ -617,15 +610,11 @@
       "native/ios/Sources/PuntiviaInspector/InspectorMapContext.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapContext.java"
     ],
-    "intent": "选中绘制对象采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "对象轮廓与可测量的量值配对，编辑和管理置后。点、线、圆与多边形各自只展示适用操作。",
     "preserve": [
       "列表和地图使用同一个对象身份。",
       "面积是几何结果，不能暗示围栏事件。",
       "选中只强调轮廓和锚点，不改变地理位置。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -769,7 +758,11 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "geometry",
+    "flex": [
+      "为安全区、归属标识和比例尺让出位置，可缩短悬浮控件间距或调节面板高度。"
+    ]
   },
   {
     "id": "map-route",
@@ -794,14 +787,10 @@
       "native/ios/Sources/PuntiviaInspector/InspectorMapContext.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapContext.java"
     ],
-    "intent": "地图路线摘要采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "跨线路共用时长与距离层级，下接分段顺序。线路本色由提供方决定，移除路线与查看操作分开。",
     "preserve": [
       "卡片与地图所选方案一致；切换方案不丢失其他查询结果。",
       "公交色仅取官方匹配结果，保留既有回退逻辑。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -821,14 +810,13 @@
         "items": [
           {
             "duration": "38 min",
-            "detail": "当前位置 → 杭州东站",
+            "detail": "湖滨公园 → 杭州东站",
             "legs": [
               "步行",
               "地铁 1 号线",
               "地铁 4 号线"
             ],
-            "target": "route-detail",
-            "note": "线路色取 SDK 原始数据，示例不定义配色"
+            "target": "route-detail"
           }
         ]
       },
@@ -867,7 +855,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "map"
   },
   {
     "id": "map-history",
@@ -892,14 +881,10 @@
       "native/ios/Sources/PuntiviaInspector/InspectorMapContext.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapContext.java"
     ],
-    "intent": "地图中的历史记录采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "用明确的历史标题和两组时间隔开实时定位。原始坐标、坐标系与记录入口共同保留证据。",
     "preserve": [
       "历史位置保留历史身份和时间，不能显示为当前位置。",
       "原坐标和坐标系可查看、复制；转换失败时保留记录。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -985,6 +970,7 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "map"
   }
 ]

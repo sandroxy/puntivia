@@ -20,14 +20,10 @@
       "native/ios/Sources/PuntiviaInspector/InspectorDrawing.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawing.java"
     ],
-    "intent": "地图绘制与编辑采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "正在编辑的几何形状决定标题、预览和可调属性。撤销、取消与完成共同留在编辑区末端。",
     "preserve": [
       "撤销、取消、完成始终可达；取消编辑恢复原对象。",
       "顶点和圆半径仍使用现有几何校验。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -128,6 +124,15 @@
                 }
               ]
             }
+          ],
+          "mode": [
+            {
+              "type": "notice",
+              "id": "mode",
+              "text": "正在绘制圆形",
+              "detail": "在地图上选择圆心并调整半径。",
+              "tone": "info"
+            }
           ]
         }
       },
@@ -155,6 +160,15 @@
                   "target": "drawing-vertices"
                 }
               ]
+            }
+          ],
+          "mode": [
+            {
+              "type": "notice",
+              "id": "mode",
+              "text": "正在绘制折线",
+              "detail": "依次添加顶点，至少需要两个点。",
+              "tone": "info"
             }
           ]
         }
@@ -184,6 +198,15 @@
                 }
               ]
             }
+          ],
+          "mode": [
+            {
+              "type": "notice",
+              "id": "mode",
+              "text": "正在绘制点",
+              "detail": "将地图中心对准需要标记的位置。",
+              "tone": "info"
+            }
           ]
         }
       },
@@ -205,7 +228,11 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "drawing",
+    "flex": [
+      "为安全区、归属标识和比例尺让出位置，可缩短悬浮控件间距或调节面板高度。"
+    ]
   },
   {
     "id": "drawing-vertices",
@@ -228,13 +255,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorDrawing.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawing.java"
     ],
-    "intent": "调整顶点采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "顺序编号与坐标同读，调整操作靠近顶点清单，避免序号和原始位置失去对应。",
     "preserve": [
       "点/线/面/圆、准星、顶点、半径、撤销与取消。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -296,7 +319,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "objects"
   },
   {
     "id": "drawing-radius",
@@ -319,13 +343,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorDrawing.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawing.java"
     ],
-    "intent": "调整圆形半径采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "让米数成为唯一编辑焦点，保留对圆心和半径适用范围的说明。",
     "preserve": [
       "点/线/面/圆、准星、顶点、半径、撤销与取消。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -345,7 +365,8 @@
         "id": "circle-radius",
         "label": "半径",
         "value": "1000",
-        "unit": "m"
+        "unit": "m",
+        "mono": true
       },
       {
         "type": "text",
@@ -362,7 +383,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "objects"
   },
   {
     "id": "objects",
@@ -392,10 +414,6 @@
     "preserve": [
       "点线面圆、改名、星标、删除、独立命中区。"
     ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
-    ],
     "actions": [],
     "blocks": [
       {
@@ -420,25 +438,29 @@
             "value": "18,420 m²",
             "target": "map-shape",
             "stamp": "面",
-            "detail": "5 个顶点 · 已星标"
+            "detail": "5 个顶点 · 已星标",
+            "shape": "polygon"
           },
           {
             "label": "步行记录线",
             "target": "map-shape",
             "stamp": "线",
-            "detail": "4 个顶点 · 本次会话"
+            "detail": "4 个顶点 · 本次会话",
+            "shape": "line"
           },
           {
             "label": "参考范围",
             "target": "map-shape",
             "stamp": "圆",
-            "detail": "半径 1000 m · 已星标"
+            "detail": "半径 1000 m · 已星标",
+            "shape": "circle"
           },
           {
             "label": "集合点",
             "target": "map-selected",
             "stamp": "点",
-            "detail": "BD-09LL · 本次会话"
+            "detail": "BD-09LL · 本次会话",
+            "shape": "point"
           }
         ]
       },
@@ -540,7 +562,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "objects"
   },
   {
     "id": "object-kind",
@@ -562,13 +585,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorDrawingList.swift",
       "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift"
     ],
-    "intent": "新建对象采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "用同级选择区确定几何类型，再单独给出开始绘制操作，防止误以为已经创建对象。",
     "preserve": [
       "点线面圆、改名、星标、删除、独立命中区。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -611,7 +630,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "objects"
   },
   {
     "id": "object-rename",
@@ -633,14 +653,10 @@
       "native/ios/Sources/PuntiviaInspector/InspectorDrawingList.swift",
       "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift"
     ],
-    "intent": "对象名称采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "名称与现有对象身份相邻，避免重命名时失去对象上下文。",
     "preserve": [
       "iOS 保留系统输入确认界面；示例规定内容层级，不替换系统弹窗样式。",
       "改名不能改写原始坐标。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -676,7 +692,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "objects"
   },
   {
     "id": "object-delete",
@@ -698,13 +715,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorDrawingList.swift",
       "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift"
     ],
-    "intent": "删除对象采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "明确单一对象的删除范围，危险操作与可撤回的取消选择并列。",
     "preserve": [
       "点线面圆、改名、星标、删除、独立命中区。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -734,7 +747,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "confirmation"
   },
   {
     "id": "objects-clear",
@@ -756,13 +770,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorDrawingList.swift",
       "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift"
     ],
-    "intent": "清除未星标对象采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "首先说明仅清除未星标对象。破坏性动作单独着色，避免与删除单个对象混用。",
     "preserve": [
       "点线面圆、改名、星标、删除、独立命中区。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -792,7 +802,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "confirmation"
   },
   {
     "id": "object-coordinates",
@@ -814,13 +825,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorDrawingList.swift",
       "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift"
     ],
-    "intent": "对象原始坐标采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "基准在顶点序列之前，依原始顺序逐对排列坐标，便于复制与查错。",
     "preserve": [
       "原始坐标和地图显示坐标分开，未编辑顶点不因改名或星标流转而改写。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -885,7 +892,8 @@
     ],
     "context": "对象坐标展开状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "coordinates"
   },
   {
     "id": "stars",
@@ -910,13 +918,9 @@
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorStarsPage.swift"
     ],
-    "intent": "星标采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "以检索引出已保存的对象，星标管理与翻页独立，便于回看选择范围。",
     "preserve": [
       "同一对象身份、搜索分页、原始坐标、取消星标仍留本会话。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -924,7 +928,8 @@
         "type": "field",
         "id": "search",
         "label": "搜索星标",
-        "value": "名称或地址"
+        "value": "",
+        "placeholder": "名称或地址"
       },
       {
         "type": "results",
@@ -935,13 +940,15 @@
             "label": "湖滨范围",
             "target": "map-shape",
             "stamp": "面",
-            "detail": "BD-09LL · 5 个顶点"
+            "detail": "BD-09LL · 5 个顶点",
+            "shape": "polygon"
           },
           {
             "label": "参考范围",
             "target": "map-shape",
             "stamp": "圆",
-            "detail": "WGS-84 · 半径 1000 m"
+            "detail": "WGS-84 · 半径 1000 m",
+            "shape": "circle"
           }
         ]
       },
@@ -1030,7 +1037,8 @@
     ],
     "intro": "",
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移"
+    "review": "待视觉评审 · 原生尚未迁移",
+    "adaptation": "objects"
   },
   {
     "id": "geometry",
@@ -1056,13 +1064,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorRegionGeometry.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRegionGeometry.java"
     ],
-    "intent": "区域关系采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "把区域轮廓和面积当作同一对象，判断地点与结论紧接其后，避免把判断结果当成面积量值。",
     "preserve": [
       "原区域、面积、点包含；不是围栏事件。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -1079,7 +1083,8 @@
         "values": [
           "18,420"
         ],
-        "unit": "m²"
+        "unit": "m²",
+        "material": "jade"
       },
       {
         "type": "rows",
@@ -1170,6 +1175,7 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "geometry"
   }
 ]

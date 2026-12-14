@@ -23,15 +23,15 @@
       "native/ios/Sources/PuntiviaInspector/InspectorTaskMenu.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTaskMenu.java"
     ],
-    "intent": "用大小不同的工作段落建立节奏：配置以玻璃承载，坐标以精确分栏表达，绘制以整幅暖纸转换阅读速度。",
+    "intent": "配置共用一个带反光的控制面。中段用刻度与文字区分坐标索引和地点任务。绘制以开放图形展示能力，星标收在一枚窄签里，给最后的监测和资源留出空间。",
     "preserve": [
-      "六组十三个入口全部可达。",
-      "各组具有不同构图；玻璃、开放分栏与暖纸各有任务。",
-      "配置摘要仅引用真实全局状态，不创造新的定位开关。"
+      "六组十三个目标独立可达，定位参数与地图配置同属全局设置。",
+      "绘制与星标保持相邻，星标也能保存地图对象。",
+      "工具页只承担导航。运行结果由地图与历史承载。"
     ],
     "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
+      "两栏内容可换行。任务名称与自己的说明保持相邻，地图配置整行可点。",
+      "窄屏可收起监测图标。地点指示线和几何图形只做功能提示，不读取位置或状态。"
     ],
     "actions": [],
     "blocks": [
@@ -41,52 +41,61 @@
         "groups": [
           {
             "label": "参数配置",
-            "headline": "当前配置",
             "items": [
               {
                 "label": "定位参数",
-                "target": "configuration"
+                "target": "configuration",
+                "hint": "精度、频率与采集选项"
               },
               {
                 "label": "地图配置",
-                "target": "map-settings"
+                "target": "map-settings",
+                "hint": "显示与交互"
               }
-            ]
+            ],
+            "id": "configuration"
           },
           {
             "label": "地址与坐标",
-            "headline": "位置的另一种语言",
             "items": [
               {
                 "label": "正地理编码",
-                "target": "geocoding"
+                "target": "geocoding",
+                "hint": "地址 → 坐标"
               },
               {
                 "label": "逆地理编码",
-                "target": "reverse-geocoding"
+                "target": "reverse-geocoding",
+                "hint": "坐标 → 地址"
               },
               {
                 "label": "坐标转换",
-                "target": "coordinate-conversion"
+                "target": "coordinate-conversion",
+                "hint": "不同坐标系之间"
               },
               {
                 "label": "两点测距",
-                "target": "distance"
+                "target": "distance",
+                "hint": "两处位置的距离"
               }
-            ]
+            ],
+            "id": "coordinates"
           },
           {
             "label": "地点与路线",
             "items": [
               {
                 "label": "地点检索",
-                "target": "search"
+                "target": "search",
+                "hint": "关键词、附近与城市"
               },
               {
                 "label": "路线规划",
-                "target": "routes"
+                "target": "routes",
+                "hint": "步行、骑行、驾车与公交"
               }
-            ]
+            ],
+            "id": "places"
           },
           {
             "label": "绘制与星标",
@@ -94,27 +103,31 @@
               {
                 "label": "地图绘制",
                 "target": "objects",
-                "icon": "spline"
+                "hint": "点、线、多边形与圆"
               },
               {
                 "label": "星标",
                 "target": "stars",
-                "icon": "star"
+                "hint": "位置与对象"
               }
-            ]
+            ],
+            "id": "drawing"
           },
           {
             "label": "定位与监测",
             "items": [
               {
                 "label": "地理围栏",
-                "target": "fences"
+                "target": "fences",
+                "hint": "边界与进出事件"
               },
               {
                 "label": "后台定位",
-                "target": "background"
+                "target": "background",
+                "hint": "任务与运行状态"
               }
-            ]
+            ],
+            "id": "monitoring"
           },
           {
             "label": "地图资源",
@@ -122,9 +135,10 @@
               {
                 "label": "离线底图",
                 "target": "offline",
-                "icon": "layers-2"
+                "hint": "城市数据与下载管理"
               }
-            ]
+            ],
+            "id": "resources"
           }
         ]
       }
@@ -137,9 +151,8 @@
       }
     ],
     "displayTitle": "空间工具",
-    "intro": "探索 · 测量 · 绘制 · 监测",
-    "context": "完整页面 · 统一配色评审",
-    "review": "待视觉评审 · 原生尚未迁移",
-    "colorScheme": "jade"
+    "intro": "探索 · 测量\n绘制 · 监测",
+    "context": "工具首页 · 十三个独立入口",
+    "review": "待视觉评审 · 原生尚未迁移"
   }
 ]

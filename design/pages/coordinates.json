@@ -29,10 +29,6 @@
       "经度在前，纬度在后；显示舍入不改变复制和计算使用的原值。",
       "结果、无结果、失败与不支持转换分别表达。"
     ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
-    ],
     "actions": [],
     "blocks": [
       {
@@ -107,7 +103,8 @@
               }
             ]
           }
-        ]
+        ],
+        "material": "jade"
       }
     ],
     "variants": [
@@ -184,8 +181,8 @@
               "type": "field",
               "id": "query",
               "label": "地址",
-              "value": "120.15,",
-              "error": "请填写完整、有效的查询条件。"
+              "value": "",
+              "error": "请输入地址。"
             }
           ],
           "result": []
@@ -194,7 +191,8 @@
     ],
     "intro": "",
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移"
+    "review": "待视觉评审 · 原生尚未迁移",
+    "adaptation": "coordinates"
   },
   {
     "id": "reverse-geocoding",
@@ -225,10 +223,6 @@
       "编辑条件后取消旧请求并清除旧结果。",
       "经度在前，纬度在后；显示舍入不改变复制和计算使用的原值。",
       "结果、无结果、失败与不支持转换分别表达。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -276,7 +270,8 @@
             "style": "secondary",
             "icon": "copy"
           }
-        ]
+        ],
+        "material": "jade"
       }
     ],
     "variants": [
@@ -363,7 +358,8 @@
     ],
     "intro": "",
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移"
+    "review": "待视觉评审 · 原生尚未迁移",
+    "adaptation": "coordinates"
   },
   {
     "id": "coordinate-conversion",
@@ -394,10 +390,6 @@
       "编辑条件后取消旧请求并清除旧结果。",
       "经度在前，纬度在后；显示舍入不改变复制和计算使用的原值。",
       "结果、无结果、失败与不支持转换分别表达。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -469,7 +461,8 @@
               }
             ]
           }
-        ]
+        ],
+        "material": "jade"
       }
     ],
     "variants": [
@@ -526,7 +519,8 @@
     ],
     "intro": "",
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移"
+    "review": "待视觉评审 · 原生尚未迁移",
+    "adaptation": "coordinates"
   },
   {
     "id": "coordinate-source",
@@ -548,13 +542,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorCoordinateTools.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorCoordinateTools.java"
     ],
-    "intent": "来源坐标系采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "原始坐标系标记保持完整，让输入基准与结果中的多个坐标系一一可辨。",
     "preserve": [
       "只选择输入坐标系，不改变全局定位坐标系。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -585,7 +575,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "options"
   },
   {
     "id": "distance",
@@ -610,13 +601,9 @@
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorPlacePicker.swift"
     ],
-    "intent": "两点测距采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "两个来源以端点线相连，交换紧邻端点。距离在独立读数面单独放大，限定为直线距离。",
     "preserve": [
       "两个独立地点上下文、直线距离、不改道路含义。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -734,6 +721,7 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "pair"
   }
 ]

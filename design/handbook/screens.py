@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from html import escape
+from pathlib import Path
 
 
 def e(value):
@@ -57,6 +58,17 @@ def row(item):
     return content
 
 
+def outline(shape):
+    # These glyphs identify tools, without implying a surveyed map or scale.
+    paths = {
+        'point': '<circle cx="22" cy="22" r="4" fill="currentColor"/><path d="M22 3v10m0 18v10M3 22h10m18 0h10"/>',
+        'circle': '<circle cx="22" cy="22" r="16"/><path d="M22 22l11-11"/><circle cx="22" cy="22" r="1.5"/>',
+        'line': '<path d="M4 32l10-17 12 10 13-16"/><circle cx="14" cy="15" r="2"/><circle cx="26" cy="25" r="2"/>',
+        'polygon': '<path d="M4 27 12 8l19 2 8 21-17 5Z" fill="currentColor" fill-opacity=".08"/><path d="m12 8 10 28 9-26" opacity=".5" stroke-dasharray="2 3"/>',
+    }
+    return f'<svg class="object-outline" aria-hidden="true" viewBox="0 0 44 44" stroke="currentColor" fill="none" stroke-width="1.25">{paths[shape]}</svg>'
+
+
 def block(b):
     kind = b['type']
     name = b.get('id', '')
@@ -70,8 +82,24 @@ def block(b):
     body = ''
     if kind == 'rows':
         body = ''.join(row(x) for x in b['items'])
+        if name in ('endpoints', 'pair'):
+            body = '<div class="endpoint-pair">' + body + '</div>'
+    elif kind == 'comparison':
+        before, after = map(e, b['columns'])
+        body = f'<table><thead><tr><th scope="col">参数</th><th scope="col">{before}</th><th scope="col">{after}</th></tr></thead><tbody>'
+        for change in b['items']:
+            body += f'<tr><th scope="row">{e(change["label"])}</th><td>{e(change["before"])}</td><td>{e(change["after"])}</td></tr>'
+        body += '</tbody></table>'
     elif kind == 'field':
-        body = f'<label class="page-field"><span>{e(b["label"])}</span><span class="field-value {"mono" if b.get("mono") else ""} {"invalid" if b.get("error") else ""}">{e(b.get("value", ""))}<small>{e(b.get("unit", ""))}</small></span></label>'
+        search = name in ('search', 'city-search', 'keyword')
+        if search:
+            classes += ' search-field'
+        value = e(b.get('value', ''))
+        if not value and b.get('placeholder'):
+            value = f'<span class="placeholder">{e(b["placeholder"])}</span>'
+        if search:
+            value = icon('search') + value
+        body = f'<label class="page-field"><span>{e(b["label"])}</span><span class="field-value {"mono" if b.get("mono") else ""} {"invalid" if b.get("error") else ""}">{value}<small>{e(b.get("unit", ""))}</small></span></label>'
         if b.get('hint') or b.get('error'):
             body += note(b.get('error') or b['hint'], 'danger' if b.get('error') else 'muted')
     elif kind in ('choices', 'segments'):
@@ -96,8 +124,13 @@ def block(b):
         body = '<div class="instrument-reading ' + ('technical ' if b.get('technical') else '') + ('textual' if textual else '') + '">'
         body += ''.join(f'<div>{e(v)}<sup>{e(b.get("units", [b.get("unit", "")]*len(values))[i])}</sup></div>' for i,v in enumerate(values))
         body += '</div>'
+        if name == 'coordinate':
+            body += graticule()
         if b.get('scale'):
-            body += '<div class="instrument-scale"><span>0</span><span>25</span><span>50 m</span></div>'
+            maximum, reading = b['scale']['max'], b['scale']['reading']
+            if not 0 <= reading <= maximum or maximum <= 0:
+                raise ValueError('Scale outside calibrated range')
+            body += f'<div class="instrument-scale" style="--reading:{reading / maximum:.6%}"><span>0</span><span>{maximum/2:g}</span><span>{maximum:g} {e(b["unit"])}</span></div>'
         if b.get('detail'):
             body += note(b['detail'])
         if b.get('actions'):
@@ -115,6 +148,8 @@ def block(b):
             tag = 'a' if item.get('target') else 'div'
             stamp = f'<span class="entry-stamp">{e(item["stamp"])}</span>' if item.get('stamp') else ''
             value = f'<span class="entry-value">{e(item["value"])}</span>' if item.get('value') else ''
+            if item.get("shape"):
+                stamp = f'<span class="entry-stamp">{outline(item["shape"])}<span class="sr-only">{e(item.get("stamp",""))}</span></span>'
             tone = item.get('tone', '')
             sequence = sequence_classes(i, len(b['items'])) if kind == 'journal' else ''
             if sequence and item.get('stamp'):
@@ -127,39 +162,40 @@ def block(b):
     elif kind == 'progress':
         for item in b['items']:
             value = item.get('value')
-            bar = f'<div class="download-track"><span style="width:{float(value)}%"></span></div>' if value is not None else ''
+            if value is not None and not 0 <= value <= 100:
+                raise ValueError('Download percentage outside 0 to 100')
+            bar = f'<div class="download-track" style="--download:{float(value)}%"><span></span></div>' if value is not None else ''
             body += f'<div class="download-item"><div class="download-heading"><strong>{e(item["label"])}</strong><span>{e(item["status"])}</span></div>{bar}{note(item.get("detail", ""))}<div class="page-actions">'+''.join(action(x) for x in item.get('actions', []))+'</div></div>'
     elif kind == 'route':
         for i,item in enumerate(b['items']):
             body += f'<a{target_attrs(item.get("target", "route-detail"))} class="route-option {"selected" if i == 0 else ""}"><div><span>方案 {i+1:02}</span><strong>{e(item["duration"])}</strong><small>{e(item["detail"])}</small></div><div class="route-line">'+''.join(f'<span class="route-badge">{e(x)}</span>' for x in item['legs'])+f'</div><p>{e(item.get("note", ""))}</p></a>'
-    elif kind == 'tools':
-        body = '<div class="tools-directory">'
-        for i,section in enumerate(b['groups']):
-            body += f'<section class="tool-band band-{i}{" jade" if i == 0 else ""}"><div class="tool-band-label">{i+1:02} / {e(section["label"])}</div>'
-            if section.get('headline'):
-                body += f'<h3>{e(section["headline"])}</h3>'
-            body += '<div class="tool-band-links">'+''.join(f'<a{target_attrs(x["target"])}><span>{e(x["label"])}</span>{icon(x.get("icon", "arrow-up-right"))}</a>' for x in section['items'])+'</div></section>'
-        body += '</div>'
     elif kind == 'geometry':
         shape = b.get('shape', 'polygon')
         shapes = {
             'point':'<circle cx="160" cy="90" r="7"/>',
             'circle':'<circle cx="160" cy="90" r="61"/>',
-            'line':'<path d="M40 130L105 60L180 110L270 45" fill="none"/>',
-            'polygon':'<path d="M62 135L90 43L210 35L268 127L180 155Z"/>',
             'cluster':'<circle cx="95" cy="75" r="22"/><circle cx="220" cy="105" r="30"/>',
             'heat':'<circle cx="130" cy="100" r="65" opacity=".2"/><circle cx="160" cy="90" r="42" opacity=".4"/>',
         }
+        vertices = {
+            'polygon': [(62,135),(90,43),(210,35),(268,127),(180,155)],
+            'line': [(40,130),(105,60),(180,110),(270,45)],
+            'circle': [(160,90),(221,90)],
+        }
+        if shape in ('polygon', 'line'):
+            points = ' '.join(f'{x},{y}' for x,y in vertices[shape])
+            shapes[shape] = f'<polyline points="{points}" fill="none"/>' if shape == 'line' else f'<polygon points="{points}"/>'
         if shape not in shapes:
             raise ValueError('Unknown geometry: '+shape)
-        body = f'<div class="geometry-preview"><svg viewBox="0 0 320 180" role="img" aria-label="{e(b.get("caption", "对象轮廓示意"))}">{shapes[shape]}<circle class="shape-anchor" cx="160" cy="90" r="3"/></svg><span>{e(b.get("caption", "对象轮廓示意"))}</span></div>'
+        anchors = ''.join(f'<circle class="shape-anchor" cx="{x}" cy="{y}" r="4"/>' for x,y in vertices.get(shape, []))
+        body = f'<div class="geometry-preview"><svg viewBox="0 0 320 180" role="img" aria-label="{e(b.get("caption", "对象轮廓示意"))}">{shapes[shape]}{anchors}</svg><span>{e(b.get("caption", "对象轮廓示意"))}</span></div>'
     elif kind == 'pagination':
         body = f'<div class="page-pagination"><span>上一页</span><span>{e(b.get("value", "1 / 8"))}</span><span>下一页</span></div>'
     elif kind == 'empty':
         body = f'<div class="page-empty">{icon(b.get("icon", "compass"))}<h3>{e(b["text"])}</h3>{note(b.get("detail", ""))}'+''.join(action(x) for x in b.get('actions', []))+'</div>'
     else:
         raise ValueError('Unknown block type: '+kind)
-    return f'<section class="{classes}"{attrs}>{title}{body}</section>'
+    return f'<section class="{classes.strip()}"{attrs}>{title}{body}</section>'
 
 
 def blocks(items):
@@ -167,36 +203,94 @@ def blocks(items):
 
 
 def dock(active):
-    return '<nav class="page-dock" data-optical="capsule" data-optical-selector="navigate" aria-label="页面底栏">'+''.join(f'<a{target_attrs(key)} class="{"active" if active == key else ""}"'+(' aria-current="page"' if active == key else '')+f'><span class="optical-ink">{icon(symbol)}<span>{label}</span></span></a>' for key,symbol,label in [('map','map','地图'),('tools','compass','工具'),('history','history','历史'),('settings','sliders-horizontal','设置')])+'</nav>'
+    return '<nav class="page-dock" data-optical="capsule" data-optical-selector="navigate" aria-label="页面底栏">'+''.join(f'<a{target_attrs(key)} class="{"active" if active == key else ""}"'+(' aria-current="page"' if active == key else '')+f'><span class="optical-ink">{icon(symbol)}<span>{label}</span></span></a>' for key,symbol,label in [('map','map','地图'),('tools','sliders-horizontal','工具'),('history','history','历史'),('settings','settings','设置')])+'</nav>'
 
 
-def header(page, compact=False):
-    back = f'<a{target_attrs(page["parent"])} data-context-back class="page-back" aria-label="查看上级页面">{icon("chevron-right")}</a>' if page.get('parent') else '<span class="page-brand">puntivia.</span>'
-    commands = ''.join(action(x) for x in page.get('actions', []))
-    return f'<div class="page-toolbar">{back}<span>{e(page.get("navTitle", page["title"]) if page.get("parent") else "")}</span><div data-header-actions>{commands}</div></div>'
+def graticule():
+    """A coordinate reference motif, deliberately without simulated measurements."""
+    return """<svg class="graticule" viewBox="0 0 120 120" fill="none" stroke="currentColor" aria-hidden="true">
+      <g transform="rotate(-24 60 60)">
+        <circle cx="60" cy="60" r="44"/><circle cx="60" cy="60" r="50" stroke-dasharray="1 4.236"/>
+        <ellipse cx="60" cy="60" rx="21" ry="44"/><ellipse cx="60" cy="60" rx="44" ry="13"/>
+        <path d="M5 60h110M60 5v110M22 38q38 16 76 0M22 82q38-16 76 0"/>
+        <path d="M64 11a50 50 0 0 1 46 49" stroke-width="2"/><circle cx="81" cy="60" r="3" fill="currentColor"/>
+      </g></svg>"""
+
+
+def directory(page):
+    groups = page['blocks'][0]['groups']
+    entries = [entry for group in groups for entry in group['items']]
+    layout = Path(__file__).with_name('tools.html').read_text()
+    markup = layout.format(
+        title=e(page['displayTitle']), intro=e(page['intro']),
+        groups={g['id']: e(g['label']) for g in groups},
+        labels={x['target']: e(x['label']) for x in entries},
+        hints={x['target']: e(x['hint']) for x in entries},
+        links={x['target']: target_attrs(x['target']) for x in entries})
+    if len(entries) != markup.count('data-tool=') or any(markup.count(target_attrs(x['target'])) != 1 for x in entries):
+        raise ValueError('Each tools destination needs exactly one link')
+    return markup
+
+
+def commands(page):
+    return ''.join(action(x) for x in page.get('actions', []))
+
+
+def header(page, pages):
+    if page.get('parent'):
+        parent = pages[page['parent']]
+        back = f'<a{target_attrs(parent["id"])} data-context-back class="page-back">{icon("chevron-right")}<span>{e(parent["title"])}</span></a>'
+    else:
+        name = {'history': 'LOGBOOK', 'settings': 'PREFERENCES'}[page['id']]
+        back = f'<p class="eyebrow">PUNTIVIA <span>/ {name}</span></p>'
+    return f'<div class="page-toolbar">{back}<div data-header-actions>{commands(page)}</div></div>'
+
+
+def heading(page):
+    intro = note(page["intro"]) if page.get("intro") else ''
+    return f'<header class="page-heading"><h2>{e(page.get("displayTitle", page["title"]))}</h2>{intro}</header>'
+
+
+def overlay(page, pages, content):
+    parent = pages[page['parent']]
+    surface = page['layout'] + '-surface'
+    # A short, inert excerpt gives context without registering hidden optical controls.
+    backdrop = blocks(parent['blocks'][:3]).replace('data-optical=', 'data-static-material=')
+    context = f'<div class="scene-underlay" aria-hidden="true" inert>{heading(parent)}{backdrop}</div>'
+    return (context + '<div class="scene-scrim"></div>'
+            f'<div class="{surface}"><span class="sheet-handle"></span>'
+            f'<div class="sheet-title"><h2>{e(page["title"])}</h2></div>'
+            f'<div class="active-content">{content}</div>'
+            f'<div class="sheet-actions" data-header-actions>{commands(page)}</div></div>')
 
 
 def screen(page, pages):
-    layout = page.get('layout', 'editorial')
-    content = blocks(page['blocks'])
-    heading = '' if layout in ('map', 'sheet', 'dialog') else f'<header class="page-heading"><span>{e(page.get("eyebrow", "PUNTIVIA / FIELDWORK"))}</span><h2>{e(page.get("displayTitle", page["title"]))}</h2>{note(page["intro"]) if page.get("intro") else ""}</header>'
+    layout = page['layout']
+    content = directory(page) if page['id'] == 'tools' else blocks(page['blocks'])
     phone = '<div class="screen-status"><span>14:32</span><span aria-hidden="true">'+icon('signal')+icon('wifi')+icon('battery-full')+'</span></div>'
     if layout in ('sheet', 'dialog'):
-        parent = pages[page['parent']]
-        underlay = header(parent) + f'<div class="underlay-heading">{e(parent["title"])}</div>' + blocks(parent['blocks'][:3])
-        surface = 'dialog-surface' if layout == 'dialog' else 'sheet-surface'
-        phone += f'<div class="scene-underlay" aria-hidden="true" inert>{underlay}</div><div class="scene-scrim"></div><div class="{surface}"><span class="sheet-handle"></span><div class="sheet-title"><h2>{e(page["title"])}</h2></div><div class="active-content">{content}</div><div class="sheet-actions" data-header-actions>'+''.join(action(x) for x in page.get('actions', []))+'</div></div>'
+        phone += overlay(page, pages, content)
     elif layout == 'map':
-        phone += '<div class="map-plane"><div class="map-neutral-label">SDK 底图区域</div><div class="map-reticle"><span></span></div></div>'
+        plane_label = 'SDK 底图与路线区域' if page['id'] == 'map-route' else 'SDK 底图区域'
+        marker = ''
+        if page['id'] in ('map', 'map-expanded'):
+            marker = '<div class="map-reticle"><span></span></div>'
+        elif page['id'] in ('map-selected', 'map-history'):
+            symbol = 'map-pin' if page['id'] == 'map-selected' else 'history'
+            marker = f'<div class="map-marker">{icon(symbol)}</div>'
+        phone += f'<div class="map-plane"><div class="map-neutral-label">{plane_label}</div>{marker}</div>'
         phone += f'<a{target_attrs("search")} class="map-search-bar" data-optical="capsule">'+icon('search')+'<span>搜索地点、坐标或地址</span></a>'
         phone += '<div class="map-tool-rail" data-optical="capsule"><button type="button" data-visual-action aria-label="放大地图">'+icon('plus')+'</button><button type="button" data-visual-action aria-label="缩小地图">'+icon('minus')+f'</button><a{target_attrs("map-settings")} aria-label="地图配置">{icon("layers-2")}</a></div>'
         phone += '<button type="button" class="map-north" data-optical="capsule" data-visual-action aria-label="恢复朝北">'+icon('compass')+'</button>'
         phone += '<div class="map-top-action"><button type="button" data-optical="capsule" data-visual-action aria-label="回到设备位置">'+icon('locate-fixed')+'</button></div>'
-        phone += f'<div class="map-reading-surface jade"><div class="active-content">{content}</div></div><div class="map-attribution"><span>比例尺位置</span><span>SDK 归属标识位置</span></div>'+dock('map')
+        phone += '<div class="map-attribution"><span>比例尺位置</span><span>SDK 归属标识位置</span></div>'
+        phone += f'<div class="map-reading-surface jade"><div class="active-content">{content}</div></div>' + dock('map')
+    elif page['id'] == 'tools':
+        phone += f'<div class="active-content">{content}</div>' + dock('tools')
     else:
-        phone += header(page) + f'<div class="screen-page-content">{heading}<div class="active-content">{content}</div></div>'
+        phone += header(page, pages) + f'<div class="screen-page-content">{heading(page)}<div class="active-content">{content}</div></div>'
         if page.get('tab'):
             phone += dock(page['tab'])
     dock_class = ' has-dock' if page.get('tab') or layout == 'map' else ''
-    scheme = f' data-color-scheme="{e(page["colorScheme"])}"' if page.get('colorScheme') else ''
-    return f'<div class="screen layout-{e(layout)}{dock_class}" data-optical-root data-appearance="dark" data-device="ios"{scheme}>{phone}</div>'
+    return (f'<div class="screen layout-{e(layout)}{dock_class}" data-optical-root data-appearance="dark" '
+            f'data-device="ios" data-group="{e(page["group"])}" data-page="{e(page["id"])}">{phone}</div>')

@@ -23,15 +23,11 @@
       "native/ios/Sources/PuntiviaInspector/InspectorGeofencePage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGeofencePage.java"
     ],
-    "intent": "以任务状态统领区域列表，事件与独立定位回包分区呈现。选择状态与正在监测状态分别表达。",
+    "intent": "轮廓与名称辨认监测对象，批次选择和回调分开。先读任务是否已启动，再读每个区域的进出状态和最近定位回包。",
     "preserve": [
       "多区域批次选择、独立判定与其他来源任务不混淆。",
       "尚无事件不能显示成在外或已离开。",
       "任务进行中不证明有新回调。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -57,14 +53,16 @@
             "value": "在内",
             "target": "fence-detail",
             "stamp": "01",
-            "detail": "多边形 · 任务进行中"
+            "detail": "多边形 · 任务进行中",
+            "shape": "polygon"
           },
           {
             "label": "参考范围",
             "value": "尚无事件",
             "target": "fence-detail",
             "stamp": "02",
-            "detail": "圆形 · 半径 1000 m"
+            "detail": "圆形 · 半径 1000 m",
+            "shape": "circle"
           }
         ]
       },
@@ -133,7 +131,32 @@
               "tone": "info"
             }
           ],
-          "callback": []
+          "callback": [],
+          "regions": [
+            {
+              "type": "results",
+              "id": "regions",
+              "title": "监测区域",
+              "items": [
+                {
+                  "label": "湖滨范围",
+                  "value": "未启动",
+                  "target": "fence-detail",
+                  "stamp": "01",
+                  "detail": "多边形",
+                  "shape": "polygon"
+                },
+                {
+                  "label": "参考范围",
+                  "value": "未启动",
+                  "target": "fence-detail",
+                  "stamp": "02",
+                  "detail": "圆形 · 半径 1000 m",
+                  "shape": "circle"
+                }
+              ]
+            }
+          ]
         },
         "actions": [
           {
@@ -186,7 +209,32 @@
               "tone": "danger"
             }
           ],
-          "callback": []
+          "callback": [],
+          "regions": [
+            {
+              "type": "results",
+              "id": "regions",
+              "title": "监测区域",
+              "items": [
+                {
+                  "label": "湖滨范围",
+                  "value": "未启动",
+                  "target": "fence-detail",
+                  "stamp": "01",
+                  "detail": "多边形",
+                  "shape": "polygon"
+                },
+                {
+                  "label": "参考范围",
+                  "value": "未启动",
+                  "target": "fence-detail",
+                  "stamp": "02",
+                  "detail": "圆形 · 半径 1000 m",
+                  "shape": "circle"
+                }
+              ]
+            }
+          ]
         },
         "actions": [
           {
@@ -198,7 +246,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "monitoring"
   },
   {
     "id": "fence-detail",
@@ -224,13 +273,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorGeofencePage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGeofencePage.java"
     ],
-    "intent": "区域监测记录采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "先把轮廓与区域身份相认，再沿任务顺序查阅各次监测，避免混合不同批次。",
     "preserve": [
       "区域身份、每次监测记录和分页。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -315,7 +360,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "monitoring"
   },
   {
     "id": "fence-archive",
@@ -341,13 +387,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorGeofencePage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGeofencePage.java"
     ],
-    "intent": "历史区域采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "先交代归档范围，再按区域分列历史任务入口，保留分页边界。",
     "preserve": [
       "已删和会话结束区域的记录、旧无关联记录。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -404,7 +446,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "monitoring"
   },
   {
     "id": "fence-record",
@@ -431,15 +474,11 @@
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGeofencePage.java",
       "native/ios/Sources/PuntiviaInspector/InspectorFenceRecord.swift"
     ],
-    "intent": "围栏事件详情采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "将任务状态和实际回调拆成摘要与时序两部分。缺少触发位置时保留事件本身。",
     "preserve": [
       "进入、离开、停留按实际事件表达。",
       "观测时长不能写成完整实际停留；缺失进入与未离开分别呈现。",
       "事件触发定位和独立定位回包严格分开。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -609,7 +648,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "monitoring"
   },
   {
     "id": "background",
@@ -641,10 +681,6 @@
     "preserve": [
       "显式任务生命周期、最近回调、计数、手动停止。"
     ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
-    ],
     "actions": [
       {
         "label": "结束任务",
@@ -666,7 +702,9 @@
         "values": [
           "14:32:07"
         ],
-        "detail": "开始于 14:20:00 · 最近实际回调"
+        "detail": "开始于 14:20:00",
+        "material": "jade",
+        "technical": true
       },
       {
         "type": "stats",
@@ -783,6 +821,31 @@
                 }
               ]
             }
+          ],
+          "current": [
+            {
+              "type": "rows",
+              "id": "current",
+              "title": "本次采集",
+              "items": [
+                {
+                  "label": "后台期间收到",
+                  "value": "0 次"
+                },
+                {
+                  "label": "开始时间",
+                  "value": "14:20:00"
+                },
+                {
+                  "label": "结束时间",
+                  "value": "尚未结束"
+                },
+                {
+                  "label": "本次定位记录",
+                  "target": "background-records"
+                }
+              ]
+            }
           ]
         }
       },
@@ -873,6 +936,7 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "background"
   }
 ]

@@ -29,10 +29,6 @@
       "按接收时间、处理结果和精度组织阅读，不按每条大数字争夺注意。",
       "筛选、分页和阅读位置稳定；新记录不自动插入当前阅读快照。"
     ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
-    ],
     "actions": [
       {
         "label": "更多",
@@ -58,7 +54,7 @@
         "type": "notice",
         "id": "updates",
         "text": "新增 3 条记录",
-        "detail": "当前阅读快照保持稳定，点更新后显示。",
+        "detail": "更新后显示新记录。",
         "tone": "info"
       },
       {
@@ -92,7 +88,7 @@
             "value": "重复",
             "target": "history-record",
             "stamp": "14:31:58",
-            "detail": "相同采样时间 · 保留处理原因",
+            "detail": "与上一条的采样时间相同",
             "tone": "warning"
           },
           {
@@ -152,7 +148,24 @@
               ]
             }
           ],
-          "pagination": []
+          "pagination": [],
+          "updates": [],
+          "refresh": [],
+          "filter": [
+            {
+              "type": "rows",
+              "id": "filter",
+              "title": "",
+              "items": [
+                {
+                  "label": "未能定位",
+                  "value": "全部来源",
+                  "target": "history-filter",
+                  "mode": "choice"
+                }
+              ]
+            }
+          ]
         }
       },
       {
@@ -168,7 +181,9 @@
               "tone": "info"
             }
           ],
-          "pagination": []
+          "pagination": [],
+          "updates": [],
+          "refresh": []
         }
       },
       {
@@ -184,7 +199,9 @@
               "tone": "danger"
             }
           ],
-          "pagination": []
+          "pagination": [],
+          "updates": [],
+          "refresh": []
         }
       },
       {
@@ -213,10 +230,11 @@
         }
       }
     ],
-    "displayTitle": "位置的记录",
+    "displayTitle": "位置记录",
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "journal"
   },
   {
     "id": "background-records",
@@ -244,14 +262,10 @@
       "native/ios/Sources/PuntiviaInspector/InspectorBackgroundPage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorBackgroundPage.java"
     ],
-    "intent": "本次定位记录采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "在时间线前固定任务范围。过滤、更新和分页只作用于该次采集。",
     "preserve": [
       "按原任务标识筛选已有历史，不复制存储。",
       "从详情返回继续本次任务记录，不跳转到全局历史。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -285,7 +299,7 @@
         "type": "notice",
         "id": "updates",
         "text": "新增 3 条记录",
-        "detail": "当前阅读快照保持稳定，点更新后显示。",
+        "detail": "更新后显示新记录。",
         "tone": "info"
       },
       {
@@ -319,7 +333,7 @@
             "value": "重复",
             "target": "history-record",
             "stamp": "14:31:58",
-            "detail": "相同采样时间 · 保留处理原因",
+            "detail": "与上一条的采样时间相同",
             "tone": "warning"
           },
           {
@@ -379,7 +393,24 @@
               ]
             }
           ],
-          "pagination": []
+          "pagination": [],
+          "updates": [],
+          "refresh": [],
+          "filter": [
+            {
+              "type": "rows",
+              "id": "filter",
+              "title": "",
+              "items": [
+                {
+                  "label": "未能定位",
+                  "value": "全部来源",
+                  "target": "history-filter",
+                  "mode": "choice"
+                }
+              ]
+            }
+          ]
         }
       },
       {
@@ -395,7 +426,9 @@
               "tone": "info"
             }
           ],
-          "pagination": []
+          "pagination": [],
+          "updates": [],
+          "refresh": []
         }
       },
       {
@@ -411,7 +444,9 @@
               "tone": "danger"
             }
           ],
-          "pagination": []
+          "pagination": [],
+          "updates": [],
+          "refresh": []
         }
       },
       {
@@ -442,7 +477,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "journal"
   },
   {
     "id": "history-filter",
@@ -464,14 +500,10 @@
       "native/ios/Sources/PuntiviaInspector/InspectorHistoryPage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java"
     ],
-    "intent": "筛选记录采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "从时间范围到处理结果再到平台来源逐项收窄。重置筛选与清除数据保持距离。",
     "preserve": [
       "筛选先在抽屉内编辑，确认后应用；取消保留原筛选。",
       "后台任务记录沿用调用上下文，不解除任务范围。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -573,7 +605,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "options"
   },
   {
     "id": "history-menu",
@@ -595,13 +628,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorHistoryPage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java"
     ],
-    "intent": "记录管理采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "把记录类型的切换和数据清除分组，管理菜单本身不触发删除。",
     "preserve": [
       "筛选、每页50条、跳页、有更新、存储边界。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -647,7 +676,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "evidence"
   },
   {
     "id": "history-clear",
@@ -669,13 +699,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorHistoryPage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java"
     ],
-    "intent": "清空记录采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "清除范围写入确认面中心。强调最终清除，保留同样可达的取消操作。",
     "preserve": [
       "筛选、每页50条、跳页、有更新、存储边界。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -705,7 +731,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "confirmation"
   },
   {
     "id": "history-record",
@@ -733,15 +760,11 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "位置详情采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "先读处理结果，再看可用的坐标与精度。采样、接收和实际配置保持可追溯。",
     "preserve": [
       "时刻、授权、来源、实际配置都绑定这条记录。",
       "原始字段与临时附加字段分开，明确临时数据不持久保存。",
       "缺失、未知、测量为零和失败不混同。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -773,7 +796,8 @@
             "target": "map-history",
             "style": "secondary"
           }
-        ]
+        ],
+        "material": "jade"
       },
       {
         "type": "rows",
@@ -944,7 +968,8 @@
                 "30.256295"
               ],
               "technical": true,
-              "detail": "地址未记录 · 不使用当前位置补填"
+              "detail": "地址未记录 · 不使用当前位置补填",
+              "material": "jade"
             }
           ],
           "observations": [
@@ -976,7 +1001,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "evidence"
   },
   {
     "id": "history-configuration",
@@ -1000,13 +1026,9 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "当时实际配置采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "明确这是记录时实际使用的快照。键值按平台列示，避免与当前可编辑草稿混淆。",
     "preserve": [
       "当次观测、时间、实际配置、原始字段、上图。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -1329,7 +1351,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "evidence"
   },
   {
     "id": "history-raw",
@@ -1353,13 +1376,9 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "原始字段采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "原始值和字段键分层排版，允许整段换行，避免截断导致误判缺失。",
     "preserve": [
       "当次观测、时间、实际配置、原始字段、上图。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -1372,7 +1391,6 @@
       {
         "type": "rows",
         "id": "raw",
-        "title": "完整键值排版示例",
         "items": [
           {
             "label": "recordID",
@@ -1409,7 +1427,7 @@
       {
         "type": "text",
         "id": "keys",
-        "text": "实际按记录保存的完整键集合展开；长值换行并允许复制。"
+        "text": "按记录保存时的字段顺序排列。"
       }
     ],
     "variants": [
@@ -1421,7 +1439,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "evidence"
   },
   {
     "id": "history-extras",
@@ -1445,13 +1464,9 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "临时附加字段采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "先说明附加字段的生命周期，再显示临时内容，缺失时也保留原因。",
     "preserve": [
       "当次观测、时间、实际配置、原始字段、上图。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -1490,7 +1505,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "evidence"
   },
   {
     "id": "requests",
@@ -1518,13 +1534,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorHistoryPage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java"
     ],
-    "intent": "请求记录采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "以请求为行而非单次定位为行，范围和翻页位于序列两端。",
     "preserve": [
       "无位置的失败请求仍可查，关联回包和真实结束。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -1584,7 +1596,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "journal"
   },
   {
     "id": "request-filter",
@@ -1608,13 +1621,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorHistoryPage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java"
     ],
-    "intent": "筛选请求记录采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "仅围绕请求范围提供选择，避免把单条定位的来源筛选带入这里。",
     "preserve": [
       "无位置的失败请求仍可查，关联回包和真实结束。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [
       {
@@ -1652,7 +1661,8 @@
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "options"
   },
   {
     "id": "request-detail",
@@ -1678,14 +1688,10 @@
       "native/ios/Sources/PuntiviaInspector/InspectorHistoryPage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java"
     ],
-    "intent": "请求详情采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "先确认请求状态和身份，再按时间串起事件，以配置快照解释当时的行为。",
     "preserve": [
       "iOS 复用 historyRecord 的请求详情呈现；Android 使用 HISTORY_REQUEST。",
       "结束、首个采用和回调计数按实际保存字段表达。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -1811,7 +1817,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "evidence"
   },
   {
     "id": "request-records",
@@ -1835,13 +1842,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorHistoryPage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java"
     ],
-    "intent": "关联定位记录采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "请求编号先于记录序列，保持与全局历史相同的处理结果和精度对齐方式。",
     "preserve": [
       "无位置的失败请求仍可查，关联回包和真实结束。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -1869,7 +1872,7 @@
         "type": "notice",
         "id": "updates",
         "text": "新增 3 条记录",
-        "detail": "当前阅读快照保持稳定，点更新后显示。",
+        "detail": "更新后显示新记录。",
         "tone": "info"
       },
       {
@@ -1903,7 +1906,7 @@
             "value": "重复",
             "target": "history-record",
             "stamp": "14:31:58",
-            "detail": "相同采样时间 · 保留处理原因",
+            "detail": "与上一条的采样时间相同",
             "tone": "warning"
           },
           {
@@ -1931,7 +1934,8 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "journal"
   },
   {
     "id": "events",
@@ -1957,13 +1961,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorHistoryDetail.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryDetail.java"
     ],
-    "intent": "关键事件采用统一材料与信息层级，清楚表达当前任务和操作边界。",
+    "intent": "时间轴串起关键事件，每个节点保留原始时间和说明。失败没有虚构节点。",
     "preserve": [
       "当前进程事件与原生诊断，不补造旧字段。"
-    ],
-    "flex": [
-      "运行中的地点、时间、错误内容可变化；标签、单位、来源与状态含义保持。固定文案的正式调整须同步页面源。",
-      "按屏幕宽度与文字大小换行；间距和材料继续使用共享变量。"
     ],
     "actions": [],
     "blocks": [
@@ -2039,6 +2039,7 @@
     ],
     "context": "当前完整页面概念",
     "review": "待视觉评审 · 原生尚未迁移",
-    "intro": ""
+    "intro": "",
+    "adaptation": "journal"
   }
 ]
