@@ -21,13 +21,16 @@
     ],
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorHistoryPage.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorLogEntry.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorLogEntry.swift"
     ],
     "intent": "时间构成纵向脊线，位置精度与结果状态形成第二条阅读线。减少卡片边框，保留记录之间的连续性。",
     "preserve": [
       "采用、丢弃和失败都保留；失败没有位置也属于记录。",
       "按接收时间、处理结果和精度组织阅读，不按每条大数字争夺注意。",
-      "筛选、分页和阅读位置稳定；新记录不自动插入当前阅读快照。"
+      "筛选、分页和阅读位置稳定；新记录不自动插入当前阅读快照。",
+      "节点按实际行高连接，跨日分组断开，长文本换行后仍对齐。"
     ],
     "actions": [
       {
@@ -232,7 +235,7 @@
     ],
     "displayTitle": "位置记录",
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "待视觉评审 · 部分原生实现",
     "intro": "",
     "adaptation": "journal"
   },
@@ -1000,7 +1003,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "待视觉评审 · 部分原生实现",
     "intro": "",
     "adaptation": "evidence"
   },
@@ -1532,11 +1535,14 @@
       "native/ios/Sources/PuntiviaInspector/InspectorHistoryDetail.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryDetail.java",
       "native/ios/Sources/PuntiviaInspector/InspectorHistoryPage.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorLogEntry.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorLogEntry.swift"
     ],
     "intent": "以请求为行而非单次定位为行，范围和翻页位于序列两端。",
     "preserve": [
-      "无位置的失败请求仍可查，关联回包和真实结束。"
+      "无位置的失败请求仍可查，关联回包和真实结束。",
+      "节点按实际行高连接，跨日分组断开，长文本换行后仍对齐。"
     ],
     "actions": [],
     "blocks": [
@@ -1595,7 +1601,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "待视觉评审 · 部分原生实现",
     "intro": "",
     "adaptation": "journal"
   },
@@ -1686,12 +1692,23 @@
       "native/ios/Sources/PuntiviaInspector/InspectorHistoryDetail.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryDetail.java",
       "native/ios/Sources/PuntiviaInspector/InspectorHistoryPage.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackPlayer.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrack.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryDatabase.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistory.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackPlayer.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrack.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorHistoryDatabase.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorHistory.swift"
     ],
     "intent": "先确认请求状态和身份，再按时间串起事件，以配置快照解释当时的行为。",
     "preserve": [
       "iOS 复用 historyRecord 的请求详情呈现；Android 使用 HISTORY_REQUEST。",
-      "结束、首个采用和回调计数按实际保存字段表达。"
+      "结束、首个采用和回调计数按实际保存字段表达。",
+      "轨迹回看只在持续定位请求出现，按本次请求展开时仍保留的记录读取，独立于列表分页。",
+      "跳过采样中断，区分采样点与插值点。拖动暂停，可在 1×、2× 和 4× 间切换。回放不改变原记录或设备位置。",
+      "缺少连续采样与读取失败分别解释，均不显示虚构的零里程。"
     ],
     "actions": [],
     "blocks": [
@@ -1730,6 +1747,16 @@
           {
             "label": "关联定位记录",
             "target": "request-records"
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "review",
+        "items": [
+          {
+            "label": "轨迹回看",
+            "mode": "choice"
           }
         ]
       },
@@ -1782,7 +1809,7 @@
             {
               "type": "notice",
               "id": "state",
-              "text": "请求结束时刻未知",
+              "text": "持续定位 · 请求结束时刻未知",
               "detail": "这是上次进程留下的未结束请求，不能推测实际结束时间。",
               "tone": "warning"
             }
@@ -1813,10 +1840,114 @@
             }
           ]
         }
+      },
+      {
+        "id": "playback",
+        "label": "轨迹回看 · 播放中",
+        "replace": {
+          "review": [
+            {
+              "type": "playback",
+              "id": "review",
+              "title": "轨迹回看",
+              "aside": "",
+              "detail": "118 / 132 条记录可回放 · 3 段",
+              "distance": "618 m",
+              "position": "120.158223,30.256295",
+              "stamp": "14:20:46.320 · 插值",
+              "elapsed": 44.5,
+              "duration": 115,
+              "actions": [
+                "暂停",
+                "2×"
+              ],
+              "hint": "仅使用展开时本次请求仍保留的连续采样。按点间直线距离估算，跳过中断，插值位置仅供回看。"
+            }
+          ]
+        }
+      },
+      {
+        "id": "insufficient",
+        "label": "轨迹回看 · 连续采样不足",
+        "replace": {
+          "review": [
+            {
+              "type": "notice",
+              "id": "review",
+              "text": "轨迹回看",
+              "detail": "保留记录中没有可连续回放的两个采样点。",
+              "tone": "info"
+            }
+          ]
+        }
+      },
+      {
+        "id": "read-failed",
+        "label": "轨迹回看 · 读取失败",
+        "replace": {
+          "review": [
+            {
+              "type": "notice",
+              "id": "review",
+              "text": "轨迹回看",
+              "detail": "读取历史记录失败 · 存储不可用",
+              "tone": "danger"
+            }
+          ]
+        }
+      },
+      {
+        "id": "single",
+        "label": "单次请求",
+        "replace": {
+          "state": [
+            {
+              "type": "notice",
+              "id": "state",
+              "text": "单次定位 · 已结束",
+              "detail": "#25 · 本次请求",
+              "tone": "info"
+            }
+          ],
+          "request": [
+            {
+              "type": "rows",
+              "id": "request",
+              "title": "请求状态",
+              "items": [
+                {
+                  "label": "开始时间",
+                  "value": "14:20:00"
+                },
+                {
+                  "label": "首个采用结果",
+                  "value": "14:20:01.820"
+                },
+                {
+                  "label": "结束时间",
+                  "value": "14:20:01.820"
+                },
+                {
+                  "label": "回调数",
+                  "value": "1"
+                },
+                {
+                  "label": "采用数",
+                  "value": "1"
+                },
+                {
+                  "label": "关联定位记录",
+                  "target": "request-records"
+                }
+              ]
+            }
+          ],
+          "review": []
+        }
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "待视觉评审 · 部分原生实现",
     "intro": "",
     "adaptation": "evidence"
   },

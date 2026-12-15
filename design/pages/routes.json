@@ -263,12 +263,16 @@
     ],
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorMapLabPage.swift",
-      "native/ios/Sources/PuntiviaInspector/InspectorRouteViews.swift"
+      "native/ios/Sources/PuntiviaInspector/InspectorRouteViews.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapLab.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRouteCards.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapLab.swift"
     ],
     "intent": "行程总量在前，各段时间与换乘按发生顺序相连。具体说明留在对应路段旁。",
     "preserve": [
       "每段的起终点、站数、换乘和同段备选线路可读。",
-      "未提供的时长显示未提供，不补零。"
+      "未提供的时长显示未提供，不补零。",
+      "地图预览后只在所选方案展示原始折线统计。供应商里程另列，缺段不补线，只有锚点时明确无法量测。"
     ],
     "actions": [
       {
@@ -336,10 +340,66 @@
         "id": "default",
         "label": "完整效果",
         "replace": {}
+      },
+      {
+        "id": "measured",
+        "label": "地图预览后 · 可量测折线",
+        "replace": {
+          "native-legs": [
+            {
+              "type": "rows",
+              "id": "native-legs",
+              "title": "SDK 原始路段信息",
+              "items": [
+                {
+                  "label": "同段其他可乘线路",
+                  "value": "按 SDK 方案展开"
+                },
+                {
+                  "label": "所选方案",
+                  "value": "方案 01"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "measured",
+              "text": "原始折线 · 3 段共 4.4 km，仅统计有坐标的线段，不含补画连线。"
+            }
+          ]
+        }
+      },
+      {
+        "id": "anchors",
+        "label": "地图预览后 · 只有锚点",
+        "replace": {
+          "native-legs": [
+            {
+              "type": "rows",
+              "id": "native-legs",
+              "title": "SDK 原始路段信息",
+              "items": [
+                {
+                  "label": "同段其他可乘线路",
+                  "value": "按 SDK 方案展开"
+                },
+                {
+                  "label": "所选方案",
+                  "value": "方案 01"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "measured",
+              "text": "只有独立锚点，无法计算原始折线长度。"
+            }
+          ]
+        }
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "待视觉评审 · 部分原生实现",
     "intro": "",
     "adaptation": "journey"
   },
@@ -369,7 +429,8 @@
     ],
     "intent": "先指出路线仅用于预览，再列当前行程和实际使用约束，避免呈现为导航指令。",
     "preserve": [
-      "起终点、四种方式、全部方案、原生路段与官方线路色。"
+      "起终点、四种方式、全部方案、原生路段与官方线路色。",
+      "此处是标准 Inspector 的路线预览说明。可选步骑行导航由宿主单独集成，不能在未授权时自动启动。"
     ],
     "actions": [],
     "blocks": [

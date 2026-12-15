@@ -1662,13 +1662,16 @@
       "native/ios/Sources/PuntiviaInspector/InspectorLocationConfiguration.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorLocationConfiguration.java",
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
-      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
+      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTools.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorCoordinateFace.swift"
     ],
     "intent": "让读者先确认当前坐标基准，再从两列差异核对即将提交的值。用短标题和细线分开平台参数，避免每个开关都变成卡片。",
     "preserve": [
       "Android、iOS 的实际字段分别保留，不强行合并。",
       "页面只有一份全局草稿；不建立回中专用配置。",
-      "当前运行、待应用、已保存待启动三种状态可明确区分。"
+      "当前运行、待应用、已保存待启动三种状态可明确区分。",
+      "坐标面板显示当前实际坐标系。可编辑状态与下次启动值分开说明。"
     ],
     "actions": [
       {
@@ -2387,7 +2390,7 @@
     ],
     "intro": "",
     "context": "定位参数 · 全局草稿与当前进程",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "待视觉评审 · 部分原生实现",
     "adaptation": "configuration"
   },
   {

@@ -84,6 +84,7 @@
       current = null;
       previewToggle.querySelector('span').textContent = '没有可预览的页面';
       setText('atlas-title', '未找到这个页面');
+      setText('atlas-review', '');
       setText('atlas-breadcrumb', parsed.id);
       setText('atlas-context', '此链接没有对应的当前页面');
       mount.replaceChildren();
@@ -156,6 +157,7 @@
     updateSize();
     setText('atlas-breadcrumb', page.groupTitle + ' / ' + page.id);
     setText('atlas-title', page.title);
+    setText('atlas-review', page.review.replace(' · ', '\n'));
     const stateNote = parsed.options.state && parsed.options.state !== state.id ? ' · 当前平台没有此状态，显示默认示例。' : '';
     const accentNote=unavailableAccent?' · 链接中的主题已不可用，当前显示默认主题。':'';
     setText('atlas-context', page.context+stateNote+accentNote);

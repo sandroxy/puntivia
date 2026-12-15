@@ -84,6 +84,20 @@ def block(b):
         body = ''.join(row(x) for x in b['items'])
         if name in ('endpoints', 'pair'):
             body = '<div class="endpoint-pair">' + body + '</div>'
+    elif kind == 'playback':
+        elapsed, duration = b['elapsed'], b['duration']
+        if not 0 <= elapsed <= duration or duration <= 0:
+            raise ValueError('Playback cursor must be in the playable duration')
+        controls = ''.join(action(item) for item in b['actions'])
+        body = (
+            note(b["detail"])
+            + f'<strong class="playback-distance">{e(b["distance"])}</strong>'
+            + f'<span class="mono">{elapsed:.2f} / {duration:.2f} s</span>'
+            + f'<div class="playback-observation mono">{e(b["position"])}<br>{e(b["stamp"])}</div>'
+            + f'<div class="playback-scrub" style="--progress:{elapsed / duration:.6%}" aria-hidden="true"></div>'
+            + f'<div class="page-actions">{controls}</div>'
+            + note(b["hint"])
+        )
     elif kind == 'comparison':
         before, after = map(e, b['columns'])
         body = f'<table><thead><tr><th scope="col">参数</th><th scope="col">{before}</th><th scope="col">{after}</th></tr></thead><tbody>'

@@ -20,13 +20,18 @@
       "native/ios/Sources/PuntiviaInspector/InspectorMapReadings.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapReadings.java",
       "native/ios/Sources/PuntiviaInspector/InspectorMapContext.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapContext.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapContext.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorReticle.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/PuntiviaInspectorActivity.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorViews.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorReticle.swift"
     ],
     "intent": "让真实地图占据主视野。悬浮控件负责移动与查找，坐标和时间收在稳定读数面上。无定位时撤下点标，保留等待或权限原因。",
     "preserve": [
       "底图、道路、公交颜色与 SDK 归属保持官方呈现。",
       "设备点、选点和当前卡片始终对应同一个明确上下文。",
-      "比例尺与归属位置独立于卡片高度。"
+      "比例尺与归属位置独立于卡片高度。",
+      "刻度环跟随设备点的屏幕投影，固定直径，不表示精度也不截获手势。位置过期、偏离设备上下文或空间不足时隐藏刻度环。"
     ],
     "actions": [],
     "blocks": [
@@ -190,7 +195,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "待视觉评审 · 部分原生实现",
     "intro": "",
     "adaptation": "map"
   },
@@ -215,13 +220,18 @@
       "native/ios/Sources/PuntiviaInspector/InspectorMapReadings.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapReadings.java",
       "native/ios/Sources/PuntiviaInspector/InspectorMapContext.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapContext.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapContext.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorReticle.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/PuntiviaInspectorActivity.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorViews.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorReticle.swift"
     ],
     "intent": "主坐标保持原位，精度刻度与采样、接收时刻按阅读顺序向下展开。收起后仍回到同一设备位置。",
     "preserve": [
       "摘要和展开详情属于同一个设备位置。",
       "采样与接收分开，未知字段不补零。",
-      "展开只改变面板，不自动缩放或移动地图。"
+      "展开只改变面板，不自动缩放或移动地图。",
+      "刻度环跟随设备点的屏幕投影，固定直径，不表示精度也不截获手势。位置过期、偏离设备上下文或空间不足时隐藏刻度环。"
     ],
     "actions": [],
     "blocks": [
@@ -354,7 +364,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "待视觉评审 · 部分原生实现",
     "intro": "",
     "adaptation": "map"
   },

@@ -150,7 +150,7 @@ def render(pages, icons, accents, default_accent):
         <nav>{''.join(navigation)}</nav><p id="catalog-empty" hidden>没有匹配项。</p></div>
       </aside>
       <div class="atlas-workspace">
-        <header class="atlas-heading"><div><p id="atlas-breadcrumb"></p><h2 id="atlas-title"></h2></div><span class="review-stamp">视觉评审稿<br>原生尚未迁移</span></header>
+        <header class="atlas-heading"><div><p id="atlas-breadcrumb"></p><h2 id="atlas-title"></h2></div><span class="review-stamp" id="atlas-review"></span></header>
         <button type="button" id="preview-toggle" aria-expanded="false" aria-controls="preview-controls"><span></span><b>调整预览</b></button>
         <div class="atlas-controls" id="preview-controls" aria-label="效果预览控制">
           <label class="state-control">状态<select id="atlas-state"></select></label>

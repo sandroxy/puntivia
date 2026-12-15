@@ -103,7 +103,11 @@
 [data-page=map-draw] .geometry-preview>span{text-align:left;padding:0 0 10px;border-bottom:var(--hairline)}
 .map-reading-surface [data-block=draw-actions]{padding-top:12px;border-top:var(--hairline)}
 .map-reading-surface [data-block=add-vertex] .page-action.primary{background:transparent;border-color:var(--controlLine);color:var(--ink);box-shadow:none}
-[data-page=map]:is([data-state=stale],[data-state=failure]) .map-reticle{opacity:.48}
+/* A last known point can remain visible after the live reticle expires. */
+[data-page=map]:is([data-state=stale],[data-state=failure]) .map-reticle{background:none;border-color:transparent}
+[data-page=map]:is([data-state=stale],[data-state=failure]) .map-reticle>span{background:var(--secondary);box-shadow:none}
+[data-page=map]:is([data-state=stale],[data-state=failure]) :is(.map-reticle,.map-reticle>span)::before,
+[data-page=map]:is([data-state=stale],[data-state=failure]) :is(.map-reticle,.map-reticle>span)::after{display:none}
 .map-reading-surface{border-radius:var(--dimension-radius-sheet) var(--dimension-radius-sheet) var(--dimension-radius-panel) var(--dimension-radius-panel);padding-bottom:14px}
 .map-reading-surface .instrument-reading.technical{font-size:calc(29px*var(--text-scale));line-height:1.30}
 .map-reading-surface .instrument-reading sup{color:var(--etch);vertical-align:super}

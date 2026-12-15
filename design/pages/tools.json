@@ -21,13 +21,21 @@
     ],
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorTaskMenu.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTaskMenu.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTaskMenu.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorOptics.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPalette.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTools.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorViews.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorOptics.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorPalette.swift",
+      "native/ios/Sources/PuntiviaInspector/PuntiviaInspectorController.swift"
     ],
     "intent": "配置共用一个带反光的控制面。中段用刻度与文字区分坐标索引和地点任务。绘制以开放图形展示能力，星标收在一枚窄签里，给最后的监测和资源留出空间。",
     "preserve": [
       "六组十三个目标独立可达，定位参数与地图配置同属全局设置。",
       "绘制与星标保持相邻，星标也能保存地图对象。",
-      "工具页只承担导航。运行结果由地图与历史承载。"
+      "工具页只承担导航。运行结果由地图与历史承载。",
+      "独立首页只显示一个主标题。嵌入入口保留返回宿主的操作和上下文。"
     ],
     "flex": [
       "两栏内容可换行。任务名称与自己的说明保持相邻，地图配置整行可点。",
@@ -153,6 +161,6 @@
     "displayTitle": "空间工具",
     "intro": "探索 · 测量\n绘制 · 监测",
     "context": "工具首页 · 十三个独立入口",
-    "review": "待视觉评审 · 原生尚未迁移"
+    "review": "待视觉评审 · 部分原生实现"
   }
 ]

@@ -80,7 +80,7 @@
     "displayTitle": "偏好与环境",
     "intro": "",
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "待视觉评审 · 部分原生实现",
     "adaptation": "settings"
   },
   {
@@ -191,7 +191,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "待视觉评审 · 部分原生实现",
     "intro": "",
     "adaptation": "settings"
   },
@@ -345,11 +345,15 @@
     ],
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorDisplay.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDisplay.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDisplay.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPalette.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPreferences.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorPalette.swift"
     ],
     "intent": "主题色只影响操作、选择与焦点。环境、玻璃反光、读数与状态保持各自的固定角色；宿主继承仍是独立的来源选项。",
     "preserve": [
-      "语言、明暗、主题色、恢复、宿主继承和即时生效。"
+      "语言、明暗、主题色、恢复、宿主继承和即时生效。",
+      "旧赤陶、湖蓝、松绿对应暖金、雾蓝、月银。嵌入面板可跟随宿主或仅在本次打开时覆盖。"
     ],
     "actions": [
       {
@@ -424,7 +428,7 @@
       }
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "待视觉评审 · 部分原生实现",
     "intro": "",
     "adaptation": "options"
   },

@@ -1,6 +1,6 @@
 {
   "scope": "页面枚举与地图上下文的规范覆盖，不代表原生迁移完成。",
-  "sourceRevision": "79d41912ba58045b659dd96d5be1046037a42768",
+  "sourceRevision": "17d25b1f2d739f0cdb47dd06fc12c1486461db74",
   "pages": [
     {
       "id": "tools",
@@ -14,7 +14,7 @@
       ],
       "preserve": "六组十三入口；不创建独立全局定位配置。",
       "states": "无运行信息、运行摘要、嵌入入口",
-      "implementation": "not-migrated"
+      "implementation": "partial"
     },
     {
       "id": "configuration",
@@ -28,7 +28,7 @@
       ],
       "preserve": "全局配置、差异、恢复、当前与下次启动语义。",
       "states": "未修改、草稿、锁定、应用失败、待启动",
-      "implementation": "not-migrated"
+      "implementation": "partial"
     },
     {
       "id": "map-settings",
@@ -140,9 +140,9 @@
         "routes",
         "navConditions"
       ],
-      "preserve": "起终点、四种方式、全部方案、原生路段与官方线路色。",
-      "states": "查询、无路线、失败、方案切换、详情、绘制失败",
-      "implementation": "not-migrated"
+      "preserve": "起终点、四种方式、全部方案、原生路段与官方线路色。路线预览后的原始折线统计独立于供应商里程。",
+      "states": "查询、无路线、失败、方案切换、详情、绘制失败、原始折线、只有锚点",
+      "implementation": "partial"
     },
     {
       "id": "objects",
@@ -296,7 +296,7 @@
       ],
       "preserve": "筛选、每页50条、跳页、有更新、存储边界。",
       "states": "空、记录、筛选空、加载、有更新",
-      "implementation": "not-migrated"
+      "implementation": "partial"
     },
     {
       "id": "history-record",
@@ -310,7 +310,7 @@
       ],
       "preserve": "当次观测、时间、实际配置、原始字段、上图。",
       "states": "采用、丢弃、失败、缺失值、转换失败",
-      "implementation": "not-migrated"
+      "implementation": "partial"
     },
     {
       "id": "requests",
@@ -323,9 +323,9 @@
       "ios": [
         "historyDiagnostics"
       ],
-      "preserve": "无位置的失败请求仍可查，关联回包和真实结束。",
-      "states": "运行、结束、无结果、未知结束、分页",
-      "implementation": "not-migrated"
+      "preserve": "无位置的失败请求仍可查，关联回包和真实结束。持续请求只回看仍保留的连续采样。",
+      "states": "运行、结束、无结果、未知结束、分页、播放、采样不足、读取失败",
+      "implementation": "partial"
     },
     {
       "id": "events",
@@ -353,7 +353,7 @@
       ],
       "preserve": "偏好、权限、环境、参考能力。",
       "states": "独立与嵌入、平台差异",
-      "implementation": "not-migrated"
+      "implementation": "partial"
     },
     {
       "id": "preferences",
@@ -367,7 +367,7 @@
       ],
       "preserve": "语言、明暗、主题色、恢复、宿主继承和即时生效。",
       "states": "系统、深色、浅色、自定义强调、恢复",
-      "implementation": "not-migrated"
+      "implementation": "partial"
     },
     {
       "id": "access",
@@ -589,9 +589,9 @@
       "pattern": "maps",
       "android": [],
       "ios": [],
-      "preserve": "设备、临时点、绘制物、星标、历史、路线各自真实上下文。",
+      "preserve": "设备、临时点、绘制物、星标、历史、路线各自真实上下文。设备刻度环与位置状态同步，不表示定位精度。",
       "states": "新鲜、过期、未知、地址限频/查询/失败、展开/折叠",
-      "implementation": "not-migrated"
+      "implementation": "partial"
     },
     {
       "id": "map-edit",
