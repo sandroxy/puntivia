@@ -26,7 +26,7 @@ final class InspectorToolSurface extends LinearLayout {
         setOrientation(VERTICAL);
         setBackground(InspectorOptics.material(ui,InspectorOptics.Material.CANVAS,0));
         setFocusableInTouchMode(true);
-        navigation = ui.row();
+        navigation = new Navigation(ui);
         navigation.setMinimumHeight(ui.dp(61));
         navigation.setPadding(ui.dp(16), ui.dp(6), ui.dp(16), ui.dp(6));
         addView(navigation);
@@ -49,6 +49,31 @@ final class InspectorToolSurface extends LinearLayout {
             group.setClipChildren(false); group.setClipToPadding(false);
         }
     }
+    /** Reflow the same controls so draft changes never replace focused buttons. */
+    private static final class Navigation extends LinearLayout {
+        private final int titleSpace;
+
+        Navigation(InspectorViews ui) {
+            super(ui.context);
+            titleSpace = ui.dp(48 + 14 + 105);
+            setGravity(android.view.Gravity.END | android.view.Gravity.CENTER_VERTICAL);
+        }
+
+        @Override protected void onMeasure(int width, int height) {
+            if (getChildCount() == 2) {
+                int available = MeasureSpec.getSize(width) - getPaddingLeft() - getPaddingRight();
+                View actions = getChildAt(1);
+                actions.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED);
+                boolean stack = actions.getMeasuredWidth() > 0 && actions.getMeasuredWidth() + titleSpace > available;
+                setOrientation(stack ? VERTICAL : HORIZONTAL);
+                LayoutParams title = (LayoutParams) getChildAt(0).getLayoutParams();
+                title.width = stack ? MATCH_PARENT : 0;
+                title.weight = stack ? 0 : 1;
+            }
+            super.onMeasure(width, height);
+        }
+    }
+
     void showNavigation(boolean shown) {
         navigation.setVisibility(shown ? VISIBLE : GONE);
         divider.setVisibility(shown ? VISIBLE : GONE);

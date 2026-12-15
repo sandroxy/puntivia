@@ -23,7 +23,7 @@ import SwiftUI
                 editRow(.zoom, title: "default_zoom", value: zoomLabel)
                 UI.rule
                 editRow(.center, title: "initial_center", value: centerLabel)
-            }.toolPanel()
+            }.inspectorReadingFace()
             UI.section(t("map_display"))
             VStack(spacing: 0) {
                 editRow(.basemap, title: "basemap_choice", value: t(preferences.basemap == .blank ? "base_blank" : preferences.basemap == .satellite ? "base_satellite" : "base_standard"))

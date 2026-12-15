@@ -94,18 +94,19 @@ final class InspectorToolLayout {
         LinearLayout bar = surface.navigation;
         bar.removeAllViews();
         if (bar.getVisibility() == View.GONE) return;
+        LinearLayout leading = u.row();
         if (back != null) {
             ImageView arrow = u.icon(R.drawable.pv_back, u.accent);
             int inset = u.dp(14);
             arrow.setPadding(inset, inset, inset, inset);
             arrow.setContentDescription(parent);
-            bar.addView(arrow, u.square(48));
+            leading.addView(arrow, u.square(48));
             tap(arrow, "back", back);
             InspectorActionButton.style(arrow, u, false, false, 14, InspectorActionButton.Elevation.NAVIGATION);
         } else {
             ImageView brand = u.icon(R.drawable.pv_art_brand, u.accent);
             brand.setPadding(u.dp(5), 0, u.dp(5), 0);
-            bar.addView(brand, u.square(37));
+            leading.addView(brand, u.square(37));
         }
         LinearLayout identity = u.column();
         identity.setPadding(u.dp(8), 0, u.dp(6), 0);
@@ -118,7 +119,8 @@ final class InspectorToolLayout {
         if (android.os.Build.VERSION.SDK_INT >= 28)
             name.setAccessibilityHeading(true);
         identity.addView(name);
-        flexible(bar, identity);
+        flexible(leading, identity);
+        flexible(bar, leading);
         bar.addView(surface.actions);
     }
     TextView submit(int label, String id, Runnable action) {
@@ -251,7 +253,6 @@ final class InspectorToolLayout {
         int color = destructive ? u.bad : u.ink;
         item.name.setTextColor(color);
         item.hint.setTextColor(u.sub);
-        item.view.setBackgroundColor(u.tint);
         if (symbol != 0) {
             ImageView icon = u.icon(symbol, color);
             icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -410,7 +411,7 @@ final class InspectorToolLayout {
     Switch toggle(LinearLayout parent, String title, String offHint, String onHint, String id, boolean checked,
             java.util.function.Consumer<Boolean> changed) {
         Row row = row(parent, id + ".row", title, checked ? onHint : offHint, 0, null);
-        row.view.setPadding(u.dp(16),0,u.dp(16),0);
+        row.view.setPadding(0,0,0,0);
         ((View)row.name.getParent()).setPadding(0,u.dp(12),0,u.dp(12));
         Switch control = new InspectorSwitch(u);
         row.view.setOnClickListener(view -> control.performClick());
@@ -450,10 +451,14 @@ final class InspectorToolLayout {
         text.setVisibility(message.isEmpty() ? View.GONE : View.VISIBLE);
         page.addView(text); return text;
     }
+    void readingFace(LinearLayout panel) {
+        panel.setBackground(InspectorOptics.material(u, InspectorOptics.Material.FACE, 18));
+        pad(panel, u.context.getResources().getConfiguration().screenWidthDp < 360 ? 15 : 20, 12);
+        panel.setClipToOutline(true);
+    }
     void systemPanel(String system, String hint, Runnable action) {
         LinearLayout panel = panel();
-        panel.setBackground(InspectorOptics.material(u, InspectorOptics.Material.FACE,18));
-        pad(panel, 18, 12);
+        readingFace(panel);
         LinearLayout row = u.row(), words = u.column();
         row.setGravity(Gravity.CENTER_VERTICAL);
         words.addView(text(u.s(pv_current_coordinate), 12, u.sub, false));

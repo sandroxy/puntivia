@@ -163,6 +163,11 @@ import SwiftUI
   }
 }
 extension View {
+  func inspectorReadingFace() -> some View {
+    self.padding(.horizontal, 16).padding(.vertical, 12)
+      .background(InspectorMaterial(kind: .face, radius: 18))
+      .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+  }
   func toolPanel(_ fill: UIColor = .pvSurface, line: UIColor = .pvLine, radius: CGFloat = 16, border: Bool = true)
     -> some View
   {

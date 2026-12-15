@@ -95,15 +95,19 @@ import PuntiviaLocation
     private var settings: some View {
         VStack(alignment: .leading, spacing: 0) {
             InspectorInputField(t: t, title: t("setting_search"), placeholder: t("setting_search"), id: "settingsSearch", text: $query, kind: .search)
-            if matches(t("crs_label") + t("overseas") + "coordinateType allowsOverseas") {
+            let showSystems = matches(t("crs_label") + t("overseas") + "coordinateType allowsOverseas")
+            if showSystems {
                 UI.section(t("systems"))
-                VStack(spacing: 0) {
-                    coordinateCard
-                    if let overseas = editor.overseas {
-                        InspectorToggleRow(title: t("overseas"), status: launchStatus(overseas != owner.policy?.preferredOverseas?(), pending: owner.policy?.preferredOverseas?() != runtime.allowsOverseas),
-                            id: "nextOverseas", isOn: Binding(get: { editor.overseas ?? false }, set: { editor.overseas = $0 })).toolPanel().padding(.top, 10)
-                    }
-                }
+                coordinateCard
+            }
+            differences
+            pendingLaunch
+            if showSystems, let overseas = editor.overseas {
+                InspectorToggleRow(title: t("overseas"),
+                    status: launchStatus(overseas != owner.policy?.preferredOverseas?(),
+                                         pending: owner.policy?.preferredOverseas?() != runtime.allowsOverseas),
+                    id: "nextOverseas", isOn: Binding(get: { editor.overseas ?? false }, set: { editor.overseas = $0 }))
+                    .toolPanel().padding(.top, 10)
             }
             ForEach(1...3, id: \.self) { group in parameterGroup(group) }
             if matches(t("timing_recovery") + t("new_fix_deadline") + t("stale_interval") + "firstFixTimeoutMs staleAfterMs") {
@@ -120,20 +124,22 @@ import PuntiviaLocation
             if !query.isEmpty && !InspectorConfigurationEditor.options.contains(where: matches)
                 && !matches(t("crs_label") + t("overseas") + "coordinateType allowsOverseas")
                 && !matches(t("timing_recovery") + t("new_fix_deadline") + t("stale_interval") + "firstFixTimeoutMs staleAfterMs") { note(t("empty_results")) }
-            differences
-            pendingLaunch
             if editor.sharing { note(t("sharedProvider")) }
             if let error = editor.error { Text(error).font(UI.font(13)).foregroundColor(UI.color(.pvBad)).padding(.vertical, 10) }
             if !owner.allowsConfigurationTests { note(t("settings_locked")) }
         }.onAppear { editor.loadTiming(owner.requestPolicy); editor.loadLaunch(owner.policy) }
     }
     private var coordinateCard: some View {
-        Button { if editor.coordinate != nil { begin(.coordinate) } } label: {
-            InspectorCoordinateFace(t: t, system: runtime.coordinateSystem.displayName, status: coordinateStatus,
-                                    editable: editor.coordinate != nil)
-        }.buttonStyle(.plain).accessibilityIdentifier("puntivia.configSystem")
-            .accessibilityValue(runtime.coordinateSystem.displayName + "; " + coordinateStatus)
-            .disabled(editor.coordinate == nil)
+        let face = InspectorCoordinateFace(t: t, system: runtime.coordinateSystem.displayName,
+                                           status: coordinateStatus, editable: editor.coordinate != nil)
+        return Group {
+            if editor.coordinate != nil {
+                Button { begin(.coordinate) } label: { face }.buttonStyle(.plain)
+            } else {
+                face.accessibilityElement(children: .combine)
+            }
+        }.accessibilityIdentifier("puntivia.configSystem")
+            .accessibilityValue(runtime.coordinateSystem.displayName + " · " + coordinateStatus)
     }
     private var coordinateStatus: String {
         if let coordinate = editor.coordinate, coordinate != owner.policy?.preferredSystem() {
@@ -170,6 +176,7 @@ import PuntiviaLocation
         if changeCount > 0 {
             UI.section(t("current_changes"), aside: String(format: t("pending_count"), changeCount))
             VStack(spacing: 0) {
+                comparisonHeading(t("comparison_draft"))
                 ForEach(keys, id: \.self) { key in
                     difference(label(key), old: value(key, prior[key.rawValue]), new: key.metadata.domain == "private" ? t("private_value_changed") : value(key, values[key.rawValue]))
                     if key != keys.last || !other.isEmpty { UI.rule }
@@ -188,6 +195,7 @@ import PuntiviaLocation
             if coordinate != runtime.coordinateSystem || overseas != nil && overseas != runtime.allowsOverseas {
                 UI.section(t("launch_pending"))
                 VStack(spacing: 0) {
+                    comparisonHeading(t("next"))
                     if coordinate != runtime.coordinateSystem { difference(t("crs_label"), old: runtime.coordinateSystem.displayName, new: coordinate.displayName) }
                     if let overseas, overseas != runtime.allowsOverseas {
                         if coordinate != runtime.coordinateSystem { UI.rule }
@@ -197,15 +205,24 @@ import PuntiviaLocation
             }
         }
     }
-    private func difference(_ title: String, old: String, new: String) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text(title).font(UI.font(14, .semibold)).foregroundColor(UI.color(.pvInk))
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(old).font(UI.font(13)).foregroundColor(UI.color(.pvMuted))
-                Text("→").font(UI.font(13)).foregroundColor(UI.color(.pvMuted))
-                Text(new).font(UI.font(15, .semibold)).foregroundColor(.accentColor)
-            }.fixedSize(horizontal: false, vertical: true)
-        }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.vertical, 13)
+    private func comparisonHeading(_ target: String) -> some View {
+        VStack(spacing: 0) {
+            difference(t("comparison_field"), old: t("comparison_current"), new: target, heading: true)
+            UI.rule
+        }
+    }
+    private func difference(_ title: String, old: String, new: String, heading: Bool = false) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title).foregroundColor(UI.color(heading ? .pvSub : .pvInk))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(old).foregroundColor(UI.color(.pvSub))
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            Text(new).foregroundColor(UI.color(heading ? .pvSub : .pvInk))
+                .font(UI.font(heading ? 12 : 13, heading ? .regular : .semibold))
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }.font(UI.font(heading ? 12 : 13)).monospacedDigit()
+            .fixedSize(horizontal: false, vertical: true).padding(.vertical, heading ? 8 : 12)
+            .accessibilityElement(children: .combine)
     }
     private func rows(_ options: [Option]) -> some View {
         let values = self.values

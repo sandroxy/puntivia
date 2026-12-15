@@ -26,6 +26,7 @@ final class InspectorMapSettings {
         error = layout.text("",13,host.ui.bad,false); error.setPadding(0,host.ui.dp(9),0,0); error.setVisibility(View.GONE); layout.page.addView(error);
         layout.section(pv_map_startup);
         LinearLayout startup = layout.panel();
+        layout.readingFace(startup);
         editRow(startup, InspectorMapSettingsEditor.Field.ZOOM, pv_default_zoom, zoomLabel());
         editRow(startup, InspectorMapSettingsEditor.Field.CENTER, pv_initial_center, centerLabel());
         layout.section(pv_map_display);

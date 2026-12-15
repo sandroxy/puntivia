@@ -19,7 +19,7 @@ import SwiftUI
               let prior = stack[index - 1] as? InspectorToolsScreen else { return t("return_host") }
         return prior.selectionTitle ?? t(prior.page == .settings ? "location_parameters" : prior.page.rawValue)
     }
-    var body: some View {
+    private var heading: some View {
         HStack(spacing: 8) {
             if root, screen.owner.policy != nil {
                 Image("pv_brandmark", bundle: .module).renderingMode(.template).resizable().scaledToFit()
@@ -44,7 +44,27 @@ import SwiftUI
                     .lineLimit(3).fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader).accessibilityIdentifier("puntivia.pageTitle")
             }.frame(maxWidth: .infinity, alignment: .leading)
-            actions().fixedSize(horizontal: true, vertical: false)
+        }
+    }
+    var body: some View {
+        Group {
+            if #available(iOS 16, *) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        heading.frame(minWidth: 164)
+                        actions().fixedSize(horizontal: true, vertical: false)
+                    }
+                    VStack(alignment: .trailing, spacing: 0) {
+                        heading
+                        actions()
+                    }
+                }
+            } else {
+                VStack(alignment: .trailing, spacing: 0) {
+                    heading
+                    actions()
+                }
+            }
         }.padding(.horizontal, 16).padding(.vertical, 6).frame(minHeight: 59)
     }
 }

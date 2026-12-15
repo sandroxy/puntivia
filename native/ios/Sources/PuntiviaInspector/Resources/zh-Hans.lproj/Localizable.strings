@@ -1529,3 +1529,6 @@
 "history_source_network" = "网络定位";
 "history_source_offline" = "离线定位";
 "history_source_cache" = "缓存位置";
+"comparison_field" = "参数";
+"comparison_current" = "当前";
+"comparison_draft" = "草稿";

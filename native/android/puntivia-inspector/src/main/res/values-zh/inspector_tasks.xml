@@ -26,4 +26,7 @@
     <string name="pv_fieldwork_offline">城市数据与下载管理</string>
     <string name="pv_logbook_title">位置记录</string>
     <string name="pv_fieldwork_edit_system">编辑坐标系</string>
+    <string name="pv_comparison_field">参数</string>
+    <string name="pv_comparison_current">当前</string>
+    <string name="pv_comparison_draft">草稿</string>
 </resources>

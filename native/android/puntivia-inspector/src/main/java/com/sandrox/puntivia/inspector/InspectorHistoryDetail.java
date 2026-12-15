@@ -32,8 +32,12 @@ final class InspectorHistoryDetail {
         String point=f.containsKey("latitude")&&f.containsKey("longitude")?f.get("longitude")+","+f.get("latitude"):null;
         InspectorToolLayout.Row coordinate=layout.row(position,"historyPosition",point==null?s(pv_history_no_coordinate):point,f.containsKey("coordinateSystem")?InspectorCoordinateText.systemName(f.get("coordinateSystem")):"",0,null);
         if(point!=null){
+            layout.readingFace(position);
+            coordinate.name.setTypeface(android.graphics.Typeface.MONOSPACE);
+            coordinate.name.setTextSize(18);
+            coordinate.name.setTextIsSelectable(true);
             ImageView copy=layout.u.icon(R.drawable.pv_copy,layout.u.accent);copy.setPadding(layout.u.dp(12),layout.u.dp(12),layout.u.dp(12),layout.u.dp(12));copy.setContentDescription(s(pv_history_copy));
-            layout.tap(copy,"historyCopy",()->{host.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText(s(pv_history_position),point));host.notification.show(layout.surface.navigation,InspectorNotification.Kind.SUCCESS,s(pv_copied));});coordinate.view.addView(copy,layout.u.square(44));
+            layout.tap(copy,"historyCopy",()->{host.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText(s(pv_history_position),point));host.notification.show(layout.surface.navigation,InspectorNotification.Kind.SUCCESS,s(pv_copied));});coordinate.view.addView(copy,layout.u.square(48));
             layout.command(position,"historyShowMap",s(pv_show_on_map),"",R.drawable.pv_map,false,()->{
                 try{host.showHistory(r);}catch(LocationProblem error){host.notification.show(layout.surface.navigation,InspectorNotification.Kind.ERROR,s(pv_history_map_unavailable)+" · "+host.fmt.problem(error));}
             });

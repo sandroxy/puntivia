@@ -91,7 +91,7 @@ final class InspectorTrackPlayer extends LinearLayout implements Runnable {
         TextView label = layout.text("",15,layout.u.accent,true);
         label.setGravity(Gravity.CENTER);
         label.setTag("puntivia." + key);
-        label.setMinHeight(layout.u.dp(44));
+        label.setMinHeight(layout.u.dp(48));
         row.addView(label,new LayoutParams(0,-2,1));
         return label;
     }

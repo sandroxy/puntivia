@@ -1,0 +1,98 @@
+package com.sandrox.puntivia.inspector;
+
+import static org.junit.Assert.*;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+import com.sandrox.puntivia.location.PuntiviaLocation;
+import java.io.File;
+import java.io.FileOutputStream;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+
+/** Inflate the real pages in a passive host. Never grant consent or create a map. */
+@RunWith(RobolectricTestRunner.class)
+// Let Robolectric rebuild JVM stack maps for the Android-only options class.
+@Config(sdk = 33, instrumentedPackages = "com.baidu.location.LocationClientOption", qualifiers = "zh-rCN-w390dp-h844dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+public final class InspectorWorkspaceLayoutTest {
+    public static final class Host extends PuntiviaInspectorActivity {
+        @Override protected PuntiviaLocation provideRuntime() { return PuntiviaLocation.configure(this); }
+        @Override protected boolean allowsConfigurationTests() { return true; }
+        @Override protected Boolean inspectorDarkAppearance() { return true; }
+    }
+    @Test public void keepHeaderAndContentVisibleWithoutProviderAccess() throws Exception {
+        verifyPages();
+    }
+    @Test @Config(qualifiers = "en-rUS-w320dp-h844dp-xhdpi", instrumentedPackages = "com.baidu.location.LocationClientOption")
+    public void keepEnglishHeadersAtLargeText() throws Exception {
+        float scale = org.robolectric.RuntimeEnvironment.getApplication().getResources().getConfiguration().fontScale;
+        try {
+            org.robolectric.RuntimeEnvironment.setFontScale(1.3f);
+            verifyPages();
+        } finally {
+            org.robolectric.RuntimeEnvironment.setFontScale(scale);
+        }
+    }
+    private void verifyPages() throws Exception {
+        try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
+            Host host = lifecycle.get();
+            InspectorViews ui = host.ui;
+            InspectorToolSurface surface = ui.toolPages[0];
+            for (InspectorTools.Page page : new InspectorTools.Page[] {
+                InspectorTools.Page.SETTINGS, InspectorTools.Page.MAP_SETTINGS, InspectorTools.Page.GEOCODING,
+                InspectorTools.Page.COORDINATE_CONVERSION, InspectorTools.Page.TWO_POINT_DISTANCE,
+                InspectorTools.Page.ROUTES, InspectorTools.Page.MAP_SEARCH, InspectorTools.Page.MAP_LAB,
+                InspectorTools.Page.FENCES, InspectorTools.Page.SERVICES, InspectorTools.Page.OFFLINE_MAPS,
+                InspectorTools.Page.APPLICATION, InspectorTools.Page.PREFERENCES, InspectorTools.Page.SAMPLES,
+                InspectorTools.Page.ACCESS, InspectorTools.Page.REQUESTS
+            }) {
+                host.tools.open(page);
+                // Fence and bookmark reads complete on a worker and post the results to the UI.
+                long deadline = System.nanoTime() + 4_000_000_000L;
+                while (surface.content.getChildCount() == 0 && System.nanoTime() < deadline) {
+                    org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+                    if (surface.content.getChildCount() == 0) Thread.sleep(10);
+                }
+                for (int width : new int[]{320, 390, 430}) {
+                    int w = ui.dp(width), h = ui.dp(844);
+                    ui.root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+                    ui.root.layout(0, 0, w, h);
+                    TextView heading = surface.navigation.findViewWithTag("puntivia.pageTitle");
+                    String name = page.name() + "@" + width;
+                    assertNotNull(name, heading);
+                    assertTrue(name + " title width " + heading.getWidth(), heading.getWidth() >= ui.dp(48));
+                    assertTrue(name, surface.content.getChildCount() > 0);
+                    assertTrue(name, surface.scroll.getHeight() > ui.dp(240));
+                    checkBounds(surface.navigation, name);
+                    String path = System.getenv("PUNTIVIA_REVIEW_DIR");
+                    if (path != null && InspectorOptics.chinese(ui) && width == 390) export(ui.root, new File(path, page.name() + ".png"));
+                }
+                host.tools.back();
+            }
+            assertFalse(host.runtime.hasConsent());
+        }
+    }
+    private static void checkBounds(ViewGroup group, String name) {
+        for (int n = 0; n < group.getChildCount(); n++) {
+            View v = group.getChildAt(n);
+            if (v.getVisibility() != View.VISIBLE) continue;
+            assertTrue(name + " " + v.getTag(), v.getLeft() >= -1 && v.getRight() <= group.getWidth() + 1);
+            if (v instanceof ViewGroup) checkBounds((ViewGroup)v, name);
+        }
+    }
+    private static void export(View view, File output) throws Exception {
+        Bitmap b = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
+        view.draw(new Canvas(b));
+        try (FileOutputStream out = new FileOutputStream(output)) {
+            assertTrue(b.compress(Bitmap.CompressFormat.PNG, 100, out));
+        } finally { b.recycle(); }
+    }
+}

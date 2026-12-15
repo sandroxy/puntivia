@@ -124,7 +124,8 @@ final class InspectorSettings {
         apply.setText(s(pv_apply) + (count == 0 ? "" : " (" + count + ")"));
         apply.setEnabled(host.allowsConfigurationTests() && count > 0);
         boolean shown = false;
-        if (matches(s(pv_crs_label) + s(pv_overseas) + "coorType setCoorType allowsOverseas")) {
+        boolean showSystems = matches(s(pv_crs_label) + s(pv_overseas) + "coorType setCoorType allowsOverseas");
+        if (showSystems) {
             shown = true; layout.section(pv_systems);
             String status = configuration.coordinate != null && configuration.coordinate != host.preferredSystem()
                 ? String.format(s(pv_coordinate_draft), InspectorCoordinateText.systemName(configuration.coordinate))
@@ -132,12 +133,22 @@ final class InspectorSettings {
                 ? String.format(s(pv_coordinate_saved), InspectorCoordinateText.systemName(host.preferredSystem())) : s(pv_coordinate_shared);
             layout.systemPanel(InspectorCoordinateText.systemName(host.runtime.coordinateSystem), status,
                 configuration.coordinate == null ? null : () -> edit(null, InspectorParameterEditor.Field.COORDINATE));
-            if (configuration.overseas != null) {
-                layout.gap(layout.page, 10);
-                layout.toggleStatus(layout.toggle(layout.panel(), s(pv_overseas), "",
-                    "nextOverseas", configuration.overseas, enabled -> { configuration.overseas = enabled; renderParameters(); }),
-                    launchStatus(!configuration.overseas.equals(host.preferredOverseas()), !Objects.equals(host.preferredOverseas(), host.runtime.allowsOverseas)));
-            }
+        }
+        if (count > 0) {
+            layout.section(s(pv_current_changes), String.format(s(pv_pending_count), count));
+            LinearLayout changes = layout.panel(); changes.setTag("puntivia.pendingChanges");
+            comparison(changes, s(pv_comparison_field), s(pv_comparison_current), s(pv_comparison_draft), true);
+            Map<Option, String> prior = InspectorLocationConfiguration.values(host.runtime.settings(false), host.runtime.coordinateSystem);
+            for (Option key : differences) difference(changes, label(key), display(key, prior.get(key)), key.isPrivate() ? s(pv_private_value_changed) : display(key, values.get(key)));
+            for (String[] item : timing) difference(changes, item[0], item[1], item[2]);
+            for (String[] item : launch) difference(changes, item[0], item[1], item[2]);
+        }
+        pendingLaunch();
+        if (showSystems && configuration.overseas != null) {
+            layout.gap(layout.page, 10);
+            layout.toggleStatus(layout.toggle(layout.panel(), s(pv_overseas), "",
+                "nextOverseas", configuration.overseas, enabled -> { configuration.overseas = enabled; renderParameters(); }),
+                launchStatus(!configuration.overseas.equals(host.preferredOverseas()), !Objects.equals(host.preferredOverseas(), host.runtime.allowsOverseas)));
         }
         Set<Option> visible = new LinkedHashSet<>();
         Map<Option, String> matchedFields = new EnumMap<>(Option.class);
@@ -159,15 +170,6 @@ final class InspectorSettings {
             }
         }
         if (!shown) layout.note(s(pv_empty_results));
-        if (count > 0) {
-            layout.section(s(pv_current_changes), String.format(s(pv_pending_count), count));
-            LinearLayout changes = layout.panel(); changes.setTag("puntivia.pendingChanges");
-            Map<Option, String> prior = InspectorLocationConfiguration.values(host.runtime.settings(false), host.runtime.coordinateSystem);
-            for (Option key : differences) difference(changes, label(key), display(key, prior.get(key)), key.isPrivate() ? s(pv_private_value_changed) : display(key, values.get(key)));
-            for (String[] item : timing) difference(changes, item[0], item[1], item[2]);
-            for (String[] item : launch) difference(changes, item[0], item[1], item[2]);
-        }
-        pendingLaunch();
         if (applyProblem != null) layout.note(applyProblem).setTextColor(host.ui.bad);
         if (configuration.error != null) layout.note(configuration.error).setTextColor(host.ui.bad);
         if (!host.allowsConfigurationTests()) layout.note(s(pv_settings_locked));
@@ -195,6 +197,7 @@ final class InspectorSettings {
         boolean overseas = saved != null && saved != host.runtime.allowsOverseas;
         if (!coordinate && !overseas) return;
         layout.section(pv_launch_pending); LinearLayout panel = layout.panel(); panel.setTag("puntivia.pendingLaunch");
+        comparison(panel, s(pv_comparison_field), s(pv_comparison_current), s(pv_next), true);
         if (coordinate) difference(panel, s(pv_crs_label), InspectorCoordinateText.systemName(host.runtime.coordinateSystem), InspectorCoordinateText.systemName(host.preferredSystem()));
         if (overseas) difference(panel, s(pv_overseas), value(Boolean.toString(host.runtime.allowsOverseas)), value(saved.toString()));
     }
@@ -238,17 +241,24 @@ final class InspectorSettings {
         return changes;
     }
     private void difference(LinearLayout parent, String title, String oldValue, String newValue) {
-        if (parent.getChildCount() > 0) layout.line(parent, 14);
-        LinearLayout cell = host.ui.column(); layout.pad(cell, 14, 13);
-        cell.addView(layout.text(title, 14, host.ui.ink, true));
-        layout.gap(cell, 7);
-        TextView values = layout.text("", 15, host.ui.accent, false);
-        android.text.SpannableString text = new android.text.SpannableString(oldValue + "  →  " + newValue);
-        int end = oldValue.length() + 5;
-        text.setSpan(new android.text.style.ForegroundColorSpan(host.ui.muted), 0, end, 0);
-        text.setSpan(new android.text.style.RelativeSizeSpan(13f / 15f), 0, end, 0);
-        text.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), end, text.length(), 0);
-        values.setText(text); cell.addView(values); parent.addView(cell);
+        comparison(parent, title, oldValue, newValue, false);
+    }
+    private void comparison(LinearLayout parent, String label, String before, String after, boolean header) {
+        if (!header) layout.line(parent, 0);
+        LinearLayout row = host.ui.row();
+        layout.pad(row, 0, header ? 8 : 12);
+        String[] cells = {label, before, after};
+        for (int column = 0; column < cells.length; column++) {
+            int ink = header || column == 1 ? host.ui.sub : host.ui.ink;
+            TextView cell = layout.text(cells[column], header ? 12 : 13, ink, !header && column == 2);
+            if (column != 0) {
+                cell.setPadding(host.ui.dp(8), 0, 0, 0);
+                cell.setGravity(android.view.Gravity.END);
+                cell.setFontFeatureSettings("tnum");
+            }
+            row.addView(cell, new LinearLayout.LayoutParams(0, -2, column == 0 ? 44 : 28));
+        }
+        parent.addView(row);
     }
     private static Option editorGroup(Option key) {
         switch (key) {

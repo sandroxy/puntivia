@@ -49,7 +49,8 @@ import SwiftUI
             }
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(point ?? t("history_no_coordinate")).font(UI.font(14, .medium)).monospacedDigit()
+                    Text(point ?? t("history_no_coordinate"))
+                        .font(point == nil ? UI.font(14) : Font(InspectorStyle.monospaced(18, .medium)))
                         .textSelection(.enabled)
                     if let system = fields["coordinateSystem"] {
                         Text(InspectorCoordinateText.systemName(system)).font(UI.font(12)).foregroundColor(
@@ -65,7 +66,7 @@ import SwiftUI
                     }
                     .accessibilityLabel(t("history_copy")).accessibilityIdentifier("puntivia.historyCopy")
                 }
-            }.padding(.horizontal, 14).padding(.vertical, 12).accessibilityIdentifier("puntivia.historyPosition")
+            }.padding(.vertical, 12).accessibilityIdentifier("puntivia.historyPosition")
             if (try? record.coordinate()) != nil {
                 UI.rule
                 Button {
@@ -79,7 +80,7 @@ import SwiftUI
                     UI.command(t("show_on_map"), icon: "map")
                 }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.historyShowMap")
             }
-        }.toolPanel()
+        }.modifier(InspectorPositionSurface(hasPoint: point != nil))
         if let mapProblem { note(t("history_map_unavailable") + " · " + t.problem(mapProblem), error: true) }
         UI.section(t("history_observations"))
         facts(observationFacts)
@@ -279,5 +280,12 @@ import SwiftUI
             r.outcome, r.fields["attempt"].map { "#" + $0 }, r.fields["elapsedMs"].map { "+" + $0 + " ms" },
             r.fields["nativeCode"], r.fields["diagnosticMessage"],
         ].compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+private struct InspectorPositionSurface: ViewModifier {
+    let hasPoint: Bool
+    @ViewBuilder func body(content: Content) -> some View {
+        if hasPoint { content.inspectorReadingFace() } else { content.toolPanel() }
     }
 }

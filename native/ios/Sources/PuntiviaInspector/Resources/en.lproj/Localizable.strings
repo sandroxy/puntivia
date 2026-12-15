@@ -1529,3 +1529,6 @@
 "history_source_network" = "Network";
 "history_source_offline" = "Offline";
 "history_source_cache" = "Cached";
+"comparison_field" = "Parameter";
+"comparison_current" = "Current";
+"comparison_draft" = "Draft";
