@@ -191,7 +191,7 @@
     ],
     "intro": "",
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "原生构图 · 待真机评审",
     "adaptation": "coordinates"
   },
   {
@@ -358,7 +358,7 @@
     ],
     "intro": "",
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "原生构图 · 待真机评审",
     "adaptation": "coordinates"
   },
   {
@@ -519,7 +519,7 @@
     ],
     "intro": "",
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "原生构图 · 待真机评审",
     "adaptation": "coordinates"
   },
   {
@@ -574,7 +574,7 @@
       }
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "选择与展开 · 待真机评审",
     "intro": "",
     "adaptation": "options"
   },
@@ -599,7 +599,8 @@
       "ios"
     ],
     "sources": [
-      "native/ios/Sources/PuntiviaInspector/InspectorPlacePicker.swift"
+      "native/ios/Sources/PuntiviaInspector/InspectorPlacePicker.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceTools.java"
     ],
     "intent": "两个来源以端点线相连，交换紧邻端点。距离在独立读数面单独放大，限定为直线距离。",
     "preserve": [
@@ -720,7 +721,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "原生构图 · 待真机评审",
     "intro": "",
     "adaptation": "pair"
   }

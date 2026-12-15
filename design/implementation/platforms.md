@@ -1,6 +1,6 @@
 # Android 与 iOS 的实现映射
 
-双端工具首页保留六组十三个入口。坐标系面板、历史记录行、请求详情中的轨迹回看、地图定位刻度环和底栏可独立核对。逐页图册标明当前实现范围，未覆盖的页面仍需逐项迁移。
+四个页签、独立入口与嵌入入口共用视觉规则。工具首页保留六组十三个入口。页面可通过专用构图、共享组件或现有页面内的状态呈现。逐页图册中的“待真机评审”保留到对应场景完成设备核对。
 
 | 规范对象 | Android 入口 | iOS 入口 | 映射要求 |
 | --- | --- | --- | --- |
@@ -9,6 +9,13 @@
 | 输入与选择 | InspectorInputField、InspectorChoiceField、InspectorParameterEditor | InspectorInputField、InspectorChoiceField、InspectorParameterSheet | 保留草稿确认与字段校验 |
 | 面板与导航 | InspectorToolSurface、InspectorSheet、InspectorDialog | InspectorReadingView、InspectorMapSheet、InspectorNavigationBar | 表面分层与行为分别验证 |
 | 工具目录 | InspectorTaskMenu、InspectorOptics | InspectorTaskMenu、InspectorOptics | 保留独立和嵌入两种导航语义 |
+| 底栏 | InspectorDock、InspectorDockOwner | InspectorDock | 从当前项拖动预览，在栏内释放才提交，取消时回到原项 |
+| 配置与差异 | InspectorSettings、InspectorMapSettings | InspectorConfigurationPage、InspectorMapSettingsPage | 按字段对齐生效值、草稿和下次启动值，保留敏感字段遮罩 |
+| 地点与路线 | InspectorPlaceTools、InspectorMapLab、InspectorRouteCards | InspectorPlaceSearch、InspectorMapLabPage、InspectorRouteViews | 保留候选顺序、起终点与路段关系，选择与预览分别反馈 |
+| 绘制和星标 | InspectorDrawing、InspectorOptics | InspectorDrawingList、InspectorStarsPage、InspectorOptics | 形状刻印只表示对象种类，坐标与量测仍从真实对象读取 |
+| 监测和资源 | InspectorGeofencePage、InspectorBackgroundPage、InspectorOfflinePage | InspectorGeofencePage、InspectorBackgroundPage、InspectorOfflinePage | 任务摘要、事件和下载状态各自表达 |
+| 设置、样例和宿主 | InspectorTools、InspectorCapabilitySamples | InspectorToolsPage、InspectorCapabilitySamples | 偏好先行，授权与实际状态分离，样例保留原生错误 |
+| 地图操作 | InspectorMapActions | InspectorMapActions | 检索与地图配置留在地图导航栈，缩放让位给编辑和可用视野 |
 | 坐标系面板 | InspectorTools | InspectorCoordinateFace | 区分当前坐标、草稿与启动偏好 |
 | 历史与回看 | InspectorLogEntry、InspectorTrackPlayer | InspectorLogEntry、InspectorTrackPlayer | 保持时间线连续，区分原始采样与回放插值 |
 | 设备位置 | InspectorReticle、PuntiviaInspectorActivity | InspectorReticle、InspectorMapScreen | 在地图上按投影定位，不截获手势 |
@@ -24,15 +31,17 @@ JSON 的 dimension 使用 px 作为跨工具逻辑设计单位。原生布局映
 
 系统权限、系统警告框、导航手势和安全区尊重平台能力。应用自有层使用共同视觉语言。Android 地图渲染层与 iOS 地图容器是否支持正确的背景采样须在实际宿主验证，失败时采用规定的实底方案。
 
-## 重构实施顺序
+## 跨页面核对
 
-先建立语义变量与基础材料，再实现动作、输入、面板、导航和读数；随后以参数页、历史详情与地图浮层验证组合，最后覆盖其余页面。每个迁移单元同时核对能力、状态、外观和双端行为。
+从工具目录进入定位参数，检查读数、输入和差异。切到历史或围栏记录，检查多行描述的相邻时间线在同一轴上连接，首尾止于节点。普通进度事件使用中性色，错误使用错误色，末项只代表顺序。
 
-独立布局测试可验证尺寸和入口。真机需另查手势、地图投影和遮挡、系统材质、环境光下的读数与连续滚动。分别报告构建、模拟器与设备证据。
+从地图打开检索或配置后原路返回，确认工具页签的草稿和层级未变。检查绘制、紧凑窗口和抽屉展开时的控件让位。手势、真实投影、归属标识、环境光下的读数与连续滚动在设备上单独核对。
 
 ## 液态操作层
 
-Android 底栏目前使用不透明渐变与反光边缘，不对 SDK 地图取样。Fluvetro 用于校准折射和触感。iOS 26 及以上使用 UIGlassEffect，低版本使用系统材质，降低透明度时使用实底。HTML 的 WebGL 与 DOM 采样器仅用于手册。
+Android 默认底栏使用不透明渐变与反光边缘。开发构建可按[原生接入指南](../../README.md)启用 Fluvetro，取景范围限于检查器自身的普通页面。进入地图时释放取景，地图控件与底栏保留实底。受保护窗口、运行环境不支持或取景失败时，实底仍须可读可操作。
+
+iOS 26 及以上的底栏和地图浮动控件使用 UIGlassEffect，低版本使用系统材质，降低透明度时使用实底。原生任务切换以触达与选中态为主，HTML 的 WebGL 与 DOM 取景只用作光学参考。
 
 Fluvetro 的普通 View 采样不能自动证明 `SurfaceView`、`TextureView`、`WebView` 或 SDK 地图可用。先确认真实承载和合法采样途径，再验证控件范围、归属、可读性与性能；不支持时采用显式实底。关键读数、表单和长详情始终使用不透明材料。
 

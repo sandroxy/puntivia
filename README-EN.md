@@ -4,7 +4,7 @@ Puntivia provides foreground location and map coordinates for mobile application
 
 [简体中文](README.md)
 
-The [Optical Atlas visual design system](design/README-EN.md) provides rules, component specimens, tokens and an HTML page atlas for the Inspector redesign. Both native inspectors use the Tools composition, coordinate panel, history timeline and map reticle. The atlas remains a design reference for other screens.
+The [Optical Atlas visual design system](design/README-EN.md) provides rules, component specimens, tokens and an HTML page atlas for the Inspector redesign. Both native inspectors apply the system to map controls, tools, configuration, monitoring, history, settings and embedded workflows. The atlas distinguishes page composition and shared components from physical-device verification.
 
 | Module | Android | iOS |
 | --- | --- | --- |

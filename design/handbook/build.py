@@ -94,6 +94,8 @@ def native_enums():
 
 
 def validate(manifest,tokens,coverage,samples):
+    if coverage['sourceRevision'] != manifest['sourceRevision']:
+        raise ValueError('The coverage index and handbook must refer to the same native revision')
     ids={x['id'] for x in manifest['chapters']}
     for entry in manifest['chapters']:
         path=ROOT/entry['path']
@@ -197,11 +199,12 @@ def build(manifest,tokens,coverage,samples,pages):
     coverage_number=len(manifest['chapters'])+1
     token_number=coverage_number+1
     nav.extend([f'<a href="#coverage"><span>{coverage_number:02}</span>全项目覆盖索引</a>',f'<a href="#token-reference"><span>{token_number:02}</span>变量参考</a>'])
+    implementation_labels={'native-composition':'原生构图', 'shared-controls':'复用组件', 'map-overlay':'地图操作层'}
     coverage_rows=[]
     for row in coverage['pages']:
         platforms=' / '.join(x for x in ('Android' if row['android'] else '', 'iOS' if row['ios'] else '') if x) or '地图上下文'
-        coverage_rows.append((f'<strong>{escape(row["title"])}</strong><br><small>{platforms}</small>',f'<a href="#{row["pattern"]}">{escape(row["pattern"])}</a>',escape(row['preserve']),escape(row['states'])))
-    chapters.append(f'<section class="chapter" id="coverage"><div class="chapter-kicker">{coverage_number:02} / Coverage</div><h2 class="chapter-title">全项目覆盖索引</h2><p>规范覆盖不等于原生迁移完成。以下每一项均需在迁移时保留能力与重要状态；枚举映射由构建器校验。</p>'+table(['场景','范式','保留内容','重要状态'],coverage_rows)+'</section>')
+        coverage_rows.append((f'<strong>{escape(row["title"])}</strong><br><small>{platforms} · {implementation_labels[row["implementation"]]}</small>',f'<a href="#{row["pattern"]}">{escape(row["pattern"])}</a>',escape(row['preserve']),escape(row['states'])))
+    chapters.append(f'<section class="chapter" id="coverage"><div class="chapter-kicker">{coverage_number:02} / Coverage</div><h2 class="chapter-title">全项目覆盖索引</h2><p>各组标明原生承载方式。构建器核对页面枚举，真机仍需逐项核对重要状态、触达和实际数据。</p>'+table(['场景','范式','保留内容','重要状态'],coverage_rows)+'</section>')
     tokenrows=[(f'<code>{escape(k)}</code>',escape(tokens.display(k)),escape(v['$description'])) for k,v in tokens.items.items()]
     chapters.append(f'<section class="chapter" id="token-reference"><div class="chapter-kicker">{token_number:02} / Tokens</div><h2 class="chapter-title">精确设计变量</h2><p>来源：tokens/optical-atlas.tokens.json。尺寸为逻辑设计单位，原生按平台映射。玻璃需在合成背景上复核。</p>'+table(['语义名称','值','用途'],tokenrows)+'</section>')
     cover=icons((HERE/'cover.html').read_text()).replace('{{VERSION}}',manifest['version'])

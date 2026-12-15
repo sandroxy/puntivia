@@ -28,7 +28,17 @@
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorViews.java",
       "native/ios/Sources/PuntiviaInspector/InspectorOptics.swift",
       "native/ios/Sources/PuntiviaInspector/InspectorPalette.swift",
-      "native/ios/Sources/PuntiviaInspector/PuntiviaInspectorController.swift"
+      "native/ios/Sources/PuntiviaInspector/PuntiviaInspectorController.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDock.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorDock.swift",
+      "native/android/puntivia-inspector/src/standard/java/com/sandrox/puntivia/inspector/InspectorDockOwner.java",
+      "native/android/puntivia-inspector/src/fluvetro/java/com/sandrox/puntivia/inspector/InspectorDockOwner.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorToolLayout.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorToolComponents.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorToolSurface.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorReadingView.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorToolbarActions.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorNavigationBar.swift"
     ],
     "intent": "配置共用一个带反光的控制面。中段用刻度与文字区分坐标索引和地点任务。绘制以开放图形展示能力，星标收在一枚窄签里，给最后的监测和资源留出空间。",
     "preserve": [
@@ -161,6 +171,6 @@
     "displayTitle": "空间工具",
     "intro": "探索 · 测量\n绘制 · 监测",
     "context": "工具首页 · 十三个独立入口",
-    "review": "待视觉评审 · 部分原生实现"
+    "review": "原生构图 · 待真机评审"
   }
 ]

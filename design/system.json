@@ -4,8 +4,8 @@
   "version": "3.0.0",
   "status": "review",
   "directionStatus": "accepted",
-  "nativeStatus": "partial",
-  "sourceRevision": "17d25b1f2d739f0cdb47dd06fc12c1486461db74",
+  "nativeStatus": "device-review",
+  "sourceRevision": "723aac004de3336bbf2fef2ffde42abf697c812a",
   "chapters": [
     {
       "path": "foundations/intent.md",

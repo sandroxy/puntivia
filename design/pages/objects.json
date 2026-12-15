@@ -18,12 +18,15 @@
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift",
       "native/ios/Sources/PuntiviaInspector/InspectorDrawing.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawing.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawing.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapActions.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapActions.swift"
     ],
     "intent": "正在编辑的几何形状决定标题、预览和可调属性。撤销、取消与完成共同留在编辑区末端。",
     "preserve": [
       "撤销、取消、完成始终可达；取消编辑恢复原对象。",
-      "顶点和圆半径仍使用现有几何校验。"
+      "顶点和圆半径仍使用现有几何校验。",
+      "编辑时收起地图检索、配置、朝北和缩放，保留绘制工具。"
     ],
     "actions": [],
     "blocks": [
@@ -227,7 +230,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "地图操作层 · 待真机评审",
     "intro": "",
     "adaptation": "drawing",
     "flex": [
@@ -318,7 +321,7 @@
       }
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "选择与展开 · 待真机评审",
     "intro": "",
     "adaptation": "objects"
   },
@@ -382,7 +385,7 @@
       }
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "选择与展开 · 待真机评审",
     "intro": "",
     "adaptation": "objects"
   },
@@ -561,7 +564,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "原生构图 · 待真机评审",
     "intro": "",
     "adaptation": "objects"
   },
@@ -629,7 +632,7 @@
       }
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "选择与展开 · 待真机评审",
     "intro": "",
     "adaptation": "objects"
   },
@@ -691,7 +694,7 @@
       }
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "确认与弹窗 · 待真机评审",
     "intro": "",
     "adaptation": "objects"
   },
@@ -746,7 +749,7 @@
       }
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "确认与弹窗 · 待真机评审",
     "intro": "",
     "adaptation": "confirmation"
   },
@@ -801,7 +804,7 @@
       }
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "确认与弹窗 · 待真机评审",
     "intro": "",
     "adaptation": "confirmation"
   },
@@ -891,7 +894,7 @@
       }
     ],
     "context": "对象坐标展开状态；不要求新增原生路由",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "原生构图 · 待真机评审",
     "intro": "",
     "adaptation": "coordinates"
   },
@@ -1037,7 +1040,7 @@
     ],
     "intro": "",
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "原生构图 · 待真机评审",
     "adaptation": "objects"
   },
   {
@@ -1174,7 +1177,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "复用组件 · 待真机评审",
     "intro": "",
     "adaptation": "geometry"
   }

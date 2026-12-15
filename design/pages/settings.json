@@ -20,7 +20,10 @@
       "ios"
     ],
     "sources": [
-      "native/ios/Sources/PuntiviaInspector/InspectorToolsPage.swift"
+      "native/ios/Sources/PuntiviaInspector/InspectorToolsPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDock.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorDock.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTools.java"
     ],
     "intent": "以字号和行距区分常用偏好、运行环境和示例。显示与语言保留更醒目的入口，权限与运行信息同列，技术样例独立收尾。",
     "preserve": [
@@ -80,7 +83,7 @@
     "displayTitle": "偏好与环境",
     "intro": "",
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 部分原生实现",
+    "review": "原生构图 · 待真机评审",
     "adaptation": "settings"
   },
   {
@@ -105,7 +108,8 @@
     ],
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorDisplay.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDisplay.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDisplay.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPreferences.java"
     ],
     "intent": "将语言与外观分组，同一行读到当前选择和进入方式，立即生效的说明留在末尾。",
     "preserve": [
@@ -191,7 +195,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 部分原生实现",
+    "review": "原生构图 · 待真机评审",
     "intro": "",
     "adaptation": "settings"
   },
@@ -213,7 +217,8 @@
     ],
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorDisplay.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDisplay.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDisplay.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPreferences.java"
     ],
     "intent": "语言按自身名称展示，选中记号与宿主继承分别表达来源和选择。",
     "preserve": [
@@ -248,7 +253,7 @@
       }
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "选择与展开 · 待真机评审",
     "intro": "",
     "adaptation": "options"
   },
@@ -270,7 +275,8 @@
     ],
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorDisplay.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDisplay.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDisplay.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPreferences.java"
     ],
     "intent": "让跟随与手动明暗选项同级出现，当前选择只占一处明确记号。",
     "preserve": [
@@ -323,7 +329,7 @@
       }
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "选择与展开 · 待真机评审",
     "intro": "",
     "adaptation": "options"
   },
@@ -428,7 +434,7 @@
       }
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "待视觉评审 · 部分原生实现",
+    "review": "选择与展开 · 待真机评审",
     "intro": "",
     "adaptation": "options"
   },
@@ -688,7 +694,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "复用组件 · 待真机评审",
     "intro": "",
     "adaptation": "settings"
   },
@@ -743,7 +749,7 @@
       }
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "确认与弹窗 · 待真机评审",
     "intro": "",
     "adaptation": "confirmation"
   },
@@ -935,7 +941,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "复用组件 · 待真机评审",
     "intro": "",
     "adaptation": "evidence"
   }

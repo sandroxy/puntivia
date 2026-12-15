@@ -23,7 +23,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorHistoryPage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorLogEntry.java",
-      "native/ios/Sources/PuntiviaInspector/InspectorLogEntry.swift"
+      "native/ios/Sources/PuntiviaInspector/InspectorLogEntry.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDock.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorDock.swift"
     ],
     "intent": "时间构成纵向脊线，位置精度与结果状态形成第二条阅读线。减少卡片边框，保留记录之间的连续性。",
     "preserve": [
@@ -235,7 +237,7 @@
     ],
     "displayTitle": "位置记录",
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 部分原生实现",
+    "review": "原生构图 · 待真机评审",
     "intro": "",
     "adaptation": "journal"
   },
@@ -479,7 +481,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "原生构图 · 待真机评审",
     "intro": "",
     "adaptation": "journal"
   },
@@ -501,7 +503,9 @@
     ],
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorHistoryPage.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryFilters.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorHistoryFilter.swift"
     ],
     "intent": "从时间范围到处理结果再到平台来源逐项收窄。重置筛选与清除数据保持距离。",
     "preserve": [
@@ -607,7 +611,7 @@
       }
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "选择与展开 · 待真机评审",
     "intro": "",
     "adaptation": "options"
   },
@@ -629,7 +633,9 @@
     ],
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorHistoryPage.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorChoiceField.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorSheet.java"
     ],
     "intent": "把记录类型的切换和数据清除分组，管理菜单本身不触发删除。",
     "preserve": [
@@ -678,7 +684,7 @@
       }
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "选择与展开 · 待真机评审",
     "intro": "",
     "adaptation": "evidence"
   },
@@ -700,7 +706,8 @@
     ],
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorHistoryPage.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDialog.java"
     ],
     "intent": "清除范围写入确认面中心。强调最终清除，保留同样可达的取消操作。",
     "preserve": [
@@ -733,7 +740,7 @@
       }
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "确认与弹窗 · 待真机评审",
     "intro": "",
     "adaptation": "confirmation"
   },
@@ -1003,7 +1010,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 部分原生实现",
+    "review": "原生构图 · 待真机评审",
     "intro": "",
     "adaptation": "evidence"
   },
@@ -1353,7 +1360,7 @@
       }
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "选择与展开 · 待真机评审",
     "intro": "",
     "adaptation": "evidence"
   },
@@ -1441,7 +1448,7 @@
       }
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "选择与展开 · 待真机评审",
     "intro": "",
     "adaptation": "evidence"
   },
@@ -1507,7 +1514,7 @@
       }
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "选择与展开 · 待真机评审",
     "intro": "",
     "adaptation": "evidence"
   },
@@ -1601,7 +1608,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 部分原生实现",
+    "review": "原生构图 · 待真机评审",
     "intro": "",
     "adaptation": "journal"
   },
@@ -1625,7 +1632,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorHistoryDetail.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryDetail.java",
       "native/ios/Sources/PuntiviaInspector/InspectorHistoryPage.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryFilters.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorHistoryFilter.swift"
     ],
     "intent": "仅围绕请求范围提供选择，避免把单条定位的来源筛选带入这里。",
     "preserve": [
@@ -1666,7 +1675,7 @@
       }
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "选择与展开 · 待真机评审",
     "intro": "",
     "adaptation": "options"
   },
@@ -1947,7 +1956,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 部分原生实现",
+    "review": "原生构图 · 待真机评审",
     "intro": "",
     "adaptation": "evidence"
   },
@@ -2064,7 +2073,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "原生构图 · 待真机评审",
     "intro": "",
     "adaptation": "journal"
   },
@@ -2090,7 +2099,9 @@
     ],
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorHistoryDetail.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryDetail.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryDetail.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorLogEntry.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorLogEntry.swift"
     ],
     "intent": "时间轴串起关键事件，每个节点保留原始时间和说明。失败没有虚构节点。",
     "preserve": [
@@ -2169,7 +2180,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "原生构图 · 待真机评审",
     "intro": "",
     "adaptation": "journal"
   }

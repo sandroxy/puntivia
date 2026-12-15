@@ -293,12 +293,18 @@ def screen(page, pages):
             symbol = 'map-pin' if page['id'] == 'map-selected' else 'history'
             marker = f'<div class="map-marker">{icon(symbol)}</div>'
         phone += f'<div class="map-plane"><div class="map-neutral-label">{plane_label}</div>{marker}</div>'
-        phone += f'<a{target_attrs("search")} class="map-search-bar" data-optical="capsule">'+icon('search')+'<span>搜索地点、坐标或地址</span></a>'
-        phone += '<div class="map-tool-rail" data-optical="capsule"><button type="button" data-visual-action aria-label="放大地图">'+icon('plus')+'</button><button type="button" data-visual-action aria-label="缩小地图">'+icon('minus')+f'</button><a{target_attrs("map-settings")} aria-label="地图配置">{icon("layers-2")}</a></div>'
-        phone += '<button type="button" class="map-north" data-optical="capsule" data-visual-action aria-label="恢复朝北">'+icon('compass')+'</button>'
+        if page['id'] == 'map-draw':
+            phone += '<div class="map-edit-space" aria-hidden="true"></div>'
+        else:
+            phone += '<div class="map-toolbar">'
+            phone += f'<a{target_attrs("search")} class="map-search-bar" data-optical="capsule">'+icon('search')+'<span>搜索地点或地址</span></a>'
+            phone += f'<a{target_attrs("map-settings")} class="map-options" data-optical="capsule" aria-label="地图配置">{icon("layers-2")}</a>'
+            phone += '<button type="button" class="map-north" data-requires-map data-optical="capsule" data-visual-action aria-label="恢复朝北">'+icon('compass')+'</button></div>'
+            phone += '<div class="map-tool-rail" data-requires-map data-optical="capsule"><button type="button" data-visual-action aria-label="放大地图">'+icon('plus')+'</button><button type="button" data-visual-action aria-label="缩小地图">'+icon('minus')+'</button></div>'
         phone += '<div class="map-top-action"><button type="button" data-optical="capsule" data-visual-action aria-label="回到设备位置">'+icon('locate-fixed')+'</button></div>'
         phone += '<div class="map-attribution"><span>比例尺位置</span><span>SDK 归属标识位置</span></div>'
-        phone += f'<div class="map-reading-surface jade"><div class="active-content">{content}</div></div>' + dock('map')
+        # Limit the sticky dock to the reading area, even in a short browser window.
+        phone += f'<div class="map-content"><div class="map-reading-surface jade"><div class="active-content">{content}</div></div>' + dock('map') + '</div>'
     elif page['id'] == 'tools':
         phone += f'<div class="active-content">{content}</div>' + dock('tools')
     else:

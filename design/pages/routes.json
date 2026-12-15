@@ -21,7 +21,9 @@
     ],
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorMapLabPage.swift",
-      "native/ios/Sources/PuntiviaInspector/InspectorRouteViews.swift"
+      "native/ios/Sources/PuntiviaInspector/InspectorRouteViews.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceTools.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorPlacePicker.swift"
     ],
     "intent": "起终点形成明确的纵向关系，方案用用时、步行与换乘组合建立可比较的阅读结构。",
     "preserve": [
@@ -238,7 +240,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "原生构图 · 待真机评审",
     "intro": "",
     "adaptation": "journey",
     "flex": [
@@ -399,7 +401,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 部分原生实现",
+    "review": "原生构图 · 待真机评审",
     "intro": "",
     "adaptation": "journey"
   },
@@ -466,7 +468,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "原生构图 · 待真机评审",
     "intro": "",
     "adaptation": "journey"
   }

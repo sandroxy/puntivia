@@ -25,7 +25,8 @@
       "native/ios/Sources/PuntiviaInspector/InspectorLocationPage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorSettings.java",
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
-      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
+      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTools.java"
     ],
     "intent": "以单个点为索引，分层阅读附加地址、区域、附近地点和扩展字段。",
     "preserve": [
@@ -157,7 +158,7 @@
       }
     ],
     "context": "嵌入宿主 / 已有兼容路径",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "宿主入口 · 待真机评审",
     "intro": "",
     "adaptation": "host"
   },
@@ -187,7 +188,8 @@
       "native/ios/Sources/PuntiviaInspector/InspectorLocationPage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorSettings.java",
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
-      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
+      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTools.java"
     ],
     "intent": "当前请求状态先于命令，等待上限与回执紧随。最近有效位置不替代新请求结果。",
     "preserve": [
@@ -327,7 +329,7 @@
       }
     ],
     "context": "嵌入宿主 / 已有兼容路径",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "宿主子状态 · 待真机评审",
     "intro": "",
     "adaptation": "host"
   },
@@ -357,7 +359,10 @@
       "native/ios/Sources/PuntiviaInspector/InspectorLocationPage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorSettings.java",
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
-      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
+      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorLogEntry.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorLogEntry.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTools.java"
     ],
     "intent": "汇总诊断结果后沿尝试顺序展开，每次尝试保留独立时间与原因。",
     "preserve": [
@@ -423,7 +428,7 @@
       }
     ],
     "context": "嵌入宿主 / 已有兼容路径",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "宿主子状态 · 待真机评审",
     "intro": "",
     "adaptation": "host"
   },
@@ -453,7 +458,8 @@
       "native/ios/Sources/PuntiviaInspector/InspectorLocationPage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorSettings.java",
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
-      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
+      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTools.java"
     ],
     "intent": "请求身份、回执与差异在完整参数之前，明确读回值的来源与适用平台。",
     "preserve": [
@@ -897,7 +903,7 @@
       }
     ],
     "context": "嵌入宿主 / 已有兼容路径",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "宿主子状态 · 待真机评审",
     "intro": "",
     "adaptation": "host"
   },
@@ -927,7 +933,8 @@
       "native/ios/Sources/PuntiviaInspector/InspectorLocationPage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorSettings.java",
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
-      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
+      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTools.java"
     ],
     "intent": "以回执和计数界定范围，再并读原始与已采用回包。平台诊断各自归位。",
     "preserve": [
@@ -1188,7 +1195,7 @@
       }
     ],
     "context": "嵌入宿主 / 已有兼容路径",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "宿主子状态 · 待真机评审",
     "intro": "",
     "adaptation": "host"
   },
@@ -1214,7 +1221,8 @@
       "native/ios/Sources/PuntiviaInspector/InspectorLocationPage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorSettings.java",
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
-      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
+      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTools.java"
     ],
     "intent": "以请求标识和时间区分候选，选定后回到发起选择的上下文。",
     "preserve": [
@@ -1248,7 +1256,7 @@
       }
     ],
     "context": "已有回执的展开状态；不要求新增原生路由",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "宿主子状态 · 待真机评审",
     "adaptation": "options"
   },
   {
@@ -1273,7 +1281,8 @@
       "native/ios/Sources/PuntiviaInspector/InspectorLocationPage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorSettings.java",
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
-      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
+      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTools.java"
     ],
     "intent": "坐标保留为回包锚点，字段按名称与原始值对应，缺失值不转换成零。",
     "preserve": [
@@ -1350,7 +1359,7 @@
       }
     ],
     "context": "已有回执的展开状态；不要求新增原生路由",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "宿主子状态 · 待真机评审",
     "adaptation": "host"
   }
 ]

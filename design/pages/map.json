@@ -24,14 +24,19 @@
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorReticle.java",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/PuntiviaInspectorActivity.java",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorViews.java",
-      "native/ios/Sources/PuntiviaInspector/InspectorReticle.swift"
+      "native/ios/Sources/PuntiviaInspector/InspectorReticle.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDock.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorDock.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapActions.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapActions.swift"
     ],
     "intent": "让真实地图占据主视野。悬浮控件负责移动与查找，坐标和时间收在稳定读数面上。无定位时撤下点标，保留等待或权限原因。",
     "preserve": [
       "底图、道路、公交颜色与 SDK 归属保持官方呈现。",
       "设备点、选点和当前卡片始终对应同一个明确上下文。",
       "比例尺与归属位置独立于卡片高度。",
-      "刻度环跟随设备点的屏幕投影，固定直径，不表示精度也不截获手势。位置过期、偏离设备上下文或空间不足时隐藏刻度环。"
+      "刻度环跟随设备点的屏幕投影，固定直径，不表示精度也不截获手势。位置过期、偏离设备上下文或空间不足时隐藏刻度环。",
+      "搜索和地图配置从地图进入并原路返回，不替换工具页签的任务和草稿。未同意隐私授权与缺少系统定位权限分别呈现。"
     ],
     "actions": [],
     "blocks": [
@@ -192,10 +197,32 @@
             }
           ]
         }
+      },
+      {
+        "id": "privacy",
+        "label": "尚未同意隐私授权",
+        "replace": {
+          "position": [
+            {
+              "type": "empty",
+              "id": "position",
+              "text": "等待隐私同意",
+              "detail": "同意位置隐私说明后即可加载地图。",
+              "actions": [
+                {
+                  "label": "查看隐私授权",
+                  "target": "access",
+                  "style": "primary"
+                }
+              ]
+            }
+          ],
+          "live": []
+        }
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 部分原生实现",
+    "review": "地图操作层 · 待真机评审",
     "intro": "",
     "adaptation": "map"
   },
@@ -224,7 +251,9 @@
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorReticle.java",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/PuntiviaInspectorActivity.java",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorViews.java",
-      "native/ios/Sources/PuntiviaInspector/InspectorReticle.swift"
+      "native/ios/Sources/PuntiviaInspector/InspectorReticle.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapActions.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapActions.swift"
     ],
     "intent": "主坐标保持原位，精度刻度与采样、接收时刻按阅读顺序向下展开。收起后仍回到同一设备位置。",
     "preserve": [
@@ -364,7 +393,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 部分原生实现",
+    "review": "地图操作层 · 待真机评审",
     "intro": "",
     "adaptation": "map"
   },
@@ -389,7 +418,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorMapReadings.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapReadings.java",
       "native/ios/Sources/PuntiviaInspector/InspectorMapContext.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapContext.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapContext.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapActions.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapActions.swift"
     ],
     "intent": "先识别选中点及其来源，再提供地点操作。参考范围和回到设备位置分列，避免把选点当成实时定位。",
     "preserve": [
@@ -510,7 +541,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "地图操作层 · 待真机评审",
     "intro": "",
     "adaptation": "map"
   },
@@ -593,7 +624,7 @@
       }
     ],
     "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "选择与展开 · 待真机评审",
     "intro": "",
     "adaptation": "parameters-list"
   },
@@ -618,7 +649,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorMapReadings.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapReadings.java",
       "native/ios/Sources/PuntiviaInspector/InspectorMapContext.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapContext.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapContext.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapActions.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapActions.swift"
     ],
     "intent": "对象轮廓与可测量的量值配对，编辑和管理置后。点、线、圆与多边形各自只展示适用操作。",
     "preserve": [
@@ -767,7 +800,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "地图操作层 · 待真机评审",
     "intro": "",
     "adaptation": "geometry",
     "flex": [
@@ -795,7 +828,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorMapReadings.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapReadings.java",
       "native/ios/Sources/PuntiviaInspector/InspectorMapContext.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapContext.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapContext.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapActions.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapActions.swift"
     ],
     "intent": "跨线路共用时长与距离层级，下接分段顺序。线路本色由提供方决定，移除路线与查看操作分开。",
     "preserve": [
@@ -864,7 +899,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "地图操作层 · 待真机评审",
     "intro": "",
     "adaptation": "map"
   },
@@ -889,7 +924,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorMapReadings.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapReadings.java",
       "native/ios/Sources/PuntiviaInspector/InspectorMapContext.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapContext.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapContext.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapActions.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapActions.swift"
     ],
     "intent": "用明确的历史标题和两组时间隔开实时定位。原始坐标、坐标系与记录入口共同保留证据。",
     "preserve": [
@@ -979,7 +1016,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "地图操作层 · 待真机评审",
     "intro": "",
     "adaptation": "map"
   }

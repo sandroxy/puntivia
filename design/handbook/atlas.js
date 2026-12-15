@@ -125,6 +125,10 @@
     const geometry = content.querySelector('.geometry-preview svg');
     if (plane && geometry) plane.append(geometry);
     if (Object.hasOwn(state, 'actions')) screen.querySelector(':scope > .page-toolbar [data-header-actions], .sheet-surface > [data-header-actions], .dialog-surface > [data-header-actions]').innerHTML = state.actions;
+    // Hidden controls must be excluded from optical capture as well as hit testing.
+    if (page.id === 'map' && state.id === 'privacy') {
+      screen.querySelectorAll('[data-requires-map]').forEach(el => { el.hidden = true; });
+    }
     screen.dataset.state = state.id;
     screen.dataset.appearance = preferences.appearance;
     screen.dataset.device = preferences.platform;

@@ -245,7 +245,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "原生构图 · 待真机评审",
     "intro": "",
     "adaptation": "monitoring"
   },
@@ -359,7 +359,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "原生构图 · 待真机评审",
     "intro": "",
     "adaptation": "monitoring"
   },
@@ -445,7 +445,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "复用组件 · 待真机评审",
     "intro": "",
     "adaptation": "monitoring"
   },
@@ -472,7 +472,9 @@
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorGeofencePage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGeofencePage.java",
-      "native/ios/Sources/PuntiviaInspector/InspectorFenceRecord.swift"
+      "native/ios/Sources/PuntiviaInspector/InspectorFenceRecord.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorLogEntry.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorLogEntry.swift"
     ],
     "intent": "将任务状态和实际回调拆成摘要与时序两部分。缺少触发位置时保留事件本身。",
     "preserve": [
@@ -647,7 +649,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "原生构图 · 待真机评审",
     "intro": "",
     "adaptation": "monitoring"
   },
@@ -935,7 +937,7 @@
       }
     ],
     "context": "当前完整页面概念",
-    "review": "待视觉评审 · 原生尚未迁移",
+    "review": "原生构图 · 待真机评审",
     "intro": "",
     "adaptation": "background"
   }

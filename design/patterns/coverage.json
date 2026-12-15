@@ -1,6 +1,6 @@
 {
-  "scope": "页面枚举与地图上下文的规范覆盖，不代表原生迁移完成。",
-  "sourceRevision": "17d25b1f2d739f0cdb47dd06fc12c1486461db74",
+  "scope": "页面枚举与地图上下文的原生承载方式。实现方式不代表已逐状态通过设备验证。",
+  "sourceRevision": "723aac004de3336bbf2fef2ffde42abf697c812a",
   "pages": [
     {
       "id": "tools",
@@ -14,7 +14,7 @@
       ],
       "preserve": "六组十三入口；不创建独立全局定位配置。",
       "states": "无运行信息、运行摘要、嵌入入口",
-      "implementation": "partial"
+      "implementation": "native-composition"
     },
     {
       "id": "configuration",
@@ -28,7 +28,7 @@
       ],
       "preserve": "全局配置、差异、恢复、当前与下次启动语义。",
       "states": "未修改、草稿、锁定、应用失败、待启动",
-      "implementation": "partial"
+      "implementation": "native-composition"
     },
     {
       "id": "map-settings",
@@ -42,7 +42,7 @@
       ],
       "preserve": "启动中心/缩放、底图、图层、手势、控件、室内地图；确认边界。",
       "states": "即时开关、抽屉草稿、取消、恢复",
-      "implementation": "not-migrated"
+      "implementation": "native-composition"
     },
     {
       "id": "geocoding",
@@ -56,7 +56,7 @@
       ],
       "preserve": "地址输入、原始查询坐标、地图显示、复制。",
       "states": "未提交、加载、成功、无结果、失败、输入失效",
-      "implementation": "not-migrated"
+      "implementation": "native-composition"
     },
     {
       "id": "reverse-geocoding",
@@ -70,7 +70,7 @@
       ],
       "preserve": "经纬顺序、坐标系、地址和附加地点。",
       "states": "未提交、加载、失败、结果、输入失效",
-      "implementation": "not-migrated"
+      "implementation": "native-composition"
     },
     {
       "id": "coordinate-conversion",
@@ -84,7 +84,7 @@
       ],
       "preserve": "输入输出坐标系、转换原因和原值。",
       "states": "有效、无效、不支持、复制",
-      "implementation": "not-migrated"
+      "implementation": "native-composition"
     },
     {
       "id": "distance",
@@ -98,7 +98,7 @@
       ],
       "preserve": "两个独立地点上下文、直线距离、不改道路含义。",
       "states": "未选点、已选点、计算、失败",
-      "implementation": "not-migrated"
+      "implementation": "native-composition"
     },
     {
       "id": "place-picker",
@@ -112,7 +112,7 @@
       ],
       "preserve": "候选选定才成为地点，独立草稿与取消保留。",
       "states": "搜索、城市、手动坐标、当前位置不可用、取消",
-      "implementation": "not-migrated"
+      "implementation": "native-composition"
     },
     {
       "id": "search",
@@ -126,7 +126,7 @@
       ],
       "preserve": "城市/附近/分类、固定本轮中心、SDK排序和继续加载。",
       "states": "加载、候选、无结果、分页失败、条件失效",
-      "implementation": "not-migrated"
+      "implementation": "native-composition"
     },
     {
       "id": "routes",
@@ -142,7 +142,7 @@
       ],
       "preserve": "起终点、四种方式、全部方案、原生路段与官方线路色。路线预览后的原始折线统计独立于供应商里程。",
       "states": "查询、无路线、失败、方案切换、详情、绘制失败、原始折线、只有锚点",
-      "implementation": "partial"
+      "implementation": "native-composition"
     },
     {
       "id": "objects",
@@ -156,7 +156,7 @@
       ],
       "preserve": "点线面圆、改名、星标、删除、独立命中区。",
       "states": "空、选中、临时、星标、正在编辑",
-      "implementation": "not-migrated"
+      "implementation": "native-composition"
     },
     {
       "id": "stars",
@@ -170,7 +170,7 @@
       ],
       "preserve": "同一对象身份、搜索分页、原始坐标、取消星标仍留本会话。",
       "states": "空、筛选、分页、删除确认、转换不可用",
-      "implementation": "not-migrated"
+      "implementation": "native-composition"
     },
     {
       "id": "geometry",
@@ -184,7 +184,7 @@
       ],
       "preserve": "原区域、面积、点包含；不是围栏事件。",
       "states": "地点选择、计算、失败、返回保留选中",
-      "implementation": "not-migrated"
+      "implementation": "shared-controls"
     },
     {
       "id": "fences",
@@ -198,7 +198,7 @@
       ],
       "preserve": "多区域批次选择、固定任务、独立判定、其他来源。",
       "states": "选择、注册、运行、停止、权限或SDK失败",
-      "implementation": "not-migrated"
+      "implementation": "native-composition"
     },
     {
       "id": "fence-detail",
@@ -212,7 +212,7 @@
       ],
       "preserve": "区域身份、每次监测记录和分页。",
       "states": "空、分页、任务运行、记录选择",
-      "implementation": "not-migrated"
+      "implementation": "native-composition"
     },
     {
       "id": "fence-archive",
@@ -226,7 +226,7 @@
       ],
       "preserve": "已删和会话结束区域的记录、旧无关联记录。",
       "states": "空、加载、选择、删除历史限制",
-      "implementation": "not-migrated"
+      "implementation": "shared-controls"
     },
     {
       "id": "fence-record",
@@ -240,7 +240,7 @@
       ],
       "preserve": "进入/离开/停留、观测时长、中断原因、原始回调。",
       "states": "缺失进入、未离开、主动停止、中断、缺失触发点",
-      "implementation": "not-migrated"
+      "implementation": "native-composition"
     },
     {
       "id": "background",
@@ -254,7 +254,7 @@
       ],
       "preserve": "显式任务生命周期、最近回调、计数、手动停止。",
       "states": "未运行、运行、未有新回调、结束、进程中断",
-      "implementation": "not-migrated"
+      "implementation": "native-composition"
     },
     {
       "id": "background-records",
@@ -268,7 +268,7 @@
       ],
       "preserve": "按任务或请求筛选已有历史，独立分页位置。",
       "states": "空、筛选、分页、有更新、详情返回",
-      "implementation": "not-migrated"
+      "implementation": "native-composition"
     },
     {
       "id": "offline",
@@ -282,7 +282,7 @@
       ],
       "preserve": "本地记录、城市目录、SDK省包标识、动作与删除确认。",
       "states": "下载、等待、暂停、导入、可用、失败、更新",
-      "implementation": "not-migrated"
+      "implementation": "native-composition"
     },
     {
       "id": "history",
@@ -296,7 +296,7 @@
       ],
       "preserve": "筛选、每页50条、跳页、有更新、存储边界。",
       "states": "空、记录、筛选空、加载、有更新",
-      "implementation": "partial"
+      "implementation": "native-composition"
     },
     {
       "id": "history-record",
@@ -310,7 +310,7 @@
       ],
       "preserve": "当次观测、时间、实际配置、原始字段、上图。",
       "states": "采用、丢弃、失败、缺失值、转换失败",
-      "implementation": "partial"
+      "implementation": "native-composition"
     },
     {
       "id": "requests",
@@ -325,7 +325,7 @@
       ],
       "preserve": "无位置的失败请求仍可查，关联回包和真实结束。持续请求只回看仍保留的连续采样。",
       "states": "运行、结束、无结果、未知结束、分页、播放、采样不足、读取失败",
-      "implementation": "partial"
+      "implementation": "native-composition"
     },
     {
       "id": "events",
@@ -339,7 +339,7 @@
       ],
       "preserve": "当前进程事件与原生诊断，不补造旧字段。",
       "states": "空、事件、展开技术信息",
-      "implementation": "not-migrated"
+      "implementation": "native-composition"
     },
     {
       "id": "settings",
@@ -353,7 +353,7 @@
       ],
       "preserve": "偏好、权限、环境、参考能力。",
       "states": "独立与嵌入、平台差异",
-      "implementation": "partial"
+      "implementation": "native-composition"
     },
     {
       "id": "preferences",
@@ -367,7 +367,7 @@
       ],
       "preserve": "语言、明暗、主题色、恢复、宿主继承和即时生效。",
       "states": "系统、深色、浅色、自定义强调、恢复",
-      "implementation": "partial"
+      "implementation": "native-composition"
     },
     {
       "id": "access",
@@ -381,7 +381,7 @@
       ],
       "preserve": "同意、授权、精度、服务分别显示；撤回确认。",
       "states": "未知、允许、拒绝、近似、服务关闭、撤回",
-      "implementation": "not-migrated"
+      "implementation": "shared-controls"
     },
     {
       "id": "runtime",
@@ -395,7 +395,7 @@
       ],
       "preserve": "读取时刻、四类信息、复制同一快照、刷新保留位置。",
       "states": "未读取、可用、部分失败、刷新",
-      "implementation": "not-migrated"
+      "implementation": "shared-controls"
     },
     {
       "id": "samples",
@@ -409,7 +409,7 @@
       ],
       "preserve": "分类、名称用途搜索、平台专属与宿主条件。",
       "states": "筛选空、匹配、不可用原因",
-      "implementation": "not-migrated"
+      "implementation": "native-composition"
     },
     {
       "id": "render-samples",
@@ -427,7 +427,7 @@
       ],
       "preserve": "聚合/热力/轨迹，独立样例图层和清理。",
       "states": "无位置、准备、运行、结束、替换",
-      "implementation": "not-migrated"
+      "implementation": "native-composition"
     },
     {
       "id": "projection",
@@ -441,7 +441,7 @@
       ],
       "preserve": "地点选择、坐标系、准确计算结果。",
       "states": "输入、结果、无效或不可用",
-      "implementation": "not-migrated"
+      "implementation": "native-composition"
     },
     {
       "id": "sdk-favorites",
@@ -455,7 +455,7 @@
       ],
       "preserve": "与应用星标独立，仅删除自身创建记录。",
       "states": "空、读取、创建、失败、删除确认",
-      "implementation": "not-migrated"
+      "implementation": "shared-controls"
     },
     {
       "id": "query-samples",
@@ -469,7 +469,7 @@
       ],
       "preserve": "各查询真实输入、候选、结果与原生失败。",
       "states": "输入、加载、成功、无结果、失败、失效",
-      "implementation": "not-migrated"
+      "implementation": "shared-controls"
     },
     {
       "id": "hotspot",
@@ -483,7 +483,7 @@
       ],
       "preserve": "主动启动、完成与离页释放，不解释为网络质量。",
       "states": "未运行、准备、查询、结果、失败",
-      "implementation": "not-migrated"
+      "implementation": "shared-controls"
     },
     {
       "id": "startup",
@@ -497,7 +497,7 @@
       ],
       "preserve": "仅影响下次完整启动，不混入权限开关。",
       "states": "未安排、已安排、取消安排",
-      "implementation": "not-migrated"
+      "implementation": "shared-controls"
     },
     {
       "id": "stored-position",
@@ -509,7 +509,7 @@
       "ios": [],
       "preserve": "Android专属，原采样与读取时刻。",
       "states": "准备、无缓存、结果、失败",
-      "implementation": "not-migrated"
+      "implementation": "shared-controls"
     },
     {
       "id": "offline-location",
@@ -521,7 +521,7 @@
       "ios": [],
       "preserve": "Android专属，提交返回码与离线回包分别显示。",
       "states": "准备、提交、等待、无回包、失败",
-      "implementation": "not-migrated"
+      "implementation": "shared-controls"
     },
     {
       "id": "reminder",
@@ -533,7 +533,7 @@
       "ios": [],
       "preserve": "Android专属，按实际订阅生命周期显示。",
       "states": "设置、注册、提醒、结束、失败",
-      "implementation": "not-migrated"
+      "implementation": "shared-controls"
     },
     {
       "id": "web",
@@ -545,7 +545,7 @@
       "ios": [],
       "preserve": "Android专属，宿主协作与实际权限条件。",
       "states": "未启动、授权条件、运行、失败、结束",
-      "implementation": "not-migrated"
+      "implementation": "shared-controls"
     },
     {
       "id": "address-details",
@@ -559,7 +559,7 @@
       ],
       "preserve": "同一选点、逆地理附带地点和原始UID；不混同完整搜索。",
       "states": "加载、结果、无附加地点、失败、重试",
-      "implementation": "not-migrated"
+      "implementation": "shared-controls"
     },
     {
       "id": "host-location",
@@ -581,7 +581,7 @@
       ],
       "preserve": "兼容/嵌入专项页，保持宿主可用性，不能据枚举制造新入口。",
       "states": "未运行、单次、持续、取消、诊断、配置快照、附加观测",
-      "implementation": "not-migrated"
+      "implementation": "native-composition"
     },
     {
       "id": "map-contexts",
@@ -591,7 +591,7 @@
       "ios": [],
       "preserve": "设备、临时点、绘制物、星标、历史、路线各自真实上下文。设备刻度环与位置状态同步，不表示定位精度。",
       "states": "新鲜、过期、未知、地址限频/查询/失败、展开/折叠",
-      "implementation": "partial"
+      "implementation": "map-overlay"
     },
     {
       "id": "map-edit",
@@ -601,7 +601,7 @@
       "ios": [],
       "preserve": "点/线/面/圆、准星、顶点、半径、撤销与取消。",
       "states": "草稿、调整顶点、无效几何、提交、取消恢复",
-      "implementation": "not-migrated"
+      "implementation": "map-overlay"
     }
   ]
 }
