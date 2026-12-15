@@ -14,6 +14,8 @@ The [Optical Atlas visual design system](design/README-EN.md) provides rules, co
 
 Local source integration supports Android 7.0 (API 24) or later and iOS 15 or later. The map module uses the location module’s session and coordinate contract. Location-only consumers can link the location module on its own.
 
+The location module supports [local route geometry](contract/path-en.md). Interpolate by distance or query progress and remaining distance on a supplied path, retaining alternatives at crossings and on return trips.
+
 ## Location settings
 
 Single and continuous requests have independent initial profiles. Android selects high accuracy and accuracy-first acquisition, and enables per-second valid GNSS reports on a watch. Scan interval and Wi-Fi cache duration inherit the linked SDK. iOS watches have no initial displacement threshold. Hosts can explicitly choose a distance and accuracy target. Hosts can change either profile. Inspector edits parameter values directly, restores the preferred configuration and reads the serving client's effective options. Android includes the indoor engine. iOS hosts can select a separate indoor package. [Provider settings](contract/provider-settings-en.md) · [Native integration](DEVELOPMENT.md)
