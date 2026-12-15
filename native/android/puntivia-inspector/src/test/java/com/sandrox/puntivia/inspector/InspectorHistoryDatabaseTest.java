@@ -14,6 +14,26 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(manifest = Config.NONE, sdk = 28)
 public final class InspectorHistoryDatabaseTest {
+    @Test public void clearReclaimsMultiplePagesAndTheLogRemainsWritable() throws Exception {
+        File file = new File(directory.newFolder(), "history.sqlite");
+        try (InspectorHistoryDatabase database = new InspectorHistoryDatabase(file)) {
+            List<InspectorHistoryDatabase.Record> rows = new ArrayList<>();
+            for (int i = 0; i < 50; i++) {
+                rows.add(record("old-" + i, 100, "fixAccepted",
+                        Collections.singletonMap("address", String.join("", Collections.nCopies(80, "湖滨路")))));
+            }
+            database.append(rows, 100);
+            assertEquals(rows.size(), database.read(null, 50, 101).total());
+            database.clear();
+            assertEquals(0, database.read(null, 50, 102).total());
+            database.clear();
+            database.append(record("new", 103), 103);
+        }
+        try (InspectorHistoryDatabase database = new InspectorHistoryDatabase(file)) {
+            assertEquals(Collections.singletonList("new"), ids(database.read(null, 50, 104)));
+        }
+    }
+
     @Test public void playbackUsesRetainedRequestOrderAcrossPagesAndCutsMissingEdges() throws Exception {
         try (InspectorHistoryDatabase database = new InspectorHistoryDatabase(null)) {
             List<InspectorHistoryDatabase.Record> rows = new ArrayList<>();

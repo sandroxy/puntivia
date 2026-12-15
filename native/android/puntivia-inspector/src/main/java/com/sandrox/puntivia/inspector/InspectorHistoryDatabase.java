@@ -281,7 +281,10 @@ final class InspectorHistoryDatabase implements AutoCloseable {
         database.setTransactionSuccessful();
         } finally { database.endTransaction(); }
         counts.clear(); retainedCount = 0; retainedBytes = 0; oldest = Long.MAX_VALUE;
-        database.execSQL("PRAGMA incremental_vacuum");
+        // Each reclaimed page can yield SQLITE_ROW. Android rejects those results on execSQL.
+        try (Cursor pages = database.rawQuery("PRAGMA incremental_vacuum", null)) {
+            pages.getCount();
+        }
     }
     @Override public void close() { database.close(); }
 }
