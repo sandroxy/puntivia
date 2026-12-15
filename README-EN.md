@@ -10,6 +10,7 @@ The [Optical Atlas visual design system](design/README-EN.md) provides rules, co
 | --- | --- | --- |
 | Single fixes, continuous updates, cancellation, first-fix deadlines and diagnostics | `puntivia-location` | `PuntiviaLocation` |
 | Map view, device layer, reference pins and tap coordinates | `puntivia-map` | `PuntiviaMap` |
+| Optional [in-app walking and cycling guidance](contract/navigation-en.md), dedicated source build pending device verification | `puntivia-navigation` | `PuntiviaNavigation` |
 | Optional map home and location inspector | `puntivia-inspector` | `PuntiviaInspector` |
 
 Local source integration supports Android 7.0 (API 24) or later and iOS 15 or later. The map module uses the location module’s session and coordinate contract. Location-only consumers can link the location module on its own.

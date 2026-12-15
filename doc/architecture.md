@@ -26,11 +26,11 @@ Camera actions use the map’s local coordinates. The anchor is midway across th
 
 ## Navigation and spatial operations
 
-The native baseline provides location and map surfaces. The following boundaries guide subsequent modules when they have implementations and device evidence.
+[Local route geometry and track analysis](../contract/path-en.md) operate on caller-owned observations. They require no road network. [Optional foreground guidance](../contract/navigation-en.md) uses the provider’s own route calculation, positioning and lifecycle. It requires separate device acceptance. The following boundaries distinguish these integrations from potential extensions.
 
 | Capability | Inputs and outputs | Host decisions |
 | --- | --- | --- |
-| Route planning and navigation | A route request yields route alternatives. A navigation session consumes a chosen route and timestamped fixes and emits progress, maneuvers and deviations. | Route selection, presentation, audio and accessibility preferences |
+| Route planning and navigation | Map search returns alternatives for preview. A separate walking or cycling engine plans and selects its own route and delivers native guidance callbacks. | Route selection, presentation, audio and accessibility preferences |
 | Road corridor monitoring | A polyline, corridor width and ordered fixes yield entry and exit events. Precision, hysteresis and repeated samples must be accounted for. | Which roads to monitor and how to act on an event |
 | Track matching and correction | Timestamped source fixes and a road network yield matched positions, confidence and unmatched segments. Source fixes retain their identity. | Retention, quality thresholds and visualization |
 | Point clustering | Identified coordinates, zoom and viewport yield deterministic groups and membership. | Styling, selection and expansion |

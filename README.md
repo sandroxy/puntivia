@@ -10,6 +10,7 @@ Puntivia 基于百度地图开放平台，为移动应用提供统一的前台�
 | --- | --- | --- |
 | 单次定位、连续定位、取消、首点超时与诊断 | `puntivia-location` | `PuntiviaLocation` |
 | 地图视图、定位图层、参考点与地图选点 | `puntivia-map` | `PuntiviaMap` |
+| 可选的[应用内步行与骑行导航](contract/navigation.md)，专版源码，待真机验收 | `puntivia-navigation` | `PuntiviaNavigation` |
 | 可选的地图首页与定位调试工具 | `puntivia-inspector` | `PuntiviaInspector` |
 
 目前可通过本地源码接入 Android 7.0（API 24）及以上和 iOS 15 及以上的原生应用。地图模块依赖定位模块的会话与坐标契约。单独使用定位时只需链接定位模块。

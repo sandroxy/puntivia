@@ -8,3 +8,4 @@ DerivedData/
 native/ios/Vendor/
 .swiftpm/
 doc/dev/
+scripts/__pycache__/

@@ -5,3 +5,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Puntivia"
 include(":puntivia-location", ":puntivia-map", ":puntivia-inspector")
+include(":puntivia-navigation")

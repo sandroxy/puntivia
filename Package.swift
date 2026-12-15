@@ -2,6 +2,7 @@
 import PackageDescription
 
 let indoor = false
+let navigation = false
 let vendor = "native/ios/Vendor/"
 let sources = "native/ios/Sources/"
 let package = Package(
@@ -12,7 +13,7 @@ let package = Package(
         .library(name: "PuntiviaLocation", targets: ["PuntiviaLocation"]),
         .library(name: "PuntiviaMap", targets: ["PuntiviaMap"]),
         .library(name: "PuntiviaInspector", targets: ["PuntiviaInspector"])
-    ],
+    ] + (navigation ? [.library(name: "PuntiviaNavigation", targets: ["PuntiviaNavigation"])] : []),
     dependencies: indoor ? [.package(path: "ZipArchive")] : [],
     targets: [
         .binaryTarget(name: "BMKLocationKit", path: vendor + "BMKLocationKit.xcframework"),
@@ -37,7 +38,19 @@ let package = Package(
         .target(name: "PuntiviaInspector", dependencies: ["PuntiviaLocation", "PuntiviaMap", "BaiduMapAPI_Base", "BaiduMapAPI_Map", "BaiduMapAPI_Search", "BaiduMapAPI_Utils"], path: sources + "PuntiviaInspector",
                 resources: [.process("Resources")]),
         .testTarget(name: "PuntiviaInspectorTests", dependencies: ["PuntiviaInspector", "PuntiviaLocation"], path: "native/ios/Tests/PuntiviaInspectorTests"),
-        .testTarget(name: "PuntiviaMapTests", dependencies: ["PuntiviaMap", "BaiduMapDriver"], path: "native/ios/Tests/PuntiviaMapTests"),
+        .target(name: "BaiduNavigationPlanning", path: sources + "BaiduNavigationPlanning"),
+        .testTarget(name: "PuntiviaMapTests", dependencies: ["PuntiviaMap", "BaiduMapDriver", "BaiduNavigationPlanning"], path: "native/ios/Tests/PuntiviaMapTests"),
         .testTarget(name: "PuntiviaLocationTests", dependencies: ["PuntiviaLocation", "BaiduLocationDriver"], path: "native/ios/Tests/PuntiviaLocationTests")
-    ]
+    ] + (navigation ? [
+        .binaryTarget(name: "BaiduMapAPI_WalkNavi", path: vendor + "BaiduMapAPI_WalkNavi.xcframework"),
+        .binaryTarget(name: "Masonry", path: vendor + "Masonry.xcframework"),
+        .binaryTarget(name: "opencv2", path: vendor + "opencv2.xcframework"),
+        .target(name: "BaiduNavigationDriver", dependencies: ["BaiduMapAPI_WalkNavi", "BaiduMapAPI_Map", "BaiduMapAPI_Base", "Masonry", "opencv2"],
+                path: sources + "BaiduNavigationDriver", linkerSettings: [
+                    .linkedFramework("AVFoundation"), .linkedFramework("AudioToolbox"), .linkedFramework("CoreMotion"),
+                    .linkedFramework("CoreMedia"), .linkedFramework("CoreVideo"), .linkedFramework("MapKit"),
+                    .linkedFramework("VideoToolbox"), .linkedFramework("WebKit"), .linkedLibrary("iconv"), .linkedLibrary("c++")
+                ]),
+        .target(name: "PuntiviaNavigation", dependencies: ["PuntiviaLocation", "PuntiviaMap", "BaiduNavigationDriver", "BaiduNavigationPlanning", "BaiduMapAPI_WalkNavi"], path: sources + "PuntiviaNavigation")
+    ] : [])
 )

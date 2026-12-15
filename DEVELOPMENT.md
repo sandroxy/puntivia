@@ -57,6 +57,30 @@ let handle = try runtime.watch(firstFixTimeoutMs: 15_000) { result in
 
 Forward the view's visibility through `appear()` and `disappear()`, then call `close()` when discarding it. Permission prompts use the host's Core Location manager. A map-only screen can render an explicit point without starting device location updates.
 
+## Optional walking and cycling navigation
+
+Use the [session contract](contract/navigation-en.md) before starting an engine. Keep the normal map build for applications that only need route queries and previews. Never mix both map distributions in one process. These are source integrations.
+
+On Android add `puntivia-navigation` to the app. It uses `BaiduMapSDK_Map-BWNavi:9.0.2` with the regular search and utility libraries. If another dependency such as the Inspector also brings in the ordinary map, exclude that map from the application and its tests. Keep the scope local to the navigation application.
+
+```groovy
+configurations.configureEach {
+    exclude group: "com.baidu.lbsyun", module: "BaiduMapSDK_Map"
+}
+dependencies {
+    implementation project(":puntivia-navigation")
+}
+```
+
+On iOS run `python3 scripts/prepare-ios-sdk.py --navigation`. Resolve all Puntivia products from `.build/navigation-package` and add `PuntiviaNavigation`. For indoor positioning as well, add `--indoor`, use `.build/indoor-navigation-package` and target iOS 15.5 or later. Both packages use Baidu's arm64 device distribution. Use the repository root package on simulators.
+
+The script verifies the Baidu 8.0.0 framework archive, selects its device slices and compiles the navigation library's LLVM bitcode members with the active Xcode toolchain. Changing compilers regenerates the derived archive. Add a host motion usage description and copy both resources below from the selected package's `native/ios/Vendor` directory into the application bundle.
+
+- `BaiduMapAPI_Map.xcframework/ios-arm64/BaiduMapAPI_Map.framework/mapapi.bundle`
+- `BaiduMapAPI_WalkNavi.xcframework/ios-arm64/BaiduMapAPI_WalkNavi.framework/navigation.bundle`
+
+Build for a generic iOS device without signing to check linkage. Validate credentials, native UI, consent withdrawal and guidance separately on authorized hardware. Do not use field checks when service cost is unknown.
+
 ## Presenting the inspector
 
 On Android, add `io.github.sandroxy:puntivia-inspector` through the same local Gradle substitution as the map product. Declare a non-exported activity that subclasses `PuntiviaInspectorActivity`. Implement `provideRuntime()` with the application's already configured runtime. The host can open that activity with an explicit intent from its settings screen or another native action.

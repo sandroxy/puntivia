@@ -135,13 +135,19 @@ def prepare_indoor():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--indoor", action="store_true", help="also prepare .build/indoor-package for iOS 15.5+ devices")
-    indoor = parser.parse_args().indoor
+    parser.add_argument("--navigation", action="store_true", help="also prepare the independent iOS arm64 walking and cycling distribution")
+    options = parser.parse_args()
     CACHE.mkdir(parents=True, exist_ok=True)
     VENDOR.mkdir(parents=True, exist_ok=True)
     with (CACHE / "prepare.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         for package in PACKAGES:
             prepare(*package)
-        if indoor:
+        if options.indoor:
             prepare_indoor()
+        if options.navigation:
+            import prepare_navigation
+            prepare_navigation.prepare(ROOT, fetch)
+            if options.indoor:
+                prepare_navigation.prepare_combined(ROOT)
     print("Verified Baidu SDK inputs for iOS.")
