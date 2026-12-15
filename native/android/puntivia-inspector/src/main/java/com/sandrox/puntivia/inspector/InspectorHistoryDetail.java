@@ -30,7 +30,7 @@ final class InspectorHistoryDetail {
         layout.section(pv_history_position);LinearLayout position=layout.panel();
         String address=f.get("address");if(address!=null&&!address.isEmpty())layout.row(position,"historyAddress",address,"",0,null);
         String point=f.containsKey("latitude")&&f.containsKey("longitude")?f.get("longitude")+","+f.get("latitude"):null;
-        InspectorToolLayout.Row coordinate=layout.row(position,"historyPosition",point==null?s(pv_history_no_coordinate):point,f.containsKey("coordinateSystem")?InspectorCoordinateText.systemName(f.get("coordinateSystem")):"",0,null);
+        InspectorToolLayout.Row coordinate=layout.row(position,"historyPosition",point==null?s(pv_history_no_coordinate):point.replace(",", ", "),f.containsKey("coordinateSystem")?InspectorCoordinateText.systemName(f.get("coordinateSystem")):"",0,null);
         if(point!=null){
             layout.readingFace(position);
             coordinate.name.setTypeface(android.graphics.Typeface.MONOSPACE);

@@ -113,6 +113,7 @@ final class InspectorHistoryPage {
     }
     private final class RecordRow extends LinearLayout {
         final TextView day;
+        final LinearLayout dayHeading;
         final InspectorLogEntry body;
         InspectorHistoryDatabase.Record record;
         RecordRow() {
@@ -120,16 +121,17 @@ final class InspectorHistoryPage {
             setOrientation(VERTICAL);
             day = layout.text("",21,layout.u.ink,false);
             day.setTypeface(layout.u.numericSerif);
-            addView(day);
+            dayHeading = layout.sectionHeading(day, false);
+            addView(dayHeading, new LayoutParams(-1, -2));
             body = new InspectorLogEntry(layout);
             addView(body, new LayoutParams(-1,-2));
             layout.tap(body,"",() -> open(record));
         }
         void bind(InspectorHistoryDatabase.Record r,boolean first,boolean last,boolean firstPage) {
             record = r;
-            day.setVisibility(first ? VISIBLE : GONE);
+            dayHeading.setVisibility(first ? VISIBLE : GONE);
             day.setText(text.date(r.receivedAtMs,false));
-            day.setPadding(0,firstPage ? 0 : layout.u.dp(18),0,layout.u.dp(8));
+            dayHeading.setPadding(0,firstPage ? 0 : layout.u.dp(18),0,layout.u.dp(8));
             body.bind(r,first,last,text.title(r),text.status(r),text.subtitle(r),r.isRequest()?null:text.accuracy(r));
         }
     }

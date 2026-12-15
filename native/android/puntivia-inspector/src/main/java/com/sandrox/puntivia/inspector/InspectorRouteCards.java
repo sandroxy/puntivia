@@ -102,7 +102,7 @@ final class InspectorRouteCards {
                     service.addView(direction,new LinearLayout.LayoutParams(0,-2,1));
                 }
                 add(words,service,7);
-                List<String> facts=new ArrayList<>();if(leg.stops!=null)facts.add(host.getString(pv_route_stops,leg.stops));
+                List<String> facts=new ArrayList<>();if(leg.stops!=null)facts.add(host.ui.s(pv_route_stops,leg.stops));
                 if(leg.step.getDuration()>0)facts.add(host.fmt.duration(leg.step.getDuration()));facts.add(distance);
                 add(words,text(String.join(" · ",facts),13,u.sub,false),7);
                 if(!leg.arrival.isEmpty())add(words,text(leg.arrival,16,u.ink,true),17);

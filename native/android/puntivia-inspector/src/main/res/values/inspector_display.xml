@@ -1,4 +1,7 @@
 <resources>
+    <string name="pv_preferences_title">Preferences</string>
+    <string name="pv_language_section">Language</string>
+    <string name="pv_appearance_section">Appearance</string>
     <string name="pv_preferences">Language &amp; appearance</string>
     <string name="pv_display_scope">Your choices are saved in Puntivia on this device.</string>
     <string name="pv_display_host_scope">Applies to this inspector session. Closing it restores the host settings.</string>

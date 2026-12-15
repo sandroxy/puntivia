@@ -96,6 +96,11 @@ public final class InspectorTaskMenuTest {
         int full = Math.max(h,surface.content.getMeasuredHeight() + u.dp(24));
         place(u.root,w,full);
         checkText(surface.content);
+        ArrayList<View> titles = new ArrayList<>();
+        View map = surface.content.findViewWithTag("puntivia.mapSettings");
+        map.findViewsWithText(titles, u.s(R.string.pv_map_settings), View.FIND_VIEWS_WITH_TEXT);
+        assertEquals(1, titles.size());
+        assertTrue("The map title needs room for whole words", ((TextView) titles.get(0)).getLineCount() <= 2);
         assertNotNull(surface.content.findViewWithTag("puntivia.pageTitle"));
         assertNull(surface.navigation.findViewWithTag("puntivia.pageTitle"));
         android.graphics.Point centre = new android.graphics.Point(w / 2,h / 2);

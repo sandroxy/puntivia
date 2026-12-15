@@ -22,12 +22,14 @@ import static com.sandrox.puntivia.inspector.R.string.*;
 final class InspectorViews {
     final Context context;
     final boolean dark;
+    private final boolean sideAction;
     final int pane, sub, wash, success, bad;
     final InspectorPalette palette;
     final int ink, muted, accent, tint, canvas, surface, outline, controlLine, dock, dockText, selectedColor;
     final int disabledFill, disabledInk, disabledOutline;
     final FrameLayout root, body, mapPage, mapSlot;
     final InspectorToolSurface[] toolPages = new InspectorToolSurface[4];
+    private final View readingFade;
     private int navigationBottom, keyboardBottom;
     final LinearLayout card, header, toolbar, routeJourney, routeTimeline;
     final ScrollView floating;
@@ -111,7 +113,7 @@ final class InspectorViews {
         blank.addView(blankNote);
         FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(dp(250), WRAP_CONTENT, Gravity.CENTER);
         mapPage.addView(blank, bp);
-        blank.setTranslationY(-dp(78));
+        blank.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> positionMapNotice());
         View fade = new View(context);
         fade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[] {canvas, (canvas & 0xffffff) | 0xb3000000, canvas & 0xffffff}));
@@ -147,9 +149,11 @@ final class InspectorViews {
         mapPage.addView(compass, compassParams);
         north = compass;
 
+        Configuration viewport = context.getResources().getConfiguration();
+        sideAction = viewport.orientation == Configuration.ORIENTATION_LANDSCAPE && viewport.screenWidthDp >= 540;
         card = column();
         card.setTag("puntivia.sheet");
-        card.setPadding(dp(19), dp(6), dp(19), dp(12));
+        card.setPadding(dp(19), dp(6), dp(19), dp(sideAction ? 8 : 12));
         card.setBackground(InspectorOptics.material(this,InspectorOptics.Material.FACE,21));
         card.setElevation(dp(3));
         card.setClipToOutline(true);
@@ -158,14 +162,14 @@ final class InspectorViews {
                 MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         mapPage.addView(card, cardParams);
         header = column();
-        header.setMinimumHeight(dp(86));
+        header.setMinimumHeight(dp(sideAction ? 56 : 86));
         View handle = new View(context);
         handle.setBackground(shape(outline, 4, false));
         LinearLayout.LayoutParams grip = new LinearLayout.LayoutParams(dp(28), dp(3));
         grip.gravity = Gravity.CENTER_HORIZONTAL;
         header.addView(handle, grip);
         LinearLayout meta = row();
-        meta.setPadding(0, dp(9), 0, 0);
+        meta.setPadding(0, dp(sideAction ? 4 : 9), 0, 0);
         modeIcon = icon(R.drawable.pv_pulse, muted);
         meta.addView(modeIcon, square(14));
         mode = text(11, muted, true);
@@ -178,7 +182,7 @@ final class InspectorViews {
         header.addView(meta);
         LinearLayout summary = row(), words = column();
         summary.setGravity(Gravity.CENTER_VERTICAL);
-        summary.setPadding(0, dp(10), 0, 0);
+        summary.setPadding(0, dp(sideAction ? 4 : 10), 0, 0);
         title = text(18, ink, true);
         title.setMaxLines(2); title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         title.setLetterSpacing(-.035f);
@@ -194,7 +198,7 @@ final class InspectorViews {
         InspectorActionButton.cardIcon(retry, this);
         retry.setVisibility(View.GONE); status.addView(retry, square(44)); words.addView(status);
         LinearLayout ageRow = row();
-        ageRow.setPadding(0, dp(6), dp(4), 0);
+        ageRow.setPadding(0, dp(sideAction ? 2 : 6), dp(4), 0);
         liveDot = new View(context);
         ageRow.addView(liveDot, square(6));
         ageRow.addView(subtitle, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
@@ -226,13 +230,25 @@ final class InspectorViews {
             if (title.getMaxWidth() != available) title.setMaxWidth(available);
         });
         header.addView(summary, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
-        makeAction(header, "details", 12, pane);
+        makeAction(header, "details", 12, android.graphics.Color.TRANSPARENT);
         disclosure = header;
-        card.addView(header);
-        routeJourney=column(); routeJourney.setPadding(0,dp(10),0,dp(10)); routeJourney.setVisibility(View.GONE); card.addView(routeJourney);
         primary = button(pv_enable, "primary", null);
         InspectorActionButton.style(primary, this, true, false, 10);
-        card.addView(primary);
+        if (sideAction) {
+            LinearLayout band = row();
+            band.setGravity(Gravity.CENTER_VERTICAL);
+            band.addView(header, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
+            LinearLayout.LayoutParams action = new LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT);
+            action.leftMargin = dp(12);
+            primary.setMaxWidth(dp(154));
+            band.addView(primary, action);
+            card.addView(band);
+        } else card.addView(header);
+        routeJourney = column();
+        routeJourney.setPadding(0, dp(10), 0, dp(10));
+        routeJourney.setVisibility(View.GONE);
+        card.addView(routeJourney);
+        if (!sideAction) card.addView(primary);
         detailDivider = new View(context); detailDivider.setBackgroundColor(outline);
         detailDivider.setTag("puntivia.mapDivider"); detailDivider.setVisibility(View.GONE);
         card.addView(detailDivider, new LinearLayout.LayoutParams(MATCH_PARENT, dp(1)));
@@ -300,6 +316,14 @@ final class InspectorViews {
             toolPages[i] = new InspectorToolSurface(this);
             body.addView(toolPages[i], new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
         }
+        // End reading content behind the lens. The SDK map keeps its own attribution area.
+        readingFade = new View(context);
+        int base = InspectorOptics.canvasBottom(dark);
+        readingFade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{base & 0xffffff, base, base, base}));
+        readingFade.setClickable(true); // Never tap through the lower edge into a hidden action.
+        readingFade.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        body.addView(readingFade, new FrameLayout.LayoutParams(MATCH_PARENT, 0, Gravity.BOTTOM));
         dockSurface = dockOwner == null ? new InspectorDock(this) : dockOwner.create(this);
         dockParams = new FrameLayout.LayoutParams(dp(360), dp(64), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         root.addView(dockSurface, dockParams);
@@ -358,7 +382,9 @@ final class InspectorViews {
             }
         });
         card.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { mapActions.position(); positionControl(); sheet.resized(); });
+        toolbar.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> positionMapNotice());
         mapPage.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            positionMapNotice();
             int width = Math.min(dp(490), Math.max(1, r - l - dp(32)));
             if (cardParams.width != width) {
                 cardParams.width = width;
@@ -405,12 +431,21 @@ final class InspectorViews {
         compassParams.topMargin = toolbarParams.topMargin;
         north.setLayoutParams(compassParams);
         navigationBottom = bottom;
-        cardParams.bottomMargin = Math.max(dp(21), bottom + dp(36)) + dp(79);
-        card.setLayoutParams(cardParams);
-        drawingParams.bottomMargin = cardParams.bottomMargin; drawingPanel.setLayoutParams(drawingParams);
-        dockParams.bottomMargin = Math.max(dp(21), bottom + dp(36));
-        dockSurface.setLayoutParams(dockParams);
         for (InspectorToolSurface page : toolPages) page.setPadding(0, top, 0, 0);
+        layoutFooter();
+    }
+    private void layoutFooter() {
+        // Keep the SDK's attribution clearance whenever a map is present.
+        boolean compact = sideAction && (body.getVisibility() == View.VISIBLE || blank.getVisibility() != View.GONE);
+        dockParams.bottomMargin = navigationBottom + dp(compact ? 8 : 36);
+        cardParams.bottomMargin = dockParams.bottomMargin + dockParams.height + dp(compact ? 9 : 15);
+        card.setLayoutParams(cardParams);
+        drawingParams.bottomMargin = cardParams.bottomMargin;
+        drawingPanel.setLayoutParams(drawingParams);
+        dockSurface.setLayoutParams(dockParams);
+        FrameLayout.LayoutParams fade = (FrameLayout.LayoutParams) readingFade.getLayoutParams();
+        fade.height = dockParams.bottomMargin + dockParams.height / 2;
+        readingFade.setLayoutParams(fade);
         updateReadingInsets();
         positionControl();
     }
@@ -418,15 +453,26 @@ final class InspectorViews {
         if (keyboardBottom == pixels)
             return;
         keyboardBottom = pixels;
+        readingFade.setVisibility(pixels > navigationBottom ? View.GONE : View.VISIBLE);
         updateReadingInsets();
     }
     int mapFooterBottom() { return navigationBottom + dp(4); }
+    void spaceMapSummary(boolean expanded, boolean route) {
+        int gap = !sideAction && !route && (expanded || primary.getVisibility() == View.VISIBLE) ? dp(12) : 0;
+        if (header.getPaddingBottom() != gap) header.setPadding(0, 0, 0, gap);
+        sheet.resized();
+    }
     int mapDetailBudget() {
-        int summary = Math.max(header.getHeight(), header.getMinimumHeight()) + card.getPaddingTop() + card.getPaddingBottom();
-        if (primary.getVisibility() == View.VISIBLE) summary += primary.getHeight();
+        int summary = Math.max(header.getHeight(), header.getMinimumHeight());
+        if (primary.getVisibility() == View.VISIBLE)
+            summary = sideAction ? Math.max(summary, primary.getHeight()) : summary + primary.getHeight();
+        summary += card.getPaddingTop() + card.getPaddingBottom();
         if (routeJourney.getVisibility() == View.VISIBLE) summary += routeJourney.getHeight();
         int controls = mapPage.getWidth() > mapPage.getHeight() ? dp(12) : dp(70);
-        return Math.max(dp(32), mapPage.getHeight() - cardParams.bottomMargin - toolbar.getBottom() - controls - summary);
+        int room = mapPage.getHeight() - cardParams.bottomMargin - toolbar.getBottom() - controls - summary;
+        // On a very short display the expanded details can use the toolbar's row.
+        if (sideAction && room < dp(48)) room += toolbar.getHeight();
+        return Math.max(dp(32), room);
     }
     private void updateReadingInsets() {
         int dock = dockSurface.isShown() || dockSurface.getVisibility() == View.VISIBLE
@@ -436,7 +482,30 @@ final class InspectorViews {
         for (InspectorToolSurface page : toolPages) page.readingInset(this, cover);
     }
 
+    // The sheet already carries the status and recovery action in short viewports.
+    private void positionMapNotice() {
+        if (blank.getVisibility() == View.GONE) return;
+        int top = toolbar.getBottom() + dp(12), bottom = card.getTop() - dp(12);
+        boolean fits = blank.getHeight() > 0 && bottom - top >= blank.getHeight();
+        blank.setVisibility(fits ? View.VISIBLE : View.INVISIBLE);
+        if (fits) blank.setY((top + bottom - blank.getHeight()) / 2f);
+    }
+    void showMapNotice(boolean show) {
+        boolean changed = show != (blank.getVisibility() != View.GONE);
+        if (!show) blank.setVisibility(View.GONE);
+        else {
+            if (blank.getVisibility() == View.GONE) blank.setVisibility(View.INVISIBLE);
+            positionMapNotice();
+        }
+        if (changed && sideAction) layoutFooter();
+    }
     private void positionControl() {
+        positionMapNotice();
+        if (sideAction) {
+            boolean covered = card.getVisibility() == View.VISIBLE && floating.getVisibility() == View.VISIBLE
+                    && drawingPanel.getVisibility() != View.VISIBLE && card.getTop() < toolbar.getBottom() + dp(8);
+            toolbar.setVisibility(covered ? View.INVISIBLE : View.VISIBLE);
+        }
         if (drawingCrosshair != null && drawingPanel != null && drawingPanel.getVisibility() == View.VISIBLE) {
             android.graphics.Point anchor = focusAnchor();
             drawingCrosshair.setX(anchor.x - dp(14)); drawingCrosshair.setY(anchor.y - dp(14));
@@ -488,6 +557,9 @@ final class InspectorViews {
 
     String s(int id) {
         return context.getString(id);
+    }
+    String s(int id, Object... values) {
+        return context.getString(id, values);
     }
     int dp(int v) {
         return Math.round(v * context.getResources().getDisplayMetrics().density);
@@ -594,6 +666,7 @@ final class InspectorViews {
         mapPage.setVisibility(next == 0 && !mapTask ? View.VISIBLE : View.GONE);
         for (int i = 0; i < toolPages.length; i++) toolPages[i].setVisibility((mapTask ? i == 3 : next == i + 1) ? View.VISIBLE : View.GONE);
         body.setVisibility(next == 0 && !mapTask ? View.GONE : View.VISIBLE);
+        if (sideAction) layoutFooter();
         dockSurface.select(next, body.getVisibility() == View.VISIBLE);
         if (next == activeTab) return;
         activeTab = next;

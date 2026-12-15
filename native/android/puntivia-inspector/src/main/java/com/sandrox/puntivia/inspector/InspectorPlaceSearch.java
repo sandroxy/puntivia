@@ -237,7 +237,7 @@ final class InspectorPlaceSearch {
         try {
             double distance = submittedCenter.distanceTo(row.place.mapPoint(host.runtime));
             return (row.address.isEmpty() ? "" : row.address + " · ")
-                + host.getString(pv_places_distance, host.fmt.distance(distance));
+                + host.ui.s(pv_places_distance, host.fmt.distance(distance));
         } catch (RuntimeException error) {
             return row.address;
         }

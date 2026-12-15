@@ -264,7 +264,7 @@ final class InspectorPlaceTools {
         if (!state.error.isEmpty())
             resultView.addView(layout.text(state.error, 13, layout.u.bad, false));
         if (!state.rows.isEmpty()) {
-            TextView count = layout.text(host.getString(pv_places_loaded, state.rows.size()), 12, layout.u.sub, true);
+            TextView count = layout.text(host.ui.s(pv_places_loaded, state.rows.size()), 12, layout.u.sub, true);
             count.setPadding(0, 0, 0, layout.u.dp(8));
             resultView.addView(count);
             LinearLayout group = layout.u.column();

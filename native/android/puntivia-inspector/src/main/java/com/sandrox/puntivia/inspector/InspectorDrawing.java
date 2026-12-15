@@ -205,7 +205,7 @@ final class InspectorDrawing {
         sheet.content.removeAllViews();
         for(int i=0;i<vertices.size();i++) {
             final int index=i;
-            InspectorToolLayout.Row row=layout.row(sheet.content,"vertex"+i,host.getString(pv_drawing_vertex,i+1),InspectorCoordinateText.format(vertices.get(i)),0,() -> {
+            InspectorToolLayout.Row row=layout.row(sheet.content,"vertex"+i,host.ui.s(pv_drawing_vertex,i+1),InspectorCoordinateText.format(vertices.get(i)),0,() -> {
                 sheet.dialog.dismiss();selectVertex(index);
             });
             layout.rowAction(row,R.drawable.pv_trash,pv_remove_object,"removeVertex"+i,true,() -> {
@@ -275,7 +275,7 @@ final class InspectorDrawing {
     boolean replacingVertex(){return editingVertex>=0;}
     private String defaultName(String key,int kind){return layout.u.s(TYPES[kind])+(key==null?" "+(sequence+1):key.startsWith("shape-")?" "+key.substring(6):"");}
     String title(){return draftName.isEmpty()?star==null?defaultName(id,type):star.title():draftName;}
-    String detail(){return type==3?layout.u.s(pv_drawing_circle_hint):type==0?layout.u.s(pv_drawing_point_hint):editingVertex>=0?host.getString(pv_drawing_editing_vertex,editingVertex+1)+"\n"+layout.u.s(pv_drawing_point_hint):host.getString(pv_geometry_point_count,vertices.size());}
+    String detail(){return type==3?layout.u.s(pv_drawing_circle_hint):type==0?layout.u.s(pv_drawing_point_hint):editingVertex>=0?host.ui.s(pv_drawing_editing_vertex,editingVertex+1)+"\n"+layout.u.s(pv_drawing_point_hint):host.ui.s(pv_geometry_point_count,vertices.size());}
     String objectName(String key){Shape shape=objects.get(key);return shape==null?null:shape.name;}
     void importStar(PuntiviaMap map,InspectorStars.Item item){
         List<GeoPoint> points=new ArrayList<>();for(InspectorPlace place:item.points)points.add(place.mapPoint(host.runtime));

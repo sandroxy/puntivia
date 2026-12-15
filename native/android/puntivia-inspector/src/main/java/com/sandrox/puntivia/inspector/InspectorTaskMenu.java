@@ -106,6 +106,7 @@ final class InspectorTaskMenu {
         LinearLayout primary = u.row();
         primary.setGravity(Gravity.CENTER_VERTICAL);
         primary.setMinimumHeight(u.dp(86));
+        primary.setPadding(0, u.dp(8), 0, u.dp(8));
         LinearLayout words = u.column();
         words.addView(title(u,u.s(pv_location_parameters),compact?24:28));layout.gap(words,6);
         words.addView(layout.text(u.s(pv_fieldwork_location),12,u.sub,false));
@@ -119,8 +120,23 @@ final class InspectorTaskMenu {
         map.addView(u.icon(R.drawable.pv_layer,u.sub),layout.lp(16,16));
         TextView mapTitle = layout.text(u.s(pv_map_settings),14,u.ink,true);
         mapTitle.setPadding(u.dp(8),0,u.dp(4),0);
-        layout.flexible(map,mapTitle);
-        map.addView(layout.text(u.s(pv_fieldwork_map)+"  ↗",12,u.sub,false));
+        TextView mapHint = layout.text(u.s(pv_fieldwork_map), 12, u.sub, false);
+        if (compact && !chinese(u)) {
+            LinearLayout labels = u.column();
+            labels.setPadding(u.dp(8), u.dp(9), u.dp(8), u.dp(9));
+            mapTitle.setPadding(0, 0, 0, 0);
+            labels.addView(mapTitle);
+            layout.gap(labels, 3);
+            labels.addView(mapHint);
+            layout.flexible(map, labels);
+        } else {
+            layout.flexible(map, mapTitle);
+            map.addView(mapHint);
+        }
+        TextView arrow = layout.text("↗", 12, u.sub, false);
+        arrow.setPadding(u.dp(6), 0, 0, 0);
+        arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        map.addView(arrow);
         tap(map,Page.MAP_SETTINGS,"mapSettings"); setup.addView(map);
 
         layout.gap(page,23);

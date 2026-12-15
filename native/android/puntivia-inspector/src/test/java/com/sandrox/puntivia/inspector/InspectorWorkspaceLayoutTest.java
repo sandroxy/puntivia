@@ -83,6 +83,21 @@ public final class InspectorWorkspaceLayoutTest {
                 ui.mapActions.editing(false);
                 ui.mapActions.camera(false, Float.NaN);
             }
+            // The notice is optional when space is short. The action surface is not.
+            ui.showMapNotice(true);
+            for (int height : new int[]{370, 844}) {
+                int w = ui.dp(height < 400 ? 844 : 390), h = ui.dp(height);
+                ui.root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+                ui.root.layout(0, 0, w, h);
+                assertEquals(View.VISIBLE, ui.card.getVisibility());
+                if (height < 400) assertEquals(View.INVISIBLE, ui.blank.getVisibility());
+                else {
+                    assertEquals(View.VISIBLE, ui.blank.getVisibility());
+                    assertTrue(ui.blank.getY() >= ui.toolbar.getBottom());
+                    assertTrue(ui.blank.getY() + ui.blank.getHeight() <= ui.card.getTop());
+                }
+            }
             assertTrue(ui.mapActions.search.performClick());
             assertEquals(InspectorTools.Page.MAP_SEARCH, host.tools.page);
             assertTrue(ui.tab[0].isSelected());
@@ -91,6 +106,31 @@ public final class InspectorWorkspaceLayoutTest {
             assertEquals(InspectorTools.Page.MAP_SETTINGS, host.tools.page);
             assertTrue(ui.tab[0].isSelected());
             assertFalse(host.runtime.hasConsent());
+        }
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w700dp-h320dp-land-xhdpi")
+    public void compactMapActionFitsNextToItsSummary() {
+        try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
+            InspectorViews ui = lifecycle.get().ui;
+            ui.tab[0].performClick();
+            ui.showMapNotice(true);
+            ui.insets(0, ui.dp(24), 0, ui.dp(24));
+            ui.primary.setVisibility(View.VISIBLE);
+            ui.primary.setText(R.string.pv_health);
+            ui.title.setText(R.string.pv_map_error);
+            ui.subtitle.setText(R.string.pv_no_fix);
+            int w = ui.dp(700), h = ui.dp(320);
+            for (int pass = 0; pass < 2; pass++) {
+                ui.root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+                ui.root.layout(0, 0, w, h);
+            }
+            assertTrue(ui.primary.getWidth() > 0);
+            assertTrue(ui.header.getRight() <= ui.primary.getLeft());
+            assertTrue(ui.card.getTop() >= ui.toolbar.getBottom());
+            assertTrue(ui.card.getBottom() < ui.dockSurface.getTop());
+            assertEquals(View.INVISIBLE, ui.blank.getVisibility());
         }
     }
 
@@ -159,6 +199,9 @@ public final class InspectorWorkspaceLayoutTest {
                     TextView heading = surface.navigation.findViewWithTag("puntivia.pageTitle");
                     String name = page.name() + "@" + width;
                     assertNotNull(name, heading);
+                    if (page == InspectorTools.Page.SERVICES) {
+                        assertEquals(name, ui.s(R.string.pv_provider_services), heading.getText().toString());
+                    }
                     assertTrue(name + " title width " + heading.getWidth(), heading.getWidth() >= ui.dp(48));
                     assertTrue(name, surface.content.getChildCount() > 0);
                     assertTrue(name, surface.scroll.getHeight() > ui.dp(240));

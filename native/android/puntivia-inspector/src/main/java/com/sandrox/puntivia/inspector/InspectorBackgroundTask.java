@@ -125,7 +125,7 @@ final class InspectorBackgroundTask {
         try {
             android.app.Notification notification = host.locationServiceNotification();
             if (notification == null)
-                throw new IllegalStateException(host.getString(R.string.pv_services_unavailable));
+                throw new IllegalStateException(host.ui.s(R.string.pv_services_unavailable));
             service = host.runtime.operations.startBackground(2268, notification);
             if (readiness != null)
                 readiness.close();

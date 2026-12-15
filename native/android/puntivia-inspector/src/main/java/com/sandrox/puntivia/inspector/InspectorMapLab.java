@@ -138,8 +138,9 @@ final class InspectorMapLab {
             }
             if (search == null)
                 search = new PuntiviaSearch(host, host.runtime);
-            routePage();
         });
+        // Keep the endpoint editor accessible even when the SDK cannot create its map.
+        if (tools.page == Page.ROUTES) invoke(this::routePage);
         if (tools.page == Page.MAP_SEARCH || family(tools.page) == Page.ROUTES) {
             layout.gap(layout.page, 12); queryEvidence = layout.panel(); renderEvidence();
             layout.surface.toolbarActions.loading(queryPhase.getOrDefault(tools.page, 0) == 1);
@@ -292,9 +293,9 @@ final class InspectorMapLab {
     }
     private void updateQueryAction() {
         if (queryAction == null) return;
-        boolean valid = validEndpoint(routeFrom, originSource == 0 ? null : capturedOrigin)
-                  && validEndpoint(routeTo, destinationSource == 0 ? null : capturedDestination)
-;
+        boolean valid = map != null && search != null
+                && validEndpoint(routeFrom, originSource == 0 ? null : capturedOrigin)
+                && validEndpoint(routeTo, destinationSource == 0 ? null : capturedDestination);
         queryAction.setEnabled(valid);
     }
     private boolean validEndpoint(String value, GeoPoint captured) {
@@ -360,7 +361,7 @@ final class InspectorMapLab {
             double length = 0;
             for (RoutePath.Section section : sections) length += section.path.lengthMeters;
             plan.measuredGeometry = sections.isEmpty() ? s(pv_route_no_measured_edge)
-                : host.getString(pv_route_measured_geometry, sections.size(), host.fmt.distance(length));
+                : host.ui.s(pv_route_measured_geometry, sections.size(), host.fmt.distance(length));
             routeSegments = segments;
             routePath = points; chosenRoute = plan.id; routeTitle = plan.title; selectedPlan = plan;
             routeSummary = host.fmt.duration(plan.line.getDuration()) + " · " + plan.summary(host);

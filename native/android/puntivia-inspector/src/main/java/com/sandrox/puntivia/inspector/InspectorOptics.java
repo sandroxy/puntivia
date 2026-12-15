@@ -35,6 +35,8 @@ final class InspectorOptics {
         return "zh".equals(u.context.getResources().getConfiguration().getLocales().get(0).getLanguage());
     }
 
+    static int canvasBottom(boolean dark) { return dark ? 0xff0c171b : 0xffd7e4e6; }
+
     /** Stable high-contrast glass backing for hosts without validated background sampling. */
     static Drawable material(InspectorViews u,Material type,int radius) {
         return new Drawable() {
@@ -48,8 +50,8 @@ final class InspectorOptics {
                 float w = b.width(), h = b.height();
                 boolean dark = u.dark, canvas = type == Material.CANVAS, glass = type == Material.GLASS;
                 int[] colors;
-                if (canvas) colors = dark ? new int[]{0xff142225,0xff111e22,0xff0c171b}
-                                         : new int[]{0xfff6f3e7,0xffe6ebe6,0xffd7e4e6};
+                if (canvas) colors = dark ? new int[]{0xff142225,0xff111e22,canvasBottom(true)}
+                                         : new int[]{0xfff6f3e7,0xffe6ebe6,canvasBottom(false)};
                 else if (type == Material.FACE) colors = dark ? new int[]{0xff2b4039,0xff233a34,0xff2d3d33}
                                          : new int[]{0xffe6f0e6,0xffd3e3da,0xffd2dfd3};
                 else if (glass) colors = dark ? new int[]{0xff223236,0xff142126,0xff1b2b2d}

@@ -3,6 +3,8 @@ android {
     sourceSets.main.java.srcDir(gradle.ext.puntiviaOpticsEnabled ? "src/fluvetro/java" : "src/standard/java")
     if (gradle.ext.puntiviaOpticsEnabled) {
         testOptions.targetSdk = 36
+        // Stripping these vendor binaries breaks the Android linker in the standalone test APK.
+        packaging.jniLibs.keepDebugSymbols += ["**/liblocSDK8b.so", "**/libindoor.so"]
         defaultConfig.testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         sourceSets.androidTest.setRoot("src/fluvetroTest")
     }

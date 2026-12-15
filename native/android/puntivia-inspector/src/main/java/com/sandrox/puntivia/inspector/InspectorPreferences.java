@@ -26,9 +26,11 @@ final class InspectorPreferences {
             host.notification.show(layout.surface, changed ? InspectorNotification.Kind.SUCCESS : InspectorNotification.Kind.INFO,
                     host.ui.s(changed ? pv_display_restored : pv_display_unchanged));
         });
+        layout.section(pv_language_section);
         choice(Field.LANGUAGE, pv_display_language, new String[]{"auto", "zh-Hans", "en"},
                 new String[]{follow, "简体中文", "English"},
                 new String[]{prefs.inheritedLanguage().getLanguage().equals("zh") ? "简体中文" : "English", "", ""});
+        layout.section(pv_appearance_section);
         choice(Field.APPEARANCE, pv_display_appearance, new String[]{"auto", "light", "dark"},
                 new String[]{follow, ui.s(pv_light), ui.s(pv_dark)},
                 new String[]{ui.s(prefs.inheritedDark() ? pv_dark : pv_light), "", ""});
@@ -38,12 +40,11 @@ final class InspectorPreferences {
         int gold = InspectorDisplay.swatch("gold", ui.dark), blue = InspectorDisplay.swatch("blue", ui.dark), silver = InspectorDisplay.swatch("silver", ui.dark);
         Integer inherited = host.inspectorAccentColor();
         accent.swatches(embedded ? new int[]{inherited == null ? gold : inherited, gold, blue, silver} : new int[]{gold, blue, silver});
-        if (embedded) {
-            layout.gap(layout.page, 12); layout.note(ui.s(pv_display_host_scope));
-        }
+        layout.gap(layout.page, 20);
+        layout.receipt(ui.s(embedded ? pv_display_host_scope : pv_display_scope), "display.scope");
     }
     private InspectorChoiceField choice(Field field, int title, String[] values, String[] names, String[] hints) {
-        if (layout.page.getChildCount() > 0) layout.gap(layout.page, 12);
+        if (field == Field.ACCENT) layout.line(layout.page, 0);
         String id = "display." + field.name().toLowerCase(java.util.Locale.ROOT);
         String[] ids = new String[values.length]; int current = 0;
         for (int i = 0; i < values.length; i++) {

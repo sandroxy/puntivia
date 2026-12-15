@@ -3,6 +3,7 @@ package com.sandrox.puntivia.inspector;
 import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.*;
 import static android.view.ViewGroup.LayoutParams.*;
 import static com.sandrox.puntivia.inspector.R.string.*;
@@ -85,7 +86,7 @@ final class InspectorToolLayout {
                 null, u.shape(android.graphics.Color.WHITE, 0, false)));
         view.setClipToOutline(view.getBackground() != null);
     }
-    void heading(String title, String scope, Runnable back, String parent, boolean home, Runnable trailing) {
+    void heading(String title, String scope, Runnable back, String parent, boolean home, String imprint) {
         surface.showScroll();
         page.removeAllViews();
         surface.toolbarActions.clear();
@@ -103,16 +104,29 @@ final class InspectorToolLayout {
             leading.addView(arrow, u.square(48));
             tap(arrow, "back", back);
             InspectorActionButton.style(arrow, u, false, false, 14, InspectorActionButton.Elevation.NAVIGATION);
-        } else {
+        } else if (imprint == null) {
             ImageView brand = u.icon(R.drawable.pv_art_brand, u.accent);
             brand.setPadding(u.dp(5), 0, u.dp(5), 0);
             leading.addView(brand, u.square(37));
         }
         LinearLayout identity = u.column();
-        identity.setPadding(u.dp(8), 0, u.dp(6), 0);
+        if (imprint == null) {
+            identity.setPadding(u.dp(8), 0, u.dp(6), 0);
+        } else {
+            identity.setPadding(u.dp(4), u.dp(9), u.dp(4), u.dp(10));
+            TextView label = text(imprint, 10, u.sub, false);
+            label.setTypeface(Typeface.MONOSPACE);
+            label.setLetterSpacing(.1f);
+            label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            identity.addView(label);
+            gap(identity, 8);
+        }
         if (!home || !scope.isEmpty())
             identity.addView(text(home ? scope : parent, 11.5f, u.sub, false));
-        TextView name = InspectorOptics.title(u,title,home ? 32 : 26);
+        android.content.res.Configuration config = u.context.getResources().getConfiguration();
+        boolean compact = config.screenWidthDp < 360 || config.fontScale > 1.12f;
+        int titleSize = imprint != null ? (compact ? 31 : 38) : home ? 32 : 26;
+        TextView name = InspectorOptics.title(u, title, titleSize);
         name.setMaxLines(3);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         name.setTag("puntivia.pageTitle");
@@ -137,11 +151,24 @@ final class InspectorToolLayout {
     TextView section(LinearLayout parent, String title, String aside) {
         gap(parent, 26);
         LinearLayout heading=u.row(); heading.setGravity(Gravity.CENTER_VERTICAL);
-        heading.addView(InspectorOptics.title(u,title,22),new LinearLayout.LayoutParams(0,-2,1));
+        LinearLayout label = sectionHeading(InspectorOptics.title(u, title, 22), !aside.isEmpty());
+        flexible(heading, label);
         TextView count=null;
         if(!aside.isEmpty()){count=text(aside,12,u.sub,false);count.setFontFeatureSettings("tnum");heading.addView(count);}
         parent.addView(heading); gap(parent,9);
         return count;
+    }
+    LinearLayout sectionHeading(TextView title, boolean hasValue) {
+        LinearLayout label = u.row();
+        label.setGravity(Gravity.CENTER_VERTICAL);
+        label.addView(title);
+        View rule = new View(u.context);
+        rule.setBackgroundColor(u.outline);
+        LinearLayout.LayoutParams span = new LinearLayout.LayoutParams(0, Math.max(1, u.dp(1) / 2), 1);
+        span.leftMargin = u.dp(14);
+        if (hasValue) span.rightMargin = u.dp(12);
+        label.addView(rule, span);
+        return label;
     }
     LinearLayout panel() {
         return panel(page);
@@ -303,6 +330,10 @@ final class InspectorToolLayout {
         LinearLayout group = panel();
         readingFace(group);
         Row state = row(group, id, title, description, 0, null);
+        // Keep long monitoring advice at the full width of the reading face.
+        ((ViewGroup) state.hint.getParent()).removeView(state.hint);
+        state.hint.setPadding(0, 0, 0, u.dp(12));
+        group.addView(state.hint, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
         state.name.setTextSize(21);
         state.name.setTypeface(InspectorOptics.chinese(u) ? u.displaySerif : u.serif);
         state.value.setFontFeatureSettings("tnum");
@@ -313,11 +344,21 @@ final class InspectorToolLayout {
     /** Tap another task directly. The active task still opens the full, cancellable list. */
     void taskChoice(int title, String id, String[] names, String[] ids, int selected,
                     java.util.function.IntConsumer change) {
+        LinearLayout group = u.column();
+        android.content.res.Configuration config = u.context.getResources().getConfiguration();
+        boolean wrap = names.length >= 3 && !InspectorOptics.chinese(u)
+                && (config.screenWidthDp < 360 || config.fontScale > 1.12f);
+        group.setBackground(InspectorOptics.material(u, InspectorOptics.Material.GLASS, 28));
+        pad(group, 4, 4);
         LinearLayout strip = u.row();
         strip.setBaselineAligned(false);
-        strip.setBackground(InspectorOptics.material(u, InspectorOptics.Material.GLASS, 28));
-        pad(strip, 4, 4);
+        group.addView(strip, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
         for (int index = 0; index < names.length; index++) {
+            if (wrap && index == 2) {
+                strip = u.row();
+                strip.setBaselineAligned(false);
+                group.addView(strip, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
+            }
             final int item = index;
             boolean active = index == selected;
             TextView button = text(names[index], 13, active ? u.palette.selectedInk : u.dockText, active);
@@ -338,7 +379,7 @@ final class InspectorToolLayout {
             if (active) button.setBackground(u.shape(u.selectedColor, 24, false));
             strip.addView(button, new LinearLayout.LayoutParams(0, MATCH_PARENT, 1));
         }
-        page.addView(strip);
+        page.addView(group);
     }
 
     InspectorChoiceField choice(int title, String id, String[] names, String[] ids, int selected,

@@ -89,9 +89,9 @@ final class InspectorRouteRenderer {
                 if(!part.leg.arrival.isEmpty())station(map,"station"+i+".arrival",part.points.get(part.points.size()-1),part.leg.arrival,part.leg.color,host);
             }
         }
-        marker(map,"start",segments.get(0).points.get(0),host.getString(pv_route_start_marker),0xff31845e,host);
+        marker(map,"start",segments.get(0).points.get(0),host.ui.s(pv_route_start_marker),0xff31845e,host);
         List<GeoPoint> last=segments.get(segments.size()-1).points;
-        marker(map,"end",last.get(last.size()-1),host.getString(pv_route_end_marker),host.ui.bad,host);
+        marker(map,"end",last.get(last.size()-1),host.ui.s(pv_route_end_marker),host.ui.bad,host);
     }
     void updateLabels(PuntiviaMap map,PuntiviaInspectorActivity host) {
         java.util.List<RectF> occupied=new ArrayList<>();

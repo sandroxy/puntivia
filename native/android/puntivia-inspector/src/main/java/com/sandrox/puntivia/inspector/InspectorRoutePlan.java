@@ -52,7 +52,7 @@ final class InspectorRoutePlan {
                 if (!road.isEmpty() && !labels.contains(road)) labels.add(road);
             }
         }
-        title=labels.isEmpty() ? host.getString(mode) : (mode==pv_plan_transit ? String.join(" → ", labels) : host.getString(pv_route_via)+" "+String.join(" · ",labels.subList(0,Math.min(3,labels.size()))));
+        title=labels.isEmpty() ? host.ui.s(mode) : (mode==pv_plan_transit ? String.join(" → ", labels) : host.ui.s(pv_route_via)+" "+String.join(" · ",labels.subList(0,Math.min(3,labels.size()))));
     }
     private static TransitBaseInfo vehicle(MassTransitRouteLine.TransitStep step) {
         if (step.getBusInfo()!=null) return step.getBusInfo();
@@ -86,7 +86,7 @@ final class InspectorRoutePlan {
                 if (!clean(info.getDepartureStation()).isEmpty()) stops.add(clean(info.getDepartureStation()));
                 if (!clean(info.getArriveStation()).isEmpty()) stops.add(clean(info.getArriveStation()));
                 detail=String.join(" → ",stops);
-                if (leg.getBusInfo()!=null && leg.getBusInfo().getStopNum()>0) detail+=" · "+host.getString(pv_route_stops,leg.getBusInfo().getStopNum());
+                if (leg.getBusInfo()!=null && leg.getBusInfo().getStopNum()>0) detail+=" · "+host.ui.s(pv_route_stops,leg.getBusInfo().getStopNum());
             }
             if (detail.isEmpty()) detail=clean(leg.getInstructions());
         } else if (step instanceof DrivingRouteLine.DrivingStep) {
@@ -94,15 +94,15 @@ final class InspectorRoutePlan {
             title=clean(leg.getRoadName()); detail=clean(leg.getInstructions());
         } else if (step instanceof WalkingRouteLine.WalkingStep) detail=clean(((WalkingRouteLine.WalkingStep)step).getInstructions());
         else if (step instanceof BikingRouteLine.BikingStep) detail=clean(((BikingRouteLine.BikingStep)step).getInstructions());
-        legs.add(new Leg(step,type,title.isEmpty()?host.getString(type):title,detail,alternatives, departure, arrival, direction, instruction.isEmpty()?detail:instruction, stopCount));
+        legs.add(new Leg(step,type,title.isEmpty()?host.ui.s(type):title,detail,alternatives, departure, arrival, direction, instruction.isEmpty()?detail:instruction, stopCount));
     }
     String summary(PuntiviaInspectorActivity host) {
         String text=host.fmt.distance(line.getDistance());
         if (mode==pv_plan_transit && !legs.isEmpty()) {
             int rides=0,walking=0;
             for (Leg leg:legs) { if (leg.walking()) walking+=leg.step.getDistance(); else rides++; }
-            text+=" · "+host.getString(pv_route_transfers,Math.max(0,rides-1));
-            if (walking>0) text+=" · "+host.getString(pv_plan_walk)+" "+host.fmt.distance(walking);
+            text+=" · "+host.ui.s(pv_route_transfers,Math.max(0,rides-1));
+            if (walking>0) text+=" · "+host.ui.s(pv_plan_walk)+" "+host.fmt.distance(walking);
         }
         return text;
     }

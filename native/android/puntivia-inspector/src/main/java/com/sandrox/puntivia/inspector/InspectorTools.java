@@ -293,16 +293,22 @@ final class InspectorTools {
         String parent = tabIndex == 0 && path.size() <= 1 ? s(pv_map)
             : path.isEmpty() ? s(embedded ? pv_return_host : pv_tools) : s(title(path.peekLast()));
         layout.surface.showNavigation(page != Page.HOME || !home || embedded || host.coldTools);
+        if (page == Page.HISTORY) title = s(pv_logbook_title);
+        String imprint = null;
+        if (home && !embedded) {
+            if (page == Page.HISTORY) imprint = "PUNTIVIA / LOGBOOK";
+            if (page == Page.APPLICATION) {
+                imprint = "PUNTIVIA / PREFERENCES";
+                title = s(pv_preferences_title);
+            }
+            if (ui.context.getResources().getConfiguration().orientation
+                    == android.content.res.Configuration.ORIENTATION_LANDSCAPE) imprint = null;
+        }
         layout.heading(title,
                 embedded                 ? s(pv_host_session)
                         : host.coldTools ? s(pv_cold_session)
                                          : "",
-                home ? (embedded ? host::finish : null) : this::back, parent, home,
-                null);
-        if (page == Page.HISTORY) {
-            TextView label = layout.surface.navigation.findViewWithTag("puntivia.pageTitle");
-            label.setText(s(pv_logbook_title));
-        }
+                home ? (embedded ? host::finish : null) : this::back, parent, home, imprint);
         choices = null;
         timeline = null;
         attemptCards.clear();
@@ -427,6 +433,7 @@ final class InspectorTools {
         if (page == Page.NEARBY) return pv_map_address_details;
         if (page == Page.COMPONENTS) return pv_runtime_components;
         if (InspectorLocationSamples.handles(page)) return InspectorLocationSamples.title(page);
+        if (page == Page.SERVICES) return pv_provider_services;
         if (page == Page.FENCES) return pv_fence_monitor;
         if (page == Page.FENCE_ARCHIVE) return pv_fence_archive;
         if (page == Page.FENCE_RECORD) return pv_fence_record;
@@ -449,7 +456,6 @@ final class InspectorTools {
             : page == Page.PREFERENCES         ? pv_preferences
             : page == Page.SAMPLES             ? pv_capability_samples
             : samples.handles(page)           ? samples.titleResource(page)
-            : page == Page.NEARBY              ? pv_nearby_places
             : page == Page.MAP_SETTINGS        ? pv_map_settings
             : page == Page.REQUESTS            ? pv_requests
             : maps.handles(page)               ? maps.title(page)

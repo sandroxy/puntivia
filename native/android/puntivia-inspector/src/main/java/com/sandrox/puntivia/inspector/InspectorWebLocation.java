@@ -41,7 +41,7 @@ final class InspectorWebLocation {
         Subscription binding;
         try { binding = operations.bindAssistant(web); }
         catch (RuntimeException error) { web.destroy(); throw error; }
-        String button = android.text.TextUtils.htmlEncode(host.getString(R.string.pv_once));
+        String button = android.text.TextUtils.htmlEncode(host.ui.s(R.string.pv_once));
         String accent = String.format(java.util.Locale.ROOT, "#%06X", host.ui.accent & 0xffffff);
         String ink = String.format(java.util.Locale.ROOT, "#%06X", host.ui.palette.onAccent & 0xffffff);
         String text = String.format(java.util.Locale.ROOT, "#%06X", host.ui.ink & 0xffffff);
@@ -57,12 +57,12 @@ final class InspectorWebLocation {
         dialog.setTitle(R.string.pv_web_assistant);
         web.setTag("puntivia.webAssistantContent");
         dialog.setView(web);
-        dialog.setButton(android.content.DialogInterface.BUTTON_NEGATIVE, host.getString(R.string.pv_close), false, null);
+        dialog.setButton(android.content.DialogInterface.BUTTON_NEGATIVE, host.ui.s(R.string.pv_close), false, null);
         Subscription revoke = host.runtime.onConsentWithdrawn(dialog::dismiss);
         dialog.setOnDismissListener(ignored -> {
             binding.close(); revoke.close();
             web.stopLoading(); web.destroy();
-            if (host.runtime.hasConsent()) result.accept(host.getString(R.string.pv_web_assistant) + " · " + host.getString(R.string.pv_stop));
+            if (host.runtime.hasConsent()) result.accept(host.ui.s(R.string.pv_web_assistant) + " · " + host.ui.s(R.string.pv_stop));
         });
         dialog.show();
     }

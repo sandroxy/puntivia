@@ -629,6 +629,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     PuntiviaMap toolSurface(InspectorMapLab workspace) {
         if (!runtime.hasConsent()) throw new LocationProblem("privacyRequired", "map", "Location privacy consent is required");
         ensureMap(false);
+        if (map == null && mapError != null) throw mapError;
         if (map == null) throw new LocationProblem("mapUnavailable", "map", "Main map is unavailable");
         mapWorkspaces.add(workspace); return map;
     }
@@ -813,11 +814,11 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         EditText input = field.edit; input.setTag("puntivia.radiusInput");
         if (referenceRadiusMeters != null) input.setText(String.valueOf(referenceRadiusMeters));
         input.selectAll();
-        input.setContentDescription(getString(pv_target_range));
+        input.setContentDescription(ui.s(pv_target_range));
         InspectorDialog dialog = new InspectorDialog(ui);
-        dialog.setTitle(pv_target_range); dialog.setMessage(getString(pv_radius_positive)); dialog.setView(field);
-        dialog.setButton(-2, getString(android.R.string.cancel), false, null);
-        dialog.setButton(-1, getString(pv_apply), false, null);
+        dialog.setTitle(pv_target_range); dialog.setMessage(ui.s(pv_radius_positive)); dialog.setView(field);
+        dialog.setButton(-2, ui.s(pv_cancel), false, null);
+        dialog.setButton(-1, ui.s(pv_apply), false, null);
         dialog.getButton(-1).setEnabled(referenceRadiusMeters != null);
         input.addTextChangedListener(new android.text.TextWatcher() {
             public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
@@ -834,7 +835,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                 setReferenceRadius(Integer.parseInt(input.getText().toString()));
                 dialog.dismiss();
                 changed.run();
-            } catch (IllegalArgumentException error) { input.setError(getString(pv_radius_positive)); }
+            } catch (IllegalArgumentException error) { input.setError(ui.s(pv_radius_positive)); }
         }));
         dialog.show();
         input.requestFocus();
@@ -1121,7 +1122,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             title=object.name;
             if(object.type==0 && object.star!=null && object.star.name.isEmpty() && object.star.points.get(0).name.isEmpty()
                     && object.star.detail().isEmpty() && address.address!=null) title=address.address;
-            subtitle=object.type==0?(context.address==null||context.address.isEmpty()?addressTitle==null?ui.s(pv_point_shape):addressTitle:context.address):object.type==3?ui.s(pv_circle_shape)+" · "+java.math.BigDecimal.valueOf(object.radiusMeters).stripTrailingZeros().toPlainString()+" m":ui.s(object.type==1?pv_line_shape:pv_polygon_shape)+" · "+getString(pv_geometry_point_count,object.points.size());
+            subtitle=object.type==0?(context.address==null||context.address.isEmpty()?addressTitle==null?ui.s(pv_point_shape):addressTitle:context.address):object.type==3?ui.s(pv_circle_shape)+" · "+java.math.BigDecimal.valueOf(object.radiusMeters).stripTrailingZeros().toPlainString()+" m":ui.s(object.type==1?pv_line_shape:pv_polygon_shape)+" · "+ui.s(pv_geometry_point_count,object.points.size());
         } else if (picked) {
             title = context.name != null ? context.name : addressTitle != null ? addressTitle : ui.s(pv_selection);
             subtitle = context.address != null ? context.address : address.result != null && address.result.description != null ? address.result.description : ui.s(pv_manual_selection);
@@ -1138,7 +1139,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         }
         ui.title.setText(title); ui.subtitle.setText(subtitle); ui.title.setTextSize(route ? 25 : 20);
         renderRoute(route ? context.route : null);
-        ui.blank.setVisibility(map == null ? View.VISIBLE : View.GONE);
+        ui.showMapNotice(map == null);
         ui.blankTitle.setText(allowed ? pv_map_error : pv_map_blank); ui.blankNote.setText(allowed ? pv_no_fix : pv_map_notice);
         ui.mode.setText(object!=null ? object.star==null?pv_drawn_object:pv_star_saved : record != null ? pv_history_position : route ? pv_route_preview : picked ? pv_map_selected_place
                 : allowed && service && permission ? pv_live_location : pv_permission_state);
@@ -1203,9 +1204,6 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         String fullAddress = picked && context.address != null ? context.address : address.address != null ? address.address : ui.s(address.statusLabel());
         ui.readings.setAddress(record == null && shown != null ? fullAddress : null, title, address.failed());
         ui.readings.arrange(picked, record != null, object != null);
-        int summaryGap = expanded && !route ? ui.dp(12) : 0;
-        if (ui.header.getPaddingBottom() != summaryGap) ui.header.setPadding(0, 0, 0, summaryGap);
-        ui.sheet.resized();
         int returnText = picked && !usableFix() ? pv_end_selection : pv_return_device;
         boolean refreshing = mapRequests.phase() == InspectorMapRequests.Phase.REFRESHING;
         ui.recenterLabel.setText(returnText);
@@ -1230,6 +1228,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (route) action = pv_remove_route;
         ui.retry.setVisibility(action == pv_retry ? View.VISIBLE : View.GONE);
         ui.primary.setVisibility(action == 0 || action == pv_retry ? View.GONE : View.VISIBLE);
+        ui.spaceMapSummary(expanded, route);
         if (action != 0)
             ui.primary.setText(action);
     }
