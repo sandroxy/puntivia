@@ -22,3 +22,31 @@ let halfway = try route.point(at: route.lengthMeters / 2)
 - An empty array means no candidate within the corridor. Use prior progress, direction or later observations to resolve ambiguity. Even a single geometric match establishes neither the actual road or floor nor deviation or arrival. Keep surface distances separate from provider mileage and ETA.
 
 Errors include `invalidPath`, `ambiguousArc`, `coordinateSystemMismatch`, `invalidTolerance` and `invalidProgress`.
+
+## Track analysis
+
+Keep observations in acquisition order. A `TrackAnalysis.Sample` constructed from a `LocationFix` retains its coordinate, sampling time and horizontal accuracy. Alternatively supply a point, optional nonnegative Unix milliseconds and optional nonnegative horizontal accuracy in metres. All points must use the same coordinate system. Mark the first point after a pause, session change or known outage with `startsSegment`. This also resets the time order. The host owns collection, storage, raw provider data and deletion.
+
+```java
+TrackAnalysis.Sample sample = new TrackAnalysis.Sample(fix, startsSegment);
+TrackAnalysis.Policy policy = new TrackAnalysis.Policy(maxGapMs, maxAccuracyMeters, maxSpeedMetersPerSecond);
+TrackAnalysis track = new TrackAnalysis(samples, policy);
+List<List<Integer>> display = track.simplified(toleranceMeters);
+```
+
+```swift
+let sample = try TrackAnalysis.Sample(fix, startsSegment: startsSegment)
+let policy = try TrackAnalysis.Policy(maxGapMs: maxGapMs, maxAccuracyMeters: maxAccuracyMeters,
+                                      maxSpeedMetersPerSecond: maxSpeedMetersPerSecond)
+let track = try TrackAnalysis(samples, policy: policy)
+let display = try track.simplified(toleranceMeters: toleranceMeters)
+```
+
+`decisions` corresponds one to one with `samples`. Each entry in `segments` contains original indices. The three limits default to disabled, so ordered observations can span long intervals unless marked. Choose limits for the acquisition context and process long tracks off the UI thread.
+
+1. Repeated or regressing sample times are flagged and excluded from edges. Untimed points stand alone. Receipt time never substitutes for sample time. With the accuracy limit enabled, unknown and excessive radii have separate exclusions and both break continuity.
+2. Gaps strictly beyond the configured limit start a new segment. The optional speed check divides surface distance by elapsed sampling time. An isolated spike requires both incident speeds to exceed the limit and a valid replacement edge. Other jumps start new segments and preserve both endpoints. A real rapid reversal can resemble a spike if the selected speed limit is too low.
+3. `distanceMeters` and `durationMs` include only edges within segments, including stationary time. Both are absent without a timed edge. Analysis performs no road matching, stop inference or gap filling.
+4. `simplified` returns display indices for each segment using spherical Douglas–Peucker, retaining endpoints. Zero tolerance disables reduction. Source samples, decisions and totals are unchanged. Resolve times and events against the original indices.
+
+Gap and speed limits must be positive. Accuracy and tolerance may be zero. Floating-point inputs must be finite. Errors include `invalidSample`, `invalidPolicy`, `invalidTolerance` and `durationOverflow`.

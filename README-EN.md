@@ -14,7 +14,7 @@ The [Optical Atlas visual design system](design/README-EN.md) provides rules, co
 
 Local source integration supports Android 7.0 (API 24) or later and iOS 15 or later. The map module uses the location module’s session and coordinate contract. Location-only consumers can link the location module on its own.
 
-The location module supports [local route geometry](contract/path-en.md). Interpolate by distance or query progress and remaining distance on a supplied path, retaining alternatives at crossings and on return trips.
+The location module supports [local route geometry](contract/path-en.md). Interpolate by distance or query progress and remaining distance on a supplied path, retaining alternatives at crossings and on return trips. [Track analysis](contract/path-en.md#track-analysis) supports segmentation, isolated spike detection and display simplification while preserving source indices and per-sample decisions.
 
 ## Location settings
 

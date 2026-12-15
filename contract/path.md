@@ -22,3 +22,32 @@ let halfway = try route.point(at: route.lengthMeters / 2)
 - 空数组表示范围内无候选。多项时可借助先前进度、方向或后续观测消歧。单项也只表示几何关系，无法确认真实道路、楼层、偏航或到达。这里的距离不含地形起伏，与供应商道路里程及预计时间分别展示。
 
 错误码包括 `invalidPath`、`ambiguousArc`、`coordinateSystemMismatch`、`invalidTolerance` 和 `invalidProgress`。
+
+## 轨迹分析
+
+宿主按采集顺序保存原始观测，按需要创建 `TrackAnalysis.Sample`。从 `LocationFix` 创建时仅取坐标、采样时间和水平精度。也可传入同坐标系的点、可空的非负 Unix 毫秒时间及可空的非负水平精度（米）。暂停后恢复、切换会话或已知中断时，在新段首点标记 `startsSegment`，同时重置时间顺序。原始回包、采集、存储和清理由宿主管理。
+
+```java
+TrackAnalysis.Sample sample = new TrackAnalysis.Sample(fix, startsSegment);
+// samples 按采集顺序排列，空阈值表示关闭对应检查。
+TrackAnalysis.Policy policy = new TrackAnalysis.Policy(maxGapMs, maxAccuracyMeters, maxSpeedMetersPerSecond);
+TrackAnalysis track = new TrackAnalysis(samples, policy);
+List<List<Integer>> display = track.simplified(toleranceMeters);
+```
+
+```swift
+let sample = try TrackAnalysis.Sample(fix, startsSegment: startsSegment)
+let policy = try TrackAnalysis.Policy(maxGapMs: maxGapMs, maxAccuracyMeters: maxAccuracyMeters,
+                                      maxSpeedMetersPerSecond: maxSpeedMetersPerSecond)
+let track = try TrackAnalysis(samples, policy: policy)
+let display = try track.simplified(toleranceMeters: toleranceMeters)
+```
+
+`samples` 与 `decisions` 逐项对应。`segments` 每段记录原下标。默认关闭以下三个门槛，未显式标记且有序的长时间间隔也会相连。按采集语义选择配置，长轨迹在后台处理。
+
+1. 先检查段内采样时间。重复和倒序点保留原因，不参与连线。没有时间的点单独成段，不以接收时间代替。开启精度限制时，缺失和超限分别记录，两者都中断连线。
+2. 开启间隔限制时，间隔严格超过上限才分段。开启速度限制时，使用球面距离除以采样间隔。只有进入、离开同一点都超速且前后点可安全直连时，才将其标为孤立跳点。其余超速连接切段，保留两端。此规则依赖宿主指定的速度假设，也可能影响真实快速折返。
+3. `distanceMeters` 和 `durationMs` 只累计段内有效连线，包含静止时间。没有可测连线时两者为空。没有道路匹配、停留推断或缺口补偿。
+4. `simplified` 按段用球面 Douglas–Peucker 算法返回绘制下标，保留首尾。容差为零时完全保留。结果仅适合画线，原样本、决策和里程不变。需要时间或事件时读取原下标对应的数据。
+
+间隔和速度必须为正，精度与容差允许为零，浮点参数必须有限。无效样本、参数与累计时长溢出分别报 `invalidSample`、`invalidPolicy` 或 `invalidTolerance`、`durationOverflow`。
