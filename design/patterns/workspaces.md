@@ -14,6 +14,8 @@
 
 坐标系明确区分正在使用、已保存待重启和草稿；等待与恢复策略保留同一全局配置归属。地图配置使用相同部件，但保留其即时保存与启动生效边界。
 
+操作入口根据可用空间编排。原生工具栏能同时放下应用和恢复偏好时，直接显示两个入口。需要折叠时才使用操作菜单。恢复偏好只改变草稿，仍需确认应用。行内开关可直接改变草稿，无需额外打开选择面板。
+
 [查看定位参数 · 深色](#page/configuration?appearance=dark) · [查看浅色](#page/configuration?appearance=light)
 
 [对比下次启动](#page/configuration?state=pending-launch) · [宿主锁定](#page/configuration?state=locked) · [校验失败](#page/config-ios-distancefilter?platform=ios&state=invalid) · [关联字段](#page/config-android-auto-notify?platform=android)
@@ -25,6 +27,8 @@
 地点选择保留城市、搜索词、候选、手动坐标与坐标系。取消不改已选点；起终点互换同时交换编辑上下文。两点测距突出直线距离，不借用路线用时或道路里程表达。
 
 地点搜索保留 SDK 排序、分类偏好、固定的本轮中心和继续加载。路线保留所有方案、原生路段、换乘与站点细节；卡片中的官方线路色与地图一致。条件变更让旧候选失效，但不自动删除地图上已展示的内容。
+
+进入地点子分类时从新列表的顶部开始，返回入口随标题出现。窄屏和大字号下，取点操作与路线方式允许换行，坐标优先在经纬度分隔处换行，复制仍保留完整数值。服务不可用时保留已填的起终点及修改入口，明确说明无法提交的原因。
 
 [坐标转换](#page/coordinate-conversion) · [直线测距](#page/distance) · [路线方案](#page/routes) · [分段行程](#page/route-detail)
 

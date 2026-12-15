@@ -5,7 +5,7 @@
   "status": "review",
   "directionStatus": "accepted",
   "nativeStatus": "device-review",
-  "sourceRevision": "723aac004de3336bbf2fef2ffde42abf697c812a",
+  "sourceRevision": "2408a8f57bb48ea2dd9ef7e0836893b0efc39361",
   "chapters": [
     {
       "path": "foundations/intent.md",
