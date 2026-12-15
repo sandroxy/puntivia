@@ -61,6 +61,17 @@ final class LocationOperationsTests: XCTestCase {
         copy.coordinates[0] = .init(latitude: 1, longitude: 1)
         XCTAssertEqual(second.coordinates[0].latitude, expectedLatitude)
     }
+    @MainActor func testFenceManagerRefusalLeavesDriverInactive() {
+        // No credentials, permission prompts or registration. Reproduce BMK 2.1.4 refusing its initializer.
+        PVLocationDriver.setConsent(false)
+        let driver = PVFenceDriver { _, _, _, _, _, _, _ in XCTFail("A refused manager cannot send events") }
+        XCTAssertNil(driver.value(forKey: "manager"))
+        XCTAssertFalse(driver.open())
+        XCTAssertNil(driver.value(forKey: "manager"))
+        driver.close()
+        XCTAssertFalse(driver.open(), "A closed driver must not recreate a manager")
+    }
+
     func testRegisteredPolygonRetainsInputAndDetachedSnapshotSurvivesRemoval() throws {
         let driver = PVFenceDriver { _, _, _, _, _, _, _ in }
         let manager = PolygonFenceFixture()

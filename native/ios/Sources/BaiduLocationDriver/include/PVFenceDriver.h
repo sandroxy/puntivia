@@ -8,6 +8,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// Copies native geometry and event state; the SDK's NSCopying implementation loses geometry.
 + (BMKGeoFenceRegion *)snapshotOfRegion:(BMKGeoFenceRegion *)region NS_SWIFT_NAME(snapshot(_:));
 - (instancetype)initWithEvents:(void (^)(NSString *stage, NSString * _Nullable request, NSString * _Nullable fence, NSNumber * _Nullable state, NSError * _Nullable error, NSDate *received, BMKGeoFenceRegion * _Nullable region))events;
+/// Called after consent and authentication. A declined SDK manager must never become a ready monitor.
+- (BOOL)open;
 - (void)circle:(CLLocationCoordinate2D)center radius:(double)radius system:(NSString *)system request:(NSString *)request;
 - (void)polygon:(const CLLocationCoordinate2D *)points count:(NSInteger)count system:(NSString *)system request:(NSString *)request;
 - (NSArray<NSDictionary<NSString *, id> *> *)regions;

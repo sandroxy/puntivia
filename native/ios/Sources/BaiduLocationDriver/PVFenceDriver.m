@@ -36,13 +36,21 @@ static char PVFencePendingCoordinatesKey;
     if ((self = [super init])) {
         _events = [events copy];
         _requests = [NSMutableSet set];
-        _manager = [[BMKGeoFenceManager alloc] init];
         _pendingCoordinates = [NSMutableDictionary dictionary];
-        // Pending SDK work can outlive the driver. Keep its input with the manager until registration completes.
-        objc_setAssociatedObject(_manager, &PVFencePendingCoordinatesKey, _pendingCoordinates, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        _manager.delegate = self;
     }
     return self;
+}
+- (BOOL)open {
+    if (!self.events) return NO;
+    if (self.manager) return YES;
+    BMKGeoFenceManager *manager = [[BMKGeoFenceManager alloc] init];
+    // BMK 2.1.4 can return nil even though its initializer is declared nonnull.
+    if (!manager) return NO;
+    self.manager = manager;
+    // Pending SDK work can outlive the driver. Keep its input with the manager until registration completes.
+    objc_setAssociatedObject(manager, &PVFencePendingCoordinatesKey, self.pendingCoordinates, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    manager.delegate = self;
+    return YES;
 }
 static BMKLocationCoordinateType coordinateType(NSString *system) {
     if ([system isEqual:@"bd09ll"]) return BMKLocationCoordinateTypeBMK09LL;

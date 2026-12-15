@@ -28,6 +28,8 @@ Android links the full Baidu 9.7.0 location artifact. iOS uses BMKLocationKit 2.
 | iOS 08 | Coordinate conversion | `operations.convert / project / unproject` | BD-09LL is the degree output. Mercator uses a separate metre-based value. Unsupported directions return an error. |
 | iOS 09 | Provider spoofing observations | `supplement.providerFields[mockProbability]` | Preserves the BMK probability enumeration independently of accuracy authorization. |
 
+On iOS, `ready` requires successful authentication and an available fence manager. If the SDK declines manager creation, the session closes and the listener receives `failed` with `providerFailed` at the `geofence` stage. The native code remains absent when unavailable.
+
 ## Lifecycle and coordinates
 
 `openProviderSession` creates an independent Baidu client or manager with its own single/continuous mode, settings, first-outcome deadline and close operation. It can coexist with shared `watch / locate` subscriptions. An independent single request invokes the native single-request path. Android `operations.requestLocation()` requests an immediate outcome from the shared active client; the session's method requests its own client. Both preserve the native submission code.

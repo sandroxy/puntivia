@@ -61,16 +61,22 @@ import Foundation
         }
     }
     private func authenticated(_ code: Int) {
-        guard listener != nil, runtime.hasConsent else { return }
+        guard listener != nil, authDeadline != nil, runtime.hasConsent else { return }
         authDeadline?.cancel()
         authDeadline = nil
         guard code == 0 else { authFailure(LocationProblem("authenticationFailed", stage: "geofenceAuth", nativeCode: code)); return }
-        driver = PVFenceDriver(events: { [weak self] stage, request, fence, state, error, received, region in
+        let candidate = PVFenceDriver(events: { [weak self] stage, request, fence, state, error, received, region in
             DispatchQueue.main.async { [weak self] in
                 self?.receive(stage, request, fence, state?.intValue, error as NSError?, received, region)
             }
         })
-        driver?.locationEvents = { [weak self] location, error, received in
+        guard candidate.open() else {
+            candidate.close()
+            authFailure(LocationProblem("providerFailed", stage: "geofence"))
+            return
+        }
+        driver = candidate
+        candidate.locationEvents = { [weak self] location, error, received in
             guard let self, self.listener != nil else { return }
             let problem = (error as NSError?).map { LocationProblem("providerFailed", stage: "geofenceLocation", nativeCode: $0.code, nativeDomain: $0.domain) }
             let observation = LocationObservation(location: location, problem: problem, receivedAt: received)

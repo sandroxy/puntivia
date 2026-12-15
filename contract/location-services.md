@@ -28,6 +28,8 @@ Android 接入百度完整定位包 9.7.0。iOS 默认使用 BMKLocationKit 2.1.
 | iOS 08 | 坐标转换 | `operations.convert / project / unproject` | 度制目标为 BD-09LL，米制使用独立 MercatorPoint；其他方向返回不支持。 |
 | iOS 09 | 防作弊 | `supplement.providerFields[mockProbability]` | 保留 BMK 报告的概率枚举。此字段和精度授权分别解释。 |
 
+iOS 在鉴权成功后还需成功创建围栏管理器才发送 `ready`。若 SDK 拒绝创建管理器，会话关闭并向监听器发送 `failed`，错误为 `geofence` 阶段的 `providerFailed`。没有原生错误码时保留为空。
+
 ## 生命周期与坐标
 
 `openProviderSession` 创建独立的百度原生客户端或管理器，拥有自己的单次／持续模式、配置、首个回包期限和关闭操作。它可以与共享 `watch / locate` 同时使用，独立单次实际走供应商的单次请求。Android 的 `operations.requestLocation()` 向共享活动客户端立即请求一次，独立会话的同名方法只请求自己的客户端，均原样返回 SDK 的提交码。
