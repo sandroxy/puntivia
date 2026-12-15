@@ -196,7 +196,7 @@ import UIKit
     contentChanged()
   }
   func setDetailSpacing(route: Bool) {
-    summaryBottom.constant = expanded && !route ? -12 : -2
+    summaryBottom.constant = !route && (expanded || !primary.isHidden) ? -12 : -2
   }
   func contentChanged() {
     measuredWidth = scroll.bounds.width

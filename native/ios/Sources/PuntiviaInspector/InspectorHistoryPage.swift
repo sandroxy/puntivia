@@ -128,6 +128,7 @@ import SwiftUI
                 if first {
                     HStack(spacing: 14) {
                         Text(text.date(record.receivedAtMs)).font(UI.numericSerif(21)).monospacedDigit()
+                            .fixedSize().layoutPriority(1)
                         UI.separator(inset: 0)
                     }.padding(.top, index == 0 ? 0 : 18).padding(.bottom, 8)
                 }

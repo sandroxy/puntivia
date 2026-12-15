@@ -10,7 +10,7 @@ import UIKit
     private let compassSpace = UIView()
     private var plates: [(UIVisualEffectView, UIView)] = []
 
-    func install(toolbar: UIStackView, north: UIButton, recenter: UIButton, in view: UIView,
+    func install(toolbar: UIStackView, in view: UIView,
                  openSearch: @escaping () -> Void, openSettings: @escaping () -> Void,
                  adjustScale: @escaping (Double) -> Void) {
         search.accessibilityIdentifier = "puntivia.mapSearch"
@@ -49,16 +49,28 @@ import UIKit
             zoom.widthAnchor.constraint(equalToConstant: 48),
             zoom.heightAnchor.constraint(equalToConstant: 96)
         ])
+    }
+
+    // A visual effect inside a configured button can end up above its image and label on iOS 26.
+    // Siblings keep the entire foreground outside the blur, including the zoom stack.
+    func installBackings(north: UIButton, recenter: UIButton) {
         for control in [search, settings, north, recenter, zoom] {
             let plate = UIVisualEffectView()
             plate.isUserInteractionEnabled = false
             plate.isAccessibilityElement = false
-            plate.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            plate.frame = control.bounds
+            plate.translatesAutoresizingMaskIntoConstraints = false
+            plate.isHidden = control.isHidden
             plate.clipsToBounds = true
             plate.layer.cornerRadius = 24
             plate.layer.borderWidth = 0.5
-            control.insertSubview(plate, at: 0)
+            guard let container = control.superview else { preconditionFailure("Attach map controls before their backings") }
+            container.insertSubview(plate, belowSubview: control)
+            NSLayoutConstraint.activate([
+                plate.leadingAnchor.constraint(equalTo: control.leadingAnchor),
+                plate.trailingAnchor.constraint(equalTo: control.trailingAnchor),
+                plate.topAnchor.constraint(equalTo: control.topAnchor),
+                plate.bottomAnchor.constraint(equalTo: control.bottomAnchor)
+            ])
             plates.append((plate, control))
         }
         refreshMaterial()
@@ -95,12 +107,20 @@ import UIKit
         refreshMaterial()
     }
 
+    private func syncBackings() {
+        for (plate, control) in plates where plate.isHidden != control.isHidden {
+            plate.isHidden = control.isHidden
+        }
+    }
+
     func editing(_ editing: Bool) {
         for control in [search, settings, compassSpace] { control.isHidden = editing }
         if editing { zoom.isHidden = true }
+        syncBackings()
     }
 
     func updateScale(_ level: Double?, availableHeight: CGFloat, portrait: Bool) {
+        defer { syncBackings() }
         guard let level, !search.isHidden, availableHeight >= 120, portrait else {
             zoom.isHidden = true
             return

@@ -82,10 +82,12 @@ final class ToolUpdates: ObservableObject {}
     super.init(nibName: nil, bundle: nil)
   }
   @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+  private weak var pageHost: UIHostingController<InspectorToolsPage?>?
   override func viewDidLoad() {
     super.viewDidLoad()
     view.backgroundColor = .pvCanvas
-    let content = UIHostingController(rootView: InspectorToolsPage(screen: self))
+    let content = UIHostingController<InspectorToolsPage?>(rootView: InspectorToolsPage(screen: self))
+    pageHost = content
     content.view.backgroundColor = .pvCanvas
     addChild(content)
     content.view.frame = view.bounds
@@ -94,8 +96,23 @@ final class ToolUpdates: ObservableObject {}
     content.didMove(toParent: self)
     content.view.addGestureRecognizer(InspectorKeyboardDismissGesture())
   }
+  // SwiftUI can still reconcile a published change after UIKit removes this controller.
+  // Drop the view graph while the unowned inspector and its services are still alive.
+  func detachContent() {
+    guard let pageHost, pageHost.rootView != nil else { return }
+    pageHost.rootView = nil
+    pageHost.view.setNeedsLayout()
+    pageHost.view.layoutIfNeeded()
+  }
+  override func didMove(toParent parent: UIViewController?) {
+    super.didMove(toParent: parent)
+    if parent == nil { detachContent() }
+  }
   override func viewWillAppear(_ animated: Bool) {
     super.viewWillAppear(animated)
+    if let pageHost, pageHost.rootView == nil {
+      pageHost.rootView = InspectorToolsPage(screen: self)
+    }
     if page == .history { owner.history.all.poll() }
     if page == .historyDiagnostics { owner.history.requests.poll() }
     if page == .backgroundRecords { taskHistory?.poll() }

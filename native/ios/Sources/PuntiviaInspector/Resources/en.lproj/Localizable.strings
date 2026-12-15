@@ -373,6 +373,9 @@
 "map_heat_toggle" = "Show reference heatmap";
 
 "preferences" = "Language & appearance";
+"preferences_title" = "Preferences";
+"language_section" = "Language";
+"appearance_section" = "Appearance";
 "display_scope" = "Your choices are saved in Puntivia on this device.";
 "display_host_scope" = "Applies to this inspector session. Closing it restores the host settings.";
 "display_language" = "Interface language";

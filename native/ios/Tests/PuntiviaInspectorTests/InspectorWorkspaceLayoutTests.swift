@@ -30,6 +30,60 @@ final class InspectorWorkspaceLayoutTests: XCTestCase {
         XCTAssertFalse(axis[52..<(image.height - 68)].contains(0), "Gap at a row boundary")
     }
 
+    @MainActor func testLogNodeAlignsWithTheTimestampForDifferentRowHeights() throws {
+        guard #available(iOS 16, *) else { throw XCTSkip("Uses ImageRenderer") }
+        let t = InspectorText(locale: Locale(identifier: "en"))
+        for address in ["Park", String(repeating: "Long street address ", count: 4)] {
+            let record = InspectorHistoryRecord(id: "1", receivedAtMs: 1_700_000_000_000, outcome: "fixAccepted",
+                                                fields: ["address": address], arguments: [:], actual: [:])
+            let row = InspectorLogEntry(t: t, record: record, first: true, last: true).frame(width: 280)
+            let render = ImageRenderer(content: row)
+            render.scale = 2
+            let image = try XCTUnwrap(render.cgImage)
+            let context = try XCTUnwrap(CGContext(data: nil, width: image.width, height: image.height,
+                                                 bitsPerComponent: 8, bytesPerRow: image.width * 4,
+                                                 space: CGColorSpaceCreateDeviceRGB(),
+                                                 bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue |
+                                                     CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            let pixels = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+            func inkRows(_ range: Range<Int>) -> [Int] {
+                (0..<(image.height / 2)).filter { y in
+                    let offset = y * context.bytesPerRow + 3
+                    return range.contains { x in pixels[offset + x * 4] > 32 }
+                }
+            }
+            let node = inkRows(0..<16)
+            let text = inkRows(44..<170)
+            let top = try XCTUnwrap(text.first)
+            let timestampEnd = text.firstIndex { $0 > top + 32 } ?? text.endIndex
+            let stampCenter = Double(top + text[timestampEnd - 1]) / 2
+            let nodeCenter = Double(try XCTUnwrap(node.first) + XCTUnwrap(node.last)) / 2
+            XCTAssertEqual(nodeCenter, stampCenter, accuracy: 3)
+        }
+    }
+
+    @MainActor func testDisconnectDetachesPublishedContentAndAllowsReentry() throws {
+        let runtime = try PuntiviaLocation.configure()
+        let owner = PuntiviaInspectorController(runtime: runtime)
+        owner.loadViewIfNeeded()
+        let navigation = try XCTUnwrap(owner.selectedViewController as? UINavigationController)
+        let screen = InspectorToolsScreen(owner: owner, page: .services)
+        navigation.pushViewController(screen, animated: false)
+        screen.loadViewIfNeeded()
+        let content = try XCTUnwrap(screen.children.first as? UIHostingController<InspectorToolsPage?>)
+        XCTAssertNotNil(content.rootView)
+        navigation.popViewController(animated: false)
+        XCTAssertNil(content.rootView)
+        navigation.pushViewController(screen, animated: false)
+        screen.beginAppearanceTransition(true, animated: false)
+        screen.endAppearanceTransition()
+        XCTAssertNotNil(content.rootView)
+        screen.refreshValues()
+        owner.disconnect()
+        XCTAssertNil(content.rootView)
+    }
+
     @MainActor func testRouteControlsFitWithoutStartingMap() throws {
         let runtime = try PuntiviaLocation.configure()
         let owner = PuntiviaInspectorController(runtime: runtime, locale: Locale(identifier: "en"))

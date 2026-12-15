@@ -373,6 +373,9 @@
 "map_heat_toggle" = "显示参考热力图";
 
 "preferences" = "语言与外观";
+"preferences_title" = "偏好与环境";
+"language_section" = "语言";
+"appearance_section" = "外观";
 "display_scope" = "选择会保存在此设备的 Puntivia 中。";
 "display_host_scope" = "仅对本次调试工具生效，关闭后重新跟随宿主。";
 "display_language" = "界面语言";

@@ -35,7 +35,7 @@ struct InspectorPlaceCategory: Decodable {
             UI.row(t("place_category"), value: InspectorPlaceCategory.label(tag, t: t), icon: "down")
         }.buttonStyle(InspectorRowStyle()).toolPanel().accessibilityIdentifier("puntivia.placeCategory")
         .sheet(isPresented: $presented) {
-            InspectorSheet(t: t, title: t("place_category"), close: { presented = false }) {
+            InspectorSheet(t: t, title: t("place_category"), close: { presented = false }, readingSection: group) {
               VStack(alignment: .leading, spacing: 0) {
                 if let group {
                     let category = InspectorPlaceCategory.all[group]

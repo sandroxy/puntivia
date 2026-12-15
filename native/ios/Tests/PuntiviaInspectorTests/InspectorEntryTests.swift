@@ -85,6 +85,13 @@ final class InspectorEntryTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(search.frame.width, 150)
             XCTAssertGreaterThanOrEqual(options.frame.width, 48)
             XCTAssertFalse(options.frame.intersects(search.frame))
+            for button in [search, options] {
+                let glass = try XCTUnwrap(toolbar.subviews.compactMap { $0 as? UIVisualEffectView }
+                    .first { $0.frame == button.frame })
+                XCTAssertFalse(glass.isUserInteractionEnabled)
+                XCTAssertLessThan(try XCTUnwrap(toolbar.subviews.firstIndex(of: glass)),
+                                  try XCTUnwrap(toolbar.subviews.firstIndex(of: button)))
+            }
         }
         let scale = InspectorMapActions()
         scale.updateScale(10, availableHeight: 200, portrait: true)

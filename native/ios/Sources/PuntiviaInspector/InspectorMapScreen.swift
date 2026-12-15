@@ -11,6 +11,7 @@ import SwiftUI
     private var notificationHost: UIHostingController<InspectorNotificationView>?
     private let actions = InspectorMapActions()
     private let toolbarFade = CAGradientLayer()
+    private var noticeAnchor: NSLayoutConstraint!
     private let blank = UIStackView(), blankTitle = UILabel(), blankNote = UILabel(), needle = UIImageView()
     private let readings = InspectorMapReadings()
     private var routeJourneyHost: InspectorRouteHostingController?, routeTimelineHost: InspectorRouteHostingController?
@@ -107,7 +108,9 @@ import SwiftUI
         blankNote.font = InspectorStyle.text(13); blankNote.textColor = .pvMuted; blankNote.numberOfLines = 0; blankNote.textAlignment = .center
         [brand,blankTitle,blankNote].forEach(blank.addArrangedSubview)
         blank.translatesAutoresizingMaskIntoConstraints = false; blank.isUserInteractionEnabled = false; view.addSubview(blank)
-        NSLayoutConstraint.activate([blank.centerXAnchor.constraint(equalTo: view.centerXAnchor), blank.centerYAnchor.constraint(equalTo: view.centerYAnchor, constant: -78), blank.widthAnchor.constraint(equalToConstant: 245)])
+        noticeAnchor = blank.centerYAnchor.constraint(equalTo: view.centerYAnchor)
+        NSLayoutConstraint.activate([blank.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+                                     noticeAnchor, blank.widthAnchor.constraint(equalToConstant: 245)])
         view.addSubview(reticle)
         for (marker, id, label) in [
             (deviceMarker, "deviceMarker", "device_point"), (selectedMarker, "selectedMarker", "selection"),
@@ -132,7 +135,7 @@ import SwiftUI
         toolbar.spacing = 8
         toolbar.alignment = .center
         toolbar.accessibilityIdentifier = "puntivia.toolbar"
-        actions.install(toolbar: toolbar, north: north, recenter: recenter, in: view,
+        actions.install(toolbar: toolbar, in: view,
             openSearch: { [weak self] in self?.owner.openPointSearch() },
             openSettings: { [weak self] in self?.owner.openMapPreferences() },
             adjustScale: { [weak self] in self?.zoom(by: $0) })
@@ -287,6 +290,7 @@ import SwiftUI
             control.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(control)
         }
+        actions.installBackings(north: north, recenter: recenter)
         let safe = view.safeAreaLayoutGuide
         let width = sheet.widthAnchor.constraint(equalTo: safe.widthAnchor, constant: -32)
         width.priority = UILayoutPriority(999)
@@ -326,6 +330,7 @@ import SwiftUI
         super.viewDidLayoutSubviews()
         positionRecenter(editing: !drawingPanel.isHidden)
         sheet.resize(available: view.safeAreaLayoutGuide.layoutFrame.height)
+        positionMapNotice()
         drawingCrosshair.center = slot.convert(drawingAnchor, to: view)
         let paper = UIColor.pvCanvas.resolvedColor(with: traitCollection)
         toolbarFade.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: toolbar.frame.maxY + 45)
@@ -334,6 +339,14 @@ import SwiftUI
         positionScaleControls()
         positionMapControls()
         scheduleFocus()
+    }
+    private func positionMapNotice() {
+        // The sheet keeps its status and recovery action even when the central notice cannot fit.
+        let top = toolbar.frame.maxY + 12, bottom = sheet.frame.minY - 12
+        blank.isHidden = map != nil || bottom - top < blank.bounds.height
+        guard !blank.isHidden else { return }
+        let offset = (top + bottom) / 2 - view.bounds.midY
+        if noticeAnchor.constant != offset { noticeAnchor.constant = offset }
     }
     private func positionRecenter(editing: Bool) {
         let landscape = view.bounds.width > view.bounds.height
@@ -1009,7 +1022,7 @@ import SwiftUI
         if let shown, history == nil, appeared, let map, allowed && (picked || owner.ready) {
             address.update(map: map, point: shown, device: !picked, knownAddress: picked ? context.address : fix?.details.address) { [weak self] in self?.render() }
         }
-        blank.isHidden = map != nil
+        positionMapNotice()
         blankTitle.text = t(allowed ? "map_error" : "map_blank"); blankNote.text = t(allowed ? "no_fix" : "map_notice")
         sheet.modeImage.image = InspectorStyle.icon(picked ? "pin" : route == nil ? "pulse" : "map", size: 14)
         sheet.dot.isHidden = picked || route != nil; sheet.dot.backgroundColor = usableFix ? .pvSuccess : .pvMuted
@@ -1110,7 +1123,6 @@ import SwiftUI
         readings.showRange(picked && selected != nil && history == nil); readings.radius.isHidden = history != nil || !referenceArea
         readings.setAddress(history == nil && shown != nil ? context.address ?? address.address ?? t(address.statusKey) : nil, retry: address.failed, summary: title, text: t)
         readings.arrange(picked: picked, recorded: history != nil, geometry: object != nil)
-        sheet.setDetailSpacing(route: route != nil)
         sheet.contentChanged()
         let refreshing = requests.phase == .refreshing
         let label = t(refreshing ? "refreshing_location" : usableFix ? "return_device" : "end_selection")
@@ -1133,6 +1145,7 @@ import SwiftUI
             picked || cta == nil || cta == "retry"
             || (!missingKey && (!allowed || !owner.authorized || owner.services == false)
                 && !owner.providesAccessControls)
+        sheet.setDetailSpacing(route: route != nil)
         sheet.retry.isHidden = picked || cta != "retry"
         sheet.retry.accessibilityLabel = t("retry")
         sheet.header.isAccessibilityElement = sheet.retry.isHidden

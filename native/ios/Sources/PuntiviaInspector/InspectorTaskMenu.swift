@@ -82,9 +82,17 @@ import SwiftUI
             link(.mapSettings, id: "mapSettings") {
                 HStack(spacing: 8) {
                     UI.icon("layer",16).foregroundColor(UI.color(.pvSub))
-                    Text(t("map_settings")).font(UI.font(14,.semibold))
-                    Spacer(minLength: 0)
-                    Text(t("fieldwork_map")).font(UI.font(12)).foregroundColor(UI.color(.pvSub))
+                    if !t.usesChineseLabels && compact {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(t("map_settings")).font(UI.font(14, .semibold))
+                            Text(t("fieldwork_map")).font(UI.font(12)).foregroundColor(UI.color(.pvSub))
+                        }.padding(.vertical, 9)
+                        Spacer(minLength: 0)
+                    } else {
+                        Text(t("map_settings")).font(UI.font(14,.semibold))
+                        Spacer(minLength: 0)
+                        Text(t("fieldwork_map")).font(UI.font(12)).foregroundColor(UI.color(.pvSub))
+                    }
                     arrow
                 }
             }
@@ -126,6 +134,18 @@ import SwiftUI
             }.buttonStyle(.plain).accessibilityIdentifier("puntivia.stars")
         }
     }
+    @ViewBuilder private var monitoring: some View {
+        if compact && !t.usesChineseLabels {
+            item(.fences,"fence",13,symbol: "pentagon")
+            rule
+            item(.services,"background",13,symbol: "scope")
+        } else {
+            HStack(spacing: compact ? 12 : 22) {
+                item(.fences,"fence",13,symbol: "pentagon")
+                item(.services,"background",13,symbol: "scope")
+            }
+        }
+    }
     var body: some View {
         VStack(alignment: .leading,spacing: 0) {
             heading
@@ -142,10 +162,7 @@ import SwiftUI
             objects
             group
             index("V","location_monitoring")
-            HStack(spacing: compact ? 12 : 22) {
-                item(.fences,"fence",13,symbol: "pentagon")
-                item(.services,"background",13,symbol: "scope")
-            }
+            monitoring
             group
             HStack(spacing: 12) {
                 VStack(alignment: .leading,spacing: 5) {

@@ -45,9 +45,9 @@ private struct InspectorSheetSize: PreferenceKey {
         presented = true
     }
 
-    private var tasks: some View {
+    private func taskRow(_ indices: Range<Int>) -> some View {
         HStack(spacing: 0) {
-            ForEach(names.indices, id: \.self) { item in
+            ForEach(indices, id: \.self) { item in
                 let active = index == item
                 Button {
                     if active { open() }
@@ -67,7 +67,30 @@ private struct InspectorSheetSize: PreferenceKey {
                     .accessibilityIdentifier("puntivia." + (active ? id : "quick." + ids[item]))
             }
         }.fixedSize(horizontal: false, vertical: true)
-            .padding(4).background(InspectorMaterial(kind: .glass, radius: 28))
+    }
+
+    private var stackedTasks: some View {
+        VStack(spacing: 0) {
+            taskRow(0..<2)
+            taskRow(2..<names.count)
+        }
+    }
+
+    private var tasks: some View {
+        Group {
+            if names.count <= 2 {
+                taskRow(names.indices)
+            } else if #available(iOS 16, *) {
+                ViewThatFits(in: .horizontal) {
+                    taskRow(names.indices)
+                    stackedTasks
+                }
+            } else if t.usesChineseLabels {
+                taskRow(names.indices)
+            } else {
+                stackedTasks
+            }
+        }.padding(4).background(InspectorMaterial(kind: .glass, radius: 28))
             .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: index)
     }
 
@@ -154,6 +177,8 @@ private struct InspectorSheetSize: PreferenceKey {
     let close: () -> Void
     var confirm: (() -> Void)? = nil
     var notification: InspectorNotification? = nil
+    // A new section starts at its own first row, even if the parent list was scrolled.
+    var readingSection: Int? = nil
     @ViewBuilder let content: () -> Content
     @Environment(\.inspectorAccent) private var accent
     @State private var sizes: [String: CGFloat] = [:]
@@ -184,7 +209,7 @@ private struct InspectorSheetSize: PreferenceKey {
                 VStack(alignment: .leading, spacing: 0, content: content).environment(\.inspectorSheetContent, true)
                     .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 20)
                     .background(GeometryReader { geometry in Color.clear.preference(key: InspectorSheetSize.self, value: ["content": geometry.size.height]) })
-            }.accessibilityIdentifier("puntivia.sheetReading")
+            }.id(readingSection).accessibilityIdentifier("puntivia.sheetReading")
         }.frame(maxWidth: .infinity, maxHeight: .infinity).background(UI.color(.pvSurface))
             .overlay(alignment: .top) {
                 if let notification {

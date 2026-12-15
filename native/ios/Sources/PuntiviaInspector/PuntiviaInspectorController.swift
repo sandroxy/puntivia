@@ -79,6 +79,8 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     private var diagnostics: Subscription?, consent: Subscription?
     private let dock = InspectorDock()
     private let dockMaterial = UIVisualEffectView()
+    private let readingEdge = UIView()
+    private let readingFade = CAGradientLayer()
     private var lastPanel: Int?
     private(set) var coldTools = false
     private(set) lazy var mapScreen = InspectorMapScreen(owner: self)
@@ -170,6 +172,8 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         NotificationCenter.default.addObserver(self, selector: #selector(updateDockMaterial),
             name: UIAccessibility.reduceTransparencyStatusDidChangeNotification, object: nil)
         updateDockMaterial()
+        readingEdge.layer.addSublayer(readingFade)
+        view.addSubview(readingEdge)
         view.addSubview(dock)
         NSLayoutConstraint.activate([
             dock.widthAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.widthAnchor, constant: -32),
@@ -227,6 +231,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         let animate = lastPanel != nil && dock.window != nil && !UIAccessibility.isReduceMotionEnabled
         lastPanel = selectedIndex
         updateDockMaterial()
+        updateReadingFade()
         positionSelection(animated: animate)
         for case let tab as UIButton in dock.arrangedSubviews {
             let active = selectedIndex == tab.tag
@@ -278,6 +283,25 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         guard !dock.isHidden, dock.frame.height > 0 else { return view.safeAreaInsets.bottom }
         return max(0, viewportBottom - top)
     }
+    // Only reading surfaces fade out. Never cover attribution or the SDK scale on the map.
+    private func updateReadingFade() {
+        guard dock.superview === view else { return }
+        let base = UIColor.pvEnvironmentBottom.resolvedColor(with: traitCollection)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        readingEdge.isHidden = mapIsVisible || dock.isHidden
+        readingFade.colors = [base.withAlphaComponent(0).cgColor, base.cgColor, base.cgColor]
+        // Let the glass pick up content, then mask it completely at the lower rim.
+        // The view also shields obscured rows from taps below the dock.
+        let height = max(0, view.bounds.maxY - dock.frame.midY)
+        readingEdge.frame = CGRect(x: 0, y: dock.frame.midY, width: view.bounds.width, height: height)
+        readingFade.frame = readingEdge.bounds
+        readingFade.locations = [0, NSNumber(value: Double(min(1, dock.bounds.height / 2 / max(1, height)))), 1]
+        if view.subviews.dropLast().last !== readingEdge {
+            view.insertSubview(readingEdge, belowSubview: dock)
+        }
+        CATransaction.commit()
+    }
     public override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         dock.layer.shadowOpacity = UIAccessibility.isReduceTransparencyEnabled ? 0 : 0.19
@@ -285,6 +309,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         dock.layoutIfNeeded()
         positionSelection(animated: false)
         view.bringSubviewToFront(dock)
+        updateReadingFade()
     }
     public override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
@@ -307,6 +332,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     }
 
     public func disconnect() {
+        toolScreens.forEach { $0.detachContent() }
         sleepUI()
         fences.stop(reason: "hostClosed")
         backgroundTask.stop(reason: "background_host_ended")

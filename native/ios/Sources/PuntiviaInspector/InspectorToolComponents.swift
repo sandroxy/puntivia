@@ -22,7 +22,8 @@ import SwiftUI
     HStack {
       Text(name).font(Font(InspectorStyle.display(22, chinese: name.unicodeScalars.contains { $0.value >= 0x3400 })))
         .foregroundColor(color(.pvInk)).fixedSize(horizontal: false, vertical: true)
-      Spacer()
+      Color(uiColor: .pvLine).frame(minWidth: 0, maxWidth: .infinity).frame(height: 0.5)
+        .layoutPriority(-1).accessibilityHidden(true)
       if let aside { Text(aside).font(Font(InspectorStyle.monospaced(12))) }
     }.foregroundColor(color(.pvSub)).padding(.top, 26).padding(.bottom, 10)
   }
@@ -48,7 +49,7 @@ import SwiftUI
       Spacer(minLength: 0)
       if !value.isEmpty {
         Text(value).font(font(13)).multilineTextAlignment(.trailing).foregroundColor(color(.pvSub))
-          .fixedSize(horizontal: false, vertical: true)
+          .fixedSize(horizontal: false, vertical: true).layoutPriority(1)
       }
       if let image {
         icon(image, ["chevron", "down", "up"].contains(image) ? 12 : 16)

@@ -49,7 +49,8 @@ import SwiftUI
             }
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(point ?? t("history_no_coordinate"))
+                    // Keep each coordinate intact when the copy target leaves room for only one per line.
+                    Text(point?.replacingOccurrences(of: ",", with: ", ") ?? t("history_no_coordinate"))
                         .font(point == nil ? UI.font(14) : Font(InspectorStyle.monospaced(18, .medium)))
                         .textSelection(.enabled)
                     if let system = fields["coordinateSystem"] {

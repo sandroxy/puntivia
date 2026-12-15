@@ -75,22 +75,23 @@ import UIKit
     private var follow: String { t(prefs.embedded ? "follow_host" : "follow_system") }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 0) {
+            UI.section(t("language_section"))
             choice(.language, title: "display_language", values: ["auto", "zh-Hans", "en"],
                 names: [follow, "简体中文", "English"],
                 hints: [InspectorText(locale: prefs.source.language()).usesChineseLabels ? "简体中文" : "English", "", ""])
+            UI.section(t("appearance_section"))
             choice(.appearance, title: "display_appearance", values: ["auto", "light", "dark"],
                 names: [follow, t("light"), t("dark")],
                 hints: [t(screen.owner.inheritedStyle == .dark ? "dark" : "light"), "", ""])
+            UI.rule
             choice(.accent, title: "display_color",
                 values: prefs.embedded ? ["auto", "gold", "blue", "silver"] : ["auto", "blue", "silver"],
                 names: prefs.embedded ? [follow, t("gold"), t("blue"), t("silver")] : [t("gold"), t("blue"), t("silver")],
                 swatches: prefs.embedded
                     ? [prefs.source.accent() ?? .pvAccent, .pvAccent, InspectorDisplay.swatch("blue"), InspectorDisplay.swatch("silver")]
                     : [.pvAccent, InspectorDisplay.swatch("blue"), InspectorDisplay.swatch("silver")])
-            if prefs.embedded {
-                Text(t("display_host_scope")).font(UI.font(12)).foregroundColor(UI.color(.pvSub))
-            }
+            UI.receipt(t(prefs.embedded ? "display_host_scope" : "display_scope")).padding(.top, 20)
         }
     }
     private func choice(_ field: InspectorDisplay.Field, title: String, values: [String], names: [String], hints: [String] = [], swatches: [UIColor] = []) -> some View {

@@ -6,11 +6,26 @@ import SwiftUI
     @ViewBuilder let actions: () -> Actions
     private var t: InspectorText { screen.t }
     private var root: Bool { screen.navigationController?.viewControllers.first === screen }
+    @Environment(\.sizeCategory) private var sizeCategory
+    @Environment(\.verticalSizeClass) private var verticalSize
+    private var imprint: String? {
+        guard root, screen.owner.policy != nil, verticalSize != .compact else { return nil }
+        switch screen.page {
+        case .history: return "PUNTIVIA / LOGBOOK"
+        case .application: return "PUNTIVIA / PREFERENCES"
+        default: return nil
+        }
+    }
+    private var headingSize: CGFloat {
+        guard imprint != nil else { return root ? 32 : 26 }
+        return sizeCategory > .large || (screen.viewIfLoaded?.bounds.width ?? 0) < 360 ? 31 : 38
+    }
     private var title: String {
         if let title = screen.selectionTitle { return title }
         if screen.page == .settings { return t("location_parameters") }
         if screen.page == .history { return t("logbook_title") }
-        return t(screen.page == .settings ? "settings_title" : screen.page.rawValue)
+        if screen.page == .application, root && screen.owner.policy != nil { return t("preferences_title") }
+        return t(screen.page.rawValue)
     }
     private var parent: String {
         let stack = screen.navigationController?.viewControllers ?? []
@@ -21,10 +36,10 @@ import SwiftUI
     }
     private var heading: some View {
         HStack(spacing: 8) {
-            if root, screen.owner.policy != nil {
+            if root, screen.owner.policy != nil, imprint == nil {
                 Image("pv_brandmark", bundle: .module).renderingMode(.template).resizable().scaledToFit()
                     .foregroundColor(.accentColor).frame(width: 26, height: 26).frame(width: 37)
-            } else {
+            } else if imprint == nil {
                 Button {
                     UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
                     if root { screen.owner.leaveInspector() } else { screen.back() }
@@ -34,16 +49,22 @@ import SwiftUI
                 }.accessibilityIdentifier("puntivia.back").accessibilityLabel(parent)
             }
             VStack(alignment: .leading, spacing: 2) {
-                if !root {
+                if let imprint {
+                    Text(imprint).font(Font(InspectorStyle.monospaced(10, .medium))).tracking(1)
+                        .foregroundColor(InspectorToolComponents.color(.pvSub))
+                        .padding(.bottom, 6).accessibilityHidden(true)
+                } else if !root {
                     Text(parent).font(InspectorToolComponents.font(11.5))
                         .foregroundColor(InspectorToolComponents.color(.pvSub)).lineLimit(1)
                 }
                 Text(title).font(screen.selectionTitle == nil
-                    ? Font(InspectorStyle.display(root ? 32 : 26, chinese: t.usesChineseLabels))
+                    ? Font(InspectorStyle.display(headingSize, chinese: t.usesChineseLabels))
                     : InspectorToolComponents.font(21, .semibold))
                     .lineLimit(3).fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader).accessibilityIdentifier("puntivia.pageTitle")
             }.frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, imprint == nil ? 0 : 5)
+                .padding(.vertical, imprint == nil ? 0 : 9)
         }
     }
     var body: some View {
