@@ -90,7 +90,7 @@ final class InspectorActionButton extends Button {
     static void dialog(Button button, InspectorViews ui, boolean primary, boolean destructive) {
         boolean filled = primary && !destructive;
         style(button, ui, filled, destructive, 10, Elevation.EMBEDDED);
-        button.setAllCaps(false); button.setTextSize(16);
+        button.setAllCaps(false); button.setTextSize(16); button.setLetterSpacing(0);
         button.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         button.setMinWidth(0); button.setMinimumWidth(0);
         button.setMinHeight(ui.dp(48)); button.setMinimumHeight(ui.dp(48));

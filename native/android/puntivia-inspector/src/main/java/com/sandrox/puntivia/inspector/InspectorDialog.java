@@ -122,17 +122,22 @@ final class InspectorDialog extends Dialog {
         @Override protected void onMeasure(int widthSpec, int heightSpec) {
             int count = getChildCount(), gap = ui.dp(8);
             int slot = count == 0 ? 0 : (MeasureSpec.getSize(widthSpec) - gap * (count - 1)) / count;
-            boolean stacked = false;
+            int widest = 0;
             for (int i = 0; i < count; i++) {
                 Button button = (Button) getChildAt(i);
-                if (button.getPaint().measureText(button.getText().toString()) + button.getPaddingLeft() + button.getPaddingRight() > slot)
-                    stacked = true;
+                widest = Math.max(widest, (int)Math.ceil(button.getPaint().measureText(button.getText().toString())));
             }
+            // Allow the horizontal padding to contract before stacking. Never shrink the type.
+            int inset = Math.min(ui.dp(12), (slot - widest) / 2);
+            boolean stacked = inset < ui.dp(6);
+            if (stacked) inset = ui.dp(12);
             setOrientation(stacked ? VERTICAL : HORIZONTAL);
             for (int i = 0; i < count; i++) {
                 LayoutParams bounds = new LayoutParams(stacked ? MATCH_PARENT : 0, WRAP_CONTENT, stacked ? 0 : 1);
                 if (i > 0) { if (stacked) bounds.topMargin = gap; else bounds.setMarginStart(gap); }
                 View action = getChildAt(i);
+                if (action.getPaddingLeft() != inset)
+                    action.setPadding(inset, action.getPaddingTop(), inset, action.getPaddingBottom());
                 LayoutParams old = (LayoutParams) action.getLayoutParams();
                 if (old.width != bounds.width || old.height != bounds.height || old.weight != bounds.weight
                         || old.topMargin != bounds.topMargin || old.getMarginStart() != bounds.getMarginStart())

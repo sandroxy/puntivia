@@ -275,6 +275,12 @@ final class InspectorCapabilitySamples {
                     renderResult.hint("");
                 }),
                 false);
+            endButton.setEnabled(false);
+            // Browsing a sample must not open a map or ask for privacy consent.
+            if (!host.runtime.hasConsent()) {
+                renderResult.hint(s(pv_map_consent_gate));
+                return;
+            }
             run(() -> {
                 String active = tools.maps.examples().activeOperation;
                 endButton.setEnabled(operation().equals(active));
@@ -394,8 +400,10 @@ final class InspectorCapabilitySamples {
             reminderStop.setEnabled(false);
         }
         output = result(results.getOrDefault(page, ""), "sample.result");
-        if (page == Page.SAMPLE_FAVORITES)
-            run(this::loadFavorites);
+        if (page == Page.SAMPLE_FAVORITES) {
+            if (host.runtime.hasConsent()) run(this::loadFavorites);
+            else layout.row(favorites, "favorite.consent", s(pv_map_consent_gate), "", 0, null);
+        }
     }
     private TextView result(String message, String id) {
         resultPanel = layout.u.column();

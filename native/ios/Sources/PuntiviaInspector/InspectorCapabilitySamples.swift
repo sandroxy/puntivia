@@ -270,7 +270,9 @@ import SwiftUI
     InspectorToolComponents.section(
       t("sample_favorites"), aside: store.loaded ? String(store.items.count) : "")
     VStack(spacing: 0) {
-      if store.loaded && store.items.isEmpty { InspectorToolComponents.row(t("favorite_empty")) }
+      if !screen.owner.runtime.hasConsent {
+        InspectorToolComponents.row(t("map_consent_gate")).accessibilityIdentifier("puntivia.favorite.consent")
+      } else if store.loaded && store.items.isEmpty { InspectorToolComponents.row(t("favorite_empty")) }
       ForEach(store.items.indices, id: \.self) { index in
         let item = store.items[index]
         if index > 0 { InspectorToolComponents.rule }
@@ -294,7 +296,10 @@ import SwiftUI
     } label: {
       InspectorToolComponents.action(t("sample_refresh"))
     }.padding(.top, 12)
-      .onAppear { store.load(screen) }.onDisappear { store.close() }
+      .onAppear {
+        // Opening the catalogue must not make a privacy decision or request one.
+        if screen.owner.runtime.hasConsent { store.load(screen) }
+      }.onDisappear { store.close() }
       .alert(
         t("sample_delete"),
         isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })

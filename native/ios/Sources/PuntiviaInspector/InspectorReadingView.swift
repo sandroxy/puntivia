@@ -10,16 +10,20 @@ import SwiftUI
             if screen.showsToolNavigation {
                 InspectorNavigationBar(screen: screen, actions: action)
                 InspectorToolComponents.separator(inset: 0)
+            } else {
+                // Keep the title gutter outside the scroll view to keep moving text
+                // below the system status bar on the full-bleed tool directory.
+                Color.clear.frame(height: 12).accessibilityHidden(true)
             }
             GeometryReader { geometry in
                 let cover = screen.owner.bottomCover(at: geometry.frame(in: .global).maxY)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) { content() }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 21).padding(.top, 12)
+                        .padding(.horizontal, 21).padding(.top, screen.showsToolNavigation ? 12 : 0)
                         .padding(.bottom, cover + 12)
                 }.accessibilityIdentifier("puntivia.reading")
-            }.overlay(alignment: .top) { InspectorNotificationView(notification: screen.notification) }
+            }.clipped().overlay(alignment: .top) { InspectorNotificationView(notification: screen.notification) }
         }
         .onDisappear { screen.notification.clear() }
     }
