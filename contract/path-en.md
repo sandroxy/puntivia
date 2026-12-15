@@ -51,6 +51,28 @@ let display = try track.simplified(toleranceMeters: toleranceMeters)
 
 Gap and speed limits must be positive. Accuracy and tolerance may be zero. Floating-point inputs must be finite. Errors include `invalidSample`, `invalidPolicy`, `invalidTolerance` and `durationOverflow`.
 
+## Incremental recording and playback
+
+Feed a single `TrackRecorder` serially with fixes or samples. The host owns subscriptions and storage. Set a positive capacity including excluded inputs. Each `append` returns the input index, decision and speed in metres per second for a measured edge. When the next sample identifies an isolated spike, `isolatedSpikeIndex` names the preceding input whose decision changed. Average speed includes stationary time and excludes interruptions. Distance, duration and average speed are absent until a timed edge exists.
+
+Use `snapshot()` on demand for an immutable analysis. After `pause()`, call `resume()` to begin a new segment on the next successful append. `finish()` seals the recording permanently. Invalid capacity, a full recorder and invalid transitions report `invalidCapacity`, `capacityReached` and `invalidState`. Failed appends leave the recording unchanged. Start a separate recording explicitly when full.
+
+`TrackPlayback` requires at least one timed edge (`missingTimedEdge`). Seek in accumulated measured milliseconds. A cut belongs to the next segment and the final endpoint is inclusive. Frames include the segment, source indices, coordinate, sample time and an interpolation flag. Interpolation follows the minor arc at constant speed and fails with `ambiguousArc` for antipodes. Supply cumulative elapsed time since the last seek or rate change, excluding pauses, and a finite positive rate. Playback clamps at the end. Invalid time or rate reports `invalidProgress` or `invalidRate`. No location, device or history side effects.
+
+```java
+TrackRecorder recorder = new TrackRecorder(policy, capacity);
+for (LocationFix fix : fixes) recorder.append(fix);
+TrackPlayback replay = new TrackPlayback(recorder.finish());
+TrackPlayback.Frame frame = replay.advance(0, elapsedMs, 2);
+```
+
+```swift
+var recorder = try TrackRecorder(policy: policy, capacity: capacity)
+for fix in fixes { try recorder.append(fix) }
+let replay = try TrackPlayback(recorder.finish())
+let frame = try replay.advance(fromMs: 0, elapsedMs: elapsedMs, rate: 2)
+```
+
 ## Route corridor monitoring
 
 `RoutePath.offsetMeters` measures the shortest distance in metres to the finite path, including endpoints. Even a crossing with several progress candidates has one minimum distance. For continuous observation, feed `TrackAnalysis.Sample` values from a single acquisition stream serially to a `RouteCorridor`. The monitor retains no track and starts no location subscription, map, background job or provider fence.

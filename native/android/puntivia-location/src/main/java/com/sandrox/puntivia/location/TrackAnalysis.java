@@ -45,20 +45,20 @@ public final class TrackAnalysis {
             this.maxSpeedMetersPerSecond = maxSpeedMetersPerSecond;
         }
 
-        private boolean gap(Sample a, Sample b) {
+        boolean gap(Sample a, Sample b) {
             return maxGapMs != null && b.sampledAtMs - a.sampledAtMs > maxGapMs;
         }
-        private boolean fast(Sample a, Sample b) {
+        boolean fast(Sample a, Sample b) {
             return maxSpeedMetersPerSecond != null &&
                     a.coordinate.distanceTo(b.coordinate) / ((b.sampledAtMs - a.sampledAtMs) / 1000.0) > maxSpeedMetersPerSecond;
         }
-        private Decision excluded(Sample sample) {
+        Decision excluded(Sample sample) {
             if (maxAccuracyMeters == null) return null;
             if (sample.accuracyMeters == null) return Decision.ACCURACY_UNKNOWN;
             return sample.accuracyMeters > maxAccuracyMeters ? Decision.POOR_ACCURACY : null;
         }
         // Suppress an isolated excursion only if the replacement edge passes every continuity test.
-        private boolean spike(Sample a, Sample b, Sample c) {
+        boolean spike(Sample a, Sample b, Sample c) {
             return !c.startsSegment && c.sampledAtMs != null && c.sampledAtMs > b.sampledAtMs &&
                     excluded(c) == null && !gap(a, c) && fast(b, c) && !fast(a, c);
         }
@@ -81,60 +81,34 @@ public final class TrackAnalysis {
     public TrackAnalysis(List<Sample> input) { this(input, new Policy(null, null, null)); }
 
     public TrackAnalysis(List<Sample> input, Policy policy) {
-        Objects.requireNonNull(policy);
-        samples = Collections.unmodifiableList(new ArrayList<>(input));
-        for (Sample sample : samples) {
-            if (sample.coordinate.coordinateSystem != samples.get(0).coordinate.coordinateSystem)
-                throw new LocationProblem("coordinateSystemMismatch", "track", "Use one coordinate system");
-        }
-        List<Decision> results = new ArrayList<>(samples.size());
+        this(record(input, policy));
+    }
+
+    private static TrackRecorder record(List<Sample> samples, Policy policy) {
+        TrackRecorder recorder = new TrackRecorder(policy, Math.max(1, samples.size()));
+        for (Sample sample : samples) recorder.append(sample);
+        return recorder;
+    }
+
+    TrackAnalysis(TrackRecorder recorder) {
+        samples = Collections.unmodifiableList(new ArrayList<>(recorder.samples));
+        decisions = Collections.unmodifiableList(new ArrayList<>(recorder.decisions));
         List<List<Integer>> groups = new ArrayList<>();
         List<Integer> current = null;
-        Sample previous = null;
-        Long watermark = null;
-        double metres = 0;
-        long duration = 0;
-        for (int i = 0; i < samples.size(); i++) {
-            Sample sample = samples.get(i);
-            if (sample.startsSegment) { previous = null; watermark = null; }
-            Long time = sample.sampledAtMs;
-            if (time != null && watermark != null && time <= watermark) {
-                results.add(time.equals(watermark) ? Decision.REPEATED_TIME : Decision.OUT_OF_ORDER);
-                continue;
+        for (int index = 0; index < decisions.size(); index++) {
+            switch (decisions.get(index)) {
+                case START: case GAP: case SPEED_BREAK: case UNTIMED:
+                    current = new ArrayList<>();
+                    groups.add(Collections.unmodifiableList(current));
+                    break;
+                case CONTINUE: break;
+                default: continue;
             }
-            if (time != null) watermark = time;
-            Decision exclusion = policy.excluded(sample);
-            if (exclusion != null) { results.add(exclusion); previous = null; continue; }
-            Decision decision;
-            if (time == null) decision = Decision.UNTIMED;
-            else if (previous == null) decision = Decision.START;
-            else if (policy.gap(previous, sample)) decision = Decision.GAP;
-            else if (policy.fast(previous, sample)) {
-                if (i+1 < samples.size() && policy.spike(previous, sample, samples.get(i+1))) {
-                    results.add(Decision.ISOLATED_SPIKE);
-                    continue;
-                }
-                decision = Decision.SPEED_BREAK;
-            } else decision = Decision.CONTINUE;
-
-            if (decision == Decision.CONTINUE) {
-                metres += previous.coordinate.distanceTo(sample.coordinate);
-                long delta = time - previous.sampledAtMs;
-                if (delta > Long.MAX_VALUE - duration)
-                    throw new LocationProblem("durationOverflow", "track", "Track duration exceeds signed milliseconds");
-                duration += delta;
-            } else {
-                current = new ArrayList<>();
-                groups.add(Collections.unmodifiableList(current));
-            }
-            current.add(i);
-            results.add(decision);
-            previous = time == null ? null : sample;
+            current.add(index);
         }
-        decisions = Collections.unmodifiableList(results);
         segments = Collections.unmodifiableList(groups);
-        durationMs = duration == 0 ? null : duration;
-        distanceMeters = duration == 0 ? null : metres;
+        durationMs = recorder.durationMs();
+        distanceMeters = recorder.distanceMeters();
     }
 
     /** Order-aware Douglas–Peucker per segment. Zero disables simplification. Totals never use the display path. */

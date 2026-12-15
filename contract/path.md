@@ -52,6 +52,28 @@ let display = try track.simplified(toleranceMeters: toleranceMeters)
 
 间隔和速度必须为正，精度与容差允许为零，浮点参数必须有限。无效样本、参数与累计时长溢出分别报 `invalidSample`、`invalidPolicy` 或 `invalidTolerance`、`durationOverflow`。
 
+## 增量记录与时间回放
+
+`TrackRecorder` 按上述分析规则接收单个 `LocationFix` 或 `TrackAnalysis.Sample`。宿主串行使用一个实例，指定正数容量（包含被排除的输入），自行管理订阅、持久化与清理。每次 `append` 报告原始下标、当前判断和有效边的速度（米/秒）。若紧接着的观测证明上个速度中断是孤立跳点，`isolatedSpikeIndex` 指向被修正的上一个输入。平均速度包含静止时间，排除中断。没有计时边时距离、用时和均速均缺失。
+
+`snapshot()` 生成独立的当前分析结果，宜按需读取。`pause()` 后拒绝追加，`resume()` 后的首个成功输入另起一段。`finish()` 封存结果，不能恢复。无效容量、已满和状态错误分别报告 `invalidCapacity`、`capacityReached` 和 `invalidState`。追加失败不改变原记录，满时由宿主决定何时开启新记录。
+
+`TrackPlayback` 仅回放有时间的连续边，无可回放区间时报告 `missingTimedEdge`。按累计有效毫秒定位，断点直接进入下一段，终点可取。帧包含段号、原始起止下标、坐标、采样时间和是否插值。边内按球面短弧匀速插值，对跖点无法唯一插值时报告 `ambiguousArc`。由宿主提供自上次拖动或切换速率以来扣除暂停的累计时长和有限正倍速，播放到末尾即停。无效时间和倍速分别报告 `invalidProgress` 和 `invalidRate`。回放不启动定位，不写入系统或历史。
+
+```java
+TrackRecorder recorder = new TrackRecorder(policy, capacity);
+for (LocationFix fix : fixes) recorder.append(fix);
+TrackPlayback replay = new TrackPlayback(recorder.finish());
+TrackPlayback.Frame frame = replay.advance(0, elapsedMs, 2);
+```
+
+```swift
+var recorder = try TrackRecorder(policy: policy, capacity: capacity)
+for fix in fixes { try recorder.append(fix) }
+let replay = try TrackPlayback(recorder.finish())
+let frame = try replay.advance(fromMs: 0, elapsedMs: elapsedMs, rate: 2)
+```
+
 ## 路线范围监测
 
 `RoutePath.offsetMeters` 返回到整条有限折线的最短距离（米），包括端点。无需在自交处先决定用户走到了第几段。若需持续观察，使用 `RouteCorridor`，对一条路线串行传入同一个采集会话的 `TrackAnalysis.Sample`。它不启动定位、地图、后台任务或百度围栏，也不保存轨迹。
