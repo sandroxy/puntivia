@@ -285,93 +285,31 @@ final class InspectorToolLayout {
         }
         return item;
     }
-    TextView shortcut(int title, int hint, int art, String id, Runnable action) {
-        gap(page, id.equals("systems") ? 12 : 9);
-        LinearLayout row = u.row();
-        row.setMinimumHeight(u.dp(108));
-        pad(row, 13, 13);
-        row.setBackground(u.shape(u.surface, 15, true));
-        row.setClipToOutline(true);
-        ImageView pic = new ImageView(u.context);
-        pic.setImageResource(art);
-        pic.setBackground(u.shape(u.wash, 10, false));
-        pad(pic, 7, 7);
-        row.addView(pic, u.square(58));
-        LinearLayout words = u.column();
-        words.setPadding(u.dp(14), 0, u.dp(6), 0);
-        words.addView(text(u.s(title), 17, u.ink, true));
-        gap(words, 3);
-        words.addView(text(u.s(hint), 11.5f, u.muted, false));
-        gap(words, 6);
-        TextView fact = text("", 10.5f, u.sub, true);
-        words.addView(fact);
-        flexible(row, words);
-        ImageView next = u.icon(R.drawable.pv_chevron, u.sub);
-        next.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        row.addView(next, lp(12, 24));
-        tap(row, id, action);
-        page.addView(row);
-        return fact;
-    }
-    final class Hero {
-        final FrameLayout view;
-        final TextView value, unit, caption;
-        Hero(boolean home, String system, Runnable action) {
-            view = new FrameLayout(u.context);
-            view.setMinimumHeight(u.dp(home ? 154 : 121));
-            view.setBackground(u.shape(u.dock, 17, false));
-            ((android.graphics.drawable.GradientDrawable) view.getBackground())
-                    .setStroke(u.dp(1), u.palette.dockLine);
-            ImageView chart = new ImageView(u.context);
-            chart.setImageResource(R.drawable.pv_art_chart);
-            chart.setColorFilter(u.dockText); chart.setAlpha(.45f);
-            FrameLayout.LayoutParams art = new FrameLayout.LayoutParams(
-                    u.dp(home ? 145 : 126), u.dp(home ? 96 : 83), Gravity.END | Gravity.BOTTOM);
-            art.rightMargin = u.dp(home ? 19 : 9);
-            art.bottomMargin = u.dp(home ? 8 : 5);
-            view.addView(chart, art);
-            LinearLayout body = u.column();
-            pad(body, home ? 19 : 17, home ? 17 : 13);
-            LinearLayout top = u.row();
-            flexible(top, text(u.s(home ? pv_requests : pv_current_test), home ? 18 : 12, u.dockText, true));
-            if (home) {
-                ImageView arrow = u.icon(R.drawable.pv_chevron, u.dockText);
-                pad(arrow, 6, 6);
-                arrow.setBackground(u.shape(android.graphics.Color.TRANSPARENT, 14, false));
-                ((android.graphics.drawable.GradientDrawable) arrow.getBackground())
-                        .setStroke(u.dp(1), u.palette.dockLine);
-                top.addView(arrow, u.square(28));
-            } else
-                top.addView(text(system, 10, u.dockText, false));
-            body.addView(top);
-            gap(body, home ? 10 : 7);
-            LinearLayout metric = u.row();
-            metric.setBaselineAligned(true);
-            metric.setGravity(Gravity.BOTTOM);
-            value = text("—", home ? 57 : 46, u.dockText, false);
-            value.setTypeface(u.numericSerif);
-            unit = text("s", 21, u.dockText, false);
-            unit.setTypeface(u.italic);
-            unit.setPadding(u.dp(4), 0, 0, 0);
-            metric.addView(value);
-            metric.addView(unit);
-            body.addView(metric);
-            gap(body, 5);
-            caption = text("", home ? 12 : 11, u.dockText, false);
-            body.addView(caption);
-            view.addView(body);
-            if (home)
-                tap(view, "requests", action);
-            else
-                view.setTag("puntivia.information");
-            page.addView(view);
+    void objectKind(Row row, int kind) {
+        InspectorOptics.Mark mark;
+        switch (kind) {
+            case 0: mark = InspectorOptics.Mark.POINT; break;
+            case 1: mark = InspectorOptics.Mark.LINE; break;
+            case 2: mark = InspectorOptics.Mark.POLYGON; break;
+            case 3: mark = InspectorOptics.Mark.CIRCLE; break;
+            default: return;
         }
-        void set(String seconds, String captionText) {
-            value.setText(seconds);
-            unit.setVisibility("—".equals(seconds) ? View.GONE : View.VISIBLE);
-            caption.setText(captionText);
-        }
+        LinearLayout.LayoutParams size = lp(24, 32);
+        size.rightMargin = u.dp(9);
+        row.view.addView(InspectorOptics.mark(u, mark), 0, size);
     }
+
+    Row taskStatus(String id, String title, String description) {
+        LinearLayout group = panel();
+        readingFace(group);
+        Row state = row(group, id, title, description, 0, null);
+        state.name.setTextSize(21);
+        state.name.setTypeface(InspectorOptics.chinese(u) ? u.displaySerif : u.serif);
+        state.value.setFontFeatureSettings("tnum");
+        state.value.setTextColor(u.ink);
+        return state;
+    }
+
     /** Tap another task directly. The active task still opens the full, cancellable list. */
     void taskChoice(int title, String id, String[] names, String[] ids, int selected,
                     java.util.function.IntConsumer change) {

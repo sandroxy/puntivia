@@ -125,14 +125,3 @@ extension EnvironmentValues {
     set { self[InspectorPaletteKey.self] = newValue }
   }
 }
-
-struct InspectorAccentPanel: ViewModifier {
-  @Environment(\.inspectorPalette) private var palette
-  var primary = false
-  var radius: CGFloat = 16
-  func body(content: Content) -> some View {
-    content.foregroundColor(Color(uiColor: primary ? palette.onAccent : palette.dockText))
-      .toolPanel(primary ? palette.accent : palette.dock, line: palette.dockLine,
-                 radius: radius, border: !primary)
-  }
-}

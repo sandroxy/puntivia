@@ -43,7 +43,7 @@ final class InspectorBackgroundPage {
                 state.start();
             update();
         });
-        status = layout.row(layout.panel(), "backgroundState", "", s(pv_background_lifetime), 0, null);
+        status = layout.taskStatus("backgroundState", "", s(pv_background_lifetime));
         layout.section(pv_background_current);
         heading = layout.page.getChildAt(layout.page.getChildCount() - 1);
         details = layout.panel();

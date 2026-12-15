@@ -44,7 +44,7 @@ import SwiftUI
     }
     private var home: some View {
         VStack(alignment: .leading, spacing: 0) {
-            UI.row(t(state.statusTitle), value: String(format: t("fence_selected"), state.selected.count), hint: t("fence_lifetime")).toolPanel().accessibilityIdentifier("puntivia.fenceState")
+            UI.taskStatus(t(state.statusTitle), value: String(format: t("fence_selected"), state.selected.count), hint: t("fence_lifetime")).accessibilityIdentifier("puntivia.fenceState")
             if let error = state.error ?? journal.error { Text(error).font(UI.font(13)).foregroundColor(UI.color(.pvDestructive)).padding(.top, 10) }
             UI.section(t("fence_regions"), aside: String(state.regions.count))
             if state.regions.isEmpty {

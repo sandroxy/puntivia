@@ -77,7 +77,13 @@ private struct InspectorSheetSize: PreferenceKey {
                 tasks
             } else {
                 Button(action: open) {
-                    UI.row(title, value: names.indices.contains(index) ? names[index] : t("unset_value"), hint: hint, icon: "down")
+                    HStack(spacing: 10) {
+                        if swatches.indices.contains(index) {
+                            Circle().fill(swatches[index]).frame(width: 16, height: 16)
+                                .overlay(Circle().strokeBorder(Color(uiColor: .pvLine))).accessibilityHidden(true)
+                        }
+                        UI.row(title, value: names.indices.contains(index) ? names[index] : t("unset_value"), hint: hint, icon: "down")
+                    }
                 }.buttonStyle(InspectorRowStyle()).toolPanel(radius: embedded ? 0 : 16, border: !embedded)
                     .accessibilityIdentifier("puntivia." + id)
                     .accessibilityValue(names.indices.contains(index) ? names[index] : t("unset_value"))

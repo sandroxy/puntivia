@@ -74,7 +74,7 @@ struct InspectorMaterial: UIViewRepresentable {
 
 /// Marks are built in their own bounds and contain no map or measured data.
 struct InspectorEngraving: View {
-    enum Kind { case gauge, grid, pin, path, shapes, globe }
+    enum Kind { case gauge, grid, pin, path, shapes, globe, point, line, polygon, circle }
     let kind: Kind
     var body: some View {
         Canvas { context, size in
@@ -140,6 +140,22 @@ struct InspectorEngraving: View {
                     line([.init(x: 6,y: y+2),.init(x: w*0.34,y: y+2),.init(x: w*0.435,y: y-4),.init(x: end-3,y: y-4)])
                     dot(end,y-4,3)
                 }
+            case .point:
+                dot(w/2, y, 2.5, solid: true)
+                dot(w/2, y, 7)
+            case .line:
+                let points = [CGPoint(x: 2, y: y+5), CGPoint(x: 10, y: y-6), CGPoint(x: 21, y: y)]
+                line(points)
+                for point in points { dot(point.x, point.y, 1.6, solid: true) }
+            case .polygon:
+                line([.init(x: 3, y: y-8), .init(x: 18, y: y-5), .init(x: 21, y: y+7),
+                      .init(x: 6, y: y+9), .init(x: 3, y: y-8)])
+                dot(3, y-8, 1.6, solid: true)
+                dot(21, y+7, 1.6, solid: true)
+            case .circle:
+                dot(w/2, y, 9)
+                dot(w/2, y, 1.5, solid: true)
+                line([.init(x: w/2, y: y), .init(x: w/2+9, y: y)])
             case .shapes:
                 context.scaleBy(x: min(1,w/165), y: 1)
                 dot(9,y,2,solid: true)

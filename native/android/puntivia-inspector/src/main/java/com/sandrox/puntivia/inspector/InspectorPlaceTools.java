@@ -381,6 +381,7 @@ final class InspectorPlaceTools {
                         choose(new InspectorPlace(point.point, item.title(), point.address, point.uid));
                     } else host.showStar(item, true);
                 });
+            layout.objectKind(row, item.kind);
             if (!pointsOnly) {
                 layout.rowAction(row,R.drawable.pv_edit,pv_drawing_rename,"starRename"+i,false,() -> renameStar(item));
                 layout.rowAction(row,R.drawable.pv_star_filled,pv_unstar,"starUnsave"+i,false,() -> tools.maps.drawings.unstar(item,() -> loadStars(false,false)));

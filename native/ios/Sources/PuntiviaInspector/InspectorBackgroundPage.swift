@@ -16,8 +16,8 @@ import SwiftUI
     }
     private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
-            UI.row(t(state.runs.first?.state ?? "background_idle"), hint: state.active ? t("background_lifetime") : nil)
-                .toolPanel().accessibilityIdentifier("puntivia.backgroundState")
+            UI.taskStatus(t(state.runs.first?.state ?? "background_idle"), hint: state.active ? t("background_lifetime") : nil)
+                .accessibilityIdentifier("puntivia.backgroundState")
             if let run = state.runs.first {
                 UI.section(t("background_current"))
                 VStack(spacing: 0) {

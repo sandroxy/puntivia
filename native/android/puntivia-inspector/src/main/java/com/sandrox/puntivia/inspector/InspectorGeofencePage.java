@@ -55,8 +55,8 @@ final class InspectorGeofencePage {
         int historyRevision;
         Home(){
             toggle=layout.surface.toolbarActions.add(pv_fence_start,"fenceToggle",true,()->{if(state.running)state.stop();else state.start();update();});
-            status=layout.row(layout.panel(),"fenceState",s(state.statusTitle()),s(pv_fence_lifetime),0,null);
-            error=layout.text("",12,host.ui.muted,false);error.setPadding(0,host.ui.dp(19),0,0);layout.page.addView(error);
+            status=layout.taskStatus("fenceState", s(state.statusTitle()), s(pv_fence_lifetime));
+            error=layout.text("",13,host.ui.bad,false);error.setPadding(0,host.ui.dp(19),0,0);layout.page.addView(error);
             count=layout.section(s(pv_fence_regions),"0");regions=layout.panel();
             hint=layout.text("",12,host.ui.muted,false);hint.setPadding(0,host.ui.dp(19),0,0);
             hint.setTag("puntivia.fenceSelectionHint");layout.page.addView(hint,new LinearLayout.LayoutParams(-1,-2));

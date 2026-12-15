@@ -22,16 +22,31 @@ import UIKit
 
 /// The row owns navigation; trailing actions retain separate, accessible hit targets.
 @MainActor struct InspectorObjectRow<Actions: View>: View {
+    let kind: InspectorDrawing.Kind?
     let title: String
     let detail: String
     let id: String
     let open: () -> Void
     @ViewBuilder let actions: () -> Actions
+    private var mark: InspectorEngraving.Kind? {
+        switch kind {
+        case .point: return .point
+        case .line: return .line
+        case .polygon: return .polygon
+        case .circle: return .circle
+        case nil: return nil
+        }
+    }
     var body: some View {
-        Button(action: open) {
-            InspectorToolComponents.row(title, hint: detail).padding(.trailing, 132)
-        }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia." + id)
-            .overlay(alignment: .trailing) { HStack(spacing: 0, content: actions) }
+        HStack(spacing: 0) {
+            Button(action: open) {
+                HStack(spacing: 9) {
+                    if let mark { InspectorEngraving(kind: mark).frame(width: 24, height: 32) }
+                    InspectorToolComponents.row(title, hint: detail)
+                }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia." + id)
+            HStack(spacing: 0, content: actions).fixedSize(horizontal: true, vertical: false)
+        }.fixedSize(horizontal: false, vertical: true)
     }
     static func action(_ symbol: String, title: String, id: String, destructive: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -74,7 +89,7 @@ import UIKit
         if stars.catalog == nil && loadError == nil { Text(t("history_loading")).font(UI.font(13)).foregroundColor(UI.color(.pvSub)) }
         LazyVStack(spacing: 0) {
             ForEach(objects) { entry in
-                InspectorObjectRow(title: entry.title, detail: t(entry.kindLabel), id: "object." + entry.key,
+                InspectorObjectRow(kind: entry.kind, title: entry.title, detail: t(entry.kindLabel), id: "object." + entry.key,
                     open: { if let star = entry.star { screen.owner.showStar(star) } else if let shape = entry.drawing { screen.owner.mapScreen.showDrawing(shape) } }) {
                     InspectorObjectRow<EmptyView>.action("edit", title: t("drawing_rename"), id: "renameObject." + entry.key) {
                         if let star = entry.star { state.renameStar(star, on: screen) }

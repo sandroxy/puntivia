@@ -74,6 +74,7 @@ final class InspectorDrawing {
             for(InspectorDrawingCatalog.Entry entry:entries){
                 String key=entry.key;Shape shape=entry.drawing;InspectorStars.Item saved=entry.star;
                 InspectorToolLayout.Row row=layout.row(group,"object."+key,entry.title(),layout.u.s(TYPES[entry.kind()]),0,()->{if(saved==null)show(key,shape);else host.showStar(saved,true);});
+                layout.objectKind(row, entry.kind());
                 layout.rowAction(row,R.drawable.pv_edit,pv_drawing_rename,"renameObject."+key,false,()->{if(saved==null)renamePrompt(key,shape);else renameStar(saved,()->tools.replace(tools.page));});
                 layout.rowAction(row,saved==null?R.drawable.pv_star:R.drawable.pv_star_filled,saved==null?pv_star:pv_unstar,"starObject."+key,false,()->{if(saved==null)star(key,shape);else unstar(saved,()->tools.replace(tools.page));});
                 layout.rowAction(row,R.drawable.pv_trash,pv_remove_object,"deleteObject."+key,true,()->{if(saved==null)remove(key);else confirmDeleteStar(saved,()->tools.replace(tools.page));});

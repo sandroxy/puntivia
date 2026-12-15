@@ -8,7 +8,8 @@ import Foundation
         var id: String { star.map { $0.regionID ?? $0.id } ?? drawing!.regionID }
         var key: String { star.map { "star." + $0.id } ?? drawing!.id }
         var title: String { star?.title ?? drawing!.name }
-        var kindLabel: String { star.flatMap { InspectorDrawing.Kind(rawValue: $0.kind) }?.label ?? drawing?.kind.label ?? "unknown" }
+        var kind: InspectorDrawing.Kind? { star.flatMap { InspectorDrawing.Kind(rawValue: $0.kind) } ?? drawing?.kind }
+        var kindLabel: String { kind?.label ?? "unknown" }
     }
     private var order = [String: Int]()
     private var sequence = 0

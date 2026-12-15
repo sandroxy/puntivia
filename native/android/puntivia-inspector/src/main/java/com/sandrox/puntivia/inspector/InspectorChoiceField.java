@@ -14,7 +14,10 @@ final class InspectorChoiceField {
     private final InspectorToolLayout.Row row;
     private int selected;
     private int[] swatches;
-    void swatches(int[] colors) { swatches = colors.clone(); }
+    void swatches(int[] colors) {
+        swatches = colors.clone();
+        select(selected);
+    }
     InspectorChoiceField(InspectorToolLayout layout, LinearLayout parent, String title, String id,
             String[] names, String[] ids, int selected, String hint, String[] hints, IntConsumer changed) {
         this.layout = layout; this.title = title; this.names = names; this.ids = ids;
@@ -30,6 +33,12 @@ final class InspectorChoiceField {
     }
     void select(int index) {
         selected = index;
+        if (swatches != null && index >= 0 && index < swatches.length) {
+            android.graphics.drawable.GradientDrawable swatch = layout.u.shape(swatches[index], 8, true);
+            swatch.setBounds(0, 0, layout.u.dp(16), layout.u.dp(16));
+            row.value.setCompoundDrawablePadding(layout.u.dp(8));
+            row.value.setCompoundDrawablesRelative(swatch, null, null, null);
+        }
         row.value(index >= 0 && index < names.length ? names[index] : layout.u.s(R.string.pv_unset_value));
     }
     private void show() {

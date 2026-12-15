@@ -102,7 +102,10 @@ final class InspectorOfflinePage {
                 rows.put(value.city.id, row);
                 ProgressBar bar = new ProgressBar(host, null, android.R.attr.progressBarStyleHorizontal);
                 bar.setMax(100);
-                bar.setProgressTintList(ColorStateList.valueOf(layout.u.accent));
+                bar.setProgressTintList(ColorStateList.valueOf(InspectorOptics.etch(layout.u)));
+                bar.setProgressBackgroundTintList(ColorStateList.valueOf(layout.u.outline));
+                row.name.setTextSize(17);
+                row.hint.setFontFeatureSettings("tnum");
                 LinearLayout words = (LinearLayout) row.name.getParent();
                 LinearLayout.LayoutParams bounds = new LinearLayout.LayoutParams(-1, layout.u.dp(4));
                 bounds.topMargin = layout.u.dp(10);

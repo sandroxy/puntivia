@@ -104,7 +104,7 @@ import SwiftUI
         VStack(alignment: .leading, spacing: 0) {
             UI.row(state.name(package.city), value: t(package.statusKey), hint: packageDetail(package), icon: menu ? "down" : nil)
             if [1, 2, 3, 10].contains(package.status) {
-                ProgressView(value: Double(package.progress), total: 100).padding(.horizontal, UI.rowHorizontalInset).padding(.bottom, 12)
+                ProgressView(value: Double(package.progress), total: 100).tint(Color(uiColor: .pvEtch)).padding(.horizontal, UI.rowHorizontalInset).padding(.bottom, 12)
             }
         }
     }

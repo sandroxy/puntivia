@@ -18,9 +18,6 @@ import SwiftUI
       .frame(width: size, height: size).accessibilityHidden(true)
   }
   }
-  static func art(_ name: String) -> some View {
-    Image("pv_" + name, bundle: .module).resizable().scaledToFit().accessibilityHidden(true)
-  }
   static func section(_ name: String, aside: String? = nil) -> some View {
     HStack {
       Text(name).font(Font(InspectorStyle.display(22, chinese: name.unicodeScalars.contains { $0.value >= 0x3400 })))
@@ -29,49 +26,15 @@ import SwiftUI
       if let aside { Text(aside).font(Font(InspectorStyle.monospaced(12))) }
     }.foregroundColor(color(.pvSub)).padding(.top, 26).padding(.bottom, 10)
   }
-  static func hero(_ title: String, seconds: String, caption: String, crs: String? = nil)
-    -> some View
-  {
-    let home = crs == nil
-    return ZStack(alignment: .bottomTrailing) {
-      art("illus_chart").frame(width: home ? 145 : 126).padding(.trailing, home ? 19 : 9).padding(
-        .bottom, home ? 8 : 5)
-      VStack(alignment: .leading, spacing: 0) {
-        HStack {
-          Text(title).font(font(home ? 18 : 12, .semibold))
-          Spacer()
-          if let crs {
-            Text(crs).font(Font(InspectorStyle.monospaced(12)))
-          } else {
-            icon("chevron", 14).frame(width: 28, height: 28).overlay(
-              Circle().stroke(.white.opacity(0.34)))
-          }
-        }
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-          Text(seconds).font(numericSerif(home ? 57 : 46)).tracking(-1.7)
-          if seconds != "—" { Text("s").font(serif(21, italic: true)) }
-        }.padding(.top, home ? 10 : 7)
-        Text(caption).font(font(home ? 12 : 10.5)).foregroundColor(
-          Color.white.opacity(0.78)
-        ).padding(.top, 5)
-      }.padding(.horizontal, home ? 19 : 17).padding(.vertical, home ? 17 : 13)
-    }.frame(maxWidth: .infinity, alignment: .leading).frame(minHeight: home ? 153 : 120)
-      .modifier(InspectorAccentPanel(radius: 17))
-  }
-  static func shortcut(_ name: String, _ caption: String, _ fact: String, art image: String)
-    -> some View
-  {
-    HStack(spacing: 14) {
-      art("illus_" + image).padding(7).frame(width: 58, height: 58).background(
-        color(.pvWash), in: RoundedRectangle(cornerRadius: 10))
-      VStack(alignment: .leading, spacing: 3) {
-        Text(name).font(font(17, .semibold))
-        Text(caption).font(font(11.5)).foregroundColor(color(.pvMuted))
-        Text(fact).font(font(10.5, .medium)).foregroundColor(color(.pvSub)).padding(.top, 3)
+  static func taskStatus(_ title: String, value: String? = nil, hint: String?) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack(spacing: 12) {
+        Text(title).font(Font(InspectorStyle.display(21, chinese: title.unicodeScalars.contains { $0.value >= 0x3400 })))
+        Spacer(minLength: 0)
+        if let value { Text(value).font(font(13)).monospacedDigit() }
       }
-      Spacer(minLength: 0)
-      icon("chevron", 12).foregroundColor(color(.pvSub)).frame(width: 16, height: 24)
-    }.padding(13).frame(maxWidth: .infinity, alignment: .leading).frame(minHeight: 108).toolPanel()
+      if let hint { Text(hint).font(font(13)).foregroundColor(color(.pvSub)) }
+    }.padding(.vertical, 8).inspectorReadingFace().accessibilityElement(children: .combine)
   }
   static func row(
     _ name: String, value: String = "", hint: String? = nil, status: String? = nil, icon image: String? = nil
