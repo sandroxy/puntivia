@@ -7,6 +7,9 @@ import java.util.Objects;
 
 /** Local geometry of one continuous, directed polyline. No road network or location permission is used. */
 public final class RoutePath {
+    // Below this distance, rotation and coordinate round trips can change an exact match.
+    private static final double ROUND_OFF_METERS = 1e-7;
+
     private static final class Leg {
         final int index;
         final double start;
@@ -30,7 +33,7 @@ public final class RoutePath {
             progressMeters = leg.start + along;
             remainingMeters = Math.max(0, total - progressMeters);
             double distance = sample.distanceTo(coordinate);
-            offsetMeters = distance < 1e-7 ? 0 : distance;
+            offsetMeters = distance < ROUND_OFF_METERS ? 0 : distance;
         }
     }
 
@@ -78,6 +81,18 @@ public final class RoutePath {
         return leg.arc.point(progressMeters == lengthMeters ? leg.arc.length : progressMeters - leg.start);
     }
 
+    /** Minimum distance to the finite path, including its ends, without choosing an along-route position. */
+    public double offsetMeters(GeoPoint sample) {
+        if (sample.coordinateSystem != coordinateSystem) throw mismatch();
+        GreatCircleArc.Vector vector = GreatCircleArc.Vector.of(sample);
+        double minimum = Double.POSITIVE_INFINITY;
+        for (Leg leg : legs) {
+            minimum = Math.min(minimum, leg.arc.offset(sample, vector));
+            if (minimum < ROUND_OFF_METERS) return 0;
+        }
+        return minimum;
+    }
+
     /**
      * Local distance minima in travel order, within the corridor and within ambiguityMeters of the
      * smallest offset. Repeated visits remain distinct. Empty means outside, never a forced snap.
@@ -97,14 +112,14 @@ public final class RoutePath {
             // An endpoint is a minimum only when neither incident segment leads closer.
             if (Double.isFinite(along) && (i == 0 || along > 0) && (along < leg.arc.length || next == 0)) {
                 Match candidate = new Match(leg, along, lengthMeters, sample);
-                if (candidate.offsetMeters <= maxOffsetMeters && candidate.offsetMeters <= nearest + ambiguityMeters + 1e-7) {
+                if (candidate.offsetMeters <= maxOffsetMeters && candidate.offsetMeters <= nearest + ambiguityMeters + ROUND_OFF_METERS) {
                     nearest = Math.min(nearest, candidate.offsetMeters);
                     candidates.add(candidate);
                 }
             }
             along = next;
         }
-        double limit = nearest + ambiguityMeters + 1e-7;
+        double limit = nearest + ambiguityMeters + ROUND_OFF_METERS;
         candidates.removeIf(match -> match.offsetMeters > limit);
         return Collections.unmodifiableList(candidates);
     }

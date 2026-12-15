@@ -51,3 +51,26 @@ let display = try track.simplified(toleranceMeters: toleranceMeters)
 4. `simplified` 按段用球面 Douglas–Peucker 算法返回绘制下标，保留首尾。容差为零时完全保留。结果仅适合画线，原样本、决策和里程不变。需要时间或事件时读取原下标对应的数据。
 
 间隔和速度必须为正，精度与容差允许为零，浮点参数必须有限。无效样本、参数与累计时长溢出分别报 `invalidSample`、`invalidPolicy` 或 `invalidTolerance`、`durationOverflow`。
+
+## 路线范围监测
+
+`RoutePath.offsetMeters` 返回到整条有限折线的最短距离（米），包括端点。无需在自交处先决定用户走到了第几段。若需持续观察，使用 `RouteCorridor`，对一条路线串行传入同一个采集会话的 `TrackAnalysis.Sample`。它不启动定位、地图、后台任务或百度围栏，也不保存轨迹。
+
+```java
+RouteCorridor corridor = new RouteCorridor(route, enterMeters, exitMeters,
+    RouteCorridor.Margin.REPORTED_ACCURACY, maxGapMs);
+// Reuse this instance for the stream.
+RouteCorridor.Update update = corridor.observe(new TrackAnalysis.Sample(fix, startsSegment));
+```
+
+```swift
+var corridor = try RouteCorridor(path: route, enterMeters: enterMeters, exitMeters: exitMeters,
+                                 margin: .reportedAccuracy, maxGapMs: maxGapMs)
+// Mutate the same value for each fix.
+let update = try corridor.observe(TrackAnalysis.Sample(fix, startsSegment: startsSegment))
+```
+
+- 宿主给出有限的进入和离开距离，须满足 `0 ≤ enterMeters ≤ exitMeters`。两者的间隔用于减少边界来回跳变。选择 `coordinateOnly` 时余量为零。选择 `reportedAccuracy` 时使用定位返回的水平精度作为判断余量，缺失则报告 `accuracyUnknown`。余量只是一种策略，无法保证真实位置所在范围。
+- 最短距离加余量不大于进入距离时判为范围内，最短距离减余量大于离开距离时判为范围外。其余情况返回 `unresolved`。`evidence` 描述本次样本，`lastConfirmed` 和 `lastConfirmedAtMs` 记录最近一次明确判定和相应的采样时间。只有连续观测期间两次明确判定从一侧转到另一侧，才返回 `crossing`。首次判定没有进出事件。
+- 正数 `maxGapMs` 指相对最近一次明确判定的最大间隔，传空关闭此项检查。超过它会清除旧判定并标记 `exceededGap`。不确定的样本不会延长有效期。重复、倒序样本不推进时间，缺少采样时间会清除旧判定并保留时间顺序检查。以上三类均不计算距离。新段标志或 `reset()` 清除全部状态。坐标系错误会在更改状态前抛出。
+- 这是样本与已知折线的几何关系。缺少观测时不会自行产生事件，也无法证明走过某条道路、真实穿越时刻或发生偏航。沿线进度需另查 `matches`，断路、异层与不同方案应分开观察。

@@ -50,3 +50,26 @@ let display = try track.simplified(toleranceMeters: toleranceMeters)
 4. `simplified` returns display indices for each segment using spherical Douglas–Peucker, retaining endpoints. Zero tolerance disables reduction. Source samples, decisions and totals are unchanged. Resolve times and events against the original indices.
 
 Gap and speed limits must be positive. Accuracy and tolerance may be zero. Floating-point inputs must be finite. Errors include `invalidSample`, `invalidPolicy`, `invalidTolerance` and `durationOverflow`.
+
+## Route corridor monitoring
+
+`RoutePath.offsetMeters` measures the shortest distance in metres to the finite path, including endpoints. Even a crossing with several progress candidates has one minimum distance. For continuous observation, feed `TrackAnalysis.Sample` values from a single acquisition stream serially to a `RouteCorridor`. The monitor retains no track and starts no location subscription, map, background job or provider fence.
+
+```java
+RouteCorridor corridor = new RouteCorridor(route, enterMeters, exitMeters,
+    RouteCorridor.Margin.REPORTED_ACCURACY, maxGapMs);
+// Reuse this instance for the stream.
+RouteCorridor.Update update = corridor.observe(new TrackAnalysis.Sample(fix, startsSegment));
+```
+
+```swift
+var corridor = try RouteCorridor(path: route, enterMeters: enterMeters, exitMeters: exitMeters,
+                                 margin: .reportedAccuracy, maxGapMs: maxGapMs)
+// Mutate the same value for each fix.
+let update = try corridor.observe(TrackAnalysis.Sample(fix, startsSegment: startsSegment))
+```
+
+- Choose finite distances satisfying `0 ≤ enterMeters ≤ exitMeters`. A gap between the distances provides hysteresis. Choose `coordinateOnly` for a zero margin or `reportedAccuracy` to use horizontal accuracy as a margin. The latter reports `accuracyUnknown` when missing. A margin is a policy input and cannot guarantee the true position.
+- An observation is inside if distance plus margin is at most the entry distance, and outside if distance minus margin exceeds the exit distance. Other observations are `unresolved`. Read `evidence` for this sample and `lastConfirmed` and `lastConfirmedAtMs` for the latest decisive side and its sample time. A `crossing` requires a change between two confirmed sides within a continuous stream. Initial observations never produce an entry or exit.
+- The optional positive `maxGapMs` is measured from the last decisive observation. A longer gap clears that side and sets `exceededGap`. Unresolved samples never refresh the confirmation. Repeated and out-of-order samples do not advance time. Untimed samples clear the previous side but preserve the ordering check. These three cases produce no distance. Mark a new segment or call `reset()` to clear all state. Coordinate mismatches throw before changing state.
+- Results describe sample geometry. The monitor cannot emit events without observations or establish the road travelled, an exact crossing time or a deviation. Use `matches` separately for progress. Keep disconnected paths, floors and alternatives separate.

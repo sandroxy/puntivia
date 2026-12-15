@@ -2,6 +2,9 @@ import Foundation
 
 /// Local geometry of one continuous directed polyline. No network or location permission is used.
 public struct RoutePath: Sendable {
+    // Below this distance, rotation and coordinate round trips can change an exact match.
+    private static let roundOffMeters = 1e-7
+
     private struct Leg: Sendable {
         let index: Int
         let start: Double
@@ -52,6 +55,20 @@ public struct RoutePath: Sendable {
         return try leg.arc.point(progressMeters == lengthMeters ? leg.arc.length : progressMeters - leg.start)
     }
 
+    /// Minimum distance to the finite path, including its ends, without choosing an along-route position.
+    public func offsetMeters(_ sample: GeoPoint) throws -> Double {
+        guard sample.coordinateSystem == coordinateSystem else {
+            throw LocationProblem("coordinateSystemMismatch", stage: "routePath")
+        }
+        let vector = GreatCircleArc.Vector(sample)
+        var minimum = Double.infinity
+        for leg in legs {
+            minimum = min(minimum, try leg.arc.offset(sample, vector: vector))
+            if minimum < Self.roundOffMeters { return 0 }
+        }
+        return minimum
+    }
+
     /// Local minima in travel order, inside the corridor and within ambiguityMeters of the best
     /// offset. Repeated visits remain distinct. An empty result means outside the corridor.
     public func matches(_ sample: GeoPoint, maxOffsetMeters: Double, ambiguityMeters: Double) throws -> [Match] {
@@ -72,13 +89,13 @@ public struct RoutePath: Sendable {
             guard along.isFinite, i == 0 || along > 0, along < leg.arc.length || next == 0 else { continue }
             let point = try leg.arc.point(along)
             let distance = try sample.distance(to: point)
-            let offset = distance < 1e-7 ? 0 : distance
-            guard offset <= maxOffsetMeters, offset <= nearest + ambiguityMeters + 1e-7 else { continue }
+            let offset = distance < Self.roundOffMeters ? 0 : distance
+            guard offset <= maxOffsetMeters, offset <= nearest + ambiguityMeters + Self.roundOffMeters else { continue }
             nearest = min(nearest, offset)
             let progress = leg.start + along
             candidates.append(Match(segmentIndex: leg.index, coordinate: point, progressMeters: progress,
                 remainingMeters: max(0, lengthMeters - progress), offsetMeters: offset))
         }
-        return candidates.filter { $0.offsetMeters <= nearest + ambiguityMeters + 1e-7 }
+        return candidates.filter { $0.offsetMeters <= nearest + ambiguityMeters + Self.roundOffMeters }
     }
 }

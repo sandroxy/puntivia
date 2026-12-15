@@ -31,7 +31,7 @@ Camera actions use the map’s local coordinates. The anchor is midway across th
 | Capability | Inputs and outputs | Host decisions |
 | --- | --- | --- |
 | Route planning and navigation | Map search returns alternatives for preview. A separate walking or cycling engine plans and selects its own route and delivers native guidance callbacks. | Route selection, presentation, audio and accessibility preferences |
-| Road corridor monitoring | A polyline, corridor width and ordered fixes yield entry and exit events. Precision, hysteresis and repeated samples must be accounted for. | Which roads to monitor and how to act on an event |
+| Route corridor monitoring | A path and ordered samples yield side observations and changes between confirmed sides. Missing accuracy and interrupted sessions stay explicit. | Path, entry and exit distances, accuracy policy, time gaps and response to events |
 | Track matching and correction | Timestamped source fixes and a road network yield matched positions, confidence and unmatched segments. Source fixes retain their identity. | Retention, quality thresholds and visualization |
 | Point clustering | Identified coordinates, zoom and viewport yield deterministic groups and membership. | Styling, selection and expansion |
 
