@@ -38,6 +38,8 @@ Android 接入百度完整定位包 9.7.0。iOS 默认使用 BMKLocationKit 2.1.
 
 双端附加信息提供 `locationId / locationID` 和保留原始类型的 `nativeExtras`，既有字符串摘要仍可读取。Android 返回的扩展 Bundle 和防作弊对照位置与供应商原对象分离，室内网络状态与覆盖多边形分别保留。iOS 每个有效点的 `providerFields` 包含本次管理器的 `coordinateType` 和 `accuracyAuthorization`，与最初请求配置分开。
 
+Android 的 `providerFields` 保留 SDK 原始室内状态码。`indoorCoverage` 为 0（不支持，也是 SDK 初值）、1（支持）、2（附近支持）。0 无法证明指定楼宇已完成覆盖判定。`indoorSource` 的 0 表示来源未知。其他代码按原值交付。楼层、室内模式和网络状态分别读取。历史记录缺少字段时保持缺失。GNSS 回包中的卫星数保留 0，缺失或非 GNSS 时为空。
+
 iOS 多边形顶点由注册对象持有，查询和事件各自返回拥有独立顶点存储的快照；取消注册或关闭监测不影响已交付快照。`onLocation` 与 `latestLocation` 提供围栏 SDK 独立定位回包、原生错误和收到时间，`Event.recentLocation` 仅保留事件之前最近收到的回包。SDK 没有声明这些定位的坐标系，也未保证它们与某次状态变化一一对应，不能把它们标作触发位置。
 
 围栏查询和事件保留原生区域对象，包括 SDK 实际提供的几何、触发位置与事件时刻。`clear()` 移除本监测会话的注册和待完成请求，保留会话以便再次添加。iOS 的 `removeRequest` 可以按创建请求移除整组区域，也会取消尚未返回的注册。已取消请求的晚到注册会被清除，不重新交付。Android 围栏状态通过 SDK 的隐式广播接收；接收器使用宿主的 `${applicationId}.permission.PUNTIVIA_FENCE` 签名权限，在兼容 Android 14 广播规则的同时限制发送来源，宿主应保留定位模块合并的权限声明。Android 离线失败码 67 作为暂时无结果处理，保留持续订阅和原始首点期限，后续新点可以继续更新。

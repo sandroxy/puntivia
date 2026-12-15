@@ -27,6 +27,7 @@ public final class LocationSupplement {
     public final Map<String, String> address;
     public final List<Place> places;
     public final Map<String, String> region;
+    /** Indoor status codes are raw SDK getter values, including defaults, not building survey results. */
     public final Map<String, String> providerFields;
     public final Map<String, String> extras;
 
@@ -81,11 +82,10 @@ public final class LocationSupplement {
         put(fields, "indoorMode", Boolean.toString(fix.isIndoorLocMode()));
         put(fields, "indoorNetworkState", Integer.toString(fix.getIndoorNetworkState()));
         put(fields, "indoorCoveragePolygon", fix.getIndoorSurpportPolygon());
-        if (fix.getIndoorLocationSurpport() == BDLocation.INDOOR_LOCATION_SURPPORT_TRUE ||
-                fix.getIndoorLocationSurpport() == BDLocation.INDOOR_LOCATION_NEARBY_SURPPORT_TRUE)
-            put(fields, "indoorCoverage", Integer.toString(fix.getIndoorLocationSurpport()));
+        // 9.7.0 also initializes coverage to zero. There is no presence bit for this reading.
+        put(fields, "indoorCoverage", Integer.toString(fix.getIndoorLocationSurpport()));
         put(fields, "coveredBuildingName", fix.getIndoorLocationSurpportBuidlingName());
-        if (fix.getIndoorLocationSource() > 0) put(fields, "indoorSource", Integer.toString(fix.getIndoorLocationSource()));
+        put(fields, "indoorSource", Integer.toString(fix.getIndoorLocationSource()));
         if (fix.isParkAvailable() > 0) put(fields, "parkingStatus", Integer.toString(fix.isParkAvailable()));
         if (fix.getLocType() == BDLocation.TypeGnssLocation && fix.getMockGnssProbability() >= 0) {
             put(fields, "mockGnssProbability", Integer.toString(fix.getMockGnssProbability()));

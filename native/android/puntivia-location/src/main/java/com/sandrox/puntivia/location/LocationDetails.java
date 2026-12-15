@@ -33,7 +33,8 @@ public final class LocationDetails {
         if (indoor == BDLocation.USER_INDDOR_TRUE || this.floor != null) environment = Environment.INDOOR;
         else if (indoor == BDLocation.USER_INDOOR_FALSE) environment = Environment.OUTDOOR;
         else environment = Environment.UNKNOWN;
-        satellites = source == Source.GNSS && count > 0 ? count : null;
+        // The SDK uses -1 for unavailable. Reading the count itself changes hasSateNumber().
+        satellites = source == Source.GNSS && count >= 0 ? count : null;
         if (source != Source.GNSS) satelliteSignal = Signal.UNKNOWN;
         else switch (quality) {
             case BDLocation.GNSS_ACCURACY_GOOD: satelliteSignal = Signal.GOOD; break;

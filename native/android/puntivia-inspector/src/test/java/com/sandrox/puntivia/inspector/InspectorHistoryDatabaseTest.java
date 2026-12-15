@@ -90,6 +90,23 @@ public final class InspectorHistoryDatabaseTest {
             assertEquals(0, database.read(null, 50, 151).total());
         }
     }
+    @Test public void missingIndoorCodesRemainDistinctFromStoredZeroAfterReopen() throws Exception {
+        File file = new File(directory.newFolder(), "indoor.sqlite");
+        Map<String,String> values = new LinkedHashMap<>();
+        values.put("provider.indoorCoverage", "0");
+        values.put("provider.indoorSource", "0");
+        values.put("satellites", "0");
+        try (InspectorHistoryDatabase database = new InspectorHistoryDatabase(file)) {
+            database.append(record("older", 100), 100);
+            database.append(record("current", 101, "fixAccepted", values), 101);
+        }
+        try (InspectorHistoryDatabase database = new InspectorHistoryDatabase(file)) {
+            List<InspectorHistoryDatabase.Record> rows = database.read(null, 10, 102).records;
+            assertEquals(values, rows.get(0).fields);
+            assertFalse(rows.get(1).fields.containsKey("provider.indoorCoverage"));
+        }
+    }
+
     @Test public void byteQuotaKeepsNewestAndOversizedRecordDoesNotDestroyHistory() throws Exception {
         Map<String,String> payload = Collections.singletonMap("payload", String.join("", Collections.nCopies(100, "x")));
         InspectorHistoryDatabase.Record sample = record("1", 100, "fixAccepted", payload);

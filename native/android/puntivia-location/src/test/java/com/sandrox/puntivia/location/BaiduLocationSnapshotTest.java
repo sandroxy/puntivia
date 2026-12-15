@@ -19,6 +19,35 @@ public final class BaiduLocationSnapshotTest {
         sample.setAltitude(12.5); assertEquals(12.5,LocationDetails.from(sample).altitudeMeters,0);
     }
 
+    @Test public void providerCodesSurviveTheSnapshotIncludingDefaultsAndFutureValues() {
+        BDLocation raw = new BDLocation();
+        assertEquals(0, raw.getIndoorLocationSurpport());
+        assertEquals("0", LocationDetails.from(raw).supplement().providerFields.get("indoorCoverage"));
+        for (int code : new int[] {0, 1, 2, 7}) {
+            raw.setIndoorLocationSurpport(code);
+            raw.setIndoorLocationSource(code);
+            raw.setIndoorNetworkState(2);
+            ProviderObservation sample = new ProviderObservation(1, 1, BaiduLocationSnapshot.copy(raw), 10,
+                    "fixAccepted", LocationAccess.Permission.PRECISE, null);
+            java.util.Map<String, String> fields = sample.details.supplement().providerFields;
+            assertEquals(String.valueOf(code), fields.get("indoorCoverage"));
+            assertEquals(String.valueOf(code), fields.get("indoorSource"));
+            assertEquals("2", fields.get("indoorNetworkState"));
+        }
+        assertNull(new ProviderObservation(1, 2, null, 11, "providerUnavailable",
+                LocationAccess.Permission.PRECISE, null).details);
+    }
+
+    @Test public void aGnssCountOfZeroIsDifferentFromAnUnavailableCount() {
+        BDLocation sample = new BDLocation();
+        sample.setLocType(BDLocation.TypeGnssLocation);
+        assertNull(LocationDetails.from(sample).satellites);
+        sample.setSatelliteNumber(0);
+        assertEquals(Integer.valueOf(0), LocationDetails.from(BaiduLocationSnapshot.copy(sample)).satellites);
+        sample.setLocType(BDLocation.TypeNetWorkLocation);
+        assertNull(LocationDetails.from(sample).satellites);
+    }
+
     @Test public void snapshotPreservesDistinctIndoorNetworkAndSupportStates() {
         BDLocation source = new BDLocation();
         source.setIndoorLocationSurpport(1);
