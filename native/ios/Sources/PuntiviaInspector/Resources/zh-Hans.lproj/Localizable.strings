@@ -959,6 +959,8 @@
 
 "drawing_finish_first" = "先完成或取消当前绘制";
 "route_end" = "终点";
+"route_measured_geometry" = "原始折线 · %ld 段共 %@，仅统计有坐标的线段，不含补画连线。";
+"route_no_measured_edge" = "只有独立锚点，无法计算原始折线长度。";
 "route_source_details" = "SDK 原始路段信息";
 
 "drawing_point_hint" = "移动地图，将准星对准目标位置。";

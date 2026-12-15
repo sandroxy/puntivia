@@ -481,9 +481,17 @@ import UIKit
         guard let search else { return }
         do {
             let segments = try InspectorRouteRenderer.segments(route, search: search)
-            guard !segments.isEmpty else { throw LocationProblem("missingGeometry", stage: "route") }
+            let points = segments.flatMap(\.points)
+            guard points.count >= 2 else { throw LocationProblem("missingGeometry", stage: "route") }
+            var steps = Array(repeating: [GeoPoint](), count: route.legs.count)
+            for segment in segments { steps[segment.sourceIndex] = segment.points }
+            let sections = try RoutePath.sections(steps)
+            let length = sections.reduce(0.0) { $0 + $1.path.lengthMeters }
+            var route = route
+            route.measuredGeometry = sections.isEmpty ? t("route_no_measured_edge")
+                : String(format: t("route_measured_geometry"), sections.count, t.distance(length))
             routeSegments = segments
-            routePath = segments.flatMap(\.points)
+            routePath = points
             chosenRoute = route.id; selectedRoutePlan = route
             routeSummary = (route.duration.map(t.duration).map { $0 + " · " } ?? "") + route.summary(t)
             try paintRoute()

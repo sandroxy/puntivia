@@ -91,6 +91,10 @@ private struct InspectorRouteFlow: Layout {
                     Text(t("route_end")).font(UI.font(15, .semibold))
                 }.padding(.bottom, 12)
             }
+            if let geometry = route.measuredGeometry {
+                Text(geometry).font(UI.font(13)).foregroundColor(UI.color(.pvSub))
+                    .accessibilityIdentifier("puntivia.routeMeasuredGeometry").padding(.bottom, 8)
+            }
             DisclosureGroup(t("route_source_details")) {
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(route.legs) { leg in

@@ -119,6 +119,11 @@ final class InspectorRouteCards {
             point.addView(ring,new FrameLayout.LayoutParams(u.dp(12),u.dp(12),Gravity.CENTER));end.addView(point,layout.lp(28,28));
             TextView label=text(u.s(pv_route_end),15,u.ink,true);label.setPadding(u.dp(12),0,0,0);end.addView(label);content.addView(end);layout.gap(content,12);
         }
+        if (plan.measuredGeometry != null) {
+            TextView geometry = text(plan.measuredGeometry, 13, u.sub, false);
+            geometry.setTag("puntivia.routeMeasuredGeometry");
+            add(content, geometry, 8);
+        }
         List<String> source=new ArrayList<>();
         for(int i=0;i<plan.legs.size();i++) {
             InspectorRoutePlan.Leg leg=plan.legs.get(i);

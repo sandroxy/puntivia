@@ -7,6 +7,7 @@ import java.util.*;
 
 /** Provider legs and alternatives stay separate from the UI and map rendering. */
 final class InspectorRoutePlan {
+    String measuredGeometry;
     static final class Leg {
         final RouteStep step;
         final String title, detail, departure, arrival, direction, instruction;

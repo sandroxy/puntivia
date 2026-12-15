@@ -23,6 +23,14 @@ let halfway = try route.point(at: route.lengthMeters / 2)
 
 Errors include `invalidPath`, `ambiguousArc`, `coordinateSystemMismatch`, `invalidTolerance` and `invalidProgress`.
 
+## Sections and continuous progress
+
+Pass one coordinate array per original step to `RoutePath.sections`, in order, preserving missing steps as empty arrays. Read them with `PuntiviaSearch.routeCoordinatesOf(step)` on Android or `routeCoordinates(of:)` on iOS. Only consecutive measurable steps with exactly shared endpoints are joined. Missing steps, isolated anchors, collapsed geometry and gaps break continuity. Each section has its own `path` and maps a projection to its original step via `stepIndices[match.segmentIndex]`. Keep display connectors, other alternatives and different floors separate. Inspector's map route details distinguish measured geometry from the provider's journey distance.
+
+Create `RouteProgress` for a single continuous path with the same lateral and ambiguity tolerances as `matches`, a finite positive `maxSpeedMetersPerSecond` and a positive `maxGapMs` (`invalidPolicy` for invalid motion parameters). Feed ordered `TrackAnalysis.Sample` values to the same instance's `observe`. All geometric alternatives remain in `candidates`. Only a unique initial candidate or a single reachable projection relative to the last selection yields a `selected` match. The speed bound applies in both directions to projected distance. It cannot establish user speed, road identity or floor.
+
+Ambiguous or unreachable results retain the anchor until it expires. Expiry is measured from the last selection. Untimed samples, leaving the corridor or an explicit new segment discard the anchor. Equal or older timestamps do not advance state. Only a new segment resets timestamp ordering.
+
 ## Track analysis
 
 Keep observations in acquisition order. A `TrackAnalysis.Sample` constructed from a `LocationFix` retains its coordinate, sampling time and horizontal accuracy. Alternatively supply a point, optional nonnegative Unix milliseconds and optional nonnegative horizontal accuracy in metres. All points must use the same coordinate system. Mark the first point after a pause, session change or known outage with `startsSegment`. This also resets the time order. The host owns collection, storage, raw provider data and deletion.

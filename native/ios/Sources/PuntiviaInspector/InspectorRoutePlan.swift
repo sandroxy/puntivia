@@ -35,6 +35,7 @@ struct InspectorRoutePlan: Identifiable {
             }
         }
     }
+    var measuredGeometry: String?
     let id: Int
     let line: BMKRouteLine
     let mode: String

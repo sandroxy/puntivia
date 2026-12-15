@@ -345,10 +345,19 @@ final class InspectorMapLab {
     private void previewRoute(InspectorRoutePlan plan) {
         try {
             List<InspectorRouteRenderer.Segment> segments = routeRenderer.segments(plan, search);
-            if (segments.isEmpty()) throw new LocationProblem("missingGeometry", "route", s(pv_no_route_geometry));
-            routeSegments = segments;
+            List<List<GeoPoint>> steps = new ArrayList<>(Collections.nCopies(plan.legs.size(), Collections.emptyList()));
             List<GeoPoint> points = new ArrayList<>();
-            for (InspectorRouteRenderer.Segment part : segments) points.addAll(part.points);
+            for (InspectorRouteRenderer.Segment part : segments) {
+                steps.set(part.sourceIndex, part.points);
+                points.addAll(part.points);
+            }
+            if (points.size() < 2) throw new LocationProblem("missingGeometry", "route", s(pv_no_route_geometry));
+            List<RoutePath.Section> sections = RoutePath.sections(steps);
+            double length = 0;
+            for (RoutePath.Section section : sections) length += section.path.lengthMeters;
+            plan.measuredGeometry = sections.isEmpty() ? s(pv_route_no_measured_edge)
+                : host.getString(pv_route_measured_geometry, sections.size(), host.fmt.distance(length));
+            routeSegments = segments;
             routePath = points; chosenRoute = plan.id; routeTitle = plan.title; selectedPlan = plan;
             routeSummary = host.fmt.duration(plan.line.getDuration()) + " · " + plan.summary(host);
             showRoute();

@@ -23,6 +23,14 @@ let halfway = try route.point(at: route.lengthMeters / 2)
 
 错误码包括 `invalidPath`、`ambiguousArc`、`coordinateSystemMismatch`、`invalidTolerance` 和 `invalidProgress`。
 
+## 路段与连续进度
+
+将同一方案中每个原始路段的坐标数组按顺序传给 `RoutePath.sections`，缺失路段传空数组。Android 由 `PuntiviaSearch.routeCoordinatesOf(step)` 读取，iOS 使用 `routeCoordinates(of:)`。只合并端点经纬度完全相同的相邻有效段。缺失、单锚点、全重合、首尾不接都切断连续性。每个结果的 `path` 独立计程，`stepIndices[match.segmentIndex]` 可反查原路段。地图预览补画的虚线、不同方案和楼层禁止拼入。Inspector 的地图路线详情分列原始折线测量和 SDK 行程距离。
+
+`RouteProgress` 只跟踪一条连续的 `path`。创建时指定与 `matches` 一致的横向距离与候选容差，再提供有限正数 `maxSpeedMetersPerSecond` 和正整数 `maxGapMs`，非法运动参数报告 `invalidPolicy`。按采样顺序向同一实例的 `observe` 传入 `TrackAnalysis.Sample`。所有几何候选保留在 `candidates`。仅首次候选唯一或相对上次选中里程在速度上限内只有一个候选时返回 `selected`，允许折返。速度只约束投影里程变化，不推断人的速度、真实道路或所在楼层。
+
+多解或都不可达时保留旧锚点，超过距上次选中的时限、缺时间、超出范围或显式起段则不沿用锚点。重复和倒序时间不推进状态。只有显式起段才重置时间顺序。
+
 ## 轨迹分析
 
 宿主按采集顺序保存原始观测，按需要创建 `TrackAnalysis.Sample`。从 `LocationFix` 创建时仅取坐标、采样时间和水平精度。也可传入同坐标系的点、可空的非负 Unix 毫秒时间及可空的非负水平精度（米）。暂停后恢复、切换会话或已知中断时，在新段首点标记 `startsSegment`，同时重置时间顺序。原始回包、采集、存储和清理由宿主管理。

@@ -18,6 +18,47 @@ public struct RoutePath: Sendable {
         public let progressMeters, remainingMeters, offsetMeters: Double
     }
 
+    public struct Section: Sendable {
+        public let path: RoutePath
+        /// Maps a match's segmentIndex to the original zero-based step index.
+        public let stepIndices: [Int]
+    }
+
+    /// Supply one entry per route step, including empty steps. Never pass rendered connectors.
+    public static func sections(_ steps: [[GeoPoint]]) throws -> [Section] {
+        var result = [Section](), vertices = [GeoPoint](), indices = [Int]()
+        var system: CoordinateSystem?
+        func flush() throws {
+            guard !vertices.isEmpty else { return }
+            result.append(Section(path: try RoutePath(vertices), stepIndices: indices))
+            vertices = []
+            indices = []
+        }
+        for (index, step) in steps.enumerated() {
+            var distinct = [GeoPoint]()
+            for point in step {
+                if let system, system != point.coordinateSystem {
+                    throw LocationProblem("coordinateSystemMismatch", stage: "routePath")
+                }
+                system = point.coordinateSystem
+                if let last = distinct.last, try GreatCircleArc(last, point).length == 0 { continue }
+                distinct.append(point)
+            }
+            guard distinct.count > 1 else { try flush(); continue }
+            let first = distinct[0]
+            if let last = vertices.last, last.latitude != first.latitude || last.longitude != first.longitude {
+                try flush()
+            }
+            if vertices.isEmpty { vertices.append(first) }
+            for point in distinct.dropFirst() {
+                vertices.append(point)
+                indices.append(index)
+            }
+        }
+        try flush()
+        return result
+    }
+
     public let coordinateSystem: CoordinateSystem
     public let lengthMeters: Double
     private let legs: [Leg]
@@ -75,10 +116,7 @@ public struct RoutePath: Sendable {
         guard sample.coordinateSystem == coordinateSystem else {
             throw LocationProblem("coordinateSystemMismatch", stage: "routePath")
         }
-        guard maxOffsetMeters >= 0, maxOffsetMeters < .pi * GreatCircleArc.radius / 2,
-              ambiguityMeters.isFinite, ambiguityMeters >= 0 else {
-            throw LocationProblem("invalidTolerance", stage: "routePath")
-        }
+        try Self.validateTolerances(maxOffsetMeters, ambiguityMeters)
         let target = GreatCircleArc.Vector(sample)
         var candidates = [Match](), nearest = maxOffsetMeters
         var along = legs[0].arc.along(target)
@@ -97,5 +135,12 @@ public struct RoutePath: Sendable {
                 remainingMeters: max(0, lengthMeters - progress), offsetMeters: offset))
         }
         return candidates.filter { $0.offsetMeters <= nearest + ambiguityMeters + Self.roundOffMeters }
+    }
+
+    static func validateTolerances(_ maxOffsetMeters: Double, _ ambiguityMeters: Double) throws {
+        guard maxOffsetMeters >= 0, maxOffsetMeters < .pi * GreatCircleArc.radius / 2,
+              ambiguityMeters.isFinite, ambiguityMeters >= 0 else {
+            throw LocationProblem("invalidTolerance", stage: "routePath")
+        }
     }
 }

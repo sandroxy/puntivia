@@ -92,4 +92,6 @@
     <string name="pv_drawing_invalid_geometry">These vertices cannot form a valid shape. Adjust repeated, collinear or crossing boundaries.</string>
     <string name="pv_drawing_duplicate_vertex">A vertex already exists here. Choose another position.</string>
     <string name="pv_star_map_failed">Unable to restore starred objects</string>
+    <string name="pv_route_measured_geometry">Source geometry · %1$d continuous sections, %2$s in total. Excludes display connectors.</string>
+    <string name="pv_route_no_measured_edge">No measurable line segments. Display connectors are excluded.</string>
 </resources>

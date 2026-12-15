@@ -37,6 +37,51 @@ public final class RoutePath {
         }
     }
 
+    public static final class Section {
+        public final RoutePath path;
+        /** Maps a match's segmentIndex to the original zero-based step index. */
+        public final List<Integer> stepIndices;
+        private Section(List<GeoPoint> points, List<Integer> indices) {
+            path = new RoutePath(points);
+            stepIndices = Collections.unmodifiableList(new ArrayList<>(indices));
+        }
+    }
+
+    /** Supply one entry per route step, including empty steps. Never pass rendered connectors. */
+    public static List<Section> sections(List<? extends List<GeoPoint>> steps) {
+        List<Section> result = new ArrayList<>();
+        List<GeoPoint> vertices = new ArrayList<>();
+        List<Integer> indices = new ArrayList<>();
+        CoordinateSystem system = null;
+        int index = 0;
+        for (List<GeoPoint> step : steps) {
+            GeoPoint last = vertices.isEmpty() ? null : vertices.get(vertices.size() - 1);
+            List<GeoPoint> distinct = new ArrayList<>();
+            for (GeoPoint point : step) {
+                if (system != null && system != point.coordinateSystem) throw mismatch();
+                system = point.coordinateSystem;
+                if (distinct.isEmpty() || new GreatCircleArc(distinct.get(distinct.size() - 1), point).length > 0)
+                    distinct.add(point);
+            }
+            if (last != null && (distinct.size() < 2 || last.latitude != distinct.get(0).latitude
+                    || last.longitude != distinct.get(0).longitude)) {
+                result.add(new Section(vertices, indices));
+                vertices.clear();
+                indices.clear();
+            }
+            if (distinct.size() >= 2) {
+                if (vertices.isEmpty()) vertices.add(distinct.get(0));
+                for (int i = 1; i < distinct.size(); i++) {
+                    vertices.add(distinct.get(i));
+                    indices.add(index);
+                }
+            }
+            index++;
+        }
+        if (!vertices.isEmpty()) result.add(new Section(vertices, indices));
+        return Collections.unmodifiableList(result);
+    }
+
     public final CoordinateSystem coordinateSystem;
     public final double lengthMeters;
     private final List<Leg> legs = new ArrayList<>();
@@ -99,9 +144,7 @@ public final class RoutePath {
      */
     public List<Match> matches(GeoPoint sample, double maxOffsetMeters, double ambiguityMeters) {
         if (sample.coordinateSystem != coordinateSystem) throw mismatch();
-        if (!Double.isFinite(maxOffsetMeters) || maxOffsetMeters < 0 || maxOffsetMeters >= Math.PI * GreatCircleArc.RADIUS / 2 ||
-                !Double.isFinite(ambiguityMeters) || ambiguityMeters < 0)
-            throw new LocationProblem("invalidTolerance", "routePath", "Use nonnegative distances and a corridor below a quarter circumference");
+        validateTolerances(maxOffsetMeters, ambiguityMeters);
         GreatCircleArc.Vector target = GreatCircleArc.Vector.of(sample);
         List<Match> candidates = new ArrayList<>();
         double nearest = maxOffsetMeters;
@@ -122,5 +165,11 @@ public final class RoutePath {
         double limit = nearest + ambiguityMeters + ROUND_OFF_METERS;
         candidates.removeIf(match -> match.offsetMeters > limit);
         return Collections.unmodifiableList(candidates);
+    }
+
+    static void validateTolerances(double maxOffsetMeters, double ambiguityMeters) {
+        if (!Double.isFinite(maxOffsetMeters) || maxOffsetMeters < 0 || maxOffsetMeters >= Math.PI * GreatCircleArc.RADIUS / 2 ||
+                !Double.isFinite(ambiguityMeters) || ambiguityMeters < 0)
+            throw new LocationProblem("invalidTolerance", "routePath", "Use nonnegative distances and a corridor below a quarter circumference");
     }
 }
