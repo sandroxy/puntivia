@@ -20,6 +20,8 @@ Create and operate one `NavigationSession` on the main thread or main actor. Cho
 4. On Android, attach the result of `createView()` to the host window. Forward `resume()` and `pause()`. Register `setWalkingGuidance` or `setCyclingGuidance` and call `start(player)`. An optional player returns its actual queue result on the provider thread. Calling `stop()` emits `EXIT_REQUESTED` then `CLOSED`. Only a native exit notification emits `EXITED`. The host removes the attached view.
 5. On iOS keep a strong reference to the weak delegate supplied to `setGuidance`. The `speech` callback forwards text and interruption priority. `onLocationError` carries native location codes. Call `start(in:push:)` or `startLight(in:)` with a visible parent. Calling `stop(timeoutMs:)` waits for the native exit notification or a timeout.
 
+Android releases the session when its owning activity is destroyed. A finishing or destroyed host reports `inactiveHost`. Exceptions from an event listener trigger teardown and propagate to the caller. On iOS the task, window and session stage are checked again after awaiting location access. Cancellation during that wait throws `CancellationError` before guidance starts. Close explicitly on abandonment. Retries are host decisions and require a new session after closure.
+
 Always call the idempotent `close()` on abandonment, cancellation or host teardown. Consent withdrawal closes the session. Explicit cleanup does not imply a native exit event. Late callbacks cannot revive a closed session.
 
 ## Errors and verification

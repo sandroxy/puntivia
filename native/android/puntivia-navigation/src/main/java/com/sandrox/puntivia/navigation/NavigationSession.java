@@ -1,8 +1,6 @@
 package com.sandrox.puntivia.navigation;
 
 import android.app.Activity;
-import android.os.Handler;
-import android.os.Looper;
 import android.view.View;
 import com.baidu.mapapi.bikenavi.BikeNavigateHelper;
 import com.baidu.mapapi.bikenavi.adapter.*;
@@ -51,12 +49,11 @@ public final class NavigationSession implements Subscription {
     private static NavigationSession owner;
     private final Activity activity;
     private final PuntiviaLocation runtime;
-    private final Handler main = new Handler(Looper.getMainLooper());
+    private final NavigationLifetime lifetime;
     private final MapUtilities engine;
     private final WalkNavigateHelper walk;
     private final BikeNavigateHelper bike;
     private final Subscription withdrawal;
-    private final Runnable deadline = () -> fail("timeout", null);
     private final Listener listener;
     private Stage stage = Stage.OPEN;
     private boolean initialized, released;
@@ -70,6 +67,7 @@ public final class NavigationSession implements Subscription {
         runtime.requireConsent();
         if (owner != null) throw problem("navigationBusy");
         this.activity = Objects.requireNonNull(activity);
+        if (activity.isFinishing() || activity.isDestroyed()) throw problem("inactiveHost");
         this.runtime = runtime;
         this.listener = Objects.requireNonNull(listener);
         Objects.requireNonNull(mode);
@@ -77,7 +75,9 @@ public final class NavigationSession implements Subscription {
         try {
             walk = mode == Mode.WALKING ? WalkNavigateHelper.getInstance() : null;
             bike = mode == Mode.CYCLING ? BikeNavigateHelper.getInstance() : null;
-            withdrawal = runtime.onConsentWithdrawn(this::close);
+            lifetime = new NavigationLifetime(activity, this::close, () -> fail("timeout", null));
+            try { withdrawal = runtime.onConsentWithdrawn(this::close); }
+            catch (RuntimeException | LinkageError error) { lifetime.close(); throw error; }
             owner = this;
         } catch (RuntimeException | LinkageError error) {
             engine.close();
@@ -92,16 +92,17 @@ public final class NavigationSession implements Subscription {
         PuntiviaLocation.requireMain();
         runtime.requireConsent();
         if (released || stage != expected) throw problem("invalidState");
+        if (expected != Stage.GUIDING && (activity.isFinishing() || activity.isDestroyed())) throw problem("inactiveHost");
     }
 
     private boolean emit(Stage value) {
         stage = value;
-        listener.onEvent(new Event(value, null, null));
+        lifetime.notifyHost(() -> listener.onEvent(new Event(value, null, null)));
         return !released && stage == value;
     }
 
     private void onMain(Stage expected, Runnable callback) {
-        main.post(() -> { if (!released && stage == expected) callback.run(); });
+        lifetime.post(() -> { if (stage == expected) callback.run(); });
     }
 
     private void fail(String detail, Throwable cause) {
@@ -109,12 +110,6 @@ public final class NavigationSession implements Subscription {
         stage = Stage.FAILED;
         try { listener.onEvent(new Event(stage, detail, cause)); }
         finally { close(); }
-    }
-
-    private void arm(long timeoutMs) {
-        if (timeoutMs <= 0 || timeoutMs > Long.MAX_VALUE - android.os.SystemClock.uptimeMillis()) throw problem("invalidTimeout");
-        main.removeCallbacks(deadline);
-        main.postDelayed(deadline, timeoutMs);
     }
 
     private LatLng node(GeoPoint point) {
@@ -127,7 +122,7 @@ public final class NavigationSession implements Subscription {
         require(Stage.OPEN);
         if (start.coordinateSystem != end.coordinateSystem) throw problem("coordinateSystemMismatch");
         LatLng from = node(start), to = node(end);
-        arm(timeoutMs);
+        lifetime.arm(timeoutMs);
         if (!emit(Stage.INITIALIZING)) return;
         Runnable ready = () -> {
             if (!emit(Stage.PLANNING)) return;
@@ -179,7 +174,7 @@ public final class NavigationSession implements Subscription {
     }
 
     private void planned(boolean alternatives) {
-        main.removeCallbacks(deadline);
+        lifetime.disarm();
         if (alternatives) {
             try {
                 if (walk != null) walking = routes(walk.getWalkPlanRoute());
@@ -210,7 +205,7 @@ public final class NavigationSession implements Subscription {
     public void selectAlternative(int index, long timeoutMs) {
         require(Stage.CHOOSING);
         if (index < 0 || index >= (walk != null ? walking.size() : cycling.size())) throw problem("invalidAlternative");
-        arm(timeoutMs);
+        lifetime.arm(timeoutMs);
         if (!emit(Stage.CALCULATING)) return;
         try {
             if (walk != null) walk.naviCalcRoute(index, new IWNaviCalcRouteListener() {
@@ -257,17 +252,18 @@ public final class NavigationSession implements Subscription {
         try {
             if (walk != null) {
                 walk.setWalkNaviStatusListener(new IWNaviStatusListener() {
-                    public void onNaviExit() { main.post(NavigationSession.this::exited); }
+                    public void onNaviExit() { lifetime.post(NavigationSession.this::exited); }
                     public void onWalkNaviModeChange(int mode, WalkNaviModeSwitchListener listener) {}
                 });
                 if (player != null) walk.setTTsPlayer(this::speak);
                 accepted = walk.startWalkNavi(activity, WalkNavigateHelper.NaviMode.RealNavi);
             } else {
-                bike.setBikeNaviStatusListener(() -> main.post(this::exited));
+                bike.setBikeNaviStatusListener(() -> lifetime.post(this::exited));
                 if (player != null) bike.setTTsPlayer(this::speak);
                 accepted = bike.startBikeNavi(activity, BikeNavigateHelper.NaviMode.RealNavi);
             }
         } catch (RuntimeException | LinkageError error) { fail("startFailed", error); return; }
+        if (released || stage != Stage.PLANNED) return;
         if (accepted) emit(Stage.GUIDING); else fail("startDeclined", null);
     }
 
@@ -295,7 +291,7 @@ public final class NavigationSession implements Subscription {
         if (released) return;
         released = true;
         speaker = null;
-        main.removeCallbacks(deadline);
+        lifetime.close();
         withdrawal.close();
         try {
             if (initialized) {

@@ -20,6 +20,8 @@
 4. Android 先 `createView()` 并挂到宿主窗口，按页面生命周期转发 `resume()`、`pause()`。使用 `setWalkingGuidance` 或 `setCyclingGuidance`，调用 `start(player)`。可空的播放器在供应商调用线程返回宿主真实入队结果。主动 `stop()` 依次通知 `EXIT_REQUESTED` 与 `CLOSED`，原生退出通知才产生 `EXITED`。宿主移除自己挂载的视图。
 5. iOS 通过 `setGuidance` 注册弱代理，宿主需持有它。`speech` 转交文本和抢播标志，`onLocationError` 保留原生错误码。使用 `start(in:push:)` 或挂载到已显示视图的 `startLight(in:)`。主动 `stop(timeoutMs:)` 等待原生退出通知或超时。
 
+Android 会在所属 Activity 销毁时释放导航会话，已结束或正在关闭的 Activity 会收到 `inactiveHost`。事件监听器抛出异常时先释放占用，再传回原始异常。iOS 在等待定位权限状态前后检查取消、页面窗口和会话阶段。等待期间取消任务将抛出 `CancellationError`，不会启动引导。宿主放弃会话时仍应显式关闭。重试必须由宿主决定，已关闭的会话不可复用。
+
 `close()` 可重复调用。放弃选线、离开页面、宿主销毁或取消时务必调用。撤回同意会关闭会话。手动关闭不等于收到原生退出事件。关闭后的迟到回调不再推动状态。
 
 ## 失败与证据

@@ -50,7 +50,10 @@ import UIKit
             self.emit(.exited, code)
             self.close()
         }
-        driver.speech = { [weak self] text, prior in self?.speech?(text, prior) }
+        driver.speech = { [weak self] text, prior in
+            guard let self, self.stage == .guiding else { return }
+            self.speech?(text, prior)
+        }
         driver.locationError = { [weak self] code in self?.onLocationError?(code) }
         do {
             withdrawal = try runtime.onConsentWithdrawn { [weak self] in self?.close() }
@@ -126,6 +129,7 @@ import UIKit
         }
         try runtime.requireSupportedPoint(start)
         try runtime.requireSupportedPoint(end)
+        guard timeoutMs > 0 else { throw LocationProblem("invalidTimeout", stage: "navigation") }
         driver.enableAlternatives(alternatives)
         let pending: Stage = alternatives ? .planning : .calculating
         try begin(pending, timeoutMs: timeoutMs)
@@ -170,14 +174,18 @@ import UIKit
         driver.setGuidance(delegate)
     }
 
-    private func start(_ operation: () -> Bool) async throws {
-        try require(.planned)
-        let access = await runtime.accessState()
-        try require(.planned)
-        guard access.servicesEnabled, access.permission != .none else {
-            throw LocationProblem("permissionRequired", stage: "navigation")
-        }
-        guard operation() else {
+    private func start(visible: () -> Bool, operation: () -> Bool) async throws {
+        let accepted = try await GuidanceStart.run(validate: {
+            try require(.planned)
+            guard visible() else { throw LocationProblem("missingView", stage: "navigation") }
+        }, checkAccess: {
+            let access = await runtime.accessState()
+            return access.servicesEnabled && access.permission != .none
+        }, denied: {
+            LocationProblem("permissionRequired", stage: "navigation")
+        }, start: operation)
+        guard stage == .planned else { throw LocationProblem("invalidState", stage: "navigation") }
+        guard accepted else {
             fail("startDeclined")
             throw LocationProblem("startDeclined", stage: "navigation")
         }
@@ -185,15 +193,13 @@ import UIKit
     }
 
     public func start(in controller: UIViewController, push: Bool) async throws {
-        guard controller.viewIfLoaded?.window != nil else {
-            throw LocationProblem("missingView", stage: "navigation")
+        try await start(visible: { controller.viewIfLoaded?.window != nil }) {
+            driver.start(controller, push: push)
         }
-        try await start { driver.start(controller, push: push) }
     }
 
     public func startLight(in view: UIView) async throws {
-        guard view.window != nil else { throw LocationProblem("missingView", stage: "navigation") }
-        try await start { driver.startLight(view) }
+        try await start(visible: { view.window != nil }) { driver.startLight(view) }
     }
 
     public func stop(timeoutMs: Int) throws {
