@@ -67,6 +67,41 @@ final class InspectorEntryTests: XCTestCase {
         XCTAssertFalse(runtime.hasConsent)
     }
 
+    @MainActor func testMapActionsYieldSpaceAndStayOnMapStack() throws {
+        let runtime = try PuntiviaLocation.configure()
+        let inspector = PuntiviaInspectorController(runtime: runtime, locale: Locale(identifier: "en"))
+        defer { inspector.disconnect() }
+        inspector.loadViewIfNeeded()
+        inspector.selectTab(0)
+        let map = inspector.mapScreen
+        let view = try XCTUnwrap(map.view)
+        let toolbar = try XCTUnwrap(view.subviews.first { $0.accessibilityIdentifier == "puntivia.toolbar" } as? UIStackView)
+        let search = try XCTUnwrap(toolbar.arrangedSubviews.first { $0.accessibilityIdentifier == "puntivia.mapSearch" })
+        let options = try XCTUnwrap(toolbar.arrangedSubviews.first { $0.accessibilityIdentifier == "puntivia.mapOptions" })
+        for width in [CGFloat(320), 390] {
+            view.frame = CGRect(x: 0, y: 0, width: width, height: 844)
+            view.setNeedsLayout()
+            view.layoutIfNeeded()
+            XCTAssertGreaterThanOrEqual(search.frame.width, 150)
+            XCTAssertGreaterThanOrEqual(options.frame.width, 48)
+            XCTAssertFalse(options.frame.intersects(search.frame))
+        }
+        let scale = InspectorMapActions()
+        scale.updateScale(10, availableHeight: 200, portrait: true)
+        XCTAssertFalse(scale.zoom.isHidden)
+        scale.updateScale(10, availableHeight: 90, portrait: true)
+        XCTAssertTrue(scale.zoom.isHidden)
+        scale.updateScale(nil, availableHeight: 300, portrait: true)
+        XCTAssertTrue(scale.zoom.isHidden)
+        inspector.openPointSearch()
+        XCTAssertEqual((map.navigationController?.viewControllers.last as? InspectorToolsScreen)?.page, .mapSearch)
+        inspector.selectTab(0)
+        inspector.openMapPreferences()
+        XCTAssertEqual((map.navigationController?.viewControllers.last as? InspectorToolsScreen)?.page, .mapSettings)
+        XCTAssertEqual(inspector.selectedIndex, 0)
+        XCTAssertFalse(runtime.hasConsent)
+    }
+
     @MainActor func testIndependentHostStartsInToolsWithoutProviderOrConsentChanges() throws {
         let runtime = try PuntiviaLocation.configure()
         let before = runtime.recentDiagnostics.count

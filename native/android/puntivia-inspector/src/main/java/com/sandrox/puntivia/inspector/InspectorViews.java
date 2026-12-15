@@ -43,6 +43,7 @@ final class InspectorViews {
     final View disclosure, recenter, north;
     final View[] tab = new View[4];
     final InspectorDock dockSurface;
+    final InspectorMapActions mapActions;
     private int activeTab = -1;
     final Typeface serif, italic, displaySerif;
     // Instrument Serif has no tabular figures; reserve it for branding and use native serif measurements.
@@ -123,16 +124,16 @@ final class InspectorViews {
         toolbar.setClipChildren(false);
         toolbar.setClipToPadding(false);
         toolbar.setTag("puntivia.toolbar");
-        toolbar.setPadding(dp(19), 0, dp(18), 0);
+        toolbar.setPadding(dp(16), 0, dp(16), 0);
 
-        addBrand(toolbar, 29);
+        mapActions = new InspectorMapActions(this);
         toolbarParams = new FrameLayout.LayoutParams(MATCH_PARENT, dp(48), Gravity.TOP);
         mapPage.addView(toolbar, toolbarParams);
 
         LinearLayout compass = column();
         compass.setGravity(Gravity.CENTER);
         makeAction(compass, "north", 25, canvas);
-        InspectorActionButton.style(compass, this, false, false, 25);
+        InspectorMapActions.surface(this, compass);
         TextView northLabel = text(8, accent, true);
         northLabel.setText("N");
         northLabel.setGravity(Gravity.CENTER);
@@ -285,12 +286,14 @@ final class InspectorViews {
         recenterLabel.setPadding(dp(6), 0, 0, 0);
         target.addView(recenterLabel);
         makeAction(target, "recenter", 24, pane);
-        InspectorActionButton.style(target, this, false, false, 24);
+        InspectorMapActions.surface(this, target);
         target.setElevation(dp(3));
         targetParams = new FrameLayout.LayoutParams(WRAP_CONTENT, dp(48), Gravity.BOTTOM | Gravity.END);
         targetParams.rightMargin = dp(16);
         mapPage.addView(target, targetParams);
         recenter = target;
+        target.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> mapActions.position());
+        toolbar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> mapActions.position());
         sheet = new SheetDetents(this);
 
         for (int i = 0; i < toolPages.length; i++) {
@@ -314,20 +317,21 @@ final class InspectorViews {
         drawingNote.setPadding(0, dp(6), 0, dp(10));
         drawingRename=icon(R.drawable.pv_edit,accent);InspectorActionButton.cardIcon(drawingRename,this);
         drawingRename.setTag("puntivia.drawingRename");drawingRename.setContentDescription(s(pv_drawing_rename));
-        LinearLayout drawingHeading=row();drawingHeading.setGravity(Gravity.CENTER_VERTICAL);drawingHeading.addView(drawingTitle,new LinearLayout.LayoutParams(0,-2,1));drawingHeading.addView(drawingRename,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        LinearLayout drawingHeading=row();drawingHeading.setGravity(Gravity.CENTER_VERTICAL);drawingHeading.addView(drawingTitle,new LinearLayout.LayoutParams(0,-2,1));drawingHeading.addView(drawingRename,new LinearLayout.LayoutParams(dp(48),dp(48)));
         drawingPanel.addView(drawingHeading); drawingPanel.addView(drawingNote);
         drawingSave = button(pv_drawing_done, "mapSaveGeometry", () -> {});
         drawingCancel = button(pv_cancel, "mapCancelGeometry", () -> {});
         drawingAdd = button(pv_add_center, "addCenter", () -> {});
         drawingUndo = button(pv_undo_vertex, "undoVertex", () -> {});
         for (TextView button : new TextView[]{drawingSave, drawingCancel, drawingAdd, drawingUndo}) {
-            button.setMinHeight(dp(44)); InspectorActionButton.style(button, this, false, false, 22);
+            button.setMinHeight(dp(48)); InspectorActionButton.style(button, this, false, false, 22);
         }
         InspectorActionButton.style(drawingAdd, this, false, false, 10,InspectorActionButton.Elevation.EMBEDDED);
         InspectorActionButton.style(drawingSave, this, true, false, 22,InspectorActionButton.Elevation.NAVIGATION);
         InspectorActionButton.style(drawingCancel, this, false, false, 22,InspectorActionButton.Elevation.NAVIGATION);
         InspectorActionButton.style(drawingUndo, this, false, false, 22,InspectorActionButton.Elevation.NAVIGATION);
-        toolbar.addView(new View(context), new LinearLayout.LayoutParams(0, 1, 1));
+        InspectorMapActions.surface(this, drawingCancel);
+        InspectorMapActions.surface(this, drawingUndo);
         toolbar.addView(drawingCancel);
         LinearLayout.LayoutParams undoBounds = new LinearLayout.LayoutParams(-2, -2); undoBounds.leftMargin = dp(6); toolbar.addView(drawingUndo, undoBounds); LinearLayout.LayoutParams saveMargin = new LinearLayout.LayoutParams(-2, -2); saveMargin.leftMargin = dp(6);
         toolbar.addView(drawingSave, saveMargin);
@@ -353,7 +357,7 @@ final class InspectorViews {
                 dockSurface.setLayoutParams(dockParams);
             }
         });
-        card.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { positionControl(); sheet.resized(); });
+        card.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { mapActions.position(); positionControl(); sheet.resized(); });
         mapPage.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             int width = Math.min(dp(490), Math.max(1, r - l - dp(32)));
             if (cardParams.width != width) {
@@ -460,7 +464,7 @@ final class InspectorViews {
         drawingCrosshair.setVisibility(editing ? View.VISIBLE : View.GONE);
         drawingSave.setVisibility(editing ? View.VISIBLE : View.GONE); drawingCancel.setVisibility(editing ? View.VISIBLE : View.GONE); drawingUndo.setVisibility(editing ? View.VISIBLE : View.GONE);
         card.setVisibility(editing ? View.GONE : View.VISIBLE);
-        toolbar.getChildAt(1).setVisibility(editing ? View.GONE : View.VISIBLE);
+        mapActions.editing(editing);
         if (editing) {
             north.setVisibility(View.GONE); drawingTitle.setText(editor.title()); drawingNote.setText(editor.detail());
             drawingSave.setText(s(editor.editsStar()?pv_save:pv_drawing_done)); drawingSave.setEnabled(editor.canSave()); drawingUndo.setEnabled(editor.canUndo());

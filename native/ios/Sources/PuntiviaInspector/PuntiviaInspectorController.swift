@@ -468,15 +468,19 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         if result == nil { detail.lookupNearby() }
     }
     private var mapPointSearch: InspectorPlaceSearch?
-    func openPointSearch(_ place: InspectorPlace) {
+    func openMapPreferences() {
+        mapNavigation.pushViewController(InspectorToolsScreen(owner: self, page: .mapSettings), animated: true)
+        refresh()
+    }
+    func openPointSearch(_ place: InspectorPlace? = nil) {
         let detail = InspectorToolsScreen(owner: self, page: .mapSearch)
         if let search = mapPointSearch { detail.placeSearch = search }
         else { mapPointSearch = detail.placeSearch; detail.placeSearch.centerDraftID = "mapSearchCenter" }
-        if detail.placeSearch.center?.id != place.id {
+        if let place, detail.placeSearch.center?.id != place.id {
             detail.placeSearch.edited(); detail.placeSearch.center = place
             placeDrafts["mapSearchCenter"] = InspectorPlaceDraft(owner: self, place: place)
         }
-        detail.placeSearch.scope = 0
+        if place != nil { detail.placeSearch.scope = 0 }
         mapNavigation.pushViewController(detail, animated: true)
         refresh()
     }

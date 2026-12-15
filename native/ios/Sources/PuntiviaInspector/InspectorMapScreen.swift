@@ -9,6 +9,7 @@ import SwiftUI
     private let slot = UIView(), toolbar = UIStackView(), sheet = InspectorMapSheet()
     private let notification = InspectorNotification()
     private var notificationHost: UIHostingController<InspectorNotificationView>?
+    private let actions = InspectorMapActions()
     private let toolbarFade = CAGradientLayer()
     private let blank = UIStackView(), blankTitle = UILabel(), blankNote = UILabel(), needle = UIImageView()
     private let readings = InspectorMapReadings()
@@ -131,10 +132,13 @@ import SwiftUI
         toolbar.spacing = 8
         toolbar.alignment = .center
         toolbar.accessibilityIdentifier = "puntivia.toolbar"
-        toolbar.addArrangedSubview(InspectorStyle.brand())
-        toolbar.addArrangedSubview(UIView())
+        actions.install(toolbar: toolbar, north: north, recenter: recenter, in: view,
+            openSearch: { [weak self] in self?.owner.openPointSearch() },
+            openSettings: { [weak self] in self?.owner.openMapPreferences() },
+            adjustScale: { [weak self] in self?.zoom(by: $0) })
+        actions.labels(t)
         for button in [drawingCancel, drawingSave, drawingAdd, drawingUndo] {
-            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 48).isActive = true
         }
         for button in [drawingCancel, drawingUndo, drawingSave] { toolbar.addArrangedSubview(button) }
         drawingCancel.addAction(UIAction { [weak self] _ in self?.drawing?.cancelDrawing() }, for: .touchUpInside)
@@ -295,9 +299,9 @@ import SwiftUI
             gradient.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             gradient.topAnchor.constraint(equalTo: view.topAnchor),
             gradient.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            toolbar.topAnchor.constraint(equalTo: safe.topAnchor, constant: 4), toolbar.heightAnchor.constraint(equalToConstant: 44),
-            toolbar.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: 19),
-            toolbar.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -18),
+            toolbar.topAnchor.constraint(equalTo: safe.topAnchor, constant: 4), toolbar.heightAnchor.constraint(equalToConstant: 48),
+            toolbar.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: 16),
+            toolbar.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -16),
             sheet.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
             sheet.widthAnchor.constraint(lessThanOrEqualTo: safe.widthAnchor, constant: -32),
             sheet.widthAnchor.constraint(lessThanOrEqualToConstant: 490), width,
@@ -327,7 +331,7 @@ import SwiftUI
         toolbarFade.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: toolbar.frame.maxY + 45)
         toolbarFade.colors = [paper.cgColor, paper.withAlphaComponent(0.70).cgColor, paper.withAlphaComponent(0).cgColor]
         toolbarFade.locations = [0,0.48,1]
-        north.setNeedsUpdateConfiguration()
+        positionScaleControls()
         positionMapControls()
         scheduleFocus()
     }
@@ -335,7 +339,8 @@ import SwiftUI
         let landscape = view.bounds.width > view.bounds.height
         let constraints = [recenterToSheet!, recenterBesideSheet!, recenterToDrawing!]
         let selected = editing ? recenterToDrawing! : landscape ? recenterBesideSheet! : recenterToSheet!
-        for constraint in constraints where constraint !== selected { constraint.isActive = false }
+        guard !selected.isActive else { return }
+        for constraint in constraints where constraint !== selected && constraint.isActive { constraint.isActive = false }
         selected.isActive = true
     }
     private func positionMapControls() {
@@ -791,6 +796,28 @@ import SwiftUI
         UIPasteboard.general.string = InspectorCoordinateText.format(selected)
         notifyCopied()
     }
+    private func positionScaleControls() {
+        let available = min(sheet.frame.minY, recenter.frame.minY) - toolbar.frame.maxY
+        actions.updateScale(map?.isReady == true && drawing == nil ? map?.zoomLevel : nil,
+            availableHeight: available, portrait: view.bounds.height > view.bounds.width)
+    }
+
+    private func zoom(by step: Double) {
+        guard let map, map.isReady, drawing == nil, let level = map.zoomLevel else { return }
+        do {
+            let anchor = visibleMapAnchor
+            guard let point = try map.coordinate(at: anchor) else {
+                showNotification(t("map_anchor_unavailable"), kind: .error)
+                return
+            }
+            try map.moveCamera(to: point, zoom: min(22, max(4, level + step)), anchor: anchor)
+            centerOnNextFix = false
+            pendingFocus = nil
+        } catch let error as LocationProblem {
+            showNotification(t.problem(error), kind: .error)
+        } catch { showNotification(error.localizedDescription, kind: .error) }
+    }
+
     @objc private func resetNorth() { map?.resetNorth(); updateCompass() }
     private func updateCompass() {
         let zoom = map?.zoomLevel.map { String(format: "%g", $0) } ?? t("unknown")
@@ -803,6 +830,7 @@ import SwiftUI
                           height: max(0, sheet.frame.minY - toolbar.frame.maxY))
         reticle.place(at: centre, visibleArea: area)
         north.isHidden = map == nil || drawing != nil
+        positionScaleControls()
         let degrees = map?.northAngle ?? 0
         needle.transform = CGAffineTransform(rotationAngle: degrees * .pi / 180)
         north.accessibilityValue = "\(Int(degrees.rounded()))°"
@@ -883,6 +911,8 @@ import SwiftUI
         map?.setLabelLanguage(t.usesChineseLabels ? .chinese : .english)
         map?.setDarkAppearance(traitCollection.userInterfaceStyle == .dark)
         north.accessibilityLabel = t("north_reset")
+        actions.labels(t)
+        north.setNeedsUpdateConfiguration()
         render()
     }
     private func renderRoute(_ route: InspectorRoutePlan?) {
@@ -930,9 +960,9 @@ import SwiftUI
                 }
             } catch let error as LocationProblem { mapError = error } catch { mapError = LocationProblem("drawingFailed", stage: "drawing") }
         }
-        (toolbar.arrangedSubviews.first as? UIStackView)?.arrangedSubviews.last?.isHidden = editing
+        actions.editing(editing)
         drawingPanel.isHidden = !editing; drawingSave.isHidden = !editing; drawingCancel.isHidden = !editing; drawingUndo.isHidden = !editing
-        sheet.isHidden = editing; north.isHidden = editing
+        sheet.isHidden = editing; north.isHidden = editing || map == nil
         positionRecenter(editing: editing)
         if let drawing, editing {
             drawingTitle.text = drawing.displayName

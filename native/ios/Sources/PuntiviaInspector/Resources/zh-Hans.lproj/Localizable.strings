@@ -1533,3 +1533,7 @@
 "comparison_current" = "当前";
 "comparison_draft" = "草稿";
 "map_consent_gate" = "使用这项地图工具前，请先查看位置隐私授权。";
+"map_zoom_in" = "放大地图";
+"map_zoom_out" = "缩小地图";
+"map_anchor_unavailable" = "暂时无法读取地图中心点，请在地图就绪后重试。";
+"map_search_action" = "搜索地点或地址";

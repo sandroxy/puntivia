@@ -32,7 +32,7 @@ final class InspectorMapReadings {
         axesCaption = u.text(11, u.sub, true);
         coordinateHeading.addView(axesCaption, new LinearLayout.LayoutParams(0,WRAP_CONTENT,1));
         addressLink = u.text(12,u.accent,false); addressLink.setText(pv_map_address_details);
-        addressLink.setGravity(Gravity.CENTER_VERTICAL); addressLink.setMinHeight(u.dp(44));
+        addressLink.setGravity(Gravity.CENTER_VERTICAL); addressLink.setMinHeight(u.dp(48));
         addressLink.setPadding(u.dp(4),0,0,0);
         android.graphics.drawable.Drawable arrow = u.context.getDrawable(R.drawable.pv_chevron).mutate();
         arrow.setTint(u.accent); arrow.setBounds(0,0,u.dp(10),u.dp(10));
@@ -44,7 +44,7 @@ final class InspectorMapReadings {
         for (int i = 0; i < 2; i++) {
             LinearLayout row = u.row(); axes[i] = u.text(12, u.sub, false); axes[i].setSingleLine(true);
             row.addView(axes[i], new LinearLayout.LayoutParams(u.dp(38), WRAP_CONTENT));
-            values[i] = u.text(15, u.ink, true); values[i].setTypeface(Typeface.MONOSPACE); values[i].setSingleLine(true);
+            values[i] = u.text(20, u.ink, true); values[i].setTypeface(Typeface.MONOSPACE); values[i].setSingleLine(true);
             values[i].addOnLayoutChangeListener((view,l,t,r,b,ol,ot,or,ob) -> fitCoordinate((TextView)view));
             row.addView(values[i],new LinearLayout.LayoutParams(0,WRAP_CONTENT,1)); words.addView(row);
         }
@@ -52,7 +52,7 @@ final class InspectorMapReadings {
         copy = u.icon(R.drawable.pv_copy, u.ink); copy.setPadding(u.dp(14), u.dp(14), u.dp(14), u.dp(14));
         InspectorActionButton.style(copy,u,false,false,10,InspectorActionButton.Elevation.EMBEDDED); copy.setFocusable(true);
         copy.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-        coordinateValues.addView(copy, u.square(44)); coordinates.addView(coordinateValues);
+        coordinateValues.addView(copy, u.square(48)); coordinates.addView(coordinateValues);
         empty = u.text(13, u.muted, false); empty.setText(pv_no_fix);
         addressRow = u.row();
         TextView addressLabel = u.text(12, u.sub, false); addressLabel.setText(pv_map_address_details);
@@ -61,14 +61,14 @@ final class InspectorMapReadings {
         addressRow.addView(addressText,new LinearLayout.LayoutParams(0,WRAP_CONTENT,1));
         LinearLayout.LayoutParams addressArrow = u.square(12); addressArrow.leftMargin = u.dp(8);
         addressRow.addView(u.icon(R.drawable.pv_chevron,u.sub),addressArrow);
-        addressRow.setMinimumHeight(u.dp(44)); addressRow.setGravity(Gravity.CENTER_VERTICAL);
+        addressRow.setMinimumHeight(u.dp(48)); addressRow.setGravity(Gravity.CENTER_VERTICAL);
         u.makeAction(addressRow, "addressDetails", 0, android.graphics.Color.TRANSPARENT);
         essentials = new Facts(false); observations = new Facts(false); technical = new Facts(true);
-        rangeActions = u.row(); rangeActions.setGravity(Gravity.CENTER_VERTICAL); rangeActions.setMinimumHeight(u.dp(44));
+        rangeActions = u.row(); rangeActions.setGravity(Gravity.CENTER_VERTICAL); rangeActions.setMinimumHeight(u.dp(48));
         rangeActions.setTag("puntivia.referenceRange");
         TextView rangeLabel = u.text(14,u.ink,false); rangeLabel.setText(pv_map_reference_range);
         rangeActions.addView(rangeLabel,new LinearLayout.LayoutParams(0,WRAP_CONTENT,1));
-        radius = u.text(13,u.accent,true); radius.setGravity(Gravity.CENTER); radius.setMinHeight(u.dp(44)); radius.setPadding(u.dp(8),0,u.dp(8),0);
+        radius = u.text(13,u.accent,true); radius.setGravity(Gravity.CENTER); radius.setMinHeight(u.dp(48)); radius.setPadding(u.dp(8),0,u.dp(8),0);
         u.makeAction(radius,"radiusValue",10,android.graphics.Color.TRANSPARENT);
         InspectorActionButton.style(radius,u,false,false,10,InspectorActionButton.Elevation.EMBEDDED); rangeActions.addView(radius);
         range = new InspectorSwitch(u); range.setTag("puntivia.rangeToggle"); range.setContentDescription(u.s(pv_map_reference_range));
@@ -99,7 +99,7 @@ final class InspectorMapReadings {
     }
     private TextView button(int text, String tag) {
         TextView button = u.text(13, u.ink, true); button.setText(text); button.setTag("puntivia." + tag);
-        button.setGravity(Gravity.CENTER); button.setMinHeight(u.dp(44)); button.setFocusable(true);
+        button.setGravity(Gravity.CENTER); button.setMinHeight(u.dp(48)); button.setFocusable(true);
         button.setPadding(u.dp(10), u.dp(9), u.dp(10), u.dp(9));
         InspectorActionButton.style(button, u, false, false, 10, InspectorActionButton.Elevation.EMBEDDED);
         return button;
@@ -164,7 +164,7 @@ final class InspectorMapReadings {
         float measured = value.getPaint().measureText(value.getText().toString());
         if (available <= 0 || measured <= 0) return;
         float scale = value.getResources().getDisplayMetrics().scaledDensity;
-        float size = Math.max(10 * scale, Math.min(15 * scale, value.getTextSize() * available / measured));
+        float size = Math.max(10 * scale, Math.min(20 * scale, value.getTextSize() * available / measured));
         if (Math.abs(size - value.getTextSize()) > .1f) value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,size);
     }
     void starLabel(int label, boolean saved) {

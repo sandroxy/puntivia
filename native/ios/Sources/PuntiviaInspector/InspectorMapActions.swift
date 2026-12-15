@@ -1,0 +1,112 @@
+import UIKit
+
+/// The search and compass live outside the map's gesture surface. Scale controls yield to the sheet.
+@MainActor final class InspectorMapActions {
+    let search = UIButton(type: .system)
+    let settings = UIButton(type: .system)
+    let zoom = UIStackView()
+    private let plus = UIButton(type: .system)
+    private let minus = UIButton(type: .system)
+    private let compassSpace = UIView()
+    private var plates: [(UIVisualEffectView, UIView)] = []
+
+    func install(toolbar: UIStackView, north: UIButton, recenter: UIButton, in view: UIView,
+                 openSearch: @escaping () -> Void, openSettings: @escaping () -> Void,
+                 adjustScale: @escaping (Double) -> Void) {
+        search.accessibilityIdentifier = "puntivia.mapSearch"
+        settings.accessibilityIdentifier = "puntivia.mapOptions"
+        search.addAction(UIAction { _ in openSearch() }, for: .touchUpInside)
+        settings.addAction(UIAction { _ in openSettings() }, for: .touchUpInside)
+        search.contentHorizontalAlignment = .leading
+        search.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        search.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        for item in [search, settings, compassSpace] { toolbar.addArrangedSubview(item) }
+        // Hidden arranged subviews must be free to collapse while drawing.
+        for constraint in [settings.widthAnchor.constraint(equalToConstant: 48),
+                           compassSpace.widthAnchor.constraint(equalToConstant: 49)] {
+            constraint.priority = .init(999)
+            constraint.isActive = true
+        }
+        for item in [search, settings] {
+            item.heightAnchor.constraint(equalToConstant: 48).isActive = true
+            InspectorStyle.action(item, radius: 24, fontSize: 14)
+        }
+        zoom.axis = .vertical
+        zoom.distribution = .fillEqually
+        zoom.translatesAutoresizingMaskIntoConstraints = false
+        zoom.isHidden = true
+        view.addSubview(zoom)
+        for (button, step, id) in [(plus, 1.0, "mapZoomIn"), (minus, -1.0, "mapZoomOut")] {
+            button.accessibilityIdentifier = "puntivia." + id
+            button.setImage(UIImage(systemName: step > 0 ? "plus" : "minus"), for: .normal)
+            button.tintColor = .pvInk
+            button.addAction(UIAction { _ in adjustScale(step) }, for: .touchUpInside)
+            zoom.addArrangedSubview(button)
+        }
+        NSLayoutConstraint.activate([
+            zoom.topAnchor.constraint(equalTo: toolbar.bottomAnchor, constant: 12),
+            zoom.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -16),
+            zoom.widthAnchor.constraint(equalToConstant: 48),
+            zoom.heightAnchor.constraint(equalToConstant: 96)
+        ])
+        for control in [search, settings, north, recenter, zoom] {
+            let plate = UIVisualEffectView()
+            plate.isUserInteractionEnabled = false
+            plate.isAccessibilityElement = false
+            plate.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            plate.frame = control.bounds
+            plate.clipsToBounds = true
+            plate.layer.cornerRadius = 24
+            plate.layer.borderWidth = 0.5
+            control.insertSubview(plate, at: 0)
+            plates.append((plate, control))
+        }
+        refreshMaterial()
+        NotificationCenter.default.addObserver(self, selector: #selector(refreshMaterial),
+            name: UIAccessibility.reduceTransparencyStatusDidChangeNotification, object: nil)
+    }
+
+    @objc private func refreshMaterial() {
+        let solid = UIAccessibility.isReduceTransparencyEnabled
+        for (plate, control) in plates {
+            if solid { plate.effect = nil }
+            else if #available(iOS 26.0, *) { plate.effect = UIGlassEffect() }
+            else { plate.effect = UIBlurEffect(style: .systemMaterial) }
+            plate.contentView.backgroundColor = UIColor.pvGlassSolid.withAlphaComponent(solid ? 1 : 0.60)
+            plate.layer.borderColor = UIColor.pvControlLine.resolvedColor(with: control.traitCollection).cgColor
+        }
+    }
+
+    func labels(_ t: InspectorText) {
+        var field = UIButton.Configuration.plain()
+        field.image = UIImage(systemName: "magnifyingglass")
+        field.imagePadding = 9
+        field.contentInsets = .init(top: 0, leading: 14, bottom: 0, trailing: 8)
+        field.title = t("map_search_action")
+        field.titleLineBreakMode = .byTruncatingTail
+        search.configuration = field
+        search.accessibilityLabel = t("map_search_action")
+        var layers = UIButton.Configuration.plain()
+        layers.image = UIImage(systemName: "square.3.layers.3d")
+        settings.configuration = layers
+        settings.accessibilityLabel = t("map_settings")
+        plus.accessibilityLabel = t("map_zoom_in")
+        minus.accessibilityLabel = t("map_zoom_out")
+        refreshMaterial()
+    }
+
+    func editing(_ editing: Bool) {
+        for control in [search, settings, compassSpace] { control.isHidden = editing }
+        if editing { zoom.isHidden = true }
+    }
+
+    func updateScale(_ level: Double?, availableHeight: CGFloat, portrait: Bool) {
+        guard let level, !search.isHidden, availableHeight >= 120, portrait else {
+            zoom.isHidden = true
+            return
+        }
+        plus.isEnabled = level < 22
+        minus.isEnabled = level > 4
+        zoom.isHidden = false
+    }
+}

@@ -30,4 +30,8 @@
     <string name="pv_comparison_current">Current</string>
     <string name="pv_comparison_draft">Draft</string>
     <string name="pv_map_consent_gate">Review location privacy before opening this map tool.</string>
+    <string name="pv_map_zoom_in">Zoom in</string>
+    <string name="pv_map_zoom_out">Zoom out</string>
+    <string name="pv_map_anchor_unavailable">The visible map center is unavailable. Try again when the map is ready.</string>
+    <string name="pv_map_search_action">Find a place</string>
 </resources>

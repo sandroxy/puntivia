@@ -27,6 +27,43 @@ public final class InspectorWorkspaceLayoutTest {
         @Override protected boolean allowsConfigurationTests() { return true; }
         @Override protected Boolean inspectorDarkAppearance() { return true; }
     }
+    @Test public void mapControlsStayOnMapAndYieldToDrawing() {
+        try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
+            Host host = lifecycle.get();
+            InspectorViews ui = host.ui;
+            ui.tab[0].performClick();
+            for (int width : new int[]{320, 390}) {
+                int w = ui.dp(width), h = ui.dp(844);
+                ui.root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+                ui.root.layout(0, 0, w, h);
+                assertTrue(ui.mapActions.search.getWidth() >= ui.dp(150));
+                assertEquals(ui.dp(48), ui.mapActions.settings.getWidth());
+                assertEquals(View.GONE, ui.mapActions.zoom.getVisibility());
+                checkBounds(ui.toolbar, "toolbar");
+                ui.mapActions.camera(true, 22);
+                assertFalse(ui.mapActions.plus.isEnabled());
+                assertTrue(ui.mapActions.minus.isEnabled());
+                ui.mapActions.camera(true, 4);
+                assertTrue(ui.mapActions.plus.isEnabled());
+                assertFalse(ui.mapActions.minus.isEnabled());
+                ui.mapActions.editing(true);
+                assertEquals(View.GONE, ui.mapActions.zoom.getVisibility());
+                assertEquals(View.GONE, ui.mapActions.settings.getVisibility());
+                ui.mapActions.editing(false);
+                ui.mapActions.camera(false, Float.NaN);
+            }
+            assertTrue(ui.mapActions.search.performClick());
+            assertEquals(InspectorTools.Page.MAP_SEARCH, host.tools.page);
+            assertTrue(ui.tab[0].isSelected());
+            ui.tab[0].performClick();
+            assertTrue(ui.mapActions.settings.performClick());
+            assertEquals(InspectorTools.Page.MAP_SETTINGS, host.tools.page);
+            assertTrue(ui.tab[0].isSelected());
+            assertFalse(host.runtime.hasConsent());
+        }
+    }
+
     @Test public void routeInputLayoutKeepsBothEndsAndTheActiveMode() {
         try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
             Host host = lifecycle.get();

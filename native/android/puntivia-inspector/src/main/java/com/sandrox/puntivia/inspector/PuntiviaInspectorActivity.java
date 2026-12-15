@@ -312,6 +312,10 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             expanded = show;
             render();
         });
+        ui.mapActions.search.setOnClickListener(v -> openMapContext(InspectorTools.Page.MAP_SEARCH));
+        ui.mapActions.settings.setOnClickListener(v -> openMapContext(InspectorTools.Page.MAP_SETTINGS));
+        ui.mapActions.plus.setOnClickListener(v -> zoomBy(1));
+        ui.mapActions.minus.setOnClickListener(v -> zoomBy(-1));
         ui.recenter.setOnClickListener(v -> recenter());
         ui.north.setOnClickListener(v -> {
             if (map != null)
@@ -991,6 +995,25 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         return Math.max(0L, (System.currentTimeMillis() - timestamp) / 1000);
     }
 
+    /** Keep the geographic point between the toolbar and the sheet fixed while changing scale. */
+    private void zoomBy(int step) {
+        if (map == null || !map.isReady() || drawing != null) return;
+        try {
+            android.graphics.Point anchor = ui.focusAnchor();
+            GeoPoint point = map.coordinateAt(anchor);
+            if (point == null) {
+                notification.show(ui.toolbar, InspectorNotification.Kind.ERROR, ui.s(pv_map_anchor_unavailable));
+                return;
+            }
+            float zoom = Math.max(4, Math.min(22, map.zoomLevel() + step));
+            map.moveCamera(point, zoom, anchor, false);
+            centerOnNextFix = false;
+            pendingFocus = null;
+        } catch (LocationProblem error) {
+            notification.show(ui.toolbar, InspectorNotification.Kind.ERROR, fmt.problem(error));
+        }
+    }
+
     private void updateCompass() {
         if (ui == null)
             return;
@@ -1005,6 +1028,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         ui.needle.setRotation(angle);
         ui.north.setContentDescription(ui.s(pv_north_reset) + " · " + Math.round(angle) + "°");
         ui.north.setVisibility(map == null || drawing != null ? View.GONE : View.VISIBLE);
+        boolean zoomable = drawing == null && map != null && map.isReady();
+        ui.mapActions.camera(zoomable, zoomable ? map.zoomLevel() : Float.NaN);
     }
 
     private android.graphics.Point projected(GeoPoint point) {

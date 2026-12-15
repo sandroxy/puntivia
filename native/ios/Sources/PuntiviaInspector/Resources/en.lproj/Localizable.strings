@@ -1533,3 +1533,7 @@
 "comparison_current" = "Current";
 "comparison_draft" = "Draft";
 "map_consent_gate" = "Review location privacy before opening this map tool.";
+"map_zoom_in" = "Zoom in";
+"map_zoom_out" = "Zoom out";
+"map_anchor_unavailable" = "The visible map center is unavailable. Try again when the map is ready.";
+"map_search_action" = "Find a place";

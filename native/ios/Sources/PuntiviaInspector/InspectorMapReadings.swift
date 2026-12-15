@@ -34,14 +34,14 @@ import UIKit
     addressLink.imageEdgeInsets = .init(top: 0, left: 6, bottom: 0, right: -6)
     addressLink.contentEdgeInsets = .init(top: 0, left: 4, bottom: 0, right: 6)
     addressLink.accessibilityIdentifier = "puntivia.addressDetailsLink"
-    let linkHeight = addressLink.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
+    let linkHeight = addressLink.heightAnchor.constraint(greaterThanOrEqualToConstant: 48)
     linkHeight.priority = .init(999); linkHeight.isActive = true
     addressLink.isHidden = true
     coordinate.addArrangedSubview(coordinateHeading)
     for (axis, number) in zip(axes, numbers) {
       axis.font = InspectorStyle.text(12)
       number.textColor = .pvInk; number.adjustsFontForContentSizeCategory = true
-      number.adjustsFontSizeToFitWidth = true; number.minimumScaleFactor = 0.7
+      number.adjustsFontSizeToFitWidth = true; number.minimumScaleFactor = 0.55
       let row = UIStackView(arrangedSubviews: [axis, number]); row.alignment = .firstBaseline
       let width = axis.widthAnchor.constraint(equalToConstant: 38); width.isActive = true; axisWidths.append(width)
       lines.addArrangedSubview(row)
@@ -51,7 +51,7 @@ import UIKit
     coordinate.addArrangedSubview(coordinateValues)
     copy.setImage(InspectorStyle.icon("copy", size: 17), for: .normal)
     copy.contentEdgeInsets = .zero
-    NSLayoutConstraint.activate([copy.widthAnchor.constraint(equalToConstant: 44), copy.heightAnchor.constraint(equalToConstant: 44)])
+    NSLayoutConstraint.activate([copy.widthAnchor.constraint(equalToConstant: 48), copy.heightAnchor.constraint(equalToConstant: 48)])
     lines.isAccessibilityElement = true; lines.accessibilityTraits = .staticText
     empty.numberOfLines = 0; empty.font = InspectorStyle.text(13); empty.textColor = .pvMuted
     rangeActions.alignment = .center; rangeActions.spacing = 12
@@ -73,9 +73,9 @@ import UIKit
       button.contentEdgeInsets = .init(top: 10, left: 8, bottom: 10, right: 8)
       placeActions.addArrangedSubview(button)
     }
-    let touchHeight = rangeActions.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
+    let touchHeight = rangeActions.heightAnchor.constraint(greaterThanOrEqualToConstant: 48)
     touchHeight.priority = .init(999); touchHeight.isActive = true
-    let radiusHeight = radius.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
+    let radiusHeight = radius.heightAnchor.constraint(greaterThanOrEqualToConstant: 48)
     radiusHeight.priority = .init(999); radiusHeight.isActive = true
     for title in [observationTitle, technicalTitle] {
       title.font = InspectorStyle.text(12, .semibold); title.textColor = .pvSub
@@ -106,7 +106,7 @@ import UIKit
       caption.text = text("geo_axes") + "  ·  " + point.coordinateSystem.displayName
       for (i, v) in [point.longitude, point.latitude].enumerated() {
         axes[i].text = text(i == 0 ? "longitude" : "latitude")
-        numbers[i].font = InspectorStyle.monospaced(15, .medium)
+        numbers[i].font = InspectorStyle.monospaced(20, .medium)
         numbers[i].text = String(format: "%.6f°", v)
       }
       let axisWidth = axes.map { ($0.text! as NSString).size(withAttributes: [.font: $0.font!]).width }.max()! + 10
