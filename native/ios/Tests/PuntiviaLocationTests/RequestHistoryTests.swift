@@ -50,11 +50,11 @@ final class RequestHistoryTests: XCTestCase {
         history.bind(id,attempt:7,configuration:nil)
         XCTAssertEqual(history.activeIDs(attempt:7),[id])
         history.finish(id,state:.failed,error:LocationProblem("firstFixTimeout",stage:"firstFix"))
-        XCTAssertTrue(values.isEmpty())
+        XCTAssertTrue(values.isEmpty)
         await fulfillment(of:[received],timeout:1)
         XCTAssertEqual(values.first?.state,.waiting);XCTAssertNil(values.first?.endedAt)
         XCTAssertEqual(values.last?.state,.failed);XCTAssertEqual(values.last?.callbackCount,0)
-        XCTAssertTrue(history.activeIDs(attempt:7).isEmpty());subscription.close();history.clear()
+        XCTAssertTrue(history.activeIDs(attempt:7).isEmpty);subscription.close();history.clear()
     }
     @MainActor func testClosedObserverAndConsentRevisionSuppressQueuedValues() async {
         let history = RequestHistory(), received = expectation(description:"New generation")
