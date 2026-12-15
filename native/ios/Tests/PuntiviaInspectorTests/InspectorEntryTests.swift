@@ -1,8 +1,44 @@
 import PuntiviaInspector
 import PuntiviaLocation
 import XCTest
+import UIKit
 
 final class InspectorEntryTests: XCTestCase {
+    @MainActor func testDockMaterialAndHitRegionsAtNarrowAndRegularWidths() throws {
+        let runtime = try PuntiviaLocation.configure()
+        let inspector = PuntiviaInspectorController(runtime: runtime, locale: Locale(identifier: "en"))
+        defer { inspector.disconnect() }
+        inspector.loadViewIfNeeded()
+        let dock = try XCTUnwrap(inspector.view.subviews.first { $0.accessibilityIdentifier == "puntivia.dock" } as? UIStackView)
+        let backing = try XCTUnwrap(dock.subviews.compactMap { $0 as? UIVisualEffectView }.first)
+        XCTAssertFalse(backing.isUserInteractionEnabled)
+        if UIAccessibility.isReduceTransparencyEnabled {
+            XCTAssertNil(backing.effect)
+        } else if #available(iOS 26.0, *) {
+            XCTAssertTrue(backing.effect is UIGlassEffect)
+        } else {
+            XCTAssertTrue(backing.effect is UIBlurEffect)
+        }
+        for width in [CGFloat(320), 390] {
+            inspector.view.frame = CGRect(x: 0, y: 0, width: width, height: 844)
+            inspector.view.setNeedsLayout()
+            inspector.view.layoutIfNeeded()
+            XCTAssertEqual(dock.bounds.width, min(360, width - 32), accuracy: 1)
+            XCTAssertEqual(dock.bounds.height, 64, accuracy: 1)
+            XCTAssertEqual(backing.frame, dock.bounds)
+            XCTAssertEqual(dock.arrangedSubviews.count, 4)
+            for (index, view) in dock.arrangedSubviews.enumerated() {
+                let button = try XCTUnwrap(view as? UIButton)
+                XCTAssertFalse(button.configuration?.title?.isEmpty ?? true)
+                XCTAssertNotNil(button.configuration?.image)
+                XCTAssertEqual(button.accessibilityTraits.contains(.selected), index == inspector.selectedIndex)
+                XCTAssertGreaterThanOrEqual(button.bounds.width, 44)
+                XCTAssertGreaterThanOrEqual(button.bounds.height, 44)
+                XCTAssertTrue(dock.hitTest(button.center, with: nil) === button)
+            }
+        }
+    }
+
     @MainActor func testIndependentHostStartsInToolsWithoutProviderOrConsentChanges() throws {
         let runtime = try PuntiviaLocation.configure()
         let before = runtime.recentDiagnostics.count
