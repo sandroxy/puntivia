@@ -174,4 +174,13 @@
     <string name="pv_history_event_conflict">定位配置冲突</string>
     <string name="pv_history_event_background">未启用后台定位模式</string>
     <string name="pv_history_event_timeout_invalid">定位等待时限无效</string>
+    <string name="pv_track_review">轨迹回看</string>
+    <string name="pv_track_play">播放</string>
+    <string name="pv_track_pause">暂停</string>
+    <string name="pv_track_seek">回放进度</string>
+    <string name="pv_track_interpolated">插值</string>
+    <string name="pv_track_observed">采样</string>
+    <string name="pv_track_unavailable">保留记录中没有可连续回放的两个采样点。</string>
+    <string name="pv_track_stats">%1$d / %2$d 条记录可回放 · %3$d 段</string>
+    <string name="pv_track_note">仅使用展开时本次请求仍保留的连续采样。按点间直线距离估算，跳过中断，插值位置仅供回看。</string>
 </resources>

@@ -3,6 +3,27 @@ import SQLite3
 @testable import PuntiviaInspector
 
 final class InspectorHistoryDatabaseTests: XCTestCase {
+    func testPlaybackUsesRetainedRequestOrderAcrossPagesAndCutsMissingEdges() throws {
+        let db = try InspectorHistoryDatabase(url: nil)
+        var rows = [InspectorHistoryRecord]()
+        for i in 0..<60 {
+            let fields = ["session":"a", "attempt":i < 5 ? "1" : "2", "sequence":String(i < 8 ? i + 1 : i + 2),
+                          "requestIDs":"a:request:1", "sampledAtMs":String(i * 1000), "coordinateSystem":"wgs84",
+                          "latitude":"0", "longitude":"0", "floor":i < 10 ? "1" : "2"]
+            rows.append(record("row" + String(i), time: 100, outcome: i == 2 ? "coordinateRejected" : "fixAccepted", fields: fields))
+        }
+        try db.append(rows, now: 100)
+        let track = try db.track(request: "a:request:1", now: 101)
+        XCTAssertEqual(track.retained, 60)
+        XCTAssertEqual(track.measured, 59)
+        XCTAssertEqual(track.sections, 5)
+        XCTAssertEqual(track.playback?.durationMs, 54000)
+        XCTAssertEqual(try track.playback?.frame(at: 1000).sampledAtMs, 3000)
+        XCTAssertEqual(track.distanceMeters, 0)
+        XCTAssertNil(try db.track(request: "b:request:1", now: 101).playback)
+        XCTAssertNil(try db.track(request: "a:request:1", now: 700000000).playback)
+        XCTAssertEqual(try db.track(request: "a:request:1", now: 101).retained, 60)
+    }
     private func record(_ id: String, time: Int64, outcome: String = "fixAccepted", fields: [String: String] = [:]) -> InspectorHistoryRecord {
         InspectorHistoryRecord(id: id, receivedAtMs: time, outcome: outcome, fields: fields,
             arguments: ["fixture": "requested"], actual: ["fixture": "readback"])

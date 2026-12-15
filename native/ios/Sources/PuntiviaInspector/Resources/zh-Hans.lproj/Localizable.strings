@@ -1458,6 +1458,15 @@
 "history_first_fix" = "首个采用结果";
 "history_callbacks_count" = "收到回包";
 "history_delivered_count" = "交付结果";
+"track_review" = "轨迹回看";
+"track_play" = "播放";
+"track_pause" = "暂停";
+"track_seek" = "回放进度";
+"track_interpolated" = "插值";
+"track_observed" = "采样";
+"track_unavailable" = "保留记录中没有可连续回放的两个采样点。";
+"track_stats" = "%ld / %ld 条记录可回放 · %ld 段";
+"track_note" = "仅使用展开时本次请求仍保留的连续采样。按点间直线距离估算，跳过中断，插值位置仅供回看。";
 "history_request_samples" = "关联定位记录";
 "history_no_events" = "没有保留的关键事件";
 "history_events_hint" = "只保留启停、超时、鉴权等关键事件；定位回包在关联记录中查看。";

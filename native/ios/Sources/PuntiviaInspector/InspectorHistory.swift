@@ -2,11 +2,18 @@ import Foundation
 import PuntiviaLocation
 import SwiftUI
 
-private final class InspectorHistoryWorker {
-    let url: URL?
-    var database: InspectorHistoryDatabase?
+/// SQLite is confined to this worker's serial queue, including first open and final release.
+private final class InspectorHistoryWorker: @unchecked Sendable {
+    let queue = DispatchQueue(label: "puntivia.inspector.history", qos: .utility)
+    private let url: URL?
+    private var database: InspectorHistoryDatabase?
+    func close() {
+        dispatchPrecondition(condition: .onQueue(queue))
+        database = nil
+    }
     init(url: URL?) { self.url = url }
     func open() throws -> InspectorHistoryDatabase {
+        dispatchPrecondition(condition: .onQueue(queue))
         if let database { return database }
         let value = try InspectorHistoryDatabase(url: url); database = value; return value
     }
@@ -14,13 +21,12 @@ private final class InspectorHistoryWorker {
 
 /// The standalone inspector persists observations. Embedded inspectors own only an in-memory connection.
 @MainActor final class InspectorHistory {
-    static let session = UUID().uuidString
+    nonisolated static let session = UUID().uuidString
     let persistent: Bool
     lazy var all = query()
     lazy var requests = query(requests: true)
     private struct Reader { weak var value: InspectorHistoryQuery? }
     private var readers = [Reader]()
-    private let queue = DispatchQueue(label: "puntivia.inspector.history", qos: .utility)
     private let worker: InspectorHistoryWorker
     var taskForObservation: ((ProviderObservation, ProviderConfiguration?) -> String?)?
     private(set) var writeError: String?
@@ -61,14 +67,22 @@ private final class InspectorHistoryWorker {
     }
     func read(filter: InspectorHistoryFilter,offset: Int,metadataOnly: Bool,completion: @escaping (Result<InspectorHistoryDatabase.Page,Error>) -> Void) {
         guard !closed else { return }; let worker = worker
-        queue.async { [weak self] in
+        worker.queue.async { [weak self] in
             let result = Result { try worker.open().read(filter: filter,offset: offset,now: Self.now(),metadataOnly: metadataOnly) }
+            DispatchQueue.main.async { guard let self, !self.closed else { return }; completion(result) }
+        }
+    }
+    func track(request: String, completion: @escaping (Result<InspectorTrack,Error>) -> Void) {
+        guard !closed else { return }
+        let worker = worker
+        worker.queue.async { [weak self] in
+            let result = Result { try worker.open().track(request: request, now: Self.now()) }
             DispatchQueue.main.async { guard let self, !self.closed else { return }; completion(result) }
         }
     }
     func events(attemptKey: String?,completion: @escaping (Result<[InspectorHistoryRecord],Error>) -> Void) {
         let worker = worker
-        queue.async { [weak self] in
+        worker.queue.async { [weak self] in
             let result = Result { try worker.open().events(attemptKey: attemptKey,now: Self.now()) }
             DispatchQueue.main.async { guard let self, !self.closed else { return }; completion(result) }
         }
@@ -119,7 +133,7 @@ private final class InspectorHistoryWorker {
     private func perform(_ operation: @escaping (InspectorHistoryDatabase) throws -> Void, finished: (() -> Void)? = nil) {
         guard !closed else { return }
         let worker = worker
-        queue.async { [weak self] in
+        worker.queue.async { [weak self] in
             let result = Result { try operation(worker.open()) }
             DispatchQueue.main.async {
                 guard let self, !self.closed else { return }
@@ -168,12 +182,12 @@ private final class InspectorHistoryWorker {
         guard !closed else { return }
         observer?.close(); observer = nil; requestObserver?.close(); eventObserver?.close(); journalWork?.cancel(); flushJournal(); closed = true
         let worker = worker, remaining = pending; pending.removeAll()
-        queue.async {
+        worker.queue.async {
             if !remaining.isEmpty {
                 do { let database = try worker.open(); try database.append(remaining, now: Self.now()) }
                 catch { NSLog("Puntivia history close: %@", String(describing: error)) }
             }
-            worker.database = nil
+            worker.close()
         }
     }
 }

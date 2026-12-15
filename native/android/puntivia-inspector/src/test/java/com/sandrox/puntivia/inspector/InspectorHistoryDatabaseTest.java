@@ -14,6 +14,35 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(manifest = Config.NONE, sdk = 28)
 public final class InspectorHistoryDatabaseTest {
+    @Test public void playbackUsesRetainedRequestOrderAcrossPagesAndCutsMissingEdges() throws Exception {
+        try (InspectorHistoryDatabase database = new InspectorHistoryDatabase(null)) {
+            List<InspectorHistoryDatabase.Record> rows = new ArrayList<>();
+            for (int i = 0; i < 60; i++) {
+                Map<String,String> f = new HashMap<>();
+                f.put("attempt",i < 5 ? "1" : "2");
+                f.put("sequence",String.valueOf(i < 8 ? i + 1 : i + 2));
+                f.put("session","a");
+                f.put("requestIDs","a:request:1");
+                f.put("sampledAtMs",String.valueOf(i * 1000));
+                f.put("coordinateSystem","wgs84");
+                f.put("latitude","0");
+                f.put("longitude","0");
+                f.put("floor",i < 10 ? "1" : "2");
+                rows.add(record("row"+i,100,i == 2 ? "coordinateRejected" : "fixAccepted",f));
+            }
+            database.append(rows,100);
+            InspectorTrack result = database.track("a:request:1",101);
+            assertEquals(60,result.retained);
+            assertEquals(59,result.measured);
+            assertEquals(5,result.sections);
+            assertEquals(54000,result.playback.durationMs);
+            assertEquals(3000,result.playback.frameAt(1000).sampledAtMs);
+            assertEquals(Double.valueOf(0),result.distanceMeters);
+            assertNull(database.track("b:request:1",101).playback);
+            assertNull(database.track("a:request:1",700000000).playback);
+            assertEquals(60,database.track("a:request:1",101).retained);
+        }
+    }
     @Rule public TemporaryFolder directory = new TemporaryFolder();
     private InspectorHistoryDatabase.Record record(String id, long time, String outcome, Map<String,String> fields) {
         return new InspectorHistoryDatabase.Record(id, time, outcome, fields,

@@ -1458,6 +1458,15 @@
 "history_first_fix" = "First accepted fix";
 "history_callbacks_count" = "Callbacks";
 "history_delivered_count" = "Delivered fixes";
+"track_review" = "Track review";
+"track_play" = "Play";
+"track_pause" = "Pause";
+"track_seek" = "Playback position";
+"track_interpolated" = "Interpolated";
+"track_observed" = "Sample";
+"track_unavailable" = "No two retained samples form a timed segment.";
+"track_stats" = "%ld of %ld records in playback · segments %ld";
+"track_note" = "Uses consecutive samples retained for this request when opened. Distance is estimated between fixes. Breaks are skipped. Interpolated positions are for review only.";
 "history_request_samples" = "Linked observations";
 "history_no_events" = "No retained key events";
 "history_events_hint" = "Only lifecycle, timeout and authentication events are kept here. See linked observations for location callbacks.";

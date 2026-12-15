@@ -174,4 +174,13 @@
     <string name="pv_history_event_conflict">Location configuration conflict</string>
     <string name="pv_history_event_background">Background location mode is missing</string>
     <string name="pv_history_event_timeout_invalid">Location timeout is invalid</string>
+    <string name="pv_track_review">Track review</string>
+    <string name="pv_track_play">Play</string>
+    <string name="pv_track_pause">Pause</string>
+    <string name="pv_track_seek">Playback position</string>
+    <string name="pv_track_interpolated">Interpolated</string>
+    <string name="pv_track_observed">Sample</string>
+    <string name="pv_track_unavailable">No two retained samples form a timed segment.</string>
+    <string name="pv_track_stats">%1$d of %2$d records in playback · segments %3$d</string>
+    <string name="pv_track_note">Uses consecutive samples retained for this request when opened. Distance is estimated between fixes. Breaks are skipped. Interpolated positions are for review only.</string>
 </resources>

@@ -298,6 +298,26 @@ final class InspectorHistoryDatabase {
         sqlite3_finalize(query)
         for id in remove { try bound("DELETE FROM \(table) WHERE id=?",[id]) }
     }
+    func track(request: String, now: Int64) throws -> InspectorTrack {
+        let query = try statement("""
+            SELECT o.payload FROM observations o JOIN observation_requests r ON r.observation=o.id
+            WHERE r.request=? AND o.received>=? ORDER BY o.rowid
+            """)
+        defer { sqlite3_finalize(query) }
+        sqlite3_bind_text(query, 1, request, -1, transient)
+        sqlite3_bind_int64(query, 2, now - limits.ageMs)
+        var reader = try InspectorTrack.Reader(capacity: limits.count)
+        let decoder = JSONDecoder()
+        var code = sqlite3_step(query)
+        while code == SQLITE_ROW {
+            let payload = Data(String(cString: sqlite3_column_text(query, 0)).utf8)
+            try reader.accept(decoder.decode(InspectorHistoryRecord.self, from: payload))
+            code = sqlite3_step(query)
+        }
+        guard code == SQLITE_DONE else { throw failure(code) }
+        return try reader.finish()
+    }
+
     func events(attemptKey: String?, now: Int64) throws -> [InspectorHistoryRecord] {
         try expireJournal("request_events", now: now)
         let query = try statement("SELECT payload FROM request_events" + (attemptKey == nil ? "" : " WHERE attempt=?") + " ORDER BY received DESC,id DESC LIMIT 2000")

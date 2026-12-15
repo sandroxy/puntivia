@@ -253,6 +253,16 @@ final class InspectorHistoryDatabase implements AutoCloseable {
         }
         for(String id:remove)database.delete(table,"id=?",new String[]{id});
     }
+    InspectorTrack track(String request, long now) throws JSONException {
+        InspectorTrack.Reader reader = new InspectorTrack.Reader(maxCount);
+        try (Cursor rows = database.rawQuery("SELECT o.payload FROM observations o JOIN observation_requests r"
+                + " ON r.observation=o.id WHERE r.request=? AND o.received>=? ORDER BY o.rowid",
+                new String[]{request, Long.toString(now - ageMs)})) {
+            while (rows.moveToNext()) reader.accept(Record.parse(rows.getString(0)));
+        }
+        return reader.finish();
+    }
+
     List<Record> events(String attemptKey,long now) throws JSONException {
         expireJournal("request_events",now);
         List<Record> result=new ArrayList<>();

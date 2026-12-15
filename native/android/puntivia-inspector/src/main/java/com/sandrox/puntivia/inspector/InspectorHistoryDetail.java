@@ -58,6 +58,22 @@ final class InspectorHistoryDetail {
         fact(status,pv_history_callbacks_count,f.getOrDefault("callbackCount",s(pv_history_not_recorded)));fact(status,pv_history_delivered_count,f.getOrDefault("deliveredCount",s(pv_history_not_recorded)));
         if(f.containsKey("errorCode"))note(host.fmt.eventName(f.get("errorCode"))+(f.containsKey("nativeCode")?" · "+f.get("nativeCode"):""));
         layout.gap(layout.page,12);layout.row(layout.panel(),"historyRequestSamples",s(pv_history_request_samples),"",R.drawable.pv_chevron,()->tools.openRequestHistory(r));
+        if ("watch".equals(f.get("profile"))) {
+            layout.gap(layout.page,12);
+            LinearLayout group = layout.panel();
+            InspectorToolLayout.Row row = layout.row(group,"trackReview",s(pv_track_review),"",R.drawable.pv_down,() -> {});
+            LinearLayout slot = layout.u.column();
+            group.addView(slot);
+            row.view.setOnClickListener(v -> {
+                boolean open = slot.getChildCount() == 0;
+                row.icon.setImageResource(open ? R.drawable.pv_up : R.drawable.pv_down);
+                if (open) {
+                    LinearLayout body = layout.u.column();
+                    slot.addView(body);
+                    InspectorTrackPlayer.load(body,host,layout,r.id);
+                } else slot.removeAllViews();
+            });
+        }
         layout.section(pv_history_events);events(layout.page,new HashSet<>(Arrays.asList(f.getOrDefault("attemptKeys","").split("\n"))));
     }
     private String time(String value){return value==null?s(pv_history_not_recorded):text.date(Long.parseLong(value),true);}

@@ -158,6 +158,7 @@ import SwiftUI
         }
         .buttonStyle(InspectorRowStyle()).toolPanel().padding(.top, 12).accessibilityIdentifier(
             "puntivia.historyRequestSamples")
+        if fields["profile"] == "watch" { InspectorTrackReview(screen: screen, request: record.id).id(record.id) }
         UI.section(t("history_events"))
         InspectorHistoryEventList(
             screen: screen, attempts: Set((fields["attemptKeys"] ?? "").split(separator: "\n").map(String.init)))
