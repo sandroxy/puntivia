@@ -1,7 +1,7 @@
 import SwiftUI
 
 @MainActor enum InspectorToolComponents {
-  static let rowHorizontalInset: CGFloat = 16
+  static let rowHorizontalInset: CGFloat = 0
   static func font(_ size: CGFloat, _ weight: UIFont.Weight = .regular) -> Font {
     Font(InspectorStyle.text(size, weight))
   }
@@ -23,10 +23,11 @@ import SwiftUI
   }
   static func section(_ name: String, aside: String? = nil) -> some View {
     HStack {
-      Text(name).font(font(12, .semibold))
+      Text(name).font(Font(InspectorStyle.display(22, chinese: name.unicodeScalars.contains { $0.value >= 0x3400 })))
+        .foregroundColor(color(.pvInk)).fixedSize(horizontal: false, vertical: true)
       Spacer()
-      if let aside { Text(aside).font(Font(InspectorStyle.monospaced(10))) }
-    }.foregroundColor(color(.pvSub)).padding(.top, 22).padding(.bottom, 9)
+      if let aside { Text(aside).font(Font(InspectorStyle.monospaced(12))) }
+    }.foregroundColor(color(.pvSub)).padding(.top, 26).padding(.bottom, 10)
   }
   static func hero(_ title: String, seconds: String, caption: String, crs: String? = nil)
     -> some View
@@ -40,7 +41,7 @@ import SwiftUI
           Text(title).font(font(home ? 18 : 12, .semibold))
           Spacer()
           if let crs {
-            Text(crs).font(Font(InspectorStyle.monospaced(10)))
+            Text(crs).font(Font(InspectorStyle.monospaced(12)))
           } else {
             icon("chevron", 14).frame(width: 28, height: 28).overlay(
               Circle().stroke(.white.opacity(0.34)))
@@ -79,7 +80,7 @@ import SwiftUI
       VStack(alignment: .leading, spacing: 3) {
         Text(name).font(font(15, .medium))
         if let status, !status.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { Text(status).font(font(12, .medium)).foregroundColor(.accentColor) }
-        if let hint, !hint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { Text(hint).font(font(12)).foregroundColor(color(.pvSub)) }
+        if let hint, !hint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { Text(hint).font(font(13)).foregroundColor(color(.pvSub)) }
       }
       Spacer(minLength: 0)
       if !value.isEmpty {
@@ -99,12 +100,12 @@ import SwiftUI
       if let image { icon(image, 18).frame(width: 20) }
       VStack(alignment: .leading, spacing: 4) {
         Text(title).font(font(15, .semibold))
-        if let hint { Text(hint).font(font(12)).foregroundColor(color(.pvSub)) }
+        if let hint { Text(hint).font(font(13)).foregroundColor(color(.pvSub)) }
       }
       Spacer(minLength: 0)
-    }.foregroundColor(destructive ? color(.pvDestructive) : .accentColor)
+    }.foregroundColor(destructive ? color(.pvDestructive) : color(.pvInk))
       .modifier(InspectorRowPadding()).padding(.vertical, 13).frame(minHeight: 52)
-      .background(color(.pvButtonSurface)).clipShape(Rectangle()).contentShape(Rectangle())
+      .clipShape(Rectangle()).contentShape(Rectangle())
   }
   static func primary(_ title: String) -> some View {
     Text(title).font(font(14, .semibold)).multilineTextAlignment(.center)
@@ -118,7 +119,7 @@ import SwiftUI
         if let hint { Text(hint).font(font(11)).foregroundColor(color(.pvMuted)) }
       }
       Spacer(minLength: 0)
-      Text(value).font(font(14, .medium)).foregroundColor(color(.pvInk)).multilineTextAlignment(.trailing)
+      Text(value).font(font(14, .medium)).monospacedDigit().fixedSize(horizontal: false, vertical: true).foregroundColor(color(.pvInk)).multilineTextAlignment(.trailing)
     }.padding(.horizontal, rowHorizontalInset).padding(.vertical, 11).frame(minHeight: 40)
   }
   static func action(_ title: String, icon image: String? = nil, destructive: Bool = false) -> some View {
@@ -152,7 +153,7 @@ import SwiftUI
         path.move(to: .init(x: x, y: 26))
         path.addLine(to: .init(x: x, y: end ? 9 : major ? 14 : 20))
         ctx.stroke(
-          path, with: .color(color(end ? .pvAccent : major ? .pvMuted : .pvLine)), lineWidth: 1)
+          path, with: .color(color(end ? .pvEtch : major ? .pvMuted : .pvLine)), lineWidth: 1)
       }
       var base = Path()
       base.move(to: .init(x: 0, y: 26))
@@ -183,8 +184,12 @@ private struct InspectorPanelSurface: ViewModifier {
   let radius: CGFloat
   let border: Bool
   @ViewBuilder func body(content: Content) -> some View {
-    if sheet { content.background(Color(uiColor: fill).padding(.horizontal, -20)) }
-    else {
+    if sheet { content }
+    else if fill === UIColor.pvSurface && (radius == 16 || radius == 0) {
+      content.overlay(alignment: .bottom) {
+        if border { InspectorToolComponents.separator(inset: 0).allowsHitTesting(false) }
+      }
+    } else {
       let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
       content.background(Color(uiColor: fill), in: shape).clipShape(shape)
         .overlay(shape.strokeBorder(Color(uiColor: line).opacity(0.55), lineWidth: border ? 0.5 : 0))
@@ -207,7 +212,7 @@ private struct InspectorPanelSurface: ViewModifier {
         if let status { Text(status).font(InspectorToolComponents.font(12, .medium)).foregroundColor(accent) }
         if let hint { Text(hint).font(InspectorToolComponents.font(12)).foregroundColor(Color(uiColor: .pvSub)) }
       }
-    }.toggleStyle(SwitchToggleStyle(tint: accent)).modifier(InspectorRowPadding()).padding(.vertical, 12)
+    }.toggleStyle(SwitchToggleStyle(tint: Color(uiColor: .pvSwitchOn))).modifier(InspectorRowPadding()).padding(.vertical, 12)
       .frame(minHeight: 52).accessibilityIdentifier("puntivia." + id)
   }
 }

@@ -13,7 +13,7 @@ import SwiftUI
                 Text(state.kind == .circle ? t("circle_radius") + (state.circleRadius.map { " · " + String(format: "%g", $0) } ?? "") : t("drawing_adjust_vertex") + " · " + String(state.vertices.count)).font(UI.font(13, .semibold))
                 Spacer()
                 Image(systemName: "chevron.down").font(UI.font(12))
-            }.frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+            }.frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
         }.disabled(state.savingDrawing || (state.kind != .circle && state.vertices.isEmpty)).buttonStyle(InspectorRowStyle())
             .foregroundColor(Color(uiColor: owner.display.accent)).accessibilityIdentifier("puntivia.drawingVertices")
         .sheet(isPresented: $vertices) {
@@ -25,7 +25,7 @@ import SwiftUI
                     }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.vertex\(index)")
                         .overlay(alignment: .trailing) {
                             Button { state.removeVertex(index); if state.vertices.isEmpty { vertices = false } } label: {
-                                UI.icon("trash", 20).frame(width: 44).frame(minHeight: 44, maxHeight: .infinity)
+                                UI.icon("trash", 20).frame(width: 48).frame(minHeight: 48, maxHeight: .infinity)
                                     .contentShape(Rectangle()).foregroundColor(UI.color(.pvDestructive))
                             }.buttonStyle(InspectorRowStyle(fillsSheet: false))
                                 .accessibilityLabel(t("remove_object")).accessibilityIdentifier("puntivia.removeVertex\(index)")

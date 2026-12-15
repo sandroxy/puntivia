@@ -9,6 +9,20 @@ import android.widget.TextView;
 final class InspectorOptics {
     enum Material { CANVAS, FACE, GLASS, BOOKMARK }
     enum Mark { GAUGE, GRID, PIN, PATH, SHAPES, GLOBE }
+    /** A one-pixel divider does not change the layout or the touchable width. */
+    static Drawable rule(int color, int thickness) {
+        return new Drawable() {
+            final Paint paint = new Paint();
+            { paint.setColor(color); }
+            @Override public void draw(Canvas canvas) {
+                Rect r = getBounds();
+                canvas.drawRect(r.left, r.bottom - thickness, r.right, r.bottom, paint);
+            }
+            @Override public void setAlpha(int value) { paint.setAlpha(value); invalidateSelf(); }
+            @Override public void setColorFilter(ColorFilter filter) { paint.setColorFilter(filter); invalidateSelf(); }
+            @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+        };
+    }
     static int etch(InspectorViews u) { return u.dark ? 0xffd6b58e : 0xff795735; }
     static TextView title(InspectorViews u, String text, int size) {
         TextView result = u.text(size,u.ink,false);

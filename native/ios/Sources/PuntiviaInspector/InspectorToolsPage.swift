@@ -235,7 +235,7 @@ import SwiftUI
               Spacer()
               Text("#\(id)  " + t.clock(entry.recordedAt) + (open ? "  −" : "  +")).font(
                 Font(InspectorStyle.monospaced(10)))
-            }.frame(minHeight: 44).contentShape(Rectangle())
+            }.frame(minHeight: 48).contentShape(Rectangle())
           }
           if open {
             ForEach(group.indices, id: \.self) { i in

@@ -29,7 +29,7 @@ import SwiftUI
                     UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
                     if root { screen.owner.leaveInspector() } else { screen.back() }
                 } label: {
-                    InspectorToolComponents.icon("back", 20).frame(width: 44, height: 44)
+                    InspectorToolComponents.icon("back", 20).frame(width: 48, height: 48)
                         .modifier(InspectorButtonSurface(radius: 14, elevation: .navigation))
                 }.accessibilityIdentifier("puntivia.back").accessibilityLabel(parent)
             }
@@ -38,10 +38,11 @@ import SwiftUI
                     Text(parent).font(InspectorToolComponents.font(11.5))
                         .foregroundColor(InspectorToolComponents.color(.pvSub)).lineLimit(1)
                 }
-                Text(title).font(screen.page == .history || screen.page == .settings
-                    ? Font(InspectorStyle.display(root ? 29 : 24, chinese: t.usesChineseLabels))
-                    : InspectorToolComponents.font(root ? 26 : 22, .semibold))
-                    .tracking(-0.7).lineLimit(2).accessibilityAddTraits(.isHeader).accessibilityIdentifier("puntivia.pageTitle")
+                Text(title).font(screen.selectionTitle == nil
+                    ? Font(InspectorStyle.display(root ? 32 : 26, chinese: t.usesChineseLabels))
+                    : InspectorToolComponents.font(21, .semibold))
+                    .lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader).accessibilityIdentifier("puntivia.pageTitle")
             }.frame(maxWidth: .infinity, alignment: .leading)
             actions().fixedSize(horizontal: true, vertical: false)
         }.padding(.horizontal, 16).padding(.vertical, 6).frame(minHeight: 59)
@@ -81,8 +82,8 @@ import SwiftUI
                     showsMenu = true
                 } label: {
                     Image(systemName: "ellipsis").font(.system(size: 18, weight: .semibold))
-                        .frame(width: 44, height: 44)
-                        .modifier(InspectorButtonSurface(radius: 22, elevation: .navigation))
+                        .frame(width: 48, height: 48)
+                        .modifier(InspectorButtonSurface(radius: 10, elevation: .navigation))
                 }.accessibilityLabel(t("more_actions")).accessibilityIdentifier("puntivia.moreActions")
             } else {
                 ForEach(secondary) { item in action(item, primary: false) }
@@ -111,7 +112,7 @@ import SwiftUI
         Button(action: item.invoke) {
             ZStack {
               Group {
-                if let icon = item.icon { Image(systemName: icon).font(.system(size: 18, weight: .medium)).frame(width: 44) }
+                if let icon = item.icon { Image(systemName: icon).font(.system(size: 18, weight: .medium)).frame(width: 48) }
                 else {
                     ZStack {
                         if let reference = item.widthReference { Text(reference).hidden().accessibilityHidden(true) }
@@ -120,8 +121,8 @@ import SwiftUI
                 }
               }.opacity(item.loading ? 0 : 1)
               if item.loading { ProgressView().tint(Color(uiColor: primary ? palette.onAccent : palette.accent)) }
-            }.frame(minHeight: 44)
-                .modifier(InspectorButtonSurface(primary: primary, destructive: item.destructive, radius: 22, elevation: .navigation))
+            }.frame(minHeight: 48)
+                .modifier(InspectorButtonSurface(primary: primary, destructive: item.destructive, radius: 10, elevation: .navigation))
         }.disabled(!item.enabled).allowsHitTesting(!item.loading).accessibilityLabel(item.title)
             .accessibilityValue(item.loading ? t("query_loading") : "").accessibilityIdentifier("puntivia." + item.id)
     }

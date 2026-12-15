@@ -34,6 +34,9 @@ extension UIColor {
   static let pvSurface = themed(0xF5F6F0, 0x1C2B30)
   static let pvInk = themed(0x182E32, 0xEEEDE3)
   static let pvMuted = themed(0x4A605F, 0xA8B9B4)
+  static let pvControlLine = themed(0x627773, 0x8FA6A2)
+  static let pvWarning = themed(0x78531C, 0xE4BF75)
+  static let pvInfo = themed(0x245C6F, 0xA3CEDC)
   static let pvLine = themed(0xB8C8C4, 0x39494A)
   // Neutral equivalents of the established SwiftUI disabled appearance, shared with UIKit.
   static let pvDisabledFill = themed(0xDEE5E0, 0x29373A)
@@ -164,9 +167,9 @@ extension UIColor {
       let inactive = !control.isEnabled && control.configuration?.showsActivityIndicator != true
       if !control.isEnabled { control.transform = .identity }
       elevation(control, active: !inactive, pressed: control.isHighlighted)
-      if !elevated { control.layer.shadowOpacity = 0 }
-      let fill: UIColor = inactive ? .pvDisabledFill : primary ? accent : .pvButtonSurface
-      let ink: UIColor = inactive ? .pvDisabledInk : primary ? accent.pvForeground : accent
+      if !elevated || !primary { control.layer.shadowOpacity = 0 }
+      let fill: UIColor = inactive ? .pvDisabledFill : primary ? accent : .clear
+      let ink: UIColor = inactive ? .pvDisabledInk : primary ? accent.pvForeground : .pvInk
       var config = control.configuration ?? .plain()
       config.baseBackgroundColor = fill; config.baseForegroundColor = ink
       config.background = .clear()
@@ -174,7 +177,7 @@ extension UIColor {
       config.background.backgroundColorTransformer = .init { _ in fill }
       config.background.cornerRadius = radius; config.cornerStyle = .fixed
       config.background.strokeWidth = primary ? 0 : 0.5
-      config.background.strokeColor = (inactive ? UIColor.pvDisabledLine : .pvLine).withAlphaComponent(0.65)
+      config.background.strokeColor = (inactive ? UIColor.pvDisabledLine : .pvControlLine)
       config.imageColorTransformer = .init { _ in ink }
       config.activityIndicatorColorTransformer = .init { _ in ink }
       config.titleTextAttributesTransformer = .init { attributes in
@@ -188,9 +191,9 @@ extension UIColor {
       button.removeAction(identifiedBy: identifier, for: events)
       button.addAction(UIAction(identifier: identifier) { action in
         guard let control = action.sender as? UIButton else { return }
-        UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.14,
+        UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.10,
                        delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]) {
-          control.transform = pressed && control.isEnabled && !UIAccessibility.isReduceMotionEnabled ? .init(scaleX: 0.98, y: 0.98) : .identity
+          control.transform = pressed && control.isEnabled && !UIAccessibility.isReduceMotionEnabled ? .init(scaleX: 0.985, y: 0.985) : .identity
         }
       }, for: events)
     }

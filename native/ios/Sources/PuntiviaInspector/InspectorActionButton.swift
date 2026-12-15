@@ -25,10 +25,10 @@ import UIKit
       guard isHighlighted != oldValue else { return }
       let changes = {
         self.transform = self.isHighlighted && self.isEnabled && !UIAccessibility.isReduceMotionEnabled
-          ? CGAffineTransform(scaleX: 0.98, y: 0.98) : .identity
+          ? CGAffineTransform(scaleX: 0.985, y: 0.985) : .identity
         self.updateColors()
       }
-      UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.14,
+      UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.10,
                      delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut], animations: changes)
     }
   }
@@ -45,13 +45,13 @@ import UIKit
   }
   private func updateColors() {
     let accent = (tintColor ?? .pvAccent).resolvedColor(with: traitCollection)
-    let foreground = primary ? accent.pvForeground : accent
+    let foreground: UIColor = primary ? accent.pvForeground : .pvInk
     setTitleColor(foreground, for: .normal); setTitleColor(foreground, for: .highlighted)
     setTitleColor(.pvDisabledInk, for: .disabled)
     imageView?.tintColor = isEnabled ? foreground : .pvDisabledInk
-    backgroundColor = iconOnly ? (isHighlighted && isEnabled ? .pvWash : .clear) : !isEnabled ? .pvDisabledFill : primary ? accent : .pvButtonSurface
-    InspectorStyle.elevation(self, active: isEnabled && elevated, pressed: isHighlighted)
+    backgroundColor = iconOnly ? (isHighlighted && isEnabled ? .pvWash : .clear) : !isEnabled ? .pvDisabledFill : primary ? accent : .clear
+    InspectorStyle.elevation(self, active: isEnabled && elevated && primary, pressed: isHighlighted)
     layer.borderWidth = primary || iconOnly ? 0 : 0.5
-    layer.borderColor = (isEnabled ? UIColor.pvLine : .pvDisabledLine).withAlphaComponent(0.65).resolvedColor(with: traitCollection).cgColor
+    layer.borderColor = (isEnabled ? UIColor.pvControlLine : .pvDisabledLine).resolvedColor(with: traitCollection).cgColor
   }
 }

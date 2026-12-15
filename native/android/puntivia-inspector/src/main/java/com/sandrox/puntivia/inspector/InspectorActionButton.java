@@ -44,7 +44,7 @@ final class InspectorActionButton extends Button {
     }
     static void style(View control, InspectorViews ui, boolean primary, boolean destructive, int radius, Elevation elevation) {
         int color = destructive ? ui.bad : ui.accent;
-        int foreground = primary ? InspectorPalette.foreground(color) : color;
+        int foreground = primary ? InspectorPalette.foreground(color) : destructive ? ui.bad : ui.ink;
         ColorStateList ink = new ColorStateList(new int[][] {new int[] {-android.R.attr.state_enabled}, new int[] {}},
                 new int[] {ui.disabledInk, foreground});
         if (control instanceof TextView) {
@@ -56,13 +56,13 @@ final class InspectorActionButton extends Button {
             ((ImageView) control).clearColorFilter();
             ((ImageView) control).setImageTintList(ink);
         }
-        android.graphics.drawable.GradientDrawable fill = ui.shape(primary ? color : ui.tint, radius, false);
+        android.graphics.drawable.GradientDrawable fill = ui.shape(primary ? color : Color.TRANSPARENT, radius, false);
         fill.setColor(new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled}, new int[]{}},
-                new int[]{ui.disabledFill, primary ? color : ui.tint}));
+                new int[]{ui.disabledFill, primary ? color : Color.TRANSPARENT}));
         fill.setStroke(Math.max(1, ui.dp(1) / 2), new ColorStateList(new int[][]{
                 new int[]{-android.R.attr.state_enabled},
                 new int[]{android.R.attr.state_enabled, android.R.attr.state_focused}, new int[]{}},
-                new int[]{primary ? Color.TRANSPARENT : ui.disabledOutline, foreground, primary ? Color.TRANSPARENT : ui.outline}));
+                new int[]{primary ? Color.TRANSPARENT : ui.disabledOutline, ui.accent, primary ? Color.TRANSPARENT : ui.controlLine}));
         control.setBackgroundTintList(null);
         control.setBackground(fill);
         control.setForeground(new RippleDrawable(ColorStateList.valueOf(primary ? 0x28ffffff : 0x14000000),
@@ -74,8 +74,8 @@ final class InspectorActionButton extends Button {
         }
         StateListAnimator states = new StateListAnimator();
         states.addState(new int[]{-android.R.attr.state_enabled}, feedback(control, 1f, 0));
-        states.addState(new int[]{android.R.attr.state_enabled, android.R.attr.state_pressed}, feedback(control, .98f, ui.dp(elevation.pressedDp)));
-        states.addState(new int[]{}, feedback(control, 1f, ui.dp(elevation.restingDp)));
+        states.addState(new int[]{android.R.attr.state_enabled, android.R.attr.state_pressed}, feedback(control, .985f, primary ? ui.dp(elevation.pressedDp) : 0));
+        states.addState(new int[]{}, feedback(control, 1f, primary ? ui.dp(elevation.restingDp) : 0));
         control.setStateListAnimator(states);
     }
 
@@ -83,13 +83,13 @@ final class InspectorActionButton extends Button {
         AnimatorSet animation = new AnimatorSet();
         animation.playTogether(ObjectAnimator.ofFloat(control, View.SCALE_X, scale),
                 ObjectAnimator.ofFloat(control, View.SCALE_Y, scale), ObjectAnimator.ofFloat(control, "elevation", elevation));
-        animation.setDuration(140); animation.setInterpolator(new DecelerateInterpolator());
+        animation.setDuration(100); animation.setInterpolator(new DecelerateInterpolator());
         return animation;
     }
 
     static void dialog(Button button, InspectorViews ui, boolean primary, boolean destructive) {
         boolean filled = primary && !destructive;
-        style(button, ui, filled, destructive, 24, Elevation.EMBEDDED);
+        style(button, ui, filled, destructive, 10, Elevation.EMBEDDED);
         button.setAllCaps(false); button.setTextSize(16);
         button.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         button.setMinWidth(0); button.setMinimumWidth(0);
@@ -98,7 +98,7 @@ final class InspectorActionButton extends Button {
         int ink = destructive ? ui.bad : filled ? ui.palette.onAccent : ui.ink;
         int[][] states = {new int[]{-android.R.attr.state_enabled}, new int[]{}};
         button.setTextColor(new ColorStateList(states, new int[]{ui.disabledInk, ink}));
-        android.graphics.drawable.GradientDrawable fill = ui.shape(ui.wash, 24, false);
+        android.graphics.drawable.GradientDrawable fill = ui.shape(ui.wash, 10, false);
         fill.setColor(new ColorStateList(states, new int[]{ui.disabledFill, filled ? ui.accent : ui.wash}));
         button.setBackground(fill);
     }

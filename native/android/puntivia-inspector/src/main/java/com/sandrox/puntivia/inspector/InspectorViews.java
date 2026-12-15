@@ -24,7 +24,7 @@ final class InspectorViews {
     final boolean dark;
     final int pane, sub, wash, success, bad;
     final InspectorPalette palette;
-    final int ink, muted, accent, tint, canvas, surface, outline, dock, dockText, selectedColor;
+    final int ink, muted, accent, tint, canvas, surface, outline, controlLine, dock, dockText, selectedColor;
     final int disabledFill, disabledInk, disabledOutline;
     final FrameLayout root, body, mapPage, mapSlot;
     final InspectorToolSurface[] toolPages = new InspectorToolSurface[4];
@@ -77,6 +77,7 @@ final class InspectorViews {
         tint = palette.tint;
         canvas = dark ? 0xff111e22 : 0xffe6ebe6;
         surface = dark ? 0xff1c2b30 : 0xfff5f6f0;
+        controlLine = dark ? 0xff8fa6a2 : 0xff627773;
         outline = dark ? 0xff39494a : 0xffb8c8c4;
         dock = palette.dock;
         dockText = palette.dockText;

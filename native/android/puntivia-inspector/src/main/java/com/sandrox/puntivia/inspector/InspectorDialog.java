@@ -35,7 +35,7 @@ final class InspectorDialog extends Dialog {
         setCanceledOnTouchOutside(false);
         panel = ui.column();
         panel.setTag("puntivia.dialog");
-        panel.setBackground(ui.shape(ui.surface, 32, false));
+        panel.setBackground(ui.shape(ui.surface, 28, false));
         panel.setPadding(ui.dp(16), ui.dp(22), ui.dp(16), ui.dp(16));
         panel.setFocusableInTouchMode(true);
         heading = ui.text(19, ui.ink, true);

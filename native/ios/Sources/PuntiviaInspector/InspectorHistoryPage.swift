@@ -86,7 +86,7 @@ import SwiftUI
                         t("history_filters") + (history.scope.activeCount > 0 ? " (\(history.scope.activeCount))" : "")
                     ).monospacedDigit()
                     Image(systemName: "line.3.horizontal.decrease")
-                }.font(UI.font(14, .medium)).frame(minHeight: 44)
+                }.font(UI.font(14, .medium)).frame(minHeight: 48)
             }
             .accessibilityIdentifier("puntivia.historyFilter").accessibilityValue(history.category ?? "all")
         }
@@ -105,7 +105,7 @@ import SwiftUI
                 history.refresh()
             } label: {
                 Image(systemName: "arrow.clockwise").font(.system(size: 15, weight: .medium)).frame(
-                    width: 44, height: 44)
+                    width: 48, height: 48)
             }
             .disabled(history.loading).accessibilityLabel(t("history_refresh")).accessibilityIdentifier(
                 "puntivia.historyRefresh")

@@ -21,7 +21,7 @@ final class InspectorChoiceField {
         this.hints = hints; this.changed = changed;
         LinearLayout entry = layout.u.column();
         // A choice inside an existing group is a row, not another rounded card.
-        if (parent.getBackground() == null) entry.setBackground(layout.u.shape(layout.u.surface, 16, false));
+        if (parent.getBackground() == null) entry.setBackground(InspectorOptics.rule(layout.u.outline, 1));
         entry.setClipToOutline(true);
         entry.setTag(R.id.pv_group_surface,true);
         row = layout.row(entry, id, title, hint, R.drawable.pv_down, this::show);

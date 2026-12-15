@@ -61,7 +61,7 @@ import SwiftUI
                         UIPasteboard.general.string = point
                         screen.notification.show(t("copied"), kind: .success)
                     } label: {
-                        Image(systemName: "doc.on.doc").font(.system(size: 17)).frame(width: 44, height: 44)
+                        Image(systemName: "doc.on.doc").font(.system(size: 17)).frame(width: 48, height: 48)
                     }
                     .accessibilityLabel(t("history_copy")).accessibilityIdentifier("puntivia.historyCopy")
                 }

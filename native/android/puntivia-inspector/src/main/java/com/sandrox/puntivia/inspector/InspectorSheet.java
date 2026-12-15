@@ -56,8 +56,8 @@ final class InspectorSheet {
         panel = new Surface();
         dismissRequest = () -> panel.dismissAnimated();
         backdrop.setOnClickListener(view -> requestDismiss());
-        android.graphics.drawable.GradientDrawable background = ui.shape(ui.canvas, 24, false);
-        float radius = ui.dp(24);
+        android.graphics.drawable.GradientDrawable background = ui.shape(ui.surface, 28, false);
+        float radius = ui.dp(28);
         background.setCornerRadii(new float[]{radius, radius, radius, radius, 0, 0, 0, 0});
         panel.setBackground(background);
         panel.setPadding(ui.dp(20), 0, ui.dp(20), ui.dp(16));
@@ -80,9 +80,9 @@ final class InspectorSheet {
         View grip = new View(ui.context); grip.setBackground(ui.shape(ui.outline, 3, false));
         handle.addView(grip, new FrameLayout.LayoutParams(ui.dp(32), ui.dp(4), Gravity.CENTER));
         panel.addView(handle, new LinearLayout.LayoutParams(-1, ui.dp(28)));
-        TextView name = ui.text(21, ui.ink, true); name.setText(title);
+        TextView name = InspectorOptics.title(ui,title,23);
         titleView = name;
-        name.setGravity(Gravity.CENTER_VERTICAL); name.setMinHeight(ui.dp(44));
+        name.setGravity(Gravity.CENTER_VERTICAL); name.setMinHeight(ui.dp(48));
         name.setPadding(0, 0, 0, ui.dp(4));
         name.setTag("puntivia.sheetHeader");
         if (Build.VERSION.SDK_INT >= 28) name.setAccessibilityHeading(true);
@@ -149,9 +149,9 @@ final class InspectorSheet {
         titleView.setTextSize(17); titleView.setGravity(Gravity.CENTER);
         TextView cancel = headerAction(ui.s(R.string.pv_cancel), "sheetCancel", false, dialog::dismiss);
         TextView done = headerAction(ui.s(R.string.pv_confirm), "sheetConfirm", true, confirm);
-        LinearLayout.LayoutParams bounds = new LinearLayout.LayoutParams(-2, ui.dp(44)); bounds.rightMargin = ui.dp(12);
+        LinearLayout.LayoutParams bounds = new LinearLayout.LayoutParams(-2, ui.dp(48)); bounds.rightMargin = ui.dp(12);
         header.addView(cancel, 0, bounds);
-        LinearLayout.LayoutParams trailing = new LinearLayout.LayoutParams(-2, ui.dp(44)); trailing.leftMargin = ui.dp(12);
+        LinearLayout.LayoutParams trailing = new LinearLayout.LayoutParams(-2, ui.dp(48)); trailing.leftMargin = ui.dp(12);
         header.addView(done, trailing);
     }
     private TextView headerAction(String title, String id, boolean primary, Runnable action) {
@@ -263,7 +263,7 @@ final class InspectorSheet {
             stopAnimation();
             expanded = target > compactHeight;
             ValueAnimator movement = ValueAnimator.ofFloat(getHeight() - getTranslationY(), target);
-            animation = movement; movement.setDuration(220); movement.setInterpolator(new DecelerateInterpolator());
+            animation = movement; movement.setDuration(260); movement.setInterpolator(new DecelerateInterpolator());
             movement.addUpdateListener(value -> effectiveHeight((float) value.getAnimatedValue()));
             movement.addListener(new AnimatorListenerAdapter() {
                 @Override public void onAnimationEnd(Animator value) {

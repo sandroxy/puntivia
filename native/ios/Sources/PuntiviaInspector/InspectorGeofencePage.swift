@@ -58,7 +58,7 @@ import SwiftUI
                             } label: {
                                 Image(systemName: state.selected.contains(region.id) ? "checkmark.circle.fill" : "circle")
                                     .font(UI.font(22)).foregroundColor(.accentColor)
-                                    .frame(width: 44).frame(maxHeight: .infinity).contentShape(Rectangle())
+                                    .frame(width: 48).frame(maxHeight: .infinity).contentShape(Rectangle())
                             }.buttonStyle(InspectorRowStyle()).disabled(state.running)
                             .accessibilityIdentifier("puntivia.fenceSelection." + region.id)
                             .accessibilityLabel(String(format: t("fence_select_region"), region.name))

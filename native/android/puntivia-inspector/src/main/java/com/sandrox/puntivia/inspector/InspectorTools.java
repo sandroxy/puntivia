@@ -299,11 +299,9 @@ final class InspectorTools {
                                          : "",
                 home ? (embedded ? host::finish : null) : this::back, parent, home,
                 null);
-        if (page == Page.SETTINGS || page == Page.HISTORY) {
+        if (page == Page.HISTORY) {
             TextView label = layout.surface.navigation.findViewWithTag("puntivia.pageTitle");
-            label.setTypeface(InspectorOptics.chinese(host.ui) ? host.ui.displaySerif : host.ui.serif);
-            label.setTextSize(page == Page.HISTORY ? 29 : 24);
-            if (page == Page.HISTORY) label.setText(s(pv_logbook_title));
+            label.setText(s(pv_logbook_title));
         }
         choices = null;
         timeline = null;

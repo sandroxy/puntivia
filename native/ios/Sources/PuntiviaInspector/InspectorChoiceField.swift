@@ -117,7 +117,10 @@ private struct InspectorSheetSize: PreferenceKey {
     private var compactLimit: CGFloat { UIScreen.main.bounds.height * 0.6 }
     private var height: CGFloat { max(180, min(naturalHeight, compactLimit)) }
     var body: some View {
-        if #available(iOS 16.0, *) {
+        if #available(iOS 16.4, *) {
+            panel.presentationDetents(naturalHeight > compactLimit + 1 ? [.height(height), .large] : [.height(height)])
+                .presentationDragIndicator(.visible).presentationCornerRadius(28)
+        } else if #available(iOS 16.0, *) {
             panel.presentationDetents(naturalHeight > compactLimit + 1 ? [.height(height), .large] : [.height(height)])
                 .presentationDragIndicator(.visible)
         } else { panel }
@@ -126,19 +129,19 @@ private struct InspectorSheetSize: PreferenceKey {
         VStack(spacing: 8) {
             HStack(spacing: 12) {
                 if confirm != nil { sheetAction(t("cancel"), id: "sheetCancel", primary: false, action: close) }
-                Text(title).font(UI.font(confirm == nil ? 21 : 17, .semibold)).accessibilityAddTraits(.isHeader)
+                Text(title).font(Font(InspectorStyle.display(confirm == nil ? 23 : 19, chinese: t.usesChineseLabels))).accessibilityAddTraits(.isHeader)
                     .frame(maxWidth: .infinity, alignment: confirm == nil ? .leading : .center)
                     .accessibilityIdentifier("puntivia.sheetHeader")
                     .accessibilityAction(.escape, close)
                 if let confirm { sheetAction(t("confirm"), id: "sheetConfirm", primary: true, action: confirm) }
-            }.frame(minHeight: 44).padding(.horizontal, 20).padding(.top, 20)
+            }.frame(minHeight: 48).padding(.horizontal, 20).padding(.top, 20)
                 .background(GeometryReader { geometry in Color.clear.preference(key: InspectorSheetSize.self, value: ["header": geometry.size.height]) })
             ScrollView {
                 VStack(alignment: .leading, spacing: 0, content: content).environment(\.inspectorSheetContent, true)
                     .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 20)
                     .background(GeometryReader { geometry in Color.clear.preference(key: InspectorSheetSize.self, value: ["content": geometry.size.height]) })
             }.accessibilityIdentifier("puntivia.sheetReading")
-        }.frame(maxWidth: .infinity, maxHeight: .infinity).background(UI.color(.pvCanvas))
+        }.frame(maxWidth: .infinity, maxHeight: .infinity).background(UI.color(.pvSurface))
             .overlay(alignment: .top) {
                 if let notification {
                     InspectorNotificationView(notification: notification).padding(.top, sizes["header"] ?? 64)
@@ -151,8 +154,8 @@ private struct InspectorSheetSize: PreferenceKey {
     }
     private func sheetAction(_ title: String, id: String, primary: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(UI.font(14, .semibold)).padding(.horizontal, 14).frame(minHeight: 44)
-                .modifier(InspectorButtonSurface(primary: primary, radius: 22, elevation: .navigation))
+            Text(title).font(UI.font(14, .semibold)).padding(.horizontal, 14).frame(minHeight: 48)
+                .modifier(InspectorButtonSurface(primary: primary, radius: 10, elevation: .navigation))
         }.buttonStyle(InspectorPressStyle()).accessibilityIdentifier("puntivia." + id)
     }
 }

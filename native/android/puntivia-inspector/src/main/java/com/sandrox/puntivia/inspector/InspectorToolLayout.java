@@ -9,7 +9,7 @@ import static com.sandrox.puntivia.inspector.R.string.*;
 
 /** Native tool-page components share the same gutters, type scale and surface borders. */
 final class InspectorToolLayout {
-    static final int ROW_CONTENT_INSET_DP = 16;
+    static final int ROW_CONTENT_INSET_DP = 0;
     InspectorViews u;
     LinearLayout page;
     InspectorToolSurface surface;
@@ -111,8 +111,9 @@ final class InspectorToolLayout {
         identity.setPadding(u.dp(8), 0, u.dp(6), 0);
         if (!home || !scope.isEmpty())
             identity.addView(text(home ? scope : parent, 11.5f, u.sub, false));
-        TextView name = text(title, home ? 26 : 22, u.ink, true);
-        name.setLetterSpacing(-.035f);
+        TextView name = InspectorOptics.title(u,title,home ? 32 : 26);
+        name.setMaxLines(3);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         name.setTag("puntivia.pageTitle");
         if (android.os.Build.VERSION.SDK_INT >= 28)
             name.setAccessibilityHeading(true);
@@ -132,11 +133,11 @@ final class InspectorToolLayout {
         return section(page, title, aside);
     }
     TextView section(LinearLayout parent, String title, String aside) {
-        gap(parent, 22);
+        gap(parent, 26);
         LinearLayout heading=u.row(); heading.setGravity(Gravity.CENTER_VERTICAL);
-        heading.addView(text(title,12,u.sub,true),new LinearLayout.LayoutParams(0,-2,1));
+        heading.addView(InspectorOptics.title(u,title,22),new LinearLayout.LayoutParams(0,-2,1));
         TextView count=null;
-        if(!aside.isEmpty()){count=text(aside,10,u.sub,false);count.setFontFeatureSettings("tnum");heading.addView(count);}
+        if(!aside.isEmpty()){count=text(aside,12,u.sub,false);count.setFontFeatureSettings("tnum");heading.addView(count);}
         parent.addView(heading); gap(parent,9);
         return count;
     }
@@ -145,11 +146,9 @@ final class InspectorToolLayout {
     }
     LinearLayout panel(LinearLayout parent) {
         LinearLayout group = u.column();
-        android.graphics.drawable.GradientDrawable surface=u.shape(u.surface,16,false);
-        surface.setStroke(Math.max(1,Math.round(.5f*u.context.getResources().getDisplayMetrics().density)),u.outline);
-        group.setBackground(surface);
+        // Ordinary rows read directly on the page. Only independent readouts get a raised face.
+        group.setBackground(InspectorOptics.rule(u.outline, 1));
         group.setTag(R.id.pv_group_surface,true);
-        group.setClipToOutline(true);
         parent.addView(group);
         return group;
     }
@@ -160,13 +159,13 @@ final class InspectorToolLayout {
         ImageView button=u.icon(R.drawable.pv_swap,u.accent);
         button.setPadding(u.dp(10),u.dp(10),u.dp(10),u.dp(10));
         button.setContentDescription(u.s(pv_swap_endpoints)); tap(button,id,swap);
-        LinearLayout.LayoutParams size=lp(44,44);size.gravity=Gravity.CENTER_HORIZONTAL;pair.addView(button,size);
+        LinearLayout.LayoutParams size=lp(48,48);size.gravity=Gravity.CENTER_HORIZONTAL;pair.addView(button,size);
         pair.addView(second);
         page.addView(pair);
     }
     TextView note(String message) {
         gap(page, 9);
-        TextView v = text(message, 12, u.muted, false);
+        TextView v = text(message, 13, u.muted, false);
         page.addView(v);
         return v;
     }
@@ -201,7 +200,7 @@ final class InspectorToolLayout {
         r.setTag(R.id.pv_row_surface,true);
         r.setMinimumHeight(u.dp(52));
         r.setPadding(u.dp(horizontalInsetDp), u.dp(13), u.dp(horizontalInsetDp), u.dp(13));
-        TextView name = text(title, 15, u.ink, false), sub = text("", 12, u.sub, false),
+        TextView name = text(title, 15, u.ink, false), sub = text("", 13, u.sub, false),
                  value = text("", 13, u.sub, false);
         name.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         words.addView(name);
@@ -239,17 +238,17 @@ final class InspectorToolLayout {
             words.setPadding(0, row.view.getPaddingTop(), row.view.getPaddingRight(), row.view.getPaddingBottom());
             row.view.setPadding(row.view.getPaddingLeft(), 0, 0, 0);
         }
-        ImageView button = u.icon(icon, destructive ? 0xffa6382c : u.accent);
+        ImageView button = u.icon(icon, destructive ? u.bad : u.ink);
         button.setPadding(u.dp(12), u.dp(12), u.dp(12), u.dp(12));
-        button.setMinimumHeight(u.dp(44));
+        button.setMinimumHeight(u.dp(48));
         button.setContentDescription(u.s(label));
         tap(button, id, action);
-        row.view.addView(button, new LinearLayout.LayoutParams(u.dp(44), -1));
+        row.view.addView(button, new LinearLayout.LayoutParams(u.dp(48), -1));
     }
     /** Commands retain whole-row feedback without implying navigation. */
     Row command(LinearLayout box, String id, String title, String hint, int symbol, boolean destructive, Runnable action) {
         Row item = row(box, id, title, hint, 0, action);
-        int color = destructive ? 0xffa6382c : u.accent;
+        int color = destructive ? u.bad : u.ink;
         item.name.setTextColor(color);
         item.hint.setTextColor(u.sub);
         item.view.setBackgroundColor(u.tint);

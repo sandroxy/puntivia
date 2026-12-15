@@ -164,7 +164,7 @@ private struct InspectorRouteFlow: Layout {
                             Text(screen.t("route_details")).font(UI.font(13, .medium))
                             Spacer()
                             UI.icon("down", 12)
-                        }.foregroundColor(.accentColor).padding(.horizontal, 16).frame(minHeight: 44).contentShape(Rectangle())
+                        }.foregroundColor(.accentColor).padding(.horizontal, 16).frame(minHeight: 48).contentShape(Rectangle())
                     }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.routeDetails\(route.id)")
                 }.toolPanel()
             }

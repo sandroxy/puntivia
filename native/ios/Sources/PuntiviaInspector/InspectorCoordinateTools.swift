@@ -139,7 +139,7 @@ import SwiftUI
             UIPasteboard.general.string = value
             screen.notification.show(t("copied"), kind: .success)
         } label: {
-            UI.icon("copy", 17).frame(width: 44, height: 44)
+            UI.icon("copy", 17).frame(width: 48, height: 48)
                 .modifier(InspectorButtonSurface(elevation: .embedded))
         }.accessibilityLabel(t("copy")).accessibilityIdentifier("puntivia.coordinateCopy." + id)
     }

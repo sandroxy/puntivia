@@ -31,10 +31,10 @@ final class InspectorToolbarActions {
     }
     TextView add(int label, String id, boolean submission, int icon, boolean destructive, Runnable action) {
         TextView button = ui.button(label, id, action);
-        button.setMinHeight(ui.dp(44));
-        button.setMinWidth(ui.dp(44));
-        button.setTextSize(14);
-        InspectorActionButton.style(button, ui, submission, destructive, 22, InspectorActionButton.Elevation.NAVIGATION);
+        button.setMinHeight(ui.dp(48));
+        button.setMinWidth(ui.dp(48));
+        button.setTextSize(13);
+        InspectorActionButton.style(button, ui, submission, destructive, 10, InspectorActionButton.Elevation.NAVIGATION);
         if (destructive) destructiveItems.add(button);
         if (icon != 0) {
             android.graphics.drawable.Drawable drawing = ui.context.getDrawable(icon).mutate();
@@ -53,8 +53,8 @@ final class InspectorToolbarActions {
             TextView more = ui.button(pv_more_actions, "moreActions", this::showMenu);
             more.setContentDescription(ui.s(pv_more_actions));
             more.setText("···");
-            more.setMinHeight(ui.dp(44));
-            InspectorActionButton.style(more, ui, false, false, 22, InspectorActionButton.Elevation.NAVIGATION);
+            more.setMinHeight(ui.dp(48));
+            InspectorActionButton.style(more, ui, false, false, 10, InspectorActionButton.Elevation.NAVIGATION);
             append(more);
         } else for (TextView item : secondary) append(item);
         if (primary != null) {

@@ -75,9 +75,9 @@ import PuntiviaLocation
                 Button(t(playing ? "track_pause" : "track_play")) {
                     if progress == player.durationMs { progress = 0 }
                     playing.toggle()
-                }.frame(maxWidth: .infinity, minHeight: 44).accessibilityIdentifier("puntivia.trackPlay")
+                }.frame(maxWidth: .infinity, minHeight: 48).accessibilityIdentifier("puntivia.trackPlay")
                 Button("\(speed)×") { speed = speed == 4 ? 1 : speed * 2 }
-                    .frame(maxWidth: .infinity, minHeight: 44).accessibilityIdentifier("puntivia.trackRate")
+                    .frame(maxWidth: .infinity, minHeight: 48).accessibilityIdentifier("puntivia.trackRate")
             }
             Text(t("track_note")).font(UI.font(12)).foregroundColor(UI.color(.pvSub))
         }

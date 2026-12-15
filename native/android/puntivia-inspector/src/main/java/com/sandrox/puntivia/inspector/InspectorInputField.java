@@ -26,7 +26,7 @@ final class InspectorInputField extends LinearLayout {
     private final TextView label, unit, feedback;
     private final LinearLayout body;
     private final ImageButton clear, visibility;
-    private boolean embedded, secretVisible;
+    private boolean searching, secretVisible;
     private String problem, help = "";
     private Function<String, String> validation;
 
@@ -122,7 +122,7 @@ final class InspectorInputField extends LinearLayout {
         }
         return field;
     }
-    InspectorInputField embedded() { embedded = true; update(); return this; }
+    InspectorInputField embedded() { body.setPadding(0,0,0,0); return this; }
     InspectorInputField withoutLabel() { label.setVisibility(GONE); return this; }
     InspectorInputField helper(String text) { help = text; update(); return this; }
     InspectorInputField validation(Function<String, String> check) { validation = check; return this; }
@@ -142,7 +142,7 @@ final class InspectorInputField extends LinearLayout {
         body.setGravity(Gravity.TOP); return this;
     }
     InspectorInputField search() {
-        withoutLabel(); edit.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        searching = true; withoutLabel(); edit.setImeOptions(EditorInfo.IME_ACTION_SEARCH); update();
         ImageView icon = ui.icon(R.drawable.pv_input_search, ui.sub);
         LayoutParams bounds = new LayoutParams(ui.dp(18), ui.dp(18)); bounds.rightMargin = ui.dp(10);
         icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO); body.addView(icon, 0, bounds); return this;
@@ -157,12 +157,17 @@ final class InspectorInputField extends LinearLayout {
         button.setContentDescription(ui.s(description)); button.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
         button.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(ui.dark ? 0x28ffffff : 0x14000000),
                 null, ui.shape(Color.WHITE, 22, false)));
-        body.addView(button, new LayoutParams(ui.dp(44), ui.dp(48))); return button;
+        body.addView(button, new LayoutParams(ui.dp(48), ui.dp(48))); return button;
     }
     private void update() {
-        GradientDrawable shape = ui.shape(embedded ? ui.canvas : ui.surface, 12, false);
-        if (problem != null || edit.hasFocus()) shape.setStroke(ui.dp(1), problem != null ? ui.bad : ui.accent);
-        body.setBackground(shape);
+        int line = problem != null ? ui.bad : edit.hasFocus() ? ui.accent : ui.controlLine;
+        if (searching) {
+            GradientDrawable search = ui.shape(ui.surface, 16, false);
+            search.setStroke(edit.hasFocus() || problem != null ? ui.dp(1) : 1, line);
+            body.setBackground(search);
+        } else {
+            body.setBackground(InspectorOptics.rule(line, edit.hasFocus() || problem != null ? ui.dp(2) : 1));
+        }
         clear.setVisibility(edit.hasFocus() && edit.length() > 0 ? VISIBLE : INVISIBLE);
         String message = problem == null ? help : problem;
         feedback.setText(message); feedback.setTextColor(problem == null ? ui.sub : ui.bad);

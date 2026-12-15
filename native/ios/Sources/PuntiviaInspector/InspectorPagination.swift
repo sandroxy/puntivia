@@ -25,7 +25,7 @@ import SwiftUI
                 HStack(spacing: 6) {
                     Text("\(page+1) / \(max(1,pages))").monospacedDigit()
                     Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold))
-                }.font(UI.font(13, .medium)).padding(.horizontal, 14).frame(minHeight: 44)
+                }.font(UI.font(13, .medium)).padding(.horizontal, 14).frame(minHeight: 48)
             }.accessibilityLabel(t("pagination_jump")).accessibilityValue("\(page+1) / \(max(1,pages))")
                 .accessibilityIdentifier("puntivia." + id + "PageRange")
             Spacer(minLength: 0)
@@ -54,7 +54,7 @@ import SwiftUI
         -> some View
     {
         Button(action: action) {
-            Image(systemName: icon).font(.system(size: 15, weight: .semibold)).frame(width: 44, height: 44)
+            Image(systemName: icon).font(.system(size: 15, weight: .semibold)).frame(width: 48, height: 48)
                 .modifier(InspectorButtonSurface(primary: false, radius: 14, elevation: .navigation))
         }.disabled(!enabled).accessibilityLabel(title).accessibilityIdentifier("puntivia." + id + suffix)
     }

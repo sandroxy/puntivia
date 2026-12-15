@@ -52,16 +52,21 @@ struct InspectorButtonSurface: ViewModifier {
   var elevation: Elevation = .raised
   func body(content: Content) -> some View {
     let color = destructive ? UIColor.pvDestructive : palette.accent
-    let fill: UIColor = !enabled ? .pvDisabledFill : primary ? color : .pvButtonSurface
-    let ink: UIColor = !enabled ? .pvDisabledInk : primary ? color.pvForeground : color
+    let fill: UIColor = !enabled ? .pvDisabledFill : primary ? color : .clear
+    let ink: UIColor = !enabled ? .pvDisabledInk : primary ? color.pvForeground : destructive ? .pvDestructive : .pvInk
     let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
     let navigation = elevation != .raised
     content.foregroundColor(Color(uiColor: ink))
       .clipShape(shape)
       .background {
         shape.fill(Color(uiColor: fill))
-          .overlay(shape.strokeBorder(Color(uiColor: enabled ? .pvLine : .pvDisabledLine).opacity(0.65), lineWidth: primary ? 0 : 0.5))
-          .shadow(color: .black.opacity(enabled && elevation != .embedded ? (navigation ? 0.06 : 0.16) : 0),
+          .overlay(shape.strokeBorder(Color(uiColor: enabled ? .pvControlLine : .pvDisabledLine), lineWidth: primary ? 0 : 0.8))
+          .overlay {
+            if primary && enabled {
+              shape.strokeBorder(LinearGradient(colors: [.white.opacity(pressed ? 0.1 : 0.38), .clear], startPoint: .top, endPoint: .center), lineWidth: 1)
+            }
+          }
+          .shadow(color: .black.opacity(enabled && primary && elevation != .embedded ? (navigation ? 0.06 : 0.16) : 0),
                   radius: navigation ? (pressed ? 0.5 : 1.5) : (pressed ? 1 : 4),
                   x: 0, y: navigation ? (pressed ? 0 : 0.5) : (pressed ? 1 : 2))
       }
@@ -90,10 +95,10 @@ struct InspectorPressStyle: ButtonStyle {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.isEnabled) private var enabled
   @ViewBuilder func makeBody(configuration: Configuration) -> some View {
-    let scale = configuration.isPressed && enabled && !reduceMotion ? 0.98 : 1.0
+    let scale = configuration.isPressed && enabled && !reduceMotion ? 0.985 : 1.0
     if #available(iOS 17.0, *) {
       configuration.label.environment(\.inspectorPressed, configuration.isPressed && enabled).saturation(enabled ? 1 : 0)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.14)) { content in
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.10)) { content in
           content.scaleEffect(scale)
         }
     } else {

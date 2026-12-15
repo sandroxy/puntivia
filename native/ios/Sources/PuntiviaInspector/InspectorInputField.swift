@@ -79,12 +79,23 @@ enum InspectorInputKind {
                 if kind == .secret {
                     InspectorInputVisibility(revealed: $revealed, accent: UIColor(accent),
                         title: t(revealed ? "input_hide" : "input_show"), id: id + ".visibility")
-                        .frame(width: 44, height: 48)
+                        .frame(width: 48, height: 48)
                 }
-            }.padding(.horizontal, 14).padding(.vertical, kind == .vertices ? 12 : 0).frame(minHeight: 48)
-                .background(Color(uiColor: enabled ? embedded ? .pvCanvas : .pvSurface : .pvWash), in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(
-                    problem != nil ? Color(uiColor: .pvBad) : focused ? accent : .clear, lineWidth: 1))
+            }.padding(.horizontal, kind == .search || !embedded ? 12 : 0).padding(.vertical, kind == .vertices ? 12 : 0).frame(minHeight: 48)
+                .background {
+                    if kind == .search {
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(Color(uiColor: enabled ? .pvSurface : .pvWash))
+                    }
+                }
+                .overlay(alignment: .bottom) {
+                    let color = problem != nil ? Color(uiColor: .pvBad) : focused ? accent : Color(uiColor: .pvControlLine)
+                    if kind == .search {
+                        RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(color, lineWidth: focused || problem != nil ? 1 : 0.5)
+                    } else {
+                        Rectangle().fill(color).frame(height: focused || problem != nil ? 2 : 0.7)
+                    }
+                }
             if let message = problem ?? (helper.isEmpty ? nil : helper) {
                 Text(message).font(InspectorToolComponents.font(12)).foregroundColor(Color(uiColor: problem == nil ? .pvSub : .pvBad))
                     .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("puntivia." + id + ".help")
