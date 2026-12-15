@@ -29,4 +29,5 @@
     <string name="pv_comparison_field">Parameter</string>
     <string name="pv_comparison_current">Current</string>
     <string name="pv_comparison_draft">Draft</string>
+    <string name="pv_map_consent_gate">Review location privacy before opening this map tool.</string>
 </resources>

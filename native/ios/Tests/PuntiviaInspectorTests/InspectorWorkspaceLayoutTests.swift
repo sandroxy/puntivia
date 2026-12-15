@@ -6,6 +6,24 @@ import PuntiviaLocation
 /// Exercise production pages with no consent, provider client or map. The UI must keep
 /// navigation, inputs and explanations usable even when the host has no service access.
 final class InspectorWorkspaceLayoutTests: XCTestCase {
+    @MainActor func testRouteControlsFitWithoutStartingMap() throws {
+        let runtime = try PuntiviaLocation.configure()
+        let owner = PuntiviaInspectorController(runtime: runtime, locale: Locale(identifier: "en"))
+        owner.loadViewIfNeeded()
+        defer { owner.disconnect() }
+        let screen = InspectorToolsScreen(owner: owner, page: .routes)
+        let inputs = InspectorMapLabPage(screen: screen, state: owner.mapTools(for: .routes))
+        let host = UIHostingController(rootView: VStack(spacing: 0) { inputs.routeInputs })
+        if #available(iOS 16.0, *) {
+            for width in [CGFloat(280), 350] {
+                let size = host.sizeThatFits(in: CGSize(width: width, height: 820))
+                XCTAssertLessThanOrEqual(size.width, width + 1)
+                XCTAssertGreaterThanOrEqual(size.height, 3 * 48)
+            }
+        }
+        XCTAssertFalse(runtime.hasConsent)
+    }
+
     @MainActor func testWorkspacesFitNarrowAndRegularViewports() throws {
         try exercise("zh-Hans", style: .light)
         try exercise("en", style: .dark)

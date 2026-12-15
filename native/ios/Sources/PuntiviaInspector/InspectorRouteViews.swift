@@ -166,7 +166,13 @@ private struct InspectorRouteFlow: Layout {
                             UI.icon("down", 12)
                         }.foregroundColor(.accentColor).padding(.horizontal, 16).frame(minHeight: 48).contentShape(Rectangle())
                     }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.routeDetails\(route.id)")
-                }.toolPanel()
+                }.background {
+                    if state.chosenRoute == route.id && state.routeVisible {
+                        InspectorMaterial(kind: .face, radius: 18)
+                    } else {
+                        VStack(spacing: 0) { Spacer(); UI.rule }
+                    }
+                }
             }
         }.sheet(item: $details) { route in
             InspectorSheet(t: screen.t, title: screen.t("route_details"), close: { details = nil }) {

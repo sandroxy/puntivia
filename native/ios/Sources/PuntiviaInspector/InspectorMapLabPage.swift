@@ -1,6 +1,23 @@
 import PuntiviaMap
 import SwiftUI
 
+@MainActor struct InspectorMapAccess: View {
+    let screen: InspectorToolsScreen
+    var id = "grant"
+
+    var body: some View {
+        VStack(spacing: 8) {
+            HStack {
+                Text(screen.t("map_consent_gate")).font(InspectorToolComponents.font(16))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                InspectorEngraving(kind: .grid).frame(width: 72, height: 72)
+            }
+            Button { screen.owner.accessAction() } label: { InspectorToolComponents.action(screen.t("grant")) }
+                .accessibilityIdentifier("puntivia." + id)
+        }.inspectorReadingFace()
+    }
+}
+
 @MainActor struct InspectorMapLabPage: View {
     unowned let screen: InspectorToolsScreen
     @ObservedObject var state: InspectorMapLab
@@ -38,7 +55,7 @@ import SwiftUI
                 InspectorToolComponents.row(t("selected_route"), hint: state.routeSummary).toolPanel()
             }
         } else if !screen.owner.runtime.hasConsent {
-            Button { screen.owner.accessAction() } label: { InspectorToolComponents.primary(t("grant")) }.accessibilityIdentifier("puntivia.grant")
+            InspectorMapAccess(screen: screen)
         } else {
             if !state.message.isEmpty && (!([.mapSearch, .routes].contains(screen.page)) || state.queryPhase != .loading && state.queryPhase != .loaded && state.message != t("query_failed")) { InspectorToolComponents.receipt(state.message)
                 .accessibilityIdentifier("puntivia.mapOutcome").padding(.bottom, 8) }
@@ -54,13 +71,19 @@ import SwiftUI
         }
     }
     private var objects: some View { InspectorDrawingList(screen: screen, state: state, drawings: drawings, stars: screen.owner.stars) }
+    @ViewBuilder var routeInputs: some View {
+        InspectorPlaceEndpoints(
+            first: InspectorPlaceRow(screen: screen, title: t("choose_start"), id: "routeOrigin", place: state.originPlace) { place in
+                state.perform { try state.setEndpoint(start: true, place: place) }
+            },
+            second: InspectorPlaceRow(screen: screen, title: t("choose_end"), id: "routeDestination", place: state.destinationPlace) { place in
+                state.perform { try state.setEndpoint(start: false, place: place) }
+            },
+            id: "routeSwap", swap: state.swapEndpoints)
+        InspectorChoiceField(t: t, title: t("route_mode"), id: "routeMode", names: InspectorMapLab.routeModes.map(t.callAsFunction), ids: InspectorMapLab.routeModes, index: state.routeMode, taskSwitch: true) { state.routeMode = $0 }.padding(.top, 14)
+    }
     @ViewBuilder private var routes: some View {
-        VStack(spacing: 0) {
-            InspectorPlaceRow(screen: screen, title: t("choose_start"), id: "routeOrigin", place: state.originPlace) { place in state.perform { try state.setEndpoint(start: true, place: place) } }
-            InspectorPlaceSwap(screen: screen, id: "routeSwap") { state.swapEndpoints() }
-            InspectorPlaceRow(screen: screen, title: t("choose_end"), id: "routeDestination", place: state.destinationPlace) { place in state.perform { try state.setEndpoint(start: false, place: place) } }
-        }
-        InspectorChoiceField(t: t, title: t("route_mode"), id: "routeMode", names: InspectorMapLab.routeModes.map(t.callAsFunction), ids: InspectorMapLab.routeModes, index: state.routeMode) { state.routeMode = $0 }.padding(.top, 14)
+        routeInputs
         if state.routePlans.isEmpty { results("view_routes") }
         else { InspectorToolComponents.section(t("view_routes"), aside: String(state.routePlans.count)); InspectorRouteCards(screen: screen, state: state) }
         if state.routeVisible {

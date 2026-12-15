@@ -14,7 +14,7 @@ import SwiftUI
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if !screen.owner.runtime.hasConsent {
-                Button { screen.owner.accessAction() } label: { UI.action(t("grant")) }
+                InspectorMapAccess(screen: screen, id: "offlineGrant")
             } else {
                 Text(t("offline_scope")).font(UI.font(13)).foregroundColor(UI.color(.pvSub))
                 if let error = state.error {

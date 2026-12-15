@@ -46,7 +46,7 @@ final class InspectorOfflinePage {
     }
     void show() {
         if (!host.runtime.hasConsent()) {
-            layout.button(layout.page, pv_grant, "offlineGrant", 0, host::accessAction, false);
+            layout.mapAccess("offlineGrant", host::accessAction);
             return;
         }
         layout.note(s(pv_offline_scope));

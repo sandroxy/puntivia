@@ -29,4 +29,5 @@
     <string name="pv_comparison_field">参数</string>
     <string name="pv_comparison_current">当前</string>
     <string name="pv_comparison_draft">草稿</string>
+    <string name="pv_map_consent_gate">使用这项地图工具前，请先查看位置隐私授权。</string>
 </resources>

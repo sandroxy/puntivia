@@ -3,7 +3,7 @@ import UIKit
 
 /// App-owned material. Light falls on the surface, independently of the action colour.
 final class InspectorOpticalSurface: UIView {
-    enum Kind { case canvas, face, bookmark }
+    enum Kind { case canvas, face, bookmark, glass }
     private let kind: Kind
     private let base = CAGradientLayer()
     private let light = CAGradientLayer()
@@ -43,6 +43,7 @@ final class InspectorOpticalSurface: UIView {
         switch kind {
         case .canvas: colors = [.pvEnvironmentTop, .pvCanvas, .pvEnvironmentBottom]
         case .face: colors = [.pvFaceStart, .pvFace, .pvFaceEnd]
+        case .glass: colors = [.pvGlassSolid, .pvCanvas, .pvGlassSolid]
         case .bookmark: colors = [.pvSurface, .pvCanvas, .pvEnvironmentBottom]
         }
         base.colors = colors.map { $0.resolvedColor(with: traitCollection).cgColor }

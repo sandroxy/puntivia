@@ -27,6 +27,30 @@ public final class InspectorWorkspaceLayoutTest {
         @Override protected boolean allowsConfigurationTests() { return true; }
         @Override protected Boolean inspectorDarkAppearance() { return true; }
     }
+    @Test public void routeInputLayoutKeepsBothEndsAndTheActiveMode() {
+        try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
+            Host host = lifecycle.get();
+            host.tools.open(InspectorTools.Page.ROUTES);
+            InspectorToolSurface surface = host.ui.toolPages[0];
+            assertNotNull(surface.content.findViewWithTag("puntivia.grant"));
+            surface.content.removeAllViews();
+            host.tools.maps.routeInputs();
+            for (int width : new int[]{280, 350}) {
+                surface.content.measure(View.MeasureSpec.makeMeasureSpec(host.ui.dp(width), View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.UNSPECIFIED);
+                surface.content.layout(0, 0, host.ui.dp(width), surface.content.getMeasuredHeight());
+                for (String id : new String[]{"routeOrigin", "routeDestination", "routeSwap", "routeMode"}) {
+                    View control = surface.content.findViewWithTag("puntivia." + id);
+                    assertNotNull(id, control);
+                    assertTrue(id, control.getHeight() >= host.ui.dp(48));
+                    assertTrue(id, control.getWidth() >= host.ui.dp(48));
+                }
+                checkBounds(surface.content, "route");
+            }
+            assertFalse(host.runtime.hasConsent());
+        }
+    }
+
     @Test public void keepHeaderAndContentVisibleWithoutProviderAccess() throws Exception {
         verifyPages();
     }

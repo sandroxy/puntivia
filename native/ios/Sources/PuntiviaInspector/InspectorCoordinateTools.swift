@@ -147,8 +147,9 @@ import SwiftUI
         VStack(alignment: .leading, spacing: 7) {
             Text(row.system.displayName).font(UI.font(13, .semibold)).foregroundColor(UI.color(.pvSub))
             Text(row.point.map(InspectorCoordinateText.format) ?? row.problem ?? "")
-                .font(UI.font(15)).monospacedDigit().fixedSize(horizontal: false, vertical: true)
-                .foregroundColor(interactive ? .accentColor : UI.color(.pvInk))
+                .font(row.point == nil ? UI.font(15) : Font(InspectorStyle.monospaced(15, .regular)))
+                .tracking(row.point == nil ? 0 : -0.5).fixedSize(horizontal: false, vertical: true)
+                .foregroundColor(row.point == nil ? UI.color(.pvBad) : interactive ? .accentColor : UI.color(.pvInk))
                 .accessibilityIdentifier("puntivia.coordinateResult." + row.id)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -205,7 +206,7 @@ import SwiftUI
                         copy(address, id: "address")
                     }.padding(14)
                 }
-            }.toolPanel()
+            }.background(InspectorMaterial(kind: .face, radius: 18))
         }
         Color.clear.frame(height: 1)
             .onChange(of: city) { _ in task.edited() }.onChange(of: address) { _ in task.edited() }

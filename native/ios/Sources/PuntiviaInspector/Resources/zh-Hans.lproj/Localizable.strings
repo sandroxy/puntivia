@@ -1532,3 +1532,4 @@
 "comparison_field" = "参数";
 "comparison_current" = "当前";
 "comparison_draft" = "草稿";
+"map_consent_gate" = "使用这项地图工具前，请先查看位置隐私授权。";

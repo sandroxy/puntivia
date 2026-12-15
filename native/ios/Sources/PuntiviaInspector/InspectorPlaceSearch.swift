@@ -234,7 +234,7 @@ import SwiftUI
     InspectorChoiceField(
       t: t, title: t("places_scope"), id: "searchScope",
       names: [t("scope_nearby"), t("scope_city")], ids: ["scope.nearby", "scope.city"],
-      index: search.scope
+      index: search.scope, taskSwitch: true
     ) { search.scope = $0 }.padding(.top, 14)
     if search.scope == 1 {
       InspectorInputField(
@@ -268,16 +268,41 @@ import SwiftUI
   }
 }
 
-@MainActor struct InspectorPlaceSwap: View {
-  let screen: InspectorToolsScreen
+@MainActor struct InspectorPlaceEndpoints: View {
+  let first: InspectorPlaceRow
+  let second: InspectorPlaceRow
   let id: String
-  let action: () -> Void
+  let swap: () -> Void
+
   var body: some View {
-    Button(action: action) {
-      Image(systemName: "arrow.up.arrow.down").font(InspectorToolComponents.font(21, .medium))
-        .frame(width: 48, height: 48).contentShape(Rectangle())
-    }.buttonStyle(InspectorRowStyle()).foregroundColor(Color(uiColor: screen.owner.display.accent))
-      .accessibilityLabel(screen.t("swap_endpoints")).accessibilityIdentifier("puntivia." + id)
+    HStack(spacing: 8) {
+      VStack(spacing: 0) {
+        endpoint(first, start: true)
+        endpoint(second, start: false)
+      }
+      Button(action: swap) {
+        Image(systemName: "arrow.up.arrow.down").font(InspectorToolComponents.font(20, .medium))
+          .frame(width: 48, height: 48).contentShape(Circle())
+          .modifier(InspectorButtonSurface(radius: 24, elevation: .embedded))
+      }.buttonStyle(InspectorRowStyle()).foregroundColor(Color(uiColor: first.screen.owner.display.accent))
+        .accessibilityLabel(first.screen.t("swap_endpoints")).accessibilityIdentifier("puntivia." + id)
+    }
+  }
+
+  private func endpoint(_ row: InspectorPlaceRow, start: Bool) -> some View {
+    row.padding(.leading, 26).background(alignment: .leading) {
+      Canvas { context, size in
+        let center = size.height / 2
+        let ink = GraphicsContext.Shading.color(Color(uiColor: .pvEtch))
+        let dot = Path(ellipseIn: CGRect(x: 3, y: center - 5, width: 10, height: 10))
+        var stem = Path()
+        stem.move(to: CGPoint(x: 8, y: start ? center + 5 : 0))
+        stem.addLine(to: CGPoint(x: 8, y: start ? size.height : center))
+        context.stroke(stem, with: ink, lineWidth: 1)
+        if start { context.stroke(dot, with: ink, lineWidth: 1) }
+        else { context.fill(dot, with: ink) }
+      }.frame(width: 16).accessibilityHidden(true)
+    }
   }
 }
 
@@ -289,10 +314,20 @@ import SwiftUI
     Button {
       screen.pickPlace(id: id, title: title, place: place, choose: choose)
     } label: {
-      InspectorToolComponents.row(
-        title,
-        hint: place.map { [$0.title, $0.detail].filter { !$0.isEmpty }.joined(separator: "\n") }
-          ?? screen.t("place_choose"), icon: "chevron")
+      if let place {
+        HStack {
+          VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(InspectorToolComponents.font(12)).foregroundColor(Color(uiColor: .pvSub))
+            Text(place.title).font(InspectorToolComponents.font(17, .medium))
+            if !place.detail.isEmpty {
+              Text(place.detail).font(InspectorToolComponents.font(13)).foregroundColor(Color(uiColor: .pvSub))
+            }
+          }.frame(maxWidth: .infinity, alignment: .leading)
+          InspectorToolComponents.icon("chevron", 12).foregroundColor(Color(uiColor: .pvSub))
+        }.padding(.vertical, 12).frame(minHeight: 64).contentShape(Rectangle())
+      } else {
+        InspectorToolComponents.row(title, hint: screen.t("place_choose"), icon: "chevron")
+      }
     }.buttonStyle(InspectorRowStyle()).toolPanel().accessibilityElement(children: .combine)
       .accessibilityIdentifier("puntivia." + id)
   }

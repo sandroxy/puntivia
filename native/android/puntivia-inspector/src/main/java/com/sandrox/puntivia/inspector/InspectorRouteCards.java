@@ -23,11 +23,16 @@ final class InspectorRouteCards {
     }
     void add(LinearLayout parent,InspectorRoutePlan plan,boolean selected,Runnable preview) {
         if (parent.getChildCount()>0) layout.gap(parent,12);
-        LinearLayout card=u.column();card.setBackground(u.shape(u.surface,16,true));card.setClipToOutline(true);parent.addView(card);
+        LinearLayout card = u.column();
+        card.setBackground(selected ? InspectorOptics.material(u, InspectorOptics.Material.FACE, 18)
+                : InspectorOptics.rule(u.outline, 1));
+        card.setClipToOutline(selected);
+        parent.addView(card);
         LinearLayout content=u.column();content.setPadding(u.dp(16),u.dp(16),u.dp(16),u.dp(16));
         layout.tap(content,"route"+plan.id,preview);card.addView(content);
         LinearLayout heading=u.row();content.addView(heading);
         TextView time=text(host.fmt.duration(plan.line.getDuration()),25,u.ink,true);
+        time.setFontFeatureSettings("tnum");
         heading.addView(time,new LinearLayout.LayoutParams(0,-2,1));
         heading.addView(text(u.s(selected?pv_selected_route:pv_show_on_map),12,u.accent,true));
         layout.gap(content,10);
@@ -35,7 +40,7 @@ final class InspectorRouteCards {
         else content.addView(text(plan.title,15,u.ink,true));
         layout.gap(content,10);content.addView(text(plan.summary(host),13,u.sub,false));
         InspectorToolLayout.Row action=layout.row(card,"routeDetails"+plan.id,u.s(pv_route_details),"",R.drawable.pv_down,() -> details(plan));
-        action.view.setMinimumHeight(u.dp(44)); action.view.setPadding(u.dp(16),u.dp(10),u.dp(16),u.dp(10));
+        action.view.setMinimumHeight(u.dp(48)); action.view.setPadding(u.dp(16),u.dp(10),u.dp(16),u.dp(10));
         action.name.setTextSize(13); action.name.setTextColor(u.accent); action.icon.setColorFilter(u.accent);
     }
     View journey(InspectorRoutePlan plan) {

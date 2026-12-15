@@ -196,13 +196,13 @@ final class InspectorCoordinateTools {
         if (draft.points.isEmpty() && draft.problems.isEmpty() && draft.resultAddress == null) return;
         layout.gap(results, 22);
         LinearLayout heading = layout.u.row(); heading.setGravity(Gravity.CENTER_VERTICAL); results.addView(heading);
-        TextView title = layout.u.text(13, layout.u.sub, true); title.setText(pv_coordinate_result); layout.flexible(heading, title);
+        TextView title = InspectorOptics.title(layout.u, layout.u.s(pv_coordinate_result), 22); layout.flexible(heading, title);
         if (mode == Page.GEOCODING && draft.geocodedPoint != null) {
             TextView hint = layout.u.text(10, layout.u.sub, false); hint.setText(pv_coordinate_map_hint); heading.addView(hint);
         }
         layout.gap(results, 10);
         if (draft.quality != null) { TextView quality = layout.u.text(13, layout.u.sub, false); quality.setText(draft.quality); results.addView(quality); layout.gap(results, 10); }
-        LinearLayout panel = layout.u.column(); panel.setBackground(layout.u.shape(layout.u.surface, 16, true)); panel.setClipToOutline(true); results.addView(panel, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout panel = layout.u.column(); panel.setBackground(InspectorOptics.material(layout.u, InspectorOptics.Material.FACE, 18)); panel.setClipToOutline(true); results.addView(panel, new LinearLayout.LayoutParams(-1, -2));
         if (draft.resultAddress != null) resultRow(panel, "", draft.resultAddress, draft.resultAddress, "address");
         else for (int i = 0; i < SYSTEMS.length; i++) {
             GeoPoint point = draft.points.get(SYSTEMS[i]);
@@ -214,7 +214,12 @@ final class InspectorCoordinateTools {
         if (panel.getChildCount() > 0) layout.line(panel, 14);
         LinearLayout row = layout.u.row(), words = layout.u.column(); row.setGravity(id.equals("address") ? Gravity.TOP : Gravity.CENTER_VERTICAL); row.setPadding(layout.u.dp(14), layout.u.dp(14), layout.u.dp(14), layout.u.dp(14));
         if (!label.isEmpty()) { TextView name = layout.u.text(13, layout.u.sub, true); name.setText(label); words.addView(name); layout.gap(words, 7); }
-        TextView text = layout.u.text(id.equals("address") ? 16 : 15, layout.u.ink, id.equals("address")); text.setFontFeatureSettings("tnum"); text.setText(value);
+        TextView text = layout.u.text(id.equals("address") ? 17 : 15, copied == null ? layout.u.bad : layout.u.ink, id.equals("address"));
+        if (!id.equals("address") && copied != null) {
+            text.setTypeface(android.graphics.Typeface.MONOSPACE);
+            text.setLetterSpacing(-.035f);
+        }
+        text.setText(value);
         text.setTag(id.equals("address") ? "puntivia.addressResult" : "puntivia.coordinateResult." + id); words.addView(text);
         if (mode == Page.GEOCODING && draft.geocodedPoint != null && copied != null) {
             text.setTextColor(layout.u.accent);
@@ -230,7 +235,7 @@ final class InspectorCoordinateTools {
                 host.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText(label, copied));
                 host.notification.show(layout.surface.navigation, InspectorNotification.Kind.SUCCESS, layout.u.s(pv_copied));
             });
-            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(layout.u.dp(44), layout.u.dp(44)); size.leftMargin = layout.u.dp(10); row.addView(copy, size);
+            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(layout.u.dp(48), layout.u.dp(48)); size.leftMargin = layout.u.dp(10); row.addView(copy, size);
         }
         panel.addView(row, new LinearLayout.LayoutParams(-1, -2));
     }

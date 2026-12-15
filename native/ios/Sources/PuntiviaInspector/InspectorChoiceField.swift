@@ -33,18 +33,56 @@ private struct InspectorSheetSize: PreferenceKey {
     var swatches: [Color] = []
     var enabled: [Bool] = []
     var embedded = false
+    var taskSwitch = false
+    @Environment(\.inspectorPalette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let choose: (Int) -> Void
     @State private var presented = false
     @State private var pending: Int?
+    private func open() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        pending = nil
+        presented = true
+    }
+
+    private var tasks: some View {
+        HStack(spacing: 0) {
+            ForEach(names.indices, id: \.self) { item in
+                let active = index == item
+                Button {
+                    if active { open() }
+                    else {
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                        choose(item)
+                    }
+                } label: {
+                    Text(names[item]).font(UI.font(13, active ? .semibold : .regular))
+                        .foregroundColor(Color(uiColor: active ? palette.selectedInk : palette.dockText))
+                        .multilineTextAlignment(.center).padding(.horizontal, 3).padding(.vertical, 6)
+                        .frame(maxWidth: .infinity, minHeight: 48, maxHeight: .infinity)
+                        .background(Capsule().fill(Color(uiColor: palette.selected).opacity(active ? 1 : 0)))
+                        .contentShape(Rectangle())
+                }.buttonStyle(InspectorPressStyle()).accessibilityLabel(title)
+                    .accessibilityValue(names[item]).accessibilityAddTraits(active ? .isSelected : [])
+                    .accessibilityIdentifier("puntivia." + (active ? id : "quick." + ids[item]))
+            }
+        }.fixedSize(horizontal: false, vertical: true)
+            .padding(4).background(InspectorMaterial(kind: .glass, radius: 28))
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: index)
+    }
+
     var body: some View {
-        Button {
-            // End editing after activation but before UIKit records a responder to restore on dismissal.
-            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-            pending = nil; presented = true
-        } label: {
-            UI.row(title, value: names.indices.contains(index) ? names[index] : t("unset_value"), hint: hint, icon: "down")
-        }.buttonStyle(InspectorRowStyle()).toolPanel(radius: embedded ? 0 : 16, border: !embedded).accessibilityIdentifier("puntivia." + id)
-            .accessibilityValue(names.indices.contains(index) ? names[index] : t("unset_value"))
+        Group {
+            if taskSwitch, names.indices.contains(index) {
+                tasks
+            } else {
+                Button(action: open) {
+                    UI.row(title, value: names.indices.contains(index) ? names[index] : t("unset_value"), hint: hint, icon: "down")
+                }.buttonStyle(InspectorRowStyle()).toolPanel(radius: embedded ? 0 : 16, border: !embedded)
+                    .accessibilityIdentifier("puntivia." + id)
+                    .accessibilityValue(names.indices.contains(index) ? names[index] : t("unset_value"))
+            }
+        }
             .sheet(isPresented: $presented, onDismiss: {
                 if let pending { self.pending = nil; choose(pending) }
             }) {

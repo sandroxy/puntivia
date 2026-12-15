@@ -155,14 +155,38 @@ final class InspectorToolLayout {
         return group;
     }
     void placePair(LinearLayout first, LinearLayout second, String id, Runnable swap) {
-        page.removeView(first); page.removeView(second);
-        LinearLayout pair=u.column();
-        pair.addView(first);
-        ImageView button=u.icon(R.drawable.pv_swap,u.accent);
-        button.setPadding(u.dp(10),u.dp(10),u.dp(10),u.dp(10));
-        button.setContentDescription(u.s(pv_swap_endpoints)); tap(button,id,swap);
-        LinearLayout.LayoutParams size=lp(48,48);size.gravity=Gravity.CENTER_HORIZONTAL;pair.addView(button,size);
-        pair.addView(second);
+        page.removeView(first);
+        page.removeView(second);
+        LinearLayout pair = u.row();
+        pair.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout points = new LinearLayout(u.context) {
+            final android.graphics.Paint pen = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            @Override protected void dispatchDraw(android.graphics.Canvas canvas) {
+                // Both endpoints share a single coordinate space, including multiline addresses.
+                float x = u.dp(8), radius = u.dp(5);
+                float start = first.getTop() + first.getHeight() / 2f;
+                float end = second.getTop() + second.getHeight() / 2f;
+                pen.setColor(InspectorOptics.etch(u));
+                pen.setStrokeWidth(u.dp(1));
+                pen.setStyle(android.graphics.Paint.Style.STROKE);
+                canvas.drawLine(x, start + radius, x, end, pen);
+                canvas.drawCircle(x, start, radius, pen);
+                pen.setStyle(android.graphics.Paint.Style.FILL);
+                canvas.drawCircle(x, end, radius, pen);
+                super.dispatchDraw(canvas);
+            }
+        };
+        points.setOrientation(LinearLayout.VERTICAL);
+        points.setPadding(u.dp(26), 0, u.dp(8), 0);
+        points.addView(first);
+        points.addView(second);
+        flexible(pair, points);
+        ImageView button = u.icon(R.drawable.pv_swap, u.accent);
+        button.setPadding(u.dp(13), u.dp(13), u.dp(13), u.dp(13));
+        button.setContentDescription(u.s(pv_swap_endpoints));
+        tap(button, id, swap);
+        InspectorActionButton.style(button, u, false, false, 24, InspectorActionButton.Elevation.EMBEDDED);
+        pair.addView(button, u.square(48));
         page.addView(pair);
     }
     TextView note(String message) {
@@ -348,6 +372,37 @@ final class InspectorToolLayout {
             caption.setText(captionText);
         }
     }
+    /** Tap another task directly. The active task still opens the full, cancellable list. */
+    void taskChoice(int title, String id, String[] names, String[] ids, int selected,
+                    java.util.function.IntConsumer change) {
+        LinearLayout strip = u.row();
+        strip.setBaselineAligned(false);
+        strip.setBackground(InspectorOptics.material(u, InspectorOptics.Material.GLASS, 28));
+        pad(strip, 4, 4);
+        for (int index = 0; index < names.length; index++) {
+            final int item = index;
+            boolean active = index == selected;
+            TextView button = text(names[index], 13, active ? u.palette.selectedInk : u.dockText, active);
+            button.setGravity(Gravity.CENTER);
+            button.setMinHeight(u.dp(48));
+            button.setSelected(active);
+            button.setContentDescription(u.s(title) + ", " + names[index]);
+            pad(button, 3, 6);
+            tap(button, active ? id : "quick." + ids[index], () -> {
+                if (!active) { change.accept(item); return; }
+                InspectorSheet sheet = new InspectorSheet(u, u.s(title));
+                sheet.content.addView(new InspectorChoiceOptions(this, names, ids, null, selected, option -> {
+                    sheet.dialog.dismiss();
+                    if (option != selected) change.accept(option);
+                }));
+                sheet.show();
+            });
+            if (active) button.setBackground(u.shape(u.selectedColor, 24, false));
+            strip.addView(button, new LinearLayout.LayoutParams(0, MATCH_PARENT, 1));
+        }
+        page.addView(strip);
+    }
+
     InspectorChoiceField choice(int title, String id, String[] names, String[] ids, int selected,
             java.util.function.IntConsumer change) {
         return new InspectorChoiceField(this, page, u.s(title), id, names, ids, selected, "", null, change);
@@ -456,6 +511,17 @@ final class InspectorToolLayout {
         pad(panel, u.context.getResources().getConfiguration().screenWidthDp < 360 ? 15 : 20, 12);
         panel.setClipToOutline(true);
     }
+    void mapAccess(String id, Runnable open) {
+        LinearLayout group = panel();
+        readingFace(group);
+        LinearLayout content = u.row();
+        flexible(content, text(u.s(pv_map_consent_gate), 16, u.ink, false));
+        content.addView(InspectorOptics.mark(u, InspectorOptics.Mark.GRID), u.square(72));
+        group.addView(content);
+        gap(group, 6);
+        button(group, pv_grant, id, 0, open, false);
+    }
+
     void systemPanel(String system, String hint, Runnable action) {
         LinearLayout panel = panel();
         readingFace(panel);

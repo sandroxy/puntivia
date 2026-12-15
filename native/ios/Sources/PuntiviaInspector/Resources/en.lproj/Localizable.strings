@@ -1532,3 +1532,4 @@
 "comparison_field" = "Parameter";
 "comparison_current" = "Current";
 "comparison_draft" = "Draft";
+"map_consent_gate" = "Review location privacy before opening this map tool.";

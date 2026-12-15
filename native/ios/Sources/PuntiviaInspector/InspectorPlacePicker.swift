@@ -39,7 +39,7 @@ import SwiftUI
     InspectorChoiceField(
       t: t, title: t("place_source"), id: "placeSource",
       names: [t("place_by_name"), t("stars"), t("place_by_coordinate")],
-      ids: ["placeSource.search", "placeSource.stars", "placeSource.coordinate"], index: draft.source
+      ids: ["placeSource.search", "placeSource.stars", "placeSource.coordinate"], index: draft.source, taskSwitch: true
     ) {
       draft.source = $0
       search.suggestionsEnabled = draft.source == 0
@@ -138,18 +138,23 @@ import SwiftUI
   let screen: InspectorToolsScreen
   @ObservedObject var pair: InspectorPointPair
   var body: some View {
-    VStack(spacing: 0) {
-      InspectorPlaceRow(screen: screen, title: screen.t("point_a"), id: "distanceFirst", place: pair.first) { pair.first = $0; pair.edited() }
-      InspectorPlaceSwap(screen: screen, id: "distanceSwap") {
-        screen.owner.swapPlaceDrafts("distanceFirst", "distanceSecond"); pair.swap()
-      }
-      InspectorPlaceRow(screen: screen, title: screen.t("point_b"), id: "distanceSecond", place: pair.second) { pair.second = $0; pair.edited() }
+    InspectorPlaceEndpoints(
+      first: InspectorPlaceRow(screen: screen, title: screen.t("point_a"), id: "distanceFirst", place: pair.first) { pair.first = $0; pair.edited() },
+      second: InspectorPlaceRow(screen: screen, title: screen.t("point_b"), id: "distanceSecond", place: pair.second) { pair.second = $0; pair.edited() },
+      id: "distanceSwap"
+    ) {
+      screen.owner.swapPlaceDrafts("distanceFirst", "distanceSecond")
+      pair.swap()
     }
     if let metres = pair.metres {
       InspectorToolComponents.section(screen.t("straight_distance"))
-      Text(screen.t.distance(metres)).font(InspectorToolComponents.font(30, .semibold))
-        .monospacedDigit().accessibilityIdentifier("puntivia.distanceResult").accessibilityValue(
-          String(metres))
+      HStack {
+        Text(screen.t.distance(metres)).font(Font(InspectorStyle.monospaced(30, .semibold)))
+          .tracking(-1).minimumScaleFactor(0.75).accessibilityIdentifier("puntivia.distanceResult")
+          .accessibilityValue(String(metres))
+        Spacer(minLength: 0)
+        InspectorEngraving(kind: .path).frame(width: 68, height: 68)
+      }.inspectorReadingFace()
       Text(screen.t("distance_explanation")).font(InspectorToolComponents.font(12)).foregroundColor(
         InspectorToolComponents.color(.pvSub)
       ).padding(.top, 8)

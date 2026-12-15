@@ -123,7 +123,7 @@ final class InspectorMapLab {
         LinearLayout.LayoutParams outcomeSpacing = (LinearLayout.LayoutParams) state.getLayoutParams();
         outcomeSpacing.bottomMargin = layout.u.dp(8); state.setLayoutParams(outcomeSpacing);
         state.setTag("puntivia.mapOutcome"); state.setVisibility(showOutcome(message) ? View.VISIBLE : View.GONE);
-        if (!host.runtime.hasConsent()) { action(layout.panel(), pv_grant, host::accessAction); return; }
+        if (!host.runtime.hasConsent()) { layout.mapAccess(id(pv_grant), host::accessAction); return; }
         invoke(() -> {
             if (tools.page == Page.NAV_CONDITIONS) {
                 layout.note(s(pv_nav_notice));
@@ -236,11 +236,7 @@ final class InspectorMapLab {
                 setEndpoint(false, host.selectedPlace());
             }
         }
-        layout.placePair(endpoint(true), endpoint(false), "routeSwap", this::swapEndpoints);
-        layout.gap(layout.page, 14);
-        String[] modes = new String[ROUTE_MODES.length], ids = new String[ROUTE_MODES.length];
-        for (int i = 0; i < modes.length; i++) { modes[i] = s(ROUTE_MODES[i]); ids[i] = id(ROUTE_MODES[i]); }
-        layout.choice(pv_route_mode, "routeMode", modes, ids, routeMode, index -> { routeMode = index; invalidateQuery(Page.ROUTES); tools.replace(Page.ROUTES); });
+        routeInputs();
         queryAction = layout.submit(pv_plan_route, "planRoute", () -> invoke(() -> route(ROUTE_MODES[routeMode])));
         updateQueryAction();
         queryResults(pv_view_routes);
@@ -251,6 +247,14 @@ final class InspectorMapLab {
             action(layout.panel(), pv_nav_conditions, () -> tools.open(Page.NAV_CONDITIONS));
         }
     }
+    void routeInputs() {
+        layout.placePair(endpoint(true), endpoint(false), "routeSwap", this::swapEndpoints);
+        layout.gap(layout.page, 14);
+        String[] modes = new String[ROUTE_MODES.length], ids = new String[ROUTE_MODES.length];
+        for (int i = 0; i < modes.length; i++) { modes[i] = s(ROUTE_MODES[i]); ids[i] = id(ROUTE_MODES[i]); }
+        layout.taskChoice(pv_route_mode, "routeMode", modes, ids, routeMode, index -> { routeMode = index; invalidateQuery(Page.ROUTES); tools.replace(Page.ROUTES); });
+    }
+
     private void setEndpoint(boolean start, InspectorPlace place) {
         GeoPoint point = place.mapPoint(host.runtime);
         if (start) { originPlace = place; capturedOrigin = point; routeFrom = coordinates(point); originSource = 1; }

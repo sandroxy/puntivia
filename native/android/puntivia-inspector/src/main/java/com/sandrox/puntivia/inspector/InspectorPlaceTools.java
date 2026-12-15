@@ -100,8 +100,14 @@ final class InspectorPlaceTools {
     }
     LinearLayout placeRow(int title, String id, InspectorPlace place, Consumer<InspectorPlace> callback) {
         LinearLayout group=layout.panel();
-        layout.row(group, id, s(title), place == null ? s(pv_place_choose) : place.title() + (place.detail().isEmpty() ? "" : "\n" + place.detail()),
+        InspectorToolLayout.Row entry = layout.row(group, id, s(title), place == null ? s(pv_place_choose) : place.title() + (place.detail().isEmpty() ? "" : "\n" + place.detail()),
             R.drawable.pv_chevron, () -> pick(id, s(title), place, callback));
+        if (place != null) {
+            entry.name.setTextColor(layout.u.sub);
+            entry.name.setTextSize(12);
+            entry.hint.setTextColor(layout.u.ink);
+            entry.hint.setTextSize(17);
+        }
         return group;
     }
     private InspectorInputField input(int label, int hint, String id, String value, Consumer<String> changed) {
@@ -128,7 +134,7 @@ final class InspectorPlaceTools {
             search.edited(false);
         });
         gap();
-        layout.choice(pv_places_scope, "searchScope", new String[] {s(pv_scope_nearby), s(pv_scope_city)},
+        layout.taskChoice(pv_places_scope, "searchScope", new String[] {s(pv_scope_nearby), s(pv_scope_city)},
             new String[] {"scope.nearby", "scope.city"}, search.scope, index -> {
                 search.scope = index;
                 search.edited(false);
@@ -181,7 +187,7 @@ final class InspectorPlaceTools {
                     () -> choose(picked));
             gap();
         }
-        layout.choice(pv_place_source, "placeSource",
+        layout.taskChoice(pv_place_source, "placeSource",
             new String[] {s(pv_place_by_name), s(pv_stars), s(pv_place_by_coordinate)},
             new String[] {"placeSource.search", "placeSource.stars", "placeSource.coordinate"}, draft.source, index -> {
                 draft.source = index;
@@ -314,9 +320,15 @@ final class InspectorPlaceTools {
         if (metres != null) {
             layout.section(pv_straight_distance);
             TextView value = layout.text(host.fmt.distance(metres), 30, layout.u.ink, true);
-            value.setFontFeatureSettings("tnum");
+            value.setTypeface(android.graphics.Typeface.MONOSPACE);
+            value.setLetterSpacing(-.04f);
             value.setTag("puntivia.distanceResult");
-            layout.page.addView(value);
+            LinearLayout result = layout.panel();
+            layout.readingFace(result);
+            LinearLayout measure = layout.u.row();
+            layout.flexible(measure, value);
+            measure.addView(InspectorOptics.mark(layout.u, InspectorOptics.Mark.PATH), layout.u.square(68));
+            result.addView(measure);
             layout.note(s(pv_distance_explanation));
         }
         if (!measureError.isEmpty())
