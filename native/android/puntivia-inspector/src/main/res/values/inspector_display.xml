@@ -9,9 +9,9 @@
     <string name="pv_follow_host">Follow host</string>
     <string name="pv_light">Light</string>
     <string name="pv_dark">Dark</string>
-    <string name="pv_clay">Terracotta</string>
-    <string name="pv_pine">Pine</string>
-    <string name="pv_lake">Lake</string>
+    <string name="pv_gold">Warm gold</string>
+    <string name="pv_blue">Mist blue</string>
+    <string name="pv_silver">Moon silver</string>
     <string name="pv_reset_display">Restore</string>
     <string name="pv_reset_host">Follow host</string>
     <string name="pv_tools_home">Tools home</string>

@@ -9,4 +9,21 @@
     <string name="pv_examples_current_hint">Examples use your current position. Select a map point if location is unavailable.</string>
     <string name="pv_clear_example">Remove example overlays</string>
     <string name="pv_current_city_hint">Leave city empty to search within 2 km of the current or selected point</string>
+    <string name="pv_fieldwork">Field tools</string>
+    <string name="pv_fieldwork_summary">Explore · Measure\nDraw · Monitor</string>
+    <string name="pv_fieldwork_location">Accuracy and frequency</string>
+    <string name="pv_fieldwork_map">Display and gestures</string>
+    <string name="pv_fieldwork_address">Address → point</string>
+    <string name="pv_fieldwork_reverse">Point → address</string>
+    <string name="pv_fieldwork_convert">Change systems</string>
+    <string name="pv_fieldwork_distance">Between two points</string>
+    <string name="pv_fieldwork_places">By name, area or city</string>
+    <string name="pv_fieldwork_route">Walk, bike, drive or transit</string>
+    <string name="pv_fieldwork_objects">Points, lines and shapes</string>
+    <string name="pv_fieldwork_stars">Saved items</string>
+    <string name="pv_fieldwork_fence">Boundaries and events</string>
+    <string name="pv_fieldwork_background">Tasks and status</string>
+    <string name="pv_fieldwork_offline">Cities and downloads</string>
+    <string name="pv_logbook_title">Location log</string>
+    <string name="pv_fieldwork_edit_system">Edit coordinate system</string>
 </resources>

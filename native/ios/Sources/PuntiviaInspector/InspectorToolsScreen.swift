@@ -70,6 +70,9 @@ final class ToolUpdates: ObservableObject {}
   private(set) var firstFixSeconds: Double?
   private var started = ProcessInfo.processInfo.systemUptime
   var t: InspectorText { owner.copy }
+  var showsToolNavigation: Bool {
+    page != .home || owner.policy == nil || navigationController?.viewControllers.first !== self
+  }
   var observed: [DiagnosticEvent] { owner.runtime.recentDiagnostics }
 
   init(owner: PuntiviaInspectorController, page: Page, backToMap: Bool = false) {

@@ -129,21 +129,9 @@ import PuntiviaLocation
     }
     private var coordinateCard: some View {
         Button { if editor.coordinate != nil { begin(.coordinate) } } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(t("current_coordinate")).font(UI.font(12)).foregroundColor(UI.color(.pvMuted))
-                        Text(runtime.coordinateSystem.displayName).font(UI.serif(37)).tracking(-1.3)
-                            .accessibilityIdentifier("puntivia.processCoordinate")
-                    }
-                    Spacer()
-                    UI.art("illus_systems").frame(width: 47, height: 47)
-                    if editor.coordinate != nil { UI.icon("down", 12).foregroundColor(UI.color(.pvSub)) }
-                }
-                UI.ruler
-                Text(coordinateStatus).font(UI.font(12)).foregroundColor(UI.color(.pvSub))
-            }.padding(17).frame(maxWidth: .infinity, alignment: .leading)
-        }.buttonStyle(InspectorRowStyle()).toolPanel().accessibilityIdentifier("puntivia.configSystem")
+            InspectorCoordinateFace(t: t, system: runtime.coordinateSystem.displayName, status: coordinateStatus,
+                                    editable: editor.coordinate != nil)
+        }.buttonStyle(.plain).accessibilityIdentifier("puntivia.configSystem")
             .accessibilityValue(runtime.coordinateSystem.displayName + "; " + coordinateStatus)
             .disabled(editor.coordinate == nil)
     }

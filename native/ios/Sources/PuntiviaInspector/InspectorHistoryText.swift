@@ -34,8 +34,8 @@ struct InspectorHistoryText {
     }
     func source(_ raw: String?) -> String {
         let map = [
-            "system": "system_source", "gnss": "gnss", "wifi": "wifi", "cellular": "cellular", "network": "network",
-            "offline": "offline", "cache": "cache",
+            "system": "system_source", "gnss": "history_source_gnss", "wifi": "history_source_wifi", "cellular": "history_source_cellular", "network": "history_source_network",
+            "offline": "history_source_offline", "cache": "history_source_cache",
         ]
         return raw.flatMap { map[$0.lowercased()] }.map(t.callAsFunction) ?? t("unknown")
     }

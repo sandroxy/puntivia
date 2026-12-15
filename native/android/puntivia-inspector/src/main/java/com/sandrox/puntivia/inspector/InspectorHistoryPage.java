@@ -112,35 +112,25 @@ final class InspectorHistoryPage {
         }
     }
     private final class RecordRow extends LinearLayout {
-        final TextView day,title,subtitle,accuracy;
-        final LinearLayout body;
-        final View divider;
+        final TextView day;
+        final InspectorLogEntry body;
         InspectorHistoryDatabase.Record record;
-        RecordRow(){
-            super(layout.u.context);setOrientation(VERTICAL);day=layout.text("",12,layout.u.sub,true);addView(day);
-            body=layout.u.row();body.setGravity(Gravity.CENTER_VERTICAL);body.setPadding(layout.u.dp(14),layout.u.dp(14),layout.u.dp(14),layout.u.dp(14));body.setMinimumHeight(layout.u.dp(76));addView(body);
-            LinearLayout words=layout.u.column();
-            title=layout.text("",16,layout.u.ink,true);words.addView(title);
-            subtitle=layout.text("",12,layout.u.sub,false);subtitle.setPadding(0,layout.u.dp(6),0,0);subtitle.setMaxLines(2);subtitle.setEllipsize(android.text.TextUtils.TruncateAt.END);words.addView(subtitle);layout.flexible(body,words);
-            accuracy=layout.text("",13,layout.u.ink,true);title.setFontFeatureSettings("tnum");accuracy.setFontFeatureSettings("tnum");accuracy.setPadding(layout.u.dp(8),0,0,0);body.addView(accuracy);
-            ImageView arrow=layout.u.icon(R.drawable.pv_chevron,layout.u.sub);LinearLayout.LayoutParams b=new LinearLayout.LayoutParams(layout.u.dp(12),layout.u.dp(16));b.leftMargin=layout.u.dp(12);body.addView(arrow,b);
-            FrameLayout separator=new FrameLayout(layout.u.context);separator.setBackgroundColor(layout.u.surface);divider=separator;
-            View rule=new View(layout.u.context);rule.setBackgroundColor(layout.u.outline);rule.setAlpha(.65f);
-            FrameLayout.LayoutParams inset=new FrameLayout.LayoutParams(-1,-1);inset.leftMargin=inset.rightMargin=layout.u.dp(14);separator.addView(rule,inset);
-            addView(divider,new LinearLayout.LayoutParams(-1,Math.max(1,Math.round(layout.u.context.getResources().getDisplayMetrics().density*.5f))));
-            layout.tap(body,"",()->open(record));
+        RecordRow() {
+            super(layout.u.context);
+            setOrientation(VERTICAL);
+            day = layout.text("",21,layout.u.ink,false);
+            day.setTypeface(layout.u.numericSerif);
+            addView(day);
+            body = new InspectorLogEntry(layout);
+            addView(body, new LayoutParams(-1,-2));
+            layout.tap(body,"",() -> open(record));
         }
-        void bind(InspectorHistoryDatabase.Record r,boolean first,boolean last,boolean firstPage){
-            record=r;day.setVisibility(first?VISIBLE:GONE);day.setText(text.date(r.receivedAtMs,false));day.setPadding(0,firstPage?0:layout.u.dp(18),0,layout.u.dp(8));
-            String heading=text.title(r),state=text.status(r);
-            android.text.SpannableString headline=new android.text.SpannableString(heading+"  "+state);
-            int start=heading.length()+2;
-            headline.setSpan(new android.text.style.RelativeSizeSpan(.75f),start,headline.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            headline.setSpan(new android.text.style.ForegroundColorSpan(r.category().equals("error")||r.outcome.equals("failed")?layout.u.bad:layout.u.sub),start,headline.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            title.setText(headline);subtitle.setText(text.subtitle(r));
-            String a=r.isRequest()?null:text.accuracy(r);accuracy.setText(a);accuracy.setVisibility(a==null?GONE:VISIBLE);body.setTag("puntivia.historyRecord."+r.id);
-            android.graphics.drawable.GradientDrawable background=layout.u.shape(layout.u.surface,0,false);float top=first?layout.u.dp(15):0,bottom=last?layout.u.dp(15):0;
-            background.setCornerRadii(new float[]{top,top,top,top,bottom,bottom,bottom,bottom});body.setBackground(background);body.setClipToOutline(true);divider.setVisibility(last?GONE:VISIBLE);
+        void bind(InspectorHistoryDatabase.Record r,boolean first,boolean last,boolean firstPage) {
+            record = r;
+            day.setVisibility(first ? VISIBLE : GONE);
+            day.setText(text.date(r.receivedAtMs,false));
+            day.setPadding(0,firstPage ? 0 : layout.u.dp(18),0,layout.u.dp(8));
+            body.bind(r,first,last,text.title(r),text.status(r),text.subtitle(r),r.isRequest()?null:text.accuracy(r));
         }
     }
 }

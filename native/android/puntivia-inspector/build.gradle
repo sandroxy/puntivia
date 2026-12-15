@@ -1,5 +1,6 @@
 android {
     namespace = "com.sandrox.puntivia.inspector"
+    testOptions.unitTests.includeAndroidResources = true
     testOptions.unitTests.all {
         jvmArgs "--add-opens=java.base/java.lang=ALL-UNNAMED", "--add-opens=java.base/java.util=ALL-UNNAMED",
                 "--add-opens=java.base/java.io=ALL-UNNAMED", "--add-opens=java.base/java.net=ALL-UNNAMED",

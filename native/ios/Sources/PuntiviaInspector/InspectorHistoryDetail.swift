@@ -20,7 +20,7 @@ import SwiftUI
             UI.row(t("history_consent"))
         } else {
             VStack(alignment: .leading, spacing: 6) {
-                Text(text.status(record)).font(UI.font(23, .semibold)).accessibilityIdentifier("puntivia.historyDetail")
+                Text(text.status(record)).font(record.isRequest ? UI.font(23, .semibold) : Font(InspectorStyle.display(30, chinese: t.usesChineseLabels))).accessibilityIdentifier("puntivia.historyDetail")
                 Text(text.date(record.receivedAtMs, precise: true)).font(UI.font(13)).monospacedDigit().foregroundColor(
                     UI.color(.pvSub))
             }.padding(.bottom, 14)

@@ -990,8 +990,10 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         float angle = map == null ? 0 : map.northAngle();
         GeoPoint center = map == null ? null : map.centerPoint();
         ui.mapSlot.setContentDescription(center == null ? ui.s(pv_map) : fmt.row(pv_map, fmt.point(center)) + " · " + ui.s(pv_camera_zoom) + " · " + map.zoomLevel());
-        ui.placeMarker(ui.deviceMarker,
-                projected(map != null && ready() && fix != null ? fix.coordinate : null), false);
+        android.graphics.Point device = projected(map != null && ready() && fix != null ? fix.coordinate : null);
+        ui.placeMarker(ui.deviceMarker,device,false);
+        ui.indexDevice(device != null && drawing == null && context.kind == InspectorMapContext.Kind.DEVICE && usableFix()
+                ? device : null);
         ui.placeMarker(ui.selectedMarker, projected(context.point), true);
         ui.needle.setRotation(angle);
         ui.north.setContentDescription(ui.s(pv_north_reset) + " · " + Math.round(angle) + "°");

@@ -79,6 +79,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     private var diagnostics: Subscription?, consent: Subscription?
     private let dock = UIStackView()
     private let dockSelection = UIView()
+    private let dockMaterial = UIVisualEffectView()
     private var lastPanel: Int?
     private(set) var coldTools = false
     private(set) lazy var mapScreen = InspectorMapScreen(owner: self)
@@ -144,7 +145,12 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         dock.isLayoutMarginsRelativeArrangement = true
         dock.layoutMargins = .init(top: 5, left: 5, bottom: 5, right: 5)
         dock.backgroundColor = display.palette.dock
-        dock.layer.cornerRadius = 27.5
+        dock.layer.cornerRadius = 32
+        dockMaterial.isUserInteractionEnabled = false
+        dockMaterial.layer.cornerRadius = 32
+        dockMaterial.clipsToBounds = true
+        dockMaterial.frame = dock.bounds
+        dockMaterial.autoresizingMask = [.flexibleWidth,.flexibleHeight]
         dock.layer.borderWidth = 1
         dock.layer.borderColor = UIColor.white.withAlphaComponent(0.17).cgColor
         dock.layer.shadowColor = UIColor.black.cgColor
@@ -160,10 +166,14 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
             dock.addArrangedSubview(tab)
         }
         dockSelection.backgroundColor = display.palette.selected
-        dockSelection.layer.cornerRadius = 22.5
+        dockSelection.layer.cornerRadius = 27
         dockSelection.isUserInteractionEnabled = false
         dockSelection.isAccessibilityElement = false
-        dock.insertSubview(dockSelection, at: 0)
+        dock.insertSubview(dockMaterial, at: 0)
+        dock.insertSubview(dockSelection, aboveSubview: dockMaterial)
+        NotificationCenter.default.addObserver(self, selector: #selector(updateDockMaterial),
+            name: UIAccessibility.reduceTransparencyStatusDidChangeNotification, object: nil)
+        updateDockMaterial()
         view.addSubview(dock)
         NSLayoutConstraint.activate([
             dock.widthAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.widthAnchor, constant: -32),
@@ -204,12 +214,23 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         selectedIndex = index
         refresh()
     }
+    @objc private func updateDockMaterial() {
+        let solid = UIAccessibility.isReduceTransparencyEnabled
+        dock.backgroundColor = solid ? display.palette.dock : .clear
+        if solid { dockMaterial.effect = nil }
+        else if dockMaterial.effect == nil {
+            if #available(iOS 26.0, *) { dockMaterial.effect = UIGlassEffect() }
+            else { dockMaterial.effect = UIBlurEffect(style: .systemMaterial) }
+        }
+        dockMaterial.contentView.backgroundColor = display.palette.dock.withAlphaComponent(solid ? 1 : 0.46)
+        dockSelection.backgroundColor = display.palette.selected.withAlphaComponent(solid ? 1 : 0.87)
+        dock.layer.borderColor = UIColor.white.withAlphaComponent(traitCollection.userInterfaceStyle == .dark ? 0.34 : 0.76).cgColor
+    }
     private func updateDock() {
         guard lastPanel != selectedIndex else { return }
         let animate = lastPanel != nil && dock.window != nil && !UIAccessibility.isReduceMotionEnabled
         lastPanel = selectedIndex
-        dock.backgroundColor = display.palette.dock
-        dockSelection.backgroundColor = display.palette.selected
+        updateDockMaterial()
         positionSelection(animated: animate)
         for case let tab as UIButton in dock.arrangedSubviews {
             let active = selectedIndex == tab.tag
@@ -270,7 +291,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     public override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         dock.layer.shadowOpacity = UIAccessibility.isReduceTransparencyEnabled ? 0 : 0.19
-        dock.layer.shadowPath = UIBezierPath(roundedRect: dock.bounds, cornerRadius: 27.5).cgPath
+        dock.layer.shadowPath = UIBezierPath(roundedRect: dock.bounds, cornerRadius: 32).cgPath
         dock.layoutIfNeeded()
         positionSelection(animated: false)
         view.bringSubviewToFront(dock)

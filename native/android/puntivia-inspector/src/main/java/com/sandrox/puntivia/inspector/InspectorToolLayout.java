@@ -1,7 +1,5 @@
 package com.sandrox.puntivia.inspector;
 
-import android.graphics.Canvas;
-import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.View;
@@ -95,6 +93,7 @@ final class InspectorToolLayout {
         surface.scroll.scrollTo(0, 0);
         LinearLayout bar = surface.navigation;
         bar.removeAllViews();
+        if (bar.getVisibility() == View.GONE) return;
         if (back != null) {
             ImageView arrow = u.icon(R.drawable.pv_back, u.accent);
             int inset = u.dp(14);
@@ -454,37 +453,33 @@ final class InspectorToolLayout {
     }
     void systemPanel(String system, String hint, Runnable action) {
         LinearLayout panel = panel();
-        pad(panel, 17, 15);
+        panel.setBackground(InspectorOptics.material(u, InspectorOptics.Material.FACE,18));
+        pad(panel, 18, 12);
         LinearLayout row = u.row(), words = u.column();
-        words.addView(text(u.s(pv_current_coordinate), 12, u.muted, false));
-        TextView crs = text(system, 37, u.ink, false);
-        crs.setTypeface(u.serif); crs.setTag("puntivia.processCoordinate");
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        words.addView(text(u.s(pv_current_coordinate), 12, u.sub, false));
+        gap(words,8);
+        TextView crs = text(system, 26, u.ink, true);
+        crs.setTypeface(Typeface.MONOSPACE);
+        crs.setLetterSpacing(-.05f);
+        crs.setTag("puntivia.processCoordinate");
         words.addView(crs);
-        flexible(row, words);
-        ImageView art = new ImageView(u.context);
-        art.setImageResource(R.drawable.pv_art_systems);
-        row.addView(art, u.square(47));
-        if (action != null) { row.addView(u.icon(R.drawable.pv_down, u.sub), u.square(16)); tap(panel, "configSystem", action); }
+        gap(words,10);
+        words.addView(text(hint,12,u.sub,false));
+        flexible(row,words);
+        int size = u.context.getResources().getConfiguration().screenWidthDp < 360 ? 74 : 94;
+        row.addView(InspectorOptics.mark(u,InspectorOptics.Mark.GLOBE), u.square(size));
         panel.addView(row);
-        View ruler = new View(u.context) {
-            final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            @Override
-            protected void onDraw(Canvas c) {
-                int h = getHeight();
-                paint.setStrokeWidth(u.dp(1));
-                for (int i = 0; i < 36; i++) {
-                    float x = i * (getWidth() - 1) / 35f;
-                    boolean end = i == 0 || i == 35, major = i % 5 == 0;
-                    paint.setColor(end ? u.accent : major ? u.muted : u.outline);
-                    c.drawLine(x, h, x, h - u.dp(end ? 17 : major ? 12 : 6), paint);
-                }
-                paint.setColor(u.outline);
-                c.drawLine(0, h - 1, getWidth(), h - 1, paint);
-            }
-        };
-        gap(panel, 7);
-        panel.addView(ruler, lp(MATCH_PARENT, 27));
-        gap(panel, 7);
-        panel.addView(text(hint, 12, u.muted, false));
+        if (action != null) {
+            gap(panel,12);
+            line(panel,0);
+            LinearLayout edit = u.row();
+            edit.setMinimumHeight(u.dp(45));
+            edit.setGravity(Gravity.CENTER_VERTICAL);
+            flexible(edit,text(u.s(pv_fieldwork_edit_system),14,u.ink,true));
+            edit.addView(text("↗",14,u.sub,false));
+            panel.addView(edit);
+            tap(panel,"configSystem",action);
+        }
     }
 }

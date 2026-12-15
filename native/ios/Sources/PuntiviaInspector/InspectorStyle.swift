@@ -10,23 +10,35 @@ extension UIColor {
         blue: CGFloat(rgb & 255) / 255, alpha: 1)
     }
   }
-  static let pvAccent = themed(0x42180B, 0x42180B)
-  static let pvButtonSurface = themed(0xFAF9F2, 0xFAF9F2)
-  static let pvDestructive = themed(0xA6382C, 0xA6382C)
-  static let pvSub = themed(0x43594E, 0xC2CFBE)
-  static let pvPane = themed(0xFAF9F2, 0x23312B)
-  static let pvWash = themed(0xE8EADF, 0x2C3C32)
-  static let pvSuccess = themed(0x32634E, 0xB4CC9C)
-  static let pvBad = themed(0xA6382C, 0xFF9C83)
-  static let pvCanvas = themed(0xF5F3EB, 0x17231F)
-  static let pvSurface = themed(0xFCFBF5, 0x23312A)
-  static let pvInk = themed(0x1A3028, 0xEFF0DF)
-  static let pvMuted = themed(0x59695E, 0xA6B7A8)
-  static let pvLine = themed(0xCED2C4, 0x425246)
+  static let pvEnvironmentTop = themed(0xF6F3E7, 0x142225)
+  static let pvEnvironmentBottom = themed(0xD7E4E6, 0x0C171B)
+  static let pvFaceStart = themed(0xE6F0E6, 0x2B4039)
+  static let pvFaceEnd = themed(0xD2DFD3, 0x2D3D33)
+  static let pvFace = themed(0xD3E3DA, 0x233A34)
+  static let pvAmbient = themed(0xFFF9DD, 0xB6B79F)
+  static let pvEtch = themed(0x795735, 0xD6B58E)
+  static let pvGlassInk = themed(0x223D3A, 0xD1D9D4)
+  static let pvGlassSolid = themed(0xEDF2EE, 0x233337)
+  static let pvGlassSolidSelected = themed(0xD5E3DE, 0x394A48)
+  static let pvSwitchOn = themed(0x386052, 0xB4C8B9)
+  static let pvOnSwitch = themed(0xF5F6EF, 0x24352D)
+  static let pvAccent = themed(0x65452C, 0xE0C599)
+  static let pvButtonSurface = themed(0xF5F6F0, 0x1C2B30)
+  static let pvDestructive = themed(0x9A302B, 0xEF9F99)
+  static let pvSub = themed(0x405956, 0xB7C4BD)
+  static let pvPane = themed(0xF5F6F0, 0x1C2B30)
+  static let pvWash = themed(0xDCE6E2, 0x27383D)
+  static let pvSuccess = themed(0x2D643E, 0xB6D2A3)
+  static let pvBad = themed(0x9A302B, 0xEF9F99)
+  static let pvCanvas = themed(0xE6EBE6, 0x111E22)
+  static let pvSurface = themed(0xF5F6F0, 0x1C2B30)
+  static let pvInk = themed(0x182E32, 0xEEEDE3)
+  static let pvMuted = themed(0x4A605F, 0xA8B9B4)
+  static let pvLine = themed(0xB8C8C4, 0x39494A)
   // Neutral equivalents of the established SwiftUI disabled appearance, shared with UIKit.
-  static let pvDisabledFill = themed(0xE9E9E9, 0x383838)
-  static let pvDisabledInk = themed(0x656565, 0xB2B2B2)
-  static let pvDisabledLine = themed(0xD0D0D0, 0x4E4E4E)
+  static let pvDisabledFill = themed(0xDEE5E0, 0x29373A)
+  static let pvDisabledInk = themed(0x506360, 0x9FAFAD)
+  static let pvDisabledLine = themed(0xB8C8C4, 0x39494A)
 }
 
 @MainActor enum InspectorStyle {
@@ -45,12 +57,20 @@ extension UIColor {
     } ?? .large
   }()
   private static let fonts: Void = {
-    for name in ["InstrumentSerif-Regular", "InstrumentSerif-Italic"] {
+    for name in ["InstrumentSerif-Regular", "InstrumentSerif-Italic", "PuntiviaDisplaySC-Regular"] {
       if let url = Bundle.module.url(forResource: name, withExtension: "ttf") {
         CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
       }
     }
   }()
+  /// The subset is reserved for curated, fixed Chinese titles. User text always uses the system font.
+  static func display(_ size: CGFloat, chinese: Bool) -> UIFont {
+    _ = fonts
+    if chinese, let font = UIFont(name: "PuntiviaDisplaySC-Regular", size: size) {
+      return scaled(font, style: .title2)
+    }
+    return serif(size)
+  }
   static func serif(_ size: CGFloat, italic: Bool = false) -> UIFont {
     _ = fonts
     let name = italic ? "InstrumentSerif-Italic" : "InstrumentSerif-Regular"

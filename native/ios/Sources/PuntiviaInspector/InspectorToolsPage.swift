@@ -36,7 +36,7 @@ import SwiftUI
           case .stars: InspectorStarsPage(screen: screen, stars: owner.stars)
           case .twoPointDistance: InspectorDistancePage(screen: screen, pair: screen.distancePair)
           case .mapSearch: InspectorPlaceSearchPage(screen: screen, search: screen.placeSearch)
-          case .home: InspectorTaskMenu(screen: screen)
+          case .home: InspectorTaskMenu(t: t, open: screen.open, showsNavigation: screen.showsToolNavigation)
           case .geocoding, .reverseGeocoding, .coordinateConversion: InspectorCoordinateToolsPage(screen: screen)
           case .historyEvents: InspectorHistoryEvents(screen: screen)
           case .historyRecord: if let record = screen.historyRecord { InspectorHistoryDetail(screen: screen, record: record) }
@@ -78,7 +78,7 @@ import SwiftUI
       }
     }.environment(\.inspectorPalette, owner.display.palette).environment(\.inspectorAccent, Color(uiColor: owner.display.accent)).ignoresSafeArea(.container, edges: .bottom).accentColor(Color(uiColor: owner.display.accent)).environment(
       \.locale, t.locale
-    ).frame(maxWidth: .infinity).background(InspectorToolComponents.color(.pvCanvas)).foregroundColor(
+    ).frame(maxWidth: .infinity).background(InspectorMaterial(kind: .canvas).ignoresSafeArea()).foregroundColor(
       InspectorToolComponents.color(.pvInk)
     ).buttonStyle(InspectorPressStyle())
       .dynamicTypeSize(...(DynamicTypeSize(InspectorStyle.nativeTextSizeLimit) ?? .large))

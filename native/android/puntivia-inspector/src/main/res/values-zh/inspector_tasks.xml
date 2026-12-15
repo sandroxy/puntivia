@@ -9,4 +9,21 @@
     <string name="pv_examples_current_hint">示例围绕当前位置绘制；没有定位时，请先在地图选点。</string>
     <string name="pv_clear_example">移除示例覆盖物</string>
     <string name="pv_current_city_hint">城市留空时搜索当前或所选位置周边 2 千米</string>
+    <string name="pv_fieldwork">空间工具</string>
+    <string name="pv_fieldwork_summary">探索 · 测量\n绘制 · 监测</string>
+    <string name="pv_fieldwork_location">精度、频率与采集选项</string>
+    <string name="pv_fieldwork_map">显示与交互</string>
+    <string name="pv_fieldwork_address">地址 → 坐标</string>
+    <string name="pv_fieldwork_reverse">坐标 → 地址</string>
+    <string name="pv_fieldwork_convert">不同坐标系之间</string>
+    <string name="pv_fieldwork_distance">两处位置的距离</string>
+    <string name="pv_fieldwork_places">关键词、附近与城市</string>
+    <string name="pv_fieldwork_route">步行、骑行、驾车与公交</string>
+    <string name="pv_fieldwork_objects">点、线、多边形与圆</string>
+    <string name="pv_fieldwork_stars">位置与对象</string>
+    <string name="pv_fieldwork_fence">边界与进出事件</string>
+    <string name="pv_fieldwork_background">任务与运行状态</string>
+    <string name="pv_fieldwork_offline">城市数据与下载管理</string>
+    <string name="pv_logbook_title">位置记录</string>
+    <string name="pv_fieldwork_edit_system">编辑坐标系</string>
 </resources>

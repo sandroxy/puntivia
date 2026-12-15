@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// Read the host's effective display values each time the inspector becomes visible.
-/// Missing values follow the system appearance and the inspector's terracotta accent.
+/// Missing values follow the system appearance and the inspector's warm gold accent.
 @MainActor public struct InspectorDisplayEnvironment {
     let language: () -> Locale?
     let appearance: () -> UIUserInterfaceStyle
@@ -30,6 +30,13 @@ import UIKit
         self.source = source
         store = embedded ? nil : defaults
         values = embedded ? [:] : defaults.dictionary(forKey: key) as? [String: String] ?? [:]
+        // In standalone mode the first choice is the default gold, stored as no override.
+        switch values["accent"] {
+        case "clay", "gold", "auto": values.removeValue(forKey: "accent")
+        case "pine": values["accent"] = "silver"
+        case "lake": values["accent"] = "blue"
+        default: break
+        }
     }
     var changed: Bool { !values.isEmpty }
     func choice(_ field: Field) -> String { values[field.rawValue] ?? "auto" }
@@ -53,8 +60,8 @@ import UIKit
     var palette: InspectorPalette { InspectorPalette(accent: accent) }
     static func swatch(_ color: String) -> UIColor {
         switch color {
-        case "pine": return .themed(0x35614C, 0x35614C)
-        case "lake": return .themed(0x286080, 0x286080)
+        case "blue": return .themed(0x385875, 0xA6BCD4)
+        case "silver": return .themed(0x46544E, 0xD4DCD7)
         default: return .pvAccent
         }
     }
@@ -76,11 +83,11 @@ import UIKit
                 names: [follow, t("light"), t("dark")],
                 hints: [t(screen.owner.inheritedStyle == .dark ? "dark" : "light"), "", ""])
             choice(.accent, title: "display_color",
-                values: prefs.embedded ? ["auto", "clay", "pine", "lake"] : ["auto", "pine", "lake"],
-                names: prefs.embedded ? [follow, t("clay"), t("pine"), t("lake")] : [t("clay"), t("pine"), t("lake")],
+                values: prefs.embedded ? ["auto", "gold", "blue", "silver"] : ["auto", "blue", "silver"],
+                names: prefs.embedded ? [follow, t("gold"), t("blue"), t("silver")] : [t("gold"), t("blue"), t("silver")],
                 swatches: prefs.embedded
-                    ? [prefs.source.accent() ?? .pvAccent, .pvAccent, InspectorDisplay.swatch("pine"), InspectorDisplay.swatch("lake")]
-                    : [.pvAccent, InspectorDisplay.swatch("pine"), InspectorDisplay.swatch("lake")])
+                    ? [prefs.source.accent() ?? .pvAccent, .pvAccent, InspectorDisplay.swatch("blue"), InspectorDisplay.swatch("silver")]
+                    : [.pvAccent, InspectorDisplay.swatch("blue"), InspectorDisplay.swatch("silver")])
             if prefs.embedded {
                 Text(t("display_host_scope")).font(UI.font(12)).foregroundColor(UI.color(.pvSub))
             }

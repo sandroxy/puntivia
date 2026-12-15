@@ -126,34 +126,14 @@ import SwiftUI
                 let first = previous.map { text.date($0.receivedAtMs) != text.date(record.receivedAtMs) } ?? true
                 let last = next.map { text.date($0.receivedAtMs) != text.date(record.receivedAtMs) } ?? true
                 if first {
-                    Text(text.date(record.receivedAtMs)).font(UI.font(12, .medium)).foregroundColor(UI.color(.pvSub))
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(.top, index == 0 ? 0 : 18).padding(
-                            .bottom, 8)
+                    HStack(spacing: 14) {
+                        Text(text.date(record.receivedAtMs)).font(UI.numericSerif(21)).monospacedDigit()
+                        UI.separator(inset: 0)
+                    }.padding(.top, index == 0 ? 0 : 18).padding(.bottom, 8)
                 }
-                Button {
-                    screen.openHistory(record)
-                } label: {
-                    HStack(alignment: .center, spacing: 12) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack(spacing: 8) {
-                                Text(text.title(record)).font(UI.font(16, .semibold)).monospacedDigit()
-                                Text(text.status(record)).font(UI.font(12, .medium)).foregroundColor(
-                                    UI.color(record.category == "error" || record.outcome == "failed" ? .pvBad : .pvSub)
-                                )
-                            }
-                            Text(text.subtitle(record)).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).lineLimit(2)
-                                .multilineTextAlignment(.leading)
-                        }.frame(maxWidth: .infinity, alignment: .leading)
-                        if !record.isRequest, let accuracy = text.accuracy(record) {
-                            Text(accuracy).font(UI.font(13, .medium)).monospacedDigit()
-                        }
-                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .medium)).foregroundColor(
-                            UI.color(.pvSub))
-                    }.padding(.horizontal, 14).padding(.vertical, 14).frame(minHeight: 76).contentShape(Rectangle())
-                }.buttonStyle(InspectorRowStyle()).background(UI.color(.pvSurface))
-                    .clipShape(HistoryRowCorners(first: first, last: last)).accessibilityIdentifier(
-                        "puntivia.historyRecord." + record.id)
-                if !last { UI.rule.background(UI.color(.pvSurface)) }
+                Button { screen.openHistory(record) } label: {
+                    InspectorLogEntry(t: t, record: record, first: first, last: last)
+                }.buttonStyle(.plain).accessibilityIdentifier("puntivia.historyRecord." + record.id)
             }
         }
         if !history.page.records.isEmpty {
@@ -161,18 +141,6 @@ import SwiftUI
                 t: t, page: history.offset / 50, pages: history.pageCount, loading: history.loading, jump: history.jump
             ).padding(.top, 14)
         }
-    }
-}
-
-private struct HistoryRowCorners: Shape {
-    let first: Bool, last: Bool
-    func path(in rect: CGRect) -> Path {
-        var corners: UIRectCorner = []
-        if first { corners.formUnion([.topLeft, .topRight]) }
-        if last { corners.formUnion([.bottomLeft, .bottomRight]) }
-        return Path(
-            UIBezierPath(roundedRect: rect, byRoundingCorners: corners, cornerRadii: CGSize(width: 15, height: 15))
-                .cgPath)
     }
 }
 

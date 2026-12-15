@@ -45,12 +45,13 @@ final class InspectorViews {
     private final FrameLayout dockSurface;
     private final View selectionLens;
     private int activeTab = -1;
-    final Typeface serif, italic;
+    final Typeface serif, italic, displaySerif;
     // Instrument Serif has no tabular figures; reserve it for branding and use native serif measurements.
     final Typeface numericSerif = Typeface.create("serif", Typeface.NORMAL);
     final SheetDetents sheet;
     private final FrameLayout.LayoutParams cardParams, targetParams, toolbarParams, compassParams, dockParams;
     final View deviceMarker, selectedMarker;
+    final InspectorReticle reticle;
     final LinearLayout drawingPanel, geometryActions;
     final TextView geometryEdit, geometryRemove, geometryTest;
     final ImageView drawingCrosshair, drawingRename;
@@ -61,25 +62,26 @@ final class InspectorViews {
         this.context = context;
         dark = (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
-        bad = dark ? 0xffff9c83 : 0xffa6382c;
-        pane = dark ? 0xff23312b : 0xfffaf9f2;
-        wash = dark ? 0xff2c3c32 : 0xffe8eadf;
-        disabledFill = dark ? 0xff383838 : 0xffe9e9e9;
-        disabledInk = dark ? 0xffb2b2b2 : 0xff656565;
-        disabledOutline = dark ? 0xff4e4e4e : 0xffd0d0d0;
-        sub = dark ? 0xffc2cfbe : 0xff43594e;
-        success = dark ? 0xffb4cc9c : 0xff32634e;
-        ink = dark ? 0xffeff0df : 0xff1a3028;
-        muted = dark ? 0xffa6b7a8 : 0xff59695e;
+        bad = dark ? 0xffef9f99 : 0xff9a302b;
+        pane = dark ? 0xff1c2b30 : 0xfff5f6f0;
+        wash = dark ? 0xff27383d : 0xffdce6e2;
+        disabledFill = dark ? 0xff29373a : 0xffdee5e0;
+        disabledInk = dark ? 0xff9fafad : 0xff506360;
+        disabledOutline = dark ? 0xff39494a : 0xffb8c8c4;
+        sub = dark ? 0xffb7c4bd : 0xff405956;
+        success = dark ? 0xffb6d2a3 : 0xff2d643e;
+        ink = dark ? 0xffeeede3 : 0xff182e32;
+        muted = dark ? 0xffa8b9b4 : 0xff4a605f;
         accent = accentColor;
         palette = new InspectorPalette(accent, dark);
         tint = palette.tint;
-        canvas = dark ? 0xff17231f : 0xfff5f3eb;
-        surface = dark ? 0xff23312a : 0xfffcfbf5;
-        outline = dark ? 0xff425246 : 0xffced2c4;
+        canvas = dark ? 0xff111e22 : 0xffe6ebe6;
+        surface = dark ? 0xff1c2b30 : 0xfff5f6f0;
+        outline = dark ? 0xff39494a : 0xffb8c8c4;
         dock = palette.dock;
         dockText = palette.dockText;
         selectedColor = palette.selected;
+        displaySerif = Typeface.createFromAsset(context.getAssets(), "type/PuntiviaDisplaySC-Regular.ttf");
         serif = Typeface.createFromAsset(context.getAssets(), "type/InstrumentSerif-Regular.ttf");
         italic = Typeface.createFromAsset(context.getAssets(), "type/InstrumentSerif-Italic.ttf");
         root = new FrameLayout(context);
@@ -108,6 +110,8 @@ final class InspectorViews {
         fade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[] {canvas, (canvas & 0xffffff) | 0xb3000000, canvas & 0xffffff}));
         mapPage.addView(fade, new FrameLayout.LayoutParams(MATCH_PARENT, dp(136), Gravity.TOP));
+        reticle = new InspectorReticle(this);
+        mapPage.addView(reticle, new FrameLayout.LayoutParams(reticle.diameter(),reticle.diameter()));
         deviceMarker = marker("deviceMarker", pv_device_point);
         selectedMarker = marker("selectedMarker", pv_selection);
         toolbar = row();
@@ -140,7 +144,7 @@ final class InspectorViews {
         card = column();
         card.setTag("puntivia.sheet");
         card.setPadding(dp(19), dp(6), dp(19), dp(12));
-        card.setBackground(shape(pane, 21, true));
+        card.setBackground(InspectorOptics.material(this,InspectorOptics.Material.FACE,21));
         card.setElevation(dp(3));
         card.setClipToOutline(true);
         card.setClipToPadding(false);
@@ -292,10 +296,10 @@ final class InspectorViews {
         dockSurface = new FrameLayout(context);
         dockSurface.setTag("puntivia.dock");
         dockSurface.setPadding(dp(5), dp(5), dp(5), dp(5));
-        dockSurface.setBackground(shape(dock, 30, false));
+        dockSurface.setBackground(InspectorOptics.material(this,InspectorOptics.Material.GLASS,32));
         dockSurface.setElevation(dp(5));
         selectionLens = new View(context);
-        selectionLens.setBackground(shape(selectedColor, 25, false));
+        selectionLens.setBackground(shape(selectedColor, 27, false));
         selectionLens.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         dockSurface.addView(selectionLens, new FrameLayout.LayoutParams(dp(109), MATCH_PARENT));
         dockSurface.addView(tabs, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
@@ -310,7 +314,7 @@ final class InspectorViews {
         drawingPanel = column(); drawingPanel.setPadding(dp(14), dp(14), dp(14), dp(14));
         drawingPanel.setClipChildren(false);
         drawingPanel.setClipToPadding(false);
-        drawingPanel.setBackground(shape(pane, 21, true)); drawingPanel.setTag("puntivia.drawingPanel");
+        drawingPanel.setBackground(InspectorOptics.material(this,InspectorOptics.Material.FACE,21)); drawingPanel.setTag("puntivia.drawingPanel");
         drawingTitle = text(18, ink, true); drawingNote = text(12, sub, false); drawingNote.setTag("puntivia.vertexCount");
         drawingNote.setPadding(0, dp(6), 0, dp(10));
         drawingRename=icon(R.drawable.pv_edit,accent);InspectorActionButton.cardIcon(drawingRename,this);
@@ -380,6 +384,10 @@ final class InspectorViews {
         target.setVisibility(View.GONE);
         mapPage.addView(target, new FrameLayout.LayoutParams(dp(24), dp(32)));
         return target;
+    }
+    void indexDevice(android.graphics.Point position) {
+        int limit = card.getVisibility() == View.VISIBLE ? (int)card.getY() : mapPage.getHeight();
+        reticle.place(position,mapPage.getWidth(),toolbar.getBottom(),limit);
     }
     void placeMarker(View marker, android.graphics.Point p, boolean pin) {
         if (p == null || p.x < 0 || p.y < 0 || p.x > mapPage.getWidth() || p.y > mapPage.getHeight()) {
@@ -569,7 +577,8 @@ final class InspectorViews {
         item.setMinimumHeight(dp(48));
         item.addView(icon(image, dockText), square(18));
         TextView caption = text(12, ink, true);
-        caption.setSingleLine(true);
+        caption.setMaxLines(1);
+        caption.setEllipsize(android.text.TextUtils.TruncateAt.END);
         caption.setPadding(0, dp(3), 0, 0);
         caption.setText(label);
         caption.setGravity(Gravity.CENTER);

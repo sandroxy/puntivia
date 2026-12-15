@@ -9,9 +9,9 @@
     <string name="pv_follow_host">跟随宿主</string>
     <string name="pv_light">浅色</string>
     <string name="pv_dark">深色</string>
-    <string name="pv_clay">赤陶</string>
-    <string name="pv_pine">松绿</string>
-    <string name="pv_lake">湖蓝</string>
+    <string name="pv_gold">暖金</string>
+    <string name="pv_blue">雾蓝</string>
+    <string name="pv_silver">月银</string>
     <string name="pv_reset_display">恢复偏好</string>
     <string name="pv_reset_host">跟随宿主</string>
     <string name="pv_tools_home">工具首页</string>

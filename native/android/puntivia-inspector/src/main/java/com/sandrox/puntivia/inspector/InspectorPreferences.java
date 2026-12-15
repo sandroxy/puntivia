@@ -33,11 +33,11 @@ final class InspectorPreferences {
                 new String[]{follow, ui.s(pv_light), ui.s(pv_dark)},
                 new String[]{ui.s(prefs.inheritedDark() ? pv_dark : pv_light), "", ""});
         InspectorChoiceField accent = choice(Field.ACCENT, pv_display_color,
-                embedded ? new String[]{"auto", "clay", "pine", "lake"} : new String[]{"auto", "pine", "lake"},
-                embedded ? new String[]{follow, ui.s(pv_clay), ui.s(pv_pine), ui.s(pv_lake)} : new String[]{ui.s(pv_clay), ui.s(pv_pine), ui.s(pv_lake)}, null);
-        int clay = InspectorDisplay.swatch("clay", ui.dark), pine = InspectorDisplay.swatch("pine", ui.dark), lake = InspectorDisplay.swatch("lake", ui.dark);
+                embedded ? new String[]{"auto", "gold", "blue", "silver"} : new String[]{"auto", "blue", "silver"},
+                embedded ? new String[]{follow, ui.s(pv_gold), ui.s(pv_blue), ui.s(pv_silver)} : new String[]{ui.s(pv_gold), ui.s(pv_blue), ui.s(pv_silver)}, null);
+        int gold = InspectorDisplay.swatch("gold", ui.dark), blue = InspectorDisplay.swatch("blue", ui.dark), silver = InspectorDisplay.swatch("silver", ui.dark);
         Integer inherited = host.inspectorAccentColor();
-        accent.swatches(embedded ? new int[]{inherited == null ? clay : inherited, clay, pine, lake} : new int[]{clay, pine, lake});
+        accent.swatches(embedded ? new int[]{inherited == null ? gold : inherited, gold, blue, silver} : new int[]{gold, blue, silver});
         if (embedded) {
             layout.gap(layout.page, 12); layout.note(ui.s(pv_display_host_scope));
         }

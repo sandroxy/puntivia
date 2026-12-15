@@ -8,12 +8,15 @@ final class InspectorPalette {
 
     InspectorPalette(int accent, boolean dark) {
         onAccent = foreground(accent);
-        tint = 0xfffaf9f2;
-        dock = accent;
-        dockText = onAccent;
-        dockLine = (onAccent & 0xffffff) | 0x40000000;
-        selected = tint;
-        selectedInk = accent;
+        tint = dark ? 0xff1c2b30 : 0xfff5f6f0;
+        dock = dark ? 0xff233337 : 0xffedf2ee;
+        dockText = dark ? 0xffd1d9d4 : 0xff223d3a;
+        dockLine = dark ? 0x66d1d9d4 : 0x88ffffff;
+        selected = dark ? 0xff394a48 : 0xffd5e3de;
+        if (accent == InspectorDisplay.swatch("gold",dark)) selectedInk = dark ? 0xfff0d5b3 : 0xff644221;
+        else if (accent == InspectorDisplay.swatch("blue",dark)) selectedInk = dark ? 0xffc7dcf0 : 0xff2e4d67;
+        else if (accent == InspectorDisplay.swatch("silver",dark)) selectedInk = dark ? 0xffe7eee6 : 0xff344b3f;
+        else selectedInk = foreground(accent) == foreground(selected) ? dockText : accent;
     }
 
     static int foreground(int color) {

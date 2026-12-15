@@ -1,0 +1,103 @@
+import SwiftUI
+import XCTest
+@testable import PuntiviaInspector
+
+/// Exercises the production views without opening a location runtime, a map or a persistent store.
+final class InspectorAtlasLayoutTests: XCTestCase {
+    @MainActor func testLegacyAccentsMapToAvailableChoicesWithoutWritingOnRead() throws {
+        let suite = "PuntiviaTests." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        for (previous, current) in [("pine", "silver"), ("lake", "blue"), ("clay", "auto")] {
+            defaults.set(["accent": previous], forKey: "puntivia.inspector.display")
+            let panel = InspectorDisplay(embedded: false, source: .init(), defaults: defaults)
+            XCTAssertEqual(panel.choice(.accent), current)
+            XCTAssertEqual(defaults.dictionary(forKey: "puntivia.inspector.display")?["accent"] as? String, previous)
+        }
+        let panel = InspectorDisplay(embedded: true, source: .init(accent: { .systemPink }), defaults: defaults)
+        XCTAssertEqual(panel.accent, .systemPink)
+        panel.choose(.accent, "gold")
+        XCTAssertEqual(panel.choice(.accent), "gold")
+        XCTAssertEqual(defaults.dictionary(forKey: "puntivia.inspector.display")?["accent"] as? String, "clay")
+    }
+
+    @MainActor func testReticleOnlyIndexesAVisibleCentreAndNeverReceivesTouches() {
+        let reticle = InspectorReticle()
+        let area = CGRect(x: 0, y: 40, width: 320, height: 320)
+        let point = CGPoint(x: 128.5, y: 180.25)
+        reticle.place(at: point, visibleArea: area)
+        XCTAssertFalse(reticle.isHidden)
+        XCTAssertEqual(reticle.center, point)
+        XCTAssertFalse(reticle.isUserInteractionEnabled)
+        reticle.place(at: CGPoint(x: 12,y: 160),visibleArea: area)
+        XCTAssertTrue(reticle.isHidden)
+        reticle.place(at: nil,visibleArea: area)
+        XCTAssertTrue(reticle.isHidden)
+    }
+
+    @MainActor func testMenuAndReadingSurfacesFitBothLocales() throws {
+        guard #available(iOS 16, *) else { throw XCTSkip("Uses UIHostingController.sizeThatFits") }
+        for language in ["zh-Hans", "en"] {
+            let t = InspectorText(locale: Locale(identifier: language))
+            XCTAssertEqual(t.usesChineseLabels, language == "zh-Hans")
+            let width: CGFloat = t.usesChineseLabels ? 390 : 320
+            for dark in [true, false] {
+                let menu = InspectorTaskMenu(t: t, open: { _ in XCTFail("Layout must not navigate") })
+                try render(menu, width: width, dark: dark, name: "directory", t: t)
+                let rows = ["fixAccepted","coordinateRejected","providerFailed"].enumerated().map { index, outcome in
+                    InspectorHistoryRecord(id: String(index), receivedAtMs: Int64(1700000000000 - 1000 * index),
+                        outcome: outcome, fields: index == 0 ? ["accuracyMeters":"18","coordinateSystem":"bd09ll","source":"system"] : [:],
+                        arguments: [:], actual: [:])
+                }
+                let reading = VStack(alignment: .leading,spacing: 0) {
+                    InspectorCoordinateFace(t: t, system: "BD-09LL", status: t("coordinate_shared"), editable: true)
+                    Text(t("logbook_title")).font(Font(InspectorStyle.display(30,chinese: t.usesChineseLabels))).padding(.vertical,24)
+                    ForEach(rows) { row in
+                        InspectorLogEntry(t: t, record: row, first: row.id == "0",last: row.id == "2")
+                    }
+                }
+                try render(reading, width: width, dark: dark, name: "readings", t: t)
+            }
+        }
+    }
+
+    @available(iOS 16, *)
+    @MainActor private func render<V: View>(_ content: V, width: CGFloat, dark: Bool, name: String, t: InspectorText) throws {
+        let style: UIUserInterfaceStyle = dark ? .dark : .light
+        let view = content.padding(.horizontal,24).padding(.vertical,20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .foregroundColor(Color(uiColor: .pvInk))
+            .background(InspectorMaterial(kind: .canvas))
+            .environment(\.locale, t.locale)
+            .environment(\.sizeCategory,t.usesChineseLabels ? .large : .extraExtraExtraLarge)
+            .environment(\.colorScheme, dark ? .dark : .light)
+        let controller = UIHostingController(rootView: view)
+        controller.overrideUserInterfaceStyle = style
+        if #available(iOS 16.4, *) { controller.safeAreaRegions = [] }
+        let size = controller.sizeThatFits(in: CGSize(width: width,height: 4000))
+        XCTAssertEqual(size.width,width,accuracy: 1)
+        XCTAssertGreaterThan(size.height,350)
+        XCTAssertLessThan(size.height,4000)
+        let window = UIWindow(frame: CGRect(origin: .zero,size: size))
+        window.overrideUserInterfaceStyle = style
+        window.rootViewController = controller
+        window.isHidden = false
+        defer { window.isHidden = true; window.rootViewController = nil }
+        controller.view.frame = window.bounds
+        controller.view.layoutIfNeeded()
+        XCTAssertEqual(InspectorStyle.display(22,chinese: true).fontName,"PuntiviaDisplaySC-Regular")
+        guard ProcessInfo.processInfo.environment["PUNTIVIA_REVIEW"] == "1", t.usesChineseLabels else { return }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        let renderer = UIGraphicsImageRenderer(bounds: controller.view.bounds,format: format)
+        // SwiftPM's logic-test host has no foreground application scene for drawHierarchy.
+        CATransaction.flush()
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
+        let image = renderer.image { context in controller.view.layer.render(in: context.cgContext) }
+        XCTAssertEqual(image.size.width, width, accuracy: 1)
+        let attachment = XCTAttachment(image: image, quality: .original)
+        attachment.name = name + (dark ? "-dark" : "-light")
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

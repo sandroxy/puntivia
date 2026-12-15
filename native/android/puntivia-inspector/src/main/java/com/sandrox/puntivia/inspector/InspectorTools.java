@@ -292,12 +292,19 @@ final class InspectorTools {
                                           : s(title(page));
         String parent = tabIndex == 0 && path.size() <= 1 ? s(pv_map)
             : path.isEmpty() ? s(embedded ? pv_return_host : pv_tools) : s(title(path.peekLast()));
+        layout.surface.showNavigation(page != Page.HOME || !home || embedded || host.coldTools);
         layout.heading(title,
                 embedded                 ? s(pv_host_session)
                         : host.coldTools ? s(pv_cold_session)
                                          : "",
                 home ? (embedded ? host::finish : null) : this::back, parent, home,
                 null);
+        if (page == Page.SETTINGS || page == Page.HISTORY) {
+            TextView label = layout.surface.navigation.findViewWithTag("puntivia.pageTitle");
+            label.setTypeface(InspectorOptics.chinese(host.ui) ? host.ui.displaySerif : host.ui.serif);
+            label.setTextSize(page == Page.HISTORY ? 29 : 24);
+            if (page == Page.HISTORY) label.setText(s(pv_logbook_title));
+        }
         choices = null;
         timeline = null;
         attemptCards.clear();
@@ -408,7 +415,12 @@ final class InspectorTools {
             else open(target);
         });
     }
-    private void homePage() { new InspectorTaskMenu(host, this, layout).home(); }
+    private void homePage() {
+        new InspectorTaskMenu(layout, target -> {
+            if (target == Page.SETTINGS) openParameters();
+            else open(target);
+        }).home();
+    }
     int title(Page page) {
         if (page == Page.NEARBY) return pv_map_address_details;
         if (page == Page.COMPONENTS) return pv_runtime_components;

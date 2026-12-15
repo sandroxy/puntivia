@@ -1,0 +1,146 @@
+package com.sandrox.puntivia.inspector;
+
+import android.graphics.*;
+import android.graphics.drawable.Drawable;
+import android.view.View;
+import android.widget.TextView;
+
+/** The light belongs to the page or material, independently of the user's action colour. */
+final class InspectorOptics {
+    enum Material { CANVAS, FACE, GLASS, BOOKMARK }
+    enum Mark { GAUGE, GRID, PIN, PATH, SHAPES, GLOBE }
+    static int etch(InspectorViews u) { return u.dark ? 0xffd6b58e : 0xff795735; }
+    static TextView title(InspectorViews u, String text, int size) {
+        TextView result = u.text(size,u.ink,false);
+        result.setTypeface(chinese(u) ? u.displaySerif : u.serif);
+        result.setText(text);
+        result.setLetterSpacing(.015f);
+        return result;
+    }
+    static boolean chinese(InspectorViews u) {
+        return "zh".equals(u.context.getResources().getConfiguration().getLocales().get(0).getLanguage());
+    }
+
+    /** Stable high-contrast glass backing for hosts without validated background sampling. */
+    static Drawable material(InspectorViews u,Material type,int radius) {
+        return new Drawable() {
+            final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            final RectF rect = new RectF();
+            final float corner = u.dp(radius);
+            Shader base,light,edge;
+            @Override protected void onBoundsChange(Rect b) {
+                rect.set(b);
+                if (b.isEmpty()) return;
+                float w = b.width(), h = b.height();
+                boolean dark = u.dark, canvas = type == Material.CANVAS, glass = type == Material.GLASS;
+                int[] colors;
+                if (canvas) colors = dark ? new int[]{0xff142225,0xff111e22,0xff0c171b}
+                                         : new int[]{0xfff6f3e7,0xffe6ebe6,0xffd7e4e6};
+                else if (type == Material.FACE) colors = dark ? new int[]{0xff2b4039,0xff233a34,0xff2d3d33}
+                                         : new int[]{0xffe6f0e6,0xffd3e3da,0xffd2dfd3};
+                else if (glass) colors = dark ? new int[]{0xff223236,0xff142126,0xff1b2b2d}
+                                         : new int[]{0xfff5f7f1,0xffe4eeeb,0xffedf2ee};
+                else colors = dark ? new int[]{0xff203035,0xff152326,0xff101d20}
+                                   : new int[]{0xfff9f9ef,0xffedf3ee,0xffe2ece7};
+                base = new LinearGradient(0,0,canvas ? 0 : w*.52f,h,colors,null,Shader.TileMode.CLAMP);
+                int tint = dark ? 0x20e5d2a7 : 0x80ffffff;
+                light = new RadialGradient(canvas ? 0 : w*.94f,0,canvas ? w*.74f : w*.65f,
+                        canvas ? (dark ? 0x1ab6b79f : 0x7ffff9dd) : tint, tint & 0x00ffffff,Shader.TileMode.CLAMP);
+                edge = new LinearGradient(0,0,w*.23f,h,new int[]{glass ? 0xbfffffff : (dark ? 0x8be5d2a7 : 0xcfffffff),
+                    dark ? 0x465f7773 : 0x557c9189,glass ? 0x99ffffff : u.outline},null,Shader.TileMode.CLAMP);
+            }
+            @Override public void draw(Canvas c) {
+                if (rect.isEmpty()) return;
+                paint.setStyle(Paint.Style.FILL);
+                paint.setShader(base);
+                c.drawRoundRect(rect,corner,corner,paint);
+                paint.setShader(light);
+                c.drawRoundRect(rect,corner,corner,paint);
+                if (type == Material.CANVAS) return;
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(Math.max(1,u.dp(1)*.8f));
+                paint.setShader(edge);
+                float inset = paint.getStrokeWidth()/2;
+                rect.inset(inset,inset);
+                c.drawRoundRect(rect,corner,corner,paint);
+                rect.inset(-inset,-inset);
+            }
+            @Override public void getOutline(Outline outline) { outline.setRoundRect(getBounds(),corner); }
+            @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); invalidateSelf(); }
+            @Override public void setColorFilter(ColorFilter filter) { paint.setColorFilter(filter); invalidateSelf(); }
+            @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+        };
+    }
+
+    static View mark(InspectorViews u,Mark kind) {
+        View mark = new View(u.context) {
+            final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            final Path path = new Path();
+            void line(Canvas c,float x,float y,float a,float b) { c.drawLine(x,y,a,b,p); }
+            void dot(Canvas c,float x,float y,float r) {
+                p.setStyle(Paint.Style.FILL);
+                c.drawCircle(x,y,r,p);
+                p.setStyle(Paint.Style.STROKE);
+            }
+            @Override protected void onDraw(Canvas c) {
+                float scale = getResources().getDisplayMetrics().density;
+                c.scale(scale,scale);
+                float w = getWidth()/scale,h = getHeight()/scale,y=h/2;
+                p.setColor(etch(u)); p.setStrokeWidth(.78f); p.setStyle(Paint.Style.STROKE);
+                path.rewind();
+                switch (kind) {
+                    case GAUGE:
+                    case GLOBE:
+                        boolean globe = kind == Mark.GLOBE;
+                        float r = globe ? w*.385f : w*.4f;
+                        c.translate(w/2,globe ? y : h*.78f);
+                        if (globe) c.rotate(-26);
+                        p.setAlpha(globe ? 200 : 130);
+                        c.drawArc(-r,-r,r,r,180,globe ? 360 : 180,false,p);
+                        c.save();
+                        for (int i=0; i<(globe ? 72 : 25); i++) {
+                            line(c,-r-4,0,-r+(i%6==0 ? 5 : -2),0);
+                            c.rotate(globe ? 5 : 7.5f);
+                        }
+                        c.restore();
+                        if (globe) {
+                            c.drawOval(-r*.45f,-r,r*.45f,r,p);
+                            c.drawOval(-r,-r*.42f,r,r*.42f,p);
+                            line(c,0,-r-7,0,r+7); line(c,-r-7,0,r+7,0);
+                            dot(c,r*.48f,0,3);
+                        } else {
+                            c.drawArc(-r*.55f,-r*.55f,r*.55f,r*.55f,180,180,false,p);
+                            line(c,0,0,r*.48f,-r*.65f);
+                            p.setAlpha(255); dot(c,0,0,2.4f);
+                        }
+                        break;
+                    case GRID:
+                        p.setAlpha(150);
+                        for (int i=0;i<8;i++) line(c,7+i*7,y-5,5+i*7,y-1);
+                        line(c,0,h-3,w-6,h-3); break;
+                    case PIN:
+                    case PATH:
+                        float end=w-10;
+                        dot(c,6,y+2,2);
+                        if (kind==Mark.PIN) {
+                            line(c,6,y+2,end-4,y+2); c.drawCircle(end,y+2,4,p);
+                            line(c,end,y-5,end,y-1); line(c,end,y+5,end,y+9);
+                            line(c,end+3,y+2,end+7,y+2);
+                        } else {
+                            path.moveTo(6,y+2);path.lineTo(w*.34f,y+2);path.lineTo(w*.435f,y-4);path.lineTo(end-3,y-4);
+                            c.drawPath(path,p); c.drawCircle(end,y-4,3,p);
+                        }
+                        break;
+                    case SHAPES:
+                        c.scale(Math.min(1,w/165),1);
+                        dot(c,9,y,2);line(c,30,y+3,45,y-10);line(c,45,y-10,61,y);
+                        path.moveTo(80,y-10);path.lineTo(101,y-6);path.lineTo(107,y+11);
+                        path.lineTo(80,y+7);path.close();c.drawPath(path,p);
+                        c.drawCircle(136,y,11,p);line(c,121,y,151,y);line(c,136,y-15,136,y+15);break;
+                }
+            }
+        };
+        mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return mark;
+    }
+}

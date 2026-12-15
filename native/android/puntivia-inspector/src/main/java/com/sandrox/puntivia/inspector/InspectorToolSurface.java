@@ -10,6 +10,7 @@ import static android.view.ViewGroup.LayoutParams.*;
 /** A tab retains its native views, including focus-independent input and scroll state. */
 final class InspectorToolSurface extends LinearLayout {
     final LinearLayout navigation, pinned, content, actions;
+    private final View divider;
     final ScrollView scroll;
     final InspectorToolbarActions toolbarActions;
     private final InspectorViews ui;
@@ -23,15 +24,15 @@ final class InspectorToolSurface extends LinearLayout {
         super(ui.context);
         this.ui = ui;
         setOrientation(VERTICAL);
-        setBackgroundColor(ui.canvas);
+        setBackground(InspectorOptics.material(ui,InspectorOptics.Material.CANVAS,0));
         setFocusableInTouchMode(true);
         navigation = ui.row();
         navigation.setMinimumHeight(ui.dp(61));
         navigation.setPadding(ui.dp(16), ui.dp(6), ui.dp(16), ui.dp(6));
         addView(navigation);
-        View separator = new View(ui.context);
-        separator.setBackgroundColor(ui.outline);
-        addView(separator, new LayoutParams(MATCH_PARENT, ui.dp(1)));
+        divider = new View(ui.context);
+        divider.setBackgroundColor(ui.outline);
+        addView(divider, new LayoutParams(MATCH_PARENT, ui.dp(1)));
         pinned = ui.column();
         pinned.setPadding(ui.dp(20), 0, ui.dp(20), 0);
         addView(pinned);
@@ -47,6 +48,10 @@ final class InspectorToolSurface extends LinearLayout {
         for (LinearLayout group : new LinearLayout[]{navigation, pinned, content, actions}) {
             group.setClipChildren(false); group.setClipToPadding(false);
         }
+    }
+    void showNavigation(boolean shown) {
+        navigation.setVisibility(shown ? VISIBLE : GONE);
+        divider.setVisibility(shown ? VISIBLE : GONE);
     }
     void readingInset(InspectorViews ui, int cover) {
         this.cover = cover;

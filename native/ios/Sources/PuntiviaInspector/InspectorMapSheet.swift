@@ -33,7 +33,11 @@ import UIKit
 
   init() {
     super.init(frame: .zero)
-    backgroundColor = .pvPane
+    backgroundColor = .pvFace
+    let face = InspectorOpticalSurface(.face, radius: 23)
+    face.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    face.frame = bounds
+    addSubview(face)
     layer.cornerRadius = 23
     layer.cornerCurve = .continuous
     layer.borderWidth = 1

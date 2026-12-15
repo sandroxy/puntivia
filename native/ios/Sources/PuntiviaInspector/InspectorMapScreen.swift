@@ -15,6 +15,7 @@ import SwiftUI
     private var routeJourneyHost: InspectorRouteHostingController?, routeTimelineHost: InspectorRouteHostingController?
     private var displayedRoute: InspectorRoutePlan?
     private let deviceMarker = UIView(), selectedMarker = UIView()
+    private let reticle = InspectorReticle()
     private var headingWatch: Subscription?, bearing: Double?
     private let recenter = UIButton(type: .system), north = UIButton(type: .system)
     private var recenterPresentation: RecenterPresentation?
@@ -106,6 +107,7 @@ import SwiftUI
         [brand,blankTitle,blankNote].forEach(blank.addArrangedSubview)
         blank.translatesAutoresizingMaskIntoConstraints = false; blank.isUserInteractionEnabled = false; view.addSubview(blank)
         NSLayoutConstraint.activate([blank.centerXAnchor.constraint(equalTo: view.centerXAnchor), blank.centerYAnchor.constraint(equalTo: view.centerYAnchor, constant: -78), blank.widthAnchor.constraint(equalToConstant: 245)])
+        view.addSubview(reticle)
         for (marker, id, label) in [
             (deviceMarker, "deviceMarker", "device_point"), (selectedMarker, "selectedMarker", "selection"),
         ] {
@@ -795,6 +797,11 @@ import SwiftUI
         slot.accessibilityValue = map?.centerPoint.map { t.point($0) + " · " + t("camera_zoom") + " · " + zoom }
         placeMarker(selectedMarker, point: selected, pin: true)
         placeMarker(deviceMarker, point: owner.ready ? fix?.coordinate : nil, pin: false)
+        var centre: CGPoint?
+        if case .device = context, drawing == nil, !deviceMarker.isHidden, usableFix { centre = deviceMarker.center }
+        let area = CGRect(x: view.bounds.minX, y: toolbar.frame.maxY, width: view.bounds.width,
+                          height: max(0, sheet.frame.minY - toolbar.frame.maxY))
+        reticle.place(at: centre, visibleArea: area)
         north.isHidden = map == nil || drawing != nil
         let degrees = map?.northAngle ?? 0
         needle.transform = CGAffineTransform(rotationAngle: degrees * .pi / 180)

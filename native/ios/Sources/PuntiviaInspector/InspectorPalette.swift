@@ -5,11 +5,26 @@ import UIKit
 struct InspectorPalette {
   let accent: UIColor
   var onAccent: UIColor { accent.pvForeground }
-  var dock: UIColor { accent }
-  var dockText: UIColor { onAccent }
-  var dockLine: UIColor { onAccent.withAlphaComponent(0.25) }
-  var selected: UIColor { .pvButtonSurface }
-  var selectedInk: UIColor { accent }
+  var dock: UIColor { .pvGlassSolid }
+  var dockText: UIColor { .pvGlassInk }
+  var dockLine: UIColor { .pvLine }
+  var selected: UIColor { .pvGlassSolidSelected }
+  var selectedInk: UIColor {
+    let accent = self.accent
+    return UIColor { traits in
+      let value = accent.resolvedColor(with: traits)
+      let pairs: [(UIColor, UIColor)] = [
+        (.pvAccent, .themed(0x644221, 0xF0D5B3)),
+        (.themed(0x385875, 0xA6BCD4), .themed(0x2E4D67, 0xC7DCF0)),
+        (.themed(0x46544E, 0xD4DCD7), .themed(0x344B3F, 0xE7EEE6))
+      ]
+      if let pair = pairs.first(where: { $0.0.resolvedColor(with: traits) == value }) {
+        return pair.1.resolvedColor(with: traits)
+      }
+      let same = value.pvForeground.resolvedColor(with: traits) == UIColor.pvGlassSolidSelected.pvForeground.resolvedColor(with: traits)
+      return same ? UIColor.pvGlassInk.resolvedColor(with: traits) : value
+    }
+  }
 }
 
 extension UIColor {

@@ -9,6 +9,7 @@ import SwiftUI
     private var title: String {
         if let title = screen.selectionTitle { return title }
         if screen.page == .settings { return t("location_parameters") }
+        if screen.page == .history { return t("logbook_title") }
         return t(screen.page == .settings ? "settings_title" : screen.page.rawValue)
     }
     private var parent: String {
@@ -37,7 +38,9 @@ import SwiftUI
                     Text(parent).font(InspectorToolComponents.font(11.5))
                         .foregroundColor(InspectorToolComponents.color(.pvSub)).lineLimit(1)
                 }
-                Text(title).font(InspectorToolComponents.font(root ? 26 : 22, .semibold))
+                Text(title).font(screen.page == .history || screen.page == .settings
+                    ? Font(InspectorStyle.display(root ? 29 : 24, chinese: t.usesChineseLabels))
+                    : InspectorToolComponents.font(root ? 26 : 22, .semibold))
                     .tracking(-0.7).lineLimit(2).accessibilityAddTraits(.isHeader).accessibilityIdentifier("puntivia.pageTitle")
             }.frame(maxWidth: .infinity, alignment: .leading)
             actions().fixedSize(horizontal: true, vertical: false)

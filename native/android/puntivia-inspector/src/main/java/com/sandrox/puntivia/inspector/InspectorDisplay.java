@@ -21,6 +21,13 @@ final class InspectorDisplay {
             for (Field field : Field.values()) setLocal(field, storage.getString(field.name(), "auto"));
     }
     private void setLocal(Field field, String value) {
+        if (field == Field.ACCENT && value != null) {
+            switch (value) {
+                case "clay": case "gold": value = storage == null ? "gold" : "auto"; break;
+                case "pine": value = "silver"; break;
+                case "lake": value = "blue"; break;
+            }
+        }
         if ("auto".equals(value) || value == null)
             choices.remove(field);
         else
@@ -60,12 +67,9 @@ final class InspectorDisplay {
     }
     static int swatch(String name, boolean night) {
         switch (name) {
-            case "pine":
-                return 0xff35614c;
-            case "lake":
-                return 0xff286080;
-            default:
-                return 0xff42180b;
+            case "blue": return night ? 0xffa6bcd4 : 0xff385875;
+            case "silver": return night ? 0xffd4dcd7 : 0xff46544e;
+            default: return night ? 0xffe0c599 : 0xff65452c;
         }
     }
     int accent() {

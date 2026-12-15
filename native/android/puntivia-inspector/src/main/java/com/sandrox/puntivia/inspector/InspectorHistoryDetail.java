@@ -17,7 +17,7 @@ final class InspectorHistoryDetail {
     private String s(int id){return layout.u.s(id);}
     void show(InspectorHistoryDatabase.Record r){
         if(r==null){note(s(pv_history_not_recorded));return;}
-        TextView title=layout.text(text.status(r),23,layout.u.ink,true);title.setTag("puntivia.historyDetail");layout.page.addView(title);layout.gap(layout.page,6);layout.note(text.date(r.receivedAtMs,true));layout.gap(layout.page,14);
+        TextView title = r.isRequest() ? layout.text(text.status(r),23,layout.u.ink,true) : InspectorOptics.title(layout.u,text.status(r),30);title.setTag("puntivia.historyDetail");layout.page.addView(title);layout.gap(layout.page,6);layout.note(text.date(r.receivedAtMs,true));layout.gap(layout.page,14);
         if(r.isRequest())request(r);else observation(r);
         configuration(r);
         Map<String,String> raw=new TreeMap<>(r.fields);raw.put("outcome",r.outcome);raw.put("recordID",r.id);rawFields(s(pv_history_raw_snapshot),raw,null);

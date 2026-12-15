@@ -43,7 +43,7 @@ final class InspectorActionButton extends Button {
         control.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
     }
     static void style(View control, InspectorViews ui, boolean primary, boolean destructive, int radius, Elevation elevation) {
-        int color = destructive ? 0xffa6382c : ui.accent;
+        int color = destructive ? ui.bad : ui.accent;
         int foreground = primary ? InspectorPalette.foreground(color) : color;
         ColorStateList ink = new ColorStateList(new int[][] {new int[] {-android.R.attr.state_enabled}, new int[] {}},
                 new int[] {ui.disabledInk, foreground});
