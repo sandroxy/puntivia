@@ -408,10 +408,14 @@ final class InspectorTools {
         }
     }
     private void destination(LinearLayout group, Page target, int title, String id, int hint) {
-        layout.row(group, id, s(title), hint == 0 ? "" : s(hint), R.drawable.pv_chevron, () -> {
+        InspectorToolLayout.Row row = layout.row(group, id, s(title), hint == 0 ? "" : s(hint), R.drawable.pv_chevron, () -> {
             if (target == Page.SETTINGS || target == Page.CALLBACKS || target == Page.SNAPSHOT) settings.enter(target);
             else open(target);
         });
+        if (target == Page.PREFERENCES) {
+            row.name.setTextSize(20);
+            row.name.setTypeface(InspectorOptics.chinese(ui) ? ui.displaySerif : ui.serif);
+        }
     }
     private void homePage() {
         new InspectorTaskMenu(layout, target -> {
@@ -464,8 +468,8 @@ final class InspectorTools {
         requestStatus = layout.text("", 15, ui.ink, true);
         requestStatus.setMinimumHeight(ui.dp(46));
         requestStatus.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        layout.pad(requestStatus, 14, 6);
-        requestStatus.setBackground(ui.shape(ui.wash, 12, true));
+        layout.pad(requestStatus, 16, 16);
+        requestStatus.setBackground(InspectorOptics.material(ui, InspectorOptics.Material.FACE, 18));
         requestStatus.setTag("puntivia.information");
         layout.page.addView(requestStatus);
         layout.section(pv_run_tests);
@@ -570,6 +574,7 @@ final class InspectorTools {
         }
         if (page == Page.REQUESTS) {
             String caption = problem != null ? host.fmt.problem(problem) : s(status);
+            requestStatus.setTextColor(problem == null ? ui.ink : ui.bad);
             requestStatus.setText(lastTestId == null ? caption : caption + "   ·   #" + lastTestId);
             requestStatus.setContentDescription(caption + "\n" + host.fmt.sample(sample));
             choices.select(host.requestPolicy.firstFixTimeoutMs == 15000 ? 0 : host.requestPolicy.firstFixTimeoutMs == 90000 ? 1 : -1);
@@ -601,7 +606,6 @@ final class InspectorTools {
         if (groups.isEmpty()) {
             if (cards.getChildCount() == 0) {
                 LinearLayout box = ui.column();
-                box.setBackground(ui.shape(ui.surface, 15, true));
                 cards.addView(box);
                 layout.row(box, "empty", s(pv_none), s(pv_no_history_hint), 0, null);
             }
@@ -635,12 +639,10 @@ final class InspectorTools {
                 LinearLayout.LayoutParams pos = layout.lp(-1, -2);
                 pos.bottomMargin = ui.dp(8);
                 cards.addView(box, 0, pos);
-                box.setBackground(ui.shape(ui.surface, 13, true));
-                layout.pad(box, 13, 8);
             }
             box.removeAllViews();
             LinearLayout head = ui.row();
-            head.setMinimumHeight(ui.dp(44));
+            head.setMinimumHeight(ui.dp(48));
             layout.flexible(
                     head, layout.text(s(id == 0 ? pv_map_attempt : pv_location_attempt), 14, ui.ink, true));
             for (DiagnosticEvent event : list) {
@@ -665,44 +667,25 @@ final class InspectorTools {
                     boolean lastRow = i == list.size() - 1;
                     LinearLayout line = ui.row();
                     TextView name = layout.text(
-                            host.fmt.eventName(event.stage), 12, event.failure ? ui.bad : ui.ink, true);
+                            host.fmt.eventName(event.stage), 13, event.failure ? ui.bad : ui.ink, true);
                     layout.flexible(line, name);
-                    line.addView(layout.text("+" + seconds(event.elapsedMs) + " s", 10, ui.muted, false));
-                    LinearLayout entry = ui.row();
-                    entry.setGravity(android.view.Gravity.TOP);
+                    line.addView(layout.text("+" + seconds(event.elapsedMs) + " s", 11, ui.sub, false));
+                    LinearLayout entry = InspectorLogEntry.event(ui, i == 0, lastRow, event.failure);
                     LinearLayout words = ui.column();
                     words.addView(line);
                     TextView raw = layout.text(
                             event.stage + (event.nativeCode == null ? "" : " · " + event.nativeCode),
-                            10, ui.muted, false);
+                            11, ui.sub, false);
                     raw.setTypeface(Typeface.MONOSPACE);
                     words.addView(raw);
-                    layout.gap(words, 7);
-                    entry.addView(timelineMark(lastRow, event.failure),
-                            new LinearLayout.LayoutParams(ui.dp(17), android.view.ViewGroup.LayoutParams.MATCH_PARENT));
-                    layout.flexible(entry, words);
+                    layout.pad(words, 0, 6);
+                    entry.addView(words);
                     box.addView(entry);
                 }
             else
                 box.addView(layout.text(last.stage + (last.nativeCode == null ? "" : " · " + last.nativeCode),
                         11, ui.muted, false));
         }
-    }
-    private View timelineMark(boolean last, boolean failure) {
-        return new View(ui.context) {
-            private final android.graphics.Paint pen = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-            @Override protected void onDraw(android.graphics.Canvas canvas) {
-                float x = ui.dp(4), y = ui.dp(7);
-                pen.setColor(ui.outline);
-                canvas.drawRect(x, 0, x + ui.dp(1), last ? y : getHeight(), pen);
-                pen.setColor(failure ? ui.bad : last ? ui.success : ui.muted);
-                canvas.drawCircle(x, y, ui.dp(3), pen);
-                if (!last && !failure) {
-                    pen.setColor(ui.surface);
-                    canvas.drawCircle(x, y, ui.dp(2), pen);
-                }
-            }
-        };
     }
     void stopSearch() {
         if (addressRequest != null)

@@ -27,6 +27,36 @@ public final class InspectorWorkspaceLayoutTest {
         @Override protected boolean allowsConfigurationTests() { return true; }
         @Override protected Boolean inspectorDarkAppearance() { return true; }
     }
+    @Test public void eventAxisIsContinuousAndEndsAtItsNodes() {
+        try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
+            InspectorViews ui = lifecycle.get().ui;
+            android.widget.LinearLayout group = ui.column();
+            for (int index = 0; index < 3; index++) {
+                android.widget.LinearLayout event = InspectorLogEntry.event(ui, index == 0, index == 2, index == 1);
+                TextView text = ui.text(13, ui.ink, false);
+                text.setText(index == 1 ? "One\nTwo\nThree\nFour" : "Single line");
+                text.setMinHeight(ui.dp(52));
+                event.addView(text);
+                group.addView(event);
+            }
+            int width = ui.dp(280);
+            group.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            int height = group.getMeasuredHeight();
+            group.layout(0, 0, width, height);
+            Bitmap image = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+            try {
+                group.draw(new Canvas(image));
+                int x = ui.dp(4);
+                assertEquals(0, image.getPixel(x, 0));
+                assertEquals(0, image.getPixel(x, height - 1));
+                int from = group.getChildAt(0).getHeight() / 2;
+                int to = height - group.getChildAt(2).getHeight() / 2;
+                for (int y = from; y <= to; y++) assertNotEquals("break at " + y, 0, image.getPixel(x, y));
+            } finally { image.recycle(); }
+        }
+    }
+
     @Test public void mapControlsStayOnMapAndYieldToDrawing() {
         try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
             Host host = lifecycle.get();

@@ -143,7 +143,13 @@ import SwiftUI
         VStack(alignment: .leading, spacing: 0) {
             UI.section(t(historical ? "fence_range_at_time" : "fence_range"))
             VStack(spacing: 0) {
-                UI.row(region.name, value: t(region.kind == 3 ? "circle_shape" : "polygon_shape"))
+                HStack(spacing: 9) {
+                    if region.kind == 2 || region.kind == 3 {
+                        InspectorEngraving(kind: region.kind == 3 ? .circle : .polygon)
+                            .frame(width: 24, height: 32).accessibilityHidden(true)
+                    }
+                    UI.row(region.name, value: t(region.kind == 3 ? "circle_shape" : region.kind == 2 ? "polygon_shape" : "fence_other_sources"))
+                }
                 if let radius = region.radiusMeters { UI.rule; UI.row(t("circle_radius"), value: String(format: "%g", radius)) }
                 UI.rule; UI.row(t("fence_rules"), hint: t("fence_rule"))
                 if let point = region.points.first { UI.rule; UI.row(t("coordinate_source_system"), value: InspectorCoordinateText.systemName(point.system)); UI.rule; UI.row(t("edit_coordinates"), hint: region.points.map { String(format: "%.7f,%.7f", $0.longitude, $0.latitude) }.joined(separator: "\n")) }
@@ -157,10 +163,13 @@ import SwiftUI
             if let id = record.region, let region = journal.snapshots[record.session + ":" + id] { regionInfo(region, historical: true) }
             UI.section(t("fence_events"))
             VStack(spacing: 0) {
-                ForEach(Array(journal.details.prefix(eventLimit))) { value in
+                let visible = journal.details.prefix(eventLimit)
+                ForEach(visible) { value in
                     Button { event = value } label: { UI.row(clock(value.received) + " " + eventTitle(value), hint: eventHint(value), icon: "down") }
                         .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.fenceEvent." + value.id)
-                    if value.id != journal.details.prefix(eventLimit).last?.id { UI.rule }
+                        .padding(.leading, 22)
+                        .inspectorTimeline(first: value.id == visible.first?.id, last: value.id == visible.last?.id,
+                                           ink: UI.color(value.problem == nil ? .pvSub : .pvBad))
                 }
             }.toolPanel()
             if journal.details.count > eventLimit { Button(t("places_more")) { eventLimit += 30 }.padding(.top, 12) }

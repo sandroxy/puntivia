@@ -100,7 +100,15 @@ import SwiftUI
   }
   @ViewBuilder private var application: some View {
     InspectorToolComponents.section(t("application_preferences"))
-    destination(.preferences).toolPanel()
+    control(InspectorToolsScreen.Page.preferences.rawValue, action: { screen.open(.preferences) }) {
+      HStack(spacing: 12) {
+        Text(t(InspectorToolsScreen.Page.preferences.rawValue))
+          .font(Font(InspectorStyle.display(20, chinese: t.usesChineseLabels)))
+        Spacer(minLength: 0)
+        InspectorToolComponents.icon("chevron", 12).foregroundColor(InspectorToolComponents.color(.pvSub))
+          .frame(width: 16, height: 24)
+      }.padding(.vertical, 13).frame(minHeight: 52).contentShape(Rectangle())
+    }.toolPanel()
     InspectorToolComponents.section(t("host_environment"))
     VStack(spacing: 0) {
       destination(.access); InspectorToolComponents.rule
@@ -147,9 +155,10 @@ import SwiftUI
   @ViewBuilder private var requests: some View {
     HStack {
       Text(screen.problem.map(t.problem) ?? t(screen.status)).font(InspectorToolComponents.font(15, .semibold))
+        .foregroundColor(InspectorToolComponents.color(screen.problem == nil ? .pvInk : .pvBad))
       Spacer()
       if let id = screen.lastTestID { Text("#" + String(id)).monospacedDigit() }
-    }.padding(.horizontal, 14).frame(minHeight: 46).toolPanel(.pvWash, radius: 12)
+    }.frame(minHeight: 28).inspectorReadingFace()
       .accessibilityElement(children: .combine).accessibilityIdentifier("puntivia.information")
       .accessibilityValue(
       (screen.problem.map(t.problem) ?? t(screen.status)) + "\n" + t.sample(screen.sample))
@@ -241,29 +250,25 @@ import SwiftUI
             ForEach(group.indices, id: \.self) { i in
               let event = group[i]
               HStack(alignment: .top, spacing: 9) {
-                let final = i == group.indices.last
-                ZStack(alignment: .top) {
-                  if !final { Rectangle().fill(InspectorToolComponents.color(.pvLine)).frame(width: 1) }
-                  Circle().fill(InspectorToolComponents.color(event.failure ? .pvBad : final ? .pvSuccess : .pvSurface))
-                    .overlay(Circle().stroke(InspectorToolComponents.color(event.failure ? .pvBad : final ? .pvSuccess : .pvMuted), lineWidth: 1))
-                    .frame(width: 6, height: 6).padding(.top, 5)
-                }.frame(width: 9).accessibilityHidden(true)
                 VStack(alignment: .leading) {
-                  Text(t.eventName(event.stage)).font(InspectorToolComponents.font(12, .medium))
+                  Text(t.eventName(event.stage)).font(InspectorToolComponents.font(13, .medium))
+                    .foregroundColor(InspectorToolComponents.color(event.failure ? .pvBad : .pvInk))
                   Text(event.stage + (event.nativeCode.map { " · \($0)" } ?? "")).font(
-                    Font(InspectorStyle.monospaced(10))
-                  ).foregroundColor(InspectorToolComponents.color(.pvMuted))
+                    Font(InspectorStyle.monospaced(11))
+                  ).foregroundColor(InspectorToolComponents.color(.pvSub))
                 }
                 Spacer()
                 Text(String(format: "+%.2f s", Double(event.elapsedMs) / 1000)).font(
-                  Font(InspectorStyle.monospaced(10)))
-              }.padding(.bottom, 7)
+                  Font(InspectorStyle.monospaced(11)))
+              }.padding(.vertical, 6).padding(.leading, 22)
+                .inspectorTimeline(first: i == group.startIndex, last: i == group.indices.last,
+                                   ink: InspectorToolComponents.color(event.failure ? .pvBad : .pvSub))
             }
           } else {
             Text((group.last?.stage ?? "") + (group.last?.nativeCode.map { " · \($0)" } ?? ""))
-              .font(InspectorToolComponents.font(11)).foregroundColor(InspectorToolComponents.color(.pvMuted))
+              .font(InspectorToolComponents.font(11)).foregroundColor(InspectorToolComponents.color(.pvSub))
           }
-        }.padding(.horizontal, 13).padding(.bottom, 12).toolPanel(radius: 13).padding(.bottom, 8)
+        }.padding(.bottom, 12).toolPanel().padding(.bottom, 8)
           .onAppear {
             if !choseInitialAttempt, id == ordered.first {
               choseInitialAttempt = true

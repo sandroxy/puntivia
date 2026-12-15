@@ -6,6 +6,30 @@ import PuntiviaLocation
 /// Exercise production pages with no consent, provider client or map. The UI must keep
 /// navigation, inputs and explanations usable even when the host has no service access.
 final class InspectorWorkspaceLayoutTests: XCTestCase {
+    @MainActor func testEventAxisIsContinuousAndEndsAtItsNodes() throws {
+        guard #available(iOS 16, *) else { throw XCTSkip("Uses ImageRenderer") }
+        let group = VStack(spacing: 0) {
+            ForEach([52, 107, 68], id: \.self) { height in
+                Color.clear.frame(width: 280, height: CGFloat(height))
+                    .inspectorTimeline(first: height == 52, last: height == 68, ink: .black)
+            }
+        }
+        let renderer = ImageRenderer(content: group)
+        renderer.scale = 2
+        let image = try XCTUnwrap(renderer.cgImage)
+        let context = try XCTUnwrap(CGContext(data: nil, width: image.width, height: image.height,
+                                              bitsPerComponent: 8, bytesPerRow: image.width * 4,
+                                              space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue |
+                                                  CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        let alpha = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        let axis = (0..<image.height).map { alpha[$0 * context.bytesPerRow + 8 * 4 + 3] }
+        XCTAssertEqual(axis.first, 0)
+        XCTAssertEqual(axis.last, 0)
+        XCTAssertFalse(axis[52..<(image.height - 68)].contains(0), "Gap at a row boundary")
+    }
+
     @MainActor func testRouteControlsFitWithoutStartingMap() throws {
         let runtime = try PuntiviaLocation.configure()
         let owner = PuntiviaInspectorController(runtime: runtime, locale: Locale(identifier: "en"))

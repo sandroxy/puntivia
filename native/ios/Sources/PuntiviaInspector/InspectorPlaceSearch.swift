@@ -357,7 +357,12 @@ import SwiftUI
               search.run(keyword: item.title)
             }
           } label: {
-            InspectorToolComponents.row(item.title, hint: search.detail(item), icon: screen.pickerDraft?.selectedID != nil && screen.pickerDraft?.selectedID == item.place?.id ? "check" : "pin")
+            HStack(spacing: 12) {
+              Text(String(format: "%02d", index + 1))
+                .font(InspectorToolComponents.numericSerif(14)).monospacedDigit()
+                .foregroundColor(InspectorToolComponents.color(.pvSub)).accessibilityHidden(true)
+              InspectorToolComponents.row(item.title, hint: search.detail(item), icon: screen.pickerDraft?.selectedID != nil && screen.pickerDraft?.selectedID == item.place?.id ? "check" : "pin")
+            }.contentShape(Rectangle())
           }
           .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.place\(index)")
         }

@@ -268,12 +268,10 @@ final class InspectorPlaceTools {
             count.setPadding(0, 0, 0, layout.u.dp(8));
             resultView.addView(count);
             LinearLayout group = layout.u.column();
-            group.setBackground(layout.u.shape(layout.u.surface, 16, false));
-            group.setClipToOutline(true);
             resultView.addView(group);
             for (int i = 0; i < state.rows.size(); i++) {
                 InspectorPlaceSearch.Candidate row = state.rows.get(i);
-                layout.row(group, "place" + i, row.title, state.detail(row), state == picker && row.place != null && row.place.id().equals(draft.selectedID) ? R.drawable.pv_check : R.drawable.pv_pin, () -> {
+                InspectorToolLayout.Row item = layout.row(group, "place" + i, row.title, state.detail(row), state == picker && row.place != null && row.place.id().equals(draft.selectedID) ? R.drawable.pv_check : R.drawable.pv_pin, () -> {
                     if (row.place != null)
                         choose.accept(row.place);
                     else {
@@ -283,6 +281,11 @@ final class InspectorPlaceTools {
                         state.run(false);
                     }
                 });
+                TextView ordinal = layout.text(String.format(java.util.Locale.ROOT, "%02d", i + 1), 14, layout.u.sub, false);
+                ordinal.setTypeface(layout.u.numericSerif);
+                ordinal.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                ordinal.setPadding(0, 0, layout.u.dp(12), 0);
+                item.view.addView(ordinal, 0);
             }
             if (state.more) {
                 layout.gap(resultView, 12);

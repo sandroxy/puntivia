@@ -28,15 +28,23 @@ import SwiftUI
                 .foregroundColor(UI.color(.pvSub)).accessibilityHidden(true)
         }.multilineTextAlignment(.leading).foregroundColor(UI.color(.pvInk)).padding(.leading,22)
          .padding(.vertical,16).frame(minHeight: 104).contentShape(Rectangle())
-         .background(alignment: .leading) {
-             Canvas { ctx, size in
-                 let centre = 16 + InspectorStyle.monospaced(12,.medium).lineHeight / 2
-                 var line = Path()
-                 line.move(to: CGPoint(x: 4, y: first ? centre : 0))
-                 line.addLine(to: CGPoint(x: 4,y: last ? centre : size.height))
-                 ctx.stroke(line, with: .color(UI.color(.pvLine)), lineWidth: 1)
-                 ctx.fill(Path(ellipseIn: CGRect(x: 0.5, y: centre-3.5,width: 7,height: 7)), with: .color(ink))
-             }.frame(width: 8).accessibilityHidden(true)
-         }
+         .inspectorTimeline(first: first, last: last, ink: ink,
+                            centre: 16 + InspectorStyle.monospaced(12, .medium).lineHeight / 2)
+    }
+}
+
+extension View {
+    /// Adjacent rows share their bounds, so multiline details and pagination need no offset correction.
+    func inspectorTimeline(first: Bool, last: Bool, ink: Color, centre: CGFloat? = nil) -> some View {
+        background(alignment: .leading) {
+            Canvas { ctx, size in
+                let centre = centre ?? size.height / 2
+                var line = Path()
+                line.move(to: CGPoint(x: 4, y: first ? centre : 0))
+                line.addLine(to: CGPoint(x: 4, y: last ? centre : size.height))
+                ctx.stroke(line, with: .color(Color(uiColor: .pvLine)), lineWidth: 1)
+                ctx.fill(Path(ellipseIn: CGRect(x: 0.5, y: centre - 3.5, width: 7, height: 7)), with: .color(ink))
+            }.frame(width: 8).accessibilityHidden(true)
+        }
     }
 }

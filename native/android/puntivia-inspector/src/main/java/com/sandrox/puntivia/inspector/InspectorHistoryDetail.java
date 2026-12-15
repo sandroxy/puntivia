@@ -124,13 +124,20 @@ final class InspectorHistoryDetail {
         });
     }
     private void renderEvents(LinearLayout content,List<InspectorHistoryDatabase.Record> records,int page){
-        content.removeAllViews();LinearLayout group=layout.u.column();group.setBackground(layout.u.shape(layout.u.surface,15,false));group.setClipToOutline(true);content.addView(group);
-        for(int i=page*50;i<Math.min(records.size(),page*50+50);i++){
+        content.removeAllViews();LinearLayout group=layout.u.column();content.addView(group);
+        int end = Math.min(records.size(), page * 50 + 50);
+        for(int i=page*50;i<end;i++){
             InspectorHistoryDatabase.Record r=records.get(i);List<String> detail=new ArrayList<>();String attempt=r.fields.get("attempt"),elapsed=r.fields.get("elapsedMs");if(attempt!=null)detail.add("#"+attempt);if(elapsed!=null)detail.add("+"+elapsed+" ms");
             detail.add(r.outcome);if(r.fields.containsKey("diagnosticType"))detail.add(s(pv_history_diagnostic_type)+" "+r.fields.get("diagnosticType"));
             String message=host.history.diagnosticMessage(r.id);if(message!=null)detail.add(message+" · "+s(pv_history_memory_only));
             if(r.fields.containsKey("nativeCode"))detail.add(r.fields.get("nativeCode"));if(r.fields.containsKey("diagnosticMessage"))detail.add(r.fields.get("diagnosticMessage"));
-            layout.row(group,"historyEvent."+r.id,host.fmt.eventName(r.outcome),String.join(" · ",detail),0,null).value(text.clock(r.receivedAtMs));
+            LinearLayout item = InspectorLogEntry.event(layout.u, i == page * 50, i == end - 1,
+                    r.category().equals("error") || r.outcome.equals("failed"));
+            group.addView(item);
+            InspectorToolLayout.Row row = layout.row(item, "historyEvent." + r.id,
+                    host.fmt.eventName(r.outcome), String.join(" · ", detail), 0, null);
+            row.value(text.clock(r.receivedAtMs));
+            row.value.setFontFeatureSettings("tnum");
         }
         if(records.size()>50){layout.gap(content,12);content.addView(new InspectorPagination(layout,page,(records.size()+49)/50,false,"historyEvents",n->renderEvents(content,records,n)));}
     }

@@ -60,10 +60,31 @@ final class InspectorLogEntry extends LinearLayout {
     }
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        float x = u.dp(4), y = ((LinearLayout)time.getParent()).getTop() + time.getTop() + time.getHeight()/2f;
+        float y = ((LinearLayout)time.getParent()).getTop() + time.getTop() + time.getHeight()/2f;
+        drawAxis(canvas, paint, u, y, getHeight(), first, last, ink);
+    }
+
+    static LinearLayout event(InspectorViews views, boolean first, boolean last, boolean failed) {
+        LinearLayout container = new LinearLayout(views.context) {
+            private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override protected void onDraw(Canvas canvas) {
+                super.onDraw(canvas);
+                drawAxis(canvas, stroke, views, getHeight() / 2f, getHeight(), first, last,
+                        failed ? views.bad : views.sub);
+            }
+        };
+        container.setOrientation(VERTICAL);
+        container.setWillNotDraw(false);
+        container.setPadding(views.dp(22), 0, 0, 0);
+        return container;
+    }
+
+    private static void drawAxis(Canvas canvas, Paint paint, InspectorViews u, float y, int height,
+                                 boolean first, boolean last, int ink) {
+        float x = u.dp(4);
         paint.setStrokeWidth(u.dp(1));
         paint.setColor(u.outline);
-        canvas.drawLine(x,first ? y : 0,x,last ? y : getHeight(),paint);
+        canvas.drawLine(x,first ? y : 0,x,last ? y : height,paint);
         paint.setColor(ink);
         canvas.drawCircle(x,y,u.dp(7)*.5f,paint);
     }

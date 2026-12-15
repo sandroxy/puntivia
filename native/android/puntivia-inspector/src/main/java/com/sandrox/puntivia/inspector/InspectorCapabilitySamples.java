@@ -264,8 +264,7 @@ final class InspectorCapabilitySamples {
                 renderResult.hint(tools.maps.examples().message);
             }));
             layout.section(pv_sample_status);
-            renderResult = layout.row(
-                layout.panel(), "sample.result", s(pv_sample_none), "", 0, null);
+            renderResult = layout.taskStatus("sample.result", s(pv_sample_none), "");
             layout.gap(layout.page, 12);
             endButton = layout.button(layout.page, pv_sample_end, "sample.end", 0,
                 ()
@@ -330,6 +329,9 @@ final class InspectorCapabilitySamples {
             LinearLayout values = layout.panel(projectionBlock);
             easting = layout.row(values, "projection.easting", s(pv_projection_easting), "", 0, null);
             northing = layout.row(values, "projection.northing", s(pv_projection_northing), "", 0, null);
+            layout.readingFace(values);
+            easting.value.setTypeface(android.graphics.Typeface.MONOSPACE);
+            northing.value.setTypeface(android.graphics.Typeface.MONOSPACE);
             values.setTag("puntivia.projection.result");
             showProjection();
         } else if (page == Page.SAMPLE_FAVORITES) {

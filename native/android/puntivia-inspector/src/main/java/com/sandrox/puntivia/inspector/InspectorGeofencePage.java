@@ -198,14 +198,23 @@ final class InspectorGeofencePage {
                 if(record.duration()!=null||visits.stream().anyMatch(v->v.duration()!=null||v.observationDuration()!=null)){layout.gap(layout.page,10);layout.note(s(pv_fence_time_basis));}
                 if(region!=null)regionInfo(region,true);
                 layout.section(pv_fence_events);LinearLayout events=layout.panel();
-                for(int i=0;i<Math.min(eventLimit,page.details.size());i++){InspectorFenceProjection.Event event=page.details.get(i);layout.row(events,"fenceEvent."+event.id,clock(event.received)+" "+eventTitle(event),eventHint(event),R.drawable.pv_down,()->eventDetails(event));}
+                int count = Math.min(eventLimit, page.details.size());
+                for (int i = 0; i < count; i++) {
+                    InspectorFenceProjection.Event event = page.details.get(i);
+                    LinearLayout item = InspectorLogEntry.event(layout.u, i == 0, i == count - 1, event.problem != null);
+                    events.addView(item);
+                    layout.row(item, "fenceEvent." + event.id, clock(event.received) + " " + eventTitle(event),
+                            eventHint(event), R.drawable.pv_down, () -> eventDetails(event));
+                }
                 if(eventLimit<page.details.size()){layout.gap(layout.page,12);layout.button(layout.page,pv_places_more,"fenceMoreEvents",0,()->{eventLimit+=30;refresh();},false);}
             });
         });
     }
     private void regionInfo(InspectorFenceRegion region,boolean historical){
         layout.section(historical?pv_fence_range_at_time:pv_fence_range);LinearLayout group=layout.panel();
-        layout.row(group,"fenceRangeName",region.name,"",0,null).value(s(region.kind<0?pv_fence_other_sources:region.kind==3?pv_circle_shape:pv_polygon_shape));
+        InspectorToolLayout.Row shape = layout.row(group, "fenceRangeName", region.name, "", 0, null);
+        shape.value(s(region.kind == 3 ? pv_circle_shape : region.kind == 2 ? pv_polygon_shape : pv_fence_other_sources));
+        if (region.kind == 2 || region.kind == 3) layout.objectKind(shape, region.kind);
         if(region.radiusMeters!=null)layout.row(group,"fenceRangeRadius",s(pv_circle_radius),"",0,null).value(number(region.radiusMeters));
         if(region.nativeGeometry!=null)layout.row(group,"fenceNativeGeometry",s(pv_fence_native_geometry),region.nativeGeometry,0,null);
         layout.row(group,"fenceRules",s(pv_fence_rules),s(pv_fence_rule),0,null);

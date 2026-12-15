@@ -250,11 +250,14 @@ import SwiftUI
         } else if records.isEmpty {
             UI.row(t("history_no_events")).toolPanel().accessibilityIdentifier("puntivia.historyNoEvents")
         } else {
+            let visible = records.dropFirst(page * 50).prefix(50)
             LazyVStack(spacing: 0) {
-                ForEach(Array(records.dropFirst(page * 50).prefix(50))) { record in
+                ForEach(visible) { record in
                     UI.row(t.eventName(record.outcome), value: t.time(record.receivedAtMs), hint: details(record))
                         .accessibilityElement(children: .combine).accessibilityIdentifier("puntivia.historyEvent." + record.id)
-                    if record.id != Array(records.dropFirst(page * 50).prefix(50)).last?.id { UI.rule }
+                        .padding(.leading, 22)
+                        .inspectorTimeline(first: record.id == visible.first?.id, last: record.id == visible.last?.id,
+                                           ink: UI.color(record.category == "error" || record.outcome == "failed" ? .pvBad : .pvSub))
                 }
             }.toolPanel()
             if records.count > 50 {

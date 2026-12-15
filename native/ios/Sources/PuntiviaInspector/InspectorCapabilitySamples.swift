@@ -69,7 +69,7 @@ import SwiftUI
         screen.notification.show(screen.t($0 ? "startup_scheduled" : "startup_cancelled"), kind: .info)
       })) {
         Text(screen.t("cold")).font(InspectorToolComponents.font(15, .semibold))
-      }.padding(16).tint(Color(uiColor: screen.owner.display.accent)).toolPanel()
+      }.padding(.vertical, 13).tint(Color(uiColor: .pvSwitchOn)).toolPanel()
         .accessibilityIdentifier("puntivia.cold")
       Text(screen.t("cold_hint")).font(InspectorToolComponents.font(12))
         .foregroundColor(InspectorToolComponents.color(.pvSub)).padding(.top, 8)
@@ -104,13 +104,13 @@ import SwiftUI
       InspectorToolComponents.primary(t("sample_start"))
     }.disabled(!state.ready).accessibilityIdentifier("puntivia.sample.start").padding(.top, 16)
     InspectorToolComponents.section(t("sample_status"))
-    InspectorToolComponents.row(
+    InspectorToolComponents.taskStatus(
       t(
         state.examples?.activeOperation == operation
           ? "sample_active"
           : state.examples?.activeOperation == nil ? "sample_none" : "sample_replaced"),
       hint: state.examples?.activeOperation == operation ? state.examples?.message : nil
-    ).toolPanel().accessibilityIdentifier("puntivia.sample.result")
+    ).accessibilityIdentifier("puntivia.sample.result")
     if let error { InspectorToolComponents.receipt(error).padding(.top, 12) }
     Button {
       run("map_hide_render")
@@ -162,7 +162,7 @@ import SwiftUI
         InspectorToolComponents.rule
         InspectorToolComponents.row(
           t("projection_northing"), value: String(format: "%.3f", result.northing))
-      }.toolPanel().accessibilityIdentifier("puntivia.projection.result")
+      }.monospacedDigit().inspectorReadingFace().accessibilityIdentifier("puntivia.projection.result")
     }
     if let error { InspectorToolComponents.receipt(error).padding(.top, 12) }
   }
