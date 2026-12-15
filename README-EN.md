@@ -103,6 +103,8 @@ Hosts can control the camera and zoom, switch basemaps, observe readiness and lo
 
 ## Integration
 
+Consent changes requested during withdrawal wait until cleanup finishes. The last request wins.
+
 1. Configure a Baidu AK for each platform. The Android key must match the installed package name and signing certificate. The iOS key must match the bundle identifier.
 2. Configure the session on the main thread. Call `setConsent` after the user grants privacy consent. Request system foreground location authorization when an operation needs the device position.
 3. Call `locate` for one fix or `watch` for continuous callbacks. Specify the first-fix deadline. Results include the coordinate system, sample and receipt timestamps, and horizontal accuracy when available.

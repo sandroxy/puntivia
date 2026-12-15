@@ -44,6 +44,7 @@ import Foundation
         return Subscription { [weak self] in self?.consentObservers[id] = nil }
     }
 
+    private var withdrawingConsent = false, regrantRequested = false
     private var withdrawals = [UUID: () -> Void]()
     private let requests = FixRequests()
     private let history = RequestHistory()
@@ -98,15 +99,29 @@ import Foundation
         return key
     }
 
+    /// Close callbacks can change consent. Finish tearing down the old scope before applying their final choice.
     public func setConsent(_ granted: Bool) {
+        if withdrawingConsent {
+            regrantRequested = granted
+            return
+        }
         guard granted != hasConsent else { return }
         hasConsent = granted
-        defer {
-            for id in consentObservers.keys {
-                DispatchQueue.main.async { [weak self] in self?.consentObservers[id]?(granted) }
-            }
+        if granted {
+            PVLocationDriver.setConsent(true)
+        } else {
+            withdrawingConsent = true
+            regrantRequested = false
+            withdrawConsent()
+            withdrawingConsent = false
         }
-        if granted { PVLocationDriver.setConsent(true); return }
+        for id in consentObservers.keys {
+            DispatchQueue.main.async { [weak self] in self?.consentObservers[id]?(granted) }
+        }
+        if !granted && regrantRequested { setConsent(true) }
+    }
+
+    private func withdrawConsent() {
         observationStream.invalidate()
         history.clear()
         Array(withdrawals.values).forEach { $0() }

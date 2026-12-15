@@ -44,7 +44,7 @@ public final class PuntiviaLocation {
     private final FixRequests requests = new FixRequests(this::stopProvider);
     public final CoordinateSystem coordinateSystem;
     public final boolean allowsOverseas;
-    private boolean consent;
+    private boolean consent, withdrawingConsent, regrantRequested;
     private long consentRevision, stoppedElapsed;
     private boolean nativeLibraryLoaded;
     private LocationClient provider;
@@ -239,8 +239,13 @@ public final class PuntiviaLocation {
 
     public boolean hasConsent() { return consent; }
 
+    /** A close callback may change consent. Finish revoking every old consumer before applying its final choice. */
     public void setConsent(boolean granted) {
         requireMain();
+        if (withdrawingConsent) {
+            regrantRequested = granted;
+            return;
+        }
         if (consent == granted) return;
         consentRevision++;
         if (granted) {
@@ -250,6 +255,18 @@ public final class PuntiviaLocation {
             return;
         }
         consent = false;
+        withdrawingConsent = true;
+        regrantRequested = false;
+        try {
+            withdrawConsent();
+        } finally {
+            withdrawingConsent = false;
+            consentChanged();
+        }
+        if (regrantRequested) setConsent(true);
+    }
+
+    private void withdrawConsent() {
         observationStream.invalidate();
         heading.revoke();
         operations.revoke();
@@ -259,11 +276,18 @@ public final class PuntiviaLocation {
         callbacks = accepted = 0;
         clearObservations();
         journal.clear();
-        for (Runnable close : new ArrayList<>(revocations)) close.run();
+        RuntimeException failure = null;
+        for (Runnable close : new ArrayList<>(revocations)) {
+            try { close.run(); }
+            catch (RuntimeException error) {
+                if (failure == null) failure = error;
+                else if (failure != error) failure.addSuppressed(error);
+            }
+        }
         stopProvider();
         LocationClient.setAgreePrivacy(false);
         requests.failAll(new LocationProblem("consentRequired", "privacy", "Location consent was withdrawn"));
-        consentChanged();
+        if (failure != null) throw failure;
     }
 
     /** Optional native modules release their own SDK resources on withdrawal. */
