@@ -6,3 +6,23 @@ dependencyResolutionManagement {
 rootProject.name = "Puntivia"
 include(":puntivia-location", ":puntivia-map", ":puntivia-inspector")
 include(":puntivia-navigation")
+
+// Local source integration is explicit. A standalone checkout has no Fluvetro dependency.
+def localInputs = new Properties()
+def propertiesFile = file("local.properties")
+if (propertiesFile.isFile()) propertiesFile.withInputStream { localInputs.load(it) }
+def optics = providers.gradleProperty("puntiviaFluvetroAndroid")
+        .getOrElse(localInputs.getProperty("puntiviaFluvetroAndroid", ""))
+gradle.ext.puntiviaOpticsEnabled = !optics.isBlank()
+if (gradle.ext.puntiviaOpticsEnabled) {
+    def build = file(optics)
+    if (!new File(build, "fluvetro/build.gradle").isFile()) {
+        throw new GradleException("puntiviaFluvetroAndroid must point to the Fluvetro native/android build.")
+    }
+    includeBuild(build) {
+        name = "puntivia-fluvetro"
+        dependencySubstitution {
+            substitute(module("io.github.sandroxy:fluvetro")).using(project(":fluvetro"))
+        }
+    }
+}

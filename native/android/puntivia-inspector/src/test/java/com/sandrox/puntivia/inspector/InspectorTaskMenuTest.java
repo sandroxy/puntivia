@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
@@ -26,6 +27,49 @@ public final class InspectorTaskMenuTest {
             render(dark,390,Locale.SIMPLIFIED_CHINESE);
             render(dark,320,Locale.US);
         }
+    }
+
+    @Test public void lensDragCommitsOneClickOrReturnsWithoutNavigating() {
+        Context app = RuntimeEnvironment.getApplication();
+        InspectorViews ui = new InspectorViews(app, InspectorDisplay.swatch("gold", false));
+        List<Integer> taps = new ArrayList<>();
+        for (int index = 0; index < ui.tab.length; index++) {
+            final int target = index;
+            ui.tab[index].setOnClickListener(v -> { taps.add(target); ui.select(target); });
+        }
+        ui.select(1);
+        place(ui.root, ui.dp(390), ui.dp(844));
+        place(ui.root, ui.dp(390), ui.dp(844));
+        InspectorDock dock = ui.dockSurface;
+        float first = ui.tab[1].getLeft() + ui.tab[1].getWidth() / 2f;
+        float last = ui.tab[3].getLeft() + ui.tab[3].getWidth() / 2f;
+        float y = dock.getHeight() / 2f;
+        for (int end : new int[]{MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP}) {
+            send(dock, MotionEvent.ACTION_DOWN, first, y);
+            send(dock, MotionEvent.ACTION_MOVE, last, y);
+            assertTrue(taps.isEmpty());
+            send(dock, end, last, y);
+        }
+        assertEquals(Collections.singletonList(3), taps);
+        assertTrue(ui.tab[3].isSelected());
+        send(dock, MotionEvent.ACTION_DOWN, last, y);
+        send(dock, MotionEvent.ACTION_MOVE, first, y);
+        send(dock, MotionEvent.ACTION_UP, first, -dock.getHeight());
+        assertEquals(1, taps.size());
+        assertTrue(ui.tab[3].isSelected());
+        assertFalse(ui.body == ui.root);
+        assertEquals(ui.root, ui.mapPage.getParent());
+        assertEquals(ui.body, ui.toolPages[0].getParent());
+        ui.select(0);
+        assertEquals(View.GONE, ui.body.getVisibility());
+        ui.select(0, true);
+        assertEquals(View.VISIBLE, ui.body.getVisibility());
+        dock.close();
+    }
+
+    private static void send(View view, int action, float x, float y) {
+        MotionEvent event = MotionEvent.obtain(0, android.os.SystemClock.uptimeMillis(), action, x, y, 0);
+        try { view.dispatchTouchEvent(event); } finally { event.recycle(); }
     }
 
     private void render(boolean dark,int width,Locale language) throws Exception {

@@ -29,7 +29,7 @@ final class InspectorViews {
     final FrameLayout root, body, mapPage, mapSlot;
     final InspectorToolSurface[] toolPages = new InspectorToolSurface[4];
     private int navigationBottom, keyboardBottom;
-    final LinearLayout tabs, card, header, toolbar, routeJourney, routeTimeline;
+    final LinearLayout card, header, toolbar, routeJourney, routeTimeline;
     final ScrollView floating;
     final TextView title, subtitle, primary, readout, mode, recenterLabel;
     final InspectorMapReadings readings;
@@ -42,8 +42,7 @@ final class InspectorViews {
     final LinearLayout accuracyMetric;
     final View disclosure, recenter, north;
     final View[] tab = new View[4];
-    private final FrameLayout dockSurface;
-    private final View selectionLens;
+    final InspectorDock dockSurface;
     private int activeTab = -1;
     final Typeface serif, italic, displaySerif;
     // Instrument Serif has no tabular figures; reserve it for branding and use native serif measurements.
@@ -59,6 +58,9 @@ final class InspectorViews {
     private final FrameLayout.LayoutParams drawingParams;
 
     InspectorViews(Context context, int accentColor) {
+        this(context, accentColor, null);
+    }
+    InspectorViews(Context context, int accentColor, InspectorDockOwner dockOwner) {
         this.context = context;
         dark = (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
@@ -87,12 +89,14 @@ final class InspectorViews {
         italic = Typeface.createFromAsset(context.getAssets(), "type/InstrumentSerif-Italic.ttf");
         root = new FrameLayout(context);
         root.setBackgroundColor(canvas);
-        body = root;
+        body = new FrameLayout(context);
         mapPage = new FrameLayout(context);
         mapSlot = new FrameLayout(context);
         mapSlot.setTag("puntivia.surface");
         mapPage.addView(mapSlot, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
-        body.addView(mapPage, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
+        // Only the sibling containing ordinary Inspector views may be recorded.
+        root.addView(mapPage, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
+        root.addView(body, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
 
         blank = column();
         blank.setGravity(Gravity.CENTER);
@@ -293,17 +297,7 @@ final class InspectorViews {
             toolPages[i] = new InspectorToolSurface(this);
             body.addView(toolPages[i], new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
         }
-        tabs = row();
-        dockSurface = new FrameLayout(context);
-        dockSurface.setTag("puntivia.dock");
-        dockSurface.setPadding(dp(5), dp(5), dp(5), dp(5));
-        dockSurface.setBackground(InspectorOptics.material(this,InspectorOptics.Material.GLASS,32));
-        dockSurface.setElevation(dp(5));
-        selectionLens = new View(context);
-        selectionLens.setBackground(shape(selectedColor, 27, false));
-        selectionLens.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        dockSurface.addView(selectionLens, new FrameLayout.LayoutParams(dp(109), MATCH_PARENT));
-        dockSurface.addView(tabs, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
+        dockSurface = dockOwner == null ? new InspectorDock(this) : dockOwner.create(this);
         dockParams = new FrameLayout.LayoutParams(dp(360), dp(64), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         root.addView(dockSurface, dockParams);
         addTab(0, pv_map, R.drawable.pv_map);
@@ -587,22 +581,7 @@ final class InspectorViews {
         item.setContentDescription(s(label));
         tab[i] = item;
         makeAction(item, new String[]{"map", "tools", "history", "application"}[i], 25, android.graphics.Color.TRANSPARENT);
-        tabs.addView(item, new LinearLayout.LayoutParams(0, MATCH_PARENT, 1));
-        item.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (activeTab == i && (l != ol || r != or)) placeLens(item, false);
-        });
-    }
-    private void placeLens(View item, boolean animate) {
-        if (item.getWidth() == 0) return;
-        if (selectionLens.getLayoutParams().width != item.getWidth()) {
-            android.view.ViewGroup.LayoutParams size = selectionLens.getLayoutParams();
-            size.width = item.getWidth();
-            selectionLens.setLayoutParams(size);
-        }
-        selectionLens.animate().cancel();
-        if (animate && (android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled()))
-            selectionLens.animate().translationX(item.getLeft()).setDuration(220).start();
-        else selectionLens.setTranslationX(item.getLeft());
+        dockSurface.addView(item, new LinearLayout.LayoutParams(0, MATCH_PARENT, 1));
     }
     void select(int next) {
         select(next, false);
@@ -610,8 +589,9 @@ final class InspectorViews {
     void select(int next, boolean mapTask) {
         mapPage.setVisibility(next == 0 && !mapTask ? View.VISIBLE : View.GONE);
         for (int i = 0; i < toolPages.length; i++) toolPages[i].setVisibility((mapTask ? i == 3 : next == i + 1) ? View.VISIBLE : View.GONE);
+        body.setVisibility(next == 0 && !mapTask ? View.GONE : View.VISIBLE);
+        dockSurface.select(next, body.getVisibility() == View.VISIBLE);
         if (next == activeTab) return;
-        placeLens(tab[next], activeTab >= 0 && dockSurface.isLaidOut());
         activeTab = next;
         for (int i = 0; i < tab.length; i++) {
             boolean selected = i == next;

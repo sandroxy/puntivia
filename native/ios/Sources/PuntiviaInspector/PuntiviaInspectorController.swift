@@ -77,8 +77,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     private var checkingServices = 0
     private var askedConsent = false, presentingConsent = false, askedAuthorization = false
     private var diagnostics: Subscription?, consent: Subscription?
-    private let dock = UIStackView()
-    private let dockSelection = UIView()
+    private let dock = InspectorDock()
     private let dockMaterial = UIVisualEffectView()
     private var lastPanel: Int?
     private(set) var coldTools = false
@@ -143,7 +142,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         dock.axis = .horizontal
         dock.distribution = .fillEqually
         dock.isLayoutMarginsRelativeArrangement = true
-        dock.layoutMargins = .init(top: 5, left: 5, bottom: 5, right: 5)
+        dock.layoutMargins = .init(top: 4, left: 4, bottom: 4, right: 4)
         dock.backgroundColor = display.palette.dock
         dock.layer.cornerRadius = 32
         dockMaterial.isUserInteractionEnabled = false
@@ -165,12 +164,9 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
             tab.addTarget(self, action: #selector(selectPanel(_:)), for: .touchUpInside)
             dock.addArrangedSubview(tab)
         }
-        dockSelection.backgroundColor = display.palette.selected
-        dockSelection.layer.cornerRadius = 27
-        dockSelection.isUserInteractionEnabled = false
-        dockSelection.isAccessibilityElement = false
         dock.insertSubview(dockMaterial, at: 0)
-        dock.insertSubview(dockSelection, aboveSubview: dockMaterial)
+        dock.installLens(above: dockMaterial)
+        dock.commit = { [weak self] index in self?.selectTab(index) }
         NotificationCenter.default.addObserver(self, selector: #selector(updateDockMaterial),
             name: UIAccessibility.reduceTransparencyStatusDidChangeNotification, object: nil)
         updateDockMaterial()
@@ -223,7 +219,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
             else { dockMaterial.effect = UIBlurEffect(style: .systemMaterial) }
         }
         dockMaterial.contentView.backgroundColor = display.palette.dock.withAlphaComponent(solid ? 1 : 0.46)
-        dockSelection.backgroundColor = display.palette.selected.withAlphaComponent(solid ? 1 : 0.87)
+        dock.lens.backgroundColor = display.palette.selected.withAlphaComponent(solid ? 1 : 0.87)
         dock.layer.borderColor = UIColor.white.withAlphaComponent(traitCollection.userInterfaceStyle == .dark ? 0.34 : 0.76).cgColor
     }
     private func updateDock() {
@@ -274,13 +270,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         toolScreens.forEach { $0.refreshValues() }
     }
     private func positionSelection(animated: Bool) {
-        guard dock.arrangedSubviews.indices.contains(selectedIndex) else { return }
-        let frame = dock.arrangedSubviews[selectedIndex].frame
-        guard !frame.isEmpty, frame != dockSelection.frame else { return }
-        let place = { self.dockSelection.frame = frame }
-        if animated {
-            UIView.animate(withDuration: 0.22, delay: 0, options: [.beginFromCurrentState, .curveEaseInOut], animations: place)
-        } else { place() }
+        dock.position(at: selectedIndex, animated: animated)
     }
     func bottomCover(at viewportBottom: CGFloat) -> CGFloat {
         guard let window = view.window else { return max(23, view.safeAreaInsets.bottom + 36) + 64 }

@@ -1,4 +1,4 @@
-import PuntiviaInspector
+@testable import PuntiviaInspector
 import PuntiviaLocation
 import XCTest
 import UIKit
@@ -37,6 +37,34 @@ final class InspectorEntryTests: XCTestCase {
                 XCTAssertTrue(dock.hitTest(button.center, with: nil) === button)
             }
         }
+    }
+
+    @MainActor func testDockCommitsOnlyAfterReleasingInsideADifferentTab() throws {
+        let runtime = try PuntiviaLocation.configure()
+        let inspector = PuntiviaInspectorController(runtime: runtime)
+        inspector.loadViewIfNeeded()
+        defer { inspector.disconnect() }
+        inspector.view.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        inspector.view.layoutIfNeeded()
+        let dock = try XCTUnwrap(inspector.view.subviews.compactMap { $0 as? InspectorDock }.first)
+        let start = dock.arrangedSubviews[1].frame
+        let last = dock.arrangedSubviews[3].frame
+        dock.beginPreview()
+        dock.preview(500)
+        XCTAssertEqual(dock.lens.frame.maxX, last.maxX, accuracy: 1)
+        XCTAssertEqual(inspector.selectedIndex, 1)
+        dock.finish(at: nil)
+        XCTAssertEqual(dock.lens.frame.minX, start.minX, accuracy: 1)
+        dock.beginPreview()
+        dock.preview(150)
+        dock.finish(at: CGPoint(x: last.midX, y: -24))
+        XCTAssertEqual(inspector.selectedIndex, 1)
+        dock.beginPreview()
+        dock.preview(150)
+        dock.finish(at: CGPoint(x: last.midX, y: last.midY))
+        XCTAssertEqual(inspector.selectedIndex, 3)
+        XCTAssertEqual(dock.lens.frame.minX, last.minX, accuracy: 1)
+        XCTAssertFalse(runtime.hasConsent)
     }
 
     @MainActor func testIndependentHostStartsInToolsWithoutProviderOrConsentChanges() throws {

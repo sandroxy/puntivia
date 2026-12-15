@@ -249,13 +249,16 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         accessChanges = runtime.observeAccess(stateNow -> refresh());
     }
 
+    private InspectorDockOwner dockOwner;
     InspectorNotification notification;
     private void bindDisplay() {
         if (notification != null) notification.dismiss();
         InspectorViews previous = ui;
         if (previous != null && map != null)
             previous.mapSlot.removeView(map.view());
-        ui = new InspectorViews(display.context(), display.accent());
+        if (dockOwner == null) dockOwner = new InspectorDockOwner(getWindow());
+        if (previous != null) previous.dockSurface.close();
+        ui = new InspectorViews(display.context(), display.accent(), dockOwner);
         notification = new InspectorNotification(ui);
         fmt = new InspectorFormat(ui.context);
         if (sections == null) {
@@ -284,7 +287,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                     | (Build.VERSION.SDK_INT >= 26 ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0));
         ui.root.setOnApplyWindowInsetsListener((v, insets) -> {
             // Apply visibility before measuring coverage, including when the keyboard restores the dock.
-            ((View) ui.tabs.getParent()).setVisibility(Build.VERSION.SDK_INT >= 30
+            ui.dockSurface.setVisibility(Build.VERSION.SDK_INT >= 30
                     && insets.isVisible(WindowInsets.Type.ime()) ? View.GONE : View.VISIBLE);
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets bars =
@@ -397,12 +400,14 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        dockOwner.foreground(true);
         if (!mapPage && tools != null) tools.maps.resume();
         foreground = true;
         refresh();
     }
     @Override
     protected void onPause() {
+        dockOwner.foreground(false);
         if (notification != null) notification.dismiss();
         if (backgroundTask != null)
             backgroundTask.save(true);
@@ -431,6 +436,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
     @Override
     protected void onDestroy() {
+        ui.dockSurface.close();
+        dockOwner.close();
         if (notification != null) notification.dismiss();
         if (fenceTask != null) fenceTask.close();
         if (backgroundTask != null)

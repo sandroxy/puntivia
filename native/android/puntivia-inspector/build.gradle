@@ -1,5 +1,6 @@
 android {
     namespace = "com.sandrox.puntivia.inspector"
+    sourceSets.main.java.srcDir(gradle.ext.puntiviaOpticsEnabled ? "src/fluvetro/java" : "src/standard/java")
     testOptions.unitTests.includeAndroidResources = true
     testOptions.unitTests.all {
         jvmArgs "--add-opens=java.base/java.lang=ALL-UNNAMED", "--add-opens=java.base/java.util=ALL-UNNAMED",
@@ -10,6 +11,10 @@ android {
     }
 }
 dependencies {
+    if (gradle.ext.puntiviaOpticsEnabled) {
+        // Substitution is mandatory: this version must not resolve from a remote repository.
+        implementation "io.github.sandroxy:fluvetro:local"
+    }
     api project(":puntivia-map")
     testImplementation "junit:junit:4.13.2"
     testImplementation "org.robolectric:robolectric:4.18"
