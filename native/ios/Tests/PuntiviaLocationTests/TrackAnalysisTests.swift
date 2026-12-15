@@ -66,4 +66,16 @@ final class TrackAnalysisTests: XCTestCase {
         XCTAssertThrowsError(try fix(0,0,accuracy:-1))
         XCTAssertThrowsError(try TrackAnalysis([fix(0,0),fix(.max,0),fix(0,0,start:true),fix(1,0)]))
     }
+
+    func testDisplayPreservesPartialRetracingAndRespectsTolerance() throws {
+        let trace = try TrackAnalysis([fix(0, 0), fix(1, 0.0006), fix(2, 0.0004), fix(3, 0.001)])
+        XCTAssertEqual(try trace.simplified(toleranceMeters: 2), [[0,1,2,3]])
+        XCTAssertEqual(try trace.simplified(toleranceMeters: 25), [[0,3]])
+        XCTAssertEqual(try XCTUnwrap(trace.distanceMeters), 155.673, accuracy: 0.001)
+    }
+
+    func testCannotReplaceAnObservedIntercontinentalPathWithAnAmbiguousArc() throws {
+        let trace = try TrackAnalysis([fix(0, 0), fix(1, 90), fix(2, 180)])
+        XCTAssertEqual(try trace.simplified(toleranceMeters: 10), [[0,1,2]])
+    }
 }

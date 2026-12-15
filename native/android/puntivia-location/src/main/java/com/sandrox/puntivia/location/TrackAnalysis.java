@@ -137,7 +137,7 @@ public final class TrackAnalysis {
         distanceMeters = duration == 0 ? null : metres;
     }
 
-    /** Iterative Douglas–Peucker per segment. Zero disables simplification. Totals never use the display path. */
+    /** Order-aware Douglas–Peucker per segment. Zero disables simplification. Totals never use the display path. */
     public List<List<Integer>> simplified(double toleranceMeters) {
         if (!Double.isFinite(toleranceMeters) || toleranceMeters < 0)
             throw new LocationProblem("invalidTolerance", "track", "Use a finite nonnegative tolerance");
@@ -153,14 +153,7 @@ public final class TrackAnalysis {
             while (!ranges.isEmpty()) {
                 int[] range = ranges.pop();
                 int left = range[0], right = range[1];
-                GreatCircleArc arc = new GreatCircleArc(samples.get(group.get(left)).coordinate,
-                        samples.get(group.get(right)).coordinate);
-                double max = toleranceMeters;
-                int split = -1;
-                for (int k = left+1; k < right; k++) {
-                    double offset = arc.offset(samples.get(group.get(k)).coordinate);
-                    if (offset > max) { split = k; max = offset; }
-                }
+                int split = splitIndex(group, left, right, toleranceMeters);
                 if (split < 0) continue;
                 keep[split] = true;
                 if (left+1 < split) ranges.push(new int[]{left, split});
@@ -171,5 +164,30 @@ public final class TrackAnalysis {
             output.add(Collections.unmodifiableList(simplified));
         }
         return Collections.unmodifiableList(output);
+    }
+
+    private int splitIndex(List<Integer> group, int left, int right, double tolerance) {
+        GreatCircleArc arc;
+        try {
+            arc = new GreatCircleArc(samples.get(group.get(left)).coordinate, samples.get(group.get(right)).coordinate);
+        } catch (LocationProblem problem) {
+            if (!"ambiguousArc".equals(problem.code)) throw problem;
+            // Opposite ends have no unique shortcut. Retain a real intermediate observation.
+            return left + (right - left) / 2;
+        }
+        double furthest = 0, largest = tolerance;
+        int split = -1;
+        for (int k = left + 1; k < right; k++) {
+            GeoPoint sample = samples.get(group.get(k)).coordinate;
+            double station = arc.along(GreatCircleArc.Vector.of(sample));
+            // A replacement line must pass the observations in order, even on the same street.
+            if (Double.isFinite(station)) furthest = Math.max(furthest, station);
+            double error = sample.distanceTo(arc.point(furthest));
+            if (error > largest) {
+                split = k;
+                largest = error;
+            }
+        }
+        return split;
     }
 }

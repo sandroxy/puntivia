@@ -56,10 +56,6 @@ final class GreatCircleArc {
         return Math.min(metres, length);
     }
 
-    double offset(GeoPoint target) {
-        return offset(target, Vector.of(target));
-    }
-
     double offset(GeoPoint target, Vector vector) {
         double along = along(vector);
         return Double.isNaN(along) ? Math.PI * RADIUS / 2 : target.distanceTo(point(along));

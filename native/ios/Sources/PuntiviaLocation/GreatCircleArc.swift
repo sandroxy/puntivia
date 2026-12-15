@@ -56,10 +56,6 @@ struct GreatCircleArc: Sendable {
         return min(metres, length)
     }
 
-    func offset(_ target: GeoPoint) throws -> Double {
-        try offset(target, vector: Vector(target))
-    }
-
     func offset(_ target: GeoPoint, vector: Vector) throws -> Double {
         let station = along(vector)
         return station.isNaN ? .pi * Self.radius / 2 : try target.distance(to: point(station))

@@ -75,4 +75,16 @@ public final class TrackAnalysisTest {
         assertThrows(LocationProblem.class, () -> new TrackAnalysis(asList(fix(0,0),fix(Long.MAX_VALUE,0),
                 point(0L,0,1.0,true),fix(1,0))));
     }
+
+    @Test public void displayPreservesPartialRetracingAndRespectsTolerance() {
+        TrackAnalysis trace = new TrackAnalysis(asList(fix(0,0),fix(1,.0006),fix(2,.0004),fix(3,.001)));
+        assertEquals(asList(asList(0,1,2,3)), trace.simplified(2));
+        assertEquals(asList(asList(0,3)), trace.simplified(25));
+        assertEquals(155.673, trace.distanceMeters, .001);
+    }
+
+    @Test public void cannotReplaceAnObservedIntercontinentalPathWithAnAmbiguousArc() {
+        TrackAnalysis trace = new TrackAnalysis(asList(fix(0,0),fix(1,90),fix(2,180)));
+        assertEquals(asList(asList(0,1,2)), trace.simplified(10));
+    }
 }
