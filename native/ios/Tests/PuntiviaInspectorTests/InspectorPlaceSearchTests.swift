@@ -14,6 +14,26 @@ import XCTest
         XCTAssertEqual(item.title, "-121.5,-31.125")
     }
 
+    func testNearbyRequiresAPositiveRadiusAndCitySearchIgnoresIt() throws {
+        let owner = PuntiviaInspectorController(runtime: try PuntiviaLocation.configure())
+        defer { owner.disconnect() }
+        let search = InspectorPlaceSearch(owner: owner)
+        search.term = "cafe"
+        search.center = InspectorPlace(try GeoPoint(latitude: 31.2304, longitude: 121.4737, coordinateSystem: .gcj02))
+        for value in ["0", "-2", "", "1.5", "70000000000000000000"] {
+            search.radius = value
+            XCTAssertFalse(search.valid, value)
+        }
+        search.radius = " 2000 "
+        XCTAssertTrue(search.valid)
+        search.scope = 1
+        search.radius = "0"
+        search.city = ""
+        XCTAssertFalse(search.valid)
+        search.city = "Shanghai"
+        XCTAssertTrue(search.valid)
+    }
+
     func testPagesAndResumedReadingKeepTheSubmittedCentre() throws {
         let owner = PuntiviaInspectorController(runtime: try PuntiviaLocation.configure())
         defer { owner.disconnect() }

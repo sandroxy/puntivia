@@ -8,7 +8,7 @@ import android.widget.TextView;
 /** The light belongs to the page or material, independently of the user's action colour. */
 final class InspectorOptics {
     enum Material { CANVAS, FACE, GLASS, BOOKMARK }
-    enum Mark { GAUGE, GRID, PIN, PATH, SHAPES, GLOBE, BLOCKS, POINT, LINE, POLYGON, CIRCLE }
+    enum Mark { GAUGE, GRID, PIN, PATH, SHAPES, GLOBE, BLOCKS, RADIUS, POINT, LINE, POLYGON, CIRCLE }
     /** A one-pixel divider does not change the layout or the touchable width. */
     static Drawable rule(int color, int thickness) {
         return new Drawable() {
@@ -142,6 +142,26 @@ final class InspectorOptics {
                             line(c,0,0,r*.48f,-r*.65f);
                             p.setAlpha(255); dot(c,0,0,2.4f);
                         }
+                        break;
+                    case RADIUS:
+                        c.translate(w/2, y);
+                        c.scale(w/96, w/96);
+                        p.setAlpha(95);
+                        c.drawCircle(0,0,12,p);
+                        c.drawCircle(0,0,24,p);
+                        p.setAlpha(180);
+                        c.drawCircle(0,0,36,p);
+                        c.save();
+                        for (int i = 0; i < 36; i++) {
+                            line(c,38,0,i%9 == 0 ? 43 : 40,0);
+                            c.rotate(10);
+                        }
+                        c.restore();
+                        p.setAlpha(255);
+                        c.rotate(-30);
+                        line(c,0,0,36,0);
+                        dot(c,0,0,2.5f);
+                        dot(c,36,0,2);
                         break;
                     case BLOCKS:
                         // A small axonometric street corner, independent of actual location or map data.

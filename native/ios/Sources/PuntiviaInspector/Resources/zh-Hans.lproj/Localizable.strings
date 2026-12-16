@@ -861,7 +861,7 @@
 "coordinate_map_hint" = "点坐标在地图查看";
 "coordinate_map_failed" = "暂时无法在地图上显示此点。";
 
-"place_keyword_placeholder" = "输入地点名称或关键词";
+"place_keyword_placeholder" = "地点名称或关键词";
 
 "places_no_result" = "未找到地点，可换个关键词或搜索范围。";
 
@@ -891,8 +891,8 @@
 "place_source" = "选择方式";
 "place_by_name" = "名称或地址";
 "place_by_coordinate" = "手动坐标";
-"place_city_hint" = "输入城市，便于区分同名地点";
-"place_input_hint" = "输入名称或地址，选择一个明确地点";
+"place_city_hint" = "例如上海";
+"place_input_hint" = "例如人民广场";
 "place_choose" = "选择地点";
 "place_pick_current" = "使用当前位置";
 "place_pick_selected" = "使用地图所选点";

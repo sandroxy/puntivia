@@ -18,8 +18,8 @@
     <string name="pv_place_source">Choose by</string>
     <string name="pv_place_by_name">Name or address</string>
     <string name="pv_place_by_coordinate">Coordinates</string>
-    <string name="pv_place_city_hint">Enter a city to distinguish places with the same name</string>
-    <string name="pv_place_input_hint">Enter a name or address, then select a place</string>
+    <string name="pv_place_city_hint">e.g. Shanghai</string>
+    <string name="pv_place_input_hint">e.g. People\'s Square</string>
     <string name="pv_place_choose">Choose a place</string>
     <string name="pv_place_pick_current">Use current location</string>
     <string name="pv_place_pick_selected">Use selected map point</string>

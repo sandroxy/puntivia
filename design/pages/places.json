@@ -27,7 +27,8 @@
     "intent": "地点选择保留独立草稿，来源分区清楚，只有选定候选才成为返回的地点。",
     "preserve": [
       "名称候选、星标与手动坐标三种来源全部保留。",
-      "取消返回不改变调用页面原有地点；共享选择器沿用调用上下文。"
+      "取消返回不改变调用页面原有地点；共享选择器沿用调用上下文。",
+      "名称查询需填写城市或地区。切换到星标或手动坐标时，城市条件不参与校验。"
     ],
     "actions": [],
     "blocks": [
@@ -63,14 +64,13 @@
       {
         "type": "field",
         "id": "city",
-        "label": "城市",
-        "value": "杭州",
-        "hint": "可选；缺少城市时按当前可用上下文查询。"
+        "label": "城市或地区",
+        "value": "杭州"
       },
       {
         "type": "field",
         "id": "query",
-        "label": "地点名称",
+        "label": "名称或地址",
         "value": "湖滨"
       },
       {
@@ -176,22 +176,23 @@
           ],
           "city": [
             {
-              "type": "segments",
+              "type": "rows",
               "id": "city",
-              "title": "输入坐标系",
               "items": [
-                "WGS-84",
-                "GCJ-02",
-                "BD-09LL"
-              ],
-              "selected": "BD-09LL"
+                {
+                  "label": "输入坐标系",
+                  "value": "BD-09LL",
+                  "mode": "choice",
+                  "target": "coordinate-source"
+                }
+              ]
             }
           ],
           "query": [
             {
               "type": "field",
               "id": "query",
-              "label": "经度,纬度",
+              "label": "经度、纬度",
               "value": "120.158223,30.256295",
               "mono": true
             }
@@ -253,12 +254,52 @@
             {
               "type": "field",
               "id": "query",
-              "label": "经度,纬度",
+              "label": "经度、纬度",
               "value": "120.15,",
               "error": "请输入完整的经度与纬度。"
             }
           ],
-          "candidates": []
+          "candidates": [
+            {
+              "type": "actions",
+              "id": "candidates",
+              "items": [
+                {
+                  "label": "确定地点",
+                  "style": "primary",
+                  "disabled": true
+                }
+              ]
+            }
+          ],
+          "source": [
+            {
+              "type": "segments",
+              "id": "source",
+              "title": "地点来源",
+              "items": [
+                "名称搜索",
+                "星标",
+                "坐标输入"
+              ],
+              "selected": "坐标输入",
+              "material": "liquid"
+            }
+          ],
+          "city": [
+            {
+              "type": "rows",
+              "id": "city",
+              "items": [
+                {
+                  "label": "输入坐标系",
+                  "value": "BD-09LL",
+                  "mode": "choice",
+                  "target": "coordinate-source"
+                }
+              ]
+            }
+          ]
         }
       }
     ],
@@ -292,14 +333,15 @@
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceSearch.java",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceTools.java"
     ],
-    "intent": "将关键词和范围置前，中心点、半径、类别依次限定结果。候选的名称与距离共用一行视线。",
+    "intent": "将地点检索框和范围切换放在前面。周边检索以中心点和半径界定，城市检索以城市界定。刻度与街区线稿只说明条件类型，不代表真实覆盖范围。",
     "preserve": [
       "SDK 排序、已加载结果与继续加载语义保留。",
-      "本轮中心固定；条件改变后旧结果失效。"
+      "本轮中心固定；条件改变后旧结果失效。",
+      "切换范围保留关键词与各自草稿。半径只在周边检索时校验，城市模式只使用城市条件和共有条件。"
     ],
     "actions": [
       {
-        "label": "检索",
+        "label": "搜索",
         "style": "primary"
       }
     ],
@@ -308,26 +350,26 @@
         "type": "field",
         "id": "keyword",
         "label": "关键词",
-        "value": "咖啡"
+        "value": "公园"
       },
       {
         "type": "segments",
         "id": "scope",
         "title": "搜索范围",
         "items": [
-          "附近",
-          "城市"
+          "某点周边",
+          "城市内"
         ],
-        "selected": "附近",
+        "selected": "某点周边",
         "material": "liquid"
       },
       {
         "type": "rows",
         "id": "center",
-        "title": "搜索中心",
+        "title": "中心地点",
         "items": [
           {
-            "label": "湖滨公园",
+            "label": "龙翔桥",
             "value": "地图所选地点",
             "target": "place-picker"
           }
@@ -336,10 +378,11 @@
       {
         "type": "field",
         "id": "radius",
-        "label": "半径",
+        "label": "搜索半径",
         "value": "2000",
         "unit": "m",
-        "mono": true
+        "mono": true,
+        "engraving": "radius"
       },
       {
         "type": "rows",
@@ -347,8 +390,8 @@
         "title": "",
         "items": [
           {
-            "label": "分类",
-            "value": "美食 · 咖啡厅",
+            "label": "地点类别",
+            "value": "不限类别",
             "target": "place-category",
             "mode": "choice"
           }
@@ -367,7 +410,7 @@
             "stamp": "01"
           },
           {
-            "label": "西湖博物馆",
+            "label": "柳浪闻莺",
             "value": "860 m",
             "target": "map-selected",
             "detail": "浙江省杭州市 · 南山路",
@@ -409,10 +452,10 @@
               "id": "scope",
               "title": "搜索范围",
               "items": [
-                "附近",
-                "城市"
+                "某点周边",
+                "城市内"
               ],
-              "selected": "城市",
+              "selected": "城市内",
               "material": "liquid"
             }
           ],
@@ -420,27 +463,39 @@
             {
               "type": "field",
               "id": "center",
-              "label": "城市",
-              "value": "杭州"
+              "label": "城市或地区",
+              "value": "杭州",
+              "engraving": "city"
             }
           ],
-          "radius": []
+          "radius": [],
+          "results": [],
+          "more": []
         }
       },
       {
         "id": "idle",
         "label": "尚未查询",
         "replace": {
-          "results": [
+          "results": [],
+          "more": [],
+          "keyword": [
             {
-              "type": "empty",
-              "id": "results",
-              "text": "设定条件后检索",
-              "detail": "关键词和分类沿用 SDK 查询语义。"
+              "type": "field",
+              "id": "keyword",
+              "label": "关键词",
+              "value": "",
+              "placeholder": "地点名称或关键词"
             }
-          ],
-          "more": []
-        }
+          ]
+        },
+        "actions": [
+          {
+            "label": "搜索",
+            "style": "primary",
+            "disabled": true
+          }
+        ]
       },
       {
         "id": "loading",
@@ -456,7 +511,14 @@
             }
           ],
           "more": []
-        }
+        },
+        "actions": [
+          {
+            "label": "搜索",
+            "style": "primary",
+            "disabled": true
+          }
+        ]
       },
       {
         "id": "empty",
@@ -497,9 +559,36 @@
             }
           ]
         }
+      },
+      {
+        "id": "invalid-radius",
+        "label": "半径无效",
+        "replace": {
+          "radius": [
+            {
+              "type": "field",
+              "id": "radius",
+              "label": "搜索半径",
+              "value": "0",
+              "unit": "m",
+              "mono": true,
+              "engraving": "radius",
+              "error": "请输入正整数，单位为米"
+            }
+          ],
+          "results": [],
+          "more": []
+        },
+        "actions": [
+          {
+            "label": "搜索",
+            "style": "primary",
+            "disabled": true
+          }
+        ]
       }
     ],
-    "intro": "以确定的地点为中心，发现周围。",
+    "intro": "",
     "context": "当前完整页面概念",
     "review": "原生构图 · 待真机评审",
     "adaptation": "locations"

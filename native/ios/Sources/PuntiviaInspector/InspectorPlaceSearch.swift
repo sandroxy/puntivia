@@ -45,11 +45,15 @@ import SwiftUI
     self.owner = owner
     city = owner.mapScreen.inspectedAddress?.city ?? ""
   }
+  static func radiusMetres(_ text: String) -> Int? {
+    guard let metres = Int(text.trimmingCharacters(in: .whitespacesAndNewlines)), metres > 0 else { return nil }
+    return metres
+  }
   var valid: Bool {
     !term.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
       && (scope == 1
         ? !city.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        : center != nil && (Int(radius) ?? 0) > 0)
+        : center != nil && Self.radiusMetres(radius) != nil)
   }
   func close() {
     revision += 1
@@ -159,7 +163,10 @@ import SwiftUI
         o.location = CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
         o.keywords = [keyword]
         o.tags = tags
-        o.radius = Int(radius) ?? 0
+        guard let metres = Self.radiusMetres(radius) else {
+          throw LocationProblem("invalidArgument", stage: "placeSearch")
+        }
+        o.radius = metres
         o.isRadiusLimit = true
         o.pageIndex = page
         o.pageSize = 20
@@ -227,32 +234,40 @@ import SwiftUI
   let screen: InspectorToolsScreen
   @ObservedObject var search: InspectorPlaceSearch
   private var t: InspectorText { screen.t }
+  private func radiusProblem(_ value: String) -> String? {
+    InspectorPlaceSearch.radiusMetres(value) == nil ? t("radius_positive") : nil
+  }
   var body: some View {
     InspectorInputField(
       t: t, title: t("search_term"), placeholder: t("place_keyword_placeholder"), id: "search_term",
-      text: $search.term)
+      text: $search.term, kind: .search, submitted: { search.run() })
     InspectorChoiceField(
       t: t, title: t("places_scope"), id: "searchScope",
       names: [t("scope_nearby"), t("scope_city")], ids: ["scope.nearby", "scope.city"],
       index: search.scope, taskSwitch: true
     ) { search.scope = $0 }.padding(.top, 14)
-    if search.scope == 1 {
-      InspectorInputField(
-        t: t, title: t("search_region"), placeholder: t("place_city_hint"), id: "search_region",
-        text: $search.city
-      ).padding(.top, 14)
-    } else {
+    if search.scope == 0 {
       InspectorPlaceRow(
         screen: screen, title: t("search_center"), id: search.centerDraftID, place: search.center
       ) {
         search.center = $0
         search.edited()
       }.padding(.top, 14)
-      InspectorInputField(
-        t: t, title: t("search_radius"), placeholder: "2000", id: "searchRadius",
-        text: $search.radius, kind: .integer, unit: "m"
-      ).padding(.top, 14)
     }
+    HStack(spacing: 14) {
+      if search.scope == 1 {
+        InspectorInputField(
+          t: t, title: t("search_region"), placeholder: t("place_city_hint"), id: "search_region",
+          text: $search.city, embedded: true)
+      } else {
+        InspectorInputField(
+          t: t, title: t("search_radius"), placeholder: t("search_radius"), id: "searchRadius",
+          text: $search.radius, kind: .integer, unit: "m",
+          error: search.radius.isEmpty ? nil : radiusProblem(search.radius), embedded: true,
+          validation: radiusProblem)
+      }
+      InspectorEngraving(kind: search.scope == 1 ? .blocks : .radius).frame(width: 84, height: 84)
+    }.padding(.top, 14)
     InspectorPlaceCategoryField(t: t, tag: $search.categoryTag).padding(.top, 14)
     InspectorPlaceResults(screen: screen, search: search) { place in
       do {

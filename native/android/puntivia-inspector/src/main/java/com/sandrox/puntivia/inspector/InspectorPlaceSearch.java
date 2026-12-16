@@ -44,13 +44,13 @@ final class InspectorPlaceSearch {
             city = InspectorPlace.clean(host.inspectedAddress().city);
     }
     boolean valid() {
-        return !term.trim().isEmpty() && (scope == 1 ? !city.trim().isEmpty() : center != null && radiusValue() > 0);
+        return !term.trim().isEmpty() && (scope == 1 ? !city.trim().isEmpty() : center != null && validRadius(radius));
     }
-    private int radiusValue() {
+    static boolean validRadius(String text) {
         try {
-            return Integer.parseInt(radius);
+            return Integer.parseInt(text.trim()) > 0;
         } catch (NumberFormatException error) {
-            return 0;
+            return false;
         }
     }
     void close() {
@@ -180,7 +180,7 @@ final class InspectorPlaceSearch {
                 query = MapQueries.nearbyPlaces(new PoiNearbySearchOption()
                         .location(new LatLng(point.latitude, point.longitude))
                         .keyword(term.trim())
-                        .radius(radiusValue())
+                        .radius(Integer.parseInt(radius.trim()))
                         .radiusLimit(true)
                         .tag(categoryTag)
                         .pageCapacity(20)

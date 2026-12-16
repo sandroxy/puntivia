@@ -18,8 +18,8 @@
     <string name="pv_place_source">选择方式</string>
     <string name="pv_place_by_name">名称或地址</string>
     <string name="pv_place_by_coordinate">手动坐标</string>
-    <string name="pv_place_city_hint">输入城市，便于区分同名地点</string>
-    <string name="pv_place_input_hint">输入名称或地址，选择一个明确地点</string>
+    <string name="pv_place_city_hint">例如上海</string>
+    <string name="pv_place_input_hint">例如人民广场</string>
     <string name="pv_place_choose">选择地点</string>
     <string name="pv_place_pick_current">使用当前位置</string>
     <string name="pv_place_pick_selected">使用地图所选点</string>

@@ -131,6 +131,9 @@ def block(b):
         body = f'<label class="page-field"><span>{e(b["label"])}</span><span class="field-value {"mono" if b.get("mono") else ""} {"invalid" if b.get("error") else ""}">{value}<small>{e(b.get("unit", ""))}</small></span></label>'
         if b.get('hint') or b.get('error'):
             body += note(b.get('error') or b['hint'], 'danger' if b.get('error') else 'muted')
+        if b.get('engraving'):
+            mark = {'radius': radius_engraving, 'city': city_engraving}[b['engraving']]
+            body = f'<div class="query-origin"><div>{body}</div>{mark()}</div>'
     elif kind in ('choices', 'segments'):
         items = []
         for item in b['items']:
@@ -248,16 +251,29 @@ def blocks(items):
     return ''.join(block(x) for x in items)
 
 
-def coordinate_query(items):
-    origin, pair, *rest = items
-    if origin['id'] == 'city':
-        source = block(origin)
-        motif = """<svg viewBox="-50 -41 100 82" aria-hidden="true" fill="none" stroke="currentColor" stroke-linejoin="round">
+def radius_engraving():
+    ticks = ''.join(f'<path transform="rotate({angle})" d="M38 0H{43 if angle % 90 == 0 else 40}"/>' for angle in range(0, 360, 10))
+    return (f'<svg viewBox="-48 -48 96 96" aria-hidden="true" fill="none" stroke="currentColor">'
+            '<g opacity=".38"><circle r="12"/><circle r="24"/></g>'
+            f'<g opacity=".7"><circle r="36"/>{ticks}</g>'
+            '<g transform="rotate(-30)"><path d="M0 0H36"/><circle r="2.5" fill="currentColor"/>'
+            '<circle cx="36" r="2" fill="currentColor"/></g></svg>')
+
+
+def city_engraving():
+    return """<svg viewBox="-50 -41 100 82" aria-hidden="true" fill="none" stroke="currentColor" stroke-linejoin="round">
           <path d="M0 -23 48 1 0 25 -48 1Z M-48 5 0 29 48 5 M-24 -11 24 13 M-24 13 24 -11" opacity=".45"/>
           <g opacity=".82"><path d="M-36 -13 -22 -20 -8 -13V0L-22 7 -36 0Z M-36 -13 -22 -6 -8 -13 M-22 -6V7"/>
           <path d="M-14 3 0 -4 14 3V11L0 18 -14 11Z M-14 3 0 10 14 3 M0 10V18"/>
           <path d="M8 -19 22 -26 36 -19V0L22 7 8 0Z M8 -19 22 -12 36 -19 M22 -12V7"/></g>
           <path d="M0 -32V-13"/><circle cy="-32" r="3.5" fill="currentColor"/><circle cy="-32" r="7" opacity=".47"/></svg>"""
+
+
+def coordinate_query(items):
+    origin, pair, *rest = items
+    if origin['id'] == 'city':
+        source = block(origin)
+        motif = city_engraving()
     else:
         choice = origin['items'][0]
         source = (f'<div class="coordinate-origin" data-block="system">{e(choice["label"])}'

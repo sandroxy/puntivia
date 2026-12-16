@@ -168,7 +168,8 @@ final class InspectorInputField extends LinearLayout {
         } else {
             body.setBackground(InspectorOptics.rule(line, edit.hasFocus() || problem != null ? ui.dp(2) : 1));
         }
-        clear.setVisibility(edit.hasFocus() && edit.length() > 0 ? VISIBLE : INVISIBLE);
+        // Reserve room while typing. A resting field uses the full line, including its trailing unit.
+        clear.setVisibility(!edit.hasFocus() ? GONE : edit.length() > 0 ? VISIBLE : INVISIBLE);
         String message = problem == null ? help : problem;
         feedback.setText(message); feedback.setTextColor(problem == null ? ui.sub : ui.bad);
         feedback.setVisibility(message.isEmpty() ? GONE : VISIBLE);

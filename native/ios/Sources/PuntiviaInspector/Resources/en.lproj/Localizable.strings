@@ -861,7 +861,7 @@
 "coordinate_map_hint" = "Tap coordinates to view on map";
 "coordinate_map_failed" = "Unable to show this point on the map.";
 
-"place_keyword_placeholder" = "Enter a place name or keyword";
+"place_keyword_placeholder" = "Place name or keyword";
 
 "places_no_result" = "No places found. Try another keyword or search area.";
 
@@ -891,8 +891,8 @@
 "place_source" = "Choose by";
 "place_by_name" = "Name or address";
 "place_by_coordinate" = "Coordinates";
-"place_city_hint" = "Enter a city to distinguish places with the same name";
-"place_input_hint" = "Enter a name or address, then select a place";
+"place_city_hint" = "e.g. Shanghai";
+"place_input_hint" = "e.g. People's Square";
 "place_choose" = "Choose a place";
 "place_pick_current" = "Use current location";
 "place_pick_selected" = "Use selected map point";

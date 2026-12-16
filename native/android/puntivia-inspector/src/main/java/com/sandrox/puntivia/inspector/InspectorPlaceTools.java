@@ -145,9 +145,14 @@ final class InspectorPlaceTools {
     }
     void searchPage() {
         if (search.center == null) { search.center = host.currentPlace(); markCurrent("searchCenter", search.center); }
-        input(pv_search_term, pv_place_keyword_placeholder, "search_term", search.term, value -> {
+        InspectorInputField keyword = input(pv_search_term, pv_place_keyword_placeholder, "search_term", search.term, value -> {
             search.term = value;
             search.edited(false);
+        }).search();
+        keyword.edit.setOnEditorActionListener((view, code, event) -> {
+            if (code != android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) return false;
+            if (action.isEnabled()) action.performClick();
+            return true;
         });
         gap();
         layout.taskChoice(pv_places_scope, "searchScope", new String[] {s(pv_scope_nearby), s(pv_scope_city)},
@@ -157,22 +162,35 @@ final class InspectorPlaceTools {
                 tools.replace(Page.MAP_SEARCH);
             });
         gap();
-        if (search.scope == 1)
-            input(pv_search_region, pv_place_city_hint, "search_region", search.city, value -> {
+        InspectorInputField area;
+        if (search.scope == 1) {
+            area = input(pv_search_region, pv_place_city_hint, "search_region", search.city, value -> {
                 search.city = value;
                 search.edited(false);
             });
-        else {
+        } else {
             placeRow(pv_search_center, "searchCenter", search.center, place -> {
                 search.center = place;
                 search.edited(false);
             });
             gap();
-            input(pv_search_radius, pv_search_radius, "searchRadius", search.radius, value -> {
+            area = input(pv_search_radius, pv_search_radius, "searchRadius", search.radius, value -> {
                 search.radius = value;
                 search.edited(false);
-            }).number(false, false, "m");
+            }).number(false, false, "m").validation(value ->
+                    InspectorPlaceSearch.validRadius(value) ? null : s(pv_radius_positive));
+            if (!search.radius.isEmpty()) area.validate();
         }
+        InspectorViews ui = layout.u;
+        LinearLayout domain = ui.row();
+        domain.setGravity(Gravity.CENTER_VERTICAL);
+        layout.page.removeView(area);
+        layout.flexible(domain, area.embedded());
+        View illustration = InspectorOptics.mark(ui, search.scope == 1 ? InspectorOptics.Mark.BLOCKS : InspectorOptics.Mark.RADIUS);
+        LinearLayout.LayoutParams end = new LinearLayout.LayoutParams(ui.dp(84), ui.dp(84));
+        end.leftMargin = ui.dp(14);
+        domain.addView(illustration, end);
+        layout.page.addView(domain);
         gap();
         new InspectorPlaceCategory(layout, search, () -> tools.replace(Page.MAP_SEARCH)).render();
         action = layout.submit(pv_search_action, "run_places", () -> search.run(false));
