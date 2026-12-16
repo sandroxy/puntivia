@@ -25,6 +25,7 @@
 .page-heading .page-note{max-width:none;font-size:var(--legend)}
 .page-section-title{align-items:center}
 .page-section-title h3{letter-spacing:.025em}
+.coordinate-readings>.page-section-title:after,
 .page-block.rows:not(.jade)>.page-section-title:after,
 .page-block.results>.page-section-title:after,
 .page-block.journal>.page-section-title:after{
@@ -149,6 +150,22 @@
 [data-page=map-settings] [data-block=viewport] .page-row:last-child .row-value{font-size:var(--copy);font-family:inherit;line-height:1.6}
 
 /* Point-to-point work and route comparison. Nodes use each row's exact midpoint. */
+.coordinate-query{display:grid;gap:14px;padding:14px 16px 18px}
+.coordinate-query .field{margin:0}
+.query-origin{display:grid;grid-template-columns:minmax(0,1fr) clamp(74px,24cqi,94px);align-items:center;gap:12px}
+.query-origin>svg{position:static;width:100%;aspect-ratio:1;color:var(--etch);stroke-width:.82}
+.coordinate-origin{color:var(--secondary);font-size:calc(13px*var(--text-scale))}
+.coordinate-origin .page-action{display:flex;width:fit-content;gap:8px;padding:6px 12px;margin-top:9px;border:0;font:600 min(calc(20px*var(--text-scale)),5.6cqi)/1.3 var(--technical);letter-spacing:-.035em;white-space:nowrap;border-radius:12px}
+.coordinate-query+.actions{margin-top:14px}
+.coordinate-query+.actions .page-action{flex:1}
+.coordinate-reading{display:grid;grid-template-columns:minmax(0,1fr) 48px;align-items:center;gap:10px;padding-block:14px;border-bottom:var(--hairline)}
+.coordinate-reading:last-child{border:0}
+.coordinate-reading small{display:block;color:var(--secondary);font-size:calc(13px*var(--text-scale));font-weight:600;margin-bottom:7px}
+.coordinate-reading.input-value small{color:var(--etch)}
+.coordinate-reading .mono{font-size:calc(15px*var(--text-scale));letter-spacing:-.035em}
+.coordinate-reading a{color:var(--action)}
+.coordinate-reading .page-action{padding:0}
+.coordinate-reading .page-action span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 .endpoint-pair{display:flex;align-items:center;gap:8px;padding:4px 12px 4px 14px;border-radius:20px}
 .endpoint-fields{flex:1;min-width:0}
 .endpoint-pair .page-row{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:12px 0 12px 26px;min-height:72px}

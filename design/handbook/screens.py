@@ -84,6 +84,16 @@ def block(b):
         body = ''.join(row(x) for x in b['items'])
         if b.get('swap'):
             body = f'<div class="endpoint-pair jade"><div class="endpoint-fields">{body}</div>{action(b["swap"])}</div>'
+    elif kind == 'coordinate-readings':
+        for item in b['items']:
+            tag = 'a' if item.get('target') else 'div'
+            ink = ' input-value' if item.get('original') else ''
+            label = f'<small>{e(item["label"])}</small>' if item.get('label') else ''
+            text = e(item['value']).replace(',', ', ') if item.get('mono') else e(item['value'])
+            value = f'<span class="{"mono" if item.get("mono") else ""}">{text}</span>'
+            copy = action({'label': '复制坐标' if item.get('mono') else '复制地址', 'icon': 'copy'})
+            body += (f'<div class="coordinate-reading{ink}"><{tag}{target_attrs(item.get("target"))}>'
+                     f'{label}{value}</{tag}>{copy}</div>')
     elif kind == 'record-controls':
         refresh = action({'label': '刷新', 'icon': 'refresh'})
         summary = f'<p>{e(b["summary"])}</p>' if b.get('summary') else ''
@@ -238,6 +248,32 @@ def blocks(items):
     return ''.join(block(x) for x in items)
 
 
+def coordinate_query(items):
+    origin, pair, *rest = items
+    if origin['id'] == 'city':
+        source = block(origin)
+        motif = """<svg viewBox="-50 -41 100 82" aria-hidden="true" fill="none" stroke="currentColor" stroke-linejoin="round">
+          <path d="M0 -23 48 1 0 25 -48 1Z M-48 5 0 29 48 5 M-24 -11 24 13 M-24 13 24 -11" opacity=".45"/>
+          <g opacity=".82"><path d="M-36 -13 -22 -20 -8 -13V0L-22 7 -36 0Z M-36 -13 -22 -6 -8 -13 M-22 -6V7"/>
+          <path d="M-14 3 0 -4 14 3V11L0 18 -14 11Z M-14 3 0 10 14 3 M0 10V18"/>
+          <path d="M8 -19 22 -26 36 -19V0L22 7 8 0Z M8 -19 22 -12 36 -19 M22 -12V7"/></g>
+          <path d="M0 -32V-13"/><circle cy="-32" r="3.5" fill="currentColor"/><circle cy="-32" r="7" opacity=".47"/></svg>"""
+    else:
+        choice = origin['items'][0]
+        source = (f'<div class="coordinate-origin" data-block="system">{e(choice["label"])}'
+                  f'<a class="page-action secondary mono"{target_attrs(choice["target"])}>'
+                  f'{e(choice["value"])}{icon("chevron-down")}</a></div>')
+        motif = graticule()
+    return ('<div class="coordinate-query jade"><div class="query-origin">'
+            + source + motif + '</div>' + block(pair) + '</div>' + blocks(rest))
+
+
+def page_content(page, items):
+    if page['id'] in ('geocoding', 'reverse-geocoding', 'coordinate-conversion'):
+        return coordinate_query(items)
+    return blocks(items)
+
+
 def dock(active):
     return '<nav class="page-dock" data-optical="capsule" data-optical-selector="navigate" aria-label="页面底栏">'+''.join(f'<a{target_attrs(key)} class="{"active" if active == key else ""}"'+(' aria-current="page"' if active == key else '')+f'><span class="optical-ink">{icon(symbol)}<span>{label}</span></span></a>' for key,symbol,label in [('map','map','地图'),('tools','sliders-horizontal','工具'),('history','history','历史'),('settings','settings','设置')])+'</nav>'
 
@@ -291,7 +327,7 @@ def overlay(page, pages, content):
     parent = pages[page['parent']]
     surface = page['layout'] + '-surface'
     # A short, inert excerpt gives context without registering hidden optical controls.
-    backdrop = blocks(parent['blocks'][:3]).replace('data-optical=', 'data-static-material=')
+    backdrop = page_content(parent, parent['blocks'][:3]).replace('data-optical=', 'data-static-material=')
     context = f'<div class="scene-underlay" aria-hidden="true" inert>{heading(parent)}{backdrop}</div>'
     return (context + '<div class="scene-scrim"></div>'
             f'<div class="{surface}"><span class="sheet-handle"></span>'
@@ -302,7 +338,7 @@ def overlay(page, pages, content):
 
 def screen(page, pages):
     layout = page['layout']
-    content = directory(page) if page['id'] == 'tools' else blocks(page['blocks'])
+    content = directory(page) if page['id'] == 'tools' else page_content(page, page['blocks'])
     phone = '<div class="screen-status"><span>14:32</span><span aria-hidden="true">'+icon('signal')+icon('wifi')+icon('battery-full')+'</span></div>'
     if layout in ('sheet', 'dialog'):
         phone += overlay(page, pages, content)

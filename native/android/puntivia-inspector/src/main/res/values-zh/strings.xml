@@ -449,10 +449,11 @@
     <string name="pv_reverse_geocoding_hint">坐标转地址</string>
     <string name="pv_coordinate_conversion_hint">经纬度坐标系转换</string>
     <string name="pv_coordinate_source_system">输入坐标系</string>
-    <string name="pv_geocode_city_placeholder">输入地址所在城市</string>
-    <string name="pv_geocode_address_placeholder">输入街道、门牌号等详细地址</string>
+    <string name="pv_geocode_city_placeholder">例如上海</string>
+    <string name="pv_geocode_address_placeholder">街道和门牌号</string>
     <string name="pv_query_coordinates">查询坐标</string>
     <string name="pv_query_address">查询地址</string>
+    <string name="pv_coordinate_original">输入值</string>
     <string name="pv_coordinate_result">查询结果</string>
     <string name="pv_geocode_approximate_match">此地址为模糊匹配，结果可能代表道路或区域中心。</string>
     <string name="pv_coordinate_region_unavailable">该区域不适用此坐标系</string>

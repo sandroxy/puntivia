@@ -835,14 +835,15 @@
 
 "coordinate_source_system" = "输入坐标系";
 
-"geocode_city_placeholder" = "输入地址所在城市";
+"geocode_city_placeholder" = "例如上海";
 
-"geocode_address_placeholder" = "输入街道、门牌号等详细地址";
+"geocode_address_placeholder" = "街道和门牌号";
 
 "query_coordinates" = "查询坐标";
 
 "query_address" = "查询地址";
 
+"coordinate_original" = "输入值";
 "coordinate_result" = "查询结果";
 
 "geocode_approximate_match" = "此地址为模糊匹配，结果可能代表道路或区域中心。";

@@ -843,6 +843,7 @@
 
 "query_address" = "Find address";
 
+"coordinate_original" = "Input";
 "coordinate_result" = "Results";
 
 "geocode_approximate_match" = "This is an approximate match; the result may represent a road or area center.";

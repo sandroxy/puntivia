@@ -74,7 +74,7 @@ struct InspectorMaterial: UIViewRepresentable {
 
 /// Marks are built in their own bounds and contain no map or measured data.
 struct InspectorEngraving: View {
-    enum Kind { case gauge, grid, pin, path, shapes, globe, point, line, polygon, circle }
+    enum Kind { case gauge, grid, pin, path, shapes, globe, blocks, point, line, polygon, circle }
     let kind: Kind
     var body: some View {
         Canvas { context, size in
@@ -120,6 +120,30 @@ struct InspectorEngraving: View {
                     context.opacity = 1
                     dot(0,0,2.4,solid: true)
                 }
+            case .blocks:
+                context.translateBy(x: w/2, y: y + w*0.09)
+                context.scaleBy(x: w/100, y: w/100)
+                context.opacity = 0.45
+                line([.init(x: 0,y: -23),.init(x: 48,y: 1),.init(x: 0,y: 25),.init(x: -48,y: 1),.init(x: 0,y: -23)])
+                line([.init(x: -48,y: 5),.init(x: 0,y: 29),.init(x: 48,y: 5)])
+                line([.init(x: -24,y: -11),.init(x: 24,y: 13)])
+                line([.init(x: -24,y: 13),.init(x: 24,y: -11)])
+                context.opacity = 0.82
+                func building(_ x: CGFloat, _ y: CGFloat, _ height: CGFloat) {
+                    let top = y - height
+                    line([.init(x: x-14,y: top),.init(x: x,y: top-7),.init(x: x+14,y: top),
+                          .init(x: x+14,y: y),.init(x: x,y: y+7),.init(x: x-14,y: y),.init(x: x-14,y: top)])
+                    line([.init(x: x-14,y: top),.init(x: x,y: top+7),.init(x: x+14,y: top)])
+                    line([.init(x: x,y: top+7),.init(x: x,y: y+7)])
+                }
+                building(-22,0,13)
+                building(0,11,8)
+                building(22,0,19)
+                context.opacity = 1
+                line([.init(x: 0,y: -32),.init(x: 0,y: -13)])
+                dot(0,-32,3.5,solid: true)
+                context.opacity = 0.47
+                dot(0,-32,7)
             case .grid:
                 context.opacity = 0.64
                 for i in 0..<8 {

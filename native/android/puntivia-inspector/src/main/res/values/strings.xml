@@ -454,6 +454,7 @@
     <string name="pv_geocode_address_placeholder">Street and building number</string>
     <string name="pv_query_coordinates">Find coordinates</string>
     <string name="pv_query_address">Find address</string>
+    <string name="pv_coordinate_original">Input</string>
     <string name="pv_coordinate_result">Results</string>
     <string name="pv_geocode_approximate_match">This is an approximate match; the result may represent a road or area center.</string>
     <string name="pv_coordinate_region_unavailable">This coordinate system is unavailable in this region</string>

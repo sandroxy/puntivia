@@ -61,18 +61,31 @@ final class InspectorCoordinateTools {
     void show() {
         mode = tools.page;
         draft = drafts.computeIfAbsent(mode, p -> new Draft(host.runtime.coordinateSystem));
-        if (mode == Page.GEOCODING) {
-            field(pv_search_region, pv_geocode_city_placeholder, "geocodeCity", draft.city, value -> draft.city = value);
-            layout.gap(layout.page, 14);
-            field(pv_address, pv_geocode_address_placeholder, "geocodeAddress", draft.address, value -> draft.address = value);
+        InspectorViews ui = layout.u;
+        LinearLayout face = layout.panel();
+        layout.readingFace(face);
+        face.setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(18));
+        LinearLayout header = ui.row(), source = ui.column();
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        layout.flexible(header, source);
+        boolean forward = mode == Page.GEOCODING;
+        View illustration = InspectorOptics.mark(ui, forward ? InspectorOptics.Mark.BLOCKS : InspectorOptics.Mark.GLOBE);
+        int width = ui.context.getResources().getConfiguration().screenWidthDp;
+        int size = width < 360 || ui.context.getResources().getConfiguration().fontScale > 1.2 ? 74 : 94;
+        LinearLayout.LayoutParams art = new LinearLayout.LayoutParams(ui.dp(size), ui.dp(size));
+        art.leftMargin = ui.dp(12);
+        header.addView(illustration, art);
+        face.addView(header);
+        layout.gap(face, 14);
+        if (forward) {
+            InspectorInputField city = field(source, pv_search_region, pv_geocode_city_placeholder, "geocodeCity", draft.city, value -> draft.city = value);
+            InspectorInputField address = field(face, pv_address, pv_geocode_address_placeholder, "geocodeAddress", draft.address, value -> draft.address = value);
+            city.edit.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_NEXT);
+            city.edit.setOnEditorActionListener((view, action, event) ->
+                    action == android.view.inputmethod.EditorInfo.IME_ACTION_NEXT && address.edit.requestFocus());
         } else {
-            int selected = Arrays.asList(SYSTEMS).indexOf(draft.system);
-            layout.choice(pv_coordinate_source_system, "coordinateSource", NAMES,
-                    new String[]{"coordinateSource.wgs84", "coordinateSource.gcj02", "coordinateSource.bd09ll"}, selected, index -> {
-                        draft.system = SYSTEMS[index]; edited();
-                    });
-            layout.gap(layout.page, 14);
-            field(pv_coord_input, pv_input_coordinate, "coordinateInput", draft.coordinate, value -> draft.coordinate = value);
+            systemChoice(source);
+            field(face, pv_coord_input, pv_input_coordinate, "coordinateInput", draft.coordinate, value -> draft.coordinate = value);
         }
         layout.gap(layout.page, 14);
         FrameLayout action = new FrameLayout(host);
@@ -87,15 +100,52 @@ final class InspectorCoordinateTools {
         results = layout.u.column(); layout.page.addView(results, new LinearLayout.LayoutParams(-1, -2));
         renderResults();
     }
-    private void field(int name, int placeholder, String id, String initial, Consumer<String> changed) {
-        InspectorInputField field = InspectorInputField.named(layout.u, name);
+    private void systemChoice(LinearLayout source) {
+        InspectorViews ui = layout.u;
+        TextView label = ui.text(13, ui.sub, true);
+        label.setText(pv_coordinate_source_system);
+        source.addView(label);
+        layout.gap(source, 9);
+        InspectorActionButton button = new InspectorActionButton(ui);
+        InspectorActionButton.style(button, ui, false, false, 12, InspectorActionButton.Elevation.ON_FACE);
+        button.setTag("puntivia.coordinateSource");
+        button.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
+        button.setTextSize(20);
+        button.setLetterSpacing(-.045f);
+        button.setPadding(ui.dp(13), ui.dp(6), ui.dp(11), ui.dp(6));
+        button.setCompoundDrawablePadding(ui.dp(8));
+        button.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.pv_down, 0);
+        if (android.os.Build.VERSION.SDK_INT >= 26)
+            button.setAutoSizeTextTypeUniformWithConfiguration(14, 20, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        button.setSingleLine();
+        button.setHorizontallyScrolling(false);
+        button.setText(InspectorCoordinateText.systemName(draft.system));
+        button.setOnClickListener(view -> {
+            layout.page.clearFocus();
+            InspectorSheet sheet = new InspectorSheet(ui, ui.s(pv_coordinate_source_system));
+            sheet.content.addView(new InspectorChoiceOptions(layout, NAMES,
+                    new String[]{"coordinateSource.wgs84", "coordinateSource.gcj02", "coordinateSource.bd09ll"},
+                    null, Arrays.asList(SYSTEMS).indexOf(draft.system), index -> {
+                        sheet.dialog.dismiss();
+                        if (draft.system == SYSTEMS[index]) return;
+                        draft.system = SYSTEMS[index];
+                        button.setText(NAMES[index]);
+                        edited();
+                    }));
+            sheet.show();
+        });
+        source.addView(button, new LinearLayout.LayoutParams(-2, -2));
+    }
+    private InspectorInputField field(LinearLayout parent, int name, int placeholder, String id, String initial, Consumer<String> changed) {
+        InspectorInputField field = InspectorInputField.named(layout.u, name).embedded();
         field.edit.setHint(placeholder); field.edit.setTag("puntivia." + id); field.edit.setText(initial);
         field.edit.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             public void onTextChanged(CharSequence s, int start, int before, int count) {}
             public void afterTextChanged(Editable text) { changed.accept(text.toString()); edited(); }
         });
-        layout.page.addView(field, new LinearLayout.LayoutParams(-1, -2));
+        parent.addView(field, new LinearLayout.LayoutParams(-1, -2));
+        return field;
     }
     private void edited() { close(); draft.clear(); if (results != null) renderResults(); }
     private boolean valid() {
@@ -202,7 +252,8 @@ final class InspectorCoordinateTools {
         }
         layout.gap(results, 10);
         if (draft.quality != null) { TextView quality = layout.u.text(13, layout.u.sub, false); quality.setText(draft.quality); results.addView(quality); layout.gap(results, 10); }
-        LinearLayout panel = layout.u.column(); panel.setBackground(InspectorOptics.material(layout.u, InspectorOptics.Material.FACE, 18)); panel.setClipToOutline(true); results.addView(panel, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout panel = layout.u.column();
+        results.addView(panel, new LinearLayout.LayoutParams(-1, -2));
         if (draft.resultAddress != null) resultRow(panel, "", draft.resultAddress, draft.resultAddress, "address");
         else for (int i = 0; i < SYSTEMS.length; i++) {
             GeoPoint point = draft.points.get(SYSTEMS[i]);
@@ -210,15 +261,30 @@ final class InspectorCoordinateTools {
                     point == null ? null : InspectorCoordinateText.format(point), SYSTEMS[i].identifier);
         }
     }
+    static void styleCoordinate(TextView text) {
+        text.setTypeface(android.graphics.Typeface.MONOSPACE);
+        text.setLetterSpacing(-.035f);
+        // Give the layout a break between axes without changing the raw value used by copy and map actions.
+        text.setTransformationMethod(new android.text.method.TransformationMethod() {
+            public CharSequence getTransformation(CharSequence value, View view) {
+                return value.toString().replace(",", ", ");
+            }
+            public void onFocusChanged(View view, CharSequence value, boolean focused, int direction,
+                                       android.graphics.Rect previous) {}
+        });
+    }
     private void resultRow(LinearLayout panel, String label, String value, String copied, String id) {
-        if (panel.getChildCount() > 0) layout.line(panel, 14);
-        LinearLayout row = layout.u.row(), words = layout.u.column(); row.setGravity(id.equals("address") ? Gravity.TOP : Gravity.CENTER_VERTICAL); row.setPadding(layout.u.dp(14), layout.u.dp(14), layout.u.dp(14), layout.u.dp(14));
-        if (!label.isEmpty()) { TextView name = layout.u.text(13, layout.u.sub, true); name.setText(label); words.addView(name); layout.gap(words, 7); }
-        TextView text = layout.u.text(id.equals("address") ? 17 : 15, copied == null ? layout.u.bad : layout.u.ink, id.equals("address"));
-        if (!id.equals("address") && copied != null) {
-            text.setTypeface(android.graphics.Typeface.MONOSPACE);
-            text.setLetterSpacing(-.035f);
+        if (panel.getChildCount() > 0) layout.line(panel, 0);
+        LinearLayout row = layout.u.row(), words = layout.u.column(); row.setGravity(id.equals("address") ? Gravity.TOP : Gravity.CENTER_VERTICAL); row.setPadding(0, layout.u.dp(14), 0, layout.u.dp(14));
+        if (!label.isEmpty()) {
+            boolean input = mode == Page.COORDINATE_CONVERSION && draft.system.identifier.equals(id);
+            TextView name = layout.u.text(13, input ? InspectorOptics.etch(layout.u) : layout.u.sub, true);
+            name.setText(input ? label + "  ·  " + layout.u.s(pv_coordinate_original) : label);
+            words.addView(name);
+            layout.gap(words, 7);
         }
+        TextView text = layout.u.text(id.equals("address") ? 17 : 15, copied == null ? layout.u.bad : layout.u.ink, id.equals("address"));
+        if (!id.equals("address") && copied != null) styleCoordinate(text);
         text.setText(value);
         text.setTag(id.equals("address") ? "puntivia.addressResult" : "puntivia.coordinateResult." + id); words.addView(text);
         if (mode == Page.GEOCODING && draft.geocodedPoint != null && copied != null) {

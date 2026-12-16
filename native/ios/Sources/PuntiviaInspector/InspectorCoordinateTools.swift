@@ -145,28 +145,53 @@ import SwiftUI
     }
     private func coordinateLabel(_ row: CoordinateTask.Row, interactive: Bool) -> some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text(row.system.displayName).font(UI.font(13, .semibold)).foregroundColor(UI.color(.pvSub))
-            Text(row.point.map(InspectorCoordinateText.format) ?? row.problem ?? "")
-                .font(row.point == nil ? UI.font(15) : Font(InspectorStyle.monospaced(15, .regular)))
-                .tracking(row.point == nil ? 0 : -0.5).fixedSize(horizontal: false, vertical: true)
+            let input = screen.page == .coordinateConversion && row.system == system
+            Text(input ? row.system.displayName + "  ·  " + t("coordinate_original") : row.system.displayName)
+                .font(UI.font(13, .semibold)).foregroundColor(UI.color(input ? .pvEtch : .pvSub))
+            Group {
+                if let point = row.point {
+                    let raw = InspectorCoordinateText.format(point)
+                    Text(verbatim: raw.replacingOccurrences(of: ",", with: ", "))
+                        .font(Font(InspectorStyle.monospaced(15))).tracking(-0.5)
+                        .accessibilityLabel(raw)
+                } else {
+                    Text(row.problem ?? "").font(UI.font(15))
+                }
+            }.fixedSize(horizontal: false, vertical: true)
                 .foregroundColor(row.point == nil ? UI.color(.pvBad) : interactive ? .accentColor : UI.color(.pvInk))
                 .accessibilityIdentifier("puntivia.coordinateResult." + row.id)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
+    @Environment(\.sizeCategory) private var category
+    private var query: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                Group {
+                    if forward {
+                        InspectorInputField(t: t, title: t("search_region"), placeholder: t("geocode_city_placeholder"),
+                                            id: "geocodeCity", text: $city, embedded: true, next: true)
+                    } else {
+                        InspectorChoiceField(t: t, title: t("coordinate_source_system"), id: "coordinateSource",
+                                             names: systems.map(\.displayName), ids: systems.map { "coordinateSource." + $0.rawValue },
+                                             index: systems.firstIndex(of: system)!, valueButton: true) { system = systems[$0] }
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                let size: CGFloat = category >= .extraExtraLarge ? 74 : 94
+                InspectorEngraving(kind: forward ? .blocks : .globe).frame(width: size, height: size)
+            }
+            if forward {
+                InspectorInputField(t: t, title: t("address"), placeholder: t("geocode_address_placeholder"),
+                                    id: "geocodeAddress", text: $address, embedded: true, submitted: { if valid { run() } })
+            } else {
+                InspectorInputField(t: t, title: t("coord_input"), placeholder: t("input_coordinate"),
+                                    id: "coordinateInput", text: $coordinate, kind: .coordinate, embedded: true, submitted: { if valid { run() } })
+            }
+        }.padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 18)
+            .background(InspectorMaterial(kind: .face, radius: 18))
+    }
     var body: some View {
         VStack(spacing: 14) {
-            if forward {
-                InspectorInputField(t: t, title: t("search_region"), placeholder: t("geocode_city_placeholder"),
-                                    id: "geocodeCity", text: $city, next: true)
-                InspectorInputField(t: t, title: t("address"), placeholder: t("geocode_address_placeholder"),
-                                    id: "geocodeAddress", text: $address, submitted: { if valid { run() } })
-            } else {
-                InspectorChoiceField(t: t, title: t("coordinate_source_system"), id: "coordinateSource",
-                                     names: systems.map(\.displayName), ids: systems.map { "coordinateSource." + $0.rawValue },
-                                     index: systems.firstIndex(of: system)!) { system = systems[$0] }
-                InspectorInputField(t: t, title: t("coord_input"), placeholder: t("input_coordinate"),
-                                    id: "coordinateInput", text: $coordinate, kind: .coordinate, submitted: { if valid { run() } })
-            }
+            query
             Button(action: run) {
                 Text(t(action)).font(UI.font(15, .semibold)).frame(maxWidth: .infinity, minHeight: 48)
                     .overlay(alignment: .leading) { if task.busy { ProgressView().tint(Color(uiColor: screen.owner.display.accent.pvForeground)).padding(.leading, 16) } }
@@ -189,14 +214,14 @@ import SwiftUI
                     Group {
                         if forward, let point = row.point, task.geocodedPoint != nil {
                             Button { task.showOnMap(screen: screen) } label: {
-                                coordinateLabel(row, interactive: true).padding(.trailing, 54).padding(14).contentShape(Rectangle())
+                                coordinateLabel(row, interactive: true).padding(.trailing, 54).padding(.vertical, 14).contentShape(Rectangle())
                             }
                                 .buttonStyle(InspectorRowStyle()).accessibilityLabel(row.system.displayName)
                                 .accessibilityValue(InspectorCoordinateText.format(point)).accessibilityHint(t("show_on_map"))
                                 .accessibilityIdentifier("puntivia.coordinateMap." + row.id)
-                        } else { coordinateLabel(row, interactive: false).padding(.trailing, row.point == nil ? 0 : 54).padding(14) }
+                        } else { coordinateLabel(row, interactive: false).padding(.trailing, row.point == nil ? 0 : 54).padding(.vertical, 14) }
                     }.overlay(alignment: .trailing) {
-                        if let point = row.point { copy(InspectorCoordinateText.format(point), id: row.id).padding(.trailing, 14) }
+                        if let point = row.point { copy(InspectorCoordinateText.format(point), id: row.id) }
                     }
                 }
                 if let address = task.address {
@@ -204,9 +229,9 @@ import SwiftUI
                         Text(address).font(UI.font(16, .semibold)).fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("puntivia.addressResult")
                         copy(address, id: "address")
-                    }.padding(14)
+                    }.padding(.vertical, 14)
                 }
-            }.background(InspectorMaterial(kind: .face, radius: 18))
+            }
         }
         Color.clear.frame(height: 1)
             .onChange(of: city) { _ in task.edited() }.onChange(of: address) { _ in task.edited() }

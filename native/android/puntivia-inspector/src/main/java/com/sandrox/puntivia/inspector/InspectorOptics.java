@@ -8,7 +8,7 @@ import android.widget.TextView;
 /** The light belongs to the page or material, independently of the user's action colour. */
 final class InspectorOptics {
     enum Material { CANVAS, FACE, GLASS, BOOKMARK }
-    enum Mark { GAUGE, GRID, PIN, PATH, SHAPES, GLOBE, POINT, LINE, POLYGON, CIRCLE }
+    enum Mark { GAUGE, GRID, PIN, PATH, SHAPES, GLOBE, BLOCKS, POINT, LINE, POLYGON, CIRCLE }
     /** A one-pixel divider does not change the layout or the touchable width. */
     static Drawable rule(int color, int thickness) {
         return new Drawable() {
@@ -98,6 +98,19 @@ final class InspectorOptics {
                 c.drawCircle(x,y,r,p);
                 p.setStyle(Paint.Style.STROKE);
             }
+            private void building(Canvas c, int x, int y, int half, int height) {
+                c.save();
+                c.translate(x,y);
+                path.rewind();
+                path.moveTo(-half,-height); path.lineTo(0,-height-half*.5f);
+                path.lineTo(half,-height); path.lineTo(half,0);
+                path.lineTo(0,half*.5f); path.lineTo(-half,0); path.close();
+                c.drawPath(path,p);
+                line(c,-half,-height,0,-height+half*.5f);
+                line(c,0,-height+half*.5f,half,-height);
+                line(c,0,-height+half*.5f,0,half*.5f);
+                c.restore();
+            }
             @Override protected void onDraw(Canvas c) {
                 float scale = getResources().getDisplayMetrics().density;
                 c.scale(scale,scale);
@@ -129,6 +142,25 @@ final class InspectorOptics {
                             line(c,0,0,r*.48f,-r*.65f);
                             p.setAlpha(255); dot(c,0,0,2.4f);
                         }
+                        break;
+                    case BLOCKS:
+                        // A small axonometric street corner, independent of actual location or map data.
+                        c.translate(w/2, y + w*.09f);
+                        c.scale(w/100, w/100);
+                        p.setStrokeJoin(Paint.Join.ROUND);
+                        p.setAlpha(115);
+                        path.moveTo(0,-23); path.lineTo(48,1); path.lineTo(0,25); path.lineTo(-48,1); path.close();
+                        c.drawPath(path,p);
+                        line(c,-48,5,0,29); line(c,0,29,48,5);
+                        line(c,-24,-11,24,13); line(c,-24,13,24,-11);
+                        p.setAlpha(210);
+                        building(c,-22,0,14,13);
+                        building(c,0,11,14,8);
+                        building(c,22,0,14,19);
+                        p.setAlpha(255);
+                        line(c,0,-32,0,-13); dot(c,0,-32,3.5f);
+                        p.setAlpha(120);
+                        c.drawCircle(0,-32,7,p);
                         break;
                     case GRID:
                         p.setAlpha(150);

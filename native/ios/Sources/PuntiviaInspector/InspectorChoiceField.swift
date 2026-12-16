@@ -95,6 +95,7 @@ private struct InspectorSheetSize: PreferenceKey {
     var enabled: [Bool] = []
     var embedded = false
     var taskSwitch = false
+    var valueButton = false
     @Environment(\.inspectorPalette) private var palette
     @Environment(\.sizeCategory) private var category
     let choose: (Int) -> Void
@@ -154,6 +155,22 @@ private struct InspectorSheetSize: PreferenceKey {
         Group {
             if taskSwitch, names.indices.contains(index) {
                 tasks
+            } else if valueButton, names.indices.contains(index) {
+                VStack(alignment: .leading, spacing: 9) {
+                    Text(title).font(UI.font(13, .medium)).foregroundColor(UI.color(.pvSub))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button(action: open) {
+                        HStack(spacing: 8) {
+                            Text(names[index]).font(Font(InspectorStyle.monospaced(20, .semibold))).tracking(-0.7)
+                                .lineLimit(1).minimumScaleFactor(0.68)
+                            UI.icon("down", 22)
+                        }
+                        .padding(.horizontal, 13).padding(.vertical, 6).frame(minHeight: 48)
+                        .modifier(InspectorButtonSurface(radius: 12, elevation: .onFace))
+                    }
+                    .accessibilityIdentifier("puntivia." + id)
+                    .accessibilityLabel(title).accessibilityValue(names[index])
+                }
             } else {
                 Button(action: open) {
                     HStack(spacing: 10) {

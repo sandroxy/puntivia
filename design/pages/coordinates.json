@@ -23,7 +23,7 @@
       "native/ios/Sources/PuntiviaInspector/InspectorCoordinateTools.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorCoordinateTools.java"
     ],
-    "intent": "输入保持紧凑，结果按坐标系纵向展开并对齐完整数字；状态信息紧邻结果区域。",
+    "intent": "城市与街道共用一个输入面，街区线稿与城市并列。点结果坐标可回到地图，复制单独操作。",
     "preserve": [
       "编辑条件后取消旧请求并清除旧结果。",
       "经度在前，纬度在后；显示舍入不改变复制和计算使用的原值。",
@@ -34,7 +34,7 @@
       {
         "type": "field",
         "id": "city",
-        "label": "城市",
+        "label": "城市或地区",
         "value": "杭州"
       },
       {
@@ -54,57 +54,30 @@
         ]
       },
       {
-        "type": "rows",
+        "type": "coordinate-readings",
         "id": "result",
-        "title": "三种坐标表达",
+        "title": "查询结果",
         "items": [
           {
+            "value": "120.14751000,30.25207000",
             "label": "WGS-84",
-            "value": "120.14751, 30.25207",
             "mono": true,
-            "actions": [
-              {
-                "label": "复制坐标",
-                "icon": "copy"
-              },
-              {
-                "label": "在地图查看",
-                "target": "map-selected"
-              }
-            ]
+            "target": "map-selected"
           },
           {
+            "value": "120.15172000,30.25436000",
             "label": "GCJ-02",
-            "value": "120.15172, 30.25436",
             "mono": true,
-            "actions": [
-              {
-                "label": "复制坐标",
-                "icon": "copy"
-              },
-              {
-                "label": "在地图查看",
-                "target": "map-selected"
-              }
-            ]
+            "target": "map-selected"
           },
           {
+            "value": "120.15822300,30.25629500",
             "label": "BD-09LL",
-            "value": "120.158223, 30.256295",
             "mono": true,
-            "actions": [
-              {
-                "label": "复制坐标",
-                "icon": "copy"
-              },
-              {
-                "label": "在地图查看",
-                "target": "map-selected"
-              }
-            ]
+            "target": "map-selected"
           }
         ],
-        "material": "jade"
+        "aside": "点坐标在地图查看"
       }
     ],
     "variants": [
@@ -117,12 +90,36 @@
         "id": "idle",
         "label": "尚未提交",
         "replace": {
-          "result": [
+          "result": [],
+          "submit": [
             {
-              "type": "empty",
-              "id": "result",
-              "text": "等待输入",
-              "detail": "完成输入后提交；不会显示上一组输入的结果。"
+              "type": "actions",
+              "id": "submit",
+              "items": [
+                {
+                  "label": "查询坐标",
+                  "style": "primary",
+                  "disabled": true
+                }
+              ]
+            }
+          ],
+          "city": [
+            {
+              "type": "field",
+              "id": "city",
+              "label": "城市或地区",
+              "value": "",
+              "placeholder": "例如上海"
+            }
+          ],
+          "query": [
+            {
+              "type": "field",
+              "id": "query",
+              "label": "地址",
+              "value": "",
+              "placeholder": "街道和门牌号"
             }
           ]
         }
@@ -138,6 +135,19 @@
               "text": "正在查询",
               "detail": "保留本次输入，等待服务返回。",
               "tone": "info"
+            }
+          ],
+          "submit": [
+            {
+              "type": "actions",
+              "id": "submit",
+              "items": [
+                {
+                  "label": "查询坐标",
+                  "style": "primary",
+                  "disabled": true
+                }
+              ]
             }
           ]
         },
@@ -185,7 +195,20 @@
               "error": "请输入地址。"
             }
           ],
-          "result": []
+          "result": [],
+          "submit": [
+            {
+              "type": "actions",
+              "id": "submit",
+              "items": [
+                {
+                  "label": "查询坐标",
+                  "style": "primary",
+                  "disabled": true
+                }
+              ]
+            }
+          ]
         }
       }
     ],
@@ -218,11 +241,12 @@
       "native/ios/Sources/PuntiviaInspector/InspectorCoordinateTools.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorCoordinateTools.java"
     ],
-    "intent": "输入保持紧凑，结果按坐标系纵向展开并对齐完整数字；状态信息紧邻结果区域。",
+    "intent": "先确认坐标系，再输入经纬度。刻度与球面仅提示输入类型，不表示地图实测位置。地址按原文呈现，复制独立。",
     "preserve": [
       "编辑条件后取消旧请求并清除旧结果。",
       "经度在前，纬度在后；显示舍入不改变复制和计算使用的原值。",
-      "结果、无结果、失败与不支持转换分别表达。"
+      "结果、无结果、失败与不支持转换分别表达。",
+      "重选同一坐标系保留结果。更换坐标系保留输入并清掉过期结果。"
     ],
     "actions": [],
     "blocks": [
@@ -242,7 +266,7 @@
       {
         "type": "field",
         "id": "query",
-        "label": "经度,纬度",
+        "label": "经度、纬度",
         "value": "120.158223,30.256295",
         "mono": true
       },
@@ -257,21 +281,14 @@
         ]
       },
       {
-        "type": "readout",
+        "type": "coordinate-readings",
         "id": "result",
-        "title": "查询地址",
-        "values": [
-          "浙江省杭州市"
-        ],
-        "detail": "上城区 · 湖滨路",
-        "actions": [
+        "title": "查询结果",
+        "items": [
           {
-            "label": "复制地址",
-            "style": "secondary",
-            "icon": "copy"
+            "value": "浙江省杭州市上城区湖滨路"
           }
-        ],
-        "material": "jade"
+        ]
       }
     ],
     "variants": [
@@ -284,12 +301,28 @@
         "id": "idle",
         "label": "尚未提交",
         "replace": {
-          "result": [
+          "result": [],
+          "submit": [
             {
-              "type": "empty",
-              "id": "result",
-              "text": "等待输入",
-              "detail": "完成输入后提交；不会显示上一组输入的结果。"
+              "type": "actions",
+              "id": "submit",
+              "items": [
+                {
+                  "label": "查询地址",
+                  "style": "primary",
+                  "disabled": true
+                }
+              ]
+            }
+          ],
+          "query": [
+            {
+              "type": "field",
+              "id": "query",
+              "label": "经度、纬度",
+              "value": "",
+              "mono": true,
+              "placeholder": "例如 121.4737, 31.2304"
             }
           ]
         }
@@ -305,6 +338,19 @@
               "text": "正在查询",
               "detail": "保留本次输入，等待服务返回。",
               "tone": "info"
+            }
+          ],
+          "submit": [
+            {
+              "type": "actions",
+              "id": "submit",
+              "items": [
+                {
+                  "label": "查询地址",
+                  "style": "primary",
+                  "disabled": true
+                }
+              ]
             }
           ]
         },
@@ -347,12 +393,26 @@
             {
               "type": "field",
               "id": "query",
-              "label": "经度,纬度",
+              "label": "经度、纬度",
               "value": "120.15,",
-              "error": "请填写完整、有效的查询条件。"
+              "mono": true,
+              "error": "请先输入经度（−180 到 180），再输入纬度（−90 到 90），中间用逗号隔开。"
             }
           ],
-          "result": []
+          "result": [],
+          "submit": [
+            {
+              "type": "actions",
+              "id": "submit",
+              "items": [
+                {
+                  "label": "查询地址",
+                  "style": "primary",
+                  "disabled": true
+                }
+              ]
+            }
+          ]
         }
       }
     ],
@@ -385,11 +445,12 @@
       "native/ios/Sources/PuntiviaInspector/InspectorCoordinateTools.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorCoordinateTools.java"
     ],
-    "intent": "输入保持紧凑，结果按坐标系纵向展开并对齐完整数字；状态信息紧邻结果区域。",
+    "intent": "先确认坐标系，再输入经纬度。刻度与球面仅提示输入类型，不表示地图实测位置。转换后在同一列比较数字，标明输入值。",
     "preserve": [
       "编辑条件后取消旧请求并清除旧结果。",
       "经度在前，纬度在后；显示舍入不改变复制和计算使用的原值。",
-      "结果、无结果、失败与不支持转换分别表达。"
+      "结果、无结果、失败与不支持转换分别表达。",
+      "重选同一坐标系保留结果。更换坐标系保留输入并清掉过期结果。"
     ],
     "actions": [],
     "blocks": [
@@ -409,7 +470,7 @@
       {
         "type": "field",
         "id": "query",
-        "label": "经度,纬度",
+        "label": "经度、纬度",
         "value": "120.158223,30.256295",
         "mono": true
       },
@@ -424,45 +485,27 @@
         ]
       },
       {
-        "type": "rows",
+        "type": "coordinate-readings",
         "id": "result",
-        "title": "三种坐标表达",
+        "title": "查询结果",
         "items": [
           {
+            "value": "120.14751000,30.25207000",
             "label": "WGS-84",
-            "value": "120.14751, 30.25207",
-            "mono": true,
-            "actions": [
-              {
-                "label": "复制坐标",
-                "icon": "copy"
-              }
-            ]
+            "mono": true
           },
           {
+            "value": "120.15172000,30.25436000",
             "label": "GCJ-02",
-            "value": "120.15172, 30.25436",
-            "mono": true,
-            "actions": [
-              {
-                "label": "复制坐标",
-                "icon": "copy"
-              }
-            ]
+            "mono": true
           },
           {
-            "label": "BD-09LL",
-            "value": "120.158223, 30.256295",
+            "value": "120.15822300,30.25629500",
+            "label": "BD-09LL · 输入值",
             "mono": true,
-            "actions": [
-              {
-                "label": "复制坐标",
-                "icon": "copy"
-              }
-            ]
+            "original": true
           }
-        ],
-        "material": "jade"
+        ]
       }
     ],
     "variants": [
@@ -475,12 +518,28 @@
         "id": "idle",
         "label": "尚未提交",
         "replace": {
-          "result": [
+          "result": [],
+          "submit": [
             {
-              "type": "empty",
-              "id": "result",
-              "text": "等待输入",
-              "detail": "完成输入后提交；不会显示上一组输入的结果。"
+              "type": "actions",
+              "id": "submit",
+              "items": [
+                {
+                  "label": "转换坐标",
+                  "style": "primary",
+                  "disabled": true
+                }
+              ]
+            }
+          ],
+          "query": [
+            {
+              "type": "field",
+              "id": "query",
+              "label": "经度、纬度",
+              "value": "",
+              "mono": true,
+              "placeholder": "例如 121.4737, 31.2304"
             }
           ]
         }
@@ -508,12 +567,26 @@
             {
               "type": "field",
               "id": "query",
-              "label": "经度,纬度",
+              "label": "经度、纬度",
               "value": "120.15,",
-              "error": "请填写完整、有效的查询条件。"
+              "mono": true,
+              "error": "请先输入经度（−180 到 180），再输入纬度（−90 到 90），中间用逗号隔开。"
             }
           ],
-          "result": []
+          "result": [],
+          "submit": [
+            {
+              "type": "actions",
+              "id": "submit",
+              "items": [
+                {
+                  "label": "转换坐标",
+                  "style": "primary",
+                  "disabled": true
+                }
+              ]
+            }
+          ]
         }
       }
     ],

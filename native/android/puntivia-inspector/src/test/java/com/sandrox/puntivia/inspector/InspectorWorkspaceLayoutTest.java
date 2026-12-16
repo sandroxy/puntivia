@@ -27,6 +27,22 @@ public final class InspectorWorkspaceLayoutTest {
         @Override protected boolean allowsConfigurationTests() { return true; }
         @Override protected Boolean inspectorDarkAppearance() { return true; }
     }
+    @Test public void coordinateReadingWrapsBetweenAxesAndKeepsTheCopyValue() {
+        try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
+            InspectorViews ui = lifecycle.get().ui;
+            String raw = "-121.47370000,-31.23040000";
+            TextView label = ui.text(15, ui.ink, false);
+            InspectorCoordinateTools.styleCoordinate(label);
+            label.setText(raw);
+            int line = (int)Math.ceil(label.getPaint().measureText("-121.47370000,-31"));
+            label.measure(View.MeasureSpec.makeMeasureSpec(line, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
+            label.layout(0, 0, line, label.getMeasuredHeight());
+            android.text.Layout result = label.getLayout();
+            assertEquals(2, result.getLineCount());
+            assertEquals("-31.23040000", result.getText().subSequence(result.getLineStart(1), result.getLineEnd(1)).toString());
+            assertEquals(raw, label.getText().toString());
+        }
+    }
     @Test public void eventAxisIsContinuousAndEndsAtItsNodes() {
         try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
             InspectorViews ui = lifecycle.get().ui;
