@@ -12,7 +12,10 @@ private struct HistoryTimeAnchor: PreferenceKey {
     typealias UI = InspectorToolComponents
     let t: InspectorText
     let record: InspectorHistoryRecord
-    let first, last: Bool
+    let first, last, sameSecond: Bool
+    private var timestamp: String {
+        text.clock(record.receivedAtMs) + (sameSecond ? String(format: ".%03lld", record.receivedAtMs % 1000) : "")
+    }
     private var text: InspectorHistoryText { .init(t: t) }
     private var ink: Color {
         if record.category == "error" || record.outcome == "failed" { return UI.color(.pvBad) }
@@ -21,21 +24,23 @@ private struct HistoryTimeAnchor: PreferenceKey {
     }
     var body: some View {
         HStack(spacing: 10) {
-            VStack(alignment: .leading,spacing: 8) {
-                Text(text.title(record)).font(Font(InspectorStyle.monospaced(12, .medium)))
+            VStack(alignment: .leading, spacing: 5) {
+                Text(timestamp).font(UI.numericSerif(20)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
                     .anchorPreference(key: HistoryTimeAnchor.self, value: .bounds) { $0 }
-                Text(text.status(record)).font(record.isRequest ? UI.font(17,.medium) :
-                    Font(InspectorStyle.display(20,chinese: t.usesChineseLabels)))
-                Text(text.subtitle(record)).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).lineLimit(2)
+                Text(text.status(record) + "  ·  " + text.summary(record))
+                    .font(UI.font(13)).foregroundColor(UI.color(.pvSub)).lineLimit(2)
             }.frame(maxWidth: .infinity,alignment: .leading)
-            if !record.isRequest, let value = text.accuracy(record) {
+            if record.isRequest, let count = record.fields["deliveredCount"] {
+                Text(t("history_fixes") + " " + count).font(UI.numericSerif(14)).monospacedDigit()
+                    .foregroundColor(UI.color(.pvSub))
+            } else if !record.isRequest, let value = text.accuracy(record) {
                 Text(value).font(UI.numericSerif(17)).foregroundColor(ink).monospacedDigit()
                     .fixedSize(horizontal: true, vertical: false)
             }
             Image(systemName: "chevron.right").font(.system(size: 11,weight: .medium))
                 .foregroundColor(UI.color(.pvSub)).accessibilityHidden(true)
         }.multilineTextAlignment(.leading).foregroundColor(UI.color(.pvInk)).padding(.leading,22)
-         .padding(.vertical,16).frame(minHeight: 104).contentShape(Rectangle())
+         .padding(.vertical,12).frame(minHeight: 80).contentShape(Rectangle())
          .inspectorTimeline(first: first, last: last, ink: ink)
     }
 }

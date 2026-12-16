@@ -39,9 +39,7 @@ import SwiftUI
         apply(f)
     }
     func apply(_ filter: InspectorHistoryFilter) {
-        var f = filter
-        f.ceiling = nil
-        load(f, offset: 0)
+        load(filter.refreshed(at: Int64(Date().timeIntervalSince1970 * 1000)), offset: 0)
     }
     func movePage(_ step: Int) { jump(offset / 50 + step) }
     func jump(_ page: Int) {
@@ -57,11 +55,7 @@ import SwiftUI
         source.clear()
     }
     func reload() { if scope.ceiling == nil || page.total == 0 { refresh() } else { load(scope, offset: offset) } }
-    func refresh() {
-        var f = scope
-        f.ceiling = nil
-        load(f, offset: 0)
-    }
+    func refresh() { apply(scope) }
     func poll() {
         guard visible, !loading, scope.ceiling != nil else { return }
         load(scope, offset: offset, metadataOnly: true)

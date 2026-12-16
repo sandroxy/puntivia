@@ -3,6 +3,29 @@ import SQLite3
 @testable import PuntiviaInspector
 
 final class InspectorHistoryDatabaseTests: XCTestCase {
+    func testRelativeTimeWindowsAdvanceOnlyOnRefreshAndKeepTheirIdentity() {
+        let now: Int64 = 1_765_789_000_000
+        let snapshot = InspectorHistoryFilter(range: .hour, from: now - 3_600_000, ceiling: 19, requests: true)
+        let next = snapshot.refreshed(at: now + 62_000)
+        XCTAssertEqual(next.range, .hour)
+        XCTAssertEqual(next.from, now - 3_600_000 + 62_000)
+        XCTAssertTrue(next.requests)
+        XCTAssertNil(next.ceiling)
+        XCTAssertEqual(snapshot.ceiling, 19)
+        XCTAssertEqual(snapshot.from, now - 3_600_000)
+        let fixed = InspectorHistoryFilter(from: 100, until: 500).refreshed(at: now)
+        XCTAssertEqual(fixed.from, 100)
+        XCTAssertEqual(fixed.until, 500)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 8 * 3600)!
+        let today = InspectorHistoryFilter(range: .today)
+        let midnight: Int64 = 86_400_000 - 28_800_000
+        XCTAssertEqual(today.refreshed(at: midnight + 1234, calendar: calendar).from, midnight)
+        XCTAssertEqual(today.refreshed(at: midnight - 1, calendar: calendar).from, midnight - 86_400_000)
+        XCTAssertEqual(InspectorHistoryFilter(range: .day).refreshed(at: now).from, now - 86_400_000)
+        XCTAssertNil(InspectorHistoryFilter(range: .all, from: 100).refreshed(at: now).from)
+    }
+
     func testPlaybackUsesRetainedRequestOrderAcrossPagesAndCutsMissingEdges() throws {
         let db = try InspectorHistoryDatabase(url: nil)
         var rows = [InspectorHistoryRecord]()

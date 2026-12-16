@@ -94,7 +94,8 @@
     <string name="pv_history_events">关键事件</string>
     <string name="pv_history_filters">筛选记录</string>
     <string name="pv_history_range">时间范围</string>
-    <string name="pv_history_range_all">全部保留时间</string>
+    <string name="pv_history_filter_action">筛选</string>
+    <string name="pv_history_range_all">全部时间</string>
     <string name="pv_history_range_hour">最近 1 小时</string>
     <string name="pv_history_range_day">最近 24 小时</string>
     <string name="pv_history_range_today">今天</string>
@@ -134,6 +135,7 @@
     <string name="pv_history_request_end">结束时间</string>
     <string name="pv_history_first_fix">首个采用结果</string>
     <string name="pv_history_callbacks_count">收到回包</string>
+    <string name="pv_history_fixes">交付</string>
     <string name="pv_history_delivered_count">交付结果</string>
     <string name="pv_history_request_samples">关联定位记录</string>
     <string name="pv_history_no_events">没有保留的关键事件</string>

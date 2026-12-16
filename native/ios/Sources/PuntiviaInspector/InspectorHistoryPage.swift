@@ -7,6 +7,7 @@ import SwiftUI
     @ObservedObject var history: InspectorHistoryQuery
     @State private var filters = false
     @State private var management = false
+    @State private var pendingClear = false
     @State private var confirmsClear = false
     private var t: InspectorText { screen.t }
     private var text: InspectorHistoryText { .init(t: t) }
@@ -33,13 +34,15 @@ import SwiftUI
         }
         .onAppear { history.resume() }.onDisappear { history.suspend() }
         .sheet(isPresented: $filters) { InspectorHistoryFilters(t: t, history: history, close: { filters = false }) }
-        .sheet(isPresented: $management) {
+        .sheet(isPresented: $management, onDismiss: {
+            if pendingClear { pendingClear = false; confirmsClear = true }
+        }) {
             InspectorSheet(t: t, title: t("history_manage"), close: { management = false }) {
                 Text(t(history.persistent ? "history_storage_note" : "history_storage_memory"))
                     .font(UI.font(14)).foregroundColor(UI.color(.pvSub)).padding(.vertical, 12)
                 Button {
+                    pendingClear = true
                     management = false
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { confirmsClear = true }
                 } label: {
                     UI.command(t("history_clear"), icon: "trash", destructive: true)
                 }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.historyClear")
@@ -71,46 +74,42 @@ import SwiftUI
     }
     @ViewBuilder private var content: some View {
         if let title = history.taskTitle { Text(title).font(UI.font(14, .medium)).padding(.bottom, 12) }
-        HStack(spacing: 12) {
-            Text(
-                history.scope.ceiling == nil
-                    ? t("history_loading") : String(format: t("history_showing_count"), history.filteredCount)
-            ).font(UI.font(14, .medium)).monospacedDigit()
-                .accessibilityIdentifier("puntivia.historyCount").accessibilityValue(String(history.filteredCount))
-            Spacer()
-            Button {
-                filters = true
-            } label: {
-                HStack(spacing: 6) {
-                    Text(
-                        t("history_filters") + (history.scope.activeCount > 0 ? " (\(history.scope.activeCount))" : "")
-                    ).monospacedDigit()
-                    Image(systemName: "line.3.horizontal.decrease")
-                }.font(UI.font(14, .medium)).frame(minHeight: 48)
-            }
-            .accessibilityIdentifier("puntivia.historyFilter").accessibilityValue(history.category ?? "all")
-        }
         HStack(spacing: 8) {
-            if history.loading { ProgressView().scaleEffect(0.8) }
-            Text(
-                history.loading
-                    ? t("history_loading")
-                    : history.newer > 0
-                        ? String(format: t("history_new_count"), history.newer)
-                        : history.changed ? t("history_updates") : t("history_snapshot_hint")
-            )
-            .font(UI.font(12)).foregroundColor(UI.color(.pvSub)).lineLimit(2)
-            Spacer(minLength: 0)
-            Button {
-                history.refresh()
-            } label: {
-                Image(systemName: "arrow.clockwise").font(.system(size: 15, weight: .medium))
-                    .foregroundColor(UI.color(history.loading ? .pvDisabledInk : screen.owner.display.accent))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(history.scope.ceiling == nil ? t("history_loading")
+                     : String(format: t("history_showing_count"), history.filteredCount))
+                    .font(UI.font(15, .medium)).monospacedDigit()
+                    .accessibilityIdentifier("puntivia.historyCount").accessibilityValue(String(history.filteredCount))
+                if history.scope.ceiling != nil {
+                    Text(history.loading ? t("history_loading")
+                         : history.newer > 0 ? String(format: t("history_new_count"), history.newer)
+                         : history.changed ? t("history_updates") : t("history_snapshot_hint"))
+                        .font(UI.font(12)).foregroundColor(UI.color(.pvSub))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            Button { filters = true } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "line.3.horizontal.decrease").font(.system(size: 16, weight: .medium))
+                    Text(t(history.requests ? "history_range" : "history_filter_action"))
+                }.font(UI.font(14, .medium)).padding(.horizontal, 12).frame(minHeight: 48)
+                    .modifier(InspectorButtonSurface(elevation: .navigation))
+            }.buttonStyle(InspectorPressStyle())
+                .accessibilityIdentifier("puntivia.historyFilter").accessibilityValue(history.category ?? "all")
+            Button { history.refresh() } label: {
+                Image(systemName: "arrow.clockwise").font(.system(size: 17, weight: .medium))
                     .frame(width: 48, height: 48)
-            }
-            .disabled(history.loading).accessibilityLabel(t("history_refresh")).accessibilityIdentifier(
-                "puntivia.historyRefresh")
-        }.frame(height: 52).padding(.bottom, 8)
+                    .modifier(InspectorButtonSurface(radius: 24, elevation: .navigation))
+            }.buttonStyle(InspectorPressStyle())
+                .disabled(history.loading).accessibilityLabel(t("history_refresh"))
+                .accessibilityIdentifier("puntivia.historyRefresh")
+        }
+        let summary = HistoryCondition.summary(history.scope, t)
+        if !summary.isEmpty {
+            Text(summary).font(UI.font(13, .medium)).padding(.top, 12)
+                .accessibilityIdentifier("puntivia.historySummary")
+        }
+        Color.clear.frame(height: 16)
         if let error = history.error {
             VStack(alignment: .leading, spacing: 6) {
                 Text(t("history_storage_failed")).foregroundColor(UI.color(.pvBad))
@@ -134,8 +133,11 @@ import SwiftUI
                     }.padding(.top, index == 0 ? 0 : 18).padding(.bottom, 8)
                 }
                 Button { screen.openHistory(record) } label: {
-                    InspectorLogEntry(t: t, record: record, first: first, last: last)
-                }.buttonStyle(.plain).accessibilityIdentifier("puntivia.historyRecord." + record.id)
+                    let second = record.receivedAtMs / 1000
+                    let sameSecond = previous.map { $0.receivedAtMs / 1000 == second } == true
+                        || next.map { $0.receivedAtMs / 1000 == second } == true
+                    InspectorLogEntry(t: t, record: record, first: first, last: last, sameSecond: sameSecond)
+                }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.historyRecord." + record.id)
             }
         }
         if !history.page.records.isEmpty {
@@ -146,79 +148,115 @@ import SwiftUI
     }
 }
 
+private enum HistoryCondition: Int, CaseIterable {
+    case range, category, source, reason
+
+    var title: String {
+        switch self {
+        case .range: return "history_range"
+        case .category: return "history_filter"
+        case .source: return "history_source_filter"
+        case .reason: return "history_reason_filter"
+        }
+    }
+
+    var labels: [String] {
+        switch self {
+        case .range: return ["history_range_all", "history_range_hour", "history_range_day", "history_range_today", "history_range_week"]
+        case .category: return ["history_all", "history_accepted", "history_discarded", "history_error"]
+        case .source: return ["history_any", "system_source", "unknown"]
+        case .reason: return ["history_any", "history_invalid_coordinate", "history_cached", "history_duplicate", "history_out_of_order"]
+        }
+    }
+
+    private static let categories: [String?] = [nil, "accepted", "discarded", "error"]
+    private static let sources: [String?] = [nil, "system", "unknown"]
+    private static let reasons: [String?] = [nil, "coordinateRejected", "networkCacheReplay", "sampleTimeRepeated", "sampleOutOfOrder"]
+
+    func index(_ scope: InspectorHistoryFilter) -> Int {
+        switch self {
+        case .range: return scope.range?.rawValue ?? 0
+        case .category: return Self.categories.firstIndex(of: scope.category) ?? 0
+        case .source: return Self.sources.firstIndex(of: scope.source) ?? 0
+        case .reason: return Self.reasons.firstIndex(of: scope.outcome) ?? 0
+        }
+    }
+
+    func select(_ index: Int, in draft: inout InspectorHistoryFilter) {
+        switch self {
+        case .range:
+            draft.range = InspectorHistoryFilter.Range.allCases[index]
+            draft.from = nil
+            draft.until = nil
+        case .category: draft.category = Self.categories[index]
+        case .source: draft.source = Self.sources[index]
+        case .reason: draft.outcome = Self.reasons[index]
+        }
+    }
+
+    var ids: [String] {
+        if self == .category { return Self.categories.map { "historyFilter." + ($0 ?? "all") } }
+        return labels.indices.map { "historyChoice.\(rawValue).\($0)" }
+    }
+
+    @MainActor static func summary(_ scope: InspectorHistoryFilter, _ t: InspectorText) -> String {
+        allCases.compactMap { item -> String? in
+            let selected = item.index(scope)
+            return selected == 0 ? nil : t(item.labels[selected])
+        }.joined(separator: "  ·  ")
+    }
+}
+
 @MainActor private struct InspectorHistoryFilters: View {
     typealias UI = InspectorToolComponents
     let t: InspectorText
     @ObservedObject var history: InspectorHistoryQuery
     let close: () -> Void
-    @State private var range = 0
-    @State private var category = 0
-    @State private var source = 0
-    @State private var reason = 0
-    private let ranges = [
-        "history_range_all", "history_range_hour", "history_range_day", "history_range_today", "history_range_week",
-    ]
-    private let categories = ["history_all", "history_accepted", "history_discarded", "history_error"]
-    private let sources = ["history_any", "system_source", "unknown"]
-    private let sourceValues: [String?] = [nil, "system", "unknown"]
-    private let reasons = [
-        "history_any", "history_invalid_coordinate", "history_cached", "history_duplicate", "history_out_of_order",
-    ]
-    private let reasonValues: [String?] = [
-        nil, "coordinateRejected", "networkCacheReplay", "sampleTimeRepeated", "sampleOutOfOrder",
-    ]
+    @State private var draft: InspectorHistoryFilter
+    @State private var expanded: HistoryCondition?
+
+    init(t: InspectorText, history: InspectorHistoryQuery, close: @escaping () -> Void) {
+        self.t = t
+        self.history = history
+        self.close = close
+        _draft = State(initialValue: history.scope)
+    }
+
     var body: some View {
-        InspectorSheet(t: t, title: t("history_filters"), close: close, confirm: apply) {
-            choice("history_range", ranges, index: range) { range = $0 }
-            if !history.requests {
-                UI.rule
-                choice("history_filter", categories, index: category) { category = $0 }
-                UI.rule
-                choice("history_source_filter", sources, index: source) { source = $0 }
-                UI.rule
-                choice("history_reason_filter", reasons, index: reason) { reason = $0 }
-            }
-            Button {
-                range = 0
-                category = 0
-                source = 0
-                reason = 0
-            } label: {
-                UI.command(t("history_reset_filter"), icon: "undo")
-            }.buttonStyle(InspectorRowStyle()).padding(.top, 16)
-        }.onAppear {
-            category = [nil, "accepted", "discarded", "error"].firstIndex(of: history.category) ?? 0
-            source = sourceValues.firstIndex(of: history.scope.source) ?? 0
-            reason = reasonValues.firstIndex(of: history.scope.outcome) ?? 0
-            if let from = history.scope.from {
-                let age = Int64(Date().timeIntervalSince1970 * 1000) - from
-                let today = Int64(Calendar.current.startOfDay(for: Date()).timeIntervalSince1970 * 1000)
-                range = from == today ? 3 : age <= 3_660_000 ? 1 : age <= 86_460_000 ? 2 : 4
+        InspectorSheet(t: t, title: t(history.requests ? "history_range" : "history_filters"), close: close, confirm: apply) {
+            if history.requests {
+                options(.range)
+            } else {
+                if HistoryCondition.allCases.contains(where: { $0.index(draft) != 0 }) {
+                    Button {
+                        for item in HistoryCondition.allCases { item.select(0, in: &draft) }
+                        expanded = nil
+                    } label: {
+                        UI.command(t("history_reset_filter"), icon: "undo")
+                    }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.historyResetFilter")
+                    UI.rule
+                }
+                ForEach(HistoryCondition.allCases, id: \.self) { item in
+                    if item != .range { UI.rule }
+                    Button { expanded = expanded == item ? nil : item } label: {
+                        UI.row(t(item.title), value: t(item.labels[item.index(draft)]), icon: expanded == item ? "up" : "down")
+                    }.buttonStyle(InspectorRowStyle())
+                        .accessibilityIdentifier(item == .category ? "puntivia.historyCategory" : "puntivia.historyFilter.\(item.rawValue)")
+                    if expanded == item { options(item) }
+                }
             }
         }
     }
-    private func choice(_ key: String, _ keys: [String], index: Int, choose: @escaping (Int) -> Void) -> some View {
-        InspectorChoiceField(
-            t: t, title: t(key), id: key == "history_filter" ? "historyCategory" : key,
-            names: keys.map(t.callAsFunction),
-            ids: key == "history_filter"
-                ? ["historyFilter.all", "historyFilter.accepted", "historyFilter.discarded", "historyFilter.error"]
-                : keys.map { "historyChoice." + $0 }, index: index, embedded: true, choose: choose)
+
+    private func options(_ item: HistoryCondition) -> some View {
+        InspectorChoiceOptions(names: item.labels.map(t.callAsFunction), ids: item.ids, index: item.index(draft)) {
+            item.select($0, in: &draft)
+            expanded = nil
+        }
     }
+
     private func apply() {
-        var f = history.scope
-        let now = Int64(Date().timeIntervalSince1970 * 1000)
-        f.from =
-            range == 0
-            ? nil
-            : range == 3
-                ? Int64(Calendar.current.startOfDay(for: Date()).timeIntervalSince1970 * 1000)
-                : now - (range == 1 ? 3_600_000 : range == 2 ? 86_400_000 : 604_800_000)
-        f.until = nil
-        f.category = history.requests ? nil : [nil, "accepted", "discarded", "error"][category]
-        f.source = history.requests ? nil : sourceValues[source]
-        f.outcome = history.requests ? nil : reasonValues[reason]
         close()
-        history.apply(f)
+        history.apply(draft)
     }
 }

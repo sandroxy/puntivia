@@ -1,39 +1,132 @@
 package com.sandrox.puntivia.inspector;
 
-import java.util.*;
+import android.view.View;
+import android.widget.LinearLayout;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import static com.sandrox.puntivia.inspector.R.string.*;
 
 /** Filter edits remain local until the sheet's confirmation. */
 final class InspectorHistoryFilters {
-    final InspectorToolLayout layout;
-    final InspectorHistoryQuery query;
-    final int[] selection=new int[4];
-    final String[] categories={null,"accepted","discarded","error"};
-    final String[] sources={null,"gnss","wifi","cellular","network","offline","cache","unknown"};
-    final String[] reasons={null,"coordinateRejected","networkCacheReplay","sampleTimeRepeated","sampleOutOfOrder"};
-    InspectorHistoryFilters(InspectorToolLayout layout,InspectorHistoryQuery query){
-        this.layout=layout;this.query=query;
-        selection[1]=Math.max(0,Arrays.asList(categories).indexOf(query.category));selection[2]=Math.max(0,Arrays.asList(sources).indexOf(query.sourceFilter));selection[3]=Math.max(0,Arrays.asList(reasons).indexOf(query.outcome));
-        if(query.from!=null){long age=System.currentTimeMillis()-query.from;selection[0]=query.from==today()?3:age<=3_660_000?1:age<=86_460_000?2:4;}
+    private static final String[][] VALUES = {
+        {},
+        {null, "accepted", "discarded", "error"},
+        {null, "gnss", "wifi", "cellular", "network", "offline", "cache", "unknown"},
+        {null, "coordinateRejected", "networkCacheReplay", "sampleTimeRepeated", "sampleOutOfOrder"}
+    };
+    private static final int[] TITLES = {
+        pv_history_range, pv_history_filter, pv_history_source_filter, pv_history_reason_filter
+    };
+    private static final int[][] LABELS = {
+        {pv_history_range_all, pv_history_range_hour, pv_history_range_day, pv_history_range_today, pv_history_range_week},
+        {pv_history_all, pv_history_accepted, pv_history_discarded, pv_history_error},
+        {pv_history_any, pv_gnss, pv_wifi, pv_cellular, pv_network, pv_offline, pv_cache, pv_unknown},
+        {pv_history_any, pv_history_invalid_coordinate, pv_history_cached, pv_history_duplicate, pv_history_out_of_order}
+    };
+    private final InspectorToolLayout layout;
+    private final InspectorHistoryQuery query;
+    private final int[] selection;
+    private final InspectorToolLayout.Row[] fields = new InspectorToolLayout.Row[TITLES.length];
+    private final LinearLayout[] slots = new LinearLayout[TITLES.length];
+    private InspectorSheet sheet;
+    private View reset;
+    private int expanded = -1;
+
+    InspectorHistoryFilters(InspectorToolLayout layout, InspectorHistoryQuery query) {
+        this.layout = layout;
+        this.query = query;
+        selection = indices(query);
     }
-    void show(){
-        InspectorSheet sheet=new InspectorSheet(layout.u,layout.u.s(pv_history_filters));List<InspectorChoiceField> fields=new ArrayList<>();
-        fields.add(choice(sheet,pv_history_range,new int[]{pv_history_range_all,pv_history_range_hour,pv_history_range_day,pv_history_range_today,pv_history_range_week},0));
-        if(!query.requests){
-            layout.line(sheet.content,0);
-            fields.add(choice(sheet,pv_history_filter,new int[]{pv_history_all,pv_history_accepted,pv_history_discarded,pv_history_error},1));
-            layout.line(sheet.content,0);
-            fields.add(choice(sheet,pv_history_source_filter,new int[]{pv_history_any,pv_gnss,pv_wifi,pv_cellular,pv_network,pv_offline,pv_cache,pv_unknown},2));
-            layout.line(sheet.content,0);
-            fields.add(choice(sheet,pv_history_reason_filter,new int[]{pv_history_any,pv_history_invalid_coordinate,pv_history_cached,pv_history_duplicate,pv_history_out_of_order},3));
+
+    private static int[] indices(InspectorHistoryQuery query) {
+        return new int[] {
+            query.range == null ? 0 : query.range.ordinal(),
+            Math.max(0, Arrays.asList(VALUES[1]).indexOf(query.category)),
+            Math.max(0, Arrays.asList(VALUES[2]).indexOf(query.sourceFilter)),
+            Math.max(0, Arrays.asList(VALUES[3]).indexOf(query.outcome))
+        };
+    }
+
+    static String summary(InspectorViews ui, InspectorHistoryQuery query) {
+        int[] indices = indices(query);
+        List<String> labels = new ArrayList<>();
+        for (int i = 0; i < indices.length; i++) {
+            if (indices[i] > 0) labels.add(ui.s(LABELS[i][indices[i]]));
         }
-        layout.gap(sheet.content,16);layout.command(sheet.content,"historyResetFilter",layout.u.s(pv_history_reset_filter),"",R.drawable.pv_undo,false,()->{Arrays.fill(selection,0);for(InspectorChoiceField f:fields)f.select(0);});
-        sheet.confirmAction(()->{long now=System.currentTimeMillis();int range=selection[0];Long from=range==0?null:range==3?today():now-(range==1?3_600_000L:range==2?86_400_000L:604_800_000L);
-            query.apply(new InspectorHistoryFilter(query.requests?null:categories[selection[1]],query.requests?null:sources[selection[2]],query.requests?null:reasons[selection[3]],query.task,query.request,from,null,null,query.requests));sheet.dialog.dismiss();});sheet.show();
+        return android.text.TextUtils.join("  ·  ", labels);
     }
-    InspectorChoiceField choice(InspectorSheet sheet,int title,int[] keys,int index){
-        String[] names=new String[keys.length],ids=new String[keys.length];for(int i=0;i<keys.length;i++){names[i]=layout.u.s(keys[i]);ids[i]=index==1?"historyFilter."+(i==0?"all":categories[i]):"historyChoice."+index+"."+i;}
-        return new InspectorChoiceField(layout,sheet.content,layout.u.s(title),index==1?"historyCategory":"historyFilter."+index,names,ids,selection[index],"",null,i->selection[index]=i);
+
+    void show() {
+        sheet = new InspectorSheet(layout.u, layout.u.s(query.requests ? pv_history_range : pv_history_filters));
+        if (query.requests) {
+            sheet.content.addView(options(0));
+        } else {
+            LinearLayout resetGroup = layout.u.column();
+            sheet.content.addView(resetGroup);
+            layout.command(resetGroup, "historyResetFilter", layout.u.s(pv_history_reset_filter),
+                    "", R.drawable.pv_undo, false, () -> {
+                        Arrays.fill(selection, 0);
+                        expand(-1);
+                    });
+            reset = resetGroup;
+            LinearLayout conditions = layout.u.column();
+            sheet.content.addView(conditions);
+            for (int i = 0; i < TITLES.length; i++) {
+                int index = i;
+                fields[i] = layout.row(conditions, i == 1 ? "historyCategory" : "historyFilter." + i,
+                        layout.u.s(TITLES[i]), "", R.drawable.pv_down,
+                        () -> expand(expanded == index ? -1 : index));
+                slots[i] = layout.u.column();
+                conditions.addView(slots[i]);
+            }
+            expand(-1);
+        }
+        sheet.confirmAction(this::apply);
+        sheet.show();
     }
-    static long today(){Calendar c=Calendar.getInstance();c.set(Calendar.HOUR_OF_DAY,0);c.set(Calendar.MINUTE,0);c.set(Calendar.SECOND,0);c.set(Calendar.MILLISECOND,0);return c.getTimeInMillis();}
+
+    private void expand(int index) {
+        if (expanded >= 0) slots[expanded].removeAllViews();
+        expanded = index;
+        boolean active = false;
+        for (int i = 0; i < TITLES.length; i++) {
+            active |= selection[i] != 0;
+            fields[i].value(layout.u.s(LABELS[i][selection[i]]));
+            fields[i].icon.setRotation(i == expanded ? 180 : 0);
+            fields[i].view.setSelected(i == expanded);
+        }
+        reset.setVisibility(active ? View.VISIBLE : View.GONE);
+        if (index >= 0) {
+            slots[index].addView(options(index));
+            slots[index].post(() -> {
+                if (expanded != index) return;
+                View first = slots[index].getChildAt(0);
+                first.requestRectangleOnScreen(new android.graphics.Rect(0, -fields[index].view.getHeight(),
+                        first.getWidth(), Math.min(layout.u.dp(156), first.getHeight())), false);
+            });
+        }
+    }
+
+    private InspectorChoiceOptions options(int field) {
+        String[] names = new String[LABELS[field].length];
+        String[] ids = new String[names.length];
+        for (int i = 0; i < names.length; i++) {
+            names[i] = layout.u.s(LABELS[field][i]);
+            ids[i] = field == 1 ? "historyFilter." + (i == 0 ? "all" : VALUES[field][i])
+                    : "historyChoice." + field + "." + i;
+        }
+        return new InspectorChoiceOptions(layout, names, ids, null, selection[field], index -> {
+            selection[field] = index;
+            if (!query.requests) expand(-1);
+        });
+    }
+
+    private void apply() {
+        query.apply(new InspectorHistoryFilter(query.requests ? null : VALUES[1][selection[1]],
+                query.requests ? null : VALUES[2][selection[2]], query.requests ? null : VALUES[3][selection[3]],
+                query.task, query.request, null, null, null, query.requests,
+                InspectorHistoryFilter.Range.values()[selection[0]]));
+        sheet.dialog.dismiss();
+    }
 }

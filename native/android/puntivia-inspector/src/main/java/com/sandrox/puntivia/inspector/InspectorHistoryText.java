@@ -32,10 +32,17 @@ final class InspectorHistoryText {
         if(interrupted(r))return s(pv_history_interrupted);
         switch(r.outcome){case "active":return s(pv_history_active);case "waiting":return s(pv_history_waiting);case "completed":return s(pv_history_completed);case "cancelled":return s(pv_history_cancelled);case "failed":return s(pv_history_failed);default:return r.outcome;}
     }
-    String title(InspectorHistoryDatabase.Record r){return r.isRequest()?s("single".equals(r.fields.get("profile"))?pv_profile_once:pv_profile_watch):clock(r.receivedAtMs);}
-    String subtitle(InspectorHistoryDatabase.Record r){
-        if(r.isRequest())return clock(r.receivedAtMs)+" · "+s("map".equals(r.fields.get("origin"))?pv_history_map_request:pv_history_caller_request);
-        String address=r.fields.get("address");return address!=null&&!address.isEmpty()?address:!r.category().equals("accepted")?reason(r):source(r.fields.get("source"));
+    String summary(InspectorHistoryDatabase.Record r) {
+        if (r.isRequest()) {
+            String mode = s("single".equals(r.fields.get("profile")) ? pv_profile_once : pv_profile_watch);
+            String origin = s("map".equals(r.fields.get("origin")) ? pv_history_map_request : pv_history_caller_request);
+            return mode + " · " + origin;
+        }
+        String address = r.fields.get("address");
+        if (!r.category().equals("accepted")) {
+            return reason(r) + (address == null || address.isEmpty() ? "" : " · " + address);
+        }
+        return address == null || address.isEmpty() ? source(r.fields.get("source")) : address;
     }
     String reason(InspectorHistoryDatabase.Record r){
         return r.category().equals("error")?host.fmt.eventName(r.outcome)+(r.fields.containsKey("nativeCode")?" · "+r.fields.get("nativeCode"):""):host.fmt.historyOutcome(r.outcome);

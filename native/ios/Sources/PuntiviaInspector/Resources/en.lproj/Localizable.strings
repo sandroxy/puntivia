@@ -1419,7 +1419,8 @@
 "history_events" = "Key events";
 "history_filters" = "Filter records";
 "history_range" = "Time range";
-"history_range_all" = "All retained time";
+"history_filter_action" = "Filter";
+"history_range_all" = "All time";
 "history_range_hour" = "Last hour";
 "history_range_day" = "Last 24 hours";
 "history_range_today" = "Today";
@@ -1459,6 +1460,7 @@
 "history_request_end" = "Ended";
 "history_first_fix" = "First accepted fix";
 "history_callbacks_count" = "Callbacks";
+"history_fixes" = "Fixes";
 "history_delivered_count" = "Delivered fixes";
 "track_review" = "Track review";
 "track_play" = "Play";

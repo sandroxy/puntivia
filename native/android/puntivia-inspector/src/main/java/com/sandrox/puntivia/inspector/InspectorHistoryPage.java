@@ -62,7 +62,7 @@ final class InspectorHistoryPage {
         final ListView list;
         final RecordAdapter adapter=new RecordAdapter();
         final LinearLayout footer=layout.u.column();
-        final TextView count,status,filter;
+        final TextView count,status,filter,summary;
         final ImageView refresh;
         InspectorHistoryDatabase.Page rendered;
         boolean loading;
@@ -72,21 +72,47 @@ final class InspectorHistoryPage {
             this.query=query;LinearLayout header=layout.u.column();
             if(query.taskTitle!=null){header.addView(layout.text(query.taskTitle,14,layout.u.ink,true));layout.gap(header,12);}
             LinearLayout controls=layout.u.row();controls.setGravity(Gravity.CENTER_VERTICAL);header.addView(controls);
-            count=layout.text("",14,layout.u.ink,true);count.setTag("puntivia.historyCount");layout.flexible(controls,count);
-            filter=layout.text(s(pv_history_filters),14,layout.u.accent,true);filter.setGravity(Gravity.CENTER);filter.setMinHeight(layout.u.dp(44));filter.setPadding(layout.u.dp(12),0,0,0);
-            android.graphics.drawable.Drawable filterIcon=layout.u.context.getDrawable(R.drawable.pv_filter).mutate();filterIcon.setTint(layout.u.accent);filterIcon.setBounds(0,0,layout.u.dp(18),layout.u.dp(18));filter.setCompoundDrawables(null,null,filterIcon,null);filter.setCompoundDrawablePadding(layout.u.dp(6));
-            count.setFontFeatureSettings("tnum");filter.setFontFeatureSettings("tnum");
-            layout.tap(filter,"historyFilter",()->new InspectorHistoryFilters(layout,query).show());controls.addView(filter);
-            LinearLayout update=layout.u.row();update.setGravity(Gravity.CENTER_VERTICAL);header.addView(update,new LinearLayout.LayoutParams(-1,layout.u.dp(52)));
-            status=layout.text("",12,layout.u.sub,false);status.setMaxLines(2);layout.flexible(update,status);
-            refresh=layout.u.icon(R.drawable.pv_refresh,layout.u.accent);refresh.setPadding(layout.u.dp(12),layout.u.dp(12),layout.u.dp(12),layout.u.dp(12));refresh.setContentDescription(s(pv_history_refresh));
-            layout.tap(refresh,"historyRefresh",query::refresh);update.addView(refresh,new LinearLayout.LayoutParams(layout.u.dp(44),layout.u.dp(44)));
-            layout.gap(header,8);list=layout.surface.showList(header,adapter,footer);
+            LinearLayout reading=layout.u.column();
+            layout.flexible(controls,reading);
+            count=layout.text("",15,layout.u.ink,true);
+            count.setTag("puntivia.historyCount");
+            count.setFontFeatureSettings("tnum");
+            reading.addView(count);
+            status=layout.text("",12,layout.u.sub,false);
+            status.setPadding(0,layout.u.dp(3),layout.u.dp(6),0);
+            reading.addView(status);
+            filter=layout.text(s(query.requests ? pv_history_range : pv_history_filter_action),14,layout.u.ink,true);
+            filter.setGravity(Gravity.CENTER);
+            filter.setMinHeight(layout.u.dp(48));
+            filter.setPadding(layout.u.dp(12),0,layout.u.dp(12),0);
+            android.graphics.drawable.Drawable icon=layout.u.context.getDrawable(R.drawable.pv_filter).mutate();
+            icon.setBounds(0,0,layout.u.dp(16),layout.u.dp(16));
+            filter.setCompoundDrawables(icon,null,null,null);
+            filter.setCompoundDrawablePadding(layout.u.dp(6));
+            layout.tap(filter,"historyFilter",()->new InspectorHistoryFilters(layout,query).show());
+            InspectorActionButton.style(filter,layout.u,false,false,10,InspectorActionButton.Elevation.NAVIGATION);
+            controls.addView(filter);
+            refresh=layout.u.icon(R.drawable.pv_refresh,layout.u.ink);
+            refresh.setPadding(layout.u.dp(14),layout.u.dp(14),layout.u.dp(14),layout.u.dp(14));
+            refresh.setContentDescription(s(pv_history_refresh));
+            layout.tap(refresh,"historyRefresh",query::refresh);
+            InspectorActionButton.style(refresh,layout.u,false,false,24,InspectorActionButton.Elevation.NAVIGATION);
+            LinearLayout.LayoutParams bounds=new LinearLayout.LayoutParams(layout.u.dp(48),layout.u.dp(48));
+            bounds.leftMargin=layout.u.dp(8);
+            controls.addView(refresh,bounds);
+            summary=layout.text("",13,layout.u.ink,true);
+            summary.setTag("puntivia.historySummary");
+            summary.setPadding(0,layout.u.dp(12),0,0);
+            header.addView(summary);
+            layout.gap(header,16);
+            list=layout.surface.showList(header,adapter,footer);
         }
         void update(){
             count.setText(query.ceiling==null?s(pv_history_loading):String.format(s(pv_history_showing_count),query.filteredCount()));count.setContentDescription(count.getText());
-            int active=(query.category==null?0:1)+(query.sourceFilter==null?0:1)+(query.outcome==null?0:1)+(query.from==null&&query.until==null?0:1);
-            filter.setText(s(pv_history_filters)+(active>0?" ("+active+")":""));
+            String filters=InspectorHistoryFilters.summary(layout.u,query);
+            if(!filters.contentEquals(summary.getText()))summary.setText(filters);
+            summary.setVisibility(filters.isEmpty()?View.GONE:View.VISIBLE);
+            status.setVisibility(query.ceiling==null?View.GONE:View.VISIBLE);
             status.setText(query.loading?s(pv_history_loading):query.newer>0?String.format(s(pv_history_new_count),query.newer):query.changed?s(pv_history_updates):s(pv_history_snapshot_hint));refresh.setEnabled(!query.loading);
             if(rendered==query.page&&loading==query.loading&&Objects.equals(error,query.error))return;
             String nextScope=query.category+"|"+query.from+"|"+query.sourceFilter+"|"+query.outcome;
@@ -110,7 +136,10 @@ final class InspectorHistoryPage {
             String day=text.date(items.get(i).receivedAtMs,false);
             boolean first = i == 0 || !day.equals(text.date(items.get(i-1).receivedAtMs, false));
             boolean last = i == items.size()-1 || !day.equals(text.date(items.get(i+1).receivedAtMs, false));
-            row.bind(items.get(i), first ? day : null, last, i == 0);
+            long second = items.get(i).receivedAtMs / 1000;
+            boolean sameSecond = !first && items.get(i-1).receivedAtMs / 1000 == second
+                    || !last && items.get(i+1).receivedAtMs / 1000 == second;
+            row.bind(items.get(i), first ? day : null, last, i == 0, sameSecond);
             return row;
         }
     }
@@ -130,7 +159,7 @@ final class InspectorHistoryPage {
             addView(body, new LayoutParams(-1,-2));
             layout.tap(body,"",() -> open(record));
         }
-        void bind(InspectorHistoryDatabase.Record r,String heading,boolean last,boolean firstPage) {
+        void bind(InspectorHistoryDatabase.Record r,String heading,boolean last,boolean firstPage,boolean sameSecond) {
             record = r;
             boolean first = heading != null;
             dayHeading.setVisibility(first ? VISIBLE : GONE);
@@ -138,7 +167,12 @@ final class InspectorHistoryPage {
                 day.setText(heading);
                 dayHeading.setPadding(0,firstPage ? 0 : layout.u.dp(18),0,layout.u.dp(8));
             }
-            body.bind(r,first,last,text.title(r),text.status(r),text.subtitle(r),r.isRequest()?null:text.accuracy(r));
+            String time = text.clock(r.receivedAtMs);
+            if (sameSecond) time += String.format(Locale.ROOT, ".%03d", r.receivedAtMs % 1000);
+            String delivered = r.fields.get("deliveredCount");
+            String reading = !r.isRequest() ? text.accuracy(r)
+                    : delivered == null ? null : s(pv_history_fixes) + " " + delivered;
+            body.bind(r,first,last,time,text.status(r),text.summary(r),reading);
         }
     }
 }

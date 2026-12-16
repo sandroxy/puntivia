@@ -2,10 +2,31 @@ import Foundation
 
 /// Immutable query scope and the upper row boundary of a reader's current snapshot.
 struct InspectorHistoryFilter {
+    enum Range: Int, CaseIterable {
+        case all, hour, day, today, week
+
+        func start(at now: Int64, calendar: Calendar) -> Int64? {
+            switch self {
+            case .all: return nil
+            case .hour: return now - 3_600_000
+            case .day: return now - 86_400_000
+            case .week: return now - 604_800_000
+            case .today:
+                let date = Date(timeIntervalSince1970: Double(now) / 1000)
+                return Int64(calendar.startOfDay(for: date).timeIntervalSince1970 * 1000)
+            }
+        }
+    }
+
+    var range: Range?
     var category: String?, source: String?, outcome: String?, task: String?, request: String?
     var from: Int64?, until: Int64?, ceiling: Int64?
     var requests = false
-    var activeCount: Int {
-        [category != nil, source != nil, outcome != nil, from != nil || until != nil].filter { $0 }.count
+    // A new snapshot moves relative windows. Pagination retains the original lower bound.
+    func refreshed(at now: Int64, calendar: Calendar = .current) -> Self {
+        var next = self
+        next.ceiling = nil
+        if let range { next.from = range.start(at: now, calendar: calendar) }
+        return next
     }
 }

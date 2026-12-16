@@ -31,6 +31,8 @@ final class InspectorSheet {
     private int availableHeight, topInset;
     private Runnable dismissed = () -> {};
     private Runnable dismissRequest;
+    private final ColorDrawable shade = new ColorDrawable(0x52000000);
+    private boolean closing;
     private final LinearLayout header;
     private final TextView titleView;
     private final InspectorNotification notification;
@@ -40,6 +42,7 @@ final class InspectorSheet {
         dialog = new Dialog(ui.context, R.style.PuntiviaInspectorSheetTheme) {
             private final InspectorKeyboardDismissal keyboard = new InspectorKeyboardDismissal();
             @Override public boolean dispatchTouchEvent(MotionEvent event) {
+                if (closing) return true;
                 keyboard.before(event, getCurrentFocus());
                 boolean handled = super.dispatchTouchEvent(event);
                 keyboard.after(event); return handled;
@@ -124,8 +127,11 @@ final class InspectorSheet {
         });
         dialog.setContentView(backdrop);
         dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-        dialog.getWindow().setDimAmount(.32f);
+        // Animate the scrim with the panel. A separate window exit can intercept a fresh
+        // touch on the page even after the last visible pixel of the sheet is gone.
+        backdrop.setBackground(shade);
+        dialog.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        dialog.getWindow().setWindowAnimations(0);
         dialog.getWindow().setStatusBarColor(Color.TRANSPARENT);
         dialog.getWindow().setNavigationBarColor(ui.canvas);
         if (Build.VERSION.SDK_INT >= 28) dialog.getWindow().setNavigationBarDividerColor(Color.TRANSPARENT);
@@ -144,7 +150,7 @@ final class InspectorSheet {
         notification.show(header, kind, message);
     }
     void onDismissRequest(Runnable action) { dismissRequest = action; }
-    private void requestDismiss() { dismissRequest.run(); }
+    private void requestDismiss() { if (!closing) dismissRequest.run(); }
     void confirmAction(Runnable confirm) {
         titleView.setTextSize(17); titleView.setGravity(Gravity.CENTER);
         TextView cancel = headerAction(ui.s(R.string.pv_cancel), "sheetCancel", false, dialog::dismiss);
@@ -244,7 +250,10 @@ final class InspectorSheet {
                             || getTranslationY() > slop && speed > ui.dp(1200));
                     boolean grow = cancel ? expanded : current - speed * .15f > (compactHeight + expandedHeight) / 2f;
                     dragging = false; releaseVelocity();
-                    if (dismiss) { settle(compactHeight); requestDismiss(); }
+                    if (dismiss) {
+                        requestDismiss();
+                        if (!closing && dialog.isShowing()) settle(compactHeight);
+                    }
                     else settle(grow ? expandedHeight : compactHeight);
                 }
                 return true;
@@ -258,7 +267,30 @@ final class InspectorSheet {
             heightOverride = Math.max(compactHeight, Math.min(expandedHeight, Math.round(value)));
             setTranslationY(Math.max(0, compactHeight - value)); requestLayout();
         }
-        void dismissAnimated() { settle(0); }
+        void dismissAnimated() {
+            if (closing) return;
+            closing = true;
+            stopAnimation();
+            int height = getHeight();
+            float remaining = height - getTranslationY();
+            if (remaining <= 1) { dialog.dismiss(); return; }
+            // Translate at the measured size. Relayout on each frame collapses long lists
+            // under the finger, and a slow deceleration leaves an invisible modal tail.
+            ValueAnimator movement = ValueAnimator.ofFloat(remaining, 0);
+            animation = movement;
+            movement.setDuration(Math.round(210 * remaining / height));
+            movement.setInterpolator(new android.view.animation.AccelerateInterpolator(.8f));
+            movement.addUpdateListener(value -> {
+                if (animation != value) return;
+                float visible = (float) value.getAnimatedValue();
+                shade.setAlpha(Math.round(82 * visible / remaining));
+                if (visible <= 1) {
+                    animation = null;
+                    dialog.dismiss();
+                } else setTranslationY(height - visible);
+            });
+            movement.start();
+        }
         private void settle(int target) {
             stopAnimation();
             expanded = target > compactHeight;
@@ -269,8 +301,7 @@ final class InspectorSheet {
                 @Override public void onAnimationEnd(Animator value) {
                     if (animation != value) return;
                     animation = null;
-                    if (target == 0) dialog.dismiss();
-                    else { heightOverride = -1; setTranslationY(0); requestLayout(); }
+                    heightOverride = -1; setTranslationY(0); requestLayout();
                 }
             });
             movement.start();

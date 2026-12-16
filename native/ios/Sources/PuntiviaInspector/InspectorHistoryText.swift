@@ -17,17 +17,14 @@ struct InspectorHistoryText {
         if r.isRequest { return t(interrupted(r) ? "history_interrupted" : "history_" + r.outcome) }
         return t("history_" + r.category)
     }
-    func title(_ r: InspectorHistoryRecord) -> String {
-        if r.isRequest { return t(r.fields["profile"] == "single" ? "profile_once" : "profile_watch") }
-        return clock(r.receivedAtMs)
-    }
-    func subtitle(_ r: InspectorHistoryRecord) -> String {
+    func summary(_ r: InspectorHistoryRecord) -> String {
         if r.isRequest {
-            return clock(r.receivedAtMs) + " · "
+            return t(r.fields["profile"] == "single" ? "profile_once" : "profile_watch") + " · "
                 + t(r.fields["origin"] == "map" ? "history_map_request" : "history_caller_request")
         }
         let address = r.fields["address"].flatMap { $0.isEmpty ? nil : $0 }
-        return address ?? (r.category != "accepted" ? reason(r) : source(r.fields["source"]))
+        if r.category != "accepted" { return reason(r) + (address.map { " · " + $0 } ?? "") }
+        return address ?? source(r.fields["source"])
     }
     func reason(_ r: InspectorHistoryRecord) -> String {
         r.category == "error" ? t.eventName(r.outcome) + (r.fields["nativeCode"].map { " · " + $0 } ?? "") : t.historyOutcome(r.outcome)
