@@ -1,5 +1,7 @@
 package com.sandrox.puntivia.inspector;
 
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.StateListDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -60,10 +62,25 @@ final class InspectorMapActions {
     }
 
     static void surface(InspectorViews ui, View item) {
+        surface(ui, item, InspectorOptics.material(ui, InspectorOptics.Material.GLASS, 24));
+    }
+
+    static void drawingAction(InspectorViews ui, TextView item) {
+        InspectorActionButton.style(item, ui, false, false, 24, InspectorActionButton.Elevation.NAVIGATION);
+        // Only enabled actions use the map material. Keep the shared disabled fill and outline.
+        Drawable action = item.getBackground();
+        item.setBackground(null);
+        StateListDrawable states = new StateListDrawable();
+        states.addState(new int[]{-android.R.attr.state_enabled}, action);
+        states.addState(android.util.StateSet.WILD_CARD, InspectorOptics.material(ui, InspectorOptics.Material.GLASS, 24));
+        surface(ui, item, states);
+    }
+
+    private static void surface(InspectorViews ui, View item, Drawable background) {
         item.setForeground(new android.graphics.drawable.RippleDrawable(
                 android.content.res.ColorStateList.valueOf(ui.dark ? 0x28ffffff : 0x14000000),
                 null, ui.shape(android.graphics.Color.WHITE, 24, false)));
-        item.setBackground(InspectorOptics.material(ui, InspectorOptics.Material.GLASS, 24));
+        item.setBackground(background);
         item.setClipToOutline(true);
         item.setElevation(ui.dp(2));
     }

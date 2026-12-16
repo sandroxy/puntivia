@@ -347,15 +347,10 @@ final class InspectorViews {
         drawingCancel = button(pv_cancel, "mapCancelGeometry", () -> {});
         drawingAdd = button(pv_add_center, "addCenter", () -> {});
         drawingUndo = button(pv_undo_vertex, "undoVertex", () -> {});
-        for (TextView button : new TextView[]{drawingSave, drawingCancel, drawingAdd, drawingUndo}) {
-            button.setMinHeight(dp(48)); InspectorActionButton.style(button, this, false, false, 22);
-        }
         InspectorActionButton.style(drawingAdd, this, false, false, 10,InspectorActionButton.Elevation.EMBEDDED);
         InspectorActionButton.style(drawingSave, this, true, false, 22,InspectorActionButton.Elevation.NAVIGATION);
-        InspectorActionButton.style(drawingCancel, this, false, false, 22,InspectorActionButton.Elevation.NAVIGATION);
-        InspectorActionButton.style(drawingUndo, this, false, false, 22,InspectorActionButton.Elevation.NAVIGATION);
-        InspectorMapActions.surface(this, drawingCancel);
-        InspectorMapActions.surface(this, drawingUndo);
+        InspectorMapActions.drawingAction(this, drawingCancel);
+        InspectorMapActions.drawingAction(this, drawingUndo);
         toolbar.addView(drawingCancel);
         LinearLayout.LayoutParams undoBounds = new LinearLayout.LayoutParams(-2, -2); undoBounds.leftMargin = dp(6); toolbar.addView(drawingUndo, undoBounds); LinearLayout.LayoutParams saveMargin = new LinearLayout.LayoutParams(-2, -2); saveMargin.leftMargin = dp(6);
         toolbar.addView(drawingSave, saveMargin);
