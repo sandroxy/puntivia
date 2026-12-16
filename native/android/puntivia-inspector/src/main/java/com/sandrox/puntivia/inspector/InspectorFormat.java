@@ -6,10 +6,13 @@ import java.text.DateFormat;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.TimeZone;
 import static com.sandrox.puntivia.inspector.R.string.*;
 
 final class InspectorFormat {
     final Context context;
+    private DateFormat clock;
+    private Locale clockLocale;
     InspectorFormat(Context context) {
         this.context = context;
     }
@@ -20,7 +23,13 @@ final class InspectorFormat {
         return s(label) + "   " + value;
     }
     String clock(long ms) {
-        return DateFormat.getTimeInstance(DateFormat.MEDIUM, context.getResources().getConfiguration().getLocales().get(0)).format(new Date(ms));
+        Locale locale = context.getResources().getConfiguration().getLocales().get(0);
+        if (!locale.equals(clockLocale)) {
+            clock = DateFormat.getTimeInstance(DateFormat.MEDIUM, locale);
+            clockLocale = locale;
+        }
+        clock.setTimeZone(TimeZone.getDefault());
+        return clock.format(new Date(ms));
     }
     String point(GeoPoint p) {
         return InspectorCoordinateText.format(p) + "  ·  " + InspectorCoordinateText.systemName(p.coordinateSystem);

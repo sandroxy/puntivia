@@ -108,7 +108,10 @@ final class InspectorHistoryPage {
         public View getView(int i,View reusable,ViewGroup parent){
             RecordRow row=reusable instanceof RecordRow?(RecordRow)reusable:new RecordRow();
             String day=text.date(items.get(i).receivedAtMs,false);
-            row.bind(items.get(i),i==0||!day.equals(text.date(items.get(i-1).receivedAtMs,false)),i==items.size()-1||!day.equals(text.date(items.get(i+1).receivedAtMs,false)),i==0);return row;
+            boolean first = i == 0 || !day.equals(text.date(items.get(i-1).receivedAtMs, false));
+            boolean last = i == items.size()-1 || !day.equals(text.date(items.get(i+1).receivedAtMs, false));
+            row.bind(items.get(i), first ? day : null, last, i == 0);
+            return row;
         }
     }
     private final class RecordRow extends LinearLayout {
@@ -127,11 +130,14 @@ final class InspectorHistoryPage {
             addView(body, new LayoutParams(-1,-2));
             layout.tap(body,"",() -> open(record));
         }
-        void bind(InspectorHistoryDatabase.Record r,boolean first,boolean last,boolean firstPage) {
+        void bind(InspectorHistoryDatabase.Record r,String heading,boolean last,boolean firstPage) {
             record = r;
+            boolean first = heading != null;
             dayHeading.setVisibility(first ? VISIBLE : GONE);
-            day.setText(text.date(r.receivedAtMs,false));
-            dayHeading.setPadding(0,firstPage ? 0 : layout.u.dp(18),0,layout.u.dp(8));
+            if (first) {
+                day.setText(heading);
+                dayHeading.setPadding(0,firstPage ? 0 : layout.u.dp(18),0,layout.u.dp(8));
+            }
             body.bind(r,first,last,text.title(r),text.status(r),text.subtitle(r),r.isRequest()?null:text.accuracy(r));
         }
     }

@@ -8,9 +8,17 @@ import static com.sandrox.puntivia.inspector.R.string.*;
 final class InspectorHistoryText {
     final PuntiviaInspectorActivity host;
     private final Locale locale;
+    private SimpleDateFormat day, timestamp;
     InspectorHistoryText(PuntiviaInspectorActivity host) { this.host=host;locale=host.ui.context.getResources().getConfiguration().getLocales().get(0); }
     String s(int id){return host.ui.s(id);}
-    String date(long ms,boolean precise){return new SimpleDateFormat(precise?"yyyy-MM-dd HH:mm:ss.SSS":"yyyy-MM-dd",locale).format(new Date(ms));}
+    // History views own these formatters on the UI thread. The system zone can change during a session.
+    String date(long ms, boolean precise) {
+        if (precise && timestamp == null) timestamp = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", locale);
+        if (!precise && day == null) day = new SimpleDateFormat("yyyy-MM-dd", locale);
+        SimpleDateFormat formatter = precise ? timestamp : day;
+        formatter.setTimeZone(TimeZone.getDefault());
+        return formatter.format(new Date(ms));
+    }
     String clock(long ms){return host.fmt.clock(ms);}
     boolean interrupted(InspectorHistoryDatabase.Record r){return r.isRequest()&&!r.fields.containsKey("endedAtMs")&&!InspectorHistory.SESSION.equals(r.fields.get("session"));}
     String status(InspectorHistoryDatabase.Record r){
