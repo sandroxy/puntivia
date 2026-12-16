@@ -30,7 +30,7 @@ import UIKit
         for item in [search, settings] {
             item.heightAnchor.constraint(equalToConstant: 48).isActive = true
             item.maximumContentSizeCategory = InspectorStyle.nativeTextSizeLimit
-            InspectorStyle.action(item, radius: 24, fontSize: 14)
+            InspectorStyle.action(item, radius: 24, fontSize: 14, glass: true)
         }
         zoom.axis = .vertical
         zoom.distribution = .fillEqually

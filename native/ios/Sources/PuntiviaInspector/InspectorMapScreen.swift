@@ -280,7 +280,7 @@ import SwiftUI
         sheet.retry.addTarget(self, action: #selector(primary), for: .touchUpInside)
         configure(recenter, id: "recenter", selector: #selector(center))
         configure(north, id: "north", selector: #selector(resetNorth))
-        InspectorStyle.action(north, radius: 24.5)
+        InspectorStyle.action(north, radius: 24.5, glass: true)
         north.accessibilityLabel = t("north_reset")
         let n = UILabel(); n.text = "N"; n.font = InspectorStyle.text(8, .semibold); n.textColor = owner.display.accent
         needle.image = UIImage(named: "pv_needle", in: .module, compatibleWith: traitCollection)
@@ -1133,7 +1133,7 @@ import SwiftUI
             symbol: picked && !usableFix ? "pin" : "target", loading: refreshing)
         if presentation != recenterPresentation {
             recenterPresentation = presentation
-            InspectorStyle.capsule(recenter, title: presentation.title, symbol: presentation.symbol, loading: refreshing)
+            InspectorStyle.capsule(recenter, title: presentation.title, symbol: presentation.symbol, loading: refreshing, glass: true)
         }
         recenter.accessibilityLabel = refreshing || picked ? label : t("recenter")
         let cta: String? =

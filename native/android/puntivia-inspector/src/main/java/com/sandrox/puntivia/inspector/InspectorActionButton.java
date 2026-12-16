@@ -38,7 +38,7 @@ final class InspectorActionButton extends Button {
         style(control, ui, false, false, 12, Elevation.EMBEDDED);
         control.setBackgroundColor(Color.TRANSPARENT);
         control.setForeground(new RippleDrawable(ColorStateList.valueOf(ui.dark ? 0x28ffffff : 0x14000000),
-                null, ui.shape(Color.WHITE, 0, false)));
+                null, ui.shape(Color.WHITE, 24, false)));
         control.setClipToOutline(false);
         control.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
     }
@@ -56,16 +56,16 @@ final class InspectorActionButton extends Button {
             ((ImageView) control).clearColorFilter();
             ((ImageView) control).setImageTintList(ink);
         }
-        android.graphics.drawable.GradientDrawable fill = ui.shape(primary ? color : Color.TRANSPARENT, radius, false);
+        int backing = primary ? color : destructive ? ui.destructiveFill : ui.secondaryFill;
+        android.graphics.drawable.GradientDrawable fill = ui.shape(backing, radius, false);
         fill.setColor(new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled}, new int[]{}},
-                new int[]{ui.disabledFill, primary ? color : Color.TRANSPARENT}));
-        fill.setStroke(Math.max(1, ui.dp(1) / 2), new ColorStateList(new int[][]{
-                new int[]{-android.R.attr.state_enabled},
+                new int[]{ui.disabledFill, backing}));
+        fill.setStroke(ui.dp(2), new ColorStateList(new int[][]{
                 new int[]{android.R.attr.state_enabled, android.R.attr.state_focused}, new int[]{}},
-                new int[]{primary ? Color.TRANSPARENT : ui.disabledOutline, ui.accent, primary ? Color.TRANSPARENT : ui.controlLine}));
+                new int[]{ui.accent, Color.TRANSPARENT}));
         control.setBackgroundTintList(null);
         control.setBackground(fill);
-        control.setForeground(new RippleDrawable(ColorStateList.valueOf(primary ? 0x28ffffff : 0x14000000),
+        control.setForeground(new RippleDrawable(ColorStateList.valueOf(primary || ui.dark ? 0x28ffffff : 0x14000000),
                 null, ui.shape(Color.WHITE, radius, false)));
         control.setClipToOutline(true);
         if (android.os.Build.VERSION.SDK_INT >= 28) {
@@ -95,12 +95,6 @@ final class InspectorActionButton extends Button {
         button.setMinWidth(0); button.setMinimumWidth(0);
         button.setMinHeight(ui.dp(48)); button.setMinimumHeight(ui.dp(48));
         button.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
-        int ink = destructive ? ui.bad : filled ? ui.palette.onAccent : ui.ink;
-        int[][] states = {new int[]{-android.R.attr.state_enabled}, new int[]{}};
-        button.setTextColor(new ColorStateList(states, new int[]{ui.disabledInk, ink}));
-        android.graphics.drawable.GradientDrawable fill = ui.shape(ui.wash, 10, false);
-        fill.setColor(new ColorStateList(states, new int[]{ui.disabledFill, filled ? ui.accent : ui.wash}));
-        button.setBackground(fill);
     }
 
 }

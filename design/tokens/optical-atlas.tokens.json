@@ -201,14 +201,40 @@
         },
         "$description": "说明状态"
       },
+      "secondaryFill": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.203922,
+            0.278431,
+            0.298039
+          ],
+          "alpha": 1
+        },
+        "$description": "次级操作衬底"
+      },
+      "destructiveFill": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.270588,
+            0.180392,
+            0.188235
+          ],
+          "alpha": 1
+        },
+        "$description": "破坏性次级操作衬底"
+      },
       "disabledFill": {
         "$type": "color",
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.160784,
-            0.215686,
-            0.227451
+            0.133333,
+            0.180392,
+            0.192157
           ],
           "alpha": 1
         },
@@ -219,9 +245,9 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.623529,
-            0.686275,
-            0.678431
+            0.447059,
+            0.501961,
+            0.490196
           ],
           "alpha": 1
         },
@@ -651,14 +677,40 @@
         },
         "$description": "说明状态"
       },
+      "secondaryFill": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.807843,
+            0.866667,
+            0.847059
+          ],
+          "alpha": 1
+        },
+        "$description": "次级操作衬底"
+      },
+      "destructiveFill": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.956863,
+            0.87451,
+            0.858824
+          ],
+          "alpha": 1
+        },
+        "$description": "破坏性次级操作衬底"
+      },
       "disabledFill": {
         "$type": "color",
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.870588,
-            0.898039,
-            0.878431
+            0.894118,
+            0.905882,
+            0.894118
           ],
           "alpha": 1
         },
@@ -669,9 +721,9 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.313725,
-            0.388235,
-            0.376471
+            0.482353,
+            0.533333,
+            0.517647
           ],
           "alpha": 1
         },

@@ -34,9 +34,10 @@ final class InspectorToolbarActions {
         button.setMinHeight(ui.dp(48));
         button.setMinWidth(ui.dp(48));
         button.setTextSize(13);
-        InspectorActionButton.style(button, ui, submission, destructive, 10, InspectorActionButton.Elevation.NAVIGATION);
+        InspectorActionButton.style(button, ui, submission, destructive, icon == 0 ? 10 : 24, InspectorActionButton.Elevation.NAVIGATION);
         if (destructive) destructiveItems.add(button);
         if (icon != 0) {
+            button.setPadding(ui.dp(14), 0, ui.dp(14), 0);
             android.graphics.drawable.Drawable drawing = ui.context.getDrawable(icon).mutate();
             drawing.setTintList(button.getTextColors()); drawing.setBounds(0, 0, ui.dp(20), ui.dp(20));
             button.setText(""); button.setContentDescription(ui.s(label));
@@ -54,7 +55,9 @@ final class InspectorToolbarActions {
             more.setContentDescription(ui.s(pv_more_actions));
             more.setText("···");
             more.setMinHeight(ui.dp(48));
-            InspectorActionButton.style(more, ui, false, false, 10, InspectorActionButton.Elevation.NAVIGATION);
+            more.setWidth(ui.dp(48));
+            more.setPadding(0, 0, 0, 0);
+            InspectorActionButton.style(more, ui, false, false, 24, InspectorActionButton.Elevation.NAVIGATION);
             append(more);
         } else for (TextView item : secondary) append(item);
         if (primary != null) {
@@ -73,7 +76,7 @@ final class InspectorToolbarActions {
         if (primary == null || progress == null) return;
         primary.setVisibility(loading ? View.INVISIBLE : View.VISIBLE);
         progress.setVisibility(loading ? View.VISIBLE : View.GONE);
-        primarySlot.setBackground(loading ? ui.shape(ui.accent, 22, false) : null);
+        primarySlot.setBackground(loading ? ui.shape(ui.accent, primary.getText().length() == 0 ? 24 : 10, false) : null);
         primarySlot.setElevation(loading ? ui.dp(InspectorActionButton.Elevation.NAVIGATION.restingDp) : 0);
         progress.setContentDescription((primary.getText().length() > 0 ? primary.getText() : primary.getContentDescription()) + " · " + ui.s(pv_query_loading));
     }

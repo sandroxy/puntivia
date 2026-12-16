@@ -13,10 +13,10 @@
 .screen>.page-dock{flex-shrink:0}
 .page-dock .active{font-weight:600}
 .screen .page-back{justify-content:flex-start;min-width:0;flex:1}
-.page-back .icon{width:17px}
+.page-back span{overflow-wrap:anywhere}
 .page-toolbar>[data-header-actions]{max-width:69%;gap:6px}
 .page-toolbar .page-action.primary{padding-inline:15px;border-radius:var(--dimension-radius-control)}
-.page-toolbar .page-action.secondary{padding-inline:6px}
+.page-toolbar .page-action.secondary{padding-inline:10px;border-radius:var(--dimension-radius-control)}
 .page-toolbar:has(.eyebrow){min-height:20px;padding-top:12px}
 .page-toolbar:has(.eyebrow) .page-action{margin-block:-12px;font-size:var(--legend)}
 .page-toolbar:has(.eyebrow)+.screen-page-content .page-heading{margin:9px 0 24px}
@@ -69,7 +69,7 @@
 .dialog-surface .page-notice>.icon{display:none}
 .dialog-surface .page-notice strong{font-weight:400;font-size:var(--copy)}
 .dialog-surface .page-notice .page-note{font-size:var(--legend)}
-.dialog-surface .page-action.danger{border-color:var(--danger)}
+
 [data-block=draft]{padding-top:14px;border-top:var(--hairline)}
 [data-block=draft] .page-note{color:var(--muted)}
 .screen[data-page^=place-subcategory-] .choices .page-choice{min-height:48px;padding-block:10px}

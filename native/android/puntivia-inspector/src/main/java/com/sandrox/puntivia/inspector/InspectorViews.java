@@ -26,7 +26,7 @@ final class InspectorViews {
     final int pane, sub, wash, success, bad;
     final InspectorPalette palette;
     final int ink, muted, accent, tint, canvas, surface, outline, controlLine, dock, dockText, selectedColor;
-    final int disabledFill, disabledInk, disabledOutline;
+    final int secondaryFill, destructiveFill, disabledFill, disabledInk;
     final FrameLayout root, body, mapPage, mapSlot;
     final InspectorToolSurface[] toolPages = new InspectorToolSurface[4];
     private final View readingFade;
@@ -70,9 +70,10 @@ final class InspectorViews {
         bad = dark ? 0xffef9f99 : 0xff9a302b;
         pane = dark ? 0xff1c2b30 : 0xfff5f6f0;
         wash = dark ? 0xff27383d : 0xffdce6e2;
-        disabledFill = dark ? 0xff29373a : 0xffdee5e0;
-        disabledInk = dark ? 0xff9fafad : 0xff506360;
-        disabledOutline = dark ? 0xff39494a : 0xffb8c8c4;
+        secondaryFill = dark ? 0xff34474c : 0xffceddd8;
+        destructiveFill = dark ? 0xff452e30 : 0xfff4dfdb;
+        disabledFill = dark ? 0xff222e31 : 0xffe4e7e4;
+        disabledInk = dark ? 0xff72807d : 0xff7b8884;
         sub = dark ? 0xffb7c4bd : 0xff405956;
         success = dark ? 0xffb6d2a3 : 0xff2d643e;
         ink = dark ? 0xffeeede3 : 0xff182e32;

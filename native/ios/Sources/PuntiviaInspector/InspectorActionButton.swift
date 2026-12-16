@@ -13,7 +13,7 @@ import UIKit
     titleLabel?.numberOfLines = 0; titleLabel?.textAlignment = .center
     adjustsImageWhenDisabled = false
     contentEdgeInsets = .init(top: 12, left: 16, bottom: 12, right: 16)
-    layer.cornerRadius = 10; layer.cornerCurve = .continuous; clipsToBounds = false
+    layer.cornerRadius = iconOnly ? 22 : 10; layer.cornerCurve = .continuous; clipsToBounds = false
     let minimumHeight = heightAnchor.constraint(greaterThanOrEqualToConstant: compact ? 44 : 48)
     minimumHeight.priority = .init(999); minimumHeight.isActive = true
     updateColors()
@@ -49,9 +49,9 @@ import UIKit
     setTitleColor(foreground, for: .normal); setTitleColor(foreground, for: .highlighted)
     setTitleColor(.pvDisabledInk, for: .disabled)
     imageView?.tintColor = isEnabled ? foreground : .pvDisabledInk
-    backgroundColor = iconOnly ? (isHighlighted && isEnabled ? .pvWash : .clear) : !isEnabled ? .pvDisabledFill : primary ? accent : .clear
+    backgroundColor = iconOnly ? (isHighlighted && isEnabled ? .pvSecondaryFill : .clear) : !isEnabled ? .pvDisabledFill : primary ? accent : .pvSecondaryFill
     InspectorStyle.elevation(self, active: isEnabled && elevated && primary, pressed: isHighlighted)
-    layer.borderWidth = primary || iconOnly ? 0 : 0.5
-    layer.borderColor = (isEnabled ? UIColor.pvControlLine : .pvDisabledLine).resolvedColor(with: traitCollection).cgColor
+    layer.borderWidth = isEnabled && isFocused ? 2 : 0
+    layer.borderColor = accent.cgColor
   }
 }

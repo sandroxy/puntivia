@@ -25,6 +25,8 @@
 | `paper` / `onPaper` | 纸面与文字 | 用于独立纸面样例。工具目录保持环境连续 |
 | `success` / `warning` / `danger` / `info` | 真实结果与状态 | 必须同时有文字或形状，不能只靠颜色 |
 | `line` / `controlLine` | 结构线 / 控件边界 | 装饰分割线与识别控件所需的边界分开 |
+| `secondaryFill` / `destructiveFill` | 次级操作 / 破坏性操作 | 分别与 ink 和 danger 配对，独立于用户的强调色 |
+| `disabledFill` / `disabledInk` | 禁用操作底色 / 前景 | 只用于不可用操作，说明文字仍按正常文字对比度显示 |
 | `disabledFill` / `disabledInk` | 不可操作状态 | 明确置灰、取消投影，保留布局位置 |
 
 ## 外部颜色与可配置主题色

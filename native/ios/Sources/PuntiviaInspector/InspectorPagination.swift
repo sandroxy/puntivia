@@ -55,7 +55,7 @@ import SwiftUI
     {
         Button(action: action) {
             Image(systemName: icon).font(.system(size: 15, weight: .semibold)).frame(width: 48, height: 48)
-                .modifier(InspectorButtonSurface(primary: false, radius: 14, elevation: .navigation))
+                .modifier(InspectorButtonSurface(primary: false, radius: 24, elevation: .navigation))
         }.disabled(!enabled).accessibilityLabel(title).accessibilityIdentifier("puntivia." + id + suffix)
     }
 }

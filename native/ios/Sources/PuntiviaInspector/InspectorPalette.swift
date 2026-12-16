@@ -52,7 +52,7 @@ struct InspectorButtonSurface: ViewModifier {
   var elevation: Elevation = .raised
   func body(content: Content) -> some View {
     let color = destructive ? UIColor.pvDestructive : palette.accent
-    let fill: UIColor = !enabled ? .pvDisabledFill : primary ? color : .clear
+    let fill: UIColor = !enabled ? .pvDisabledFill : primary ? color : destructive ? .pvDestructiveFill : .pvSecondaryFill
     let ink: UIColor = !enabled ? .pvDisabledInk : primary ? color.pvForeground : destructive ? .pvDestructive : .pvInk
     let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
     let navigation = elevation != .raised
@@ -60,7 +60,6 @@ struct InspectorButtonSurface: ViewModifier {
       .clipShape(shape)
       .background {
         shape.fill(Color(uiColor: fill))
-          .overlay(shape.strokeBorder(Color(uiColor: enabled ? .pvControlLine : .pvDisabledLine), lineWidth: primary ? 0 : 0.8))
           .overlay {
             if primary && enabled {
               shape.strokeBorder(LinearGradient(colors: [.white.opacity(pressed ? 0.1 : 0.38), .clear], startPoint: .top, endPoint: .center), lineWidth: 1)

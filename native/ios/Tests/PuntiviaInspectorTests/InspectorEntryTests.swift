@@ -4,6 +4,27 @@ import XCTest
 import UIKit
 
 final class InspectorEntryTests: XCTestCase {
+    @MainActor func testSecondaryActionKeepsItsShapeButChangesInkAndFillWhenDisabled() {
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let traits = UITraitCollection(userInterfaceStyle: style)
+            let button = InspectorActionButton(primary: false)
+            button.setTitle("Cancel", for: .normal)
+            let enabled = button.backgroundColor?.resolvedColor(with: traits)
+            let size = button.intrinsicContentSize
+            XCTAssertEqual(enabled, UIColor.pvSecondaryFill.resolvedColor(with: traits))
+            XCTAssertEqual(enabled?.cgColor.alpha, 1)
+            button.isEnabled = false
+            XCTAssertEqual(button.backgroundColor?.resolvedColor(with: traits), UIColor.pvDisabledFill.resolvedColor(with: traits))
+            XCTAssertNotEqual(button.backgroundColor?.resolvedColor(with: traits), enabled)
+            XCTAssertEqual(button.titleColor(for: .disabled)?.resolvedColor(with: traits), UIColor.pvDisabledInk.resolvedColor(with: traits))
+            XCTAssertEqual(button.layer.shadowOpacity, 0)
+            XCTAssertEqual(button.layer.borderWidth, 0)
+            XCTAssertEqual(button.intrinsicContentSize, size)
+            button.isEnabled = true
+            XCTAssertEqual(button.backgroundColor?.resolvedColor(with: traits), enabled)
+        }
+    }
+
     @MainActor func testDockMaterialAndHitRegionsAtNarrowAndRegularWidths() throws {
         let runtime = try PuntiviaLocation.configure()
         let inspector = PuntiviaInspectorController(runtime: runtime, locale: Locale(identifier: "en"))

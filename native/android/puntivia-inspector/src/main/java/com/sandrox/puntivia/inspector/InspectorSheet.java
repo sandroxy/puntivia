@@ -158,7 +158,7 @@ final class InspectorSheet {
         TextView button = ui.text(14, ui.accent, true); button.setText(title); button.setGravity(Gravity.CENTER);
         button.setPadding(ui.dp(14), 0, ui.dp(14), 0); button.setTag("puntivia." + id);
         button.setOnClickListener(view -> action.run());
-        InspectorActionButton.style(button, ui, primary, false, 22, InspectorActionButton.Elevation.NAVIGATION);
+        InspectorActionButton.style(button, ui, primary, false, 10, InspectorActionButton.Elevation.NAVIGATION);
         return button;
     }
     void show() {

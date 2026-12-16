@@ -67,7 +67,7 @@ final class InspectorMapActions {
 
     static void drawingAction(InspectorViews ui, TextView item) {
         InspectorActionButton.style(item, ui, false, false, 24, InspectorActionButton.Elevation.NAVIGATION);
-        // Only enabled actions use the map material. Keep the shared disabled fill and outline.
+        // Only enabled actions use the map material. Disabled actions keep their neutral fill.
         Drawable action = item.getBackground();
         item.setBackground(null);
         StateListDrawable states = new StateListDrawable();

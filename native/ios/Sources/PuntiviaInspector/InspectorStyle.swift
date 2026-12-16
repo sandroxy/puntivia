@@ -38,10 +38,10 @@ extension UIColor {
   static let pvWarning = themed(0x78531C, 0xE4BF75)
   static let pvInfo = themed(0x245C6F, 0xA3CEDC)
   static let pvLine = themed(0xB8C8C4, 0x39494A)
-  // Neutral equivalents of the established SwiftUI disabled appearance, shared with UIKit.
-  static let pvDisabledFill = themed(0xDEE5E0, 0x29373A)
-  static let pvDisabledInk = themed(0x506360, 0x9FAFAD)
-  static let pvDisabledLine = themed(0xB8C8C4, 0x39494A)
+  static let pvSecondaryFill = themed(0xCEDDD8, 0x34474C)
+  static let pvDestructiveFill = themed(0xF4DFDB, 0x452E30)
+  static let pvDisabledFill = themed(0xE4E7E4, 0x222E31)
+  static let pvDisabledInk = themed(0x7B8884, 0x72807D)
 }
 
 @MainActor enum InspectorStyle {
@@ -134,7 +134,7 @@ extension UIColor {
     row.alignment = .center
     return row
   }
-  static func capsule(_ button: UIButton, title: String? = nil, symbol: String, primary: Bool = false, loading: Bool? = nil) {
+  static func capsule(_ button: UIButton, title: String? = nil, symbol: String, primary: Bool = false, loading: Bool? = nil, glass: Bool = false) {
     var config = button.configuration ?? UIButton.Configuration.plain()
     config.cornerStyle = .capsule
     config.image = icon(symbol, size: title == nil ? 23 : 18)
@@ -150,7 +150,7 @@ extension UIColor {
       top: 0, leading: title == nil ? 0 : 12, bottom: 0, trailing: title == nil ? 0 : 12)
     button.configuration = config
     if let loading { button.isEnabled = !loading }
-    action(button, primary: primary, radius: 24, fontSize: 13)
+    action(button, primary: primary, radius: 24, fontSize: 13, glass: glass)
   }
 
   static func elevation(_ button: UIButton, active: Bool, pressed: Bool) {
@@ -160,7 +160,7 @@ extension UIColor {
     button.layer.shadowOffset = CGSize(width: 0, height: pressed ? 1 : 2)
   }
 
-  static func action(_ button: UIButton, primary: Bool = false, radius: CGFloat = 10, fontSize: CGFloat = 14, elevated: Bool = true) {
+  static func action(_ button: UIButton, primary: Bool = false, radius: CGFloat = 10, fontSize: CGFloat = 14, elevated: Bool = true, glass: Bool = false) {
     button.clipsToBounds = false; button.layer.cornerRadius = radius; button.layer.cornerCurve = .continuous
     button.configurationUpdateHandler = { control in
       let accent = control.tintColor ?? .pvAccent
@@ -168,7 +168,7 @@ extension UIColor {
       if !control.isEnabled { control.transform = .identity }
       elevation(control, active: !inactive, pressed: control.isHighlighted)
       if !elevated || !primary { control.layer.shadowOpacity = 0 }
-      let fill: UIColor = inactive ? .pvDisabledFill : primary ? accent : .clear
+      let fill: UIColor = inactive ? .pvDisabledFill : primary ? accent : glass ? .clear : .pvSecondaryFill
       let ink: UIColor = inactive ? .pvDisabledInk : primary ? accent.pvForeground : .pvInk
       var config = control.configuration ?? .plain()
       config.baseBackgroundColor = fill; config.baseForegroundColor = ink
@@ -176,8 +176,8 @@ extension UIColor {
       config.background.backgroundColor = fill
       config.background.backgroundColorTransformer = .init { _ in fill }
       config.background.cornerRadius = radius; config.cornerStyle = .fixed
-      config.background.strokeWidth = primary ? 0 : 0.5
-      config.background.strokeColor = (inactive ? UIColor.pvDisabledLine : .pvControlLine)
+      config.background.strokeWidth = control.isFocused && !inactive ? 2 : 0
+      config.background.strokeColor = accent
       config.imageColorTransformer = .init { _ in ink }
       config.activityIndicatorColorTransformer = .init { _ in ink }
       config.titleTextAttributesTransformer = .init { attributes in

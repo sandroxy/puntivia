@@ -15,19 +15,19 @@ final class InspectorPagination extends LinearLayout {
             boolean back=b==previous;b.setText("");b.setContentDescription(ui.s(back?pv_history_previous:pv_history_next));
             android.graphics.drawable.Drawable icon=ui.context.getDrawable(R.drawable.pv_chevron).mutate();icon.setTint(ui.accent);
             if(back){android.graphics.drawable.RotateDrawable rotated=new android.graphics.drawable.RotateDrawable();rotated.setDrawable(icon);rotated.setFromDegrees(180);rotated.setToDegrees(180);rotated.setLevel(10000);icon=rotated;}
-            icon.setBounds(0,0,ui.dp(16),ui.dp(16));b.setCompoundDrawables(icon,null,null,null);b.setPadding(ui.dp(14),0,ui.dp(14),0);b.setMinHeight(ui.dp(44));
-            InspectorActionButton.style(b,ui,false,false,14,InspectorActionButton.Elevation.NAVIGATION);
+            icon.setBounds(0,0,ui.dp(16),ui.dp(16));b.setCompoundDrawables(icon,null,null,null);b.setPadding(ui.dp(16),0,ui.dp(16),0);b.setMinHeight(ui.dp(48));
+            InspectorActionButton.style(b,ui,false,false,24,InspectorActionButton.Elevation.NAVIGATION);
         }
         previous.setEnabled(!loading&&page>0);next.setEnabled(!loading&&page+1<pages);
-        addView(previous,new LayoutParams(ui.dp(44),ui.dp(44)));
-        TextView position=ui.text(13,ui.accent,true);position.setText((page+1)+" / "+Math.max(1,pages));position.setFontFeatureSettings("tnum");position.setGravity(Gravity.CENTER);position.setMinHeight(ui.dp(44));
+        addView(previous,new LayoutParams(ui.dp(48),ui.dp(48)));
+        TextView position=ui.text(13,ui.accent,true);position.setText((page+1)+" / "+Math.max(1,pages));position.setFontFeatureSettings("tnum");position.setGravity(Gravity.CENTER);position.setMinHeight(ui.dp(48));
         android.graphics.drawable.Drawable down=ui.context.getDrawable(R.drawable.pv_down).mutate();down.setTint(ui.accent);down.setBounds(0,0,ui.dp(11),ui.dp(11));
-        position.setCompoundDrawables(null,null,down,null);position.setCompoundDrawablePadding(ui.dp(6));position.setPadding(ui.dp(14),0,ui.dp(14),0);
+        position.setCompoundDrawables(null,null,down,null);position.setCompoundDrawablePadding(ui.dp(6));position.setPadding(ui.dp(16),0,ui.dp(16),0);
         position.setContentDescription(ui.s(pv_pagination_jump));layout.tap(position,id+"PageRange",()->{
             InspectorSheet sheet=new InspectorSheet(ui,ui.s(pv_pagination_jump));
             InspectorInputField input=new InspectorInputField(ui,ui.s(pv_pagination_page),String.format(ui.s(pv_pagination_hint),pages));
             input.edit.setTag("puntivia."+id+"JumpInput");input.edit.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);input.edit.setText(Integer.toString(page+1));sheet.content.addView(input);
             sheet.confirmAction(()->{try{int n=Integer.parseInt(input.edit.getText().toString().trim());if(n<1||n>pages)throw new NumberFormatException();sheet.dialog.dismiss();jump.accept(n-1);}catch(NumberFormatException error){input.error(ui.s(pv_pagination_invalid));}});sheet.show();
-        });position.setEnabled(!loading);FrameLayout center=new FrameLayout(ui.context);center.addView(position,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));addView(center,new LayoutParams(0,-2,1));addView(next,new LayoutParams(ui.dp(44),ui.dp(44)));
+        });position.setEnabled(!loading);FrameLayout center=new FrameLayout(ui.context);center.addView(position,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));addView(center,new LayoutParams(0,-2,1));addView(next,new LayoutParams(ui.dp(48),ui.dp(48)));
     }
 }
