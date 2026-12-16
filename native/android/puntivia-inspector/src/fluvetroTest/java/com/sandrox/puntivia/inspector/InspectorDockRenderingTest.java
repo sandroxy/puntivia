@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.content.res.Configuration;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.view.MotionEvent;
+import android.view.View;
 import android.view.WindowInsets;
 
 import androidx.test.core.app.ActivityScenario;
@@ -80,6 +82,45 @@ public final class InspectorDockRenderingTest {
             });
             awaitGlass(scene);
         }
+    }
+
+    @Test public void releasingBeyondTheDockCancelsTheGlassPreview() {
+        checkRelease(false);
+    }
+
+    @Test public void releasingInsideTheDockCommitsTheGlassPreview() {
+        checkRelease(true);
+    }
+
+    private static void checkRelease(boolean inside) {
+        try (ActivityScenario<Surface> scene = ActivityScenario.launch(Surface.class)) {
+            awaitGlass(scene);
+            scene.onActivity(activity -> {
+                InspectorDock dock = activity.ui.dockSurface;
+                View start = dock.getChildAt(1), end = dock.getChildAt(3);
+                float from = start.getLeft() + start.getWidth() / 2f;
+                float to = end.getLeft() + end.getWidth() / 2f;
+                float y = dock.getHeight() / 2f;
+                long down = SystemClock.uptimeMillis();
+                dispatch(dock, down, MotionEvent.ACTION_DOWN, from, y);
+                dispatch(dock, down, MotionEvent.ACTION_MOVE, (from + to) / 2, y);
+                dispatch(dock, down, MotionEvent.ACTION_MOVE, to, y);
+                assertTrue(activity.selection().isPreviewing());
+                assertEquals(3, activity.selection().previewTargetIndex());
+                assertEquals(1, activity.selection().selectedIndex());
+                dispatch(dock, down, MotionEvent.ACTION_UP, to, inside ? y : -dock.getHeight());
+                assertFalse(activity.selection().isPreviewing());
+                int expected = inside ? 3 : 1;
+                assertEquals(expected, activity.selection().selectedIndex());
+                assertTrue(activity.ui.tab[expected].isSelected());
+            });
+        }
+    }
+
+    private static void dispatch(View dock, long down, int action, float x, float y) {
+        MotionEvent event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0);
+        try { assertTrue(dock.dispatchTouchEvent(event)); }
+        finally { event.recycle(); }
     }
 
     private static void capture(ActivityScenario<Surface> scene) {

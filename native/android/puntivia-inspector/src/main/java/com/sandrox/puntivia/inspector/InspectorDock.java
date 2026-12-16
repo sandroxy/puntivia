@@ -77,6 +77,11 @@ class InspectorDock extends LinearLayout implements AutoCloseable {
         return -1;
     }
 
+    final int releaseIndex(MotionEvent event) {
+        float y = event.getY();
+        return y >= -slop && y <= getHeight() + slop ? itemAt(event.getX()) : -1;
+    }
+
     @Override public boolean onInterceptTouchEvent(MotionEvent event) {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
@@ -113,9 +118,8 @@ class InspectorDock extends LinearLayout implements AutoCloseable {
         if (event.getActionMasked() == MotionEvent.ACTION_MOVE) preview(event.getX());
         else {
             dragging = false;
-            int index = itemAt(event.getX());
+            int index = releaseIndex(event);
             if (event.getActionMasked() == MotionEvent.ACTION_UP && index >= 0 && index != selected
-                    && event.getY() >= -slop && event.getY() <= getHeight() + slop
                     && getChildAt(index).isEnabled()) getChildAt(index).performClick();
             settle(true);
         }

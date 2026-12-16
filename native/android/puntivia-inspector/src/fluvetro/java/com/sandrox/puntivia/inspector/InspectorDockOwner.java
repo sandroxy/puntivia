@@ -70,7 +70,15 @@ final class InspectorDockOwner implements AutoCloseable {
         }
         @SuppressLint("ClickableViewAccessibility") // GlassSelection uses the original child performClick.
         @Override public boolean onTouchEvent(MotionEvent event) {
-            return opticalGesture ? !closed && material.touch(event) : super.onTouchEvent(event);
+            if (!opticalGesture) return super.onTouchEvent(event);
+            if (closed) return false;
+            if (event.getActionMasked() != MotionEvent.ACTION_UP || releaseIndex(event) >= 0)
+                return material.touch(event);
+            // Fluvetro tracks the horizontal drag beyond the view. Navigation requires a release on the dock.
+            MotionEvent cancel = MotionEvent.obtain(event);
+            cancel.setAction(MotionEvent.ACTION_CANCEL);
+            try { return material.touch(cancel); }
+            finally { cancel.recycle(); }
         }
         @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
             super.onLayout(changed, l, t, r, b);
