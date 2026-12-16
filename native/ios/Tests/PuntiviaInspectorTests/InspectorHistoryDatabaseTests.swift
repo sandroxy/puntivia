@@ -3,6 +3,14 @@ import SQLite3
 @testable import PuntiviaInspector
 
 final class InspectorHistoryDatabaseTests: XCTestCase {
+    func testHistorySecondsAndMillisecondsUseTheSameTimeBase() {
+        let text = InspectorHistoryText(t: InspectorText(locale: Locale(identifier: "en_US")))
+        let time: Int64 = 1_765_789_000_769
+        let seconds = text.readingTime(time, precise: false)
+        XCTAssertEqual(seconds.count, 8)
+        XCTAssertEqual(text.readingTime(time, precise: true), seconds + ".769")
+    }
+
     func testRelativeTimeWindowsAdvanceOnlyOnRefreshAndKeepTheirIdentity() {
         let now: Int64 = 1_765_789_000_000
         let snapshot = InspectorHistoryFilter(range: .hour, from: now - 3_600_000, ceiling: 19, requests: true)

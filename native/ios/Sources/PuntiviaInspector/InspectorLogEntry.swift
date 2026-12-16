@@ -13,9 +13,7 @@ private struct HistoryTimeAnchor: PreferenceKey {
     let t: InspectorText
     let record: InspectorHistoryRecord
     let first, last, sameSecond: Bool
-    private var timestamp: String {
-        text.clock(record.receivedAtMs) + (sameSecond ? String(format: ".%03lld", record.receivedAtMs % 1000) : "")
-    }
+    private var timestamp: String { text.readingTime(record.receivedAtMs, precise: sameSecond) }
     private var text: InspectorHistoryText { .init(t: t) }
     private var ink: Color {
         if record.category == "error" || record.outcome == "failed" { return UI.color(.pvBad) }

@@ -9,6 +9,8 @@ final class InspectorHistoryText {
     final PuntiviaInspectorActivity host;
     private final Locale locale;
     private SimpleDateFormat day, timestamp;
+    private final SimpleDateFormat seconds = new SimpleDateFormat("HH:mm:ss", Locale.ROOT);
+    private final SimpleDateFormat milliseconds = new SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT);
     InspectorHistoryText(PuntiviaInspectorActivity host) { this.host=host;locale=host.ui.context.getResources().getConfiguration().getLocales().get(0); }
     String s(int id){return host.ui.s(id);}
     // History views own these formatters on the UI thread. The system zone can change during a session.
@@ -20,6 +22,11 @@ final class InspectorHistoryText {
         return formatter.format(new Date(ms));
     }
     String clock(long ms){return host.fmt.clock(ms);}
+    String readingTime(long ms, boolean precise) {
+        SimpleDateFormat format = precise ? milliseconds : seconds;
+        format.setTimeZone(TimeZone.getDefault());
+        return format.format(new Date(ms));
+    }
     boolean interrupted(InspectorHistoryDatabase.Record r){return r.isRequest()&&!r.fields.containsKey("endedAtMs")&&!InspectorHistory.SESSION.equals(r.fields.get("session"));}
     String status(InspectorHistoryDatabase.Record r){
         if (!r.isRequest()) {

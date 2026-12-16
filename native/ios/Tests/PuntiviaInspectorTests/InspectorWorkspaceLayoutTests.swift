@@ -36,7 +36,8 @@ final class InspectorWorkspaceLayoutTests: XCTestCase {
         for address in ["Park", String(repeating: "Long street address ", count: 4)] {
             let record = InspectorHistoryRecord(id: "1", receivedAtMs: 1_700_000_000_000, outcome: "fixAccepted",
                                                 fields: ["address": address], arguments: [:], actual: [:])
-            let row = InspectorLogEntry(t: t, record: record, first: true, last: true).frame(width: 280)
+            let row = InspectorLogEntry(t: t, record: record, first: true, last: true,
+                                        sameSecond: address != "Park").frame(width: 280)
             let render = ImageRenderer(content: row)
             render.scale = 2
             let image = try XCTUnwrap(render.cgImage)

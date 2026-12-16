@@ -20,6 +20,16 @@ public final class InspectorStarTest {
         assertThrows(IllegalArgumentException.class,()->new InspectorStars.Item("bad","",3,Arrays.asList(center),null,null));
         assertThrows(IllegalArgumentException.class,()->new InspectorStars.Item("bad","",3,Arrays.asList(center),Double.NaN,null));
     }
+    @Test public void listSeparatesAxesWithoutChangingStoredCoordinatesOrPickerValues() {
+        InspectorPlace point = new InspectorPlace(new GeoPoint(-31.125, -121.5, CoordinateSystem.GCJ02));
+        String axes = "121.50000000°W\n31.12500000°S";
+        InspectorStars.Item named = new InspectorStars.Item("star", "Harbor", 0, Arrays.asList(point));
+        assertEquals("Harbor", named.listTitle());
+        assertEquals(axes + "\nGCJ-02", named.listDetail());
+        InspectorStars.Item unnamed = new InspectorStars.Item("raw", "", 0, Arrays.asList(point));
+        assertEquals(axes, unnamed.listTitle());
+        assertEquals("-121.50000000,-31.12500000", unnamed.title());
+    }
     @Test public void listUsesAddressOnceAndKeepsCoordinatesAvailableWithoutAnAddress() {
         GeoPoint coordinate = new GeoPoint(31, 121, CoordinateSystem.GCJ02);
         InspectorPlace address = new InspectorPlace(coordinate, "", "Address", "");

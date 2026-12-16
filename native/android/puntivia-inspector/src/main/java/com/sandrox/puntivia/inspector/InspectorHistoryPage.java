@@ -167,8 +167,7 @@ final class InspectorHistoryPage {
                 day.setText(heading);
                 dayHeading.setPadding(0,firstPage ? 0 : layout.u.dp(18),0,layout.u.dp(8));
             }
-            String time = text.clock(r.receivedAtMs);
-            if (sameSecond) time += String.format(Locale.ROOT, ".%03d", r.receivedAtMs % 1000);
+            String time = text.readingTime(r.receivedAtMs, sameSecond);
             String delivered = r.fields.get("deliveredCount");
             String reading = !r.isRequest() ? text.accuracy(r)
                     : delivered == null ? null : s(pv_history_fixes) + " " + delivered;

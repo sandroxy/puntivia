@@ -53,7 +53,7 @@ final class InspectorAtlasLayoutTests: XCTestCase {
                     InspectorCoordinateFace(t: t, system: "BD-09LL", status: t("coordinate_shared"), editable: true)
                     Text(t("logbook_title")).font(Font(InspectorStyle.display(30,chinese: t.usesChineseLabels))).padding(.vertical,24)
                     ForEach(rows) { row in
-                        InspectorLogEntry(t: t, record: row, first: row.id == "0",last: row.id == "2")
+                        InspectorLogEntry(t: t, record: row, first: row.id == "0", last: row.id == "2", sameSecond: false)
                     }
                 }
                 try render(reading, width: width, dark: dark, name: "readings", t: t)

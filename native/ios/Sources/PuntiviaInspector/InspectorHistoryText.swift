@@ -9,7 +9,20 @@ struct InspectorHistoryText {
         f.dateFormat = precise ? "yyyy-MM-dd HH:mm:ss.SSS" : "yyyy-MM-dd"
         return f.string(from: Date(timeIntervalSince1970: Double(ms) / 1000))
     }
-    func clock(_ ms: Int64) -> String { t.time(ms) }
+    private static func timeFormat(_ pattern: String) -> DateFormatter {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.timeZone = .autoupdatingCurrent
+        format.dateFormat = pattern
+        return format
+    }
+    private static let seconds = timeFormat("HH:mm:ss")
+    private static let milliseconds = timeFormat("HH:mm:ss.SSS")
+
+    func readingTime(_ ms: Int64, precise: Bool) -> String {
+        let format = precise ? Self.milliseconds : Self.seconds
+        return format.string(from: Date(timeIntervalSince1970: Double(ms) / 1000))
+    }
     func interrupted(_ r: InspectorHistoryRecord) -> Bool {
         r.isRequest && r.fields["endedAtMs"] == nil && r.fields["session"] != InspectorHistory.session
     }

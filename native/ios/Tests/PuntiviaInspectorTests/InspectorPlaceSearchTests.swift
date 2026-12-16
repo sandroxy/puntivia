@@ -3,6 +3,17 @@ import PuntiviaLocation
 import XCTest
 
 @MainActor final class InspectorPlaceSearchTests: XCTestCase {
+    func testStarListSeparatesAxesAndPreservesOriginalCoordinates() throws {
+        let place = InspectorPlace(try GeoPoint(latitude: -31.125, longitude: -121.5, coordinateSystem: .gcj02))
+        var item = InspectorStar(id: "example", name: "Harbor", kind: 0, points: [place])
+        let axes = "121.50000000°W\n31.12500000°S"
+        XCTAssertEqual(item.listTitle, "Harbor")
+        XCTAssertEqual(item.listDetail, axes + "\nGCJ-02")
+        item.name = ""
+        XCTAssertEqual(item.listTitle, axes)
+        XCTAssertEqual(item.title, "-121.5,-31.125")
+    }
+
     func testPagesAndResumedReadingKeepTheSubmittedCentre() throws {
         let owner = PuntiviaInspectorController(runtime: try PuntiviaLocation.configure())
         defer { owner.disconnect() }

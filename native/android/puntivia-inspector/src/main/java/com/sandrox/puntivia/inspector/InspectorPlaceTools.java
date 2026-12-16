@@ -357,7 +357,7 @@ final class InspectorPlaceTools {
         input(pv_search_action, pv_star_search_hint, "starsSearch", starQuery, value -> {
             starQuery = value;
             loadStars(false, false);
-        });
+        }).search();
         gap();
         starRows = layout.u.column();
         layout.page.addView(starRows);
@@ -392,7 +392,7 @@ final class InspectorPlaceTools {
         LinearLayout group = loadedStars.isEmpty() ? starRows : layout.panel(starRows);
         for (int i = 0; i < loadedStars.size(); i++) {
             InspectorStars.Item item = loadedStars.get(i);
-            InspectorToolLayout.Row row = layout.row(group, "star" + i, item.title(),
+            InspectorToolLayout.Row row = layout.row(group, "star" + i, item.listTitle(),
                 item.kind == 0 ? item.listDetail() : s(item.kind == 1 ? pv_line_shape : item.kind == 3 ? pv_circle_shape : pv_polygon_shape),
                 0, () -> {
                     if (pointsOnly) {

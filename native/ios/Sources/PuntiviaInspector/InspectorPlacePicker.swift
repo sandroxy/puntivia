@@ -67,7 +67,7 @@ import SwiftUI
               choose(point)
             }
           } label: {
-            UI.row(item.title, hint: item.detail, icon: "pin")
+            UI.row(item.listTitle, hint: item.listDetail, icon: "pin")
           }
           UI.rule
         }

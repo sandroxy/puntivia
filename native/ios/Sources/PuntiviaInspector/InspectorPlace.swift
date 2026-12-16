@@ -56,11 +56,20 @@ struct InspectorStar: Codable, Identifiable, Equatable, Sendable {
   var regionID: String? = nil
   var title: String { name.isEmpty ? points.first?.title ?? "" : name }
   var detail: String { points.first?.address ?? "" }
+  var listTitle: String {
+    guard kind == 0, name.isEmpty, let point = points.first, point.name.isEmpty, point.address.isEmpty else { return title }
+    return axes(point)
+  }
+  private func axes(_ point: InspectorPlace) -> String {
+    String(format: "%.8f°%@\n%.8f°%@", locale: Locale(identifier: "en_US_POSIX"),
+           abs(point.longitude), point.longitude < 0 ? "W" : "E",
+           abs(point.latitude), point.latitude < 0 ? "S" : "N")
+  }
   var listDetail: String {
     guard let point = points.first else { return "" }
     if !point.address.isEmpty { return point.address == title ? "" : point.address }
     if !point.name.isEmpty { return point.name == title ? "" : point.name }
-    if name.isEmpty { return (try? point.point().coordinateSystem.displayName) ?? point.system }
-    return (try? point.point()).map { InspectorCoordinateText.format($0) + " · " + $0.coordinateSystem.displayName } ?? ""
+    let system = InspectorCoordinateText.systemName(point.system)
+    return name.isEmpty ? system : axes(point) + "\n" + system
   }
 }
