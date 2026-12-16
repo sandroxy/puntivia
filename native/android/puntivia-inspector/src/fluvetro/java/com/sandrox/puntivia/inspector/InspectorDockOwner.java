@@ -28,7 +28,11 @@ final class InspectorDockOwner implements AutoCloseable {
     }
 
     InspectorDock create(InspectorViews ui) {
-        return new OpticalDock(ui, session, window);
+        return new OpticalDock(ui, session, window, ui.tab.length, false);
+    }
+
+    InspectorDock tasks(InspectorViews ui, int count) {
+        return new OpticalDock(ui, session, window, count, true);
     }
 
     void foreground(boolean active) { session.setEnabled(active); }
@@ -37,18 +41,20 @@ final class InspectorDockOwner implements AutoCloseable {
     private static final class OpticalDock extends InspectorDock {
         private final GlassSelection material;
         private boolean closed, opticalGesture;
-        OpticalDock(InspectorViews ui, GlassSession session, Window window) {
+        OpticalDock(InspectorViews ui, GlassSession session, Window window, int count, boolean inline) {
             super(ui);
             // The scene excludes this dock. Fluvetro checks the map texture's window,
             // protection, hardware layer and first buffer again before each recording.
-            ViewBackdrop backdrop = new ViewBackdrop(ui.scene, window, ui.canvas, true);
+            ViewBackdrop backdrop = new ViewBackdrop(inline ? ui.paper : ui.scene, window, ui.canvas, !inline);
             material = new GlassSelection(this, session, backdrop,
                     new GlassAppearance(ui.dark, ui.dockText, ui.palette.selectedInk),
-                    ui.tab.length, true, this::drawLabel);
-            material.setPriority(RecordingBudget.Priority.HIGH);
+                    count, true, this::drawLabel);
+            if (!inline) material.setPriority(RecordingBudget.Priority.HIGH);
         }
         private void drawLabel(Canvas canvas, int index) {
-            LinearLayout item = (LinearLayout) getChildAt(index);
+            View slot = getChildAt(index);
+            if (slot instanceof android.widget.TextView) { slot.draw(canvas); return; }
+            LinearLayout item = (LinearLayout) slot;
             for (int n = 0; n < item.getChildCount(); n++) {
                 View label = item.getChildAt(n);
                 int saved = canvas.save();

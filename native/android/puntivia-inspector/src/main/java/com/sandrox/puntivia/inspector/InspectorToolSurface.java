@@ -24,7 +24,6 @@ final class InspectorToolSurface extends LinearLayout {
         super(ui.context);
         this.ui = ui;
         setOrientation(VERTICAL);
-        setBackground(InspectorOptics.material(ui,InspectorOptics.Material.CANVAS,0));
         setFocusableInTouchMode(true);
         navigation = new Navigation(ui);
         navigation.setMinimumHeight(ui.dp(61));

@@ -137,6 +137,11 @@ import UIKit
         position(at: committed, animated: true)
     }
 
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if origin == nil { position(at: committed, animated: false) }
+    }
+
     override func didMoveToWindow() {
         super.didMoveToWindow()
         if window == nil { finish(at: nil) }

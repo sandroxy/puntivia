@@ -28,6 +28,8 @@ final class InspectorViews {
     final int ink, muted, accent, tint, canvas, surface, outline, controlLine, dock, dockText, selectedColor;
     final int secondaryFill, destructiveFill, disabledFill, disabledInk;
     final FrameLayout root, scene, body, mapPage, mapSlot;
+    final InspectorDockOwner dockOwner;
+    final View paper;
     final InspectorToolSurface[] toolPages = new InspectorToolSurface[4];
     private final View readingFade;
     private int navigationBottom, keyboardBottom;
@@ -65,6 +67,7 @@ final class InspectorViews {
     }
     InspectorViews(Context context, int accentColor, InspectorDockOwner dockOwner) {
         this.context = context;
+        this.dockOwner = dockOwner;
         dark = (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
         bad = dark ? 0xffef9f99 : 0xff9a302b;
@@ -94,6 +97,10 @@ final class InspectorViews {
         root = new FrameLayout(context);
         root.setBackgroundColor(canvas);
         body = new FrameLayout(context);
+        // An inline selector reads only the page paper, never its own subtree or the map.
+        paper = new View(context);
+        paper.setBackground(InspectorOptics.material(this, InspectorOptics.Material.CANVAS, 0));
+        body.addView(paper, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
         mapPage = new FrameLayout(context);
         mapSlot = new FrameLayout(context);
         mapSlot.setTag("puntivia.surface");

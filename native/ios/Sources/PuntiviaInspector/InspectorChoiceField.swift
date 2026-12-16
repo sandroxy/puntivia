@@ -19,6 +19,67 @@ private struct InspectorSheetSize: PreferenceKey {
     }
 }
 
+/// Inline choices and the root dock share the same lens, gesture arbitration and cancellation rules.
+@MainActor private struct InspectorTaskStrip: UIViewRepresentable {
+    let title: String
+    let names: [String]
+    let ids: [String]
+    let selected: Int
+    let palette: InspectorPalette
+    let choose: (Int) -> Void
+    @Environment(\.accessibilityReduceTransparency) private var solid
+
+    func makeUIView(context: Context) -> InspectorDock {
+        let strip = InspectorDock()
+        strip.axis = .horizontal
+        strip.distribution = .fillEqually
+        strip.isLayoutMarginsRelativeArrangement = true
+        strip.layoutMargins = UIEdgeInsets(top: 4, left: 4, bottom: 4, right: 4)
+        let backing = UIVisualEffectView()
+        backing.isUserInteractionEnabled = false
+        backing.clipsToBounds = true
+        backing.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        backing.frame = strip.bounds
+        strip.addSubview(backing)
+        for index in names.indices {
+            let button = UIButton(type: .system)
+            button.tag = index
+            button.addAction(UIAction { [weak strip] _ in strip?.commit?(index) }, for: .touchUpInside)
+            strip.addArrangedSubview(button)
+        }
+        strip.installLens(above: backing)
+        return strip
+    }
+
+    func updateUIView(_ strip: InspectorDock, context: Context) {
+        if let backing = strip.subviews.first(where: { $0 is UIVisualEffectView }) as? UIVisualEffectView {
+            backing.layer.cornerRadius = 28
+            InspectorGlass.apply(to: backing, solidColor: palette.dock)
+        }
+        strip.commit = choose
+        strip.updateLens(palette)
+        for case let button as UIButton in strip.arrangedSubviews {
+            let i = button.tag
+            var config = UIButton.Configuration.plain()
+            config.contentInsets = .zero
+            config.title = names[i]
+            config.titleTextAttributesTransformer = .init { incoming in
+                var attributes = incoming
+                attributes.font = InspectorStyle.text(13, i == selected ? .semibold : .regular)
+                return attributes
+            }
+            config.baseForegroundColor = i == selected ? palette.selectedInk : palette.dockText
+            button.configuration = config
+            button.accessibilityLabel = title
+            button.accessibilityValue = names[i]
+            button.accessibilityIdentifier = "puntivia.quick." + ids[i]
+            if i == selected { button.accessibilityTraits.insert(.selected) }
+            else { button.accessibilityTraits.remove(.selected) }
+        }
+        strip.position(at: selected, animated: strip.window != nil)
+    }
+}
+
 /// Enumerated choices share one sheet. Dismissal alone never writes a value.
 @MainActor struct InspectorChoiceField: View {
     typealias UI = InspectorToolComponents
@@ -35,9 +96,7 @@ private struct InspectorSheetSize: PreferenceKey {
     var embedded = false
     var taskSwitch = false
     @Environment(\.inspectorPalette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var solid
-    @Namespace private var selection
+    @Environment(\.sizeCategory) private var category
     let choose: (Int) -> Void
     @State private var presented = false
     @State private var pending: Int?
@@ -47,74 +106,48 @@ private struct InspectorSheetSize: PreferenceKey {
         presented = true
     }
 
-    @ViewBuilder private var track: some View {
-        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
-        if solid {
-            shape.fill(Color(uiColor: .pvGlassSolid))
-        } else if #available(iOS 26, *) {
-            Color.clear.glassEffect(.regular, in: shape)
-        } else {
-            InspectorMaterial(kind: .glass, radius: 28)
-        }
-    }
-
-    @ViewBuilder private var indicator: some View {
-        if #available(iOS 26, *), !solid {
-            Color.clear.glassEffect(.clear.tint(Color(uiColor: palette.accent).opacity(0.18)).interactive(), in: Capsule())
-        } else {
-            Capsule().fill(Color(uiColor: palette.selected))
-        }
-    }
-
-    private func taskRow(_ indices: Range<Int>) -> some View {
-        HStack(spacing: 0) {
-            ForEach(indices, id: \.self) { item in
-                let active = index == item
-                Button {
-                    if active { open() }
-                    else {
-                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                        choose(item)
-                    }
-                } label: {
-                    Text(names[item]).font(UI.font(13, active ? .semibold : .regular))
-                        .foregroundColor(Color(uiColor: active ? palette.selectedInk : palette.dockText))
-                        .multilineTextAlignment(.center).padding(.horizontal, 3).padding(.vertical, 6)
-                        .frame(maxWidth: .infinity, minHeight: 48, maxHeight: .infinity)
-                        .background {
-                            if active { indicator.matchedGeometryEffect(id: "task", in: selection) }
-                        }
-                        .contentShape(Rectangle())
-                }.buttonStyle(InspectorPressStyle()).accessibilityLabel(title)
-                    .accessibilityValue(names[item]).accessibilityAddTraits(active ? .isSelected : [])
-                    .accessibilityIdentifier("puntivia." + (active ? id : "quick." + ids[item]))
-            }
-        }.fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var stackedTasks: some View {
-        VStack(spacing: 0) {
-            taskRow(0..<2)
-            taskRow(2..<names.count)
-        }
+    private func selectTask(_ item: Int) {
+        guard item != index else { return }
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        choose(item)
     }
 
     private var tasks: some View {
-        Group {
-            if names.count <= 2 {
-                taskRow(names.indices)
-            } else if #available(iOS 16, *) {
-                ViewThatFits(in: .horizontal) {
-                    taskRow(names.indices)
-                    stackedTasks
-                }
-            } else if t.usesChineseLabels {
-                taskRow(names.indices)
+        let font = InspectorStyle.text(13, .semibold)
+        let widest = names.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
+        let minimum = ceil(widest + 10) * CGFloat(names.count) + 8
+        let strip = InspectorTaskStrip(title: title, names: names, ids: ids, selected: index,
+                                       palette: palette, choose: selectTask)
+            .frame(minWidth: minimum, maxWidth: .infinity).frame(height: max(56, ceil(font.lineHeight) + 24))
+        return Group {
+            if #available(iOS 16, *) {
+                ViewThatFits(in: .horizontal) { strip; wrappedChoices }
+            } else if category.isAccessibilityCategory || !t.usesChineseLabels {
+                wrappedChoices
             } else {
-                stackedTasks
+                strip
             }
-        }.padding(4).background(track)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: index)
+        }
+    }
+
+    private var wrappedChoices: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4),
+                                 count: category.isAccessibilityCategory ? 1 : 2), spacing: 4) {
+            ForEach(names.indices, id: \.self) { item in
+                let active = item == index
+                Button { selectTask(item) } label: {
+                    Text(names[item]).font(UI.font(13, active ? .semibold : .regular))
+                        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                        .foregroundColor(UI.color(active ? palette.selectedInk : palette.dockText))
+                        .padding(.horizontal, 4).padding(.vertical, 6)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .background(Capsule().fill(active ? UI.color(palette.selected) : .clear))
+                        .contentShape(Capsule())
+                }.buttonStyle(InspectorPressStyle()).accessibilityLabel(title)
+                    .accessibilityValue(names[item]).accessibilityAddTraits(active ? .isSelected : [])
+                    .accessibilityIdentifier("puntivia.quick." + ids[item])
+            }
+        }.padding(4).background(InspectorMaterial(kind: .glass, radius: 24))
     }
 
     var body: some View {

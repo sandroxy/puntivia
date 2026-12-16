@@ -347,20 +347,29 @@ final class InspectorToolLayout {
         return state;
     }
 
-    /** Tap another task directly. The active task still opens the full, cancellable list. */
+    /** A single strip can preview a drag. Reflowed choices are independent tap targets. */
     void taskChoice(int title, String id, String[] names, String[] ids, int selected,
                     java.util.function.IntConsumer change) {
-        LinearLayout group = u.column();
         android.content.res.Configuration config = u.context.getResources().getConfiguration();
-        boolean wrap = names.length >= 3 && !InspectorOptics.chinese(u)
-                && (config.screenWidthDp < 360 || config.fontScale > 1.12f);
-        group.setBackground(InspectorOptics.material(u, InspectorOptics.Material.GLASS, 28));
-        pad(group, 4, 4);
-        LinearLayout strip = u.row();
-        strip.setBaselineAligned(false);
-        group.addView(strip, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
+        int available = config.screenWidthDp - 48;
+        android.text.TextPaint measure = text("", 13, u.ink, true).getPaint();
+        boolean wrap = false;
+        for (String name : names) {
+            if (names.length > 2 && measure.measureText(name) + u.dp(8) > u.dp(available) / names.length)
+                wrap = true;
+        }
+        InspectorDock track = wrap ? null : u.dockOwner == null ? new InspectorDock(u) : u.dockOwner.tasks(u, names.length);
+        LinearLayout group = wrap ? u.column() : track;
+        group.setTag("puntivia." + id);
+        group.setElevation(0);
+        group.setBaselineAligned(false);
+        if (wrap) {
+            group.setBackground(InspectorOptics.material(u, InspectorOptics.Material.GLASS, 24));
+            pad(group, 4, 4);
+        }
+        LinearLayout strip = group;
         for (int index = 0; index < names.length; index++) {
-            if (wrap && index == 2) {
+            if (wrap && index % 2 == 0) {
                 strip = u.row();
                 strip.setBaselineAligned(false);
                 group.addView(strip, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
@@ -372,20 +381,18 @@ final class InspectorToolLayout {
             button.setMinHeight(u.dp(48));
             button.setSelected(active);
             button.setContentDescription(u.s(title) + ", " + names[index]);
+            button.setTag("puntivia.quick." + ids[index]);
+            button.setFocusable(true);
             pad(button, 3, 6);
-            tap(button, active ? id : "quick." + ids[index], () -> {
-                if (!active) { change.accept(item); return; }
-                InspectorSheet sheet = new InspectorSheet(u, u.s(title));
-                sheet.content.addView(new InspectorChoiceOptions(this, names, ids, null, selected, option -> {
-                    sheet.dialog.dismiss();
-                    if (option != selected) change.accept(option);
-                }));
-                sheet.show();
-            });
-            if (active) button.setBackground(u.shape(u.selectedColor, 24, false));
+            button.setOnClickListener(v -> { if (!active) change.accept(item); });
+            if (wrap && active) button.setBackground(u.shape(u.selectedColor, 24, false));
+            if (!active || wrap) button.setForeground(new android.graphics.drawable.RippleDrawable(
+                    android.content.res.ColorStateList.valueOf(u.dark ? 0x28ffffff : 0x16000000),
+                    null, u.shape(android.graphics.Color.WHITE, 24, false)));
             strip.addView(button, new LinearLayout.LayoutParams(0, MATCH_PARENT, 1));
         }
-        page.addView(group);
+        if (track != null) track.select(selected);
+        page.addView(group, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
     }
 
     InspectorChoiceField choice(int title, String id, String[] names, String[] ids, int selected,
