@@ -1071,7 +1071,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         ui.routeJourney.removeAllViews(); ui.routeTimeline.removeAllViews();
         ui.routeJourney.setVisibility(route != null && route.mode == pv_plan_transit ? View.VISIBLE : View.GONE);
         ui.routeTimeline.setVisibility(route == null ? View.GONE : View.VISIBLE);
-        InspectorActionButton.style(ui.primary, ui, route == null, false, 10, InspectorActionButton.Elevation.EMBEDDED);
+        InspectorActionButton.style(ui.primary, ui, route == null, false, 10, InspectorActionButton.Elevation.ON_FACE);
         if (route == null) return;
         InspectorRouteCards views = new InspectorRouteCards(this, new InspectorToolLayout(ui, ui.toolPages[0]));
         ui.routeJourney.addView(views.journey(route)); ui.routeTimeline.addView(views.timeline(route));

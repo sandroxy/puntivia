@@ -192,6 +192,9 @@ final class InspectorToolLayout {
         page.removeView(second);
         LinearLayout pair = u.row();
         pair.setGravity(Gravity.CENTER_VERTICAL);
+        pair.setBackground(InspectorOptics.material(u, InspectorOptics.Material.FACE, 20));
+        pair.setPadding(u.dp(14), u.dp(4), u.dp(12), u.dp(4));
+        second.setBackground(null);
         LinearLayout points = new LinearLayout(u.context) {
             final android.graphics.Paint pen = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
             @Override protected void dispatchDraw(android.graphics.Canvas canvas) {
@@ -218,7 +221,7 @@ final class InspectorToolLayout {
         button.setPadding(u.dp(13), u.dp(13), u.dp(13), u.dp(13));
         button.setContentDescription(u.s(pv_swap_endpoints));
         tap(button, id, swap);
-        InspectorActionButton.style(button, u, false, false, 24, InspectorActionButton.Elevation.EMBEDDED);
+        InspectorActionButton.style(button, u, false, false, 24, InspectorActionButton.Elevation.ON_FACE);
         pair.addView(button, u.square(48));
         page.addView(pair);
     }

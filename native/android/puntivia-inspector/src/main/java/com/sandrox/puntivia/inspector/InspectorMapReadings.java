@@ -50,7 +50,7 @@ final class InspectorMapReadings {
         }
         coordinateValues.addView(words, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
         copy = u.icon(R.drawable.pv_copy, u.ink); copy.setPadding(u.dp(14), u.dp(14), u.dp(14), u.dp(14));
-        InspectorActionButton.style(copy,u,false,false,10,InspectorActionButton.Elevation.EMBEDDED); copy.setFocusable(true);
+        InspectorActionButton.style(copy,u,false,false,10,InspectorActionButton.Elevation.ON_FACE); copy.setFocusable(true);
         copy.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         coordinateValues.addView(copy, u.square(48)); coordinates.addView(coordinateValues);
         empty = u.text(13, u.muted, false); empty.setText(pv_no_fix);
@@ -70,7 +70,7 @@ final class InspectorMapReadings {
         rangeActions.addView(rangeLabel,new LinearLayout.LayoutParams(0,WRAP_CONTENT,1));
         radius = u.text(13,u.accent,true); radius.setGravity(Gravity.CENTER); radius.setMinHeight(u.dp(48)); radius.setPadding(u.dp(8),0,u.dp(8),0);
         u.makeAction(radius,"radiusValue",10,android.graphics.Color.TRANSPARENT);
-        InspectorActionButton.style(radius,u,false,false,10,InspectorActionButton.Elevation.EMBEDDED); rangeActions.addView(radius);
+        InspectorActionButton.style(radius,u,false,false,10,InspectorActionButton.Elevation.ON_FACE); rangeActions.addView(radius);
         range = new InspectorSwitch(u); range.setTag("puntivia.rangeToggle"); range.setContentDescription(u.s(pv_map_reference_range));
         LinearLayout.LayoutParams switchBounds = new LinearLayout.LayoutParams(WRAP_CONTENT,WRAP_CONTENT); switchBounds.leftMargin = u.dp(12);
         rangeActions.addView(range,switchBounds);
@@ -80,7 +80,7 @@ final class InspectorMapReadings {
         }
         nearby = button(pv_map_search_nearby, "nearby");
         route = button(pv_map_point_route, "routeFromPoint");
-        InspectorActionButton.style(route, u, true, false, 10, InspectorActionButton.Elevation.EMBEDDED);
+        InspectorActionButton.style(route, u, true, false, 10, InspectorActionButton.Elevation.ON_FACE);
         star = button(pv_star_point, "starPoint");
         placeActions = u.row();
         for (TextView action : new TextView[]{route, nearby, star}) {
@@ -101,7 +101,7 @@ final class InspectorMapReadings {
         TextView button = u.text(13, u.ink, true); button.setText(text); button.setTag("puntivia." + tag);
         button.setGravity(Gravity.CENTER); button.setMinHeight(u.dp(48)); button.setFocusable(true);
         button.setPadding(u.dp(10), u.dp(9), u.dp(10), u.dp(9));
-        InspectorActionButton.style(button, u, false, false, 10, InspectorActionButton.Elevation.EMBEDDED);
+        InspectorActionButton.style(button, u, false, false, 10, InspectorActionButton.Elevation.ON_FACE);
         return button;
     }
     private void add(View view) {

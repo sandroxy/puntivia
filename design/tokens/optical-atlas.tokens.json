@@ -214,6 +214,32 @@
         },
         "$description": "次级操作衬底"
       },
+      "onFaceFill": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.25098,
+            0.34902,
+            0.352941
+          ],
+          "alpha": 1
+        },
+        "$description": "读数面板上的次级操作衬底"
+      },
+      "pressedFill": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.321569,
+            0.423529,
+            0.431373
+          ],
+          "alpha": 1
+        },
+        "$description": "次级操作按下时的衬底"
+      },
       "destructiveFill": {
         "$type": "color",
         "$value": {
@@ -689,6 +715,32 @@
           "alpha": 1
         },
         "$description": "次级操作衬底"
+      },
+      "onFaceFill": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.968627,
+            0.972549,
+            0.937255
+          ],
+          "alpha": 1
+        },
+        "$description": "读数面板上的次级操作衬底"
+      },
+      "pressedFill": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.67451,
+            0.776471,
+            0.74902
+          ],
+          "alpha": 1
+        },
+        "$description": "次级操作按下时的衬底"
       },
       "destructiveFill": {
         "$type": "color",
@@ -2331,7 +2383,7 @@
   "motion": {
     "pressedScale": {
       "$type": "number",
-      "$value": 0.985,
+      "$value": 0.965,
       "$description": "仅独立按钮；列表行不缩放。"
     }
   }

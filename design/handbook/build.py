@@ -53,7 +53,7 @@ def specimens(tokens,manifest):
     palette=[]
     for mode,label in [('dark','深色'),('light','浅色')]:
         swatches=[]
-        for name in ['environmentTop','canvas','environmentBottom','ambient','faceStart','face','faceEnd','reflection','etch','switchOn','surface','raised','paper','ink','secondary','action','secondaryFill','destructiveFill','disabledFill','disabledInk','glassInk','glassSelected','glassSolid','danger','warning','success','info','controlLine','highlight']:
+        for name in ['environmentTop','canvas','environmentBottom','ambient','faceStart','face','faceEnd','reflection','etch','switchOn','surface','raised','paper','ink','secondary','action','secondaryFill','onFaceFill','pressedFill','destructiveFill','disabledFill','disabledInk','glassInk','glassSelected','glassSolid','danger','warning','success','info','controlLine','highlight']:
             key=f'color.{mode}.{name}'
             swatches.append(f'<div class="swatch"><span style="background:{tokens.display(key)}"></span><strong>{name}</strong><code>{tokens.display(key)}</code></div>')
         palette.append(f'<div class="palette-set" data-appearance="{mode}"><h3>{label} / {mode}</h3><div class="swatches">'+''.join(swatches)+'</div></div>')

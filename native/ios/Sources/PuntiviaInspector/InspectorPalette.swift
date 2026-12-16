@@ -42,7 +42,7 @@ extension UIColor {
 
 /// Primary actions use the accent. Secondary and disabled actions each own their fill and ink.
 struct InspectorButtonSurface: ViewModifier {
-  enum Elevation { case raised, navigation, embedded }
+  enum Elevation { case raised, navigation, embedded, onFace }
   @Environment(\.inspectorPalette) private var palette
   @Environment(\.isEnabled) private var enabled
   @Environment(\.inspectorPressed) private var pressed
@@ -52,9 +52,10 @@ struct InspectorButtonSurface: ViewModifier {
   var elevation: Elevation = .raised
   func body(content: Content) -> some View {
     let color = destructive ? UIColor.pvDestructive : palette.accent
-    let fill: UIColor = !enabled ? .pvDisabledFill : primary ? color : destructive ? .pvDestructiveFill : .pvSecondaryFill
+    let secondary: UIColor = pressed ? .pvPressedFill : elevation == .onFace ? .pvOnFaceFill : .pvSecondaryFill
+    let fill: UIColor = !enabled ? .pvDisabledFill : primary ? color : destructive ? .pvDestructiveFill : secondary
     let ink: UIColor = !enabled ? .pvDisabledInk : primary ? color.pvForeground : destructive ? .pvDestructive : .pvInk
-    let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+    let shape = RoundedRectangle(cornerRadius: radius, style: radius == 24 ? .circular : .continuous)
     let navigation = elevation != .raised
     content.foregroundColor(Color(uiColor: ink))
       .clipShape(shape)
@@ -69,6 +70,7 @@ struct InspectorButtonSurface: ViewModifier {
                   radius: navigation ? (pressed ? 0.5 : 1.5) : (pressed ? 1 : 4),
                   x: 0, y: navigation ? (pressed ? 0 : 0.5) : (pressed ? 1 : 2))
       }
+      .overlay(shape.fill(Color.primary.opacity(enabled && pressed && (primary || destructive) ? 0.10 : 0)).allowsHitTesting(false))
       .contentShape(shape)
   }
 }
@@ -94,7 +96,7 @@ struct InspectorPressStyle: ButtonStyle {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.isEnabled) private var enabled
   @ViewBuilder func makeBody(configuration: Configuration) -> some View {
-    let scale = configuration.isPressed && enabled && !reduceMotion ? 0.985 : 1.0
+    let scale = configuration.isPressed && enabled && !reduceMotion ? 0.965 : 1.0
     // A filter on the entire label would recolor even an explicit disabled surface.
     let label = configuration.label.environment(\.inspectorPressed, configuration.isPressed && enabled)
     if #available(iOS 17.0, *) {

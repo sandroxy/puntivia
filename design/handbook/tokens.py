@@ -113,7 +113,7 @@ class Tokens:
     def contrast_rows(self):
         rows=[]
         for mode in ("dark","light"):
-            pairs = [("ink","canvas"),("ink","surface"),("secondary","surface"),("muted","surface"),("onAction","action"),("ink","secondaryFill"),("danger","destructiveFill"),("onSwitch","switchOn"),("onPaper","paper"),("danger","surface"),("warning","surface"),("success","surface"),("info","surface"),("glassInk","glassSolid"),("glassSelected","glassSolidSelected")]
+            pairs = [("ink","canvas"),("ink","surface"),("secondary","surface"),("muted","surface"),("onAction","action"),("ink","secondaryFill"),("ink","onFaceFill"),("ink","pressedFill"),("danger","destructiveFill"),("onSwitch","switchOn"),("onPaper","paper"),("danger","surface"),("warning","surface"),("success","surface"),("info","surface"),("glassInk","glassSolid"),("glassSelected","glassSolidSelected")]
             pairs += [(ink,bg) for ink in ('ink','secondary','muted','etch') for bg in ('environmentTop','environmentBottom','faceStart','face','faceEnd')]
             for fg,bg in pairs:
                 ratio=self.contrast(f"color.{mode}.{fg}",f"color.{mode}.{bg}")

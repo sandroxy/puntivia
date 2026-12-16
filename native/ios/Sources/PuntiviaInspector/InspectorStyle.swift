@@ -39,6 +39,8 @@ extension UIColor {
   static let pvInfo = themed(0x245C6F, 0xA3CEDC)
   static let pvLine = themed(0xB8C8C4, 0x39494A)
   static let pvSecondaryFill = themed(0xCEDDD8, 0x34474C)
+  static let pvOnFaceFill = themed(0xF7F8EF, 0x40595A)
+  static let pvPressedFill = themed(0xACC6BF, 0x526C6E)
   static let pvDestructiveFill = themed(0xF4DFDB, 0x452E30)
   static let pvDisabledFill = themed(0xE4E7E4, 0x222E31)
   static let pvDisabledInk = themed(0x7B8884, 0x72807D)
@@ -160,7 +162,7 @@ extension UIColor {
     button.layer.shadowOffset = CGSize(width: 0, height: pressed ? 1 : 2)
   }
 
-  static func action(_ button: UIButton, primary: Bool = false, radius: CGFloat = 10, fontSize: CGFloat = 14, elevated: Bool = true, glass: Bool = false) {
+  static func action(_ button: UIButton, primary: Bool = false, radius: CGFloat = 10, fontSize: CGFloat = 14, elevated: Bool = true, glass: Bool = false, onFace: Bool = false) {
     button.clipsToBounds = false; button.layer.cornerRadius = radius; button.layer.cornerCurve = .continuous
     button.configurationUpdateHandler = { control in
       let accent = control.tintColor ?? .pvAccent
@@ -168,7 +170,9 @@ extension UIColor {
       if !control.isEnabled { control.transform = .identity }
       elevation(control, active: !inactive, pressed: control.isHighlighted)
       if !elevated || !primary { control.layer.shadowOpacity = 0 }
-      let fill: UIColor = inactive ? .pvDisabledFill : primary ? accent : glass ? .clear : .pvSecondaryFill
+      let idle: UIColor = onFace ? .pvOnFaceFill : .pvSecondaryFill
+      let secondary: UIColor = control.isHighlighted ? .pvPressedFill : idle
+      let fill: UIColor = inactive ? .pvDisabledFill : primary ? accent : glass ? .clear : secondary
       let ink: UIColor = inactive ? .pvDisabledInk : primary ? accent.pvForeground : .pvInk
       var config = control.configuration ?? .plain()
       config.baseBackgroundColor = fill; config.baseForegroundColor = ink
@@ -193,7 +197,7 @@ extension UIColor {
         guard let control = action.sender as? UIButton else { return }
         UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.10,
                        delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]) {
-          control.transform = pressed && control.isEnabled && !UIAccessibility.isReduceMotionEnabled ? .init(scaleX: 0.985, y: 0.985) : .identity
+          control.transform = pressed && control.isEnabled && !UIAccessibility.isReduceMotionEnabled ? .init(scaleX: 0.965, y: 0.965) : .identity
         }
       }, for: events)
     }

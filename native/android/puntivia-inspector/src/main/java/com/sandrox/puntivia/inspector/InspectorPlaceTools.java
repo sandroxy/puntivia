@@ -105,11 +105,24 @@ final class InspectorPlaceTools {
         LinearLayout group=layout.panel();
         InspectorToolLayout.Row entry = layout.row(group, id, s(title), place == null ? s(pv_place_choose) : place.title() + (place.detail().isEmpty() ? "" : "\n" + place.detail()),
             R.drawable.pv_chevron, () -> pick(id, s(pickerTitle), place, callback));
-        if (place != null) {
-            entry.name.setTextColor(layout.u.sub);
-            entry.name.setTextSize(12);
-            entry.hint.setTextColor(layout.u.ink);
-            entry.hint.setTextSize(17);
+        entry.name.setTextColor(layout.u.sub);
+        entry.name.setTextSize(12);
+        entry.name.setTypeface(android.graphics.Typeface.DEFAULT);
+        entry.hint.setTextSize(17);
+        entry.hint.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        entry.hint.setTextColor(place == null ? layout.u.accent : layout.u.ink);
+        entry.view.setMinimumHeight(layout.u.dp(72));
+        if (place != null && place.name.isEmpty() && place.address.isEmpty()) {
+            entry.hint.setTextSize(14);
+            entry.hint.setText(String.format(java.util.Locale.ROOT, "%s   %.8f°\n%s   %.8f°",
+                s(pv_longitude), place.point.longitude, s(pv_latitude), place.point.latitude));
+        } else if (place != null && !place.detail().isEmpty()) {
+            // Keep the address readable without letting a long street name compete with the place.
+            android.text.SpannableString value = new android.text.SpannableString(place.title() + "\n" + place.detail());
+            int start = place.title().length() + 1;
+            value.setSpan(new android.text.style.RelativeSizeSpan(13f / 17f), start, value.length(), 0);
+            value.setSpan(new android.text.style.ForegroundColorSpan(layout.u.sub), start, value.length(), 0);
+            entry.hint.setText(value);
         }
         return group;
     }

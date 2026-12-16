@@ -3,9 +3,10 @@ import UIKit
 /// Shared action states keep the accent unchanged and feedback inside one explicit shape.
 @MainActor final class InspectorActionButton: UIButton {
   private let primary: Bool
-  private let elevated: Bool, iconOnly: Bool
-  init(primary: Bool = true, compact: Bool = false, elevated: Bool = true, iconOnly: Bool = false) {
+  private let elevated: Bool, iconOnly: Bool, onFace: Bool, destructive: Bool
+  init(primary: Bool = true, compact: Bool = false, elevated: Bool = true, iconOnly: Bool = false, onFace: Bool = false, destructive: Bool = false) {
     self.primary = primary
+    self.onFace = onFace; self.destructive = destructive
     self.elevated = elevated; self.iconOnly = iconOnly
     super.init(frame: .zero)
     titleLabel?.font = InspectorStyle.text(15, .semibold)
@@ -25,7 +26,7 @@ import UIKit
       guard isHighlighted != oldValue else { return }
       let changes = {
         self.transform = self.isHighlighted && self.isEnabled && !UIAccessibility.isReduceMotionEnabled
-          ? CGAffineTransform(scaleX: 0.985, y: 0.985) : .identity
+          ? CGAffineTransform(scaleX: 0.965, y: 0.965) : .identity
         self.updateColors()
       }
       UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.10,
@@ -45,11 +46,15 @@ import UIKit
   }
   private func updateColors() {
     let accent = (tintColor ?? .pvAccent).resolvedColor(with: traitCollection)
-    let foreground: UIColor = primary ? accent.pvForeground : .pvInk
+    let foreground: UIColor = primary ? accent.pvForeground : destructive ? .pvDestructive : .pvInk
     setTitleColor(foreground, for: .normal); setTitleColor(foreground, for: .highlighted)
     setTitleColor(.pvDisabledInk, for: .disabled)
     imageView?.tintColor = isEnabled ? foreground : .pvDisabledInk
-    backgroundColor = iconOnly ? (isHighlighted && isEnabled ? .pvSecondaryFill : .clear) : !isEnabled ? .pvDisabledFill : primary ? accent : .pvSecondaryFill
+    let base: UIColor = primary ? accent : destructive ? .pvDestructiveFill : onFace ? .pvOnFaceFill : .pvSecondaryFill
+    if !isEnabled { backgroundColor = iconOnly ? .clear : .pvDisabledFill }
+    else if iconOnly { backgroundColor = isHighlighted ? .pvPressedFill : .clear }
+    else if isHighlighted && !primary && !destructive { backgroundColor = .pvPressedFill }
+    else { backgroundColor = base }
     InspectorStyle.elevation(self, active: isEnabled && elevated && primary, pressed: isHighlighted)
     layer.borderWidth = isEnabled && isFocused ? 2 : 0
     layer.borderColor = accent.cgColor

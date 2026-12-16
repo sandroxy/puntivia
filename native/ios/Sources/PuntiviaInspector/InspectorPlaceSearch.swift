@@ -283,14 +283,16 @@ import SwiftUI
       Button(action: swap) {
         Image(systemName: "arrow.up.arrow.down").font(InspectorToolComponents.font(20, .medium))
           .frame(width: 48, height: 48).contentShape(Circle())
-          .modifier(InspectorButtonSurface(radius: 24, elevation: .embedded))
-      }.buttonStyle(InspectorRowStyle()).foregroundColor(Color(uiColor: first.screen.owner.display.accent))
+          .modifier(InspectorButtonSurface(radius: 24, elevation: .onFace))
+      }.buttonStyle(InspectorPressStyle())
         .accessibilityLabel(first.screen.t("swap_endpoints")).accessibilityIdentifier("puntivia." + id)
     }
+    .padding(.leading, 14).padding(.trailing, 12).padding(.vertical, 4)
+    .background(InspectorMaterial(kind: .face, radius: 20))
   }
 
   private func endpoint(_ row: InspectorPlaceRow, start: Bool) -> some View {
-    row.padding(.leading, 26).background(alignment: .leading) {
+    row.control.toolPanel(border: start).padding(.leading, 26).background(alignment: .leading) {
       Canvas { context, size in
         let center = size.height / 2
         let ink = GraphicsContext.Shading.color(Color(uiColor: .pvEtch))
@@ -311,25 +313,39 @@ import SwiftUI
   let place: InspectorPlace?
   var pickerTitle: String? = nil
   let choose: (InspectorPlace) -> Void
-  var body: some View {
+  private func axis(_ label: String, _ value: Double) -> some View {
+    HStack(spacing: 8) {
+      Text(screen.t(label)).foregroundColor(Color(uiColor: .pvSub))
+      Text(String(format: "%.8f°", locale: Locale(identifier: "en_US_POSIX"), value))
+        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.75).layoutPriority(1)
+    }.font(InspectorToolComponents.font(14, .medium))
+  }
+  var body: some View { control.toolPanel() }
+  var control: some View {
     Button {
       screen.pickPlace(id: id, title: pickerTitle ?? title, place: place, choose: choose)
     } label: {
-      if let place {
-        HStack {
-          VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(InspectorToolComponents.font(12)).foregroundColor(Color(uiColor: .pvSub))
-            Text(place.title).font(InspectorToolComponents.font(17, .medium))
+      HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 4) {
+          Text(title).font(InspectorToolComponents.font(12)).foregroundColor(Color(uiColor: .pvSub))
+          if let place {
+            if place.name.isEmpty && place.address.isEmpty {
+              axis("longitude", place.longitude)
+              axis("latitude", place.latitude)
+            } else {
+              Text(place.title).font(InspectorToolComponents.font(17, .medium))
+            }
             if !place.detail.isEmpty {
               Text(place.detail).font(InspectorToolComponents.font(13)).foregroundColor(Color(uiColor: .pvSub))
             }
-          }.frame(maxWidth: .infinity, alignment: .leading)
-          InspectorToolComponents.icon("chevron", 12).foregroundColor(Color(uiColor: .pvSub))
-        }.padding(.vertical, 12).frame(minHeight: 64).contentShape(Rectangle())
-      } else {
-        InspectorToolComponents.row(title, hint: screen.t("place_choose"), icon: "chevron")
-      }
-    }.buttonStyle(InspectorRowStyle()).toolPanel().accessibilityElement(children: .combine)
+          } else {
+            Text(screen.t("place_choose")).font(InspectorToolComponents.font(17, .medium))
+              .foregroundColor(Color(uiColor: screen.owner.display.accent))
+          }
+        }.frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+        InspectorToolComponents.icon("chevron", 12).foregroundColor(Color(uiColor: .pvSub))
+      }.padding(.vertical, 12).frame(minHeight: 72).contentShape(Rectangle())
+    }.buttonStyle(InspectorRowStyle()).accessibilityElement(children: .combine)
       .accessibilityIdentifier("puntivia." + id)
   }
 }

@@ -26,7 +26,7 @@ final class InspectorViews {
     final int pane, sub, wash, success, bad;
     final InspectorPalette palette;
     final int ink, muted, accent, tint, canvas, surface, outline, controlLine, dock, dockText, selectedColor;
-    final int secondaryFill, destructiveFill, disabledFill, disabledInk;
+    final int secondaryFill, onFaceFill, destructiveFill, disabledFill, disabledInk;
     final FrameLayout root, scene, body, mapPage, mapSlot;
     final InspectorDockOwner dockOwner;
     final View paper;
@@ -74,6 +74,7 @@ final class InspectorViews {
         pane = dark ? 0xff1c2b30 : 0xfff5f6f0;
         wash = dark ? 0xff27383d : 0xffdce6e2;
         secondaryFill = dark ? 0xff34474c : 0xffceddd8;
+        onFaceFill = dark ? 0xff40595a : 0xfff7f8ef;
         destructiveFill = dark ? 0xff452e30 : 0xfff4dfdb;
         disabledFill = dark ? 0xff222e31 : 0xffe4e7e4;
         disabledInk = dark ? 0xff72807d : 0xff7b8884;
@@ -285,8 +286,8 @@ final class InspectorViews {
         detailContent.addView(geometryTest, testBounds);geometryTest.setVisibility(View.GONE);
         geometryActions=row();geometryActions.setPadding(shadowGutter,dp(10),shadowGutter,0);geometryActions.setVisibility(View.GONE);
         geometryEdit=button(pv_drawing_edit,"editSelectedObject",null);geometryRemove=button(pv_remove_object,"removeSelectedObject",null);
-        InspectorActionButton.style(geometryEdit,this,false,false,10,InspectorActionButton.Elevation.EMBEDDED);
-        InspectorActionButton.style(geometryRemove,this,false,true,10,InspectorActionButton.Elevation.EMBEDDED);
+        InspectorActionButton.style(geometryEdit,this,false,false,10,InspectorActionButton.Elevation.ON_FACE);
+        InspectorActionButton.style(geometryRemove,this,false,true,10,InspectorActionButton.Elevation.ON_FACE);
         for (TextView action : new TextView[]{geometryEdit, geometryRemove}) { action.setTextSize(13); action.setPadding(dp(8),dp(10),dp(8),dp(10)); }
         LinearLayout.LayoutParams editing = new LinearLayout.LayoutParams(0, MATCH_PARENT, 1); editing.leftMargin=dp(8); geometryActions.addView(geometryEdit,editing);
         LinearLayout.LayoutParams removal=new LinearLayout.LayoutParams(0,-2,1);removal.leftMargin=dp(8);geometryActions.addView(geometryRemove,removal);detailContent.addView(geometryActions);
@@ -357,7 +358,7 @@ final class InspectorViews {
         drawingCancel = button(pv_cancel, "mapCancelGeometry", () -> {});
         drawingAdd = button(pv_add_center, "addCenter", () -> {});
         drawingUndo = button(pv_undo_vertex, "undoVertex", () -> {});
-        InspectorActionButton.style(drawingAdd, this, false, false, 10,InspectorActionButton.Elevation.EMBEDDED);
+        InspectorActionButton.style(drawingAdd, this, false, false, 10,InspectorActionButton.Elevation.ON_FACE);
         InspectorActionButton.style(drawingSave, this, true, false, 22,InspectorActionButton.Elevation.NAVIGATION);
         InspectorMapActions.drawingAction(this, drawingCancel);
         InspectorMapActions.drawingAction(this, drawingUndo);
@@ -371,7 +372,7 @@ final class InspectorViews {
         drawingPanel.addView(actions);
         LinearLayout properties = row();
         drawingVertices = button(pv_drawing_adjust_vertex, "drawingVertices", () -> {});
-        InspectorActionButton.style(drawingVertices,this,false,false,10,InspectorActionButton.Elevation.EMBEDDED);
+        InspectorActionButton.style(drawingVertices,this,false,false,10,InspectorActionButton.Elevation.ON_FACE);
         drawingVertices.setBackgroundColor(android.graphics.Color.TRANSPARENT);drawingVertices.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);drawingVertices.setPadding(0,0,0,0);
         android.graphics.drawable.Drawable disclosure=context.getDrawable(R.drawable.pv_down);disclosure.setTint(accent);disclosure.setBounds(0,0,dp(14),dp(14));drawingVertices.setCompoundDrawables(null,null,disclosure,null);
         properties.addView(drawingVertices,new LinearLayout.LayoutParams(0,-2,1));

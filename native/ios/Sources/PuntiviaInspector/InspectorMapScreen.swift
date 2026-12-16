@@ -36,8 +36,8 @@ import SwiftUI
     private let drawingRename = InspectorActionButton(primary: false, compact: true, elevated: false, iconOnly: true)
     private let geometryActions = UIStackView()
     private let geometryTest = UIButton(type: .system)
-    private let geometryEdit = InspectorActionButton(primary: false, compact: true, elevated: false)
-    private let geometryRemove = InspectorActionButton(primary: false, compact: true, elevated: false)
+    private let geometryEdit = InspectorActionButton(primary: false, compact: true, elevated: false, onFace: true)
+    private let geometryRemove = InspectorActionButton(primary: false, compact: true, elevated: false, destructive: true)
     private var renderedSelection: GeoPoint?
     private var geometryAccent: UIColor?
     private lazy var starMap = InspectorStarMap(owner: owner, protectedIDs: { [weak self] in
@@ -195,7 +195,6 @@ import SwiftUI
             button.contentEdgeInsets = .init(top: 10, left: 8, bottom: 10, right: 8)
             geometryActions.addArrangedSubview(button)
         }
-        geometryRemove.tintColor = .pvDestructive
         geometryEdit.addAction(UIAction { [weak self] _ in
             guard let self, let shape = self.context.shape else { return }
             self.owner.mapTools(for: .mapLab).editDrawing(shape)
@@ -993,7 +992,7 @@ import SwiftUI
             InspectorStyle.capsule(drawingSave, title: t(drawing.starID == nil ? "drawing_done" : "save"), symbol: "check", primary: true)
             InspectorStyle.capsule(drawingCancel, title: t("cancel"), symbol: "close")
             InspectorStyle.capsule(drawingAdd, title: t(drawing.kind == .circle ? (drawing.vertices.isEmpty ? "circle_set_center" : "circle_move_center") : drawing.editingVertex == nil ? "add_center" : "drawing_replace_vertex"), symbol: "target")
-            InspectorStyle.action(drawingAdd, radius: 10, fontSize: 13, elevated: false)
+            InspectorStyle.action(drawingAdd, radius: 10, fontSize: 13, elevated: false, onFace: true)
             InspectorStyle.capsule(drawingUndo, title: t("undo_vertex"), symbol: "undo")
             drawingSave.isEnabled = !drawing.savingDrawing && (drawing.kind == .point ? map?.isReady == true : drawing.vertices.count >= drawing.kind.minimumPoints && (drawing.kind != .circle || drawing.circleRadius != nil))
             drawingCancel.isEnabled = !drawing.savingDrawing
@@ -1161,7 +1160,7 @@ import SwiftUI
         if let cta, sheet.primary.configuration?.title != t(cta) {
             var action = UIButton.Configuration.plain(); action.title = t(cta)
             action.titleTextAttributesTransformer = .init { a in var b = a; b.font = InspectorStyle.text(13, .semibold); return b }; sheet.primary.configuration = action
-            InspectorStyle.action(sheet.primary, primary: route == nil, fontSize: 13, elevated: false)
+            InspectorStyle.action(sheet.primary, primary: route == nil, fontSize: 13, elevated: false, onFace: true)
         }
         updateCompass()
     }

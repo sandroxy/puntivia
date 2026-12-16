@@ -3,12 +3,12 @@ import UIKit
 
 /// Short observations are readable without another action inside the expanded map card.
 @MainActor final class InspectorMapReadings {
-  let star = InspectorActionButton(primary: false, compact: true, elevated: false)
-  let nearby = InspectorActionButton(primary: false, compact: true, elevated: false), caption = UILabel()
-  let route = InspectorActionButton(compact: true, elevated: false)
-  let content = UIStackView(), coordinate = UIStackView(), copy = InspectorActionButton(primary: false, compact: true, elevated: false)
+  let star = InspectorActionButton(primary: false, compact: true, elevated: false, onFace: true)
+  let nearby = InspectorActionButton(primary: false, compact: true, elevated: false, onFace: true), caption = UILabel()
+  let route = InspectorActionButton(compact: true, elevated: false, onFace: true)
+  let content = UIStackView(), coordinate = UIStackView(), copy = InspectorActionButton(primary: false, compact: true, elevated: false, onFace: true)
   let addressLink = UIButton(type: .system)
-  let address = InspectorAddressView(), radius = InspectorActionButton(primary: false, compact: true, elevated: false), range = UISwitch()
+  let address = InspectorAddressView(), radius = InspectorActionButton(primary: false, compact: true, elevated: false, onFace: true), range = UISwitch()
   private let rangeLabel = UILabel()
   private let rangeActions = UIStackView(), placeActions = UIStackView()
   private let coordinateLines = UIStackView()

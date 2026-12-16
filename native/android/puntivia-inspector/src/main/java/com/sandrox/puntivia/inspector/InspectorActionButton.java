@@ -17,7 +17,7 @@ import android.widget.Button;
 /** Shared action states keep the accent unchanged and clip feedback to the visible outline. */
 final class InspectorActionButton extends Button {
     enum Elevation {
-        RAISED(3, 1), NAVIGATION(1, 0), EMBEDDED(0, 0);
+        RAISED(3, 1), NAVIGATION(1, 0), EMBEDDED(0, 0), ON_FACE(1, 0);
         final int restingDp, pressedDp;
         Elevation(int restingDp, int pressedDp) { this.restingDp = restingDp; this.pressedDp = pressedDp; }
     }
@@ -56,10 +56,12 @@ final class InspectorActionButton extends Button {
             ((ImageView) control).clearColorFilter();
             ((ImageView) control).setImageTintList(ink);
         }
-        int backing = primary ? color : destructive ? ui.destructiveFill : ui.secondaryFill;
+        boolean onFace = elevation == Elevation.ON_FACE;
+        int backing = primary ? color : destructive ? ui.destructiveFill : onFace ? ui.onFaceFill : ui.secondaryFill;
+        int pressed = primary || destructive ? backing : ui.dark ? 0xff526c6e : 0xffacc6bf;
         android.graphics.drawable.GradientDrawable fill = ui.shape(backing, radius, false);
-        fill.setColor(new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled}, new int[]{}},
-                new int[]{ui.disabledFill, backing}));
+        fill.setColor(new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled},
+                new int[]{android.R.attr.state_pressed}, new int[]{}}, new int[]{ui.disabledFill, pressed, backing}));
         fill.setStroke(ui.dp(2), new ColorStateList(new int[][]{
                 new int[]{android.R.attr.state_enabled, android.R.attr.state_focused}, new int[]{}},
                 new int[]{ui.accent, Color.TRANSPARENT}));
@@ -74,8 +76,8 @@ final class InspectorActionButton extends Button {
         }
         StateListAnimator states = new StateListAnimator();
         states.addState(new int[]{-android.R.attr.state_enabled}, feedback(control, 1f, 0));
-        states.addState(new int[]{android.R.attr.state_enabled, android.R.attr.state_pressed}, feedback(control, .985f, primary ? ui.dp(elevation.pressedDp) : 0));
-        states.addState(new int[]{}, feedback(control, 1f, primary ? ui.dp(elevation.restingDp) : 0));
+        states.addState(new int[]{android.R.attr.state_enabled, android.R.attr.state_pressed}, feedback(control, .965f, primary ? ui.dp(elevation.pressedDp) : 0));
+        states.addState(new int[]{}, feedback(control, 1f, primary || onFace ? ui.dp(elevation.restingDp) : 0));
         control.setStateListAnimator(states);
     }
 
@@ -88,8 +90,7 @@ final class InspectorActionButton extends Button {
     }
 
     static void dialog(Button button, InspectorViews ui, boolean primary, boolean destructive) {
-        boolean filled = primary && !destructive;
-        style(button, ui, filled, destructive, 10, Elevation.EMBEDDED);
+        style(button, ui, primary, destructive, 10, Elevation.EMBEDDED);
         button.setAllCaps(false); button.setTextSize(16); button.setLetterSpacing(0);
         button.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         button.setMinWidth(0); button.setMinimumWidth(0);
