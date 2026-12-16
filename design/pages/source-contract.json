@@ -1,7 +1,7 @@
 {
   "purpose": "功能源变更时要求重新审阅对应页面概念；这项校验不代替原生行为验收。",
   "files": {
-    "native/android/puntivia-inspector/src/fluvetro/java/com/sandrox/puntivia/inspector/InspectorDockOwner.java": "dce58e1d5d20e778704ca95bda3ef085814a3283d3b10f1ad6b024a0850c6a38",
+    "native/android/puntivia-inspector/src/fluvetro/java/com/sandrox/puntivia/inspector/InspectorDockOwner.java": "26e2354ab9c6f208046de0f0ca84274561526c01b8262cfe75480cc495efffff",
     "native/android/puntivia-inspector/src/main/assets/place-categories.json": "afc65fe0fb70baf0780d562dc63a2c28dc2735255d2716baa541796d857b4d7d",
     "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorAccessPage.java": "16c47ba686a14bc68bfe25a000da73aef3d233c3d7dff1ca52ec0574cc319442",
     "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorBackgroundPage.java": "4f91e7d43232b0b09e71ba43731a524442bc8d2f007f8e4e3f31b03c47fa6f0a",
@@ -10,7 +10,7 @@
     "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorCoordinateTools.java": "57a28ea1e71619397b0bd065f35fa1350264f520fff4c66a9ca1e88ac146391c",
     "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDialog.java": "053e240664b0a697b4cec8d528fa2fdf91b5fb0d43716a1f3305ae67e82f13fc",
     "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDisplay.java": "b60ca5fa407c5ed8424ff9b525a09a719821714a422fa70bf922a4bbe104df3e",
-    "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDock.java": "95bf9502d6ddd7b02dea35ece94d56be510f8305172dab1855c96f7f305fc1d4",
+    "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDock.java": "aa09cd21bad3ee43bc5aa1f064d30e4d4e686116d026c5bd6718b06c21bddee6",
     "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawing.java": "142c6ee168cc40464c1103d9e1faef5705cdc866d3315cbbcca6fcc2875daad5",
     "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGeofencePage.java": "5626fb4d452b9ddc5bbbee42680492209f322ef12c39300f55db9fd26fa029ac",
     "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGuideSearch.java": "7e2d695e2294e1f6307143a228ce4ab868ddf7eb338055387908a6d67b4d7dea",
