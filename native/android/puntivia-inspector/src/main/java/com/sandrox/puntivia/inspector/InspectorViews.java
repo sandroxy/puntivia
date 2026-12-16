@@ -263,6 +263,7 @@ final class InspectorViews {
         detailDivider.setTag("puntivia.mapDivider"); detailDivider.setVisibility(View.GONE);
         card.addView(detailDivider, new LinearLayout.LayoutParams(MATCH_PARENT, dp(1)));
         floating = new ScrollView(context);
+        floating.setTag("puntivia.mapReadings");
         floating.setVisibility(View.GONE);
         readings = new InspectorMapReadings(this);
         floating.setFillViewport(false);
@@ -580,6 +581,17 @@ final class InspectorViews {
         LinearLayout v = new LinearLayout(context);
         v.setGravity(Gravity.CENTER_VERTICAL);
         return v;
+    }
+    LinearLayout sectionHeading(TextView title, boolean hasValue) {
+        LinearLayout label = row();
+        label.addView(title);
+        View rule = new View(context);
+        rule.setBackgroundColor(outline);
+        LinearLayout.LayoutParams span = new LinearLayout.LayoutParams(0, Math.max(1, dp(1) / 2), 1);
+        span.leftMargin = dp(14);
+        if (hasValue) span.rightMargin = dp(12);
+        label.addView(rule, span);
+        return label;
     }
     LinearLayout.LayoutParams square(int size) {
         return new LinearLayout.LayoutParams(dp(size), dp(size));

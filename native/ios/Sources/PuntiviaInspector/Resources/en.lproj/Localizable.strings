@@ -642,7 +642,13 @@
 "preparing_service" = "Preparing the location session…";
 "cancel_preparation" = "Cancel preparation";
 
-"map_observations" = "Observations";
+"map_observations" = "Field readings";
+"map_timing" = "Sample timing";
+"map_time_difference" = "%@ apart · Not network latency";
+"map_early_receipt" = "Received %@ before the sample time";
+"map_elapsed_seconds" = "%@ s";
+"map_elapsed_minutes" = "%1$@ min %2$@ s";
+"map_elapsed_hours" = "%1$@ hr %2$@ min %3$@ s";
 "map_update_failed" = "Unable to update. Retry, or open details for the original error.";
 "map_native_error" = "Original error";
 "device_accuracy" = "Device accuracy";

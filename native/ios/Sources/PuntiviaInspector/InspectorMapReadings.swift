@@ -11,19 +11,24 @@ import UIKit
   let address = InspectorAddressView(), radius = InspectorActionButton(primary: false, compact: true, elevated: false, onFace: true), range = UISwitch()
   private let rangeLabel = UILabel()
   private let rangeActions = UIStackView(), placeActions = UIStackView()
-  private let coordinateLines = UIStackView()
+  private let coordinateLines = UIStackView(), coordinateRule = UIView()
   private let axes = [UILabel(), UILabel()], numbers = [UILabel(), UILabel()]
   private var axisWidths = [NSLayoutConstraint]()
   private let essentials = InspectorMapFacts(), observations = InspectorMapFacts(), technical = InspectorMapFacts(secondary: true)
-  private let observationTitle = UILabel(), technicalTitle = UILabel()
+  private let observationTitle = InspectorMapHeading("mapObservations"), technicalTitle = InspectorMapHeading("mapTechnical")
+  private let timingTitle = InspectorMapHeading("mapTiming"), timing = InspectorMapTimeline()
   private let empty = UILabel()
   private var text = InspectorText(locale: nil)
   private var arrangement = ""
   init() {
     content.axis = .vertical; content.spacing = 12
-    let lines = coordinateLines; lines.axis = .vertical; lines.spacing = 2
-    caption.font = InspectorStyle.text(11, .semibold); caption.textColor = .pvSub; caption.numberOfLines = 0
-    coordinate.axis = .vertical; coordinate.spacing = 2
+    let lines = coordinateLines; lines.axis = .vertical; lines.spacing = 7
+    caption.font = InspectorStyle.text(12, .semibold); caption.textColor = .pvSub; caption.numberOfLines = 0
+    coordinate.axis = .vertical; coordinate.spacing = 7
+    coordinateRule.backgroundColor = .pvLine
+    coordinateRule.heightAnchor.constraint(equalToConstant: 0.5).isActive = true
+    coordinate.addArrangedSubview(coordinateRule)
+    coordinate.setCustomSpacing(12, after: coordinateRule)
     let coordinateHeading = UIStackView(arrangedSubviews: [caption, addressLink])
     coordinateHeading.alignment = .center; coordinateHeading.spacing = 8
     caption.setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -77,21 +82,11 @@ import UIKit
     touchHeight.priority = .init(999); touchHeight.isActive = true
     let radiusHeight = radius.heightAnchor.constraint(greaterThanOrEqualToConstant: 48)
     radiusHeight.priority = .init(999); radiusHeight.isActive = true
-    for title in [observationTitle, technicalTitle] {
-      title.font = InspectorStyle.text(12, .semibold); title.textColor = .pvSub
-      title.accessibilityTraits = .header; title.adjustsFontForContentSizeCategory = true
-    }
-    observationTitle.accessibilityIdentifier = "puntivia.mapObservations"
-    technicalTitle.accessibilityIdentifier = "puntivia.mapTechnical"
-    [essentials, placeActions, address, coordinate, empty, rangeActions,
-      observationTitle, observations, technicalTitle, technical].forEach(content.addArrangedSubview)
-    content.setCustomSpacing(4, after: observationTitle)
-    content.setCustomSpacing(4, after: technicalTitle)
     content.layoutMargins = .init(top: 0, left: 0, bottom: 8, right: 0)
     content.isLayoutMarginsRelativeArrangement = true
   }
   func render(point: GeoPoint?, picked: Bool, label: String, fields values: [(String, String)],
-              technical extra: [(String, String)] = [], text: InspectorText) {
+              technical extra: [(String, String)] = [], sample: InspectorText.MapSample? = nil, text: InspectorText) {
     self.text = text
     rangeLabel.text = text("map_reference_range"); range.accessibilityLabel = text("map_reference_range")
     range.onTintColor = .pvSwitchOn
@@ -119,9 +114,15 @@ import UIKit
     address.accessibilityIdentifier = "puntivia." + (picked ? "pickedAddress" : "deviceAddress")
     let primary = Set(["region_area", "geometry_length"])
     essentials.render(values.filter { primary.contains($0.0) }, text: text)
-    observations.render(values.filter { !primary.contains($0.0) }, text: text)
+    observations.render(sample?.observations ?? values.filter { !primary.contains($0.0) },
+                        text: text, unavailable: sample?.unavailable ?? [])
+    timing.render(sample, text: text)
+    timingTitle.render(text("map_timing"), chinese: text.usesChineseLabels)
+    timingTitle.isHidden = timing.isHidden
     technical.render(extra, text: text)
-    updateGroups()
+    technicalTitle.render(text("history_technical"), chinese: text.usesChineseLabels)
+    technicalTitle.isHidden = technical.isHidden
+    observationTitle.isHidden = observations.isHidden
   }
   func showGeometry(_ geometry: Bool) {
     content.layoutMargins.bottom = geometry ? 0 : 8
@@ -137,21 +138,31 @@ import UIKit
     placeActions.isHidden = placeActions.arrangedSubviews.allSatisfy(\.isHidden)
   }
   func arrange(picked: Bool, recorded: Bool, geometry: Bool) {
-    observationTitle.text = text(recorded ? "map_record_details" : picked ? "map_reference_location" : "map_observations")
+    observationTitle.render(text(recorded ? "map_record_details" : picked ? "map_reference_location" : "map_observations"),
+                            chinese: text.usesChineseLabels)
     let key = recorded ? "record" : geometry ? "geometry" : picked ? "place" : "device"
+    coordinateRule.isHidden = key != "device" || address.isHidden
     guard key != arrangement else { return }
     arrangement = key
     let order: [UIView]
     switch key {
-    case "device": order = [address, coordinate, empty, essentials, observationTitle, observations, placeActions, rangeActions, technicalTitle, technical]
+    case "device": order = [address, coordinate, empty, essentials, observationTitle, observations,
+                           timingTitle, timing, placeActions, rangeActions, technicalTitle, technical]
     case "record": order = [coordinate, observationTitle, observations, placeActions, address, essentials, empty, rangeActions, technicalTitle, technical]
     case "geometry": order = [essentials, address, placeActions, coordinate, empty, rangeActions, observationTitle, observations, technicalTitle, technical]
     default: order = [address, placeActions, coordinate, empty, essentials, rangeActions, observationTitle, observations, technicalTitle, technical]
     }
-    content.arrangedSubviews.forEach { content.removeArrangedSubview($0) }
+    content.arrangedSubviews.forEach { $0.removeFromSuperview() }
     order.forEach(content.addArrangedSubview)
-    content.setCustomSpacing(4, after: observationTitle)
-    content.setCustomSpacing(4, after: technicalTitle)
+    content.setCustomSpacing(20, after: coordinate)
+    content.setCustomSpacing(6, after: observationTitle)
+    content.setCustomSpacing(6, after: technicalTitle)
+    if key == "device" {
+      content.setCustomSpacing(8, after: address)
+      content.setCustomSpacing(20, after: observations)
+      content.setCustomSpacing(8, after: timingTitle)
+      content.setCustomSpacing(18, after: timing)
+    }
   }
   /// Prefer a complete control or fact at rest. A section heading stays with its first row.
   /// Measure in content coordinates so scrolling cannot change the height of the card.
@@ -167,19 +178,16 @@ import UIKit
     for item in content.arrangedSubviews where !item.isHidden {
       if let facts = item as? InspectorMapFacts {
         for row in facts.arrangedSubviews { include(row) }
-      } else if item !== observationTitle && item !== technicalTitle {
+      } else if !(item is InspectorMapHeading) {
         include(item)
       }
     }
-    guard boundary > 0, limit - boundary <= 56 else { return limit }
-    return min(limit, boundary + 4)
+    // A heading plus its first reading can be taller than an action. Keep the
+    // preceding group intact unless it would cost most of a short viewport.
+    guard boundary > 0, boundary >= limit / 2 else { return limit }
+    return boundary
   }
 
-  private func updateGroups() {
-    observationTitle.text = text("map_observations"); technicalTitle.text = text("history_technical")
-    observationTitle.isHidden = observations.count == 0; technicalTitle.isHidden = technical.count == 0
-    observations.isHidden = observations.count == 0; technical.isHidden = technical.count == 0
-  }
   func setAddress(_ value: String?, retry: Bool, summary: String, text: InspectorText) {
     let compact = value != nil && value == summary
     address.isHidden = value == nil || compact
@@ -191,31 +199,79 @@ import UIKit
   }
 }
 
+@MainActor private final class InspectorMapHeading: UIStackView {
+  private let label = UILabel()
+  private var chinese: Bool?
+  init(_ id: String) {
+    super.init(frame: .zero)
+    alignment = .center
+    spacing = 12
+    label.textColor = .pvInk
+    label.numberOfLines = 0
+    label.accessibilityTraits = .header
+    label.accessibilityIdentifier = "puntivia." + id
+    label.adjustsFontForContentSizeCategory = true
+    let rule = UIView()
+    rule.backgroundColor = .pvLine
+    rule.heightAnchor.constraint(equalToConstant: 0.5).isActive = true
+    addArrangedSubview(label)
+    addArrangedSubview(rule)
+  }
+  @available(*, unavailable) required init(coder: NSCoder) { fatalError() }
+  func render(_ title: String, chinese: Bool) {
+    if chinese != self.chinese {
+      label.font = InspectorStyle.display(19, chinese: chinese)
+      self.chinese = chinese
+    }
+    label.text = title
+  }
+}
+
 @MainActor private final class InspectorMapFacts: UIStackView {
   private let secondary: Bool
-  private var rows: [(UIView, UILabel, UILabel)] = []
-  private(set) var count = 0
-  init(secondary: Bool = false) { self.secondary = secondary; super.init(frame: .zero); axis = .vertical; spacing = 6 }
+  private var rows: [(row: UIStackView, name: UILabel, value: UILabel, rule: UIView)] = []
+  init(secondary: Bool = false) { self.secondary = secondary; super.init(frame: .zero); axis = .vertical }
   @available(*, unavailable) required init(coder: NSCoder) { fatalError() }
-  func render(_ values: [(String, String)], text: InspectorText) {
-    count = values.count; isHidden = values.isEmpty
-    while rows.count < count {
+  func render(_ values: [(String, String)], text: InspectorText, unavailable: Set<String> = []) {
+    isHidden = values.isEmpty
+    while rows.count < values.count {
       let name = UILabel(), value = UILabel()
-      name.font = InspectorStyle.text(12); name.textColor = .pvSub; name.numberOfLines = 0
-      value.font = secondary ? InspectorStyle.monospaced(12) : InspectorStyle.text(14, .medium)
-      value.textColor = secondary ? .pvSub : .pvInk; value.numberOfLines = 0; value.textAlignment = .right
+      name.font = InspectorStyle.text(13, .medium); name.textColor = .pvSub; name.numberOfLines = 0
+      value.numberOfLines = 0; value.textAlignment = .right
       [name, value].forEach {
         $0.adjustsFontForContentSizeCategory = true; $0.lineBreakMode = .byWordWrapping
         $0.setContentCompressionResistancePriority(.required, for: .vertical)
       }
-      let row = UIStackView(arrangedSubviews: [name, value]); row.spacing = 12; row.alignment = .firstBaseline
+      let row = UIStackView(arrangedSubviews: [name, value]); row.spacing = 12; row.alignment = .center
+      row.isLayoutMarginsRelativeArrangement = true
+      row.directionalLayoutMargins = .init(top: 6, leading: 0, bottom: 6, trailing: 0)
+      let height = row.heightAnchor.constraint(greaterThanOrEqualToConstant: 36)
+      height.priority = .init(999); height.isActive = true
+      let rule = UIView()
+      rule.backgroundColor = .pvLine; rule.alpha = 0.75
+      rule.translatesAutoresizingMaskIntoConstraints = false
+      row.addSubview(rule)
+      NSLayoutConstraint.activate([
+        rule.leadingAnchor.constraint(equalTo: row.leadingAnchor),
+        rule.trailingAnchor.constraint(equalTo: row.trailingAnchor),
+        rule.bottomAnchor.constraint(equalTo: row.bottomAnchor),
+        rule.heightAnchor.constraint(equalToConstant: 0.5),
+      ])
       name.setContentHuggingPriority(.defaultHigh, for: .horizontal)
       name.widthAnchor.constraint(lessThanOrEqualTo: row.widthAnchor, multiplier: 0.52).isActive = true
-      addArrangedSubview(row); rows.append((row, name, value))
+      addArrangedSubview(row); rows.append((row, name, value, rule))
     }
     for (i, row) in rows.enumerated() {
-      row.0.isHidden = i >= count
-      if i < count { row.1.text = text(values[i].0); row.2.text = values[i].1; row.2.accessibilityIdentifier = "puntivia.mapFact." + values[i].0 }
+      row.row.isHidden = i >= values.count
+      guard i < values.count else { continue }
+      let (key, reading) = values[i]
+      let missing = unavailable.contains(key)
+      row.name.text = text(key)
+      row.value.text = reading
+      row.value.font = secondary ? InspectorStyle.monospaced(12) : missing ? InspectorStyle.text(13) : InspectorStyle.text(14, .medium)
+      row.value.textColor = secondary ? .pvSub : missing ? .pvMuted : .pvInk
+      row.value.accessibilityIdentifier = "puntivia.mapFact." + key
+      row.rule.isHidden = i == values.count - 1
     }
   }
 }

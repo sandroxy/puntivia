@@ -153,7 +153,7 @@ final class InspectorHistoryPage {
             setOrientation(VERTICAL);
             day = layout.text("",21,layout.u.ink,false);
             day.setTypeface(layout.u.numericSerif);
-            dayHeading = layout.sectionHeading(day, false);
+            dayHeading = layout.u.sectionHeading(day, false);
             addView(dayHeading, new LayoutParams(-1, -2));
             body = new InspectorLogEntry(layout);
             addView(body, new LayoutParams(-1,-2));

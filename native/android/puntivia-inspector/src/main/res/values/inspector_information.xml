@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pv_map_observations">Observations</string>
+    <string name="pv_map_observations">Field readings</string>
+    <string name="pv_map_timing">Sample timing</string>
+    <string name="pv_map_time_difference">%1$s apart · Not network latency</string>
+    <string name="pv_map_early_receipt">Received %1$s before the sample time</string>
+    <string name="pv_map_elapsed_seconds">%1$s s</string>
+    <string name="pv_map_elapsed_minutes">%1$s min %2$s s</string>
+    <string name="pv_map_elapsed_hours">%1$s hr %2$s min %3$s s</string>
     <string name="pv_map_update_failed">Unable to update. Retry, or open details for the original error.</string>
     <string name="pv_map_native_error">Original error</string>
     <string name="pv_device_accuracy">Device accuracy</string>

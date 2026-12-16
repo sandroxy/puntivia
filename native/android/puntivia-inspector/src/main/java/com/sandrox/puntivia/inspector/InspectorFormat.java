@@ -1,11 +1,14 @@
 package com.sandrox.puntivia.inspector;
 
 import android.content.Context;
+import android.util.Pair;
 import com.sandrox.puntivia.location.*;
+import java.math.BigInteger;
 import java.text.DateFormat;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.TimeZone;
 import static com.sandrox.puntivia.inspector.R.string.*;
 
@@ -130,17 +133,57 @@ final class InspectorFormat {
             fields.add(android.util.Pair.create(pv_floor, d.floor));
         return fields;
     }
-    java.util.List<android.util.Pair<Integer,String>> mapObservations(LocationFix fix, Double heading, java.util.Set<Integer> retained) {
-        java.util.Map<Integer,String> values = new java.util.HashMap<>();
-        for (android.util.Pair<Integer,String> field : observations(fix, heading)) values.put(field.first, field.second);
-        retained.addAll(java.util.Arrays.asList(pv_source, pv_environment, pv_device_heading, pv_altitude, pv_speed, pv_course));
-        retained.addAll(values.keySet());
-        java.util.List<android.util.Pair<Integer,String>> rows = new java.util.ArrayList<>();
-        for (int key : new int[]{pv_source, pv_environment, pv_device_heading, pv_altitude, pv_speed, pv_course, pv_floor, pv_satellites, pv_signal}) {
-            if (retained.contains(key)) rows.add(android.util.Pair.create(key,
-                    values.containsKey(key) ? values.get(key) : s(key == pv_device_heading ? pv_runtime_unavailable : pv_field_absent)));
+    static final class MapSample {
+        final List<Pair<Integer,String>> observations = new java.util.ArrayList<>();
+        final Set<Integer> unavailable = new java.util.HashSet<>();
+        final String sampled, received, interval;
+        MapSample(InspectorFormat fmt, Long sampledAtMs, long receivedAtMs) {
+            sampled = sampledAtMs == null ? null : fmt.preciseClock(sampledAtMs);
+            received = fmt.preciseClock(receivedAtMs);
+            interval = sampledAtMs == null ? null : fmt.mapInterval(sampledAtMs, receivedAtMs);
         }
-        return rows;
+    }
+    /** Preserve milliseconds on cached fixes, including a receipt earlier than the sample. */
+    private String mapInterval(long sampled, long received) {
+        BigInteger millis = BigInteger.valueOf(received).subtract(BigInteger.valueOf(sampled)).abs();
+        BigInteger[] parts = millis.divideAndRemainder(BigInteger.valueOf(1000));
+        long wholeSeconds = parts[0].longValue();
+        String duration;
+        if (wholeSeconds == 0) {
+            duration = millis + " ms";
+        } else {
+            String seconds = String.format(Locale.ROOT, "%d.%03d", wholeSeconds % 60, parts[1]);
+            String minutes = Long.toString(wholeSeconds / 60 % 60);
+            if (wholeSeconds >= 3600)
+                duration = context.getString(pv_map_elapsed_hours, Long.toString(wholeSeconds / 3600), minutes, seconds);
+            else if (wholeSeconds >= 60)
+                duration = context.getString(pv_map_elapsed_minutes, minutes, seconds);
+            else
+                duration = context.getString(pv_map_elapsed_seconds, seconds);
+        }
+        return context.getString(received < sampled ? pv_map_early_receipt : pv_map_time_difference, duration);
+    }
+    /** Retain optional rows across updates, but never reuse a previous measurement.
+     * Missing readings are identified independently of the translated display text. */
+    MapSample mapSample(LocationFix fix, Double heading, Set<Integer> retained) {
+        MapSample sample = new MapSample(this, fix.sampledAtMs, fix.receivedAtMs);
+        java.util.Map<Integer,String> values = new java.util.HashMap<>();
+        for (Pair<Integer,String> field : observations(fix, heading)) values.put(field.first, field.second);
+        if (fix.details.source == LocationDetails.Source.UNKNOWN) sample.unavailable.add(pv_source);
+        if (fix.details.environment == LocationDetails.Environment.UNKNOWN) sample.unavailable.add(pv_environment);
+        for (int key : new int[]{pv_source, pv_environment, pv_floor, pv_device_heading, pv_course, pv_speed, pv_altitude, pv_satellites, pv_signal}) {
+            String value = values.get(key);
+            if (key == pv_floor || key == pv_satellites || key == pv_signal) {
+                if (value != null) retained.add(key);
+                else if (!retained.contains(key)) continue;
+            }
+            if (value == null) {
+                sample.unavailable.add(key);
+                value = s(key == pv_device_heading ? pv_runtime_unavailable : pv_field_absent);
+            }
+            sample.observations.add(Pair.create(key, value));
+        }
+        return sample;
     }
     String preciseClock(long ms) {
         return new java.text.SimpleDateFormat("HH:mm:ss.SSS", context.getResources().getConfiguration().getLocales().get(0)).format(new Date(ms));

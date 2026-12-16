@@ -157,24 +157,12 @@ final class InspectorToolLayout {
     TextView section(LinearLayout parent, String title, String aside) {
         gap(parent, 26);
         LinearLayout heading=u.row(); heading.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout label = sectionHeading(InspectorOptics.title(u, title, 22), !aside.isEmpty());
+        LinearLayout label = u.sectionHeading(InspectorOptics.title(u, title, 22), !aside.isEmpty());
         flexible(heading, label);
         TextView count=null;
         if(!aside.isEmpty()){count=text(aside,12,u.sub,false);count.setFontFeatureSettings("tnum");heading.addView(count);}
         parent.addView(heading); gap(parent,9);
         return count;
-    }
-    LinearLayout sectionHeading(TextView title, boolean hasValue) {
-        LinearLayout label = u.row();
-        label.setGravity(Gravity.CENTER_VERTICAL);
-        label.addView(title);
-        View rule = new View(u.context);
-        rule.setBackgroundColor(u.outline);
-        LinearLayout.LayoutParams span = new LinearLayout.LayoutParams(0, Math.max(1, u.dp(1) / 2), 1);
-        span.leftMargin = u.dp(14);
-        if (hasValue) span.rightMargin = u.dp(12);
-        label.addView(rule, span);
-        return label;
     }
     LinearLayout panel() {
         return panel(page);

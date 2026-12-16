@@ -124,6 +124,7 @@ import UIKit
     details.spacing = 10
     details.translatesAutoresizingMaskIntoConstraints = false
     scroll.contentInsetAdjustmentBehavior = .never
+    scroll.accessibilityIdentifier = "puntivia.mapReadings"
     scroll.addSubview(details)
     divider.backgroundColor = .pvLine
     divider.isHidden = true

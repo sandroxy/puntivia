@@ -19,7 +19,10 @@ final class InspectorMapReadings {
     final TextView radius;
     final Switch range;
     private final InspectorViews u;
-    private final TextView empty, observationTitle, technicalTitle;
+    private final TextView empty, observationLabel;
+    private final LinearLayout observationTitle, timingTitle, technicalTitle;
+    private final InspectorMapTimeline timing;
+    private final View coordinateRule;
     private final Facts essentials, observations, technical;
     private final TextView[] axes = new TextView[2], values = new TextView[2];
     private int starLabel;
@@ -28,8 +31,13 @@ final class InspectorMapReadings {
     InspectorMapReadings(InspectorViews ui) {
         u = ui; content = u.column(); content.setPadding(0, 0, 0, u.dp(8));
         coordinates = u.column();
+        coordinateRule = new View(u.context);
+        coordinateRule.setBackgroundColor(u.outline);
+        LinearLayout.LayoutParams rule = new LinearLayout.LayoutParams(MATCH_PARENT, Math.max(1, u.dp(1) / 2));
+        rule.bottomMargin = u.dp(12);
+        coordinates.addView(coordinateRule, rule);
         LinearLayout coordinateHeading = u.row();
-        axesCaption = u.text(11, u.sub, true);
+        axesCaption = u.text(12, u.sub, true);
         coordinateHeading.addView(axesCaption, new LinearLayout.LayoutParams(0,WRAP_CONTENT,1));
         addressLink = u.text(12,u.accent,false); addressLink.setText(pv_map_address_details);
         addressLink.setGravity(Gravity.CENTER_VERTICAL); addressLink.setMinHeight(u.dp(48));
@@ -40,9 +48,12 @@ final class InspectorMapReadings {
         u.makeAction(addressLink,"addressDetailsLink",0,android.graphics.Color.TRANSPARENT);
         addressLink.setVisibility(View.GONE); coordinateHeading.addView(addressLink); coordinates.addView(coordinateHeading);
         LinearLayout coordinateValues = u.row();
+        coordinateValues.setPadding(0, u.dp(7), 0, 0);
         words = u.column();
+        words.setPadding(0, 0, u.dp(8), 0);
         for (int i = 0; i < 2; i++) {
             LinearLayout row = u.row(); axes[i] = u.text(12, u.sub, false); axes[i].setSingleLine(true);
+            if (i > 0) row.setPadding(0, u.dp(7), 0, 0);
             row.addView(axes[i], new LinearLayout.LayoutParams(u.dp(38), WRAP_CONTENT));
             values[i] = u.text(20, u.ink, true); values[i].setTypeface(Typeface.MONOSPACE); values[i].setSingleLine(true);
             values[i].addOnLayoutChangeListener((view,l,t,r,b,ol,ot,or,ob) -> fitCoordinate((TextView)view));
@@ -88,12 +99,14 @@ final class InspectorMapReadings {
             if (action != route) bounds.leftMargin = u.dp(8);
             placeActions.addView(action, bounds);
         }
-        add(essentials.group); add(placeActions); add(addressRow); add(coordinates); add(empty); add(rangeActions);
-        observationTitle = heading(pv_map_observations, "mapObservations"); add(observationTitle); add(observations.group);
-        technicalTitle = heading(pv_history_technical, "mapTechnical"); add(technicalTitle); add(technical.group);
+        observationLabel = heading(pv_map_observations, "mapObservations");
+        observationTitle = u.sectionHeading(observationLabel, false);
+        technicalTitle = u.sectionHeading(heading(pv_history_technical, "mapTechnical"), false);
+        timingTitle = u.sectionHeading(heading(pv_map_timing, "mapTiming"), false);
+        timing = new InspectorMapTimeline(u);
     }
     private TextView heading(int label, String id) {
-        TextView title = u.text(12, u.sub, true); title.setText(label); title.setTag("puntivia." + id);
+        TextView title = InspectorOptics.title(u, u.s(label), 19); title.setTag("puntivia." + id);
         if (android.os.Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
         return title;
     }
@@ -104,11 +117,8 @@ final class InspectorMapReadings {
         InspectorActionButton.style(button, u, false, false, 10, InspectorActionButton.Elevation.ON_FACE);
         return button;
     }
-    private void add(View view) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT); lp.topMargin = u.dp(12); content.addView(view, lp);
-    }
-    void update(GeoPoint point, boolean picked, String spoken, List<Pair<Integer, String>> fields) { update(point, picked, spoken, fields, Collections.emptyList()); }
-    void update(GeoPoint point, boolean picked, String spoken, List<Pair<Integer, String>> fields, List<Pair<Integer, String>> extra) {
+    void update(GeoPoint point, boolean picked, String spoken, List<Pair<Integer, String>> fields,
+                List<Pair<Integer, String>> extra, InspectorFormat.MapSample sample) {
         nearby.setVisibility(point == null ? View.GONE : View.VISIBLE); star.setVisibility(point == null ? View.GONE : View.VISIBLE);
         route.setVisibility(point == null || !picked ? View.GONE : View.VISIBLE);
         placeActions.setVisibility(point == null ? View.GONE : View.VISIBLE);
@@ -132,12 +142,17 @@ final class InspectorMapReadings {
         copy.setTag("puntivia." + (picked ? "copyPick" : "copy")); copy.setContentDescription(u.s(picked ? pv_copy_pick : pv_copy));
         address.setTag("puntivia." + (picked ? "pickedAddress" : "deviceAddress"));
         Set<Integer> primary = new HashSet<>(Arrays.asList(pv_region_area, pv_geometry_length));
-        List<Pair<Integer,String>> main = new ArrayList<>(), more = new ArrayList<>(), raw = new ArrayList<>();
+        List<Pair<Integer,String>> main = new ArrayList<>(), more = new ArrayList<>();
         for (Pair<Integer,String> field : fields) {
             if (primary.contains(field.first)) main.add(field);
             else more.add(field);
         }
-        raw.addAll(extra); essentials.render(main); observations.render(more); technical.render(raw); updateGroups();
+        essentials.render(main, Collections.emptySet());
+        observations.render(sample == null ? more : sample.observations,
+                sample == null ? Collections.emptySet() : sample.unavailable);
+        timing.render(sample);
+        timingTitle.setVisibility(timing.getVisibility());
+        technical.render(extra, Collections.emptySet());
     }
     void setAddress(String value, String summary, boolean retry) {
         boolean compact = value != null && value.equals(summary);
@@ -183,17 +198,19 @@ final class InspectorMapReadings {
         star.setText(title); star.setContentDescription(u.s(label));
     }
     void arrange(boolean picked, boolean recorded, boolean geometry) {
-        observationTitle.setText(recorded ? pv_map_record_details : picked ? pv_map_reference_location : pv_map_observations);
+        observationLabel.setText(recorded ? pv_map_record_details : picked ? pv_map_reference_location : pv_map_observations);
         String key = recorded ? "record" : geometry ? "geometry" : picked ? "place" : "device";
+        coordinateRule.setVisibility(key.equals("device") && addressRow.getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE);
         if (!arrangement.equals(key)) {
             arrangement = key;
             View[] order;
-            if (key.equals("device")) order = new View[]{addressRow, coordinates, empty, essentials.group, observationTitle, observations.group, placeActions, rangeActions, technicalTitle, technical.group};
+            if (key.equals("device")) order = new View[]{addressRow, coordinates, empty, essentials.group, observationTitle,
+                    observations.group, timingTitle, timing, placeActions, rangeActions, technicalTitle, technical.group};
             else if (key.equals("record")) order = new View[]{coordinates, observationTitle, observations.group, placeActions, addressRow, essentials.group, empty, rangeActions, technicalTitle, technical.group};
             else if (key.equals("geometry")) order = new View[]{essentials.group, addressRow, placeActions, coordinates, empty, rangeActions, observationTitle, observations.group, technicalTitle, technical.group};
             else order = new View[]{addressRow, placeActions, coordinates, empty, essentials.group, rangeActions, observationTitle, observations.group, technicalTitle, technical.group};
             content.removeAllViews();
-            for (View view : order) content.addView(view);
+            for (View view : order) content.addView(view, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
         }
         updateGroups();
     }
@@ -233,40 +250,51 @@ final class InspectorMapReadings {
                 }
             } else {
                 y += item.getMeasuredHeight();
-                if (y <= limit && item != observationTitle && item != technicalTitle) boundary = y;
+                if (y <= limit && item != observationTitle && item != timingTitle && item != technicalTitle) boundary = y;
             }
             if (y > limit) break;
         }
-        // On short screens, preserving scrolling space takes priority over snapping a row.
-        return boundary == 0 || limit - boundary > u.dp(56) ? limit : Math.min(limit, boundary + u.dp(4));
+        // Keep a heading with its first reading unless the preceding group
+        // would leave less than half the available scrolling space.
+        return boundary == 0 || boundary * 2 < limit ? limit : boundary;
     }
     private void updateGroups() {
-        observationTitle.setVisibility(observations.count == 0 ? View.GONE : View.VISIBLE);
-        technicalTitle.setVisibility(technical.count == 0 ? View.GONE : View.VISIBLE);
-        observations.group.setVisibility(observations.count > 0 ? View.VISIBLE : View.GONE);
-        technical.group.setVisibility(technical.count > 0 ? View.VISIBLE : View.GONE);
-        for (Facts facts : new Facts[]{observations, technical}) ((LinearLayout.LayoutParams)facts.group.getLayoutParams()).topMargin = u.dp(4);
-        boolean first = true;
+        observationTitle.setVisibility(observations.group.getVisibility());
+        technicalTitle.setVisibility(technical.group.getVisibility());
+        View previous = null;
         for (int i = 0; i < content.getChildCount(); i++) {
             View view = content.getChildAt(i);
             if (view.getVisibility() == View.GONE) continue;
             LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams)view.getLayoutParams();
-            lp.topMargin = first ? 0 : view == observations.group || view == technical.group ? u.dp(4) : u.dp(12);
-            first = false;
+            int gap = 12;
+            if (previous == null) gap = 0;
+            else if (previous == observationTitle || previous == technicalTitle) gap = 6;
+            else if (previous == timingTitle) gap = 8;
+            else if (previous == coordinates || (previous == observations.group && view == timingTitle)) gap = 20;
+            else if (previous == addressRow && view == coordinates) gap = 8;
+            else if (previous == timing) gap = 18;
+            if (lp.topMargin != u.dp(gap)) {
+                lp.topMargin = u.dp(gap);
+                view.requestLayout();
+            }
+            previous = view;
         }
     }
     private final class Facts {
         private final boolean secondary;
+        private final Typeface medium = Typeface.create("sans-serif-medium", Typeface.NORMAL);
         Facts(boolean secondary) { this.secondary = secondary; }
         final LinearLayout group = u.column();
-        final List<LinearLayout> rows = new ArrayList<>(); int count;
-        void render(List<Pair<Integer,String>> fields) {
-            count = fields.size(); group.setVisibility(count == 0 ? View.GONE : View.VISIBLE);
+        final List<LinearLayout> rows = new ArrayList<>();
+        void render(List<Pair<Integer,String>> fields, Set<Integer> unavailable) {
+            int count = fields.size();
+            group.setVisibility(count == 0 ? View.GONE : View.VISIBLE);
             while (rows.size() < count) {
-                LinearLayout row = u.row(); row.setGravity(Gravity.TOP); row.setPadding(0, u.dp(3), 0, u.dp(3));
-                TextView name = u.text(12, u.sub, false), value = u.text(secondary ? 12 : 14, secondary ? u.sub : u.ink, !secondary);
-                if (secondary) value.setTypeface(Typeface.MONOSPACE);
-                else value.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                LinearLayout row = u.row();
+                row.setPadding(0, u.dp(6), 0, u.dp(6));
+                row.setMinimumHeight(u.dp(36));
+                TextView name = u.text(13, u.sub, false), value = u.text(14, u.ink, false);
+                name.setTypeface(medium);
                 name.setPadding(0, 0, u.dp(12), 0); value.setGravity(Gravity.END);
                 row.addView(name, new LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT));
                 row.addOnLayoutChangeListener((view,l,t,r,b,ol,ot,or,ob) -> {
@@ -277,7 +305,22 @@ final class InspectorMapReadings {
             }
             for (int i = 0; i < rows.size(); i++) {
                 LinearLayout row = rows.get(i); row.setVisibility(i < count ? View.VISIBLE : View.GONE);
-                if (i < count) { ((TextView)row.getChildAt(0)).setText(fields.get(i).first); ((TextView)row.getChildAt(1)).setText(fields.get(i).second); row.getChildAt(1).setTag("puntivia.mapFact." + u.context.getResources().getResourceEntryName(fields.get(i).first).replace("pv_", "")); }
+                if (i >= count) continue;
+                if (i == count - 1) row.setForeground(null);
+                else if (row.getForeground() == null) {
+                    android.graphics.drawable.Drawable rule = InspectorOptics.rule(u.outline, Math.max(1, u.dp(1) / 2));
+                    rule.setAlpha(192);
+                    row.setForeground(rule);
+                }
+                Pair<Integer,String> field = fields.get(i);
+                boolean missing = unavailable.contains(field.first);
+                TextView value = (TextView)row.getChildAt(1);
+                ((TextView)row.getChildAt(0)).setText(field.first);
+                value.setText(field.second);
+                value.setTextSize(secondary ? 12 : missing ? 13 : 14);
+                value.setTypeface(secondary ? Typeface.MONOSPACE : missing ? Typeface.DEFAULT : medium);
+                value.setTextColor(secondary ? u.sub : missing ? u.muted : u.ink);
+                value.setTag("puntivia.mapFact." + u.context.getResources().getResourceEntryName(field.first).replace("pv_", ""));
             }
         }
     }

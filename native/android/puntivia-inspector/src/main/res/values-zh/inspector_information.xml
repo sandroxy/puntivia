@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pv_map_observations">观测信息</string>
+    <string name="pv_map_observations">现场观测</string>
+    <string name="pv_map_timing">采样与接收</string>
+    <string name="pv_map_time_difference">相隔 %1$s · 不代表网络耗时</string>
+    <string name="pv_map_early_receipt">接收时间比采样时间早 %1$s</string>
+    <string name="pv_map_elapsed_seconds">%1$s 秒</string>
+    <string name="pv_map_elapsed_minutes">%1$s 分 %2$s 秒</string>
+    <string name="pv_map_elapsed_hours">%1$s 小时 %2$s 分 %3$s 秒</string>
     <string name="pv_map_update_failed">暂时无法更新，请重试；原始错误见详情。</string>
     <string name="pv_map_native_error">原始错误</string>
     <string name="pv_device_accuracy">设备位置精度</string>

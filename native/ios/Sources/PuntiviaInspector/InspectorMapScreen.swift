@@ -1081,6 +1081,7 @@ import SwiftUI
         sheet.header.accessibilityLabel = t(expanded ? "collapse" : "expand")
         sheet.header.accessibilityValue = [title, subtitle, shown.map(t.point) ?? ""].joined(separator: ". ")
         var fields: [(String, String)] = [], technical: [(String, String)] = []
+        var sample: InspectorText.MapSample?
         if let object, [.polygon, .circle].contains(object.kind) {
             do { fields.append(("region_area", String(format: "%.1f m²", try InspectorRegionMeasure.area(object, runtime: owner.runtime)))) }
             catch let error as LocationProblem { technical.append(("region_area", t.problem(error))) }
@@ -1107,16 +1108,15 @@ import SwiftUI
                           ("map_reference_accuracy", t.accuracy(fix))]
             }
             if let id = context.identifier { technical.append(("place_identifier", id)) }
-        } else if let fix, !picked, route == nil {
-            fields = t.mapObservations(fix, heading: usableFix ? bearing : nil, retained: &observationKeys)
-            technical += [("sampled", fix.sampledAtMs.map { t.preciseClock(Date(timeIntervalSince1970: Double($0) / 1000)) } ?? t("field_absent")),
-                          ("received", t.preciseClock(Date(timeIntervalSince1970: Double(fix.receivedAtMs) / 1000)))]
+        } else if let fix, allowed, !picked, route == nil {
+            sample = t.mapSample(fix, heading: usableFix ? bearing : nil, retained: &observationKeys)
         }
         if !picked && route == nil, let error = mapError ?? problem { technical.append(("map_native_error", t.problem(error))) }
         else if let error = mapError, error.stage == "drawing" { technical.append(("map_native_error", t.problem(error))) }
         let spoken = picked ? ([shown.map(t.point) ?? ""] + fields.map(t.row)).joined(separator: "\n") : t.sample(fix)
         readings.radius.isHidden = !referenceArea
-        readings.render(point: allowed ? shown : nil, picked: picked, label: spoken, fields: allowed ? fields : [], technical: technical, text: t)
+        readings.render(point: allowed ? shown : nil, picked: picked, label: spoken, fields: allowed ? fields : [],
+                        technical: technical, sample: sample, text: t)
         geometryActions.isHidden = object == nil
         geometryTest.isHidden = object == nil || ![.polygon, .circle].contains(object!.kind)
         readings.showGeometry(object != nil && object?.kind != .point)

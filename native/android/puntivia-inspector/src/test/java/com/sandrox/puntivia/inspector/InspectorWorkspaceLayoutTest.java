@@ -3,12 +3,17 @@ package com.sandrox.puntivia.inspector;
 import static org.junit.Assert.*;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Rect;
+import android.util.Pair;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 import com.sandrox.puntivia.location.PuntiviaLocation;
+import com.sandrox.puntivia.location.CoordinateSystem;
+import com.sandrox.puntivia.location.GeoPoint;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.Collections;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -26,6 +31,55 @@ public final class InspectorWorkspaceLayoutTest {
         @Override protected PuntiviaLocation provideRuntime() { return PuntiviaLocation.configure(this); }
         @Override protected boolean allowsConfigurationTests() { return true; }
         @Override protected Boolean inspectorDarkAppearance() { return true; }
+    }
+    @Test public void mapTimingPreservesMissingZeroAndReversedSamples() {
+        try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
+            InspectorFormat fmt = new InspectorFormat(lifecycle.get());
+            InspectorFormat.MapSample missing = new InspectorFormat.MapSample(fmt, null, 123);
+            assertNull(missing.sampled);
+            assertNull(missing.interval);
+            assertNotNull(missing.received);
+            assertTrue(new InspectorFormat.MapSample(fmt, 123L, 123).interval.contains("0 ms"));
+            assertEquals("接收时间比采样时间早 23 ms", new InspectorFormat.MapSample(fmt, 223L, 200).interval);
+            assertTrue(new InspectorFormat.MapSample(fmt, 0L, 418351).interval.contains("6 分 58.351 秒"));
+        }
+    }
+    @Test public void mapDetailsKeepMeasurementsWholeAndDetachTimingForSelectedPlaces() {
+        try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
+            InspectorViews ui = lifecycle.get().ui;
+            InspectorMapReadings panel = new InspectorMapReadings(ui);
+            InspectorFormat.MapSample sample = new InspectorFormat.MapSample(new InspectorFormat(lifecycle.get()), 0L, 321);
+            sample.observations.add(Pair.create(R.string.pv_source, "GNSS"));
+            sample.observations.add(Pair.create(R.string.pv_device_heading, ui.s(R.string.pv_runtime_unavailable)));
+            sample.unavailable.add(R.string.pv_device_heading);
+            sample.observations.add(Pair.create(R.string.pv_speed, "0.0 m/s"));
+            GeoPoint point = new GeoPoint(0, 0, CoordinateSystem.GCJ02);
+            panel.update(point, false, "", Collections.emptyList(), Collections.emptyList(), sample);
+            panel.setAddress("Street", "Place", false);
+            panel.arrange(false, false, false);
+            ViewGroup content = panel.content;
+            content.measure(View.MeasureSpec.makeMeasureSpec(ui.dp(320), View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
+            content.layout(0, 0, content.getMeasuredWidth(), content.getMeasuredHeight());
+            TextView speed = content.findViewWithTag("puntivia.mapFact.speed");
+            TextView heading = content.findViewWithTag("puntivia.mapFact.device_heading");
+            assertEquals(ui.ink, speed.getCurrentTextColor());
+            assertEquals(ui.muted, heading.getCurrentTextColor());
+            assertNotNull(content.findViewWithTag("puntivia.mapFact.received"));
+            for (String key : new String[]{"source", "device_heading", "speed"}) {
+                View value = content.findViewWithTag("puntivia.mapFact." + key);
+                Rect bounds = new Rect();
+                value.getDrawingRect(bounds);
+                content.offsetDescendantRectToMyCoords(value, bounds);
+                for (int limit = 210; limit <= 268; limit += 2) {
+                    int height = panel.readingHeight(ui.dp(limit));
+                    assertTrue(height <= ui.dp(limit));
+                    assertFalse(key, bounds.top < height && height < bounds.bottom);
+                }
+            }
+            panel.update(point, true, "", Collections.emptyList(), Collections.emptyList(), null);
+            panel.arrange(true, false, false);
+            assertNull(content.findViewWithTag("puntivia.mapFact.received"));
+        }
     }
     @Test public void coordinateReadingWrapsBetweenAxesAndKeepsTheCopyValue() {
         try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {

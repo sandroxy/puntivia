@@ -642,7 +642,13 @@
 "preparing_service" = "正在准备定位会话…";
 "cancel_preparation" = "取消准备";
 
-"map_observations" = "观测信息";
+"map_observations" = "现场观测";
+"map_timing" = "采样与接收";
+"map_time_difference" = "相隔 %@ · 不代表网络耗时";
+"map_early_receipt" = "接收时间比采样时间早 %@";
+"map_elapsed_seconds" = "%@ 秒";
+"map_elapsed_minutes" = "%1$@ 分 %2$@ 秒";
+"map_elapsed_hours" = "%1$@ 小时 %2$@ 分 %3$@ 秒";
 "map_update_failed" = "暂时无法更新，请重试；原始错误见详情。";
 "map_native_error" = "原始错误";
 "device_accuracy" = "设备位置精度";

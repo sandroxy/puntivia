@@ -1167,6 +1167,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         ui.disclosure(expanded); ui.disclosureHint.setVisibility(details ? View.VISIBLE : View.GONE);
         if (!details) ui.sheet.collapse();
         java.util.List<android.util.Pair<Integer,String>> fields = new java.util.ArrayList<>(), technical = new java.util.ArrayList<>();
+        InspectorFormat.MapSample sample = null;
         if(object!=null&&(object.type==2||object.type==3)){
             try{fields.add(android.util.Pair.create(pv_region_area,InspectorRegionGeometry.area(this,object)));}
             catch(LocationProblem ex){technical.add(android.util.Pair.create(pv_region_area,fmt.problem(ex)));}
@@ -1190,16 +1191,14 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                 fields.add(android.util.Pair.create(pv_map_reference_accuracy, fmt.accuracy(fix)));
             }
             if (context.identifier != null) technical.add(android.util.Pair.create(pv_place_identifier, context.identifier));
-        } else if (fix != null && !route) {
-            fields.addAll(fmt.mapObservations(fix, usableFix() ? bearing : null, observationKeys));
-            technical.add(android.util.Pair.create(pv_sampled, fix.sampledAtMs == null ? ui.s(pv_field_absent) : fmt.preciseClock(fix.sampledAtMs)));
-            technical.add(android.util.Pair.create(pv_received, fmt.preciseClock(fix.receivedAtMs)));
+        } else if (allowed && fix != null && !route) {
+            sample = fmt.mapSample(fix, usableFix() ? bearing : null, observationKeys);
         }
         if (!picked && !route && (mapError != null || locationError != null)) technical.add(android.util.Pair.create(pv_map_native_error, fmt.problem(mapError != null ? mapError : locationError)));
         else if (mapError != null && "drawing".equals(mapError.stage)) technical.add(android.util.Pair.create(pv_map_native_error, fmt.problem(mapError)));
         String spoken = context.point!=null ? fmt.point(context.point) : object!=null?object.name:fmt.sample(fix);
         if (picked) for (android.util.Pair<Integer,String> field : fields) spoken += "\n" + fmt.row(field.first, field.second);
-        ui.readings.update(allowed ? shown : null, picked, spoken, fields, technical);
+        ui.readings.update(allowed ? shown : null, picked, spoken, allowed ? fields : java.util.Collections.emptyList(), technical, sample);
         ui.geometryActions.setVisibility(object==null?View.GONE:View.VISIBLE);
         ui.geometryTest.setVisibility(object!=null&&(object.type==2||object.type==3)?View.VISIBLE:View.GONE);
         ui.readings.showGeometry(object!=null&&object.type!=0);
