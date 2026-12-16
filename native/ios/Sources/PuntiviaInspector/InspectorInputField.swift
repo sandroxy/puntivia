@@ -238,7 +238,7 @@ private struct InspectorInputVisibility: UIViewRepresentable {
     }
     func updateUIView(_ button: InspectorEditingAccessory, context: Context) {
         context.coordinator.parent = self
-        button.setImage(UIImage(systemName: revealed ? "eye.slash" : "eye"), for: .normal)
+        button.setImage(UIImage(systemName: revealed ? "eye.slash" : "eye", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17)), for: .normal)
         button.tintColor = accent; button.accessibilityLabel = title
         button.accessibilityIdentifier = "puntivia." + id
     }

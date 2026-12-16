@@ -29,6 +29,7 @@ import UIKit
         }
         for item in [search, settings] {
             item.heightAnchor.constraint(equalToConstant: 48).isActive = true
+            item.maximumContentSizeCategory = InspectorStyle.nativeTextSizeLimit
             InspectorStyle.action(item, radius: 24, fontSize: 14)
         }
         zoom.axis = .vertical
@@ -38,7 +39,7 @@ import UIKit
         view.addSubview(zoom)
         for (button, step, id) in [(plus, 1.0, "mapZoomIn"), (minus, -1.0, "mapZoomOut")] {
             button.accessibilityIdentifier = "puntivia." + id
-            button.setImage(UIImage(systemName: step > 0 ? "plus" : "minus"), for: .normal)
+            button.setImage(UIImage(systemName: step > 0 ? "plus" : "minus", withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .medium)), for: .normal)
             button.tintColor = .pvInk
             button.addAction(UIAction { _ in adjustScale(step) }, for: .touchUpInside)
             zoom.addArrangedSubview(button)
@@ -62,7 +63,6 @@ import UIKit
             plate.isHidden = control.isHidden
             plate.clipsToBounds = true
             plate.layer.cornerRadius = 24
-            plate.layer.borderWidth = 0.5
             guard let container = control.superview else { preconditionFailure("Attach map controls before their backings") }
             container.insertSubview(plate, belowSubview: control)
             NSLayoutConstraint.activate([
@@ -79,26 +79,29 @@ import UIKit
     }
 
     @objc private func refreshMaterial() {
-        let solid = UIAccessibility.isReduceTransparencyEnabled
-        for (plate, control) in plates {
-            if solid { plate.effect = nil }
-            else if #available(iOS 26.0, *) { plate.effect = UIGlassEffect() }
-            else { plate.effect = UIBlurEffect(style: .systemMaterial) }
-            plate.contentView.backgroundColor = UIColor.pvGlassSolid.withAlphaComponent(solid ? 1 : 0.60)
-            plate.layer.borderColor = UIColor.pvControlLine.resolvedColor(with: control.traitCollection).cgColor
+        for (plate, _) in plates {
+            InspectorGlass.apply(to: plate, solidColor: .pvGlassSolid)
         }
     }
 
     func labels(_ t: InspectorText) {
         var field = UIButton.Configuration.plain()
+        field.preferredSymbolConfigurationForImage = .init(pointSize: 17, weight: .medium)
         field.image = UIImage(systemName: "magnifyingglass")
         field.imagePadding = 9
         field.contentInsets = .init(top: 0, leading: 14, bottom: 0, trailing: 8)
         field.title = t("map_search_action")
+        field.titleTextAttributesTransformer = .init { input in
+            var result = input
+            result.font = InspectorStyle.text(14, .medium)
+            return result
+        }
         field.titleLineBreakMode = .byTruncatingTail
         search.configuration = field
         search.accessibilityLabel = t("map_search_action")
         var layers = UIButton.Configuration.plain()
+        layers.contentInsets = .zero
+        layers.preferredSymbolConfigurationForImage = .init(pointSize: 19, weight: .medium)
         layers.image = UIImage(systemName: "square.3.layers.3d")
         settings.configuration = layers
         settings.accessibilityLabel = t("map_settings")

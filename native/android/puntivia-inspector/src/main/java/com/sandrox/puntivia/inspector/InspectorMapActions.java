@@ -29,7 +29,7 @@ final class InspectorMapActions {
         TextView prompt = ui.text(14, ui.ink, false);
         prompt.setText(pv_map_search_action);
         prompt.setPadding(ui.dp(9), 0, 0, 0);
-        prompt.setMaxLines(2);
+        prompt.setMaxLines(1);
         prompt.setEllipsize(android.text.TextUtils.TruncateAt.END);
         search.addView(prompt, new LinearLayout.LayoutParams(0, -2, 1));
         ui.makeAction(search, "mapSearch", 24, ui.dock);

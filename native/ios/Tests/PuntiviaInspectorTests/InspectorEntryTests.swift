@@ -11,11 +11,14 @@ final class InspectorEntryTests: XCTestCase {
         inspector.loadViewIfNeeded()
         let dock = try XCTUnwrap(inspector.view.subviews.first { $0.accessibilityIdentifier == "puntivia.dock" } as? UIStackView)
         let backing = try XCTUnwrap(dock.subviews.compactMap { $0 as? UIVisualEffectView }.first)
+        let lens = try XCTUnwrap((dock as? InspectorDock)?.lens.subviews.compactMap { $0 as? UIVisualEffectView }.first)
         XCTAssertFalse(backing.isUserInteractionEnabled)
         if UIAccessibility.isReduceTransparencyEnabled {
             XCTAssertNil(backing.effect)
         } else if #available(iOS 26.0, *) {
             XCTAssertTrue(backing.effect is UIGlassEffect)
+            XCTAssertTrue(try XCTUnwrap(lens.effect as? UIGlassEffect).isInteractive)
+            XCTAssertEqual(backing.contentView.backgroundColor?.cgColor.alpha, 0)
         } else {
             XCTAssertTrue(backing.effect is UIBlurEffect)
         }
@@ -26,6 +29,16 @@ final class InspectorEntryTests: XCTestCase {
             XCTAssertEqual(dock.bounds.width, min(360, width - 32), accuracy: 1)
             XCTAssertEqual(dock.bounds.height, 64, accuracy: 1)
             XCTAssertEqual(backing.frame, dock.bounds)
+            // A full-height scroll viewport can still be hidden by an opaque
+            // overlay. Check the actual reading mask as well as the viewport.
+            let layers = inspector.view.subviews.flatMap { $0.layer.sublayers ?? [] }
+            let fade = try XCTUnwrap(layers.first { $0.name == "puntivia.readingFade" } as? CAGradientLayer)
+            let band = fade.convert(fade.bounds, to: inspector.view.layer)
+            XCTAssertEqual(band.maxY, inspector.view.bounds.maxY, accuracy: 1)
+            XCTAssertGreaterThanOrEqual(band.minY, dock.frame.maxY)
+            let stops = try XCTUnwrap(fade.colors as? [CGColor])
+            XCTAssertEqual(stops.first?.alpha, 0)
+            XCTAssertTrue(stops.allSatisfy { $0.alpha < 0.65 })
             XCTAssertEqual(dock.arrangedSubviews.count, 4)
             for (index, view) in dock.arrangedSubviews.enumerated() {
                 let button = try XCTUnwrap(view as? UIButton)

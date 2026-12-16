@@ -94,11 +94,11 @@ import UIKit
               technical extra: [(String, String)] = [], text: InspectorText) {
     self.text = text
     rangeLabel.text = text("map_reference_range"); range.accessibilityLabel = text("map_reference_range")
-    range.onTintColor = content.tintColor
+    range.onTintColor = .pvSwitchOn
     axes.forEach { $0.textColor = .pvSub }
     rangeActions.isHidden = !picked; coordinate.isHidden = point == nil
     empty.text = text("no_fix"); empty.isHidden = point != nil
-    star.isHidden = point == nil; star.setTitle(text("star"), for: .normal); star.setImage(UIImage(systemName: "star"), for: .normal); star.accessibilityIdentifier = "puntivia.starPoint"
+    star.isHidden = point == nil; star.setTitle(text("star"), for: .normal); star.setImage(InspectorStyle.icon("star", size: 17), for: .normal); star.accessibilityIdentifier = "puntivia.starPoint"
     nearby.isHidden = point == nil; nearby.setTitle(text("map_search_nearby"), for: .normal)
     route.isHidden = point == nil || !picked; route.setTitle(text("map_point_route"), for: .normal)
     placeActions.isHidden = point == nil

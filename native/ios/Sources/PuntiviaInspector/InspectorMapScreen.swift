@@ -236,7 +236,8 @@ import SwiftUI
             self.owner.openPointRoute(place)
         }, for: .touchUpInside)
         readings.range.addAction(UIAction { [weak self] _ in guard let self else { return }
-            self.readings.range.setOn(self.referenceArea, animated: false)
+            guard self.readings.range.isOn != self.referenceArea else { return }
+            if self.referenceRadiusMeters == nil { self.readings.range.setOn(false, animated: false) }
             self.toggleArea(from: self) { self.render() } }, for: .valueChanged)
         readings.star.addAction(UIAction { [weak self] _ in
             guard let self else { return }
@@ -1093,7 +1094,9 @@ import SwiftUI
         } else if picked, let selected {
             readings.radius.setTitle(radiusLabel, for: .normal)
             readings.radius.accessibilityLabel = t("target_range") + " " + radiusLabel
-            readings.range.setOn(referenceArea, animated: false)
+            if readings.range.isOn != referenceArea {
+                readings.range.setOn(referenceArea, animated: readings.range.window != nil && !UIAccessibility.isReduceMotionEnabled)
+            }
             if let fix, (try? selected.distance(to: fix.coordinate)) != nil {
                 fields = [("map_reference_time", String(format: t(fix.sampledAtMs == nil ? "received_ago" : "fresh_ago"), t.duration(Int(age)))),
                           ("map_reference_accuracy", t.accuracy(fix))]

@@ -36,6 +36,8 @@ private struct InspectorSheetSize: PreferenceKey {
     var taskSwitch = false
     @Environment(\.inspectorPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Namespace private var selection
     let choose: (Int) -> Void
     @State private var presented = false
     @State private var pending: Int?
@@ -43,6 +45,25 @@ private struct InspectorSheetSize: PreferenceKey {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         pending = nil
         presented = true
+    }
+
+    @ViewBuilder private var track: some View {
+        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+        if solid {
+            shape.fill(Color(uiColor: .pvGlassSolid))
+        } else if #available(iOS 26, *) {
+            Color.clear.glassEffect(.regular, in: shape)
+        } else {
+            InspectorMaterial(kind: .glass, radius: 28)
+        }
+    }
+
+    @ViewBuilder private var indicator: some View {
+        if #available(iOS 26, *), !solid {
+            Color.clear.glassEffect(.clear.tint(Color(uiColor: palette.accent).opacity(0.18)).interactive(), in: Capsule())
+        } else {
+            Capsule().fill(Color(uiColor: palette.selected))
+        }
     }
 
     private func taskRow(_ indices: Range<Int>) -> some View {
@@ -60,7 +81,9 @@ private struct InspectorSheetSize: PreferenceKey {
                         .foregroundColor(Color(uiColor: active ? palette.selectedInk : palette.dockText))
                         .multilineTextAlignment(.center).padding(.horizontal, 3).padding(.vertical, 6)
                         .frame(maxWidth: .infinity, minHeight: 48, maxHeight: .infinity)
-                        .background(Capsule().fill(Color(uiColor: palette.selected).opacity(active ? 1 : 0)))
+                        .background {
+                            if active { indicator.matchedGeometryEffect(id: "task", in: selection) }
+                        }
                         .contentShape(Rectangle())
                 }.buttonStyle(InspectorPressStyle()).accessibilityLabel(title)
                     .accessibilityValue(names[item]).accessibilityAddTraits(active ? .isSelected : [])
@@ -90,7 +113,7 @@ private struct InspectorSheetSize: PreferenceKey {
             } else {
                 stackedTasks
             }
-        }.padding(4).background(InspectorMaterial(kind: .glass, radius: 28))
+        }.padding(4).background(track)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: index)
     }
 

@@ -79,6 +79,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     private var diagnostics: Subscription?, consent: Subscription?
     private let dock = InspectorDock()
     private let dockMaterial = UIVisualEffectView()
+    private lazy var dockClearance = dock.bottomAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.bottomAnchor)
     private let readingEdge = UIView()
     private let readingFade = CAGradientLayer()
     private var lastPanel: Int?
@@ -150,10 +151,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         dockMaterial.isUserInteractionEnabled = false
         dockMaterial.layer.cornerRadius = 32
         dockMaterial.clipsToBounds = true
-        dockMaterial.frame = dock.bounds
-        dockMaterial.autoresizingMask = [.flexibleWidth,.flexibleHeight]
-        dock.layer.borderWidth = 1
-        dock.layer.borderColor = UIColor.white.withAlphaComponent(0.17).cgColor
+        dockMaterial.translatesAutoresizingMaskIntoConstraints = false
         dock.layer.shadowColor = UIColor.black.cgColor
         dock.layer.shadowRadius = 6
         dock.layer.shadowOffset = CGSize(width: 0, height: 2)
@@ -172,6 +170,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         NotificationCenter.default.addObserver(self, selector: #selector(updateDockMaterial),
             name: UIAccessibility.reduceTransparencyStatusDidChangeNotification, object: nil)
         updateDockMaterial()
+        readingFade.name = "puntivia.readingFade"
         readingEdge.layer.addSublayer(readingFade)
         view.addSubview(readingEdge)
         view.addSubview(dock)
@@ -179,7 +178,11 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
             dock.widthAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.widthAnchor, constant: -32),
             dock.heightAnchor.constraint(equalToConstant: 64),
             dock.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
-            dock.bottomAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -36),
+            dockMaterial.topAnchor.constraint(equalTo: dock.topAnchor),
+            dockMaterial.bottomAnchor.constraint(equalTo: dock.bottomAnchor),
+            dockMaterial.leadingAnchor.constraint(equalTo: dock.leadingAnchor),
+            dockMaterial.trailingAnchor.constraint(equalTo: dock.trailingAnchor),
+            dockClearance,
             dock.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor, constant: -23),
         ])
         let preferredWidth = dock.widthAnchor.constraint(equalToConstant: 360)
@@ -217,14 +220,8 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     @objc private func updateDockMaterial() {
         let solid = UIAccessibility.isReduceTransparencyEnabled
         dock.backgroundColor = solid ? display.palette.dock : .clear
-        if solid { dockMaterial.effect = nil }
-        else if dockMaterial.effect == nil {
-            if #available(iOS 26.0, *) { dockMaterial.effect = UIGlassEffect() }
-            else { dockMaterial.effect = UIBlurEffect(style: .systemMaterial) }
-        }
-        dockMaterial.contentView.backgroundColor = display.palette.dock.withAlphaComponent(solid ? 1 : 0.46)
-        dock.lens.backgroundColor = display.palette.selected.withAlphaComponent(solid ? 1 : 0.87)
-        dock.layer.borderColor = UIColor.white.withAlphaComponent(traitCollection.userInterfaceStyle == .dark ? 0.34 : 0.76).cgColor
+        InspectorGlass.apply(to: dockMaterial, solidColor: display.palette.dock)
+        dock.updateLens(display.palette)
     }
     private func updateDock() {
         guard lastPanel != selectedIndex else { return }
@@ -278,25 +275,28 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         dock.position(at: selectedIndex, animated: animated)
     }
     func bottomCover(at viewportBottom: CGFloat) -> CGFloat {
-        guard let window = view.window else { return max(23, view.safeAreaInsets.bottom + 36) + 64 }
-        let top = dock.convert(dock.bounds, to: window).minY
-        guard !dock.isHidden, dock.frame.height > 0 else { return view.safeAreaInsets.bottom }
+        guard let window = view.window else { return max(23, view.safeAreaInsets.bottom + 8) + 64 }
+        guard !dock.isHidden else { return view.safeAreaInsets.bottom }
+        // GeometryReader can run while the tab controller still has the map's larger clearance.
+        let top = view.convert(CGPoint(x: 0, y: view.bounds.maxY - max(23, view.safeAreaInsets.bottom + 8) - 64), to: window).y
         return max(0, viewportBottom - top)
     }
     // Only reading surfaces fade out. Never cover attribution or the SDK scale on the map.
     private func updateReadingFade() {
         guard dock.superview === view else { return }
+        let clearance: CGFloat = mapIsVisible ? -36 : -8
+        if dockClearance.constant != clearance { dockClearance.constant = clearance }
         let base = UIColor.pvEnvironmentBottom.resolvedColor(with: traitCollection)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         readingEdge.isHidden = mapIsVisible || dock.isHidden
-        readingFade.colors = [base.withAlphaComponent(0).cgColor, base.cgColor, base.cgColor]
-        // Let the glass pick up content, then mask it completely at the lower rim.
-        // The view also shields obscured rows from taps below the dock.
+        // Keep the moving page visible through the entire lens. Only soften the
+        // home-indicator area, without allowing taps to leak into obscured rows.
+        readingFade.colors = [base.withAlphaComponent(0).cgColor, base.withAlphaComponent(0.58).cgColor]
         let height = max(0, view.bounds.maxY - dock.frame.midY)
         readingEdge.frame = CGRect(x: 0, y: dock.frame.midY, width: view.bounds.width, height: height)
-        readingFade.frame = readingEdge.bounds
-        readingFade.locations = [0, NSNumber(value: Double(min(1, dock.bounds.height / 2 / max(1, height)))), 1]
+        let edgeHeight = min(height, max(16, view.safeAreaInsets.bottom))
+        readingFade.frame = CGRect(x: 0, y: height - edgeHeight, width: readingEdge.bounds.width, height: edgeHeight)
         if view.subviews.dropLast().last !== readingEdge {
             view.insertSubview(readingEdge, belowSubview: dock)
         }
@@ -304,7 +304,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     }
     public override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        dock.layer.shadowOpacity = UIAccessibility.isReduceTransparencyEnabled ? 0 : 0.19
+        dock.layer.shadowOpacity = UIAccessibility.isReduceTransparencyEnabled ? 0 : 0.08
         dock.layer.shadowPath = UIBezierPath(roundedRect: dock.bounds, cornerRadius: 32).cgPath
         dock.layoutIfNeeded()
         positionSelection(animated: false)

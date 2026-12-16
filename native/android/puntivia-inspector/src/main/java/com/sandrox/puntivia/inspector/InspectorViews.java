@@ -316,11 +316,12 @@ final class InspectorViews {
             toolPages[i] = new InspectorToolSurface(this);
             body.addView(toolPages[i], new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
         }
-        // End reading content behind the lens. The SDK map keeps its own attribution area.
+        // Keep content visible through and below the dock. Only soften the gesture edge.
         readingFade = new View(context);
+        readingFade.setTag("puntivia.readingFade");
         int base = InspectorOptics.canvasBottom(dark);
         readingFade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{base & 0xffffff, base, base, base}));
+                new int[]{base & 0xffffff, base & 0xffffff, base & 0xffffff, 0x94000000 | (base & 0xffffff)}));
         readingFade.setClickable(true); // Never tap through the lower edge into a hidden action.
         readingFade.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         body.addView(readingFade, new FrameLayout.LayoutParams(MATCH_PARENT, 0, Gravity.BOTTOM));
@@ -431,7 +432,7 @@ final class InspectorViews {
     }
     private void layoutFooter() {
         // Keep the SDK's attribution clearance whenever a map is present.
-        boolean compact = sideAction && (body.getVisibility() == View.VISIBLE || blank.getVisibility() != View.GONE);
+        boolean compact = body.getVisibility() == View.VISIBLE || (sideAction && blank.getVisibility() != View.GONE);
         dockParams.bottomMargin = navigationBottom + dp(compact ? 8 : 36);
         cardParams.bottomMargin = dockParams.bottomMargin + dockParams.height + dp(compact ? 9 : 15);
         card.setLayoutParams(cardParams);
@@ -660,8 +661,11 @@ final class InspectorViews {
     void select(int next, boolean mapTask) {
         mapPage.setVisibility(next == 0 && !mapTask ? View.VISIBLE : View.GONE);
         for (int i = 0; i < toolPages.length; i++) toolPages[i].setVisibility((mapTask ? i == 3 : next == i + 1) ? View.VISIBLE : View.GONE);
-        body.setVisibility(next == 0 && !mapTask ? View.GONE : View.VISIBLE);
-        if (sideAction) layoutFooter();
+        int visibility = next == 0 && !mapTask ? View.GONE : View.VISIBLE;
+        if (body.getVisibility() != visibility) {
+            body.setVisibility(visibility);
+            layoutFooter();
+        }
         dockSurface.select(next, body.getVisibility() == View.VISIBLE);
         if (next == activeTab) return;
         activeTab = next;

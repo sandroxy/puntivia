@@ -461,7 +461,11 @@ final class InspectorToolLayout {
         return control;
     }
     void toggleStatus(Switch control, String status) {
-        ((Row) control.getTag(R.id.puntivia_row)).status(status);
+        Row row = (Row) control.getTag(R.id.puntivia_row);
+        row.value.setTextColor(u.accent);
+        row.value.setTextSize(12);
+        row.value.setPadding(u.dp(8), 0, u.dp(8), 0);
+        row.value(status);
     }
     void technical(LinearLayout parent, String message, String id) {
         technical(parent, message, id, pv_request_details);

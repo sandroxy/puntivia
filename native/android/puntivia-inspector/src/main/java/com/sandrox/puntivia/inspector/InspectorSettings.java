@@ -22,6 +22,7 @@ final class InspectorSettings {
     private String applyProblem;
     private InspectorParameterEditor parameterEditor;
     private TextView apply;
+    private LinearLayout comparisonArea;
     private String search = "";
     private InspectorToolLayout.Row counts, indoor, diagnostic;
     private ObservationCard rawCard, acceptedCard;
@@ -120,9 +121,6 @@ final class InspectorSettings {
         List<Option> differences = changedKeys();
         Set<Option> changed = new HashSet<>(differences);
         List<String[]> timing = timingDifferences(), launch = launchDifferences();
-        int count = differences.size() + timing.size() + launch.size();
-        apply.setText(s(pv_apply) + (count == 0 ? "" : " (" + count + ")"));
-        apply.setEnabled(host.allowsConfigurationTests() && count > 0);
         boolean shown = false;
         boolean showSystems = matches(s(pv_crs_label) + s(pv_overseas) + "coorType setCoorType allowsOverseas");
         if (showSystems) {
@@ -134,22 +132,21 @@ final class InspectorSettings {
             layout.systemPanel(InspectorCoordinateText.systemName(host.runtime.coordinateSystem), status,
                 configuration.coordinate == null ? null : () -> edit(null, InspectorParameterEditor.Field.COORDINATE));
         }
-        if (count > 0) {
-            layout.section(s(pv_current_changes), String.format(s(pv_pending_count), count));
-            LinearLayout changes = layout.panel(); changes.setTag("puntivia.pendingChanges");
-            comparison(changes, s(pv_comparison_field), s(pv_comparison_current), s(pv_comparison_draft), true);
-            Map<Option, String> prior = InspectorLocationConfiguration.values(host.runtime.settings(false), host.runtime.coordinateSystem);
-            for (Option key : differences) difference(changes, label(key), display(key, prior.get(key)), key.isPrivate() ? s(pv_private_value_changed) : display(key, values.get(key)));
-            for (String[] item : timing) difference(changes, item[0], item[1], item[2]);
-            for (String[] item : launch) difference(changes, item[0], item[1], item[2]);
-        }
-        pendingLaunch();
         if (showSystems && configuration.overseas != null) {
             layout.gap(layout.page, 10);
             layout.toggleStatus(layout.toggle(layout.panel(), s(pv_overseas), "",
-                "nextOverseas", configuration.overseas, enabled -> { configuration.overseas = enabled; renderParameters(); }),
+                "nextOverseas", configuration.overseas, enabled -> {
+                    configuration.overseas = enabled;
+                    toggleChanged("nextOverseas", launchStatus(!configuration.overseas.equals(host.preferredOverseas()),
+                            !Objects.equals(host.preferredOverseas(), host.runtime.allowsOverseas)));
+                }),
                 launchStatus(!configuration.overseas.equals(host.preferredOverseas()), !Objects.equals(host.preferredOverseas(), host.runtime.allowsOverseas)));
         }
+        comparisonArea = layout.u.column();
+        boolean filtered = !search.trim().isEmpty();
+        if (!filtered) layout.page.addView(comparisonArea);
+        renderComparison(values, differences, timing, launch);
+        pendingLaunch();
         Set<Option> visible = new LinkedHashSet<>();
         Map<Option, String> matchedFields = new EnumMap<>(Option.class);
         for (Option key : Option.values()) {
@@ -169,11 +166,47 @@ final class InspectorSettings {
                 option(panel, key, values, hint, modified ? s(pv_parameter_modified) : "");
             }
         }
+        if (filtered) layout.page.addView(comparisonArea);
         if (!shown) layout.note(s(pv_empty_results));
         if (applyProblem != null) layout.note(applyProblem).setTextColor(host.ui.bad);
         if (configuration.error != null) layout.note(configuration.error).setTextColor(host.ui.bad);
         if (!host.allowsConfigurationTests()) layout.note(s(pv_settings_locked));
     }
+    private void renderComparison(Map<Option, String> values, List<Option> differences, List<String[]> timing, List<String[]> launch) {
+        comparisonArea.removeAllViews();
+        int count = differences.size() + timing.size() + launch.size();
+        apply.setText(s(pv_apply) + (count == 0 ? "" : " (" + count + ")"));
+        apply.setEnabled(host.allowsConfigurationTests() && count > 0);
+        if (count > 0) {
+            layout.section(comparisonArea, s(pv_current_changes), String.format(s(pv_pending_count), count));
+            LinearLayout changes = layout.panel(comparisonArea); changes.setTag("puntivia.pendingChanges");
+            comparison(changes, s(pv_comparison_field), s(pv_comparison_current), s(pv_comparison_draft), true);
+            Map<Option, String> prior = InspectorLocationConfiguration.values(host.runtime.settings(false), host.runtime.coordinateSystem);
+            for (Option key : differences) difference(changes, label(key), display(key, prior.get(key)), key.isPrivate() ? s(pv_private_value_changed) : display(key, values.get(key)));
+            for (String[] item : timing) difference(changes, item[0], item[1], item[2]);
+            for (String[] item : launch) difference(changes, item[0], item[1], item[2]);
+        }
+    }
+
+    // Preserve the live switch, its thumb animation and its position as the comparison grows above it.
+    private void toggleChanged(String id, String status) {
+        Switch control = layout.page.findViewWithTag("puntivia." + id);
+        int[] point = new int[2];
+        control.getLocationInWindow(point);
+        int center = point[1] + control.getHeight() / 2;
+        layout.toggleStatus(control, status);
+        renderComparison(preview(), changedKeys(), timingDifferences(), launchDifferences());
+        control.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+            public boolean onPreDraw() {
+                control.getViewTreeObserver().removeOnPreDrawListener(this);
+                if (!control.isAttachedToWindow()) return true;
+                control.getLocationInWindow(point);
+                layout.surface.scroll.scrollBy(0, point[1] + control.getHeight() / 2 - center);
+                return true;
+            }
+        });
+    }
+
     private String launchStatus(boolean modified, boolean pending) { return modified ? s(pv_parameter_modified) : pending ? s(pv_launch_pending_short) : ""; }
     private boolean timingRows(List<String[]> changes) {
         if (!matches(s(pv_timing_recovery) + s(pv_new_fix_deadline) + s(pv_stale_interval) + s(pv_recovery) + "firstFixTimeoutMs staleAfterMs recoveryPolicy")) return false;
@@ -183,7 +216,8 @@ final class InspectorSettings {
         layout.row(panel, "staleParameter", s(pv_stale_interval), "", R.drawable.pv_down,
             () -> edit(null, InspectorParameterEditor.Field.STALE)).status(timingChanged(changes, pv_stale_interval)).value(configuration.checksStale ? configuration.stale + " s" : s(pv_off_label));
         layout.toggleStatus(layout.toggle(panel, s(pv_recovery), "", "recoveryChoice", configuration.recovery != PuntiviaLocation.RecoveryPolicy.PASSIVE, enabled -> {
-            configuration.recovery = enabled ? PuntiviaLocation.RecoveryPolicy.REQUEST_AND_RESTART : PuntiviaLocation.RecoveryPolicy.PASSIVE; renderParameters();
+            configuration.recovery = enabled ? PuntiviaLocation.RecoveryPolicy.REQUEST_AND_RESTART : PuntiviaLocation.RecoveryPolicy.PASSIVE;
+            toggleChanged("recoveryChoice", timingChanged(timingDifferences(), pv_recovery));
         }), timingChanged(changes, pv_recovery));
         return true;
     }
@@ -220,7 +254,8 @@ final class InspectorSettings {
     private void option(LinearLayout parent, Option key, Map<Option, String> values, String hint, String status) {
         if (key.domain.equals("bool") && key != Option.AUTO_NOTIFY && ("true".equals(values.get(key)) || "false".equals(values.get(key)))) {
             layout.toggleStatus(layout.toggle(parent, label(key), hint, "option." + key.name(), "true".equals(values.get(key)), enabled -> {
-                configuration.edit(key, enabled ? "true" : "false"); renderParameters();
+                configuration.edit(key, enabled ? "true" : "false");
+                toggleChanged("option." + key.name(), changedKeys().contains(key) ? s(pv_parameter_modified) : "");
             }), status);
         } else layout.row(parent, "option." + key.name(), editorTitle(key), hint, R.drawable.pv_down, () -> edit(key, null)).status(status).value(display(key, values.get(key)));
     }

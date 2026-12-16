@@ -177,11 +177,13 @@ private struct InspectorPanelSurface: ViewModifier {
   var body: some View {
     Toggle(isOn: $isOn) {
       VStack(alignment: .leading, spacing: 4) {
-        Text(title).font(InspectorToolComponents.font(15, .medium))
-        if let status { Text(status).font(InspectorToolComponents.font(12, .medium)).foregroundColor(accent) }
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+          Text(title).font(InspectorToolComponents.font(15, .medium)).layoutPriority(1)
+          if let status { Text(status).font(InspectorToolComponents.font(12, .medium)).foregroundColor(accent) }
+        }
         if let hint { Text(hint).font(InspectorToolComponents.font(12)).foregroundColor(Color(uiColor: .pvSub)) }
       }
-    }.toggleStyle(SwitchToggleStyle(tint: Color(uiColor: .pvSwitchOn))).modifier(InspectorRowPadding()).padding(.vertical, 12)
+    }.toggleStyle(.switch).tint(Color(uiColor: .pvSwitchOn)).modifier(InspectorRowPadding()).padding(.vertical, 12)
       .frame(minHeight: 52).accessibilityIdentifier("puntivia." + id)
   }
 }

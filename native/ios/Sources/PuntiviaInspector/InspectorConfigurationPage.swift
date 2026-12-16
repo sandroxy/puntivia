@@ -8,6 +8,7 @@ import PuntiviaLocation
     @ObservedObject var editor: InspectorConfigurationEditor
     @State private var editing: InspectorParameterSheet.Field?
     @State private var query = ""
+    @State private var fieldOrigin = FieldOrigin()
     @State private var expandedObservations: Set<String> = []
     private var owner: PuntiviaInspectorController { screen.owner }
     private var runtime: PuntiviaLocation { owner.runtime }
@@ -100,8 +101,6 @@ import PuntiviaLocation
                 UI.section(t("systems"))
                 coordinateCard
             }
-            differences
-            pendingLaunch
             if showSystems, let overseas = editor.overseas {
                 InspectorToggleRow(title: t("overseas"),
                     status: launchStatus(overseas != owner.policy?.preferredOverseas?(),
@@ -109,6 +108,10 @@ import PuntiviaLocation
                     id: "nextOverseas", isOn: Binding(get: { editor.overseas ?? false }, set: { editor.overseas = $0 }))
                     .toolPanel().padding(.top, 10)
             }
+            let filtered = !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            if !filtered { differences }
+            pendingLaunch
+            FieldMarker(origin: fieldOrigin).frame(height: 0).accessibilityHidden(true)
             ForEach(1...3, id: \.self) { group in parameterGroup(group) }
             if matches(t("timing_recovery") + t("new_fix_deadline") + t("stale_interval") + "firstFixTimeoutMs staleAfterMs") {
                 UI.section(t("timing_recovery"))
@@ -121,6 +124,7 @@ import PuntiviaLocation
                 }.toolPanel()
             }
             parameterGroup(4)
+            if filtered { differences }
             if !query.isEmpty && !InspectorConfigurationEditor.options.contains(where: matches)
                 && !matches(t("crs_label") + t("overseas") + "coordinateType allowsOverseas")
                 && !matches(t("timing_recovery") + t("new_fix_deadline") + t("stale_interval") + "firstFixTimeoutMs staleAfterMs") { note(t("empty_results")) }
@@ -234,7 +238,9 @@ import PuntiviaLocation
             let hint = query.isEmpty ? nil : sdk(key)
             if key != .indoor && (key.metadata.domain == "bool" || key == .pausesAutomatically) && (raw == "true" || raw == "false") {
                 InspectorToggleRow(title: label(key), hint: hint, status: status, id: "option." + key.rawValue,
-                    isOn: Binding(get: { editor.input(key) == "true" }, set: { editor.edit(key, $0 ? "true" : "false") }))
+                    isOn: Binding(get: { editor.input(key) == "true" }, set: { value in
+                        fieldOrigin.keepPosition { editor.edit(key, value ? "true" : "false") }
+                    }))
                     .disabled(key == .backgroundUpdates && raw != "true" && !(Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String] ?? []).contains("location"))
             } else {
                 Button { begin(.option(key)) } label: { UI.row(label(key), value: rowValue(key, raw: raw), hint: hint, status: status, icon: "down") }
@@ -399,4 +405,38 @@ import PuntiviaLocation
             UI.row(t("indoor_condition"), value: runtime.indoorRequested ? t("indoorRequested") : t(runtime.indoorAvailability)).toolPanel()
         }
     }
+}
+
+/// The change summary can grow or shrink above an active switch. Measure the
+/// start of the editor once per edit, without tracking every scroll event.
+@MainActor private final class FieldOrigin {
+    weak var marker: UIView?
+
+    func keepPosition(_ edit: () -> Void) {
+        var parent = marker?.superview
+        while let view = parent, !(view is UIScrollView) { parent = view.superview }
+        guard let scroll = parent as? UIScrollView, let marker else { edit(); return }
+        let before = marker.convert(.zero, to: scroll).y
+        edit()
+        DispatchQueue.main.async { [weak scroll, weak marker] in
+            guard let scroll, let marker, marker.isDescendant(of: scroll), !scroll.isDragging else { return }
+            scroll.layoutIfNeeded()
+            let delta = marker.convert(.zero, to: scroll).y - before
+            guard abs(delta) > 0.5 else { return }
+            let minY = -scroll.adjustedContentInset.top
+            let maxY = scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom
+            scroll.contentOffset.y = max(minY, min(maxY, scroll.contentOffset.y + delta))
+        }
+    }
+}
+
+private struct FieldMarker: UIViewRepresentable {
+    let origin: FieldOrigin
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        origin.marker = view
+        return view
+    }
+    func updateUIView(_ uiView: UIView, context: Context) {}
 }

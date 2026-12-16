@@ -338,7 +338,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         ui.readings.radius.setOnClickListener(v -> editRadius(this::render));
         ui.readings.range.setOnCheckedChangeListener((view, checked) -> {
             if (checked == referenceArea) return;
-            view.setChecked(referenceArea);
+            // Only the first activation needs a radius before the state can change.
+            if (referenceRadiusMeters == null) view.setChecked(false);
             toggleArea(); render();
         });
         ui.readings.star.setOnClickListener(v -> starDisplayedPoint());
