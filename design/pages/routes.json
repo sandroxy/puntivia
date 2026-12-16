@@ -53,18 +53,12 @@
             "value": "杭州东站",
             "target": "place-picker"
           }
-        ]
-      },
-      {
-        "type": "actions",
-        "id": "swap",
-        "items": [
-          {
-            "label": "交换起终点",
-            "style": "secondary",
-            "icon": "arrow-left-right"
-          }
-        ]
+        ],
+        "swap": {
+          "label": "交换起终点",
+          "style": "secondary",
+          "icon": "arrow-left-right"
+        }
       },
       {
         "type": "segments",
@@ -244,7 +238,8 @@
     "intro": "",
     "adaptation": "journey",
     "flex": [
-      "地名过长允许换行，连接线的端点仍对齐两行中心。交换入口跟随两个端点。"
+      "地名过长允许换行，连接线的端点仍对齐两行中心。交换入口跟随两个端点。",
+      "横屏宽度充足时将两端点并排，交换按钮居中，出行方式和读数不被底栏遮住。"
     ]
   },
   {

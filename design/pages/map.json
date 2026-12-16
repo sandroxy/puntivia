@@ -253,7 +253,9 @@
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorViews.java",
       "native/ios/Sources/PuntiviaInspector/InspectorReticle.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapActions.java",
-      "native/ios/Sources/PuntiviaInspector/InspectorMapActions.swift"
+      "native/ios/Sources/PuntiviaInspector/InspectorMapActions.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/SheetDetents.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapSheet.swift"
     ],
     "intent": "主坐标保持原位，精度刻度与采样、接收时刻按阅读顺序向下展开。收起后仍回到同一设备位置。",
     "preserve": [
@@ -395,7 +397,10 @@
     "context": "当前完整页面概念",
     "review": "地图操作层 · 待真机评审",
     "intro": "",
-    "adaptation": "map"
+    "adaptation": "map",
+    "flex": [
+      "展开时尽量停在完整的操作或读数后。小屏优先保留滚动空间，所有字段都能滚动到达。"
+    ]
   },
   {
     "id": "map-selected",
@@ -420,7 +425,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorMapContext.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapContext.java",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapActions.java",
-      "native/ios/Sources/PuntiviaInspector/InspectorMapActions.swift"
+      "native/ios/Sources/PuntiviaInspector/InspectorMapActions.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/SheetDetents.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapSheet.swift"
     ],
     "intent": "先识别选中点及其来源，再提供地点操作。参考范围和回到设备位置分列，避免把选点当成实时定位。",
     "preserve": [
@@ -543,7 +550,10 @@
     "context": "当前完整页面概念",
     "review": "地图操作层 · 待真机评审",
     "intro": "",
-    "adaptation": "map"
+    "adaptation": "map",
+    "flex": [
+      "展开时尽量停在完整的操作或读数后。小屏优先保留滚动空间，所有字段都能滚动到达。"
+    ]
   },
   {
     "id": "map-radius",

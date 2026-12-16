@@ -82,8 +82,13 @@ def block(b):
     body = ''
     if kind == 'rows':
         body = ''.join(row(x) for x in b['items'])
-        if name in ('endpoints', 'pair'):
-            body = '<div class="endpoint-pair">' + body + '</div>'
+        if b.get('swap'):
+            body = f'<div class="endpoint-pair jade"><div class="endpoint-fields">{body}</div>{action(b["swap"])}</div>'
+    elif kind == 'record-controls':
+        refresh = action({'label': '刷新', 'icon': 'refresh'})
+        summary = f'<p>{e(b["summary"])}</p>' if b.get('summary') else ''
+        body = (f'<div class="record-count"><strong>{e(b["count"])}</strong><small>{e(b["status"])}</small></div>'
+                + action(b['filter']) + refresh + summary)
     elif kind == 'playback':
         elapsed, duration = b['elapsed'], b['duration']
         if not 0 <= elapsed <= duration or duration <= 0:
@@ -129,6 +134,11 @@ def block(b):
             chip = f'<i class="accent-chip" style="--choice-dark:var(--color-accent-{e(item["accent"])}-dark-action);--choice-light:var(--color-accent-{e(item["accent"])}-light-action)" aria-hidden="true"></i>' if item.get('accent') else ''
             items.append(f'<div class="page-choice {"selected" if selected else ""}"{choice}>{control}{chip}{ink}{hint}</div>')
         body = ''.join(items)
+        if b.get('disclosure'):
+            choice = e(b['selected'])
+            body = (f'<details name="history-condition"><summary>{e(b["title"])}<small>{choice}</small>'
+                    + icon('chevron-down') + '</summary>' + body + '</details>')
+            title = ''
         if kind == 'segments' and b.get('material') == 'liquid':
             classes += ' glass-segments'
             body = '<div class="segment-control" data-optical="capsule" data-optical-selector="state">' + body + '</div>'
@@ -169,7 +179,19 @@ def block(b):
             if sequence and item.get('stamp'):
                 sequence += ' sequence-stamped'
             details = ''.join(f'<p data-platform="{e(key)}">{e(value)}</p>' for key,value in item['details'].items()) if item.get('details') else f'<p>{e(item.get("detail", ""))}</p>'
-            body += f'<{tag}{target_attrs(item.get("target"))} class="page-entry {e(tone)}{sequence}">{stamp}<div><strong>{e(item["label"])}</strong>{details}</div>{value}{icon("chevron-right") if item.get("target") else ""}</{tag}>'
+            if b.get('readings'):
+                sequence += ' record-reading'
+                stamp = ''
+                if item.get('details'):
+                    details = ''.join(f'<p data-platform="{e(key)}">{e(item["label"])} · {e(line)}</p>'
+                                      for key, line in item['details'].items())
+                else:
+                    detail = ' · '.join(part for part in (item['label'], item.get('detail')) if part)
+                    details = f'<p>{e(detail)}</p>'
+                title_text = item['stamp']
+            else:
+                title_text = item['label']
+            body += f'<{tag}{target_attrs(item.get("target"))} class="page-entry {e(tone)}{sequence}">{stamp}<div><strong>{e(title_text)}</strong>{details}</div>{value}{icon("chevron-right") if item.get("target") else ""}</{tag}>'
     elif kind == 'timeline':
         for i, item in enumerate(b['items']):
             body += f'<div class="timeline-event {e(item.get("tone", ""))}{sequence_classes(i, len(b["items"]))}"><time>{e(item["time"])}</time><div><strong>{e(item["label"])}</strong><p>{e(item.get("detail", ""))}</p></div></div>'

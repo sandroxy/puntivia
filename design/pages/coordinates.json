@@ -616,7 +616,7 @@
       {
         "type": "rows",
         "id": "pair",
-        "title": "测量端点",
+        "title": "",
         "items": [
           {
             "label": "A · 起点",
@@ -628,18 +628,12 @@
             "value": "西湖博物馆",
             "target": "place-picker"
           }
-        ]
-      },
-      {
-        "type": "actions",
-        "id": "swap",
-        "items": [
-          {
-            "label": "交换端点",
-            "style": "secondary",
-            "icon": "arrow-left-right"
-          }
-        ]
+        ],
+        "swap": {
+          "label": "交换端点",
+          "style": "secondary",
+          "icon": "arrow-left-right"
+        }
       },
       {
         "type": "readout",
@@ -672,7 +666,7 @@
             {
               "type": "rows",
               "id": "pair",
-              "title": "测量端点",
+              "title": "",
               "items": [
                 {
                   "label": "A · 起点",
@@ -684,7 +678,12 @@
                   "value": "选择地点",
                   "target": "place-picker"
                 }
-              ]
+              ],
+              "swap": {
+                "label": "交换端点",
+                "style": "secondary",
+                "icon": "arrow-left-right"
+              }
             }
           ],
           "result": [
@@ -723,6 +722,9 @@
     "context": "当前完整页面概念",
     "review": "原生构图 · 待真机评审",
     "intro": "",
-    "adaptation": "pair"
+    "adaptation": "pair",
+    "flex": [
+      "横屏宽度充足时将两端点并排，交换按钮居中，优先保证每一轴的读数完整。"
+    ]
   }
 ]

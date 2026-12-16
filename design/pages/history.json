@@ -25,7 +25,9 @@
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorLogEntry.java",
       "native/ios/Sources/PuntiviaInspector/InspectorLogEntry.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDock.java",
-      "native/ios/Sources/PuntiviaInspector/InspectorDock.swift"
+      "native/ios/Sources/PuntiviaInspector/InspectorDock.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryText.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorHistoryText.swift"
     ],
     "intent": "时间构成纵向脊线，位置精度与结果状态形成第二条阅读线。减少卡片边框，保留记录之间的连续性。",
     "preserve": [
@@ -36,46 +38,33 @@
     ],
     "actions": [
       {
-        "label": "更多",
+        "label": "请求记录",
+        "target": "requests",
+        "style": "secondary"
+      },
+      {
+        "label": "管理",
         "target": "history-menu",
         "style": "secondary"
       }
     ],
     "blocks": [
       {
-        "type": "rows",
         "id": "filter",
-        "title": "",
-        "items": [
-          {
-            "label": "全部记录",
-            "value": "全部来源",
-            "target": "history-filter",
-            "mode": "choice"
-          }
-        ]
-      },
-      {
-        "type": "notice",
-        "id": "updates",
-        "text": "新增 3 条记录",
-        "detail": "更新后显示新记录。",
-        "tone": "info"
-      },
-      {
-        "type": "actions",
-        "id": "refresh",
-        "items": [
-          {
-            "label": "更新记录",
-            "style": "secondary"
-          }
-        ]
+        "type": "record-controls",
+        "count": "共 386 条",
+        "status": "新增 3 条记录",
+        "filter": {
+          "label": "筛选",
+          "target": "history-filter",
+          "icon": "sliders-horizontal"
+        },
+        "summary": ""
       },
       {
         "type": "journal",
         "id": "records",
-        "title": "今天 · 记录序列",
+        "title": "今天",
         "items": [
           {
             "label": "已采用",
@@ -90,7 +79,6 @@
           },
           {
             "label": "未采用",
-            "value": "重复",
             "target": "history-record",
             "stamp": "14:31:58",
             "detail": "与上一条的采样时间相同",
@@ -98,13 +86,13 @@
           },
           {
             "label": "未能定位",
-            "value": "失败",
             "target": "history-record",
             "stamp": "14:31:42",
-            "detail": "请求失败 · 无坐标",
+            "detail": "请求超时",
             "tone": "danger"
           }
-        ]
+        ],
+        "readings": true
       },
       {
         "type": "pagination",
@@ -131,8 +119,20 @@
             }
           ],
           "pagination": [],
-          "updates": [],
-          "refresh": []
+          "filter": [
+            {
+              "id": "filter",
+              "type": "record-controls",
+              "count": "共 0 条",
+              "status": "刷新后显示新记录",
+              "filter": {
+                "label": "筛选",
+                "target": "history-filter",
+                "icon": "sliders-horizontal"
+              },
+              "summary": ""
+            }
+          ]
         }
       },
       {
@@ -154,21 +154,18 @@
             }
           ],
           "pagination": [],
-          "updates": [],
-          "refresh": [],
           "filter": [
             {
-              "type": "rows",
               "id": "filter",
-              "title": "",
-              "items": [
-                {
-                  "label": "未能定位",
-                  "value": "全部来源",
-                  "target": "history-filter",
-                  "mode": "choice"
-                }
-              ]
+              "type": "record-controls",
+              "count": "共 0 条",
+              "status": "刷新后显示新记录",
+              "filter": {
+                "label": "筛选",
+                "target": "history-filter",
+                "icon": "sliders-horizontal"
+              },
+              "summary": "未能定位"
             }
           ]
         }
@@ -187,8 +184,20 @@
             }
           ],
           "pagination": [],
-          "updates": [],
-          "refresh": []
+          "filter": [
+            {
+              "id": "filter",
+              "type": "record-controls",
+              "count": "读取中",
+              "status": "刷新后显示新记录",
+              "filter": {
+                "label": "筛选",
+                "target": "history-filter",
+                "icon": "sliders-horizontal"
+              },
+              "summary": ""
+            }
+          ]
         }
       },
       {
@@ -205,8 +214,20 @@
             }
           ],
           "pagination": [],
-          "updates": [],
-          "refresh": []
+          "filter": [
+            {
+              "id": "filter",
+              "type": "record-controls",
+              "count": "记录不可用",
+              "status": "刷新后显示新记录",
+              "filter": {
+                "label": "筛选",
+                "target": "history-filter",
+                "icon": "sliders-horizontal"
+              },
+              "summary": ""
+            }
+          ]
         }
       },
       {
@@ -229,9 +250,7 @@
             }
           ],
           "pagination": [],
-          "filter": [],
-          "updates": [],
-          "refresh": []
+          "filter": []
         }
       }
     ],
@@ -272,13 +291,7 @@
       "按原任务标识筛选已有历史，不复制存储。",
       "从详情返回继续本次任务记录，不跳转到全局历史。"
     ],
-    "actions": [
-      {
-        "label": "筛选",
-        "target": "history-filter",
-        "style": "secondary"
-      }
-    ],
+    "actions": [],
     "blocks": [
       {
         "type": "notice",
@@ -288,39 +301,21 @@
         "tone": "info"
       },
       {
-        "type": "rows",
         "id": "filter",
-        "title": "",
-        "items": [
-          {
-            "label": "全部记录",
-            "value": "全部来源",
-            "target": "history-filter",
-            "mode": "choice"
-          }
-        ]
-      },
-      {
-        "type": "notice",
-        "id": "updates",
-        "text": "新增 3 条记录",
-        "detail": "更新后显示新记录。",
-        "tone": "info"
-      },
-      {
-        "type": "actions",
-        "id": "refresh",
-        "items": [
-          {
-            "label": "更新记录",
-            "style": "secondary"
-          }
-        ]
+        "type": "record-controls",
+        "count": "共 386 条",
+        "status": "新增 3 条记录",
+        "filter": {
+          "label": "筛选",
+          "target": "history-filter",
+          "icon": "sliders-horizontal"
+        },
+        "summary": ""
       },
       {
         "type": "journal",
         "id": "records",
-        "title": "今天 · 记录序列",
+        "title": "今天",
         "items": [
           {
             "label": "已采用",
@@ -335,7 +330,6 @@
           },
           {
             "label": "未采用",
-            "value": "重复",
             "target": "history-record",
             "stamp": "14:31:58",
             "detail": "与上一条的采样时间相同",
@@ -343,13 +337,13 @@
           },
           {
             "label": "未能定位",
-            "value": "失败",
             "target": "history-record",
             "stamp": "14:31:42",
-            "detail": "请求失败 · 无坐标",
+            "detail": "请求超时",
             "tone": "danger"
           }
-        ]
+        ],
+        "readings": true
       },
       {
         "type": "pagination",
@@ -376,8 +370,20 @@
             }
           ],
           "pagination": [],
-          "updates": [],
-          "refresh": []
+          "filter": [
+            {
+              "id": "filter",
+              "type": "record-controls",
+              "count": "共 0 条",
+              "status": "刷新后显示新记录",
+              "filter": {
+                "label": "筛选",
+                "target": "history-filter",
+                "icon": "sliders-horizontal"
+              },
+              "summary": ""
+            }
+          ]
         }
       },
       {
@@ -399,21 +405,18 @@
             }
           ],
           "pagination": [],
-          "updates": [],
-          "refresh": [],
           "filter": [
             {
-              "type": "rows",
               "id": "filter",
-              "title": "",
-              "items": [
-                {
-                  "label": "未能定位",
-                  "value": "全部来源",
-                  "target": "history-filter",
-                  "mode": "choice"
-                }
-              ]
+              "type": "record-controls",
+              "count": "共 0 条",
+              "status": "刷新后显示新记录",
+              "filter": {
+                "label": "筛选",
+                "target": "history-filter",
+                "icon": "sliders-horizontal"
+              },
+              "summary": "未能定位"
             }
           ]
         }
@@ -432,8 +435,20 @@
             }
           ],
           "pagination": [],
-          "updates": [],
-          "refresh": []
+          "filter": [
+            {
+              "id": "filter",
+              "type": "record-controls",
+              "count": "读取中",
+              "status": "刷新后显示新记录",
+              "filter": {
+                "label": "筛选",
+                "target": "history-filter",
+                "icon": "sliders-horizontal"
+              },
+              "summary": ""
+            }
+          ]
         }
       },
       {
@@ -450,8 +465,20 @@
             }
           ],
           "pagination": [],
-          "updates": [],
-          "refresh": []
+          "filter": [
+            {
+              "id": "filter",
+              "type": "record-controls",
+              "count": "记录不可用",
+              "status": "刷新后显示新记录",
+              "filter": {
+                "label": "筛选",
+                "target": "history-filter",
+                "icon": "sliders-horizontal"
+              },
+              "summary": ""
+            }
+          ]
         }
       },
       {
@@ -474,9 +501,7 @@
             }
           ],
           "pagination": [],
-          "filter": [],
-          "updates": [],
-          "refresh": []
+          "filter": []
         }
       }
     ],
@@ -505,9 +530,12 @@
       "native/ios/Sources/PuntiviaInspector/InspectorHistoryPage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryPage.java",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryFilters.java",
-      "native/ios/Sources/PuntiviaInspector/InspectorHistoryFilter.swift"
+      "native/ios/Sources/PuntiviaInspector/InspectorHistoryFilter.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryFilter.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryQuery.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorHistoryQuery.swift"
     ],
-    "intent": "从时间范围到处理结果再到平台来源逐项收窄。重置筛选与清除数据保持距离。",
+    "intent": "在同一抽屉内逐项展开条件。重置只修改当前草稿，确认后应用。",
     "preserve": [
       "筛选先在抽屉内编辑，确认后应用；取消保留原筛选。",
       "后台任务记录沿用调用上下文，不解除任务范围。"
@@ -526,29 +554,41 @@
     ],
     "blocks": [
       {
+        "type": "actions",
+        "id": "reset",
+        "items": [
+          {
+            "label": "重置筛选",
+            "style": "secondary"
+          }
+        ]
+      },
+      {
         "type": "choices",
         "id": "range",
         "title": "时间范围",
         "items": [
           "全部时间",
-          "最近一小时",
-          "最近一天",
+          "最近 1 小时",
+          "最近 24 小时",
           "今天",
-          "最近一周"
+          "最近 7 天"
         ],
-        "selected": "今天"
+        "selected": "今天",
+        "disclosure": true
       },
       {
         "type": "choices",
         "id": "category",
-        "title": "处理结果",
+        "title": "记录类型",
         "items": [
           "全部",
           "已采用",
           "未采用",
           "未能定位"
         ],
-        "selected": "全部"
+        "selected": "全部",
+        "disclosure": true
       },
       {
         "type": "choices",
@@ -565,7 +605,8 @@
           "未知"
         ],
         "selected": "不限",
-        "platform": "android"
+        "platform": "android",
+        "disclosure": true
       },
       {
         "type": "choices",
@@ -577,7 +618,8 @@
           "未知"
         ],
         "selected": "不限",
-        "platform": "ios"
+        "platform": "ios",
+        "disclosure": true
       },
       {
         "type": "choices",
@@ -590,17 +632,8 @@
           "重复采样",
           "乱序采样"
         ],
-        "selected": "不限"
-      },
-      {
-        "type": "actions",
-        "id": "reset",
-        "items": [
-          {
-            "label": "重置筛选",
-            "style": "secondary"
-          }
-        ]
+        "selected": "不限",
+        "disclosure": true
       }
     ],
     "variants": [
@@ -637,7 +670,7 @@
       "native/ios/Sources/PuntiviaInspector/InspectorChoiceField.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorSheet.java"
     ],
-    "intent": "把记录类型的切换和数据清除分组，管理菜单本身不触发删除。",
+    "intent": "管理保留范围与清空入口。请求记录和关键事件各自在上一级提供直接入口。",
     "preserve": [
       "筛选、每页50条、跳页、有更新、存储边界。"
     ],
@@ -650,19 +683,9 @@
     ],
     "blocks": [
       {
-        "type": "rows",
-        "id": "destinations",
-        "title": "",
-        "items": [
-          {
-            "label": "请求记录",
-            "target": "requests"
-          },
-          {
-            "label": "关键事件",
-            "target": "events"
-          }
-        ]
+        "type": "text",
+        "id": "storage",
+        "text": "达到保留上限时会移除最早的记录。清空前需要再次确认。"
       },
       {
         "type": "actions",
@@ -1551,20 +1574,30 @@
       "无位置的失败请求仍可查，关联回包和真实结束。",
       "节点按实际行高连接，跨日分组断开，长文本换行后仍对齐。"
     ],
-    "actions": [],
+    "actions": [
+      {
+        "label": "关键事件",
+        "target": "events",
+        "style": "secondary"
+      },
+      {
+        "label": "管理",
+        "target": "history-menu",
+        "style": "secondary"
+      }
+    ],
     "blocks": [
       {
-        "type": "rows",
-        "id": "range",
-        "title": "",
-        "items": [
-          {
-            "label": "时间范围",
-            "value": "今天",
-            "target": "request-filter",
-            "mode": "choice"
-          }
-        ]
+        "id": "filter",
+        "type": "record-controls",
+        "count": "共 124 条",
+        "status": "刷新后显示新记录",
+        "filter": {
+          "label": "时间范围",
+          "target": "request-filter",
+          "icon": "sliders-horizontal"
+        },
+        "summary": ""
       },
       {
         "type": "journal",
@@ -1572,27 +1605,29 @@
         "items": [
           {
             "label": "持续定位",
-            "value": "#24",
             "target": "request-detail",
             "stamp": "14:20:00",
-            "detail": "进行中 · 已采用 124 / 回调 132"
+            "detail": "进行中",
+            "value": "交付 124"
           },
           {
             "label": "单次定位",
-            "value": "#23",
             "target": "request-detail",
             "stamp": "13:45:12",
-            "detail": "已完成 · 首个有效位置 1.82 s"
+            "detail": "已完成",
+            "value": "交付 1"
           },
           {
             "label": "单次定位",
-            "value": "#22",
             "target": "request-detail",
             "stamp": "13:40:10",
-            "detail": "超时 · 没有采用结果",
-            "tone": "danger"
+            "detail": "超时",
+            "tone": "danger",
+            "value": "交付 0"
           }
-        ]
+        ],
+        "readings": true,
+        "title": "今天"
       },
       {
         "type": "pagination",
@@ -1614,7 +1649,7 @@
   },
   {
     "id": "request-filter",
-    "title": "筛选请求记录",
+    "title": "时间范围",
     "group": "history",
     "coverage": "requests",
     "parent": "requests",
@@ -1656,13 +1691,13 @@
       {
         "type": "choices",
         "id": "range",
-        "title": "时间范围",
+        "title": "",
         "items": [
           "全部时间",
-          "最近一小时",
-          "最近一天",
+          "最近 1 小时",
+          "最近 24 小时",
           "今天",
-          "最近一周"
+          "最近 7 天"
         ],
         "selected": "今天"
       }
@@ -1996,39 +2031,21 @@
         "tone": "info"
       },
       {
-        "type": "rows",
         "id": "filter",
-        "title": "",
-        "items": [
-          {
-            "label": "全部记录",
-            "value": "全部来源",
-            "target": "history-filter",
-            "mode": "choice"
-          }
-        ]
-      },
-      {
-        "type": "notice",
-        "id": "updates",
-        "text": "新增 3 条记录",
-        "detail": "更新后显示新记录。",
-        "tone": "info"
-      },
-      {
-        "type": "actions",
-        "id": "refresh",
-        "items": [
-          {
-            "label": "更新记录",
-            "style": "secondary"
-          }
-        ]
+        "type": "record-controls",
+        "count": "共 386 条",
+        "status": "新增 3 条记录",
+        "filter": {
+          "label": "筛选",
+          "target": "history-filter",
+          "icon": "sliders-horizontal"
+        },
+        "summary": ""
       },
       {
         "type": "journal",
         "id": "records",
-        "title": "今天 · 记录序列",
+        "title": "今天",
         "items": [
           {
             "label": "已采用",
@@ -2043,7 +2060,6 @@
           },
           {
             "label": "未采用",
-            "value": "重复",
             "target": "history-record",
             "stamp": "14:31:58",
             "detail": "与上一条的采样时间相同",
@@ -2051,13 +2067,13 @@
           },
           {
             "label": "未能定位",
-            "value": "失败",
             "target": "history-record",
             "stamp": "14:31:42",
-            "detail": "请求失败 · 无坐标",
+            "detail": "请求超时",
             "tone": "danger"
           }
-        ]
+        ],
+        "readings": true
       },
       {
         "type": "pagination",
@@ -2082,7 +2098,7 @@
     "title": "关键事件",
     "group": "history",
     "coverage": "events",
-    "parent": "history",
+    "parent": "requests",
     "layout": "journal",
     "tab": "history",
     "native": {
