@@ -12,7 +12,7 @@
 
 当前图册包括 **144 个页面及子状态、346 个状态视图**，覆盖 Android 49 个与 iOS 44 个原生页面枚举，以及地图上下文、抽屉和确认框。切换平台、状态、宽度、文字大小、明暗和主题色可核对构图理由、必须保持的关系和允许变化的范围。示例数据用于视觉核对，功能与设备验收仍以实际产品为准。详见[逐页维护](pages/README.md)。
 
-同一 HTML 的“玻璃样板”入口（`#glass`）提供参考 Fluvetro 的深浅底栏、实时背景折射、按压与拖动透镜、三种受控背景和实底对照。逐页图册已将同一配方用于底栏、地图浮动控件、搜索入口与重要任务切换；读数、表单、列表和长抽屉使用稳定衬底。Android 可选用 Fluvetro 为普通页面底栏取景，默认构建及地图上方使用实底。iOS 按系统版本与透明度偏好选用材质。其余位置以[平台映射](implementation/platforms.md)为准。采用范围与理由见[液态玻璃的使用边界](components/glass-placement.md)，配方与来源见 [glass-optics.json](tokens/glass-optics.json)。
+同一 HTML 的“玻璃样板”入口（`#glass`）提供参考 Fluvetro 的深浅底栏、实时背景折射、按压与拖动透镜、三种受控背景和实底对照。逐页图册已将同一配方用于底栏、地图浮动控件、搜索入口与重要任务切换；读数、表单、列表和长抽屉使用稳定衬底。Android 可选用 Fluvetro 为普通页面和地图底栏取景。默认构建及取景不可用时使用实底。iOS 按系统版本与透明度偏好选用材质。其余位置以[平台映射](implementation/platforms.md)为准。采用范围与理由见[液态玻璃的使用边界](components/glass-placement.md)，配方与来源见 [glass-optics.json](tokens/glass-optics.json)。
 
 - [设计原则](foundations/intent.md)：视觉语言与功能边界。
 - [配色与强调](foundations/accents.md)：工具首页与定位参数的完整深浅页面、配方与评审范围。

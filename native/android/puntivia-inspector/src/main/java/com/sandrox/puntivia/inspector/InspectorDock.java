@@ -32,7 +32,7 @@ class InspectorDock extends LinearLayout implements AutoCloseable {
         slop = ViewConfiguration.get(ui.context).getScaledTouchSlop();
     }
 
-    void select(int index, boolean hasBackdrop) {
+    void select(int index) {
         if (index == selected) return;
         dragging = pending = false;
         selected = index;

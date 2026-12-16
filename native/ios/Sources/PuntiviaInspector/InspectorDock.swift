@@ -2,6 +2,7 @@ import UIKit
 
 /// The pan only previews the selection. UIKit buttons retain taps and accessibility activation.
 @MainActor final class InspectorDock: UIStackView {
+    static let barHeight: CGFloat = 64
     let lens = UIView()
     private let lensMaterial = UIVisualEffectView()
     private var pressed = false
@@ -17,6 +18,11 @@ import UIKit
         lensMaterial.isUserInteractionEnabled = false
         lensMaterial.clipsToBounds = true
         lensMaterial.layer.cornerRadius = 28
+        lensMaterial.layer.cornerCurve = .continuous
+        lensMaterial.layer.borderColor = UIColor.white.withAlphaComponent(0.55).cgColor
+        lens.layer.shadowColor = UIColor.black.cgColor
+        lens.layer.shadowOffset = CGSize(width: 0, height: 3)
+        lens.layer.shadowRadius = 7
         lensMaterial.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         lensMaterial.frame = lens.bounds
         lens.addSubview(lensMaterial)
@@ -30,8 +36,10 @@ import UIKit
     }
 
     func updateLens(_ palette: InspectorPalette) {
-        let color = UIAccessibility.isReduceTransparencyEnabled ? palette.selected : palette.selectedInk
-        InspectorGlass.apply(to: lensMaterial, solidColor: color, lens: true)
+        InspectorGlass.apply(to: lensMaterial, solidColor: palette.selected, lens: true)
+        if #available(iOS 26, *), !UIAccessibility.isReduceTransparencyEnabled {
+            lensMaterial.contentView.backgroundColor = InspectorGlass.lensTint(pressed: pressed)
+        }
     }
 
     @objc private func press(_ sender: UIButton) {
@@ -46,9 +54,19 @@ import UIKit
         guard pressed != active else { return }
         pressed = active
         let motion = !UIAccessibility.isReduceMotionEnabled
-        UIView.animate(withDuration: motion ? (active ? 0.13 : 0.22) : 0, delay: 0,
-                       options: [.allowUserInteraction, .beginFromCurrentState, .curveEaseOut]) {
-            self.lensMaterial.transform = active && motion ? .init(scaleX: 1.08, y: 1.14) : .identity
+        let height = max(lens.bounds.height, 1)
+        let width = max(lens.bounds.width, 1)
+        // Expand beyond both edges of the track. The touch targets never change size.
+        let scale = CGAffineTransform(scaleX: 1 + 18 / width, y: 1 + 22 / height)
+        UIView.animate(withDuration: motion ? (active ? 0.22 : 0.32) : 0,
+                       delay: 0, usingSpringWithDamping: active ? 0.76 : 0.86, initialSpringVelocity: 0,
+                       options: [.allowUserInteraction, .beginFromCurrentState]) {
+            self.lensMaterial.transform = active && motion ? scale : .identity
+            self.lensMaterial.layer.borderWidth = active ? 0.8 : 0
+            self.lens.layer.shadowOpacity = active ? 0.14 : 0
+            if #available(iOS 26, *), !UIAccessibility.isReduceTransparencyEnabled {
+                self.lensMaterial.contentView.backgroundColor = InspectorGlass.lensTint(pressed: active)
+            }
         }
     }
 
@@ -63,6 +81,9 @@ import UIKit
         committed = index
         guard !frame.isEmpty, frame != lens.frame else { return }
         lens.layer.cornerRadius = frame.height / 2
+        lensMaterial.layer.cornerRadius = frame.height / 2
+        lens.layer.shadowPath = UIBezierPath(roundedRect: CGRect(origin: .zero, size: frame.size),
+                                            cornerRadius: frame.height / 2).cgPath
         let move = { self.lens.frame = frame }
         if animated && !UIAccessibility.isReduceMotionEnabled {
             UIView.animate(withDuration: 0.22, delay: 0,

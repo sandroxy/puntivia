@@ -15,7 +15,7 @@ Android 的地图、检索和工具组件为 9.0.0，iOS 基础地图、检索�
 
 ## 地图与图层
 
-Android 可在构造时传 `BaiduMapOptions` 并选择 `SurfaceKind.STANDARD / TEXTURE`。每个容器沿用自己的原生生命周期。`configureAccessKey` 只允许在首次地图或检索初始化前设置进程级地图 AK，不写入诊断。两端支持 `Basemap.BLANK / .blank`，并分别提供背景色、加载图片、城市热力、原生路况颜色、原生定位层和自定义粒子参数。供应商定位层与 `setDevicePoint` 的自绘设备点分别控制，输入数据必须符合进程坐标约定。
+Android 可在构造时传 `BaiduMapOptions` 并选择 `SurfaceKind.STANDARD / TEXTURE`。传入启动中心、缩放的构造方法也可同时指定容器，省略时沿用 `STANDARD`。每个容器沿用自己的原生生命周期。`configureAccessKey` 只允许在首次地图或检索初始化前设置进程级地图 AK，不写入诊断。两端支持 `Basemap.BLANK / .blank`，并分别提供背景色、加载图片、城市热力、原生路况颜色、原生定位层和自定义粒子参数。供应商定位层与 `setDevicePoint` 的自绘设备点分别控制，输入数据必须符合进程坐标约定。
 
 `fit` 可直接按四边留白适配坐标范围，无需先缩放再读回相机计算。iOS 的 `edgePadding` 使用 UIKit 点；Android 的 `Rect` 重载使用原生像素，原有统一边距重载仍使用 dp。留白只用于本次适配，不改写常驻视口设置。
 

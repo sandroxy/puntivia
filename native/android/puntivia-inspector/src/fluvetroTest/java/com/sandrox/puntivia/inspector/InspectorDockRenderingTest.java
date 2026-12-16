@@ -61,7 +61,7 @@ public final class InspectorDockRenderingTest {
         }
     }
 
-    @Test public void rendersOrdinaryPagesAndReleasesMapBackdrop() {
+    @Test public void keepsDockOverBothSceneBranches() {
         try (ActivityScenario<Surface> scene = ActivityScenario.launch(Surface.class)) {
             awaitGlass(scene);
             if ("true".equals(androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("review"))) {
@@ -70,9 +70,12 @@ public final class InspectorDockRenderingTest {
             scene.onActivity(activity -> {
                 assertEquals(1, activity.selection().selectedIndex());
                 activity.ui.tab[0].performClick();
-                assertFalse(activity.selection().isMaterialReady());
                 assertFalse(activity.ui.body.isShown());
                 assertTrue(activity.ui.mapPage.isShown());
+            });
+            awaitGlass(scene);
+            scene.onActivity(activity -> {
+                assertEquals(0, activity.selection().selectedIndex());
                 activity.ui.tab[1].performClick();
             });
             awaitGlass(scene);

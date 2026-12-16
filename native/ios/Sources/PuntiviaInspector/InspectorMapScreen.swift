@@ -316,7 +316,7 @@ import SwiftUI
             sheet.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
             sheet.widthAnchor.constraint(lessThanOrEqualTo: safe.widthAnchor, constant: -32),
             sheet.widthAnchor.constraint(lessThanOrEqualToConstant: 490), width,
-            sheet.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -112),
+            sheet.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -116),
             recenter.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -16),
             recenter.heightAnchor.constraint(equalToConstant: 48),
             recenter.widthAnchor.constraint(greaterThanOrEqualToConstant: 48),
@@ -365,11 +365,13 @@ import SwiftUI
     }
     private func positionMapControls() {
         guard let map else { return }
-        let bottom = view.safeAreaInsets.bottom + 4
+        // Reserve one line of native attribution between the card and the stationary dock.
+        let dockTop = max(23, view.safeAreaInsets.bottom + 8) + InspectorDock.barHeight
+        let bottom = dockTop + 11
         guard footerHeight != view.bounds.height || footerBottom != bottom else { return }
         footerHeight = view.bounds.height; footerBottom = bottom
         // The SDK applies its own safe-area offset to the logo; the scale uses an explicit position.
-        map.positionControls(above: 4)
+        map.positionControls(above: bottom + 8 - view.safeAreaInsets.bottom)
         try? map.setLogoPosition(BMKLogoPositionRightBottom)
         try? map.setScale(visible: true, position: CGPoint(x: 16, y: max(0, view.bounds.height - bottom - 18)))
     }

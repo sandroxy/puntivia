@@ -27,7 +27,7 @@ final class InspectorViews {
     final InspectorPalette palette;
     final int ink, muted, accent, tint, canvas, surface, outline, controlLine, dock, dockText, selectedColor;
     final int secondaryFill, destructiveFill, disabledFill, disabledInk;
-    final FrameLayout root, body, mapPage, mapSlot;
+    final FrameLayout root, scene, body, mapPage, mapSlot;
     final InspectorToolSurface[] toolPages = new InspectorToolSurface[4];
     private final View readingFade;
     private int navigationBottom, keyboardBottom;
@@ -98,9 +98,10 @@ final class InspectorViews {
         mapSlot = new FrameLayout(context);
         mapSlot.setTag("puntivia.surface");
         mapPage.addView(mapSlot, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
-        // Only the sibling containing ordinary Inspector views may be recorded.
-        root.addView(mapPage, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
-        root.addView(body, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
+        scene = new FrameLayout(context);
+        root.addView(scene, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
+        scene.addView(mapPage, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
+        scene.addView(body, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
 
         blank = column();
         blank.setGravity(Gravity.CENTER);
@@ -432,10 +433,10 @@ final class InspectorViews {
         layoutFooter();
     }
     private void layoutFooter() {
-        // Keep the SDK's attribution clearance whenever a map is present.
+        // Reserve the SDK attribution row above the dock without moving the navigation targets.
         boolean compact = body.getVisibility() == View.VISIBLE || (sideAction && blank.getVisibility() != View.GONE);
-        dockParams.bottomMargin = navigationBottom + dp(compact ? 8 : 36);
-        cardParams.bottomMargin = dockParams.bottomMargin + dockParams.height + dp(compact ? 9 : 15);
+        dockParams.bottomMargin = navigationBottom + dp(8);
+        cardParams.bottomMargin = dockParams.bottomMargin + dockParams.height + dp(compact ? 9 : 44);
         card.setLayoutParams(cardParams);
         drawingParams.bottomMargin = cardParams.bottomMargin;
         drawingPanel.setLayoutParams(drawingParams);
@@ -453,7 +454,7 @@ final class InspectorViews {
         readingFade.setVisibility(pixels > navigationBottom ? View.GONE : View.VISIBLE);
         updateReadingInsets();
     }
-    int mapFooterBottom() { return navigationBottom + dp(4); }
+    int mapFooterBottom() { return dockParams.bottomMargin + dockParams.height + dp(11); }
     void spaceMapSummary(boolean expanded, boolean route) {
         int gap = !sideAction && !route && (expanded || primary.getVisibility() == View.VISIBLE) ? dp(12) : 0;
         if (header.getPaddingBottom() != gap) header.setPadding(0, 0, 0, gap);
@@ -667,7 +668,7 @@ final class InspectorViews {
             body.setVisibility(visibility);
             layoutFooter();
         }
-        dockSurface.select(next, body.getVisibility() == View.VISIBLE);
+        dockSurface.select(next);
         if (next == activeTab) return;
         activeTab = next;
         for (int i = 0; i < tab.length; i++) {

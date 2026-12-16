@@ -37,7 +37,7 @@ Puntivia 基于百度地图开放平台，为移动应用提供统一的前台�
 
 地图仅在设备位置处于有效期、当前查看设备且有足够空间时显示定位刻度环。环心跟随地图投影，直径固定，不表示定位精度，也不响应触摸。底栏支持点击，也可从当前项横拖，在其他页签内松手切换。取消拖动不切换页面。Android 默认使用带反光边缘的实底。iOS 26 及以上使用系统玻璃，较早版本使用系统材质，开启降低透明度时改用实底。
 
-Android 开发构建可在本地 `native/android/local.properties` 设置 `puntiviaFluvetroAndroid`，指向 Fluvetro 的 `native/android` 源码构建目录。相对路径以本项目的 `native/android` 为基准。Gradle 参数 `-PpuntiviaFluvetroAndroid=` 可单次关闭。增强底栏仅取景 Inspector 的普通页面，地图、受保护窗口和不支持增强渲染的设备保留实底。不要将本机路径或本地组合构建的依赖坐标用于发布。
+Android 开发构建可在本地 `native/android/local.properties` 设置 `puntiviaFluvetroAndroid`，指向 Fluvetro 的 `native/android` 源码构建目录。相对路径以本项目的 `native/android` 为基准。Gradle 参数 `-PpuntiviaFluvetroAndroid=` 可单次关闭。增强底栏在 Android 13 及以上可取景检查器的普通页面和百度地图的硬件纹理。受保护窗口、纹理未就绪或不支持增强渲染时保留实底。不要将本机路径或本地组合构建的依赖坐标用于发布。
 
 地点检索、路线规划和离线底图各自保留输入。修改检索或算路条件会取消旧请求并清除旧候选，不删除已展示的地图内容。
 

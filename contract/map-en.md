@@ -15,7 +15,7 @@ Android uses the Baidu 9.0.0 map, search and utility components. The standard iO
 
 ## Surfaces and layers
 
-Android construction accepts `BaiduMapOptions` and `SurfaceKind.STANDARD / TEXTURE`, each with its native view lifecycle. `configureAccessKey` sets a process map key only before the first map or search initialization and never records it in diagnostics. Both platforms support a blank basemap, background color, loading image, urban heat, native traffic colors, the provider location layer and custom particle options. The provider location layer is independent of `setDevicePoint`; its data must follow the process coordinate convention.
+Android construction accepts `BaiduMapOptions` and `SurfaceKind.STANDARD / TEXTURE`, each with its native view lifecycle. The initial center and zoom overload also accepts a surface kind and defaults to `STANDARD`. `configureAccessKey` sets a process map key only before the first map or search initialization and never records it in diagnostics. Both platforms support a blank basemap, background color, loading image, urban heat, native traffic colors, the provider location layer and custom particle options. The provider location layer is independent of `setDevicePoint`; its data must follow the process coordinate convention.
 
 `fit` can frame coordinates directly within four edge insets, without reading the camera immediately after a separate fit. iOS `edgePadding` uses UIKit points; the Android `Rect` overload uses native pixels, while the original uniform-padding overload still uses dp. Insets apply to that fit and do not change persistent viewport settings.
 

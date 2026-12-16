@@ -92,6 +92,12 @@ public final class PuntiviaMap implements Subscription {
 
     /** Creates camera options after the process coordinate system is initialized, before any view is attached. */
     public PuntiviaMap(Context context, PuntiviaLocation location, Listener listener, GeoPoint initialCenter, Float initialZoom) {
+        this(context, location, listener, initialCenter, initialZoom, SurfaceKind.STANDARD);
+    }
+
+    /** Selects the native surface without deferring the initial camera until after the first frame. */
+    public PuntiviaMap(Context context, PuntiviaLocation location, Listener listener, GeoPoint initialCenter,
+                       Float initialZoom, SurfaceKind surfaceKind) {
         this(context, location, listener, () -> {
             if (initialCenter != null) location.requireSupportedPoint(initialCenter);
             if (initialZoom != null && (!Float.isFinite(initialZoom) || initialZoom < 4 || initialZoom > 22))
@@ -104,7 +110,7 @@ public final class PuntiviaMap implements Subscription {
                 options.mapStatus(status.build());
             }
             return options;
-        }, SurfaceKind.STANDARD);
+        }, java.util.Objects.requireNonNull(surfaceKind));
     }
 
     private PuntiviaMap(Context context, PuntiviaLocation location, Listener listener,

@@ -22,6 +22,11 @@ final class InspectorDockOwner implements AutoCloseable {
         session = new GlassSession(window.getContext());
     }
 
+    boolean usesMapTexture() {
+        return android.os.Build.VERSION.SDK_INT >= 33 && (window.getAttributes().flags
+                & android.view.WindowManager.LayoutParams.FLAG_SECURE) == 0;
+    }
+
     InspectorDock create(InspectorViews ui) {
         return new OpticalDock(ui, session, window);
     }
@@ -34,13 +39,13 @@ final class InspectorDockOwner implements AutoCloseable {
         private boolean closed, opticalGesture;
         OpticalDock(InspectorViews ui, GlassSession session, Window window) {
             super(ui);
-            // The map, surface textures and other windows never enter this source.
-            ViewBackdrop backdrop = new ViewBackdrop(ui.body, window, ui.canvas);
+            // The scene excludes this dock. Fluvetro checks the map texture's window,
+            // protection, hardware layer and first buffer again before each recording.
+            ViewBackdrop backdrop = new ViewBackdrop(ui.scene, window, ui.canvas, true);
             material = new GlassSelection(this, session, backdrop,
                     new GlassAppearance(ui.dark, ui.dockText, ui.palette.selectedInk),
                     ui.tab.length, true, this::drawLabel);
             material.setPriority(RecordingBudget.Priority.HIGH);
-            material.setMaterialVisible(false);
         }
         private void drawLabel(Canvas canvas, int index) {
             LinearLayout item = (LinearLayout) getChildAt(index);
@@ -53,10 +58,10 @@ final class InspectorDockOwner implements AutoCloseable {
                 } finally { canvas.restoreToCount(saved); }
             }
         }
-        @Override void select(int index, boolean hasBackdrop) {
-            super.select(index, hasBackdrop);
+        @Override void select(int index) {
+            super.select(index);
             if (closed) return;
-            material.setMaterialVisible(hasBackdrop);
+            material.inkChanged();
             material.syncSelection(index);
         }
         @Override public void draw(Canvas canvas) {

@@ -786,7 +786,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                         pendingFocus = null;
                         if(drawing!=null)drawing.cursorMoved();
                     }
-                }, mapPreferences.startupCenter(runtime), mapPreferences.zoom());
+                }, mapPreferences.startupCenter(runtime), mapPreferences.zoom(),
+                        dockOwner.usesMapTexture() ? PuntiviaMap.SurfaceKind.TEXTURE : PuntiviaMap.SurfaceKind.STANDARD);
                 map.setZoomControlsVisible(false);
                 positionMapControls();
                 mapPreferences.apply(map);

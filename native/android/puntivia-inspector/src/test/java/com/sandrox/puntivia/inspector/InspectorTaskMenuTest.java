@@ -58,7 +58,10 @@ public final class InspectorTaskMenuTest {
         assertEquals(1, taps.size());
         assertTrue(ui.tab[3].isSelected());
         assertFalse(ui.body == ui.root);
-        assertEquals(ui.root, ui.mapPage.getParent());
+        assertEquals(ui.root, ui.scene.getParent());
+        assertEquals(ui.root, dock.getParent());
+        assertEquals(ui.scene, ui.mapPage.getParent());
+        assertEquals(ui.scene, ui.body.getParent());
         assertEquals(ui.body, ui.toolPages[0].getParent());
         ui.select(0);
         assertEquals(View.GONE, ui.body.getVisibility());

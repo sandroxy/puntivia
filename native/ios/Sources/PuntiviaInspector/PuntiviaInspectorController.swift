@@ -79,7 +79,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     private var diagnostics: Subscription?, consent: Subscription?
     private let dock = InspectorDock()
     private let dockMaterial = UIVisualEffectView()
-    private lazy var dockClearance = dock.bottomAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.bottomAnchor)
+    private lazy var dockClearance = dock.bottomAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -8)
     private let readingEdge = UIView()
     private let readingFade = CAGradientLayer()
     private var lastPanel: Int?
@@ -176,7 +176,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         view.addSubview(dock)
         NSLayoutConstraint.activate([
             dock.widthAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.widthAnchor, constant: -32),
-            dock.heightAnchor.constraint(equalToConstant: 64),
+            dock.heightAnchor.constraint(equalToConstant: InspectorDock.barHeight),
             dock.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
             dockMaterial.topAnchor.constraint(equalTo: dock.topAnchor),
             dockMaterial.bottomAnchor.constraint(equalTo: dock.bottomAnchor),
@@ -275,17 +275,15 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         dock.position(at: selectedIndex, animated: animated)
     }
     func bottomCover(at viewportBottom: CGFloat) -> CGFloat {
-        guard let window = view.window else { return max(23, view.safeAreaInsets.bottom + 8) + 64 }
+        guard let window = view.window else { return max(23, view.safeAreaInsets.bottom + 8) + InspectorDock.barHeight }
         guard !dock.isHidden else { return view.safeAreaInsets.bottom }
         // GeometryReader can run while the tab controller still has the map's larger clearance.
-        let top = view.convert(CGPoint(x: 0, y: view.bounds.maxY - max(23, view.safeAreaInsets.bottom + 8) - 64), to: window).y
+        let top = view.convert(CGPoint(x: 0, y: view.bounds.maxY - max(23, view.safeAreaInsets.bottom + 8) - InspectorDock.barHeight), to: window).y
         return max(0, viewportBottom - top)
     }
     // Only reading surfaces fade out. Never cover attribution or the SDK scale on the map.
     private func updateReadingFade() {
         guard dock.superview === view else { return }
-        let clearance: CGFloat = mapIsVisible ? -36 : -8
-        if dockClearance.constant != clearance { dockClearance.constant = clearance }
         let base = UIColor.pvEnvironmentBottom.resolvedColor(with: traitCollection)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
