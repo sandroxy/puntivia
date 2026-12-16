@@ -212,6 +212,34 @@ final class InspectorMapReadings {
         }
         placeActions.setVisibility(first ? View.GONE : View.VISIBLE);
     }
+    /** Stop at a complete control or fact when the first viewport would split the next one.
+     * The scroll child retains its full measured height, including any fields below the fold. */
+    int readingHeight(int limit) {
+        if (content.getVisibility() != View.VISIBLE || content.getMeasuredHeight() <= limit) return limit;
+        int y = content.getPaddingTop();
+        int boundary = 0;
+        for (int i = 0; i < content.getChildCount(); i++) {
+            View item = content.getChildAt(i);
+            if (item.getVisibility() == View.GONE) continue;
+            y += ((LinearLayout.LayoutParams) item.getLayoutParams()).topMargin;
+            if (item == observations.group || item == technical.group || item == essentials.group) {
+                LinearLayout group = (LinearLayout) item;
+                for (int j = 0; j < group.getChildCount(); j++) {
+                    View row = group.getChildAt(j);
+                    if (row.getVisibility() == View.GONE) continue;
+                    y += row.getMeasuredHeight();
+                    if (y > limit) break;
+                    boundary = y;
+                }
+            } else {
+                y += item.getMeasuredHeight();
+                if (y <= limit && item != observationTitle && item != technicalTitle) boundary = y;
+            }
+            if (y > limit) break;
+        }
+        // On short screens, preserving scrolling space takes priority over snapping a row.
+        return boundary == 0 || limit - boundary > u.dp(56) ? limit : Math.min(limit, boundary + u.dp(4));
+    }
     private void updateGroups() {
         observationTitle.setVisibility(observations.count == 0 ? View.GONE : View.VISIBLE);
         technicalTitle.setVisibility(technical.count == 0 ? View.GONE : View.VISIBLE);

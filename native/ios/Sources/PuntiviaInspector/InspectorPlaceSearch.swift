@@ -273,22 +273,34 @@ import SwiftUI
   let second: InspectorPlaceRow
   let id: String
   let swap: () -> Void
+  @Environment(\.verticalSizeClass) private var verticalSize
 
   var body: some View {
     HStack(spacing: 8) {
-      VStack(spacing: 0) {
-        endpoint(first, start: true)
-        endpoint(second, start: false)
+      if verticalSize == .compact {
+        first.control.frame(maxWidth: .infinity)
+        exchange(horizontal: true)
+        second.control.frame(maxWidth: .infinity)
+      } else {
+        VStack(spacing: 0) {
+          endpoint(first, start: true)
+          endpoint(second, start: false)
+        }
+        exchange(horizontal: false)
       }
-      Button(action: swap) {
-        Image(systemName: "arrow.up.arrow.down").font(InspectorToolComponents.font(20, .medium))
-          .frame(width: 48, height: 48).contentShape(Circle())
-          .modifier(InspectorButtonSurface(radius: 24, elevation: .onFace))
-      }.buttonStyle(InspectorPressStyle())
-        .accessibilityLabel(first.screen.t("swap_endpoints")).accessibilityIdentifier("puntivia." + id)
     }
     .padding(.leading, 14).padding(.trailing, 12).padding(.vertical, 4)
     .background(InspectorMaterial(kind: .face, radius: 20))
+  }
+
+  private func exchange(horizontal: Bool) -> some View {
+    Button(action: swap) {
+      Image(systemName: horizontal ? "arrow.left.arrow.right" : "arrow.up.arrow.down")
+        .font(.system(size: 20, weight: .medium))
+        .frame(width: 48, height: 48).contentShape(Circle())
+        .modifier(InspectorButtonSurface(radius: 24, elevation: .onFace))
+    }.buttonStyle(InspectorPressStyle())
+      .accessibilityLabel(first.screen.t("swap_endpoints")).accessibilityIdentifier("puntivia." + id)
   }
 
   private func endpoint(_ row: InspectorPlaceRow, start: Bool) -> some View {

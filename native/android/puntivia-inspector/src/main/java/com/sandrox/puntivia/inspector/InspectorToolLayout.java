@@ -195,6 +195,23 @@ final class InspectorToolLayout {
         pair.setBackground(InspectorOptics.material(u, InspectorOptics.Material.FACE, 20));
         pair.setPadding(u.dp(14), u.dp(4), u.dp(12), u.dp(4));
         second.setBackground(null);
+        ImageView button = u.icon(R.drawable.pv_swap, u.accent);
+        button.setPadding(u.dp(13), u.dp(13), u.dp(13), u.dp(13));
+        button.setContentDescription(u.s(pv_swap_endpoints));
+        tap(button, id, swap);
+        InspectorActionButton.style(button, u, false, false, 24, InspectorActionButton.Elevation.ON_FACE);
+        android.content.res.Configuration config = u.context.getResources().getConfiguration();
+        if (config.screenWidthDp >= 600 && config.screenWidthDp > config.screenHeightDp) {
+            first.setBackground(null);
+            button.setRotation(90);
+            flexible(pair, first);
+            LinearLayout.LayoutParams center = u.square(48);
+            center.leftMargin = center.rightMargin = u.dp(12);
+            pair.addView(button, center);
+            flexible(pair, second);
+            page.addView(pair);
+            return;
+        }
         LinearLayout points = new LinearLayout(u.context) {
             final android.graphics.Paint pen = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
             @Override protected void dispatchDraw(android.graphics.Canvas canvas) {
@@ -217,11 +234,6 @@ final class InspectorToolLayout {
         points.addView(first);
         points.addView(second);
         flexible(pair, points);
-        ImageView button = u.icon(R.drawable.pv_swap, u.accent);
-        button.setPadding(u.dp(13), u.dp(13), u.dp(13), u.dp(13));
-        button.setContentDescription(u.s(pv_swap_endpoints));
-        tap(button, id, swap);
-        InspectorActionButton.style(button, u, false, false, 24, InspectorActionButton.Elevation.ON_FACE);
         pair.addView(button, u.square(48));
         page.addView(pair);
     }

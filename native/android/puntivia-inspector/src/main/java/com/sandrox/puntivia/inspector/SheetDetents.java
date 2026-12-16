@@ -41,7 +41,7 @@ final class SheetDetents {
         if (width <= 0) return maxHeight();
         ui.floating.getChildAt(0).measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        return Math.min(maxHeight(), ui.floating.getChildAt(0).getMeasuredHeight());
+        return ui.readings.readingHeight(Math.min(maxHeight(), ui.floating.getChildAt(0).getMeasuredHeight()));
     }
     private int maxHeight() { return Math.min(ui.mapDetailBudget(), Math.max(ui.dp(52), Math.min(ui.dp(280), (int)(ui.mapPage.getHeight() * .36f)))); }
     void resized() {

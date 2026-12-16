@@ -16,6 +16,7 @@ import UIKit
   private var viewport: NSLayoutConstraint!
   private var summaryBottom: NSLayoutConstraint!
   private var maximum: CGFloat = 210
+  private let detailTop: CGFloat = 12
   private var measuredWidth: CGFloat = -1
   private var startHeight: CGFloat = 0
   private var dragging = false
@@ -158,7 +159,7 @@ import UIKit
       divider.heightAnchor.constraint(equalToConstant: 0.5),
       details.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: 8),
       details.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -8),
-      details.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 12),
+      details.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: detailTop),
       details.bottomAnchor.constraint(
         equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -4),
       details.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -16),
@@ -184,13 +185,14 @@ import UIKit
     metric.alignment = large ? .firstBaseline : .trailing
     metric.spacing = large ? 6 : 0
   }
-  func resize(available: CGFloat) {
+  func resize(available: CGFloat, readings: InspectorMapReadings) {
     // Measure the summary independently of the changing detail viewport to avoid layout feedback.
     let summary = max(86, header.bounds.height) + 20 + (primary.isHidden ? 0 : primary.bounds.height) + (routeJourney.isHidden ? 0 : routeJourney.bounds.height)
     let compact = (superview?.bounds.width ?? 0) > (superview?.bounds.height ?? 0)
     let budget = available - 112 - 52 - (compact ? 12 : 70) - summary
     let scale = max(1, traitCollection.displayScale)
-    let next = floor(min(max(32, budget), min(280, max(50, available * 0.36))) * scale) / scale
+    let limit = floor(min(max(32, budget), min(280, max(50, available * 0.36))) * scale) / scale
+    let next = readings.readingHeight(limit: limit - detailTop, in: details) + detailTop
     guard next != maximum || measuredWidth != scroll.bounds.width else { return }
     maximum = next
     contentChanged()
@@ -228,6 +230,9 @@ import UIKit
     let motion = UIViewPropertyAnimator(
       duration: 0.24, controlPoint1: CGPoint(x: 0.2, y: 0.8), controlPoint2: CGPoint(x: 0.25, y: 1)
     ) { self.superview?.layoutIfNeeded() }
+    if next {
+      motion.addCompletion { [weak self] _ in self?.scroll.flashScrollIndicators() }
+    }
     animator = motion
     motion.startAnimation()
   }

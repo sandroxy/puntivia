@@ -153,6 +153,28 @@ import UIKit
     content.setCustomSpacing(4, after: observationTitle)
     content.setCustomSpacing(4, after: technicalTitle)
   }
+  /// Prefer a complete control or fact at rest. A section heading stays with its first row.
+  /// Measure in content coordinates so scrolling cannot change the height of the card.
+  func readingHeight(limit: CGFloat, in details: UIStackView) -> CGFloat {
+    guard !content.isHidden, content.bounds.height > limit,
+          abs(content.bounds.width - details.bounds.width) < 1 else { return limit }
+    var boundary: CGFloat = 0
+    func include(_ item: UIView) {
+      guard !item.isHidden, item.bounds.height > 0 else { return }
+      let bottom = item.convert(item.bounds, to: details).maxY
+      if bottom <= limit { boundary = max(boundary, bottom) }
+    }
+    for item in content.arrangedSubviews where !item.isHidden {
+      if let facts = item as? InspectorMapFacts {
+        for row in facts.arrangedSubviews { include(row) }
+      } else if item !== observationTitle && item !== technicalTitle {
+        include(item)
+      }
+    }
+    guard boundary > 0, limit - boundary <= 56 else { return limit }
+    return min(limit, boundary + 4)
+  }
+
   private func updateGroups() {
     observationTitle.text = text("map_observations"); technicalTitle.text = text("history_technical")
     observationTitle.isHidden = observations.count == 0; technicalTitle.isHidden = technical.count == 0

@@ -271,6 +271,7 @@ final class InspectorViews {
         readings.content.setPadding(shadowGutter, dp(12), shadowGutter, readings.content.getPaddingBottom());
         floating.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
         floating.setVerticalScrollBarEnabled(true);
+        floating.setScrollbarFadingEnabled(false);
         floating.setScrollBarSize(dp(2));
         if (android.os.Build.VERSION.SDK_INT >= 29) floating.setVerticalScrollbarThumbDrawable(shape((muted & 0x00ffffff) | 0x66000000, 1, false));
         LinearLayout detailContent=column(); detailContent.addView(readings.content);

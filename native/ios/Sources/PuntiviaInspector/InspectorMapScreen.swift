@@ -335,7 +335,7 @@ import SwiftUI
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         positionRecenter(editing: !drawingPanel.isHidden)
-        sheet.resize(available: view.safeAreaLayoutGuide.layoutFrame.height)
+        sheet.resize(available: view.safeAreaLayoutGuide.layoutFrame.height, readings: readings)
         positionMapNotice()
         drawingCrosshair.center = slot.convert(drawingAnchor, to: view)
         let paper = UIColor.pvCanvas.resolvedColor(with: traitCollection)
