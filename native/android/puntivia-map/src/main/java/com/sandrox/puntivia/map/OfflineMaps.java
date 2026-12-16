@@ -13,19 +13,53 @@ import java.util.List;
 public final class OfflineMaps implements Subscription {
     public interface Listener { void onChange(int type, int state, long receivedAtMs); }
     public enum Action { DOWNLOAD, UPDATE, PAUSE, REMOVE }
+    // MKOfflineMap and MapView share the native engine. Repeatedly destroying and
+    // reopening the catalog under a live map can invalidate its network callbacks.
+    private static MKOfflineMap shared;
+    private static volatile long lastSubscription;
     private final MKOfflineMap client;
     private final PuntiviaLocation runtime;
+    private final long subscription;
+    private Listener listener;
     private boolean closed;
     public OfflineMaps(Context context, PuntiviaLocation runtime, Listener listener) {
         MapEngine.prepare(context, runtime);
         this.runtime = runtime;
-        client = new MKOfflineMap();
-        Handler main = new Handler(Looper.getMainLooper());
-        if (!client.init((type, state) -> {
-            long received = System.currentTimeMillis();
-            main.post(() -> { if (!closed && listener != null) listener.onChange(type, state, received); });
-        })) throw new LocationProblem("providerFailed", "offlineMap", "Unable to open offline maps");
+        this.listener = listener;
+        subscription = ++lastSubscription;
+        if (shared == null) shared = openClient();
+        client = shared;
         MapEngine.users.add(this);
+    }
+    private static MKOfflineMap openClient() {
+        MKOfflineMap source = new MKOfflineMap();
+        Handler main = new Handler(Looper.getMainLooper());
+        if (!source.init((type, state) -> {
+            // SDK callbacks may arrive off the main thread. A later subscriber
+            // must not receive a queued event from a previous owner.
+            long through = lastSubscription;
+            long received = System.currentTimeMillis();
+            main.post(() -> {
+                if (source != shared) return;
+                for (Subscription user : new ArrayList<>(MapEngine.users)) {
+                    if (!(user instanceof OfflineMaps)) continue;
+                    OfflineMaps session = (OfflineMaps) user;
+                    if (session.subscription <= through && session.listener != null)
+                        session.listener.onChange(type, state, received);
+                }
+            });
+        })) throw new LocationProblem("providerFailed", "offlineMap", "Unable to open offline maps");
+        return source;
+    }
+    /** Only a map surface or an open catalog can keep the offline client alive. */
+    static void releaseIfUnused() {
+        if (shared == null) return;
+        for (Subscription user : MapEngine.users) {
+            if (user instanceof OfflineMaps || user instanceof PuntiviaMap) return;
+        }
+        MKOfflineMap retired = shared;
+        shared = null;
+        retired.destroy();
     }
     private void requireOpen() {
         PuntiviaLocation.requireMain(); runtime.requireConsent();
@@ -56,6 +90,8 @@ public final class OfflineMaps implements Subscription {
         PuntiviaLocation.requireMain();
         if (closed) return;
         closed = true;
-        client.destroy(); MapEngine.users.remove(this);
+        listener = null;
+        MapEngine.users.remove(this);
+        releaseIfUnused();
     }
 }

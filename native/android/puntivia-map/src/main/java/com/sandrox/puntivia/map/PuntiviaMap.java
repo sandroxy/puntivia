@@ -551,6 +551,10 @@ public final class PuntiviaMap implements Subscription {
         surface.getMap().setOnMapClickListener(null);
         surface.getMap().setOnMapStatusChangeListener(null);
         if (surface.view.getParent() instanceof ViewGroup) ((ViewGroup) surface.view.getParent()).removeView(surface.view);
-        surface.onDestroy();
+        try {
+            surface.onDestroy();
+        } finally {
+            OfflineMaps.releaseIfUnused();
+        }
     }
 }

@@ -75,6 +75,7 @@ final class MapEngine {
             observeEngine(runtime);
             privacy = runtime.onConsentWithdrawn(() -> {
                 for (Subscription user : new ArrayList<>(users)) user.close();
+                OfflineMaps.releaseIfUnused();
                 ++generation;
                 SDKInitializer.removeAuthResultListener(authListener);
                 authListener = null;

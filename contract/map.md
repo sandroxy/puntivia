@@ -57,6 +57,8 @@ Android 的单个地点 UID 和多个 UID 都交付 `PoiDetailSearchResult`。iO
 
 `OfflineMaps.cities / installed` 分别读取供应商城市目录和本地状态。下载、更新、暂停、移除均需提供城市 ID。动作返回值表示 SDK 是否接收，下载进度和完成状态来自后续事件与查询。关闭监听不会删除现有底图。离线定位通过定位模块单独发起。
 
+Android 的 `OfflineMaps` 句柄在主线程创建和关闭。首次打开目录后，同进程的 Puntivia 地图与目录句柄共享底层离线客户端。关闭单个句柄立即解除它的监听，其他句柄仍可读取。新句柄不会收到注册前已经排队的回调。最后一张地图和最后一个目录句柄都关闭后释放底层客户端，撤回隐私同意时同步清理。需要暂停下载请显式调用 `apply(Action.PAUSE, cityId)`。
+
 Android 9.0.0 的热力图引用旧 Android Support 集合。AndroidX 宿主需启用 `android.useAndroidX=true` 和 `android.enableJetifier=true`。地图模块显式提供转换后的集合依赖。iOS 工具库随校验过的基础地图压缩包恢复。
 
 [百度 Android 地图指南](https://lbsyun.baidu.com/docs/android?title=androidsdk/index) · [百度 iOS 地图指南](https://lbsyun.baidu.com/docs/ios?title=iossdk/index)
