@@ -255,7 +255,7 @@ def header(page, pages):
         parent = pages[page['parent']]
         back = f'<a{target_attrs(parent["id"])} data-context-back class="page-back">{icon("chevron-right")}<span>{e(parent["title"])}</span></a>'
     else:
-        name = {'history': 'LOGBOOK', 'settings': 'PREFERENCES'}[page['id']]
+        name = {'history': 'LOGBOOK', 'settings': 'SETTINGS'}[page['id']]
         back = f'<p class="eyebrow">PUNTIVIA <span>/ {name}</span></p>'
     return f'<div class="page-toolbar">{back}<div data-header-actions>{commands(page)}</div></div>'
 

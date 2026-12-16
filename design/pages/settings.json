@@ -25,7 +25,7 @@
       "native/ios/Sources/PuntiviaInspector/InspectorDock.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTools.java"
     ],
-    "intent": "以字号和行距区分常用偏好、运行环境和示例。显示与语言保留更醒目的入口，权限与运行信息同列，技术样例独立收尾。",
+    "intent": "以字号和行距区分常用偏好、运行环境和示例。语言与外观保留更醒目的入口，权限与运行信息同列，技术样例独立收尾。",
     "preserve": [
       "偏好、权限、环境、参考能力。"
     ],
@@ -34,10 +34,10 @@
       {
         "type": "rows",
         "id": "personal",
-        "title": "应用偏好",
+        "title": "通用",
         "items": [
           {
-            "label": "显示与语言",
+            "label": "语言与外观",
             "value": "跟随系统",
             "target": "preferences"
           }
@@ -46,7 +46,7 @@
       {
         "type": "rows",
         "id": "environment",
-        "title": "运行环境",
+        "title": "权限与运行环境",
         "items": [
           {
             "label": "权限与隐私",
@@ -54,7 +54,7 @@
             "target": "access"
           },
           {
-            "label": "运行信息",
+            "label": "运行环境",
             "value": "应用、系统与 SDK",
             "target": "runtime"
           }
@@ -63,10 +63,10 @@
       {
         "type": "rows",
         "id": "reference",
-        "title": "参考与帮助",
+        "title": "参考资料",
         "items": [
           {
-            "label": "能力示例",
+            "label": "能力样例",
             "value": "地图与定位能力",
             "target": "samples"
           }
@@ -80,7 +80,6 @@
         "replace": {}
       }
     ],
-    "displayTitle": "偏好与环境",
     "intro": "",
     "context": "当前完整页面概念",
     "review": "原生构图 · 待真机评审",
@@ -88,7 +87,7 @@
   },
   {
     "id": "preferences",
-    "title": "显示与语言",
+    "title": "语言与外观",
     "group": "settings",
     "coverage": "preferences",
     "parent": "settings",

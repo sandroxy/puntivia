@@ -309,10 +309,11 @@ import SwiftUI
 @MainActor struct InspectorPlaceRow: View {
   let screen: InspectorToolsScreen, title: String, id: String
   let place: InspectorPlace?
+  var pickerTitle: String? = nil
   let choose: (InspectorPlace) -> Void
   var body: some View {
     Button {
-      screen.pickPlace(id: id, title: title, place: place, choose: choose)
+      screen.pickPlace(id: id, title: pickerTitle ?? title, place: place, choose: choose)
     } label: {
       if let place {
         HStack {

@@ -106,9 +106,9 @@
 "area_clear" = "Remove target area";
 "base_standard" = "Standard map";
 "base_satellite" = "Satellite map";
-"overseas" = "Overseas WGS-84";
+"overseas" = "Use WGS-84 abroad";
 "tokyo" = "Show Tokyo reference point";
-"next_overseas" = "Overseas WGS-84 next launch";
+"next_overseas" = "Use WGS-84 abroad on next launch";
 "reference_address" = "Look up the Beijing reference address";
 "current_test" = "Current test";
 "run_tests" = "Start and stop";
@@ -132,7 +132,7 @@
 "attempt_timeline" = "Attempt timeline";
 "no_history_hint" = "Diagnostics from this session will appear here.";
 "see_history" = "View recent attempts";
-"first_failure_code" = "First failure · raw code";
+"first_failure_code" = "First error code";
 "map_attempt" = "Map";
 "location_attempt" = "Location request";
 "first_accepted" = "Location fix accepted";
@@ -174,13 +174,13 @@
 "new_provider" = "Next provider session";
 "save_setting" = "Save change";
 "inherit_setting" = "Remove this override";
-"setting_search" = "Search name or SDK field";
-"last_raw" = "Latest SDK callback";
-"last_adopted" = "Latest adopted fix";
+"setting_search" = "Search by name or SDK field";
+"last_raw" = "Latest SDK result";
+"last_adopted" = "Last location used";
 "sdk_delay" = "SDK delay";
 "outcome" = "Outcome";
 "indoor_mode" = "Indoor mode";
-"building" = "Building evidence";
+"building" = "Building information";
 "sdk_diag" = "SDK diagnostic";
 "recovery" = "Retry when updates stop";
 "passive" = "Observe only";
@@ -188,7 +188,7 @@
 "sample_counts" = "Received / adopted";
 "no_request" = "No request yet";
 "settings_locked" = "This inspector observes the host’s configuration.";
-"building_unknown" = "No building reported";
+"building_unknown" = "No building information yet";
 "unchanged_value" = "Inherit the base";
 "coord_process" = "Location and map share one coordinate system until relaunch.";
 "current_profile" = "Profile";
@@ -237,7 +237,7 @@
 "profile_watch" = "Continuous";
 "profile_defaults" = "Application and defaults";
 "profile_diff" = "Changes from previous run";
-"profile_accepted" = "Accepted";
+"profile_accepted" = "Used";
 "profile_retained" = "Received · previous fix retained";
 "profile_silent" = "Waiting for a provider callback";
 "profile_value" = "Parameters for this run";
@@ -373,7 +373,6 @@
 "map_heat_toggle" = "Show reference heatmap";
 
 "preferences" = "Language & appearance";
-"preferences_title" = "Preferences";
 "language_section" = "Language";
 "appearance_section" = "Appearance";
 "display_scope" = "Your choices are saved in Puntivia on this device.";
@@ -388,7 +387,7 @@
 "gold" = "Warm gold";
 "blue" = "Mist blue";
 "silver" = "Moon silver";
-"reset_display" = "Restore";
+"reset_display" = "Reset";
 "reset_host" = "Follow host";
 "tools_home" = "Tools home";
 "request_origin" = "Request origin";
@@ -416,7 +415,7 @@
 "selected_places" = "Selected place";
 "remove_confirm" = "Remove this fence?";
 "recent_fix" = "Device fix";
-"readback" = "SDK readback";
+"readback" = "Settings reported by the SDK";
 "map_origin" = "Back to tool";
 "set_value" = "Specify a value";
 "not_set" = "Not set";
@@ -522,7 +521,7 @@
 "explicit_write" = "Set explicitly";
 "disable_filter" = "Explicitly disable filtering";
 "draft_write" = "Saved draft";
-"latest_readback" = "Latest request readback";
+"latest_readback" = "Settings used for the last request";
 "initial_center" = "Startup center";
 "center_unspecified" = "Not set";
 "apply_map" = "Apply map settings";
@@ -534,13 +533,13 @@
 "recent_observation" = "Latest sample";
 "wait_for_sample" = "No sample received";
 "latest_receipt" = "Latest request snapshot";
-"guide_input" = "Query inputs";
+"guide_input" = "Search criteria";
 "provider_receipt" = "Provider response";
-"submit_query" = "Run query";
+"submit_query" = "Search";
 "district_code" = "Administrative code";
 "line_uid" = "Transit line UID";
 "building_uid" = "Building ID";
-"coord_input" = "Longitude,latitude";
+"coord_input" = "Longitude, latitude";
 "native_result_count" = "Results";
 "source_attach" = "Attached to a fix";
 "source_reverse" = "Reverse geocoding";
@@ -567,7 +566,7 @@
 "reference_help" = "Reference";
 "recent_history_scope" = "Recent requests and callbacks retained by this process. Up to 8 ended requests are kept for 5 minutes.";
 "request_history_hint" = "Results, timing and the configuration used by each request";
-"callback_history_hint" = "Compare native callbacks, accepted results and rejection reasons";
+"callback_history_hint" = "Compare SDK results and see why each location was used or skipped";
 "more_actions" = "More actions";
 "refreshing_location" = "Refreshing location…";
 "save" = "Save";
@@ -583,8 +582,8 @@
 "history_record" = "Location record";
 "history_filter" = "Record type";
 "history_all" = "All records";
-"history_accepted" = "Accepted";
-"history_discarded" = "Discarded";
+"history_accepted" = "Used";
+"history_discarded" = "Not used";
 "history_error" = "No usable fix";
 "history_empty" = "No location records yet. Results received on Map will appear here.";
 "history_filtered_empty" = "No records in this category.";
@@ -603,7 +602,7 @@
 "history_arguments" = "Arguments at receipt";
 "history_technical" = "Technical details";
 "history_position" = "Recorded position";
-"history_no_coordinate" = "This response has no usable coordinate";
+"history_no_coordinate" = "No coordinates to show for this record";
 "history_permission" = "System precision permission";
 "history_accuracy" = "Estimated horizontal error";
 "history_sampled" = "Sampled at";
@@ -651,10 +650,10 @@
 "history_original_coordinate" = "Original recorded coordinate";
 "history_native_outcome" = "Original processing reason";
 "history_record_id" = "Record identifier";
-"history_invalid_coordinate" = "Invalid coordinate · discarded";
-"history_cached" = "Cached response · discarded";
-"history_duplicate" = "Repeated sample time · discarded";
-"history_out_of_order" = "Out-of-order sample · discarded";
+"history_invalid_coordinate" = "Invalid coordinates";
+"history_cached" = "Cached location";
+"history_duplicate" = "Duplicate timestamp";
+"history_out_of_order" = "Older than the previous sample";
 "history_map_unavailable" = "This record cannot be shown on the current map. Its original coordinates remain available to read and copy. If conversion is unsupported, choose the recorded coordinate system in Location configuration and restart the app.";
 "query_loading" = "Searching…";
 "query_failed" = "Query failed. Check the inputs or try again later.";
@@ -691,9 +690,9 @@
 "input_clear" = "Clear input";
 "input_show" = "Show contents";
 "input_hide" = "Hide contents";
-"input_coordinate" = "Longitude,latitude (comma-separated)";
+"input_coordinate" = "e.g. 121.4737, 31.2304";
 "input_vertices" = "One longitude,latitude pair per line";
-"input_coordinate_error" = "Enter longitude,latitude; longitude must be −180–180 and latitude −90–90";
+"input_coordinate_error" = "Enter longitude (−180 to 180), then latitude (−90 to 90), separated by a comma.";
 "input_latitude" = "Enter a latitude from −90 to 90";
 "input_longitude" = "Enter a longitude from −180 to 180";
 "input_positive_integer" = "Enter a whole number greater than 0";
@@ -718,7 +717,7 @@
 "address_shared" = "Used by all location requests. Address availability depends on the network and provider result.";
 "private_value_changed" = "Private value changed";
 
-"restore_preferred" = "Restore preferred";
+"restore_preferred" = "Restore presets";
 "draft_invalid" = "Complete or correct the invalid parameters before applying.";
 "optional_value" = "Optional. Existing private values are hidden; enter a replacement or clear your input to remove them.";
 "filter_threshold" = "Change threshold";
@@ -768,8 +767,8 @@
 "map_trafficEvents" = "Traffic events";
 "preferences_restored" = "Preferred configuration restored";
 "preferences_unchanged" = "Already using the preferred configuration";
-"preferences_restored_pending" = "Preferred configuration restored. Apply to use it.";
-"preferences_unchanged_pending" = "Already set to preferred. Apply to use it.";
+"preferences_restored_pending" = "Presets loaded. Tap Apply to save changes.";
+"preferences_unchanged_pending" = "The draft matches your presets. Tap Apply to save changes.";
 "preferences_restore_failed" = "Could not restore. See the details on this page.";
 
 "base_blank" = "Blank";
@@ -834,11 +833,11 @@
 
 "coordinate_conversion_hint" = "Convert between coordinate systems";
 
-"coordinate_source_system" = "Source coordinate system";
+"coordinate_source_system" = "Input coordinate system";
 
-"geocode_city_placeholder" = "Enter the city containing the address";
+"geocode_city_placeholder" = "e.g. Shanghai";
 
-"geocode_address_placeholder" = "Enter the district, street and building number";
+"geocode_address_placeholder" = "Street and building number";
 
 "query_coordinates" = "Find coordinates";
 
@@ -902,14 +901,14 @@
 "places_end" = "All available results loaded";
 "places_loaded" = "%d places shown";
 "places_distance" = "%@ from search center";
-"choose_start" = "Choose start";
-"choose_end" = "Choose destination";
+"choose_start" = "Choose a starting point";
+"choose_end" = "Choose a destination";
 "swap_endpoints" = "Swap points";
 "point_a" = "Point A";
 "point_b" = "Point B";
-"two_point_distance" = "Point-to-point distance";
+"two_point_distance" = "Distance between points";
 "distance_hint" = "Choose places or enter coordinates to measure direct distance";
-"measure_distance" = "Measure distance";
+"measure_distance" = "Measure";
 "straight_distance" = "Direct distance";
 "distance_explanation" = "Direct surface distance, not walking or driving distance";
 "stars" = "Stars";
@@ -1119,8 +1118,8 @@
 "fence_no_departure_observed" = "No departure observed before stopping";
 
 "map_resources" = "Map resources";
-"background_entry_hint" = "Continue collecting in the background and review session records";
-"background_lifetime" = "Continues after leaving this page. End the task to stop this collection.";
+"background_entry_hint" = "Keep location updates running in the background and review each session";
+"background_lifetime" = "Location updates continue after you leave this page.";
 "background_idle" = "Not started";
 "background_preparing" = "Starting";
 "background_running" = "Task running";
@@ -1129,16 +1128,16 @@
 "background_access_ended" = "Access withdrawn";
 "background_host_ended" = "Ended when the app closed";
 "background_process_ended" = "Previous process ended; stop time unknown";
-"background_current" = "Latest collection";
+"background_current" = "Latest session";
 "background_started" = "Started";
 "background_ended" = "Ended";
 "background_last_received" = "Last received";
 "background_no_observation" = "No location callback received";
-"background_received_count" = "Callbacks received";
-"background_background_count" = "Received while in background";
-"background_records" = "This collection’s records";
-"background_previous" = "Previous collections";
-"background_observation_hint" = "A running task does not guarantee fresh locations; check the last received time. Counts include accepted, discarded and failed callbacks. Records use History’s retention limits. The system may restrict background collection; force-quitting does not resume it automatically.";
+"background_received_count" = "Location updates received";
+"background_background_count" = "Received in the background";
+"background_records" = "Session records";
+"background_previous" = "Past sessions";
+"background_observation_hint" = "Check the time of the last update to see if location updates are still arriving. Counts include used and skipped locations and failed attempts. Records follow the same retention rules as History. The system may limit background updates. After a force quit, start a new session to resume.";
 "offline_entry_hint" = "Download, update and manage city basemap packages";
 "offline_scope" = "The map uses downloaded basemaps automatically. Place searches and route planning still need a network. Leaving this page does not cancel downloads; background downloads depend on the system.";
 "offline_local" = "Local and downloading";
@@ -1201,11 +1200,11 @@
 "sample_coordinates" = "Coordinate operations";
 "sample_host" = "Host integration";
 "sample_queries" = "Specialized queries";
-"sample_render_hint" = "Generate sample geometry around the selected or current point, then view it on Map. Device locations are neither recorded nor simulated.";
+"sample_render_hint" = "Open the map to see the sample near the selected point or your current location. The sample never records or simulates your location.";
 "sample_start" = "Show sample";
-"sample_end" = "End sample";
+"sample_end" = "Remove sample";
 "sample_active" = "Sample displayed; switch to Map to view it";
-"sample_none" = "No sample displayed";
+"sample_none" = "No sample on the map";
 "sample_replaced" = "Another sample is currently displayed";
 "projection_hint" = "BD-09MC expresses easting and northing in metres, not longitude and latitude.";
 "projection_easting" = "Easting (m)";
@@ -1430,11 +1429,11 @@
 "history_any" = "Any";
 "history_reset_filter" = "Reset filters";
 "history_refresh" = "Refresh records";
-"history_snapshot_hint" = "New records stay out of this list while you read";
+"history_snapshot_hint" = "Refresh to see new records";
 "history_updates" = "Updates available";
 "history_new_count" = "%d new records";
 "history_showing_count" = "%d records";
-"history_request_hint" = "Request lifecycle, timeouts and linked callbacks";
+"history_request_hint" = "Review start and end times, timeouts and linked location records";
 "history_not_recorded" = "Not recorded";
 "history_legacy_hint" = "This older record has no saved address or extra measurements. Current location data is never substituted.";
 "history_observations" = "Measurements";
@@ -1497,7 +1496,7 @@
 "history_event_invalid" = "Invalid location result";
 "history_event_supplement" = "Location supplement unavailable";
 "history_outdoor" = "Outdoors";
-"history_no_accepted" = "No accepted result received";
+"history_no_accepted" = "No location used yet";
 "history_indoor_state" = "Indoor service when recorded";
 
 "history_event_failure" = "Location provider reported an error";
@@ -1509,22 +1508,22 @@
 "history_event_conflict" = "Location configuration conflict";
 "history_event_background" = "Background location mode is missing";
 "history_event_timeout_invalid" = "Location timeout is invalid";
-"fieldwork" = "Field tools";
+"fieldwork" = "Spatial tools";
 "fieldwork_summary" = "Explore · Measure\nDraw · Monitor";
 "fieldwork_location" = "Accuracy and frequency";
 "fieldwork_map" = "Display and gestures";
 "fieldwork_address" = "Address → point";
 "fieldwork_reverse" = "Point → address";
-"fieldwork_convert" = "Change systems";
-"fieldwork_distance" = "Between two points";
+"fieldwork_convert" = "Convert between coordinate systems";
+"fieldwork_distance" = "Straight-line distance";
 "fieldwork_places" = "By name, area or city";
-"fieldwork_route" = "Walk, bike, drive or transit";
+"fieldwork_route" = "Walking, cycling, driving and transit";
 "fieldwork_objects" = "Points, lines and shapes";
 "fieldwork_stars" = "Saved items";
 "fieldwork_fence" = "Boundaries and events";
 "fieldwork_background" = "Tasks and status";
 "fieldwork_offline" = "Cities and downloads";
-"logbook_title" = "Location log";
+"logbook_title" = "Location history";
 "fieldwork_edit_system" = "Edit coordinate system";
 "history_source_gnss" = "GNSS";
 "history_source_wifi" = "Wi-Fi";
@@ -1539,4 +1538,4 @@
 "map_zoom_in" = "Zoom in";
 "map_zoom_out" = "Zoom out";
 "map_anchor_unavailable" = "The visible map center is unavailable. Try again when the map is ready.";
-"map_search_action" = "Find a place";
+"map_search_action" = "Find a place or address";

@@ -178,7 +178,7 @@
             {
               "type": "segments",
               "id": "city",
-              "title": "来源坐标系",
+              "title": "输入坐标系",
               "items": [
                 "WGS-84",
                 "GCJ-02",

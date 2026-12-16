@@ -237,8 +237,14 @@ import SwiftUI
         }, for: .touchUpInside)
         readings.range.addAction(UIAction { [weak self] _ in guard let self else { return }
             guard self.readings.range.isOn != self.referenceArea else { return }
-            if self.referenceRadiusMeters == nil { self.readings.range.setOn(false, animated: false) }
-            self.toggleArea(from: self) { self.render() } }, for: .valueChanged)
+            if self.referenceRadiusMeters == nil {
+                self.editRadius(from: self, enabling: true) {}
+            } else {
+                self.referenceArea = self.readings.range.isOn
+                self.updateArea()
+                self.render()
+            }
+        }, for: .valueChanged)
         readings.star.addAction(UIAction { [weak self] _ in
             guard let self else { return }
             if let shape = self.context.shape {
@@ -684,16 +690,27 @@ import SwiftUI
     }
     private(set) var referenceRadiusMeters: Int?
     var radiusLabel: String { referenceRadiusMeters.map { "\($0) m" } ?? "—" }
-    func editRadius(from presenter: UIViewController, changed: @escaping () -> Void) {
+    // Keep the user's switch gesture visible behind the editor. The map and
+    // the radius readout change only when the first valid radius is confirmed.
+    private weak var pendingAreaEditor: UIAlertController?
+    func editRadius(from presenter: UIViewController, enabling: Bool = false, changed: @escaping () -> Void) {
         let alert = UIAlertController(title: t("target_range"), message: t("radius_positive"), preferredStyle: .alert)
+        if enabling { pendingAreaEditor = alert }
         alert.addTextField { field in
             field.keyboardType = .numberPad; field.text = self.referenceRadiusMeters.map(String.init)
             field.placeholder = self.t("input_positive_integer"); field.clearButtonMode = .whileEditing
             field.accessibilityIdentifier = "puntivia.radiusInput"
         }
-        alert.addAction(UIAlertAction(title: t("cancel"), style: .cancel))
+        alert.addAction(UIAlertAction(title: t("cancel"), style: .cancel) { [weak self] _ in
+            guard enabling else { return }
+            self?.pendingAreaEditor = nil
+            self?.render()
+        })
         let apply = UIAlertAction(title: t("apply"), style: .default) { [weak self, weak alert] _ in
-            if let value = Int(alert?.textFields?.first?.text ?? "") { self?.setReferenceRadius(value); changed() }
+            guard let self, let value = Int(alert?.textFields?.first?.text ?? ""), (1...Int(Int32.max)).contains(value) else { return }
+            if enabling { self.pendingAreaEditor = nil; self.referenceArea = true }
+            self.setReferenceRadius(value)
+            changed()
         }
         apply.isEnabled = referenceRadiusMeters != nil
         alert.addAction(apply)
@@ -716,19 +733,6 @@ import SwiftUI
         render()
     }
     var showsReferenceArea: Bool { referenceArea }
-    func toggleArea(from presenter: UIViewController, changed: @escaping () -> Void) {
-        if referenceRadiusMeters == nil {
-            editRadius(from: presenter) { [weak self] in
-                self?.referenceArea = true
-                self?.updateArea()
-                changed()
-            }
-        } else {
-            referenceArea.toggle()
-            updateArea()
-            changed()
-        }
-    }
     private func updateArea() {
         if referenceArea, context.record == nil, let selected, let referenceRadiusMeters {
             try? map?.setTargetArea(center: selected, radiusMeters: Double(referenceRadiusMeters))
@@ -1094,7 +1098,7 @@ import SwiftUI
         } else if picked, let selected {
             readings.radius.setTitle(radiusLabel, for: .normal)
             readings.radius.accessibilityLabel = t("target_range") + " " + radiusLabel
-            if readings.range.isOn != referenceArea {
+            if pendingAreaEditor == nil && readings.range.isOn != referenceArea {
                 readings.range.setOn(referenceArea, animated: readings.range.window != nil && !UIAccessibility.isReduceMotionEnabled)
             }
             if let fix, (try? selected.distance(to: fix.coordinate)) != nil {

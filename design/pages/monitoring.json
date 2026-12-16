@@ -291,7 +291,7 @@
         "title": "区域信息",
         "items": [
           {
-            "label": "来源坐标系",
+            "label": "输入坐标系",
             "value": "BD-09LL"
           },
           {
@@ -685,7 +685,7 @@
     ],
     "actions": [
       {
-        "label": "结束任务",
+        "label": "停止后台定位",
         "style": "danger"
       }
     ],
@@ -717,7 +717,7 @@
             "value": "124"
           },
           {
-            "label": "已丢弃",
+            "label": "未采用",
             "value": "6"
           },
           {
@@ -729,10 +729,14 @@
       {
         "type": "rows",
         "id": "current",
-        "title": "本次采集",
+        "title": "最近一次定位任务",
         "items": [
           {
-            "label": "后台期间收到",
+            "label": "定位回调总数",
+            "value": "132 次"
+          },
+          {
+            "label": "其中在后台收到",
             "value": "86 次"
           },
           {
@@ -752,7 +756,7 @@
       {
         "type": "journal",
         "id": "previous",
-        "title": "此前采集",
+        "title": "历史任务",
         "items": [
           {
             "label": "昨天 16:05",
@@ -787,7 +791,7 @@
         },
         "actions": [
           {
-            "label": "开始任务",
+            "label": "开始后台定位",
             "style": "primary"
           }
         ]
@@ -814,7 +818,7 @@
                   "value": "0"
                 },
                 {
-                  "label": "已丢弃",
+                  "label": "未采用",
                   "value": "0"
                 },
                 {
@@ -828,10 +832,14 @@
             {
               "type": "rows",
               "id": "current",
-              "title": "本次采集",
+              "title": "最近一次定位任务",
               "items": [
                 {
-                  "label": "后台期间收到",
+                  "label": "定位回调总数",
+                  "value": "0 次"
+                },
+                {
+                  "label": "其中在后台收到",
                   "value": "0 次"
                 },
                 {
@@ -868,7 +876,7 @@
             {
               "type": "rows",
               "id": "current",
-              "title": "本次采集",
+              "title": "最近一次定位任务",
               "items": [
                 {
                   "label": "开始时间",
@@ -888,7 +896,7 @@
         },
         "actions": [
           {
-            "label": "开始新任务",
+            "label": "开始后台定位",
             "style": "primary"
           }
         ]
@@ -910,7 +918,7 @@
             {
               "type": "rows",
               "id": "current",
-              "title": "本次采集",
+              "title": "最近一次定位任务",
               "items": [
                 {
                   "label": "开始时间",
@@ -930,7 +938,7 @@
         },
         "actions": [
           {
-            "label": "开始新任务",
+            "label": "开始后台定位",
             "style": "primary"
           }
         ]

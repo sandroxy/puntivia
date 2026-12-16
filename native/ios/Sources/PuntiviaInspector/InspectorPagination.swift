@@ -25,7 +25,8 @@ import SwiftUI
                 HStack(spacing: 6) {
                     Text("\(page+1) / \(max(1,pages))").monospacedDigit()
                     Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold))
-                }.font(UI.font(13, .medium)).padding(.horizontal, 14).frame(minHeight: 48)
+                }.font(UI.font(13, .medium)).foregroundColor(UI.color(loading ? .pvDisabledInk : .pvInk))
+                    .padding(.horizontal, 14).frame(minHeight: 48)
             }.accessibilityLabel(t("pagination_jump")).accessibilityValue("\(page+1) / \(max(1,pages))")
                 .accessibilityIdentifier("puntivia." + id + "PageRange")
             Spacer(minLength: 0)

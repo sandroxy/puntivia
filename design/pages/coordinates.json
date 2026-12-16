@@ -232,7 +232,7 @@
         "title": "",
         "items": [
           {
-            "label": "来源坐标系",
+            "label": "输入坐标系",
             "value": "BD-09LL",
             "target": "coordinate-source",
             "mode": "choice"
@@ -399,7 +399,7 @@
         "title": "",
         "items": [
           {
-            "label": "来源坐标系",
+            "label": "输入坐标系",
             "value": "BD-09LL",
             "target": "coordinate-source",
             "mode": "choice"
@@ -524,7 +524,7 @@
   },
   {
     "id": "coordinate-source",
-    "title": "来源坐标系",
+    "title": "输入坐标系",
     "group": "coordinates",
     "coverage": "coordinate-conversion",
     "parent": "coordinate-conversion",

@@ -16,14 +16,12 @@ import SwiftUI
     }
     private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
-            UI.taskStatus(t(state.runs.first?.state ?? "background_idle"), hint: state.active ? t("background_lifetime") : nil)
-                .accessibilityIdentifier("puntivia.backgroundState")
             if let run = state.runs.first {
+                latest(run)
                 UI.section(t("background_current"))
                 VStack(spacing: 0) {
                     UI.row(t("background_started"), value: clock(run.started)); UI.rule
-                    UI.row(t("background_last_received"), value: run.lastReceived.map(clock) ?? t("background_no_observation")); UI.rule
-                    UI.row(t("background_received_count"), value: String(run.total), hint: counts(run)).accessibilityElement(children: .combine).accessibilityIdentifier("puntivia.backgroundCount").accessibilityValue(String(run.total)); UI.rule
+                    UI.row(t("background_received_count"), value: String(run.total)).accessibilityElement(children: .combine).accessibilityIdentifier("puntivia.backgroundCount").accessibilityValue(String(run.total)); UI.rule
                     UI.row(t("background_background_count"), value: String(run.background)).accessibilityElement(children: .combine).accessibilityIdentifier("puntivia.backgroundReceived").accessibilityValue(String(run.background))
                     if let end = run.ended { UI.rule; UI.row(t("background_ended"), value: clock(end)) }
                     UI.rule
@@ -31,6 +29,8 @@ import SwiftUI
                         .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.backgroundRecords")
                 }.toolPanel()
                 if let problem = run.problem { Text(problem).font(UI.font(13)).foregroundColor(UI.color(.pvBad)).padding(.top, 10) }
+            } else {
+                UI.taskStatus(t("background_idle"), hint: nil).accessibilityIdentifier("puntivia.backgroundState")
             }
             Text(t("background_observation_hint")).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.top, 12)
             if state.runs.count > 1 {
@@ -47,6 +47,36 @@ import SwiftUI
             if let error = state.storageError { Text(t("history_storage_failed") + " · " + error).font(UI.font(12)).foregroundColor(UI.color(.pvBad)).padding(.top, 12) }
         }
     }
+    private func latest(_ run: InspectorBackgroundTask.Run) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(t(run.state)).font(UI.font(15, .semibold)).accessibilityIdentifier("puntivia.backgroundState")
+            if let ms = run.lastReceived {
+                let date = Date(timeIntervalSince1970: ms / 1000)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(t("background_last_received") + " · " + date.formatted(Date.FormatStyle(date: .numeric, time: .omitted).locale(t.locale)))
+                        .font(UI.font(12)).foregroundColor(UI.color(.pvSub))
+                    Text(date.formatted(Date.FormatStyle(date: .omitted, time: .standard).locale(t.locale)))
+                        .font(UI.numericSerif(30)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                }.accessibilityElement(children: .combine).accessibilityIdentifier("puntivia.backgroundLastReceived")
+            } else {
+                Text(t("background_no_observation")).font(UI.font(15))
+            }
+            if state.active { Text(t("background_lifetime")).font(UI.font(13)).foregroundColor(UI.color(.pvSub)) }
+            UI.rule
+            HStack(alignment: .top, spacing: 10) {
+                metric("history_accepted", run.accepted)
+                metric("history_discarded", run.discarded)
+                metric("history_error", run.errors)
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading).inspectorReadingFace()
+    }
+    private func metric(_ label: String, _ value: Int) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(String(value)).font(UI.numericSerif(21)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+            Text(t(label)).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).fixedSize(horizontal: false, vertical: true)
+        }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+            .accessibilityIdentifier("puntivia.background." + label).accessibilityLabel(t(label)).accessibilityValue(String(value))
+    }
     private func clock(_ ms: Double) -> String {
         Date(timeIntervalSince1970: ms / 1000).formatted(Date.FormatStyle(date: .numeric, time: .standard).locale(t.locale))
     }
@@ -61,6 +91,7 @@ import SwiftUI
     var body: some View {
         if screen.owner.runtime.hasConsent {
             InspectorNavigationActions(t: screen.t, primary: .init(id: "backgroundService", title: screen.t(state.active ? "stop_background" : "open_background"),
+                destructive: state.active,
                 perform: { if state.active { state.stop() } else { state.start() } }))
         }
     }

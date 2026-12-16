@@ -73,10 +73,10 @@ import SwiftUI
     private var objects: some View { InspectorDrawingList(screen: screen, state: state, drawings: drawings, stars: screen.owner.stars) }
     @ViewBuilder var routeInputs: some View {
         InspectorPlaceEndpoints(
-            first: InspectorPlaceRow(screen: screen, title: t("choose_start"), id: "routeOrigin", place: state.originPlace) { place in
+            first: InspectorPlaceRow(screen: screen, title: t("input_start"), id: "routeOrigin", place: state.originPlace, pickerTitle: t("choose_start")) { place in
                 state.perform { try state.setEndpoint(start: true, place: place) }
             },
-            second: InspectorPlaceRow(screen: screen, title: t("choose_end"), id: "routeDestination", place: state.destinationPlace) { place in
+            second: InspectorPlaceRow(screen: screen, title: t("input_end"), id: "routeDestination", place: state.destinationPlace, pickerTitle: t("choose_end")) { place in
                 state.perform { try state.setEndpoint(start: false, place: place) }
             },
             id: "routeSwap", swap: state.swapEndpoints)

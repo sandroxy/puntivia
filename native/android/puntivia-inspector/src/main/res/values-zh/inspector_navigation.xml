@@ -11,7 +11,7 @@
     <string name="pv_reference_help">参考资料</string>
     <string name="pv_recent_history_scope">这里显示当前进程保留的近期请求与回包。结束的请求最多保留 8 条，5 分钟后过期。</string>
     <string name="pv_request_history_hint">查看请求结果、耗时与当时的配置</string>
-    <string name="pv_callback_history_hint">对照原始回包、采用结果与丢弃原因</string>
+    <string name="pv_callback_history_hint">对照 SDK 返回的结果，查看位置是否被采用及原因</string>
     <string name="pv_more_actions">更多操作</string>
     <string name="pv_save">保存</string>
     <string name="pv_confirm">确定</string>
@@ -25,7 +25,7 @@
     <string name="pv_history_filter">记录类型</string>
     <string name="pv_history_all">全部记录</string>
     <string name="pv_history_accepted">已采用</string>
-    <string name="pv_history_discarded">已丢弃</string>
+    <string name="pv_history_discarded">未采用</string>
     <string name="pv_history_error">未能定位</string>
     <string name="pv_history_empty">尚无定位记录。回到地图后，收到的定位结果会显示在这里。</string>
     <string name="pv_history_filtered_empty">这一类暂时没有记录。</string>
@@ -44,7 +44,7 @@
     <string name="pv_history_arguments">当时下发参数</string>
     <string name="pv_history_technical">技术详情</string>
     <string name="pv_history_position">记录位置</string>
-    <string name="pv_history_no_coordinate">这一回包没有可展示的坐标</string>
+    <string name="pv_history_no_coordinate">这条记录没有可显示的坐标</string>
     <string name="pv_history_permission">系统授权精度</string>
     <string name="pv_history_accuracy">估计水平误差</string>
     <string name="pv_history_sampled">采样时间</string>
@@ -104,11 +104,11 @@
     <string name="pv_history_any">不限</string>
     <string name="pv_history_reset_filter">重置筛选</string>
     <string name="pv_history_refresh">更新记录</string>
-    <string name="pv_history_snapshot_hint">浏览期间新记录不会插入当前列表</string>
+    <string name="pv_history_snapshot_hint">刷新后显示新记录</string>
     <string name="pv_history_updates">有记录更新</string>
     <string name="pv_history_new_count">新增 %d 条</string>
     <string name="pv_history_showing_count">共 %d 条</string>
-    <string name="pv_history_request_hint">查看请求的启停、超时和关联回包</string>
+    <string name="pv_history_request_hint">查看请求的起止时间、超时和关联定位记录</string>
     <string name="pv_history_not_recorded">该字段未记录</string>
     <string name="pv_history_legacy_hint">旧记录未保存地址和附加观测值；不会用当前位置补填。</string>
     <string name="pv_history_observations">现场观测</string>
@@ -160,7 +160,7 @@
     <string name="pv_history_event_indoor">已请求室内定位</string>
     <string name="pv_history_event_invalid">定位结果无效</string>
     <string name="pv_history_event_supplement">附加位置数据不可用</string>
-    <string name="pv_history_no_accepted">未收到采用结果</string>
+    <string name="pv_history_no_accepted">尚未采用任何位置</string>
     <string name="pv_history_indoor_state">记录时室内服务</string>
     <string name="pv_history_diagnostic_type">诊断类型</string>
     <string name="pv_history_memory_only">仅本次可见</string>

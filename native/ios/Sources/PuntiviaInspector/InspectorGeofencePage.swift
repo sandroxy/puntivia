@@ -254,7 +254,9 @@ import SwiftUI
     @ObservedObject var state: InspectorGeofences
     var body: some View {
         InspectorNavigationActions(t: screen.t,
-            primary: InspectorPageAction(id: "fenceToggle", title: screen.t(state.running ? "fence_stop" : "fence_start"), enabled: state.running || !state.selected.isEmpty, perform: { if state.running { state.stop() } else { state.start() } }),
+            primary: InspectorPageAction(id: "fenceToggle", title: screen.t(state.running ? "fence_stop" : "fence_start"),
+                enabled: state.running || !state.selected.isEmpty, destructive: state.running,
+                perform: { if state.running { state.stop() } else { state.start() } }),
             secondary: [])
     }
 }

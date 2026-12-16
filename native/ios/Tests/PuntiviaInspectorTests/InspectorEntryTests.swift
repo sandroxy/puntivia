@@ -1,9 +1,32 @@
 @testable import PuntiviaInspector
 import PuntiviaLocation
+import SwiftUI
 import XCTest
 import UIKit
 
 final class InspectorEntryTests: XCTestCase {
+    @MainActor func testSwiftUIStylePreservesTheDisabledSurfaceColor() throws {
+        guard #available(iOS 16.0, *) else { throw XCTSkip("Rendering SwiftUI content requires iOS 16") }
+        for scheme in [ColorScheme.light, .dark] {
+            let button = Button(action: {}) {
+                Color.clear.frame(width: 96, height: 48).modifier(InspectorButtonSurface())
+            }.buttonStyle(InspectorPressStyle()).disabled(true).environment(\.colorScheme, scheme)
+            let image = try XCTUnwrap(ImageRenderer(content: button).cgImage)
+            let center = CGRect(x: image.width / 2, y: image.height / 2, width: 1, height: 1)
+            let sample = try XCTUnwrap(image.cropping(to: center))
+            let context = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8,
+                bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(sample, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            let pixel = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+            let expected = UIColor.pvDisabledFill.resolvedColor(with: .init(userInterfaceStyle: scheme == .dark ? .dark : .light))
+            let components = try XCTUnwrap(expected.cgColor.components)
+            for i in 0..<4 {
+                XCTAssertEqual(CGFloat(pixel[i]), components[i] * 255, accuracy: 1, "\(scheme), channel \(i)")
+            }
+        }
+    }
+
     @MainActor func testSecondaryActionKeepsItsShapeButChangesInkAndFillWhenDisabled() {
         for style in [UIUserInterfaceStyle.light, .dark] {
             let traits = UITraitCollection(userInterfaceStyle: style)
@@ -99,6 +122,36 @@ final class InspectorEntryTests: XCTestCase {
         XCTAssertEqual(inspector.selectedIndex, 3)
         XCTAssertEqual(dock.lens.frame.minX, last.minX, accuracy: 1)
         XCTAssertFalse(runtime.hasConsent)
+    }
+
+    @MainActor func testMapControlsKeepTheirContentInsideTheTargetAtLargeType() throws {
+        let view = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        if #available(iOS 17.0, *) {
+            view.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+        }
+        let toolbar = UIStackView(frame: CGRect(x: 16, y: 20, width: 358, height: 48))
+        toolbar.spacing = 8
+        view.addSubview(toolbar)
+        let actions = InspectorMapActions()
+        actions.install(toolbar: toolbar, in: view, openSearch: {}, openSettings: {}, adjustScale: { _ in })
+        for locale in ["zh-Hans", "en"] {
+            let text = InspectorText(locale: Locale(identifier: locale))
+            actions.labels(text)
+            view.layoutIfNeeded()
+            for button in [actions.search, actions.settings] {
+                button.layoutIfNeeded()
+                XCTAssertEqual(button.maximumContentSizeCategory, InspectorStyle.nativeTextSizeLimit)
+                let icon = try XCTUnwrap(button.imageView)
+                XCTAssertNotNil(icon.image)
+                XCTAssertGreaterThan(icon.bounds.height, 0)
+                XCTAssertLessThan(icon.intrinsicContentSize.height, button.bounds.height - 12)
+                XCTAssertTrue(button.bounds.contains(icon.convert(icon.bounds, to: button)))
+            }
+            let label = try XCTUnwrap(actions.search.titleLabel)
+            XCTAssertEqual(label.text, text("map_search_action"))
+            XCTAssertLessThanOrEqual(label.font.pointSize, 14 * InspectorStyle.maximumTextScale + 0.5)
+            XCTAssertLessThanOrEqual(label.intrinsicContentSize.height, actions.search.bounds.height)
+        }
     }
 
     @MainActor func testMapActionsYieldSpaceAndStayOnMapStack() throws {

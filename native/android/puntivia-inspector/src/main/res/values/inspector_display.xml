@@ -1,5 +1,4 @@
 <resources>
-    <string name="pv_preferences_title">Preferences</string>
     <string name="pv_language_section">Language</string>
     <string name="pv_appearance_section">Appearance</string>
     <string name="pv_preferences">Language &amp; appearance</string>
@@ -15,7 +14,7 @@
     <string name="pv_gold">Warm gold</string>
     <string name="pv_blue">Mist blue</string>
     <string name="pv_silver">Moon silver</string>
-    <string name="pv_reset_display">Restore</string>
+    <string name="pv_reset_display">Reset</string>
     <string name="pv_reset_host">Follow host</string>
     <string name="pv_tools_home">Tools home</string>
     <string name="pv_workbench_location">Advanced tools</string>
@@ -45,7 +44,7 @@
     <string name="pv_selected_places">Selected place</string>
     <string name="pv_remove_confirm">Remove this fence?</string>
     <string name="pv_recent_fix">Device fix</string>
-    <string name="pv_readback">SDK readback</string>
+    <string name="pv_readback">Settings reported by the SDK</string>
     <string name="pv_map_origin">Back to tool</string>
     <string name="pv_set_value">Specify a value</string>
     <string name="pv_not_set">Unspecified</string>
@@ -155,7 +154,7 @@
     <string name="pv_explicit_write">Set explicitly</string>
     <string name="pv_disable_filter">Explicitly disable filtering</string>
     <string name="pv_draft_write">Saved draft</string>
-    <string name="pv_latest_readback">Latest request readback</string>
+    <string name="pv_latest_readback">Settings used for the last request</string>
     <string name="pv_initial_center">Startup center</string>
     <string name="pv_center_unspecified">Not set</string>
     <string name="pv_apply_map">Apply map settings</string>
@@ -167,13 +166,13 @@
     <string name="pv_recent_observation">Latest sample</string>
     <string name="pv_wait_for_sample">No sample received</string>
     <string name="pv_latest_receipt">Latest request snapshot</string>
-    <string name="pv_guide_input">Query inputs</string>
+    <string name="pv_guide_input">Search criteria</string>
     <string name="pv_provider_receipt">Provider response</string>
-    <string name="pv_submit_query">Run query</string>
+    <string name="pv_submit_query">Search</string>
     <string name="pv_district_code">Administrative code</string>
     <string name="pv_line_uid">Transit line UID</string>
     <string name="pv_building_uid">Building ID</string>
-    <string name="pv_coord_input">Longitude,latitude</string>
+    <string name="pv_coord_input">Longitude, latitude</string>
     <string name="pv_native_result_count">Results</string>
     <string name="pv_source_attach">Attached to a fix</string>
     <string name="pv_source_reverse">Reverse geocoding</string>

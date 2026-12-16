@@ -48,6 +48,14 @@ final class InspectorToolbarActions {
         render();
         return button;
     }
+    /** Change the role only at a task boundary. Provider updates must not reset a live press. */
+    void taskAction(TextView button, boolean running, int start, int stop) {
+        String label = ui.s(running ? stop : start);
+        if (!label.contentEquals(button.getText())) button.setText(label);
+        if (destructiveItems.contains(button) == running) return;
+        if (running) destructiveItems.add(button); else destructiveItems.remove(button);
+        InspectorActionButton.style(button, ui, !running, running, 10, InspectorActionButton.Elevation.NAVIGATION);
+    }
     private void render() {
         bar.removeAllViews();
         if (secondary.size() > (primary == null ? 2 : 1)) {

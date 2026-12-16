@@ -297,10 +297,7 @@ final class InspectorTools {
         String imprint = null;
         if (home && !embedded) {
             if (page == Page.HISTORY) imprint = "PUNTIVIA / LOGBOOK";
-            if (page == Page.APPLICATION) {
-                imprint = "PUNTIVIA / PREFERENCES";
-                title = s(pv_preferences_title);
-            }
+            if (page == Page.APPLICATION) imprint = "PUNTIVIA / SETTINGS";
             if (ui.context.getResources().getConfiguration().orientation
                     == android.content.res.Configuration.ORIENTATION_LANDSCAPE) imprint = null;
         }

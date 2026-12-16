@@ -15,8 +15,8 @@
     <string name="pv_fieldwork_map">显示与交互</string>
     <string name="pv_fieldwork_address">地址 → 坐标</string>
     <string name="pv_fieldwork_reverse">坐标 → 地址</string>
-    <string name="pv_fieldwork_convert">不同坐标系之间</string>
-    <string name="pv_fieldwork_distance">两处位置的距离</string>
+    <string name="pv_fieldwork_convert">在不同坐标系间转换</string>
+    <string name="pv_fieldwork_distance">两点之间的直线距离</string>
     <string name="pv_fieldwork_places">关键词、附近与城市</string>
     <string name="pv_fieldwork_route">步行、骑行、驾车与公交</string>
     <string name="pv_fieldwork_objects">点、线、多边形与圆</string>

@@ -1,5 +1,4 @@
 <resources>
-    <string name="pv_preferences_title">偏好与环境</string>
     <string name="pv_language_section">语言</string>
     <string name="pv_appearance_section">外观</string>
     <string name="pv_preferences">语言与外观</string>
@@ -15,7 +14,7 @@
     <string name="pv_gold">暖金</string>
     <string name="pv_blue">雾蓝</string>
     <string name="pv_silver">月银</string>
-    <string name="pv_reset_display">恢复偏好</string>
+    <string name="pv_reset_display">重置</string>
     <string name="pv_reset_host">跟随宿主</string>
     <string name="pv_tools_home">工具首页</string>
     <string name="pv_workbench_location">进阶工具</string>
@@ -45,7 +44,7 @@
     <string name="pv_selected_places">所选地点</string>
     <string name="pv_remove_confirm">移除此围栏？</string>
     <string name="pv_recent_fix">设备定位</string>
-    <string name="pv_readback">SDK 实际读回</string>
+    <string name="pv_readback">SDK 返回的配置</string>
     <string name="pv_map_origin">返回工具</string>
     <string name="pv_set_value">指定数值</string>
     <string name="pv_not_set">未指定</string>
@@ -155,7 +154,7 @@
     <string name="pv_explicit_write">显式指定</string>
     <string name="pv_disable_filter">明确关闭过滤</string>
     <string name="pv_draft_write">已保存草稿</string>
-    <string name="pv_latest_readback">最近请求实际读回</string>
+    <string name="pv_latest_readback">最近一次请求的实际配置</string>
     <string name="pv_initial_center">启动中心</string>
     <string name="pv_center_unspecified">不指定</string>
     <string name="pv_apply_map">应用地图配置</string>
@@ -167,13 +166,13 @@
     <string name="pv_recent_observation">最近样本</string>
     <string name="pv_wait_for_sample">尚未收到样本</string>
     <string name="pv_latest_receipt">最近请求快照</string>
-    <string name="pv_guide_input">检索输入</string>
+    <string name="pv_guide_input">查询条件</string>
     <string name="pv_provider_receipt">供应商回包</string>
-    <string name="pv_submit_query">发起检索</string>
+    <string name="pv_submit_query">查询</string>
     <string name="pv_district_code">行政区划代码</string>
     <string name="pv_line_uid">公交线路 UID</string>
     <string name="pv_building_uid">建筑标识</string>
-    <string name="pv_coord_input">经度,纬度</string>
+    <string name="pv_coord_input">经度、纬度</string>
     <string name="pv_native_result_count">结果数</string>
     <string name="pv_source_attach">随定位返回</string>
     <string name="pv_source_reverse">按坐标逆查</string>

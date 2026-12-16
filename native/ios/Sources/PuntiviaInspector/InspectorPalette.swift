@@ -40,7 +40,7 @@ extension UIColor {
   }
 }
 
-/// Buttons keep the exact accent; secondary actions use a quiet neutral boundary.
+/// Primary actions use the accent. Secondary and disabled actions each own their fill and ink.
 struct InspectorButtonSurface: ViewModifier {
   enum Elevation { case raised, navigation, embedded }
   @Environment(\.inspectorPalette) private var palette
@@ -95,14 +95,16 @@ struct InspectorPressStyle: ButtonStyle {
   @Environment(\.isEnabled) private var enabled
   @ViewBuilder func makeBody(configuration: Configuration) -> some View {
     let scale = configuration.isPressed && enabled && !reduceMotion ? 0.985 : 1.0
+    // A filter on the entire label would recolor even an explicit disabled surface.
+    let label = configuration.label.environment(\.inspectorPressed, configuration.isPressed && enabled)
     if #available(iOS 17.0, *) {
-      configuration.label.environment(\.inspectorPressed, configuration.isPressed && enabled).saturation(enabled ? 1 : 0)
+      label
         .animation(reduceMotion ? nil : .easeOut(duration: 0.10)) { content in
           content.scaleEffect(scale)
         }
     } else {
       // Keep feedback local on systems without scoped animation; never animate result-driven layout.
-      configuration.label.environment(\.inspectorPressed, configuration.isPressed && enabled).saturation(enabled ? 1 : 0).scaleEffect(scale)
+      label.scaleEffect(scale)
     }
   }
 }

@@ -11,7 +11,7 @@
     <string name="pv_reference_help">Reference</string>
     <string name="pv_recent_history_scope">Recent requests and callbacks retained by this process. Up to 8 ended requests are kept for 5 minutes.</string>
     <string name="pv_request_history_hint">Results, timing and the configuration used by each request</string>
-    <string name="pv_callback_history_hint">Compare native callbacks, accepted results and rejection reasons</string>
+    <string name="pv_callback_history_hint">Compare SDK results and see why each location was used or skipped</string>
     <string name="pv_more_actions">More actions</string>
     <string name="pv_save">Save</string>
     <string name="pv_confirm">Confirm</string>
@@ -24,8 +24,8 @@
     <string name="pv_history_record">Location record</string>
     <string name="pv_history_filter">Record type</string>
     <string name="pv_history_all">All records</string>
-    <string name="pv_history_accepted">Accepted</string>
-    <string name="pv_history_discarded">Discarded</string>
+    <string name="pv_history_accepted">Used</string>
+    <string name="pv_history_discarded">Not used</string>
     <string name="pv_history_error">No usable fix</string>
     <string name="pv_history_empty">No location records yet. Results received on Map will appear here.</string>
     <string name="pv_history_filtered_empty">No records in this category.</string>
@@ -44,7 +44,7 @@
     <string name="pv_history_arguments">Arguments at receipt</string>
     <string name="pv_history_technical">Technical details</string>
     <string name="pv_history_position">Recorded position</string>
-    <string name="pv_history_no_coordinate">This response has no usable coordinate</string>
+    <string name="pv_history_no_coordinate">No coordinates to show for this record</string>
     <string name="pv_history_permission">System precision permission</string>
     <string name="pv_history_accuracy">Estimated horizontal error</string>
     <string name="pv_history_sampled">Sampled at</string>
@@ -104,11 +104,11 @@
     <string name="pv_history_any">Any</string>
     <string name="pv_history_reset_filter">Reset filters</string>
     <string name="pv_history_refresh">Refresh records</string>
-    <string name="pv_history_snapshot_hint">New records stay out of this list while you read</string>
+    <string name="pv_history_snapshot_hint">Refresh to see new records</string>
     <string name="pv_history_updates">Updates available</string>
     <string name="pv_history_new_count">%d new records</string>
     <string name="pv_history_showing_count">%d records</string>
-    <string name="pv_history_request_hint">Request lifecycle, timeouts and linked callbacks</string>
+    <string name="pv_history_request_hint">Review start and end times, timeouts and linked location records</string>
     <string name="pv_history_not_recorded">Not recorded</string>
     <string name="pv_history_legacy_hint">This older record has no saved address or extra measurements. Current location data is never substituted.</string>
     <string name="pv_history_observations">Measurements</string>
@@ -160,7 +160,7 @@
     <string name="pv_history_event_indoor">Indoor positioning requested</string>
     <string name="pv_history_event_invalid">Invalid location result</string>
     <string name="pv_history_event_supplement">Location supplement unavailable</string>
-    <string name="pv_history_no_accepted">No accepted result received</string>
+    <string name="pv_history_no_accepted">No location used yet</string>
     <string name="pv_history_indoor_state">Indoor service when recorded</string>
     <string name="pv_history_diagnostic_type">Diagnostic type</string>
     <string name="pv_history_memory_only">This session only</string>

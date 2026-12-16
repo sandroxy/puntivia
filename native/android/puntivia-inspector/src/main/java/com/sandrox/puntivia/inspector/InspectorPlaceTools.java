@@ -99,9 +99,12 @@ final class InspectorPlaceTools {
         tools.back();
     }
     LinearLayout placeRow(int title, String id, InspectorPlace place, Consumer<InspectorPlace> callback) {
+        return placeRow(title, title, id, place, callback);
+    }
+    LinearLayout placeRow(int title, int pickerTitle, String id, InspectorPlace place, Consumer<InspectorPlace> callback) {
         LinearLayout group=layout.panel();
         InspectorToolLayout.Row entry = layout.row(group, id, s(title), place == null ? s(pv_place_choose) : place.title() + (place.detail().isEmpty() ? "" : "\n" + place.detail()),
-            R.drawable.pv_chevron, () -> pick(id, s(title), place, callback));
+            R.drawable.pv_chevron, () -> pick(id, s(pickerTitle), place, callback));
         if (place != null) {
             entry.name.setTextColor(layout.u.sub);
             entry.name.setTextSize(12);

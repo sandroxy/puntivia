@@ -12,7 +12,7 @@ import SwiftUI
         guard root, screen.owner.policy != nil, verticalSize != .compact else { return nil }
         switch screen.page {
         case .history: return "PUNTIVIA / LOGBOOK"
-        case .application: return "PUNTIVIA / PREFERENCES"
+        case .application: return "PUNTIVIA / SETTINGS"
         default: return nil
         }
     }
@@ -24,7 +24,6 @@ import SwiftUI
         if let title = screen.selectionTitle { return title }
         if screen.page == .settings { return t("location_parameters") }
         if screen.page == .history { return t("logbook_title") }
-        if screen.page == .application, root && screen.owner.policy != nil { return t("preferences_title") }
         return t(screen.page.rawValue)
     }
     private var parent: String {
@@ -72,7 +71,8 @@ import SwiftUI
             if #available(iOS 16, *) {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) {
-                        heading.frame(minWidth: 164)
+                        heading.fixedSize(horizontal: true, vertical: false)
+                        Spacer(minLength: 0)
                         actions().fixedSize(horizontal: true, vertical: false)
                     }
                     VStack(alignment: .trailing, spacing: 0) {
@@ -163,7 +163,7 @@ import SwiftUI
               }.opacity(item.loading ? 0 : 1)
               if item.loading { ProgressView().tint(Color(uiColor: primary ? palette.onAccent : palette.accent)) }
             }.frame(minHeight: 48)
-                .modifier(InspectorButtonSurface(primary: primary, destructive: item.destructive, radius: item.icon == nil ? 10 : 24, elevation: .navigation))
+                .modifier(InspectorButtonSurface(primary: primary && !item.destructive, destructive: item.destructive, radius: item.icon == nil ? 10 : 24, elevation: .navigation))
         }.disabled(!item.enabled).allowsHitTesting(!item.loading).accessibilityLabel(item.title)
             .accessibilityValue(item.loading ? t("query_loading") : "").accessibilityIdentifier("puntivia." + item.id)
     }

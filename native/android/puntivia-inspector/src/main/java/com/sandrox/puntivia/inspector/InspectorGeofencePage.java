@@ -67,7 +67,8 @@ final class InspectorGeofencePage {
             layout.section(pv_fence_other_sources);sources=layout.panel();
         }
         void update(){
-            toggle.setText(s(state.running?pv_fence_stop:pv_fence_start));toggle.setEnabled(state.running||!state.selected.isEmpty());
+            layout.surface.toolbarActions.taskAction(toggle, state.running, pv_fence_start, pv_fence_stop);
+            toggle.setEnabled(state.running || !state.selected.isEmpty());
             status.name.setText(s(state.statusTitle()));status.value(host.ui.s(pv_fence_selected,state.selected.size()));
             String problem=state.error!=null?state.error:state.locationError!=null?state.locationError:historyError;
             error.setText(problem);error.setVisibility(problem==null?View.GONE:View.VISIBLE);

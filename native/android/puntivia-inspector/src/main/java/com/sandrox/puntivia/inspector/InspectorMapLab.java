@@ -269,7 +269,8 @@ final class InspectorMapLab {
         else { originPlace = null; capturedOrigin = null; routeFrom = ""; originSource = 0; tools.places.setPlace("routeOrigin", null, false); }
     }
     private LinearLayout endpoint(boolean start) {
-        return tools.places.placeRow(start ? pv_choose_start : pv_choose_end, start ? "routeOrigin" : "routeDestination", start ? originPlace : destinationPlace,
+        return tools.places.placeRow(start ? pv_input_start : pv_input_end, start ? pv_choose_start : pv_choose_end,
+                start ? "routeOrigin" : "routeDestination", start ? originPlace : destinationPlace,
                 place -> invoke(() -> setEndpoint(start, place)));
     }
     private void swapEndpoints() {

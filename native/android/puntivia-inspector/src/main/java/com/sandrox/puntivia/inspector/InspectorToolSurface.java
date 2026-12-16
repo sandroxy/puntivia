@@ -64,7 +64,8 @@ final class InspectorToolSurface extends LinearLayout {
                 int available = MeasureSpec.getSize(width) - getPaddingLeft() - getPaddingRight();
                 View actions = getChildAt(1);
                 actions.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED);
-                boolean stack = actions.getMeasuredWidth() > 0 && actions.getMeasuredWidth() + titleSpace > available;
+                int needed = Math.max(titleSpace, getChildAt(0).getMinimumWidth());
+                boolean stack = actions.getMeasuredWidth() > 0 && actions.getMeasuredWidth() + needed > available;
                 setOrientation(stack ? VERTICAL : HORIZONTAL);
                 LayoutParams title = (LayoutParams) getChildAt(0).getLayoutParams();
                 title.width = stack ? MATCH_PARENT : 0;

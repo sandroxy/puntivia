@@ -106,9 +106,9 @@
 "area_clear" = "移除目标范围";
 "base_standard" = "普通地图";
 "base_satellite" = "卫星地图";
-"overseas" = "境外 WGS-84";
+"overseas" = "境外使用 WGS-84";
 "tokyo" = "查看东京参考点";
-"next_overseas" = "下次启动允许境外 WGS-84";
+"next_overseas" = "下次启动后在境外使用 WGS-84";
 "reference_address" = "查询北京参考点地址";
 "current_test" = "当前测试";
 "run_tests" = "发起与停止";
@@ -132,7 +132,7 @@
 "attempt_timeline" = "请求时间线";
 "no_history_hint" = "收到本会话的诊断事件后会显示在这里。";
 "see_history" = "查看近期记录";
-"first_failure_code" = "首次失败 · 原始码";
+"first_failure_code" = "首次失败的原始错误码";
 "map_attempt" = "地图";
 "location_attempt" = "定位请求";
 "first_accepted" = "接收定位样本";
@@ -174,13 +174,13 @@
 "new_provider" = "新建定位会话时";
 "save_setting" = "保存修改";
 "inherit_setting" = "移除此项覆盖";
-"setting_search" = "搜索名称或 SDK 字段";
-"last_raw" = "最近 SDK 回包";
-"last_adopted" = "最近采用的定位";
+"setting_search" = "搜索参数名或 SDK 字段";
+"last_raw" = "最近一次 SDK 返回结果";
+"last_adopted" = "最近采用的位置";
 "sdk_delay" = "SDK 报告延迟";
 "outcome" = "处理结果";
 "indoor_mode" = "室内模式";
-"building" = "建筑回包";
+"building" = "建筑信息";
 "sdk_diag" = "SDK 失败诊断";
 "recovery" = "无新位置时重试";
 "passive" = "仅观察";
@@ -188,7 +188,7 @@
 "sample_counts" = "收到 / 采用";
 "no_request" = "尚无请求";
 "settings_locked" = "此入口观察宿主当前配置。";
-"building_unknown" = "暂无建筑回包";
+"building_unknown" = "尚未收到建筑信息";
 "unchanged_value" = "沿用基础组合";
 "coord_process" = "定位与地图共用坐标系，下次启动生效。";
 "current_profile" = "配置组合";
@@ -373,7 +373,6 @@
 "map_heat_toggle" = "显示参考热力图";
 
 "preferences" = "语言与外观";
-"preferences_title" = "偏好与环境";
 "language_section" = "语言";
 "appearance_section" = "外观";
 "display_scope" = "选择会保存在此设备的 Puntivia 中。";
@@ -388,7 +387,7 @@
 "gold" = "暖金";
 "blue" = "雾蓝";
 "silver" = "月银";
-"reset_display" = "恢复偏好";
+"reset_display" = "重置";
 "reset_host" = "跟随宿主";
 "tools_home" = "工具首页";
 "request_origin" = "请求来源";
@@ -416,7 +415,7 @@
 "selected_places" = "所选地点";
 "remove_confirm" = "移除此围栏？";
 "recent_fix" = "设备定位";
-"readback" = "SDK 实际读回";
+"readback" = "SDK 返回的配置";
 "map_origin" = "返回工具";
 "set_value" = "指定数值";
 "not_set" = "未设置";
@@ -522,7 +521,7 @@
 "explicit_write" = "显式指定";
 "disable_filter" = "明确关闭过滤";
 "draft_write" = "已保存草稿";
-"latest_readback" = "最近请求实际读回";
+"latest_readback" = "最近一次请求的实际配置";
 "initial_center" = "启动中心";
 "center_unspecified" = "不指定";
 "apply_map" = "应用地图配置";
@@ -534,13 +533,13 @@
 "recent_observation" = "最近样本";
 "wait_for_sample" = "尚未收到样本";
 "latest_receipt" = "最近请求快照";
-"guide_input" = "检索输入";
+"guide_input" = "查询条件";
 "provider_receipt" = "供应商回包";
-"submit_query" = "发起检索";
+"submit_query" = "查询";
 "district_code" = "行政区划代码";
 "line_uid" = "公交线路 UID";
 "building_uid" = "建筑标识";
-"coord_input" = "经度,纬度";
+"coord_input" = "经度、纬度";
 "native_result_count" = "结果数";
 "source_attach" = "随定位返回";
 "source_reverse" = "按坐标逆查";
@@ -567,7 +566,7 @@
 "reference_help" = "参考资料";
 "recent_history_scope" = "这里显示当前进程保留的近期请求与回包。结束的请求最多保留 8 条，5 分钟后过期。";
 "request_history_hint" = "查看请求结果、耗时与当时的配置";
-"callback_history_hint" = "对照原始回包、采用结果与丢弃原因";
+"callback_history_hint" = "对照 SDK 返回的结果，查看位置是否被采用及原因";
 "more_actions" = "更多操作";
 "refreshing_location" = "正在刷新位置…";
 "save" = "保存";
@@ -584,7 +583,7 @@
 "history_filter" = "记录类型";
 "history_all" = "全部记录";
 "history_accepted" = "已采用";
-"history_discarded" = "已丢弃";
+"history_discarded" = "未采用";
 "history_error" = "未能定位";
 "history_empty" = "尚无定位记录。回到地图后，收到的定位结果会显示在这里。";
 "history_filtered_empty" = "这一类暂时没有记录。";
@@ -603,7 +602,7 @@
 "history_arguments" = "当时下发参数";
 "history_technical" = "技术详情";
 "history_position" = "记录位置";
-"history_no_coordinate" = "这一回包没有可展示的坐标";
+"history_no_coordinate" = "这条记录没有可显示的坐标";
 "history_permission" = "系统授权精度";
 "history_accuracy" = "估计水平误差";
 "history_sampled" = "采样时间";
@@ -651,10 +650,10 @@
 "history_original_coordinate" = "原始记录坐标";
 "history_native_outcome" = "原始处理原因";
 "history_record_id" = "记录标识";
-"history_invalid_coordinate" = "坐标无效，未采用";
-"history_cached" = "缓存回包，未采用";
-"history_duplicate" = "采样时间重复，未采用";
-"history_out_of_order" = "采样时间倒序，未采用";
+"history_invalid_coordinate" = "坐标无效";
+"history_cached" = "缓存位置";
+"history_duplicate" = "采样时间重复";
+"history_out_of_order" = "采样时间早于上一条";
 "history_map_unavailable" = "此记录暂时无法在当前地图显示。原始坐标和记录仍可查看、复制；若原因为坐标转换不受支持，可在定位配置选择记录的坐标系后重新启动应用。";
 "query_loading" = "正在查询…";
 "query_failed" = "查询失败，请检查条件或稍后重试。";
@@ -691,9 +690,9 @@
 "input_clear" = "清空输入";
 "input_show" = "显示内容";
 "input_hide" = "隐藏内容";
-"input_coordinate" = "经度,纬度（英文逗号分隔）";
+"input_coordinate" = "例如 121.4737, 31.2304";
 "input_vertices" = "每行一组经度,纬度";
-"input_coordinate_error" = "请输入经度,纬度；经度范围 −180～180，纬度范围 −90～90";
+"input_coordinate_error" = "请先输入经度（−180 到 180），再输入纬度（−90 到 90），中间用逗号隔开。";
 "input_latitude" = "输入 −90～90 之间的纬度";
 "input_longitude" = "输入 −180～180 之间的经度";
 "input_positive_integer" = "请输入大于 0 的整数";
@@ -768,8 +767,8 @@
 "map_trafficEvents" = "路况事件";
 "preferences_restored" = "已恢复偏好配置";
 "preferences_unchanged" = "当前已是偏好配置";
-"preferences_restored_pending" = "已恢复偏好配置，待应用";
-"preferences_unchanged_pending" = "当前已是偏好配置，待应用";
+"preferences_restored_pending" = "偏好已填入草稿，点“应用”后保存";
+"preferences_unchanged_pending" = "草稿已与偏好一致，仍需点“应用”";
 "preferences_restore_failed" = "恢复失败，请查看页面中的原因";
 
 "base_blank" = "空白底图";
@@ -834,11 +833,11 @@
 
 "coordinate_conversion_hint" = "经纬度坐标系转换";
 
-"coordinate_source_system" = "来源坐标系";
+"coordinate_source_system" = "输入坐标系";
 
 "geocode_city_placeholder" = "输入地址所在城市";
 
-"geocode_address_placeholder" = "输入区县、街道及门牌号等详细地址";
+"geocode_address_placeholder" = "输入街道、门牌号等详细地址";
 
 "query_coordinates" = "查询坐标";
 
@@ -1119,8 +1118,8 @@
 "fence_no_departure_observed" = "停止前未检测到离开";
 
 "map_resources" = "地图资源";
-"background_entry_hint" = "切到后台后继续采集，查看本次定位记录";
-"background_lifetime" = "离开本页仍会继续。结束任务后停止本次采集。";
+"background_entry_hint" = "应用进入后台后继续定位，随时查看记录";
+"background_lifetime" = "离开本页后，后台定位仍会继续。";
 "background_idle" = "尚未开始";
 "background_preparing" = "正在启动";
 "background_running" = "任务进行中";
@@ -1129,16 +1128,16 @@
 "background_access_ended" = "访问权限已撤回";
 "background_host_ended" = "应用已关闭，任务结束";
 "background_process_ended" = "上次进程已结束，停止时间未知";
-"background_current" = "最近一次采集";
+"background_current" = "最近一次定位任务";
 "background_started" = "开始时间";
 "background_ended" = "结束时间";
 "background_last_received" = "最近收到";
 "background_no_observation" = "尚未收到定位回调";
-"background_received_count" = "收到的回调";
-"background_background_count" = "后台期间收到";
+"background_received_count" = "定位回调总数";
+"background_background_count" = "其中在后台收到";
 "background_records" = "本次定位记录";
-"background_previous" = "此前采集";
-"background_observation_hint" = "任务进行中不代表正在收到位置，以最近收到时间为准。统计包含采纳、丢弃和失败回调；记录沿用历史页保留规则。系统可能限制后台采集，强退后不会自动续接。";
+"background_previous" = "历史任务";
+"background_observation_hint" = "查看最近收到位置的时间，确认定位是否仍在更新。统计包含已采用、未采用和失败的定位结果。记录按历史页规则保留。系统可能限制后台定位，强制退出后不会自动恢复。";
 "offline_entry_hint" = "按城市下载、更新和管理离线底图";
 "offline_scope" = "下载后地图会自动使用本地底图。地点检索和路线规划仍需网络；离开本页不取消下载，后台下载受系统限制。";
 "offline_local" = "本地与下载中";
@@ -1201,11 +1200,11 @@
 "sample_coordinates" = "坐标运算";
 "sample_host" = "宿主协作";
 "sample_queries" = "专项查询";
-"sample_render_hint" = "围绕所选点或当前位置生成样例，切到地图即可查看。不会记录或模拟设备位置。";
+"sample_render_hint" = "样例会显示在选中地点或当前位置附近，切到地图即可查看。不会记录或模拟设备位置。";
 "sample_start" = "显示样例";
-"sample_end" = "结束样例";
+"sample_end" = "移除样例";
 "sample_active" = "样例已显示，可切到地图查看";
-"sample_none" = "当前未显示样例";
+"sample_none" = "地图上还没有样例";
 "sample_replaced" = "当前显示的是另一种样例";
 "projection_hint" = "BD-09MC 使用米表示东向、北向投影坐标，不是经纬度。";
 "projection_easting" = "东向坐标（米）";
@@ -1430,11 +1429,11 @@
 "history_any" = "不限";
 "history_reset_filter" = "重置筛选";
 "history_refresh" = "更新记录";
-"history_snapshot_hint" = "浏览期间新记录不会插入当前列表";
+"history_snapshot_hint" = "刷新后显示新记录";
 "history_updates" = "有记录更新";
 "history_new_count" = "新增 %d 条";
 "history_showing_count" = "共 %d 条";
-"history_request_hint" = "查看请求的启停、超时和关联回包";
+"history_request_hint" = "查看请求的起止时间、超时和关联定位记录";
 "history_not_recorded" = "该字段未记录";
 "history_legacy_hint" = "旧记录未保存地址和附加观测值；不会用当前位置补填。";
 "history_observations" = "现场观测";
@@ -1497,7 +1496,7 @@
 "history_event_invalid" = "定位结果无效";
 "history_event_supplement" = "附加位置数据不可用";
 "history_outdoor" = "室外";
-"history_no_accepted" = "未收到采用结果";
+"history_no_accepted" = "尚未采用任何位置";
 "history_indoor_state" = "记录时室内服务";
 
 "history_event_failure" = "定位服务报错";
@@ -1515,8 +1514,8 @@
 "fieldwork_map" = "显示与交互";
 "fieldwork_address" = "地址 → 坐标";
 "fieldwork_reverse" = "坐标 → 地址";
-"fieldwork_convert" = "不同坐标系之间";
-"fieldwork_distance" = "两处位置的距离";
+"fieldwork_convert" = "在不同坐标系间转换";
+"fieldwork_distance" = "两点之间的直线距离";
 "fieldwork_places" = "关键词、附近与城市";
 "fieldwork_route" = "步行、骑行、驾车与公交";
 "fieldwork_objects" = "点、线、多边形与圆";

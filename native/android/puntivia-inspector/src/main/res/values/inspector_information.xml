@@ -8,10 +8,10 @@
     <string name="pv_history_original_coordinate">Original recorded coordinate</string>
     <string name="pv_history_native_outcome">Original processing reason</string>
     <string name="pv_history_record_id">Record identifier</string>
-    <string name="pv_history_invalid_coordinate">Invalid coordinate · discarded</string>
-    <string name="pv_history_cached">Cached response · discarded</string>
-    <string name="pv_history_duplicate">Repeated sample time · discarded</string>
-    <string name="pv_history_out_of_order">Out-of-order sample · discarded</string>
+    <string name="pv_history_invalid_coordinate">Invalid coordinates</string>
+    <string name="pv_history_cached">Cached location</string>
+    <string name="pv_history_duplicate">Duplicate timestamp</string>
+    <string name="pv_history_out_of_order">Older than the previous sample</string>
     <string name="pv_history_map_unavailable">This record cannot be shown on the current map. Its original coordinates remain available to read and copy. If conversion is unsupported, choose the recorded coordinate system in Location configuration and restart the app.</string>
     <string name="pv_query_loading">Searching…</string>
     <string name="pv_query_failed">Query failed. Check the inputs or try again later.</string>

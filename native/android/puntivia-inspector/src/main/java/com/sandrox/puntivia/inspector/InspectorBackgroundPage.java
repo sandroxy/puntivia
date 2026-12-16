@@ -12,8 +12,10 @@ final class InspectorBackgroundPage {
     private final InspectorTools tools;
     private final InspectorToolLayout layout;
     private final InspectorBackgroundTask state;
-    private InspectorToolLayout.Row status, started, received, count, background, ended;
-    private TextView toggle, error;
+    private final java.text.DateFormat date, time;
+    private InspectorToolLayout.Row started, count, background, ended;
+    private TextView toggle, error, status, lastDate, lastTime, lifetime, accepted, discarded, errors;
+    private LinearLayout latest;
     private View heading;
     private LinearLayout previous, details;
     private boolean displaysConsent;
@@ -24,6 +26,9 @@ final class InspectorBackgroundPage {
         this.tools = tools;
         this.layout = layout;
         state = host.backgroundTask();
+        Locale locale = host.getResources().getConfiguration().getLocales().get(0);
+        date = java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT, locale);
+        time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.MEDIUM, locale);
     }
     private String s(int key) {
         return layout.u.s(key);
@@ -43,13 +48,13 @@ final class InspectorBackgroundPage {
                 state.start();
             update();
         });
-        status = layout.taskStatus("backgroundState", "", s(pv_background_lifetime));
+        createReadout();
         layout.section(pv_background_current);
         heading = layout.page.getChildAt(layout.page.getChildCount() - 1);
         details = layout.panel();
         started = layout.row(details, "backgroundStarted", s(pv_background_started), "", 0, null);
-        received = layout.row(details, "backgroundLastReceived", s(pv_background_last_received), "", 0, null);
         count = layout.row(details, "backgroundCount", s(pv_background_received_count), "", 0, null);
+        count.value.setTag("puntivia.backgroundTotal");
         background =
             layout.row(details, "backgroundReceived", s(pv_background_background_count), "", 0, null);
         ended = layout.row(details, "backgroundEnded", s(pv_background_ended), "", 0, null);
@@ -65,6 +70,60 @@ final class InspectorBackgroundPage {
         previousSignature = "";
         update();
     }
+    private void createReadout() {
+        LinearLayout face = layout.panel();
+        layout.readingFace(face);
+        status = layout.text("", 15, layout.u.ink, true);
+        status.setTag("puntivia.backgroundState");
+        face.addView(status);
+        latest = layout.u.column();
+        face.addView(latest);
+        layout.gap(latest, 10);
+        lastDate = layout.text("", 12, layout.u.sub, false);
+        latest.addView(lastDate);
+        lastTime = layout.text("", 30, layout.u.ink, false);
+        lastTime.setTag("puntivia.backgroundLastReceived");
+        lastTime.setFontFeatureSettings("tnum");
+        latest.addView(lastTime);
+        lifetime = layout.text(s(pv_background_lifetime), 13, layout.u.sub, false);
+        lifetime.setPadding(0, layout.u.dp(10), 0, 0);
+        latest.addView(lifetime);
+        layout.gap(latest, 10);
+        layout.line(latest, 0);
+        layout.gap(latest, 10);
+        LinearLayout metrics = layout.u.row();
+        metrics.setGravity(android.view.Gravity.TOP);
+        latest.addView(metrics);
+        accepted = metric(metrics, pv_history_accepted, "history_accepted");
+        discarded = metric(metrics, pv_history_discarded, "history_discarded");
+        errors = metric(metrics, pv_history_error, "history_error");
+    }
+    private TextView metric(LinearLayout parent, int label, String id) {
+        LinearLayout cell = layout.u.column();
+        layout.flexible(parent, cell);
+        TextView value = layout.text("", 21, layout.u.ink, false);
+        value.setTag("puntivia.background." + id);
+        value.setTypeface(layout.u.numericSerif);
+        value.setFontFeatureSettings("tnum");
+        cell.addView(value);
+        cell.addView(layout.text(s(label), 12, layout.u.sub, false));
+        return value;
+    }
+    private void updateReadout(InspectorBackgroundTask.Run run) {
+        status.setText(s(run == null ? pv_background_idle : label(run.state)));
+        latest.setVisibility(run == null ? View.GONE : View.VISIBLE);
+        if (run == null) return;
+        boolean observed = run.lastReceived != null;
+        lastDate.setVisibility(observed ? View.VISIBLE : View.GONE);
+        if (observed) lastDate.setText(s(pv_background_last_received) + " · " + date.format(new Date(run.lastReceived)));
+        lastTime.setTypeface(observed ? layout.u.numericSerif : android.graphics.Typeface.DEFAULT);
+        lastTime.setTextSize(observed ? 30 : 15);
+        lastTime.setText(observed ? time.format(new Date(run.lastReceived)) : s(pv_background_no_observation));
+        lifetime.setVisibility(state.active() ? View.VISIBLE : View.GONE);
+        accepted.setText(Integer.toString(run.accepted));
+        discarded.setText(Integer.toString(run.discarded));
+        errors.setText(Integer.toString(run.errors));
+    }
     void update() {
         if (tools.page != InspectorTools.Page.SERVICES || !host.isInspectorForeground()
             || !layout.surface.isShown())
@@ -76,17 +135,13 @@ final class InspectorBackgroundPage {
         if (status == null)
             return;
         InspectorBackgroundTask.Run run = state.runs.isEmpty() ? null : state.runs.get(0);
-        toggle.setText(s(state.active() ? pv_stop_background : pv_open_background));
-        status.name.setText(s(run == null ? pv_background_idle : label(run.state)));
-        status.hint(state.active() ? s(pv_background_lifetime) : "");
+        layout.surface.toolbarActions.taskAction(toggle, state.active(), pv_open_background, pv_stop_background);
+        updateReadout(run);
         heading.setVisibility(run == null ? View.GONE : View.VISIBLE);
         details.setVisibility(run == null ? View.GONE : View.VISIBLE);
         if (run != null) {
             started.value(clock(run.started));
-            received.value(
-                run.lastReceived == null ? s(pv_background_no_observation) : clock(run.lastReceived));
             count.value(Integer.toString(run.total()));
-            count.hint(counts(run));
             background.value(Integer.toString(run.background));
             ended.value(run.ended == null ? s(pv_unknown) : clock(run.ended));
             // Keep the row and its divider together when the completion time is absent.

@@ -335,12 +335,16 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             try { sections[3].maps.routeTo(place); openMapContext(InspectorTools.Page.ROUTES); }
             catch (LocationProblem error) { notification.show(ui.toolbar, InspectorNotification.Kind.ERROR, fmt.problem(error)); }
         });
-        ui.readings.radius.setOnClickListener(v -> editRadius(this::render));
+        ui.readings.radius.setOnClickListener(v -> editRadius(false));
         ui.readings.range.setOnCheckedChangeListener((view, checked) -> {
             if (checked == referenceArea) return;
-            // Only the first activation needs a radius before the state can change.
-            if (referenceRadiusMeters == null) view.setChecked(false);
-            toggleArea(); render();
+            if (referenceRadiusMeters == null) {
+                editRadius(true);
+            } else {
+                referenceArea = checked;
+                updateArea();
+                render();
+            }
         });
         ui.readings.star.setOnClickListener(v -> starDisplayedPoint());
         ui.readings.copy.setOnClickListener(v -> {
@@ -802,15 +806,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     boolean referenceArea;
     Integer referenceRadiusMeters;
     String radiusLabel() { return referenceRadiusMeters == null ? "—" : referenceRadiusMeters + " m"; }
-    void toggleArea() {
-        if (referenceRadiusMeters == null) {
-            editRadius(() -> { referenceArea = true; updateArea(); render(); });
-            return;
-        }
-        referenceArea = !referenceArea;
-        updateArea();
-    }
-    void editRadius(Runnable changed) {
+    private boolean pendingArea;
+    private void editRadius(boolean enabling) {
         InspectorInputField field = InspectorInputField.named(ui, pv_target_range).embedded().withoutLabel();
         EditText input = field.edit; input.setTag("puntivia.radiusInput");
         if (referenceRadiusMeters != null) input.setText(String.valueOf(referenceRadiusMeters));
@@ -821,6 +818,14 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         dialog.setButton(-2, ui.s(pv_cancel), false, null);
         dialog.setButton(-1, ui.s(pv_apply), false, null);
         dialog.getButton(-1).setEnabled(referenceRadiusMeters != null);
+        if (enabling) {
+            pendingArea = true;
+            dialog.setOnDismissListener(ignored -> {
+                pendingArea = false;
+                if (!isFinishing() && !isDestroyed() && ui.readings.range.isChecked() != referenceArea)
+                    ui.readings.range.setChecked(referenceArea);
+            });
+        }
         input.addTextChangedListener(new android.text.TextWatcher() {
             public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
             public void onTextChanged(CharSequence text, int start, int before, int count) {}
@@ -833,9 +838,12 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         });
         dialog.setOnShowListener(ignored -> dialog.getButton(-1).setOnClickListener(view -> {
             try {
-                setReferenceRadius(Integer.parseInt(input.getText().toString()));
+                int meters = Integer.parseInt(input.getText().toString());
+                if (meters <= 0) { input.setError(ui.s(pv_radius_positive)); return; }
+                if (enabling) referenceArea = true;
+                setReferenceRadius(meters);
                 dialog.dismiss();
-                changed.run();
+                render();
             } catch (IllegalArgumentException error) { input.setError(ui.s(pv_radius_positive)); }
         }));
         dialog.show();
@@ -1173,7 +1181,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             technical.add(android.util.Pair.create(pv_history_native_outcome, record.outcome));
             technical.add(android.util.Pair.create(pv_history_record_id, record.id));
         } else if (picked) {
-            if (ui.readings.range.isChecked() != referenceArea) ui.readings.range.setChecked(referenceArea);
+            if (!pendingArea && ui.readings.range.isChecked() != referenceArea) ui.readings.range.setChecked(referenceArea);
             ui.readings.radius.setText(radiusLabel());
             ui.readings.radius.setContentDescription(ui.s(pv_target_range) + " " + radiusLabel());
             if (fix != null && context.point!=null && context.point.coordinateSystem == fix.coordinate.coordinateSystem) {

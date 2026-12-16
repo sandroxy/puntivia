@@ -104,8 +104,9 @@ import SwiftUI
             Button {
                 history.refresh()
             } label: {
-                Image(systemName: "arrow.clockwise").font(.system(size: 15, weight: .medium)).frame(
-                    width: 48, height: 48)
+                Image(systemName: "arrow.clockwise").font(.system(size: 15, weight: .medium))
+                    .foregroundColor(UI.color(history.loading ? .pvDisabledInk : screen.owner.display.accent))
+                    .frame(width: 48, height: 48)
             }
             .disabled(history.loading).accessibilityLabel(t("history_refresh")).accessibilityIdentifier(
                 "puntivia.historyRefresh")

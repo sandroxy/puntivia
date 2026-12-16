@@ -133,6 +133,12 @@ final class InspectorToolLayout {
         if (android.os.Build.VERSION.SDK_INT >= 28)
             name.setAccessibilityHeading(true);
         identity.addView(name);
+        // Reserve the real display face, including its current text scale. A fixed
+        // allowance can split a word before the toolbar decides to stack.
+        int inset = identity.getPaddingLeft() + identity.getPaddingRight();
+        if (leading.getChildCount() != 0) inset += leading.getChildAt(0).getLayoutParams().width;
+        int textWidth = (int) Math.ceil(android.text.Layout.getDesiredWidth(name.getText(), name.getPaint()));
+        leading.setMinimumWidth(inset + textWidth);
         flexible(leading, identity);
         flexible(bar, leading);
         bar.addView(surface.actions);

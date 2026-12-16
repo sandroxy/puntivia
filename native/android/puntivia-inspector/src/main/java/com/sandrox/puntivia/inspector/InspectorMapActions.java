@@ -36,8 +36,8 @@ final class InspectorMapActions {
         search.setContentDescription(ui.s(pv_map_search_action));
         surface(ui, search);
         ui.toolbar.addView(search, new LinearLayout.LayoutParams(0, ui.dp(48), 1));
-        settings = ui.icon(R.drawable.pv_settings, ui.ink);
-        settings.setPadding(ui.dp(13), ui.dp(13), ui.dp(13), ui.dp(13));
+        settings = ui.icon(R.drawable.pv_layer, ui.ink);
+        settings.setPadding(ui.dp(11), ui.dp(11), ui.dp(11), ui.dp(11));
         settings.setContentDescription(ui.s(pv_map_settings));
         ui.makeAction(settings, "mapOptions", 24, ui.dock);
         surface(ui, settings);
