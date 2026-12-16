@@ -53,9 +53,10 @@ import SwiftUI
                     Text(point?.replacingOccurrences(of: ",", with: ", ") ?? t("history_no_coordinate"))
                         .font(point == nil ? UI.font(14) : Font(InspectorStyle.monospaced(18, .medium)))
                         .textSelection(.enabled)
+                        .accessibilityIdentifier("puntivia.historyPosition")
                     if let system = fields["coordinateSystem"] {
                         Text(InspectorCoordinateText.systemName(system)).font(UI.font(12)).foregroundColor(
-                            UI.color(.pvSub))
+                            UI.color(.pvSub)).accessibilityIdentifier("puntivia.historyPositionSystem")
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 if let point {
@@ -67,7 +68,7 @@ import SwiftUI
                     }
                     .accessibilityLabel(t("history_copy")).accessibilityIdentifier("puntivia.historyCopy")
                 }
-            }.padding(.vertical, 12).accessibilityIdentifier("puntivia.historyPosition")
+            }.padding(.vertical, 12)
             if (try? record.coordinate()) != nil {
                 UI.rule
                 Button {
@@ -175,7 +176,8 @@ import SwiftUI
         if keys.isEmpty {
             UI.row(t("history_not_recorded")).toolPanel()
         } else {
-            DisclosureGroup(t("history_actual") + " (\(keys.count))") {
+            // A group-level identifier propagates to the expanded rows and masks their individual keys.
+            DisclosureGroup {
                 ForEach(keys, id: \.self) { key in
                     let option = BaiduLocationSettings.Option(rawValue: key)
                     let names = InspectorParameterText(t: t)
@@ -192,11 +194,14 @@ import SwiftUI
                         .accessibilityIdentifier("puntivia.historyConfiguration." + key)
                     if key != keys.last { UI.rule }
                 }
-            }.font(UI.font(14, .medium)).padding(14).toolPanel().accessibilityIdentifier("puntivia.historyConfigurationDisclosure")
+            } label: {
+                Text(t("history_actual") + " (\(keys.count))")
+                    .accessibilityIdentifier("puntivia.historyConfigurationDisclosure")
+            }.font(UI.font(14, .medium)).padding(14).toolPanel()
         }
     }
     private func rawFields(_ title: String, _ values: [String: String], hint: String? = nil) -> some View {
-        DisclosureGroup(title) {
+        DisclosureGroup {
             if let hint { note(hint) }
             ForEach(values.keys.sorted(), id: \.self) { key in
                 VStack(alignment: .leading, spacing: 5) {
@@ -207,8 +212,9 @@ import SwiftUI
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 10)
                 if key != values.keys.sorted().last { UI.separator(inset: 0) }
             }
+        } label: {
+            Text(title).accessibilityIdentifier("puntivia.historyRawDisclosure." + title)
         }.font(UI.font(14, .medium)).padding(14).toolPanel().padding(.top, 12)
-            .accessibilityIdentifier("puntivia.historyRawDisclosure." + title)
     }
     private func time(_ value: String?) -> String {
         value.flatMap(Int64.init).map { text.date($0, precise: true) } ?? t("history_not_recorded")
