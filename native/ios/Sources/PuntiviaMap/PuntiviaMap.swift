@@ -19,6 +19,10 @@ import UIKit
     public var onObject: ((String) -> Void)? { didSet { driver.objectTap = onObject } }
     /// After close, this is an empty view so retaining the closed owner does not retain its native renderer.
     public private(set) var view: UIView
+    /// Install before showing a fix. The annotation may leave the window or be replaced.
+    package var onDeviceViewPositioned: ((UIView) -> Void)? {
+        didSet { driver.deviceViewPositioned = onDeviceViewPositioned }
+    }
     public var onCameraChanged: (() -> Void)? {
         didSet { driver.cameraChanged = onCameraChanged }
     }
@@ -199,6 +203,7 @@ import UIKit
         geocoder?.close()
         geocoder = nil
         Self.openMaps.remove(self)
+        onDeviceViewPositioned = nil
         driver.close()
         view = UIView()
     }

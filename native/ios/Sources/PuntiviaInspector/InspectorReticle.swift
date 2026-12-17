@@ -72,10 +72,17 @@ import UIKit
         if window == nil { hide() }
     }
 
-    func place(at point: CGPoint?, visibleArea: CGRect, northAngle: Double) {
-        guard let point, northAngle.isFinite, visibleArea.contains(bounds.offsetBy(
-                dx: point.x - Self.half, dy: point.y - Self.half)) else { hide(); return }
-        if center != point { center = point }
+    // Move with the SDK annotation. Screen coordinates decide only whether the
+    // complete scale fits between the controls, never its position.
+    func attach(to marker: UIView) {
+        if superview !== marker { marker.addSubview(self) }
+        let origin = CGPoint(x: marker.bounds.midX, y: marker.bounds.midY)
+        if center != origin { center = origin }
+    }
+
+    func update(in viewport: UIView, visibleArea: CGRect, northAngle: Double?) {
+        guard let northAngle, northAngle.isFinite, isDescendant(of: viewport),
+              visibleArea.contains(convert(bounds, to: viewport)) else { hide(); return }
         if isHidden { prepare(); isHidden = false }
         guard northAngle != self.northAngle else { return }
         self.northAngle = northAngle

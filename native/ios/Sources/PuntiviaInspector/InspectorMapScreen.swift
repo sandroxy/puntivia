@@ -27,6 +27,8 @@ import SwiftUI
     private var displayedRoute: InspectorRoutePlan?
     private let deviceMarker = UIView(), selectedMarker = UIView()
     private let reticle = InspectorReticle()
+    private var showsDevice = false
+    private var dialNorth: Double?
     private var signalOnPlacement = false
     private var headingWatch: Subscription?, bearing: Double?
     private let recenter = UIButton(type: .system), north = UIButton(type: .system)
@@ -125,7 +127,6 @@ import SwiftUI
         noticeAnchor = blank.centerYAnchor.constraint(equalTo: view.centerYAnchor)
         NSLayoutConstraint.activate([blank.centerXAnchor.constraint(equalTo: view.centerXAnchor),
                                      noticeAnchor, blank.widthAnchor.constraint(equalToConstant: 245)])
-        view.addSubview(reticle)
         for (marker, id, label) in [
             (deviceMarker, "deviceMarker", "device_point"), (selectedMarker, "selectedMarker", "selection"),
         ] {
@@ -361,6 +362,7 @@ import SwiftUI
         CATransaction.commit()
         positionScaleControls()
         positionMapControls()
+        updateDeviceOverlay()
         scheduleFocus()
     }
     private func positionMapNotice() {
@@ -454,6 +456,8 @@ import SwiftUI
         hideSurface()
     }
     func hideSurface() {
+        showsDevice = false
+        deviceMarker.isHidden = true
         reticle.hide()
         signalOnPlacement = false
         timer?.invalidate()
@@ -641,6 +645,16 @@ import SwiftUI
                         self?.mapError = $0
                         self?.render()
                     })
+                surface.onDeviceViewPositioned = { [weak self, weak surface] marker in
+                    guard let self, let surface, self.map === surface else { return }
+                    let newAnchor = marker.window != nil && self.reticle.superview !== marker
+                    if marker.window != nil {
+                        self.reticle.attach(to: marker)
+                    } else if self.reticle.superview === marker {
+                        self.reticle.removeFromSuperview()
+                    }
+                    self.updateDeviceOverlay(newAnchor: newAnchor)
+                }
                 surface.onCameraChanged = { [weak self] in
                     self?.updateCompass(); self?.workspaces.allObjects.forEach { $0.cameraChanged() }
                     self?.starMap.update()
@@ -875,39 +889,55 @@ import SwiftUI
     }
 
     private func updateCompass() {
-        let available = owner.ready
-        placeMarker(selectedMarker, point: selected, pin: true)
-        placeMarker(deviceMarker, point: available ? fix?.coordinate : nil, pin: false)
-        var centre: CGPoint?
+        if let map, let selected, let at = try? map.screenPosition(of: selected) {
+            placeMarker(selectedMarker, at: slot.convert(at, to: view), pin: true)
+        } else {
+            selectedMarker.isHidden = true
+        }
         let degrees = map?.northAngle ?? 0
-        if case .device = context, drawing == nil, appeared, !deviceMarker.isHidden, currentSample,
+        showsDevice = owner.ready && fix != nil && appeared
+        if showsDevice, case .device = context, drawing == nil, currentSample,
            let map, let status = try? map.cameraStatus(), status.fOverlooking == 0 {
-            centre = deviceMarker.center
+            dialNorth = degrees
+        } else {
+            dialNorth = nil
         }
-        let area = CGRect(x: view.bounds.minX, y: toolbar.frame.maxY, width: view.bounds.width,
-                          height: max(0, sheet.frame.minY - toolbar.frame.maxY))
-        let wasHidden = reticle.isHidden
-        reticle.place(at: centre, visibleArea: area, northAngle: degrees)
-        if wasHidden != reticle.isHidden {
-            if !reticle.isHidden { setMapHeading(nil) }
-            showHeading(usableFix ? bearing : nil)
-        }
-        if signalOnPlacement, pendingFocus == nil, map?.isReady == true {
-            signalOnPlacement = false
-            reticle.signalFix()
-        }
+        updateDeviceOverlay()
         north.isHidden = map == nil || drawing != nil || !degrees.isFinite
         positionScaleControls()
         guard degrees.isFinite else { return }
         needle.transform = CGAffineTransform(rotationAngle: degrees * .pi / 180)
         north.accessibilityValue = "\(Int(degrees.rounded()))°"
     }
-    private func placeMarker(_ marker: UIView, point: GeoPoint?, pin: Bool) {
-        guard let point, let map, let at = try? map.screenPosition(of: point), slot.bounds.contains(at) else {
+
+    /// This can run during annotation layout, before a camera callback has the final projection.
+    private func updateDeviceOverlay(newAnchor: Bool = false) {
+        guard showsDevice, appeared, let marker = reticle.superview, marker.window != nil,
+              marker.isDescendant(of: slot) else {
+            deviceMarker.isHidden = true
+            reticle.hide()
+            return
+        }
+        let center = marker.convert(reticle.center, to: view)
+        placeMarker(deviceMarker, at: center, pin: false)
+        let area = CGRect(x: view.bounds.minX, y: toolbar.frame.maxY, width: view.bounds.width,
+                          height: max(0, sheet.frame.minY - toolbar.frame.maxY))
+        let wasHidden = reticle.isHidden
+        reticle.update(in: view, visibleArea: area, northAngle: dialNorth)
+        if newAnchor || wasHidden != reticle.isHidden {
+            if !reticle.isHidden { setMapHeading(nil) }
+            showHeading(currentSample ? bearing : nil)
+        }
+        if signalOnPlacement, pendingFocus == nil, map?.isReady == true {
+            signalOnPlacement = false
+            reticle.signalFix()
+        }
+    }
+    private func placeMarker(_ marker: UIView, at center: CGPoint, pin: Bool) {
+        guard view.bounds.contains(center) else {
             marker.isHidden = true
             return
         }
-        let center = slot.convert(at, to: view)
         let frame = CGRect(x: center.x - 12, y: center.y - (pin ? 32 : 16), width: 24, height: 32)
         if marker.frame != frame { marker.frame = frame }
         if marker.isHidden { marker.isHidden = false }

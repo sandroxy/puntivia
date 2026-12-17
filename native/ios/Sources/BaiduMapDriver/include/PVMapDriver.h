@@ -39,6 +39,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)show:(CLLocationCoordinate2D)coordinate center:(BOOL)center;
 @property(nonatomic, copy, nullable) void (^cameraGesture)(void);
 @property(nonatomic, copy, nullable) void (^cameraChanged)(void);
+@property(nonatomic, copy, nullable) void (^deviceViewPositioned)(UIView *view);
 - (void)showLocation:(CLLocationCoordinate2D)coordinate accuracy:(double)accuracy center:(BOOL)center;
 @property(nonatomic, readonly) BOOL ready;
 @property(nonatomic, copy, nullable) void (^loaded)(void);

@@ -32,24 +32,39 @@ final class InspectorAtlasLayoutTests: XCTestCase {
         XCTAssertEqual(InspectorReticle.nextHeading(from: -0.99, to: 359, elapsed: 0.016), 359)
     }
 
-    @MainActor func testReticleOnlyIndexesAVisibleCentreAndNeverReceivesTouches() {
+    @MainActor func testReticleFollowsTheLiveAnnotationWithoutAnotherCameraProjection() {
+        let viewport = UIView(frame: CGRect(x: 0, y: 0, width: 340, height: 450))
+        let container = UIView(frame: viewport.bounds.offsetBy(dx: 7, dy: 12))
+        viewport.addSubview(container)
+        let marker = UIView(frame: CGRect(x: 108.5, y: 150.25, width: 20, height: 20))
+        container.addSubview(marker)
         let reticle = InspectorReticle()
         let area = CGRect(x: 0, y: 40, width: 320, height: 320)
-        let point = CGPoint(x: 128.5, y: 180.25)
-        reticle.place(at: point, visibleArea: area, northAngle: -52)
+        reticle.attach(to: marker)
+        reticle.update(in: viewport, visibleArea: area, northAngle: -52)
         XCTAssertFalse(reticle.isHidden)
-        XCTAssertEqual(reticle.center, point)
         XCTAssertFalse(reticle.isUserInteractionEnabled)
         reticle.setHeading(359)
         reticle.setHeading(1)
         XCTAssertNil(reticle.hitTest(CGPoint(x: reticle.bounds.midX, y: reticle.bounds.midY), with: nil))
-        reticle.place(at: CGPoint(x: 12, y: 160), visibleArea: area, northAngle: 0)
+        // Moving the provider's view alone must also move the centre of the scale.
+        for point in [CGPoint(x: 175.5, y: 220), CGPoint(x: 120, y: 135), CGPoint(x: 12, y: 160)] {
+            marker.center = point
+            XCTAssertEqual(reticle.convert(CGPoint(x: reticle.bounds.midX, y: reticle.bounds.midY), to: viewport),
+                           container.convert(point, to: viewport))
+        }
+        reticle.update(in: viewport, visibleArea: area, northAngle: 0)
         XCTAssertTrue(reticle.isHidden)
-        reticle.place(at: point, visibleArea: area, northAngle: .nan)
+        let replacement = UIView(frame: CGRect(x: 144, y: 152, width: 24, height: 24))
+        container.addSubview(replacement)
+        reticle.attach(to: replacement)
+        XCTAssertTrue(marker.subviews.isEmpty)
+        XCTAssertEqual(reticle.center, CGPoint(x: 12, y: 12))
+        reticle.update(in: viewport, visibleArea: area, northAngle: .nan)
         XCTAssertTrue(reticle.isHidden)
-        reticle.place(at: point, visibleArea: area, northAngle: 0)
+        reticle.update(in: viewport, visibleArea: area, northAngle: 0)
         XCTAssertFalse(reticle.isHidden)
-        reticle.place(at: nil, visibleArea: area, northAngle: 0)
+        reticle.update(in: viewport, visibleArea: area, northAngle: nil)
         XCTAssertTrue(reticle.isHidden)
     }
 

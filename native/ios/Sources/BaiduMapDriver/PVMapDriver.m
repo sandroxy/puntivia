@@ -4,6 +4,29 @@
 #import <BaiduMapAPI_Map/BMKMapComponent.h>
 #import <objc/runtime.h>
 
+// The map can move its annotation after reporting a camera change. Notify the
+// owner from the actual view, including when it returns from offscreen.
+@interface PVDeviceAnnotationView : BMKAnnotationView
+@property(nonatomic, copy) void (^placement)(UIView *);
+@end
+
+@implementation PVDeviceAnnotationView
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+    if (self.placement) self.placement(self);
+}
+- (void)setCenter:(CGPoint)center {
+    CGPoint previous = self.center;
+    [super setCenter:center];
+    if (self.placement && self.window && !CGPointEqualToPoint(previous, self.center)) self.placement(self);
+}
+- (void)setFrame:(CGRect)frame {
+    CGRect previous = self.frame;
+    [super setFrame:frame];
+    if (self.placement && self.window && !CGRectEqualToRect(previous, self.frame)) self.placement(self);
+}
+@end
+
 @interface PVMapDriver () <BMKMapViewDelegate>
 @property(nonatomic, strong) BMKMapView *surface;
 @property(nonatomic, strong) PVMapDrawings *drawings;
@@ -318,7 +341,8 @@ static PVMapEngine *engine;
     BMKAnnotationView *custom = [self.drawings viewForAnnotation:annotation];
     if (custom) return custom;
     if (annotation == self.locationPin) {
-        BMKAnnotationView *puck = [[BMKAnnotationView alloc] initWithAnnotation:annotation reuseIdentifier:@"puntivia-location"];
+        PVDeviceAnnotationView *puck = [[PVDeviceAnnotationView alloc] initWithAnnotation:annotation reuseIdentifier:@"puntivia-location"];
+        puck.placement = self.deviceViewPositioned;
         UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(20, 20)];
         puck.image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
             [UIColor.whiteColor setFill];
@@ -477,6 +501,7 @@ static PVMapEngine *engine;
     self.accuracyCircle = nil;
     self.cameraGesture = nil;
     self.cameraChanged = nil;
+    self.deviceViewPositioned = nil;
     self.targetCircle = nil;
     self.longPress = nil;
     self.loaded = nil;
