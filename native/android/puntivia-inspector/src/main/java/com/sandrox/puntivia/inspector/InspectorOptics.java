@@ -38,7 +38,10 @@ final class InspectorOptics {
     static int canvasBottom(boolean dark) { return dark ? 0xff0c171b : 0xffd7e4e6; }
 
     /** Stable high-contrast glass backing for hosts without validated background sampling. */
-    static Drawable material(InspectorViews u,Material type,int radius) {
+    static Drawable material(InspectorViews u, Material type, int radius) {
+        return material(u, type, radius, null);
+    }
+    static Drawable material(InspectorViews u, Material type, int radius, InspectorExchange motion) {
         return new Drawable() {
             final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
             final RectF rect = new RectF();
@@ -67,6 +70,10 @@ final class InspectorOptics {
             }
             @Override public void draw(Canvas c) {
                 if (rect.isEmpty()) return;
+                if (motion != null && motion.active()) {
+                    motion.draw(c, rect, corner, base, light, edge);
+                    return;
+                }
                 paint.setStyle(Paint.Style.FILL);
                 paint.setShader(base);
                 c.drawRoundRect(rect,corner,corner,paint);

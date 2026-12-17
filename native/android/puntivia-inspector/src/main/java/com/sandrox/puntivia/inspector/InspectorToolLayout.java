@@ -76,11 +76,14 @@ final class InspectorToolLayout {
     void flexible(LinearLayout row, View v) {
         row.addView(v, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
     }
-    void tap(View view, String id, Runnable action) {
+    private void bindTap(View view, String id, Runnable action) {
         view.setTag("puntivia." + id);
         view.setFocusable(true);
         view.setClickable(true);
         view.setOnClickListener(v -> action.run());
+    }
+    void tap(View view, String id, Runnable action) {
+        bindTap(view, id, action);
         view.setForeground(new android.graphics.drawable.RippleDrawable(
                 android.content.res.ColorStateList.valueOf(u.dark ? 0x28ffffff : 0x14000000),
                 null, u.shape(android.graphics.Color.WHITE, 0, false)));
@@ -180,14 +183,18 @@ final class InspectorToolLayout {
         page.removeView(second);
         LinearLayout pair = u.row();
         pair.setGravity(Gravity.CENTER_VERTICAL);
-        pair.setBackground(InspectorOptics.material(u, InspectorOptics.Material.FACE, 20));
         pair.setPadding(u.dp(14), u.dp(4), u.dp(12), u.dp(4));
         second.setBackground(null);
         ImageView button = u.icon(R.drawable.pv_swap, u.accent);
         button.setPadding(u.dp(13), u.dp(13), u.dp(13), u.dp(13));
         button.setContentDescription(u.s(pv_swap_endpoints));
-        tap(button, id, swap);
-        InspectorActionButton.style(button, u, false, false, 24, InspectorActionButton.Elevation.ON_FACE);
+        button.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        InspectorActionButton.exchangeKey(button, u);
+        InspectorExchange motion = new InspectorExchange(u, pair, button);
+        bindTap(button, id, () -> {
+            swap.run();
+            motion.start();
+        });
         android.content.res.Configuration config = u.context.getResources().getConfiguration();
         if (config.screenWidthDp >= 600 && config.screenWidthDp > config.screenHeightDp) {
             first.setBackground(null);
@@ -225,10 +232,11 @@ final class InspectorToolLayout {
         pair.addView(button, u.square(48));
         page.addView(pair);
     }
-    TextView note(String message) {
-        gap(page, 9);
+    TextView note(String message) { return note(page, message); }
+    TextView note(LinearLayout parent, String message) {
+        gap(parent, 9);
         TextView v = text(message, 13, u.muted, false);
-        page.addView(v);
+        parent.addView(v);
         return v;
     }
     static final class Row {

@@ -22,7 +22,7 @@ final class InspectorMapLab {
     private PuntiviaSearch search;
     private InspectorMapExamples examples;
     private Subscription request;
-    private TextView state, queryAction, resultCount;
+    private TextView state, queryAction, resultCount, staleRoute;
     private LinearLayout resultHeading;
     private int queryRevision;
     private String message = "";
@@ -114,10 +114,11 @@ final class InspectorMapLab {
         message = value;
         if (tools.page == Page.MAP_SEARCH || tools.page == Page.ROUTES)
             layout.surface.toolbarActions.loading(queryPhase.getOrDefault(tools.page, 0) == 1);
+        if (page == Page.ROUTES) updateRouteWarning();
         if (state != null) { state.setText(value); state.setVisibility(showOutcome(value) ? View.VISIBLE : View.GONE); }
     }
     void show() {
-        queryEvidence = null; results = null; queryAction = null; resultHeading = null; resultCount = null;
+        queryEvidence = null; results = null; queryAction = null; staleRoute = null; resultHeading = null; resultCount = null;
         message = messages.getOrDefault(family(tools.page), "");
         state = layout.receipt(message, "mapOutcome");
         LinearLayout.LayoutParams outcomeSpacing = (LinearLayout.LayoutParams) state.getLayoutParams();
@@ -243,13 +244,31 @@ final class InspectorMapLab {
         queryResults(pv_view_routes);
         alternatives(routeLines);
         if (routeVisible) {
-            if (queryPhase.getOrDefault(Page.ROUTES, 0) == 0) layout.note(s(pv_route_stale));
+            staleRoute = layout.text(s(pv_route_stale), 13, layout.u.muted, false);
+            staleRoute.setPadding(0, layout.u.dp(9), 0, 0);
+            layout.page.addView(staleRoute);
+            updateRouteWarning();
             commandButton(pv_remove_route, this::removeRoute);
             action(layout.panel(), pv_nav_conditions, () -> tools.open(Page.NAV_CONDITIONS));
         }
     }
+    private void updateRouteWarning() {
+        if (staleRoute != null) {
+            boolean stale = routeVisible && queryPhase.getOrDefault(Page.ROUTES, 0) == 0;
+            staleRoute.setVisibility(stale ? View.VISIBLE : View.GONE);
+        }
+    }
     void routeInputs() {
-        layout.placePair(endpoint(true), endpoint(false), "routeSwap", this::swapEndpoints);
+        LinearLayout from = layout.panel(), to = layout.panel();
+        InspectorToolLayout.Row start = tools.places.placeRow(from, pv_input_start, pv_choose_start, "routeOrigin",
+                () -> originPlace, place -> invoke(() -> setEndpoint(true, place)));
+        InspectorToolLayout.Row end = tools.places.placeRow(to, pv_input_end, pv_choose_end, "routeDestination",
+                () -> destinationPlace, place -> invoke(() -> setEndpoint(false, place)));
+        layout.placePair(from, to, "routeSwap", () -> {
+            swapEndpoints();
+            tools.places.showPlace(start, originPlace);
+            tools.places.showPlace(end, destinationPlace);
+        });
         layout.gap(layout.page, 14);
         String[] modes = new String[ROUTE_MODES.length], ids = new String[ROUTE_MODES.length];
         for (int i = 0; i < modes.length; i++) { modes[i] = s(ROUTE_MODES[i]); ids[i] = id(ROUTE_MODES[i]); }
@@ -268,18 +287,13 @@ final class InspectorMapLab {
         if (current != null) { setEndpoint(true, current); tools.places.setPlace("routeOrigin", current, true); }
         else { originPlace = null; capturedOrigin = null; routeFrom = ""; originSource = 0; tools.places.setPlace("routeOrigin", null, false); }
     }
-    private LinearLayout endpoint(boolean start) {
-        return tools.places.placeRow(start ? pv_input_start : pv_input_end, start ? pv_choose_start : pv_choose_end,
-                start ? "routeOrigin" : "routeDestination", start ? originPlace : destinationPlace,
-                place -> invoke(() -> setEndpoint(start, place)));
-    }
     private void swapEndpoints() {
         tools.places.swapDrafts("routeOrigin", "routeDestination");
         InspectorPlace place = originPlace; originPlace = destinationPlace; destinationPlace = place;
         GeoPoint point = capturedOrigin; capturedOrigin = capturedDestination; capturedDestination = point;
         String value = routeFrom; routeFrom = routeTo; routeTo = value;
         int source = originSource; originSource = destinationSource; destinationSource = source;
-        invalidateQuery(Page.ROUTES); tools.replace(Page.ROUTES);
+        invalidateQuery(Page.ROUTES);
     }
     private void invalidateQuery(Page page) {
         queryRevision++;

@@ -98,20 +98,28 @@ final class InspectorPlaceTools {
             selected.accept(place);
         tools.back();
     }
-    LinearLayout placeRow(int title, String id, InspectorPlace place, Consumer<InspectorPlace> callback) {
-        return placeRow(title, title, id, place, callback);
+    void placeRow(int title, String id, InspectorPlace place, Consumer<InspectorPlace> callback) {
+        placeRow(layout.panel(), title, title, id, () -> place, callback);
     }
-    LinearLayout placeRow(int title, int pickerTitle, String id, InspectorPlace place, Consumer<InspectorPlace> callback) {
-        LinearLayout group=layout.panel();
-        InspectorToolLayout.Row entry = layout.row(group, id, s(title), place == null ? s(pv_place_choose) : place.title() + (place.detail().isEmpty() ? "" : "\n" + place.detail()),
-            R.drawable.pv_chevron, () -> pick(id, s(pickerTitle), place, callback));
+
+    // Read the current place on every tap. Both input views survive a swap, including their focus.
+    InspectorToolLayout.Row placeRow(LinearLayout group, int title, int pickerTitle, String id,
+                                     Supplier<InspectorPlace> current, Consumer<InspectorPlace> callback) {
+        InspectorToolLayout.Row entry = layout.row(group, id, s(title), "", R.drawable.pv_chevron,
+                () -> pick(id, s(pickerTitle), current.get(), callback));
         entry.name.setTextColor(layout.u.sub);
         entry.name.setTextSize(12);
         entry.name.setTypeface(android.graphics.Typeface.DEFAULT);
-        entry.hint.setTextSize(17);
         entry.hint.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
-        entry.hint.setTextColor(place == null ? layout.u.accent : layout.u.ink);
         entry.view.setMinimumHeight(layout.u.dp(72));
+        showPlace(entry, current.get());
+        return entry;
+    }
+
+    void showPlace(InspectorToolLayout.Row entry, InspectorPlace place) {
+        entry.hint.setTextSize(17);
+        entry.hint.setTextColor(place == null ? layout.u.accent : layout.u.ink);
+        entry.hint(place == null ? s(pv_place_choose) : place.title());
         if (place != null && place.name.isEmpty() && place.address.isEmpty()) {
             entry.hint.setTextSize(14);
             entry.hint.setText(String.format(java.util.Locale.ROOT, "%s   %.8f°\n%s   %.8f°",
@@ -124,7 +132,6 @@ final class InspectorPlaceTools {
             value.setSpan(new android.text.style.ForegroundColorSpan(layout.u.sub), start, value.length(), 0);
             entry.hint.setText(value);
         }
-        return group;
     }
     private InspectorInputField input(int label, int hint, String id, String value, Consumer<String> changed) {
         InspectorInputField field = new InspectorInputField(layout.u, s(label), s(hint));
@@ -334,42 +341,60 @@ final class InspectorPlaceTools {
         }
     }
     void distancePage() {
-        LinearLayout firstRow=placeRow(pv_point_a, "distanceFirst", first, place -> { first=place;metres=null;measureError=""; });
-        LinearLayout secondRow=placeRow(pv_point_b, "distanceSecond", second, place -> { second=place;metres=null;measureError=""; });
-        layout.placePair(firstRow,secondRow,"distanceSwap",() -> {
-            swapDrafts("distanceFirst","distanceSecond");
-            InspectorPlace saved=first;first=second;second=saved;metres=null;measureError="";
-            tools.replace(Page.TWO_POINT_DISTANCE);
+        LinearLayout a = layout.panel(), b = layout.panel();
+        InspectorToolLayout.Row from = placeRow(a, pv_point_a, pv_point_a, "distanceFirst", () -> first,
+                place -> { first = place; clearDistance(); });
+        InspectorToolLayout.Row to = placeRow(b, pv_point_b, pv_point_b, "distanceSecond", () -> second,
+                place -> { second = place; clearDistance(); });
+        LinearLayout output = layout.u.column();
+        layout.placePair(a, b, "distanceSwap", () -> {
+            swapDrafts("distanceFirst", "distanceSecond");
+            InspectorPlace saved = first;
+            first = second;
+            second = saved;
+            showPlace(from, first);
+            showPlace(to, second);
+            clearDistance();
+            output.removeAllViews();
         });
-        layout
-            .submit(pv_measure_distance, "measureDistance",
-                () -> {
-                    try (MapUtilities utility = new MapUtilities(host, host.runtime)) {
-                        metres = utility.distanceMeters(resolved("distanceFirst", first).mapPoint(host.runtime), resolved("distanceSecond", second).mapPoint(host.runtime));
-                        measureError = "";
-                    } catch (RuntimeException error) {
-                        metres = null;
-                        measureError = error.getMessage();
-                    }
-                    tools.replace(Page.TWO_POINT_DISTANCE);
-                })
-            .setEnabled(first != null && second != null);
+        layout.page.addView(output);
+        layout.submit(pv_measure_distance, "measureDistance", () -> {
+            try (MapUtilities utility = new MapUtilities(host, host.runtime)) {
+                metres = utility.distanceMeters(resolved("distanceFirst", first).mapPoint(host.runtime),
+                        resolved("distanceSecond", second).mapPoint(host.runtime));
+                measureError = "";
+            } catch (RuntimeException error) {
+                metres = null;
+                measureError = Objects.toString(error.getMessage(), error.getClass().getSimpleName());
+            }
+            renderDistance(output);
+        }).setEnabled(first != null && second != null);
+        renderDistance(output);
+    }
+
+    private void clearDistance() {
+        metres = null;
+        measureError = "";
+    }
+
+    private void renderDistance(LinearLayout output) {
+        output.removeAllViews();
         if (metres != null) {
-            layout.section(pv_straight_distance);
+            layout.section(output, s(pv_straight_distance), "");
             TextView value = layout.text(host.fmt.distance(metres), 30, layout.u.ink, true);
             value.setTypeface(android.graphics.Typeface.MONOSPACE);
             value.setLetterSpacing(-.04f);
             value.setTag("puntivia.distanceResult");
-            LinearLayout result = layout.panel();
+            LinearLayout result = layout.panel(output);
             layout.readingFace(result);
             LinearLayout measure = layout.u.row();
             layout.flexible(measure, value);
             measure.addView(InspectorOptics.mark(layout.u, InspectorOptics.Mark.PATH), layout.u.square(68));
             result.addView(measure);
-            layout.note(s(pv_distance_explanation));
+            layout.note(output, s(pv_distance_explanation));
         }
         if (!measureError.isEmpty())
-            layout.note(measureError).setTextColor(layout.u.bad);
+            layout.note(output, measureError).setTextColor(layout.u.bad);
     }
     void starsPage() {
         input(pv_search_action, pv_star_search_hint, "starsSearch", starQuery, value -> {

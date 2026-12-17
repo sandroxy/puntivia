@@ -9,9 +9,16 @@ final class InspectorOpticalSurface: UIView {
     private let light = CAGradientLayer()
     private let edge = CAGradientLayer()
     private let stroke = CAShapeLayer()
+    private let exchange: InspectorExchange?
 
-    init(_ kind: Kind, radius: CGFloat) {
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil { exchange?.stop() }
+    }
+
+    init(_ kind: Kind, radius: CGFloat, exchange: InspectorExchange? = nil) {
         self.kind = kind
+        self.exchange = exchange
         super.init(frame: .zero)
         isUserInteractionEnabled = false
         isAccessibilityElement = false
@@ -30,6 +37,7 @@ final class InspectorOpticalSurface: UIView {
         layer.addSublayer(base)
         layer.addSublayer(light)
         if kind != .canvas { layer.addSublayer(edge) }
+        exchange?.attach(to: self, stroke: stroke)
         refresh()
     }
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -56,6 +64,7 @@ final class InspectorOpticalSurface: UIView {
         super.layoutSubviews()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        if base.frame != bounds { exchange?.stop() }
         base.frame = bounds
         light.frame = bounds
         light.endPoint = CGPoint(x: kind == .canvas ? 0.72 : 0.28, y: 0.7 * bounds.width / max(1,bounds.height))
@@ -68,7 +77,10 @@ final class InspectorOpticalSurface: UIView {
 struct InspectorMaterial: UIViewRepresentable {
     let kind: InspectorOpticalSurface.Kind
     var radius: CGFloat = 0
-    func makeUIView(context: Context) -> InspectorOpticalSurface { InspectorOpticalSurface(kind, radius: radius) }
+    var exchange: InspectorExchange? = nil
+    func makeUIView(context: Context) -> InspectorOpticalSurface {
+        InspectorOpticalSurface(kind, radius: radius, exchange: exchange)
+    }
     func updateUIView(_ uiView: InspectorOpticalSurface, context: Context) {}
 }
 

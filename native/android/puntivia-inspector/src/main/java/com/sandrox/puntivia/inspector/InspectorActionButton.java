@@ -69,6 +69,24 @@ final class InspectorActionButton extends Button {
         control.setBackground(fill);
         control.setForeground(new RippleDrawable(ColorStateList.valueOf(primary || ui.dark ? 0x28ffffff : 0x14000000),
                 null, ui.shape(Color.WHITE, radius, false)));
+        depth(control, ui, primary, elevation);
+    }
+
+    /** The pair provides the travelling light. Do not flash a second ripple over its rotating glyph. */
+    static void exchangeKey(ImageView control, InspectorViews ui) {
+        int[][] enabled = {{-android.R.attr.state_enabled}, {}};
+        control.clearColorFilter();
+        control.setImageTintList(new ColorStateList(enabled, new int[]{ui.disabledInk, ui.ink}));
+        android.graphics.drawable.GradientDrawable face = ui.shape(ui.onFaceFill, 24, false);
+        face.setColor(new ColorStateList(enabled, new int[]{ui.disabledFill, ui.onFaceFill}));
+        face.setStroke(Math.max(1, ui.dp(1)), new ColorStateList(
+                new int[][]{{android.R.attr.state_enabled, android.R.attr.state_focused}, {}},
+                new int[]{ui.accent, (ui.ink & 0xffffff) | 0x21000000}));
+        control.setBackground(face);
+        depth(control, ui, false, Elevation.ON_FACE);
+    }
+
+    private static void depth(View control, InspectorViews ui, boolean primary, Elevation elevation) {
         control.setClipToOutline(true);
         if (android.os.Build.VERSION.SDK_INT >= 28) {
             control.setOutlineAmbientShadowColor(Color.BLACK);
@@ -77,7 +95,7 @@ final class InspectorActionButton extends Button {
         StateListAnimator states = new StateListAnimator();
         states.addState(new int[]{-android.R.attr.state_enabled}, feedback(control, 1f, 0));
         states.addState(new int[]{android.R.attr.state_enabled, android.R.attr.state_pressed}, feedback(control, .965f, primary ? ui.dp(elevation.pressedDp) : 0));
-        states.addState(new int[]{}, feedback(control, 1f, primary || onFace ? ui.dp(elevation.restingDp) : 0));
+        states.addState(new int[]{}, feedback(control, 1f, primary || elevation == Elevation.ON_FACE ? ui.dp(elevation.restingDp) : 0));
         control.setStateListAnimator(states);
     }
 
