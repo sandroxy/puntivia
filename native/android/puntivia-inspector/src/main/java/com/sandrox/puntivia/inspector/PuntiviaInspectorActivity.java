@@ -13,6 +13,7 @@ import android.view.*;
 import android.widget.*;
 import com.sandrox.puntivia.location.*;
 import com.baidu.mapapi.map.MapStatus;
+import com.baidu.mapapi.map.TextureMapView;
 import com.sandrox.puntivia.map.MapEvents;
 import com.sandrox.puntivia.map.PuntiviaMap;
 import java.util.function.Consumer;
@@ -420,6 +421,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        getWindow().getDecorView().getViewTreeObserver().addOnPreDrawListener(markerLayout);
         glassOwner.foreground(true);
         if (!mapPage && tools != null) tools.maps.resume();
         foreground = true;
@@ -427,6 +429,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
     @Override
     protected void onPause() {
+        getWindow().getDecorView().getViewTreeObserver().removeOnPreDrawListener(markerLayout);
         glassOwner.foreground(false);
         if (notification != null) notification.dismiss();
         if (backgroundTask != null)
@@ -448,12 +451,15 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
 
     private void pauseMap() {
-        ui.reticle.hideScale();
+        ui.indexDevice(null, false, 0);
+        ui.indexSelection(null);
         signalOnPlacement = false;
         deviceAddress.pause();
         pickedAddress.pause();
-        if (mapVisible && map != null)
+        if (mapVisible && map != null) {
+            if (map.isReady()) map.setDeviceMarkerView(null);
             map.onPause();
+        }
         mapVisible = false;
     }
     @Override
@@ -777,6 +783,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                     }
                     public void onReady() {
                         scheduleFocus();
+                        updateCompass();
                         for (InspectorMapLab workspace : new java.util.ArrayList<>(mapWorkspaces)) workspace.onReady();
                         refreshDrawing(); applyWorkspaceFocus();
                         if(starMap==null)starMap=new InspectorStarMap(PuntiviaInspectorActivity.this,sections[0].maps);
@@ -794,8 +801,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                     }
                 }, mapPreferences.startupCenter(runtime), mapPreferences.zoom(),
                         glassOwner.usesMapTexture() ? PuntiviaMap.SurfaceKind.TEXTURE : PuntiviaMap.SurfaceKind.STANDARD);
-                // Use the camera snapshot delivered by the SDK. The projected markers still
-                // follow every frame, but the spoken viewport is published only after settling.
+                // Publish the spoken viewport only after the camera settles.
                 map.events.setListener(new MapEvents.Listener() {
                     @Override public void onCamera(MapEvents.Phase phase, MapStatus status, Integer reason) {
                         if (phase == MapEvents.Phase.START) return;
@@ -943,6 +949,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (map == null)
             return;
         boolean current = requestPolicy.acceptsAge(sampleAge(sample));
+        bindDeviceSymbol();
         map.setLocationFix(sample, false);
         showHeading(current ? bearing : null);
         if (mapRequests.takeFocus(current)) focusDevice(sample);
@@ -1067,7 +1074,11 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         }
     }
 
-    // Keep the SDK tip for other map contexts, including tilted views.
+    // Keep the map's native z-order below selected pins and editing handles.
+    private void bindDeviceSymbol() {
+        boolean onDevice = mapVisible && drawing == null && context.kind == InspectorMapContext.Kind.DEVICE;
+        map.setDeviceMarkerView(onDevice ? ui.deviceSymbol : null);
+    }
     private void showHeading(Double degrees) {
         if (ui.reticle.getVisibility() == View.VISIBLE) ui.reticle.setHeading(degrees);
         else if (map != null && runtime.hasConsent()) map.setDeviceHeading(degrees);
@@ -1085,24 +1096,13 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             ui.mapSlot.setContentDescription(center == null ? ui.s(pv_map)
                     : fmt.row(pv_map, fmt.point(center)) + " · " + ui.s(pv_camera_zoom) + " · " + camera.zoom);
         }
-        // Access observers and lifecycle refreshes own the permission/service checks.
-        boolean available = previouslyReady && runtime.hasConsent() && fix != null;
-        android.graphics.Point device = projected(available ? fix.coordinate : null);
-        ui.placeMarker(ui.deviceMarker,device,false);
-        boolean wasVisible = ui.reticle.getVisibility() == View.VISIBLE;
-        boolean showScale = camera != null && camera.overlook == 0 && mapVisible && drawing == null
-                && device != null && context.kind == InspectorMapContext.Kind.DEVICE && currentSample();
-        ui.indexDevice(showScale ? device : null, angle);
-        boolean visible = ui.reticle.getVisibility() == View.VISIBLE;
-        if (wasVisible != visible) {
-            if (visible) map.setDeviceHeading(null);
-            showHeading(available && currentSample() ? bearing : null);
+        dialNorth = angle;
+        levelCamera = camera != null && camera.overlook == 0;
+        // TextureView already schedules a draw for each map buffer. Forcing the
+        // entire page to redraw here can starve the map renderer during gestures.
+        if (mapVisible && mapPage && (settled || !(map.view() instanceof TextureMapView))) {
+            ui.mapPage.invalidate();
         }
-        if (signalOnPlacement && pendingFocus == null && map != null && map.isReady()) {
-            signalOnPlacement = false;
-            ui.reticle.signalFix();
-        }
-        ui.placeMarker(ui.selectedMarker, projected(context.point), true);
         if (Float.isFinite(angle)) {
             if (ui.needle.getRotation() != angle) ui.needle.setRotation(angle);
             if (settled) ui.north.setContentDescription(ui.s(pv_north_reset) + " · " + Math.round(angle) + "°");
@@ -1112,12 +1112,40 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         ui.mapActions.camera(zoomable, zoomable ? camera.zoom : Float.NaN);
     }
 
+    // Baidu can advance its projection after the camera callback. Consume it once
+    // per actual draw, including sheet and texture changes. Never schedule a frame here.
+    private boolean levelCamera;
+    private float dialNorth;
+    private final android.view.ViewTreeObserver.OnPreDrawListener markerLayout = this::placeMapMarkers;
+
+    private boolean placeMapMarkers() {
+        if (!mapPage || !mapVisible || map == null || !map.isReady()) return true;
+        // Access observers and lifecycle refreshes own the permission/service checks.
+        boolean available = previouslyReady && runtime.hasConsent() && fix != null;
+        android.graphics.Point device = projected(available ? fix.coordinate : null);
+        boolean wasVisible = ui.reticle.getVisibility() == View.VISIBLE;
+        boolean showScale = levelCamera && device != null && ui.deviceSymbol.getDrawable() != null
+                && context.kind == InspectorMapContext.Kind.DEVICE && drawing == null && currentSample();
+        ui.indexDevice(device, showScale, dialNorth);
+        boolean visible = ui.reticle.getVisibility() == View.VISIBLE;
+        if (wasVisible != visible) {
+            if (visible) map.setDeviceHeading(null);
+            showHeading(available && currentSample() ? bearing : null);
+        }
+        if (signalOnPlacement && pendingFocus == null && device != null) {
+            signalOnPlacement = false;
+            ui.reticle.signalFix();
+        }
+        ui.indexSelection(projected(context.point));
+        return true;
+    }
+
     private android.graphics.Point projected(GeoPoint point) {
-        if (map == null || !runtime.hasConsent() || point == null || !map.isReady())
-            return null;
+        if (point == null || !runtime.hasConsent()) return null;
         try {
             return map.screenPosition(point);
-        } catch (LocationProblem ignored) {
+        } catch (LocationProblem problem) {
+            mapError = problem;
             return null;
         }
     }
@@ -1154,6 +1182,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         }
         refreshDrawing();
         if(map!=null) {
+            bindDeviceSymbol();
             for(InspectorMapLab workspace:mapWorkspaces)workspace.drawings.select(drawing==null?context.objectID:null);
             if(geometryAccent==null||geometryAccent!=ui.accent){
                 geometryAccent=ui.accent;

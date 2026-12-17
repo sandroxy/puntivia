@@ -12,7 +12,7 @@ import android.widget.ImageView;
 import android.widget.TextView;
 import java.util.Objects;
 
-/** A screen-space bearing scale. The provider's device point and accuracy layer remain geographic. */
+/** A bearing scale centred by its parent. Only its visibility depends on screen coordinates. */
 final class InspectorReticle extends FrameLayout {
     private final InspectorViews ui;
     private final int half;
@@ -77,7 +77,7 @@ final class InspectorReticle extends FrameLayout {
     }
     int diameter() { return 2 * half; }
 
-    void hideScale() {
+    private void hideScale() {
         if (getVisibility() == INVISIBLE) return;
         setVisibility(INVISIBLE);
         arrival.cancel();
@@ -88,7 +88,7 @@ final class InspectorReticle extends FrameLayout {
         hideScale();
         super.onDetachedFromWindow();
     }
-    void place(Point point, int width, int top, int bottom, float degrees) {
+    void updateScale(Point point, int width, int top, int bottom, float degrees) {
         if (point == null || !Float.isFinite(degrees) || point.x < half || point.x > width-half
                 || point.y < top+half || point.y > bottom-half) {
             hideScale();
@@ -98,8 +98,6 @@ final class InspectorReticle extends FrameLayout {
             prepare();
             setVisibility(VISIBLE);
         }
-        setX(point.x-half);
-        setY(point.y-half);
         if (degrees == northAngle) return;
         double radians = Math.toRadians(degrees);
         float r = 67f * half / InspectorBearingFace.HALF;

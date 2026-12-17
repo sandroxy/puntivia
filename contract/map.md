@@ -17,6 +17,8 @@ Android 的地图、检索和工具组件为 9.0.0，iOS 基础地图、检索�
 
 Android 可在构造时传 `BaiduMapOptions` 并选择 `SurfaceKind.STANDARD / TEXTURE`。传入启动中心、缩放的构造方法也可同时指定容器，省略时沿用 `STANDARD`。每个容器沿用自己的原生生命周期。`configureAccessKey` 只允许在首次地图或检索初始化前设置进程级地图 AK，不写入诊断。两端支持 `Basemap.BLANK / .blank`，并分别提供背景色、加载图片、城市热力、原生路况颜色、原生定位层和自定义粒子参数。供应商定位层与 `setDevicePoint` 的自绘设备点分别控制，输入数据必须符合进程坐标约定。
 
+Android 可用 `setDeviceMarkerView` 把设备点和方向箭头交给专用的 `ImageView` 显示。建议使用居中原尺寸布局，为箭头留出至少 66 dp 的正方形区域。宿主在位置、视野或布局变化时用 `screenPosition` 对准图标中心并控制可见性。地图负责图片和旋转，精度圈仍按地理半径绘制。传入 `null` 恢复地图原生标记。清除定位会清空图标，下次更新位置时复用绑定。关闭地图会释放绑定。
+
 `fit` 可直接按四边留白适配坐标范围，无需先缩放再读回相机计算。iOS 的 `edgePadding` 使用 UIKit 点；Android 的 `Rect` 重载使用原生像素，原有统一边距重载仍使用 dp。留白只用于本次适配，不改写常驻视口设置。
 
 Android 的 `layers` 提供 Logo、指南针、缩放／比例尺控件位置、原生 `UiSettings` 与 POI 类别开关；iOS 提供 `setLogoPosition / setCompass / setScale / setGesture / setPoiCategory`。未指定的配置保持不变。TextureMapView 没有比例尺显隐 getter，`layers.value(SCALE)` 返回空值，不能把写入值当作实读值。Android 位置和视口边距使用原生像素，iOS 使用 UIKit 点。相机状态接口保留目标、缩放、旋转和俯视角，可设置四边留白、缩放范围及地理范围限制。双端都提供屏幕点反查坐标。

@@ -9,6 +9,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import com.baidu.mapapi.RequestAuthResultListener;
 import com.baidu.mapapi.SDKInitializer;
 import com.baidu.mapapi.map.BaiduMap;
@@ -69,6 +70,7 @@ public final class PuntiviaMap implements Subscription {
     private GeoPoint selection;
     private BitmapDescriptor pinIcon;
     private Marker deviceMarker;
+    private ImageView deviceMarkerView;
     private LatLng devicePosition;
     private Double deviceHeading;
     private BitmapDescriptor dotIcon;
@@ -363,16 +365,13 @@ public final class PuntiviaMap implements Subscription {
             throw new LocationProblem("invalidAccuracy", "map", "Accuracy must be finite and nonnegative");
         LatLng point = new LatLng(coordinate.latitude, coordinate.longitude);
         BaiduMap map = surface.getMap();
-        boolean moved = devicePosition == null || devicePosition.latitude != point.latitude
+        boolean first = devicePosition == null;
+        boolean moved = first || devicePosition.latitude != point.latitude
                 || devicePosition.longitude != point.longitude;
         devicePosition = point;
-        if (deviceMarker == null) {
-            headingMapRotation = -northAngle();
-            // Above passive geometry, below edit handles and selected pins. Keep hit testing on the map.
-            deviceMarker = (Marker) map.addOverlay(new MarkerOptions()
-                    .position(point).icon(deviceIcon()).anchor(.5f, .5f)
-                    .flat(false).clickable(false).rotate(deviceRotation()).zIndex(10));
-        } else if (moved) {
+        if (first || (deviceMarkerView == null && deviceMarker == null)) {
+            showDeviceMarker();
+        } else if (moved && deviceMarker != null) {
             deviceMarker.setPosition(point);
         }
         if (accuracyMeters != null && accuracyMeters > 0) {
@@ -395,6 +394,45 @@ public final class PuntiviaMap implements Subscription {
         return projection == null ? null : projection.toScreenLocation(new LatLng(point.latitude, point.longitude));
     }
 
+    /**
+     * Transfer the device symbol to a dedicated, host-positioned overlay. The host
+     * centres the view at screenPosition and owns its visibility. The map owns its
+     * image and rotation, and still draws accuracy geographically. Pass null to
+     * restore the geographic marker. Clearing a fix empties the view until the next fix.
+     */
+    public void setDeviceMarkerView(ImageView view) {
+        requireOpen();
+        if (deviceMarkerView == view) return;
+        clearDeviceMarker();
+        deviceMarkerView = view;
+        if (devicePosition != null) showDeviceMarker();
+        else if (view != null) {
+            view.setImageDrawable(null);
+            view.setRotation(0);
+        }
+    }
+
+    private void showDeviceMarker() {
+        headingMapRotation = -northAngle();
+        if (deviceMarkerView != null) {
+            updateDeviceMarker(true);
+        } else {
+            // Above passive geometry, below edit handles and selected pins.
+            deviceMarker = (Marker) surface.getMap().addOverlay(new MarkerOptions()
+                    .position(devicePosition).icon(deviceIcon()).anchor(.5f, .5f)
+                    .flat(false).clickable(false).rotate(deviceRotation()).zIndex(10));
+        }
+    }
+
+    private void clearDeviceMarker() {
+        if (deviceMarker != null) deviceMarker.remove();
+        deviceMarker = null;
+        if (deviceMarkerView != null) {
+            deviceMarkerView.setImageDrawable(null);
+            deviceMarkerView.setRotation(0);
+        }
+    }
+
     private BitmapDescriptor deviceIcon() {
         if (deviceHeading == null) {
             if (dotIcon == null) dotIcon = MapSymbols.device(surface.view.getContext(), false);
@@ -412,7 +450,7 @@ public final class PuntiviaMap implements Subscription {
     private void cameraChanged(MapStatus status) {
         if (status != null && headingMapRotation != status.rotate) {
             headingMapRotation = status.rotate;
-            if (deviceMarker != null && deviceHeading != null) deviceMarker.setRotate(deviceRotation());
+            if (deviceHeading != null) updateDeviceMarker(false);
         }
         listener.onCameraChanged();
     }
@@ -425,9 +463,18 @@ public final class PuntiviaMap implements Subscription {
         if (java.util.Objects.equals(deviceHeading, bearing)) return;
         boolean changeIcon = deviceHeading == null || bearing == null;
         deviceHeading = bearing;
-        if (deviceMarker == null) return;
-        if (changeIcon) deviceMarker.setIcon(deviceIcon());
-        deviceMarker.setRotate(deviceRotation());
+        updateDeviceMarker(changeIcon);
+    }
+
+    private void updateDeviceMarker(boolean changeIcon) {
+        if (devicePosition == null) return;
+        if (deviceMarkerView != null) {
+            if (changeIcon) deviceMarkerView.setImageBitmap(deviceIcon().getBitmap());
+            deviceMarkerView.setRotation(-deviceRotation());
+        } else if (deviceMarker != null) {
+            if (changeIcon) deviceMarker.setIcon(deviceIcon());
+            deviceMarker.setRotate(deviceRotation());
+        }
     }
 
     public enum Basemap { STANDARD, SATELLITE, BLANK }
@@ -546,9 +593,8 @@ public final class PuntiviaMap implements Subscription {
     private void removeDevice() {
         devicePosition = null;
         deviceHeading = null;
-        if (deviceMarker != null) deviceMarker.remove();
+        clearDeviceMarker();
         if (accuracy != null) accuracy.remove();
-        deviceMarker = null;
         accuracy = null;
     }
 
@@ -573,6 +619,7 @@ public final class PuntiviaMap implements Subscription {
         if (geocoder != null) geocoder.close();
         SDKInitializer.removeAuthResultListener(authentication);
         removeDevice();
+        deviceMarkerView = null;
         if (dotIcon != null) dotIcon.recycle();
         if (headingIcon != null)
             headingIcon.recycle();

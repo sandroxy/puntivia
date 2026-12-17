@@ -54,7 +54,9 @@ final class InspectorViews {
     final Typeface numericSerif = Typeface.create("serif", Typeface.NORMAL);
     final SheetDetents sheet;
     private final FrameLayout.LayoutParams cardParams, targetParams, toolbarParams, compassParams, dockParams;
+    final FrameLayout deviceLayer;
     final View deviceMarker, selectedMarker;
+    final ImageView deviceSymbol;
     final InspectorReticle reticle;
     final LinearLayout drawingPanel, geometryActions;
     final TextView geometryEdit, geometryRemove, geometryTest;
@@ -130,10 +132,22 @@ final class InspectorViews {
         fade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[] {canvas, (canvas & 0xffffff) | 0xb3000000, canvas & 0xffffff}));
         mapBackdrop.addView(fade, new FrameLayout.LayoutParams(MATCH_PARENT, dp(136), Gravity.TOP));
+        // Move artwork and accessibility together. The parent spans the dial so
+        // hardware clipping cannot crop it to the smaller accessibility target.
+        deviceLayer = new FrameLayout(context);
+        deviceLayer.setVisibility(View.INVISIBLE);
         reticle = new InspectorReticle(this);
-        mapPage.addView(reticle, new FrameLayout.LayoutParams(reticle.diameter(),reticle.diameter()));
+        int side = reticle.diameter();
+        mapPage.addView(deviceLayer, new FrameLayout.LayoutParams(side, side));
+        deviceSymbol = new ImageView(context);
+        deviceSymbol.setScaleType(ImageView.ScaleType.CENTER);
+        deviceLayer.addView(deviceSymbol, new FrameLayout.LayoutParams(2 * dp(33), 2 * dp(33), Gravity.CENTER));
+        deviceLayer.addView(reticle, new FrameLayout.LayoutParams(side, side));
         deviceMarker = marker("deviceMarker", pv_device_point);
+        deviceLayer.addView(deviceMarker, new FrameLayout.LayoutParams(2 * dp(12), 2 * dp(16), Gravity.CENTER));
         selectedMarker = marker("selectedMarker", pv_selection);
+        selectedMarker.setVisibility(View.GONE);
+        mapPage.addView(selectedMarker, new FrameLayout.LayoutParams(dp(24), dp(32)));
         toolbar = row();
         toolbar.setClipChildren(false);
         toolbar.setClipToPadding(false);
@@ -411,22 +425,28 @@ final class InspectorViews {
         target.setContentDescription(s(label));
         target.setTag("puntivia." + id);
         target.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-        target.setVisibility(View.GONE);
-        mapPage.addView(target, new FrameLayout.LayoutParams(dp(24), dp(32)));
         return target;
     }
-    void indexDevice(android.graphics.Point position, float northAngle) {
+    void indexDevice(android.graphics.Point position, boolean showScale, float northAngle) {
+        if (position != null) {
+            deviceLayer.setX(position.x - reticle.diameter() / 2f);
+            deviceLayer.setY(position.y - reticle.diameter() / 2f);
+        }
+        deviceLayer.setVisibility(position == null ? View.INVISIBLE : View.VISIBLE);
+        boolean inside = position != null && position.x >= 0 && position.x <= mapPage.getWidth()
+                && position.y >= 0 && position.y <= mapPage.getHeight();
+        deviceMarker.setVisibility(inside ? View.VISIBLE : View.INVISIBLE);
         int limit = card.getVisibility() == View.VISIBLE ? (int)card.getY() : mapPage.getHeight();
-        reticle.place(position, mapPage.getWidth(), toolbar.getBottom(), limit, northAngle);
+        reticle.updateScale(showScale ? position : null, mapPage.getWidth(), toolbar.getBottom(), limit, northAngle);
     }
-    void placeMarker(View marker, android.graphics.Point p, boolean pin) {
+    void indexSelection(android.graphics.Point p) {
         if (p == null || p.x < 0 || p.y < 0 || p.x > mapPage.getWidth() || p.y > mapPage.getHeight()) {
-            marker.setVisibility(View.GONE);
+            selectedMarker.setVisibility(View.GONE);
             return;
         }
-        marker.setX(p.x - dp(24) / 2f);
-        marker.setY(p.y - (pin ? dp(32) : dp(32) / 2f));
-        marker.setVisibility(View.VISIBLE);
+        selectedMarker.setX(p.x - dp(24) / 2f);
+        selectedMarker.setY(p.y - dp(32));
+        selectedMarker.setVisibility(View.VISIBLE);
     }
     final TextView disclosureHint;
     void insets(int left, int top, int right, int bottom) {

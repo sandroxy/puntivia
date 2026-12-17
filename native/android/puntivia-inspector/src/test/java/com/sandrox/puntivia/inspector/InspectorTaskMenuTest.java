@@ -28,6 +28,46 @@ public final class InspectorTaskMenuTest {
         }
     }
 
+    @Test public void deviceSymbolAndDialMoveTogetherAndRetainOneTouchTarget() {
+        InspectorViews u = new InspectorViews(RuntimeEnvironment.getApplication(), InspectorDisplay.swatch("gold", false));
+        int w = u.dp(390), h = u.dp(844);
+        android.graphics.Point centre = new android.graphics.Point(w / 2,h / 2);
+        u.select(0);
+        u.card.setVisibility(View.GONE);
+        place(u.root, w, h);
+        u.indexDevice(centre, true, -52);
+        place(u.root, w, h);
+        assertEquals(View.VISIBLE, u.reticle.getVisibility());
+        assertSame(u.deviceLayer, u.reticle.getParent());
+        assertSame(u.deviceLayer, u.deviceSymbol.getParent());
+        assertEquals(u.reticle.diameter(), u.deviceLayer.getWidth());
+        assertEquals(u.dp(24), u.deviceMarker.getWidth());
+        assertFalse(u.deviceSymbol.isClickable());
+        assertFalse(u.reticle.isClickable());
+        u.reticle.setHeading(359d);
+        u.reticle.setHeading(1d);
+        for (int offset : new int[] {0, 31, -61}) {
+            android.graphics.Point p = new android.graphics.Point(centre.x + offset, centre.y - offset);
+            u.indexDevice(p, true, -52);
+            for (View child : new View[]{u.deviceSymbol, u.reticle, u.deviceMarker}) {
+                assertEquals(p.x, u.deviceLayer.getX() + child.getX() + child.getWidth() / 2f, 0.5f);
+                assertEquals(p.y, u.deviceLayer.getY() + child.getY() + child.getHeight() / 2f, 0.5f);
+            }
+        }
+        u.indexDevice(new android.graphics.Point(2, centre.y), true, 0);
+        assertEquals(View.VISIBLE, u.deviceLayer.getVisibility());
+        assertEquals(View.INVISIBLE, u.reticle.getVisibility());
+        u.indexDevice(centre, true, Float.NaN);
+        assertEquals(View.INVISIBLE, u.reticle.getVisibility());
+        u.indexDevice(centre, true, 0);
+        assertEquals(View.VISIBLE, u.reticle.getVisibility());
+        u.indexDevice(centre, false, 0);
+        assertEquals(View.INVISIBLE, u.reticle.getVisibility());
+        assertEquals(View.VISIBLE, u.deviceLayer.getVisibility());
+        u.indexDevice(null, false, 0);
+        assertEquals(View.INVISIBLE, u.deviceLayer.getVisibility());
+    }
+
     @Test public void nativeDockPresentsOneAccessibleActionPerTabAndKeepsMapNavigation() {
         Context app = RuntimeEnvironment.getApplication();
         InspectorViews ui = new InspectorViews(app, InspectorDisplay.swatch("gold", false));
@@ -96,22 +136,6 @@ public final class InspectorTaskMenuTest {
         assertTrue("The map title needs room for whole words", ((TextView) titles.get(0)).getLineCount() <= 2);
         assertNotNull(surface.content.findViewWithTag("puntivia.pageTitle"));
         assertNull(surface.navigation.findViewWithTag("puntivia.pageTitle"));
-        android.graphics.Point centre = new android.graphics.Point(w / 2,h / 2);
-        u.reticle.place(centre, w, 0, h, -52);
-        assertEquals(View.VISIBLE,u.reticle.getVisibility());
-        assertEquals(centre.x, u.reticle.getX()+u.reticle.diameter()/2f,0.1f);
-        assertEquals(centre.y, u.reticle.getY()+u.reticle.diameter()/2f,0.1f);
-        assertFalse(u.reticle.isClickable());
-        u.reticle.setHeading(359d);
-        u.reticle.setHeading(1d);
-        u.reticle.place(centre, w, 0, centre.y + 1, 0);
-        assertEquals(View.INVISIBLE,u.reticle.getVisibility());
-        u.reticle.place(centre, w, 0, h, Float.NaN);
-        assertEquals(View.INVISIBLE,u.reticle.getVisibility());
-        u.reticle.place(centre, w, 0, h, 0);
-        assertEquals(View.VISIBLE,u.reticle.getVisibility());
-        u.reticle.place(null, w, 0, h, 0);
-        assertEquals(View.INVISIBLE,u.reticle.getVisibility());
         for (View tab : u.tab) checkText(tab);
         String[] ids = {"settings","mapSettings","geocoding","reverse_geocoding","coordinate_conversion",
             "two_point_distance","map_search","route_preview","map_lab","stars","fence_monitor","provider_services","offline_maps"};
