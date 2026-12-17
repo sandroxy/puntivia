@@ -665,8 +665,7 @@ final class InspectorViews {
         return v;
     }
     private void addTab(int i, int label, int image) {
-        LinearLayout item = column();
-        item.setGravity(Gravity.CENTER);
+        InspectorDock.Tab item = new InspectorDock.Tab(context);
         item.setMinimumHeight(dp(48));
         item.addView(icon(image, dockText), square(18));
         TextView caption = text(12, ink, true);

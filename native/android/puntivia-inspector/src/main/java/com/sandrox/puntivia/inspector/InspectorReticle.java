@@ -23,7 +23,7 @@ final class InspectorReticle extends FrameLayout {
     private final ValueAnimator arrival = ValueAnimator.ofFloat(0, 1);
     private Double target;
     private double shown;
-    private float northAngle;
+    private float northAngle = Float.NaN;
     private long last;
     private final Runnable step = this::advance;
 
@@ -100,11 +100,11 @@ final class InspectorReticle extends FrameLayout {
         }
         setX(point.x-half);
         setY(point.y-half);
+        if (degrees == northAngle) return;
         double radians = Math.toRadians(degrees);
         float r = 67f * half / InspectorBearingFace.HALF;
         north.setTranslationX((float)(Math.sin(radians)*r));
         north.setTranslationY((float)(-Math.cos(radians)*r));
-        if (degrees == northAngle) return;
         northAngle = degrees;
         scale.setRotation(degrees);
         marks.setRotation(degrees);

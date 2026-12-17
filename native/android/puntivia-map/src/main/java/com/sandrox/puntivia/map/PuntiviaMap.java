@@ -364,13 +364,15 @@ public final class PuntiviaMap implements Subscription {
             throw new LocationProblem("invalidAccuracy", "map", "Accuracy must be finite and nonnegative");
         LatLng point = new LatLng(coordinate.latitude, coordinate.longitude);
         BaiduMap map = surface.getMap();
+        boolean moved = devicePosition == null || devicePosition.latitude != point.latitude
+                || devicePosition.longitude != point.longitude;
         devicePosition = point;
-        if (headingTip != null)
+        if (moved && headingTip != null)
             headingTip.setPosition(point);
         if (locationDot == null) {
             halo = (Dot) map.addOverlay(new DotOptions().center(point).radius(dp(9)).color(0xffffffff).zIndex(5));
             locationDot = (Dot) map.addOverlay(new DotOptions().center(point).radius(dp(6)).color(0xffc7522b).zIndex(6));
-        } else {
+        } else if (moved) {
             halo.setCenter(point);
             locationDot.setCenter(point);
         }
@@ -380,7 +382,10 @@ public final class PuntiviaMap implements Subscription {
             int radius = Math.max(1, (int) Math.round(accuracyMeters));
             if (accuracy == null) accuracy = (Circle) map.addOverlay(new CircleOptions().center(point).radius(radius)
                     .fillColor(accuracyFill()).stroke(accuracyStroke()).zIndex(1));
-            else { accuracy.setCenter(point); accuracy.setRadius(radius); }
+            else {
+                if (moved) accuracy.setCenter(point);
+                if (accuracy.getRadius() != radius) accuracy.setRadius(radius);
+            }
         } else if (accuracy != null) { accuracy.remove(); accuracy = null; }
         if (center) map.setMapStatus(MapStatusUpdateFactory.newLatLng(point));
     }
@@ -398,6 +403,7 @@ public final class PuntiviaMap implements Subscription {
         requireOpen();
         if (bearing != null && (!Double.isFinite(bearing) || bearing < 0 || bearing >= 360))
             throw new LocationProblem("invalidHeading", "map", "Bearing must be in [0, 360)");
+        Double previousHeading = deviceHeading;
         deviceHeading = bearing;
         if (bearing == null || devicePosition == null) {
             if (headingTip != null)
@@ -413,8 +419,9 @@ public final class PuntiviaMap implements Subscription {
                                                                      .flat(true)
                                                                      .rotate((float)-bearing)
                                                                      .zIndex(7));
-        } else
+        } else if (!bearing.equals(previousHeading)) {
             headingTip.setRotate((float)-bearing);
+        }
     }
 
     public enum Basemap { STANDARD, SATELLITE, BLANK }

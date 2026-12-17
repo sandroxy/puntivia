@@ -4,9 +4,18 @@ import PuntiviaMap
 import UIKit
 import SwiftUI
 
+// VoiceOver and UI automation read the current camera on demand, including mid-gesture.
+@MainActor private final class InspectorMapViewport: UIView {
+    var describeCamera: (() -> String?)?
+    override var accessibilityValue: String? {
+        get { describeCamera?() }
+        set { super.accessibilityValue = newValue }
+    }
+}
+
 @MainActor final class InspectorMapScreen: UIViewController {
     private unowned let owner: PuntiviaInspectorController
-    private let slot = UIView(), toolbar = UIStackView(), sheet = InspectorMapSheet()
+    private let slot = InspectorMapViewport(), toolbar = UIStackView(), sheet = InspectorMapSheet()
     private let notification = InspectorNotification()
     private var notificationHost: UIHostingController<InspectorNotificationView>?
     private let actions = InspectorMapActions()
@@ -94,6 +103,11 @@ import SwiftUI
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .pvCanvas
+        slot.describeCamera = { [weak self] in
+            guard let self, let map = self.map, let center = map.centerPoint else { return nil }
+            let zoom = map.zoomLevel.map { String(format: "%g", $0) } ?? self.t("unknown")
+            return self.t.point(center) + " · " + self.t("camera_zoom") + " · " + zoom
+        }
         slot.accessibilityIdentifier = "puntivia.surface"
         slot.accessibilityLabel = t("map")
         slot.isAccessibilityElement = true
@@ -425,7 +439,7 @@ import SwiftUI
         }
         if timer == nil {
             timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated { self?.expireCenter(); self?.render() }
+                MainActor.assumeIsolated { self?.updateClock() }
             }
         }
         render()
@@ -861,13 +875,12 @@ import SwiftUI
     }
 
     private func updateCompass() {
-        let zoom = map?.zoomLevel.map { String(format: "%g", $0) } ?? t("unknown")
-        slot.accessibilityValue = map?.centerPoint.map { t.point($0) + " · " + t("camera_zoom") + " · " + zoom }
+        let available = owner.ready
         placeMarker(selectedMarker, point: selected, pin: true)
-        placeMarker(deviceMarker, point: owner.ready ? fix?.coordinate : nil, pin: false)
+        placeMarker(deviceMarker, point: available ? fix?.coordinate : nil, pin: false)
         var centre: CGPoint?
         let degrees = map?.northAngle ?? 0
-        if case .device = context, drawing == nil, appeared, !deviceMarker.isHidden, usableFix,
+        if case .device = context, drawing == nil, appeared, !deviceMarker.isHidden, currentSample,
            let map, let status = try? map.cameraStatus(), status.fOverlooking == 0 {
             centre = deviceMarker.center
         }
@@ -895,8 +908,9 @@ import SwiftUI
             return
         }
         let center = slot.convert(at, to: view)
-        marker.frame = CGRect(x: center.x - 12, y: center.y - (pin ? 32 : 16), width: 24, height: 32)
-        marker.isHidden = false
+        let frame = CGRect(x: center.x - 12, y: center.y - (pin ? 32 : 16), width: 24, height: 32)
+        if marker.frame != frame { marker.frame = frame }
+        if marker.isHidden { marker.isHidden = false }
     }
     @objc private func retryAddress() {
         let state = selected == nil ? deviceAddress : pickedAddress
@@ -959,8 +973,7 @@ import SwiftUI
             updateArea()
             requests.cancelFocus()
             pendingFocus = nil
-            render()
-            if !usableFix { return }
+            if !usableFix { render(); return }
         }
         explicitWatch = true
         problem = nil
@@ -977,6 +990,20 @@ import SwiftUI
         }
         render()
     }
+    private func updateClock() {
+        expireCenter()
+        if case .device = context, !expanded, drawing == nil, problem == nil, mapError == nil,
+           map != nil, !requests.waitingForCenter, deviceAddress.state != .waiting, usableFix, let fix {
+            sheet.subtitle.text = ageText(fix, seconds: age(of: fix))
+        } else {
+            render()
+        }
+    }
+
+    private func ageText(_ sample: LocationFix, seconds: Int64) -> String {
+        String(format: t(sample.sampledAtMs == nil ? "received_ago" : "fresh_ago"), t.duration(Int(seconds)))
+    }
+
     private func age(of sample: LocationFix) -> Int64 {
         max(0, (Int64(Date().timeIntervalSince1970 * 1000) - (sample.sampledAtMs ?? sample.receivedAtMs)) / 1000)
     }
@@ -1094,7 +1121,7 @@ import SwiftUI
             return result.district ?? result.formatted
         } ?? address.address
         var title = t(fix != nil && allowed && (owner.services == false || !owner.authorized) ? "previous" : state)
-        var subtitle = fix == nil ? t("no_fix") : (state == "current" ? "" : t(state) + " · ") + String(format: t(fix?.sampledAtMs == nil ? "received_ago" : "fresh_ago"), t.duration(Int(age)))
+        var subtitle = fix.map { (state == "current" ? "" : t(state) + " · ") + ageText($0, seconds: age) } ?? t("no_fix")
         if let history {
             title = t.historyOutcome(history.outcome); subtitle = t.historyTime(history.fields["sampledAtMs"].flatMap(Int64.init) ?? history.receivedAtMs)
         } else if let route {

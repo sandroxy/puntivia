@@ -6,7 +6,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.Window;
 import android.widget.FrameLayout;
-import android.widget.LinearLayout;
 
 import com.sandrox.fluvetro.GlassAppearance;
 import com.sandrox.fluvetro.GlassLayout;
@@ -79,15 +78,7 @@ final class InspectorGlassOwner implements AutoCloseable {
         private void drawLabel(Canvas canvas, int index) {
             View slot = getChildAt(index);
             if (slot instanceof android.widget.TextView) { slot.draw(canvas); return; }
-            LinearLayout item = (LinearLayout) slot;
-            for (int n = 0; n < item.getChildCount(); n++) {
-                View label = item.getChildAt(n);
-                int saved = canvas.save();
-                try {
-                    canvas.translate(label.getLeft(), label.getTop());
-                    label.draw(canvas);
-                } finally { canvas.restoreToCount(saved); }
-            }
+            ((InspectorDock.Tab) slot).drawLabel(canvas);
         }
         @Override void select(int index) {
             super.select(index);

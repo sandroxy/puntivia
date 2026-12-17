@@ -169,8 +169,11 @@ final class InspectorMapReadings {
         boolean first = true;
         for (TextView action : new TextView[]{route, nearby, star}) {
             LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams)action.getLayoutParams();
-            lp.leftMargin = !first && action.getVisibility() == View.VISIBLE ? u.dp(8) : 0;
-            action.setLayoutParams(lp);
+            int margin = !first && action.getVisibility() == View.VISIBLE ? u.dp(8) : 0;
+            if (lp.leftMargin != margin) {
+                lp.leftMargin = margin;
+                action.setLayoutParams(lp);
+            }
             if (action.getVisibility() == View.VISIBLE) first = false;
         }
     }

@@ -117,14 +117,20 @@ static PVMapEngine *engine;
 }
 
 - (void)showLocation:(CLLocationCoordinate2D)coordinate accuracy:(double)accuracy center:(BOOL)center {
+    BOOL moved = !self.locationPin || self.locationPin.coordinate.latitude != coordinate.latitude ||
+                 self.locationPin.coordinate.longitude != coordinate.longitude;
     if (!self.locationPin) {
         self.locationPin = [BMKPointAnnotation new];
         self.locationPin.coordinate = coordinate;
         [self.surface addAnnotation:self.locationPin];
-    } else self.locationPin.coordinate = coordinate;
-    if (self.accuracyCircle) [self.surface removeOverlay:self.accuracyCircle];
-    self.accuracyCircle = nil;
-    if (accuracy > 0) {
+    } else if (moved) {
+        self.locationPin.coordinate = coordinate;
+    }
+    if (self.accuracyCircle && (moved || self.accuracyCircle.radius != accuracy)) {
+        [self.surface removeOverlay:self.accuracyCircle];
+        self.accuracyCircle = nil;
+    }
+    if (accuracy > 0 && !self.accuracyCircle) {
         self.accuracyCircle = [BMKCircle circleWithCenterCoordinate:coordinate radius:accuracy];
         [self.surface addOverlay:self.accuracyCircle];
     }

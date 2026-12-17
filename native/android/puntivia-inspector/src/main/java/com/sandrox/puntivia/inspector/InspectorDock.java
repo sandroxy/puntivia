@@ -8,6 +8,17 @@ import android.widget.LinearLayout;
 
 /** Native labels, touch targets and a static selected state for the non-optical draw path. */
 class InspectorDock extends LinearLayout implements AutoCloseable {
+    static final class Tab extends LinearLayout {
+        Tab(android.content.Context context) {
+            super(context);
+            setOrientation(VERTICAL);
+            setGravity(Gravity.CENTER);
+        }
+
+        // Replay the native icon and caption display lists, without the hit target's background.
+        void drawLabel(Canvas canvas) { dispatchDraw(canvas); }
+    }
+
     private final Drawable highlight;
     private int selected = -1;
 
