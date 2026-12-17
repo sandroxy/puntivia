@@ -35,7 +35,7 @@ Language and appearance choices take effect immediately; the accent menu shows a
 
 The map search and map settings shortcuts stay on the map navigation stack. Zoom steps keep the center of the visible area between the toolbar and readout in place. The buttons hide while drawing or when space is limited. Map gestures continue to follow the active configuration.
 
-When viewing a current device fix, a fixed-size compass dial follows the location marker and lets map gestures pass through. The blue arc and N mark true north. The orange sector shows the device heading and disappears when that reading is unavailable. The dial hides when the map is tilted, while drawing, or when there is too little room. A brief pulse travels across the dial on the first valid fix, when location updates resume after a stale fix, or when a manual refresh succeeds.
+When viewing a current device fix, a fixed-size compass dial follows the location marker and lets map gestures pass through. The blue arc and N mark true north. The orange sector shows the device heading and disappears when that reading is unavailable. The dial hides when the map is tilted, while drawing, when a point is selected or when space is limited. With a current fix and a valid heading, a compact orange arrow then appears beside the device dot. It turns with the map and keeps its size on screen. A brief pulse travels across the dial on the first valid fix, when location updates resume after a stale fix, or when you recenter.
 
 The blue accuracy circle scales with the map according to the reported horizontal accuracy. The location marker can cover a small circle, and a large circle can extend beyond the screen. The dial and pulse sizes are independent of accuracy.
 

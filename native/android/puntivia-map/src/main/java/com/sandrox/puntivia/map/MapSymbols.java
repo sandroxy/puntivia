@@ -31,24 +31,43 @@ final class MapSymbols {
         canvas.drawCircle(13, 15, 3, paint);
         return BitmapDescriptorFactory.fromBitmap(image);
     }
-    static BitmapDescriptor heading(Context context) {
+    static BitmapDescriptor device(Context context, boolean showsHeading) {
         float scale = context.getResources().getDisplayMetrics().density;
-        Bitmap image = Bitmap.createBitmap(Math.round(36 * scale), Math.round(36 * scale), Bitmap.Config.ARGB_8888);
+        int side = 2 * Math.round((showsHeading ? 33 : 14) * scale);
+        Bitmap image = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(image);
+        canvas.translate(side / 2f, side / 2f);
         canvas.scale(scale, scale);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        Path tip = new Path();
-        tip.moveTo(18, 1);
-        tip.lineTo(12, 11);
-        tip.lineTo(24, 11);
-        tip.close();
+        // One anchor keeps the dot round and the pointer attached at every zoom and pitch.
+        paint.setColor(0xffffffff);
+        canvas.drawCircle(0, 0, 13, paint);
         paint.setColor(0xffc7522b);
-        canvas.drawPath(tip, paint);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(1);
-        paint.setColor(0xfffcfbf5);
-        canvas.drawPath(tip, paint);
+        canvas.drawCircle(0, 0, 8.65f, paint);
+        if (showsHeading) drawHeading(canvas, paint, scale);
         return BitmapDescriptorFactory.fromBitmap(image);
+    }
+
+    private static void drawHeading(Canvas canvas, Paint paint, float scale) {
+        Path tip = new Path();
+        tip.moveTo(-1.1f, -28.6f);
+        tip.quadTo(0, -30.7f, 1.1f, -28.6f);
+        tip.lineTo(8.7f, -14.8f);
+        tip.quadTo(9.5f, -13, 7.6f, -13.6f);
+        tip.lineTo(1.3f, -16.2f);
+        tip.quadTo(0, -16.7f, -1.3f, -16.2f);
+        tip.lineTo(-7.6f, -13.6f);
+        tip.quadTo(-9.5f, -13, -8.7f, -14.8f);
+        tip.close();
+        paint.setColor(0xffd65b29);
+        paint.setShadowLayer(2 * scale, 0, 0, 0x60352218);
+        canvas.drawPath(tip, paint);
+        paint.clearShadowLayer();
+        paint.setStrokeJoin(Paint.Join.ROUND);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(1.5f);
+        paint.setColor(0xfffffcf5);
+        canvas.drawPath(tip, paint);
     }
     private MapSymbols() {}
 }

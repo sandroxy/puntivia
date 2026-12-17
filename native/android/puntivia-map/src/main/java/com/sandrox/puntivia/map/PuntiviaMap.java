@@ -12,13 +12,11 @@ import android.view.ViewGroup;
 import com.baidu.mapapi.RequestAuthResultListener;
 import com.baidu.mapapi.SDKInitializer;
 import com.baidu.mapapi.map.BaiduMap;
-import com.baidu.mapapi.map.Dot;
 import com.baidu.mapapi.map.MapStatus;
 import com.baidu.mapapi.map.Circle;
 import com.baidu.mapapi.map.CircleOptions;
 import com.baidu.mapapi.map.Stroke;
 import com.sandrox.puntivia.location.LocationFix;
-import com.baidu.mapapi.map.DotOptions;
 import com.baidu.mapapi.map.MapPoi;
 import com.baidu.mapapi.map.MapStatusUpdateFactory;
 import com.baidu.mapapi.map.MapView;
@@ -70,10 +68,11 @@ public final class PuntiviaMap implements Subscription {
     private Marker marker;
     private GeoPoint selection;
     private BitmapDescriptor pinIcon;
-    private Dot locationDot, halo;
+    private Marker deviceMarker;
     private LatLng devicePosition;
     private Double deviceHeading;
-    private Marker headingTip;
+    private BitmapDescriptor dotIcon;
+    private float headingMapRotation;
     private BitmapDescriptor headingIcon;
     private Circle targetArea;
     private boolean ready;
@@ -154,11 +153,11 @@ public final class PuntiviaMap implements Subscription {
                 }
             }
             public void onMapStatusChange(MapStatus status) {
-                if (!closed) listener.onCameraChanged();
+                if (!closed) cameraChanged(status);
                 events.camera(MapEvents.Phase.CHANGE, status, null);
             }
             public void onMapStatusChangeFinish(MapStatus status) {
-                if (!closed) listener.onCameraChanged();
+                if (!closed) cameraChanged(status);
                 events.camera(MapEvents.Phase.FINISH, status, null);
             }
         });
@@ -341,7 +340,7 @@ public final class PuntiviaMap implements Subscription {
         if (marker == null) {
             pinIcon = MapSymbols.selection(surface.view.getContext());
             marker = (Marker) surface.getMap().addOverlay(new MarkerOptions().position(coordinate)
-                    .icon(pinIcon).anchor(0.5f, 1).zIndex(8));
+                    .icon(pinIcon).anchor(0.5f, 1).zIndex(12));
         } else marker.setPosition(coordinate);
         if (center) {
 
@@ -367,17 +366,15 @@ public final class PuntiviaMap implements Subscription {
         boolean moved = devicePosition == null || devicePosition.latitude != point.latitude
                 || devicePosition.longitude != point.longitude;
         devicePosition = point;
-        if (moved && headingTip != null)
-            headingTip.setPosition(point);
-        if (locationDot == null) {
-            halo = (Dot) map.addOverlay(new DotOptions().center(point).radius(dp(9)).color(0xffffffff).zIndex(5));
-            locationDot = (Dot) map.addOverlay(new DotOptions().center(point).radius(dp(6)).color(0xffc7522b).zIndex(6));
+        if (deviceMarker == null) {
+            headingMapRotation = -northAngle();
+            // Above passive geometry, below edit handles and selected pins. Keep hit testing on the map.
+            deviceMarker = (Marker) map.addOverlay(new MarkerOptions()
+                    .position(point).icon(deviceIcon()).anchor(.5f, .5f)
+                    .flat(false).clickable(false).rotate(deviceRotation()).zIndex(10));
         } else if (moved) {
-            halo.setCenter(point);
-            locationDot.setCenter(point);
+            deviceMarker.setPosition(point);
         }
-        if (deviceHeading != null && headingTip == null)
-            setDeviceHeading(deviceHeading);
         if (accuracyMeters != null && accuracyMeters > 0) {
             int radius = Math.max(1, (int) Math.round(accuracyMeters));
             if (accuracy == null) accuracy = (Circle) map.addOverlay(new CircleOptions().center(point).radius(radius)
@@ -398,30 +395,39 @@ public final class PuntiviaMap implements Subscription {
         return projection == null ? null : projection.toScreenLocation(new LatLng(point.latitude, point.longitude));
     }
 
+    private BitmapDescriptor deviceIcon() {
+        if (deviceHeading == null) {
+            if (dotIcon == null) dotIcon = MapSymbols.device(surface.view.getContext(), false);
+            return dotIcon;
+        }
+        if (headingIcon == null) headingIcon = MapSymbols.device(surface.view.getContext(), true);
+        return headingIcon;
+    }
+
+    private float deviceRotation() {
+        // Baidu rotates marker images counterclockwise. Device bearings are clockwise from north.
+        return deviceHeading == null ? 0 : headingMapRotation - deviceHeading.floatValue();
+    }
+
+    private void cameraChanged(MapStatus status) {
+        if (status != null && headingMapRotation != status.rotate) {
+            headingMapRotation = status.rotate;
+            if (deviceMarker != null && deviceHeading != null) deviceMarker.setRotate(deviceRotation());
+        }
+        listener.onCameraChanged();
+    }
+
     /** Pass null to hide the orientation tip. Bearing is clockwise from geographic north. */
     public void setDeviceHeading(Double bearing) {
         requireOpen();
         if (bearing != null && (!Double.isFinite(bearing) || bearing < 0 || bearing >= 360))
             throw new LocationProblem("invalidHeading", "map", "Bearing must be in [0, 360)");
-        Double previousHeading = deviceHeading;
+        if (java.util.Objects.equals(deviceHeading, bearing)) return;
+        boolean changeIcon = deviceHeading == null || bearing == null;
         deviceHeading = bearing;
-        if (bearing == null || devicePosition == null) {
-            if (headingTip != null)
-                headingTip.remove();
-            headingTip = null;
-        } else if (headingTip == null) {
-            if (headingIcon == null)
-                headingIcon = MapSymbols.heading(surface.view.getContext());
-            headingTip = (Marker)surface.getMap().addOverlay(new MarkerOptions()
-                                                                     .position(devicePosition)
-                                                                     .icon(headingIcon)
-                                                                     .anchor(0.5f, 0.5f)
-                                                                     .flat(true)
-                                                                     .rotate((float)-bearing)
-                                                                     .zIndex(7));
-        } else if (!bearing.equals(previousHeading)) {
-            headingTip.setRotate((float)-bearing);
-        }
+        if (deviceMarker == null) return;
+        if (changeIcon) deviceMarker.setIcon(deviceIcon());
+        deviceMarker.setRotate(deviceRotation());
     }
 
     public enum Basemap { STANDARD, SATELLITE, BLANK }
@@ -534,14 +540,15 @@ public final class PuntiviaMap implements Subscription {
         PuntiviaLocation.requireMain();
         if (closed)
             return;
+        removeDevice();
+    }
+
+    private void removeDevice() {
         devicePosition = null;
-        setDeviceHeading(null);
-        if (locationDot == null)
-            return;
-        locationDot.remove();
-        halo.remove();
+        deviceHeading = null;
+        if (deviceMarker != null) deviceMarker.remove();
         if (accuracy != null) accuracy.remove();
-        locationDot = halo = null;
+        deviceMarker = null;
         accuracy = null;
     }
 
@@ -565,8 +572,8 @@ public final class PuntiviaMap implements Subscription {
         surface.getMap().setOnPolylineClickListener(null);
         if (geocoder != null) geocoder.close();
         SDKInitializer.removeAuthResultListener(authentication);
-        if (headingTip != null)
-            headingTip.remove();
+        removeDevice();
+        if (dotIcon != null) dotIcon.recycle();
         if (headingIcon != null)
             headingIcon.recycle();
         clearPoint();

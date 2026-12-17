@@ -326,15 +326,37 @@ static PVMapEngine *engine;
             [[UIColor colorWithRed:0.78 green:0.32 blue:0.17 alpha:1] setFill];
             [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(4, 4, 12, 12)] fill];
         }];
-        UIImage *arrow = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(36, 36)]
+        UIImage *arrow = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(60, 60)]
             imageWithActions:^(UIGraphicsImageRendererContext *context) {
+                CGContextRef canvas = context.CGContext;
+                CGContextTranslateCTM(canvas, 30, 30);
                 UIBezierPath *tip = [UIBezierPath bezierPath];
-                [tip moveToPoint:CGPointMake(18, 1)]; [tip addLineToPoint:CGPointMake(12, 11)];
-                [tip addLineToPoint:CGPointMake(24, 11)]; [tip closePath];
-                [[UIColor colorWithRed:0.78 green:0.32 blue:0.17 alpha:1] setFill];
-                [tip fill]; [UIColor.whiteColor setStroke]; tip.lineWidth = 1; [tip stroke];
+                [tip moveToPoint:CGPointMake(-1.1, -25.1)];
+                [tip addQuadCurveToPoint:CGPointMake(1.1, -25.1) controlPoint:CGPointMake(0, -27.2)];
+                [tip addLineToPoint:CGPointMake(8.7, -11.3)];
+                [tip addQuadCurveToPoint:CGPointMake(7.6, -10.1) controlPoint:CGPointMake(9.5, -9.5)];
+                [tip addLineToPoint:CGPointMake(1.3, -12.7)];
+                [tip addQuadCurveToPoint:CGPointMake(-1.3, -12.7) controlPoint:CGPointMake(0, -13.2)];
+                [tip addLineToPoint:CGPointMake(-7.6, -10.1)];
+                [tip addQuadCurveToPoint:CGPointMake(-8.7, -11.3) controlPoint:CGPointMake(-9.5, -9.5)];
+                [tip closePath];
+                CGContextSaveGState(canvas);
+                CGContextSetShadowWithColor(canvas, CGSizeZero, 2, [UIColor colorWithRed:0.21 green:0.13 blue:0.09 alpha:0.38].CGColor);
+                [[UIColor colorWithRed:0.84 green:0.36 blue:0.16 alpha:1] setFill];
+                [tip fill];
+                CGContextRestoreGState(canvas);
+                [[UIColor colorWithRed:1 green:0.99 blue:0.96 alpha:1] setStroke];
+                tip.lineJoinStyle = kCGLineJoinRound;
+                tip.lineWidth = 1.5;
+                [tip stroke];
             }];
+        // Match the map's ordering for passive geometry, device position and selected pins.
+        puck.layer.zPosition = 10;
+        puck.enabled = NO;
+        puck.userInteractionEnabled = NO;
+        puck.clipsToBounds = NO;
         UIImageView *tip = [[UIImageView alloc] initWithImage:arrow];
+        tip.userInteractionEnabled = NO;
         tip.center = CGPointMake(CGRectGetMidX(puck.bounds), CGRectGetMidY(puck.bounds));
         [puck addSubview:tip];
         self.tip = tip;
@@ -356,6 +378,7 @@ static PVMapEngine *engine;
         [ink setStroke]; path.lineWidth = 2; [path stroke];
         [ink setFill]; [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(10,12,6,6)] fill];
     }];
+    pin.layer.zPosition = 12;
     pin.centerOffset = CGPointMake(0,-17);
     return pin;
 }
