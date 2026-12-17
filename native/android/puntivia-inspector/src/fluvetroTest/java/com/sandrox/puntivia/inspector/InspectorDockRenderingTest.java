@@ -25,12 +25,12 @@ import static org.junit.Assert.*;
 @SdkSuppress(minSdkVersion = 33)
 public final class InspectorDockRenderingTest {
     public static final class Surface extends Activity {
-        private InspectorDockOwner owner;
+        private InspectorGlassOwner owner;
         private InspectorViews ui;
 
         @Override protected void onCreate(Bundle state) {
             super.onCreate(state);
-            owner = new InspectorDockOwner(getWindow());
+            owner = new InspectorGlassOwner(getWindow());
             Configuration config = new Configuration(getResources().getConfiguration());
             config.uiMode = (config.uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | Configuration.UI_MODE_NIGHT_YES;
             config.setLocale(Locale.SIMPLIFIED_CHINESE);

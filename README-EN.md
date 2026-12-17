@@ -39,9 +39,12 @@ When viewing a current device fix, a fixed-size compass dial follows the locatio
 
 The blue accuracy circle scales with the map according to the reported horizontal accuracy. The location marker can cover a small circle, and a large circle can extend beyond the screen. The dial and pulse sizes are independent of accuracy.
 
-Tap a tab or drag from the selected tab and release over another tab to switch. Cancelling leaves the page unchanged. The Android dock defaults to an opaque surface with edge highlights. iOS uses system glass on iOS 26 or later, system material on earlier releases and an opaque surface with Reduce Transparency enabled.
+Tap a tab or drag from the selected tab to preview another page. The same gesture works on single-row selectors for travel mode, search area and place source. Dragging outside keeps the preview active. Release inside the original control, including its padding, to commit the preview. The enlarged lens does not extend the hit area. Releasing outside or cancelling keeps the current page or choice. When labels need more space, each option becomes a separate button.
 
-For Android development, set `puntiviaFluvetroAndroid` in `native/android/local.properties` to the Fluvetro `native/android` source build. Relative paths start at Puntivia’s `native/android` directory. Use `-PpuntiviaFluvetroAndroid=` to disable it for one build. On Android 13 and later the enhanced dock can sample ordinary Inspector pages and the hardware texture of the Baidu map. Protected windows, unavailable textures and unsupported renderers retain the opaque surface. Keep local paths and composite dependency coordinates out of published artifacts.
+The Inspector uses a local Fluvetro checkout for the dock, selectors and floating map controls. Keep `fluvetro` and `puntivia` in separate sibling directories.
+
+- On Android, set `puntiviaFluvetroAndroid=../../../fluvetro/native/android` in `native/android/local.properties`. The path is relative to Puntivia’s `native/android` directory. Android 13 and later can sample Inspector pages and the Baidu map’s hardware texture. Protected windows, unavailable textures and unsupported renderers retain an opaque surface. Omitting the setting or passing `-PpuntiviaFluvetroAndroid=` for one build selects the standalone native controls.
+- On iOS, make the sibling `fluvetro` checkout available before opening Puntivia’s Swift package. SwiftPM resolves it locally. Fluvetro uses UIKit Liquid Glass on iOS 26 and later and chooses a fallback based on system capabilities and accessibility settings.
 
 Place search, route planning and offline maps retain separate inputs. Editing search or route inputs cancels the previous request and clears its candidates without removing content already displayed on the map.
 

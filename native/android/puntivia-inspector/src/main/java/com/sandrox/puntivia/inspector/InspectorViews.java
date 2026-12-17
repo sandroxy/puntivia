@@ -27,8 +27,8 @@ final class InspectorViews {
     final InspectorPalette palette;
     final int ink, muted, accent, tint, canvas, surface, outline, controlLine, dock, dockText, selectedColor;
     final int secondaryFill, onFaceFill, destructiveFill, disabledFill, disabledInk;
-    final FrameLayout root, scene, body, mapPage, mapSlot;
-    final InspectorDockOwner dockOwner;
+    final FrameLayout root, scene, body, mapPage, mapSlot, mapBackdrop;
+    final InspectorGlassOwner glassOwner;
     final View paper;
     final InspectorToolSurface[] toolPages = new InspectorToolSurface[4];
     private final View readingFade;
@@ -65,9 +65,9 @@ final class InspectorViews {
     InspectorViews(Context context, int accentColor) {
         this(context, accentColor, null);
     }
-    InspectorViews(Context context, int accentColor, InspectorDockOwner dockOwner) {
+    InspectorViews(Context context, int accentColor, InspectorGlassOwner glassOwner) {
         this.context = context;
-        this.dockOwner = dockOwner;
+        this.glassOwner = glassOwner;
         dark = (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
         bad = dark ? 0xffef9f99 : 0xff9a302b;
@@ -105,7 +105,9 @@ final class InspectorViews {
         mapPage = new FrameLayout(context);
         mapSlot = new FrameLayout(context);
         mapSlot.setTag("puntivia.surface");
-        mapPage.addView(mapSlot, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
+        mapBackdrop = new FrameLayout(context);
+        mapBackdrop.addView(mapSlot, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
+        mapPage.addView(mapBackdrop, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
         scene = new FrameLayout(context);
         root.addView(scene, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
         scene.addView(mapPage, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
@@ -122,12 +124,12 @@ final class InspectorViews {
         blankNote.setGravity(Gravity.CENTER);
         blank.addView(blankNote);
         FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(dp(250), WRAP_CONTENT, Gravity.CENTER);
-        mapPage.addView(blank, bp);
+        mapBackdrop.addView(blank, bp);
         blank.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> positionMapNotice());
         View fade = new View(context);
         fade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[] {canvas, (canvas & 0xffffff) | 0xb3000000, canvas & 0xffffff}));
-        mapPage.addView(fade, new FrameLayout.LayoutParams(MATCH_PARENT, dp(136), Gravity.TOP));
+        mapBackdrop.addView(fade, new FrameLayout.LayoutParams(MATCH_PARENT, dp(136), Gravity.TOP));
         reticle = new InspectorReticle(this);
         mapPage.addView(reticle, new FrameLayout.LayoutParams(reticle.diameter(),reticle.diameter()));
         deviceMarker = marker("deviceMarker", pv_device_point);
@@ -144,8 +146,6 @@ final class InspectorViews {
 
         LinearLayout compass = column();
         compass.setGravity(Gravity.CENTER);
-        makeAction(compass, "north", 25, canvas);
-        InspectorMapActions.surface(this, compass);
         TextView northLabel = text(8, accent, true);
         northLabel.setText("N");
         northLabel.setGravity(Gravity.CENTER);
@@ -153,11 +153,10 @@ final class InspectorViews {
         needle = new ImageView(context);
         needle.setImageResource(R.drawable.pv_north);
         compass.addView(needle, new LinearLayout.LayoutParams(dp(13), dp(23)));
-        compass.setElevation(dp(1));
+        north = InspectorMapActions.surface(this, compass, "north");
         compassParams = new FrameLayout.LayoutParams(dp(49), dp(49), Gravity.TOP | Gravity.END);
         compassParams.rightMargin = dp(16);
-        mapPage.addView(compass, compassParams);
-        north = compass;
+        mapPage.addView(north, compassParams);
 
         Configuration viewport = context.getResources().getConfiguration();
         sideAction = viewport.orientation == Configuration.ORIENTATION_LANDSCAPE && viewport.screenWidthDp >= 540;
@@ -313,14 +312,12 @@ final class InspectorViews {
         recenterLabel = text(13, accent, true);
         recenterLabel.setPadding(dp(6), 0, 0, 0);
         target.addView(recenterLabel);
-        makeAction(target, "recenter", 24, pane);
-        InspectorMapActions.surface(this, target);
-        target.setElevation(dp(3));
+        recenter = InspectorMapActions.surface(this, target, "recenter");
         targetParams = new FrameLayout.LayoutParams(WRAP_CONTENT, dp(48), Gravity.BOTTOM | Gravity.END);
         targetParams.rightMargin = dp(16);
-        mapPage.addView(target, targetParams);
-        recenter = target;
-        target.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> mapActions.position());
+        mapPage.addView(recenter, targetParams);
+        if (glassOwner != null) glassOwner.bindMapSurfaces(this);
+        recenter.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> mapActions.position());
         toolbar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> mapActions.position());
         sheet = new SheetDetents(this);
 
@@ -337,7 +334,7 @@ final class InspectorViews {
         readingFade.setClickable(true); // Never tap through the lower edge into a hidden action.
         readingFade.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         body.addView(readingFade, new FrameLayout.LayoutParams(MATCH_PARENT, 0, Gravity.BOTTOM));
-        dockSurface = dockOwner == null ? new InspectorDock(this) : dockOwner.create(this);
+        dockSurface = glassOwner == null ? new InspectorDock(this) : glassOwner.create(this);
         dockParams = new FrameLayout.LayoutParams(dp(360), dp(64), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         root.addView(dockSurface, dockParams);
         addTab(0, pv_map, R.drawable.pv_map);
@@ -642,10 +639,16 @@ final class InspectorViews {
         v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         return v;
     }
+    RippleDrawable actionBackground(int radius, int color) {
+        return new RippleDrawable(ColorStateList.valueOf(dark ? 0x28ffffff : 0x14000000),
+                shape(color, radius, false), shape(android.graphics.Color.WHITE, radius, false));
+    }
     void makeAction(View v, String id, int radius, int color) {
+        v.setBackground(actionBackground(radius, color));
+        markAction(v, id);
+    }
+    void markAction(View v, String id) {
         v.setTag("puntivia." + id);
-        v.setBackground(
-                new RippleDrawable(ColorStateList.valueOf(dark ? 0x28ffffff : 0x14000000), shape(color, radius, false), shape(android.graphics.Color.WHITE, radius, false)));
         v.setFocusable(true);
         v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
@@ -678,6 +681,11 @@ final class InspectorViews {
         makeAction(item, new String[]{"map", "tools", "history", "application"}[i], 25, android.graphics.Color.TRANSPARENT);
         dockSurface.addView(item, new LinearLayout.LayoutParams(0, MATCH_PARENT, 1));
     }
+    void closeSurfaces() {
+        dockSurface.close();
+        for (InspectorToolSurface page : toolPages) page.closeChoices();
+    }
+
     void select(int next) {
         select(next, false);
     }
@@ -689,7 +697,6 @@ final class InspectorViews {
             body.setVisibility(visibility);
             layoutFooter();
         }
-        dockSurface.select(next);
         if (next == activeTab) return;
         activeTab = next;
         for (int i = 0; i < tab.length; i++) {
@@ -700,5 +707,6 @@ final class InspectorViews {
             ((TextView) item.getChildAt(1)).setTextColor(color);
             item.setSelected(selected);
         }
+        dockSurface.select(next);
     }
 }

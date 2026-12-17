@@ -91,7 +91,7 @@ final class InspectorToolLayout {
     }
     void heading(String title, String scope, Runnable back, String parent, boolean home, String imprint) {
         surface.showScroll();
-        page.removeAllViews();
+        surface.clearForm();
         surface.toolbarActions.clear();
         surface.pinned.removeAllViews();
         surface.scroll.scrollTo(0, 0);
@@ -369,13 +369,22 @@ final class InspectorToolLayout {
             if (names.length > 2 && measure.measureText(name) + u.dp(8) > u.dp(available) / names.length)
                 wrap = true;
         }
-        InspectorDock track = wrap ? null : u.dockOwner == null ? new InspectorDock(u) : u.dockOwner.tasks(u, names.length);
+        InspectorDock track = surface.choiceStrip("puntivia." + id, names.length, wrap);
+        if (track != null && track.getParent() == page) {
+            for (int i = 0; i < names.length; ++i) {
+                TextView button = (TextView) track.getChildAt(i);
+                button.setSelected(i == selected);
+                button.setTextColor(i == selected ? u.palette.selectedInk : u.dockText);
+            }
+            track.select(selected);
+            return;
+        }
         LinearLayout group = wrap ? u.column() : track;
         group.setTag("puntivia." + id);
         group.setElevation(0);
         group.setBaselineAligned(false);
         if (wrap) {
-            group.setBackground(InspectorOptics.material(u, InspectorOptics.Material.GLASS, 24));
+            group.setBackground(u.shape(u.dock, 24, false));
             pad(group, 4, 4);
         }
         LinearLayout strip = group;
@@ -387,7 +396,7 @@ final class InspectorToolLayout {
             }
             final int item = index;
             boolean active = index == selected;
-            TextView button = text(names[index], 13, active ? u.palette.selectedInk : u.dockText, active);
+            TextView button = text(names[index], 13, active ? u.palette.selectedInk : u.dockText, !wrap || active);
             button.setGravity(Gravity.CENTER);
             button.setMinHeight(u.dp(48));
             button.setSelected(active);
@@ -395,9 +404,11 @@ final class InspectorToolLayout {
             button.setTag("puntivia.quick." + ids[index]);
             button.setFocusable(true);
             pad(button, 3, 6);
-            button.setOnClickListener(v -> { if (!active) change.accept(item); });
+            button.setOnClickListener(v -> {
+                if (!v.isSelected()) surface.changeChoice(change, item);
+            });
             if (wrap && active) button.setBackground(u.shape(u.selectedColor, 24, false));
-            if (!active || wrap) button.setForeground(new android.graphics.drawable.RippleDrawable(
+            if (wrap) button.setForeground(new android.graphics.drawable.RippleDrawable(
                     android.content.res.ColorStateList.valueOf(u.dark ? 0x28ffffff : 0x16000000),
                     null, u.shape(android.graphics.Color.WHITE, 24, false)));
             strip.addView(button, new LinearLayout.LayoutParams(0, MATCH_PARENT, 1));

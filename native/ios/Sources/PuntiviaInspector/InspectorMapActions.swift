@@ -1,3 +1,4 @@
+import Fluvetro
 import UIKit
 
 /// The search and compass live outside the map's gesture surface. Scale controls yield to the sheet.
@@ -8,7 +9,7 @@ import UIKit
     private let plus = UIButton(type: .system)
     private let minus = UIButton(type: .system)
     private let compassSpace = UIView()
-    private var plates: [(UIVisualEffectView, UIView)] = []
+    private var plates: [(GlassSurface, UIView)] = []
 
     func install(toolbar: UIStackView, in view: UIView,
                  openSearch: @escaping () -> Void, openSettings: @escaping () -> Void,
@@ -56,13 +57,13 @@ import UIKit
     // Siblings keep the entire foreground outside the blur, including the zoom stack.
     func installBackings(north: UIButton, recenter: UIButton) {
         for control in [search, settings, north, recenter, zoom] {
-            let plate = UIVisualEffectView()
+            let plate = GlassSurface(frame: .zero)
+            plate.fallbackColor = .pvGlassSolid
             plate.isUserInteractionEnabled = false
             plate.isAccessibilityElement = false
             plate.translatesAutoresizingMaskIntoConstraints = false
             plate.isHidden = control.isHidden
-            plate.clipsToBounds = true
-            plate.layer.cornerRadius = 24
+            plate.active = !control.isHidden
             guard let container = control.superview else { preconditionFailure("Attach map controls before their backings") }
             container.insertSubview(plate, belowSubview: control)
             NSLayoutConstraint.activate([
@@ -72,15 +73,13 @@ import UIKit
                 plate.bottomAnchor.constraint(equalTo: control.bottomAnchor)
             ])
             plates.append((plate, control))
-        }
-        refreshMaterial()
-        NotificationCenter.default.addObserver(self, selector: #selector(refreshMaterial),
-            name: UIAccessibility.reduceTransparencyStatusDidChangeNotification, object: nil)
-    }
-
-    @objc private func refreshMaterial() {
-        for (plate, _) in plates {
-            InspectorGlass.apply(to: plate, solidColor: .pvGlassSolid)
+            let actions = control === zoom ? [plus, minus] : [control].compactMap { $0 as? UIButton }
+            for button in actions {
+                button.addAction(UIAction { [weak plate] _ in plate?.setPressed(true) },
+                                 for: [.touchDown, .touchDragEnter])
+                button.addAction(UIAction { [weak plate] _ in plate?.setPressed(false) },
+                                 for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
+            }
         }
     }
 
@@ -107,12 +106,12 @@ import UIKit
         settings.accessibilityLabel = t("map_settings")
         plus.accessibilityLabel = t("map_zoom_in")
         minus.accessibilityLabel = t("map_zoom_out")
-        refreshMaterial()
     }
 
     private func syncBackings() {
         for (plate, control) in plates where plate.isHidden != control.isHidden {
             plate.isHidden = control.isHidden
+            plate.active = !control.isHidden
         }
     }
 

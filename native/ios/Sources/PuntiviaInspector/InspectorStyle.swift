@@ -168,8 +168,8 @@ extension UIColor {
       let accent = control.tintColor ?? .pvAccent
       let inactive = !control.isEnabled && control.configuration?.showsActivityIndicator != true
       if !control.isEnabled { control.transform = .identity }
-      elevation(control, active: !inactive, pressed: control.isHighlighted)
-      if !elevated || !primary { control.layer.shadowOpacity = 0 }
+      if !glass { elevation(control, active: !inactive, pressed: control.isHighlighted) }
+      if glass || !elevated || !primary { control.layer.shadowOpacity = 0 }
       let idle: UIColor = onFace ? .pvOnFaceFill : .pvSecondaryFill
       let secondary: UIColor = control.isHighlighted ? .pvPressedFill : idle
       let fill: UIColor = inactive ? .pvDisabledFill : primary ? accent : glass ? .clear : secondary
@@ -188,6 +188,10 @@ extension UIColor {
         var result = attributes; result.font = text(fontSize, .semibold); result.foregroundColor = ink; return result
       }
       control.configuration = config
+    }
+    if glass {
+      button.updateConfiguration()
+      return
     }
     for (id, events, pressed) in [("puntivia.press", UIControl.Event([.touchDown, .touchDragEnter]), true),
                                  ("puntivia.release", UIControl.Event([.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit]), false)] {

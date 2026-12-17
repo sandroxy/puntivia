@@ -27,56 +27,19 @@ private struct InspectorSheetSize: PreferenceKey {
     let selected: Int
     let palette: InspectorPalette
     let choose: (Int) -> Void
-    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.colorScheme) private var scheme
 
-    func makeUIView(context: Context) -> InspectorDock {
-        let strip = InspectorDock()
-        strip.axis = .horizontal
-        strip.distribution = .fillEqually
-        strip.isLayoutMarginsRelativeArrangement = true
-        strip.layoutMargins = UIEdgeInsets(top: 4, left: 4, bottom: 4, right: 4)
-        let backing = UIVisualEffectView()
-        backing.isUserInteractionEnabled = false
-        backing.clipsToBounds = true
-        backing.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        backing.frame = strip.bounds
-        strip.addSubview(backing)
-        for index in names.indices {
-            let button = UIButton(type: .system)
-            button.tag = index
-            button.addAction(UIAction { [weak strip] _ in strip?.commit?(index) }, for: .touchUpInside)
-            strip.addArrangedSubview(button)
-        }
-        strip.installLens(above: backing)
-        return strip
-    }
+    func makeUIView(context: Context) -> InspectorDock { InspectorDock() }
 
     func updateUIView(_ strip: InspectorDock, context: Context) {
-        if let backing = strip.subviews.first(where: { $0 is UIVisualEffectView }) as? UIVisualEffectView {
-            backing.layer.cornerRadius = 28
-            InspectorGlass.apply(to: backing, solidColor: palette.dock)
-        }
+        strip.overrideUserInterfaceStyle = scheme == .dark ? .dark : .light
         strip.commit = choose
-        strip.updateLens(palette)
-        for case let button as UIButton in strip.arrangedSubviews {
-            let i = button.tag
-            var config = UIButton.Configuration.plain()
-            config.contentInsets = .zero
-            config.title = names[i]
-            config.titleTextAttributesTransformer = .init { incoming in
-                var attributes = incoming
-                attributes.font = InspectorStyle.text(13, i == selected ? .semibold : .regular)
-                return attributes
-            }
-            config.baseForegroundColor = i == selected ? palette.selectedInk : palette.dockText
-            button.configuration = config
-            button.accessibilityLabel = title
-            button.accessibilityValue = names[i]
-            button.accessibilityIdentifier = "puntivia.quick." + ids[i]
-            if i == selected { button.accessibilityTraits.insert(.selected) }
-            else { button.accessibilityTraits.remove(.selected) }
-        }
-        strip.position(at: selected, animated: strip.window != nil)
+        strip.configure(names: names, identifiers: ids.map { "puntivia.quick." + $0 },
+                        selected: selected, palette: palette, title: title)
+    }
+
+    static func dismantleUIView(_ strip: InspectorDock, coordinator: ()) {
+        strip.control.close()
     }
 }
 
@@ -116,7 +79,7 @@ private struct InspectorSheetSize: PreferenceKey {
     private var tasks: some View {
         let font = InspectorStyle.text(13, .semibold)
         let widest = names.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
-        let minimum = ceil(widest + 10) * CGFloat(names.count) + 8
+        let minimum = ceil(widest + 14) * CGFloat(names.count) + 8
         let strip = InspectorTaskStrip(title: title, names: names, ids: ids, selected: index,
                                        palette: palette, choose: selectTask)
             .frame(minWidth: minimum, maxWidth: .infinity).frame(height: max(56, ceil(font.lineHeight) + 24))
@@ -148,7 +111,7 @@ private struct InspectorSheetSize: PreferenceKey {
                     .accessibilityValue(names[item]).accessibilityAddTraits(active ? .isSelected : [])
                     .accessibilityIdentifier("puntivia.quick." + ids[item])
             }
-        }.padding(4).background(InspectorMaterial(kind: .glass, radius: 24))
+        }.padding(4).background(RoundedRectangle(cornerRadius: 24).fill(UI.color(palette.dock)))
     }
 
     var body: some View {

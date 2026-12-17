@@ -155,6 +155,12 @@ public final class InspectorWorkspaceLayoutTest {
                 ui.mapActions.camera(true, 22);
                 assertFalse(ui.mapActions.plus.isEnabled());
                 assertTrue(ui.mapActions.minus.isEnabled());
+                ui.mapActions.minus.setPressed(true);
+                assertTrue(ui.mapActions.zoom.isPressed());
+                assertFalse(ui.mapActions.plus.isPressed());
+                ui.mapActions.minus.setPressed(false);
+                assertFalse(ui.mapActions.zoom.isPressed());
+                assertFalse(ui.mapActions.zoom.isClickable());
                 ui.mapActions.camera(true, 4);
                 assertTrue(ui.mapActions.plus.isEnabled());
                 assertFalse(ui.mapActions.minus.isEnabled());

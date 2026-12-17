@@ -340,9 +340,12 @@ import SwiftUI
         positionMapNotice()
         drawingCrosshair.center = slot.convert(drawingAnchor, to: view)
         let paper = UIColor.pvCanvas.resolvedColor(with: traitCollection)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
         toolbarFade.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: toolbar.frame.maxY + 45)
         toolbarFade.colors = [paper.cgColor, paper.withAlphaComponent(0.70).cgColor, paper.withAlphaComponent(0).cgColor]
         toolbarFade.locations = [0,0.48,1]
+        CATransaction.commit()
         positionScaleControls()
         positionMapControls()
         scheduleFocus()

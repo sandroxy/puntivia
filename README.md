@@ -39,9 +39,12 @@ Puntivia 基于百度地图开放平台，为移动应用提供统一的前台�
 
 蓝色精度圈按定位结果中的水平精度绘制，随地图缩放。它可能小到被定位点遮住，也可能大到超出屏幕。刻度盘和光波的大小都与定位精度无关。
 
-底栏支持点击，也可从当前项横拖，在其他页签内松手切换。取消拖动不切换页面。Android 默认使用带反光边缘的实底。iOS 26 及以上使用系统玻璃，较早版本使用系统材质，开启降低透明度时改用实底。
+底栏和单行的出行方式、检索范围、地点来源选择条支持点击，也可从选中项横拖。拖出后仍可预览，在控件原始范围内松手才切换到预览项。内边距属于控件，透镜放大的部分不扩大命中范围。取消或在外部松手时保留原页面和选择。文字需要分行时，选项改为独立按钮。
 
-Android 开发构建可在本地 `native/android/local.properties` 设置 `puntiviaFluvetroAndroid`，指向 Fluvetro 的 `native/android` 源码构建目录。相对路径以本项目的 `native/android` 为基准。Gradle 参数 `-PpuntiviaFluvetroAndroid=` 可单次关闭。增强底栏在 Android 13 及以上可取景检查器的普通页面和百度地图的硬件纹理。受保护窗口、纹理未就绪或不支持增强渲染时保留实底。不要将本机路径或本地组合构建的依赖坐标用于发布。
+检查器使用本地 Fluvetro 源码提供底栏、选择条和地图浮动控件的材质。Android 和 iOS 开发时将 `fluvetro` 与 `puntivia` 并列放置，保持两仓独立。
+
+- Android 在 `native/android/local.properties` 设置 `puntiviaFluvetroAndroid=../../../fluvetro/native/android`，相对路径以 Puntivia 的 `native/android` 为基准。Android 13 及以上可对页面和百度地图硬件纹理取景。窗口受保护、纹理未就绪或无法增强绘制时保留实底。未配置源码或单次指定 `-PpuntiviaFluvetroAndroid=` 时只编入普通原生控件。
+- iOS 打开 Swift 包前先准备同级 `fluvetro` 仓库，SwiftPM 从该目录解析本地包。iOS 26 及以上使用 UIKit 液态玻璃，其他环境由 Fluvetro 根据系统能力和辅助功能设置选择材质。
 
 地点检索、路线规划和离线底图各自保留输入。修改检索或算路条件会取消旧请求并清除旧候选，不删除已展示的地图内容。
 

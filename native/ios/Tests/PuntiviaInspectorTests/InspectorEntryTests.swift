@@ -1,3 +1,4 @@
+import Fluvetro
 @testable import PuntiviaInspector
 import PuntiviaLocation
 import SwiftUI
@@ -53,26 +54,18 @@ final class InspectorEntryTests: XCTestCase {
         let inspector = PuntiviaInspectorController(runtime: runtime, locale: Locale(identifier: "en"))
         defer { inspector.disconnect() }
         inspector.loadViewIfNeeded()
-        let dock = try XCTUnwrap(inspector.view.subviews.first { $0.accessibilityIdentifier == "puntivia.dock" } as? UIStackView)
-        let backing = try XCTUnwrap(dock.subviews.compactMap { $0 as? UIVisualEffectView }.first)
-        let lens = try XCTUnwrap((dock as? InspectorDock)?.lens.subviews.compactMap { $0 as? UIVisualEffectView }.first)
-        XCTAssertFalse(backing.isUserInteractionEnabled)
-        if UIAccessibility.isReduceTransparencyEnabled {
-            XCTAssertNil(backing.effect)
-        } else if #available(iOS 26.0, *) {
-            XCTAssertTrue(backing.effect is UIGlassEffect)
-            XCTAssertTrue(try XCTUnwrap(lens.effect as? UIGlassEffect).isInteractive)
-            XCTAssertEqual(backing.contentView.backgroundColor?.cgColor.alpha, 0)
-        } else {
-            XCTAssertTrue(backing.effect is UIBlurEffect)
-        }
+        let dock = try XCTUnwrap(inspector.view.subviews.first { $0.accessibilityIdentifier == "puntivia.dock" } as? InspectorDock)
+        XCTAssertEqual(dock.subviews.count, 1)
+        XCTAssertTrue(dock.subviews.first === dock.control)
         for width in [CGFloat(320), 390] {
             inspector.view.frame = CGRect(x: 0, y: 0, width: width, height: 844)
             inspector.view.setNeedsLayout()
             inspector.view.layoutIfNeeded()
             XCTAssertEqual(dock.bounds.width, min(360, width - 32), accuracy: 1)
             XCTAssertEqual(dock.bounds.height, 64, accuracy: 1)
-            XCTAssertEqual(backing.frame, dock.bounds)
+            XCTAssertEqual(dock.control.frame, dock.bounds)
+            XCTAssertGreaterThan(dock.control.requiredHeight, 0)
+            XCTAssertLessThanOrEqual(CGFloat(dock.control.requiredHeight), dock.bounds.height)
             // A full-height scroll viewport can still be hidden by an opaque
             // overlay. Check the actual reading mask as well as the viewport.
             let layers = inspector.view.subviews.flatMap { $0.layer.sublayers ?? [] }
@@ -83,11 +76,13 @@ final class InspectorEntryTests: XCTestCase {
             let stops = try XCTUnwrap(fade.colors as? [CGColor])
             XCTAssertEqual(stops.first?.alpha, 0)
             XCTAssertTrue(stops.allSatisfy { $0.alpha < 0.65 })
-            XCTAssertEqual(dock.arrangedSubviews.count, 4)
-            for (index, view) in dock.arrangedSubviews.enumerated() {
-                let button = try XCTUnwrap(view as? UIButton)
-                XCTAssertFalse(button.configuration?.title?.isEmpty ?? true)
-                XCTAssertNotNil(button.configuration?.image)
+            let buttons = dock.control.subviews.compactMap { $0 as? UIButton }
+            XCTAssertEqual(buttons.count, 4)
+            for button in buttons {
+                let index = button.tag
+                XCTAssertFalse(button.currentTitle?.isEmpty ?? true)
+                XCTAssertNotNil(button.currentImage)
+                XCTAssertEqual(button.accessibilityIdentifier, "puntivia." + ["map", "tools", "history", "application"][index] + "Tab")
                 XCTAssertEqual(button.accessibilityTraits.contains(.selected), index == inspector.selectedIndex)
                 XCTAssertGreaterThanOrEqual(button.bounds.width, 44)
                 XCTAssertGreaterThanOrEqual(button.bounds.height, 44)
@@ -96,7 +91,26 @@ final class InspectorEntryTests: XCTestCase {
         }
     }
 
-    @MainActor func testDockCommitsOnlyAfterReleasingInsideADifferentTab() throws {
+    @MainActor func testDockFitsEnglishAccessibilityTextAtCompactWidth() throws {
+        guard #available(iOS 17, *) else { throw XCTSkip("Per-view trait overrides require iOS 17") }
+        let runtime = try PuntiviaLocation.configure()
+        let inspector = PuntiviaInspectorController(runtime: runtime, locale: Locale(identifier: "en"))
+        defer { inspector.disconnect() }
+        inspector.loadViewIfNeeded()
+        inspector.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+        inspector.view.frame = CGRect(x: 0, y: 0, width: 320, height: 640)
+        inspector.view.setNeedsLayout()
+        inspector.view.layoutIfNeeded()
+        let dock = try XCTUnwrap(inspector.view.subviews.compactMap { $0 as? InspectorDock }.first)
+        XCTAssertGreaterThan(dock.control.requiredHeight, 0)
+        XCTAssertLessThanOrEqual(CGFloat(dock.control.requiredHeight), dock.bounds.height)
+        for case let button as UIButton in dock.control.subviews {
+            XCTAssertGreaterThanOrEqual(button.bounds.height, 44)
+            XCTAssertEqual(button.center.y, dock.bounds.midY, accuracy: 1)
+        }
+    }
+
+    @MainActor func testDockFollowsHostAndNativeActionsWithoutChangingConsent() throws {
         let runtime = try PuntiviaLocation.configure()
         let inspector = PuntiviaInspectorController(runtime: runtime)
         inspector.loadViewIfNeeded()
@@ -104,23 +118,24 @@ final class InspectorEntryTests: XCTestCase {
         inspector.view.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
         inspector.view.layoutIfNeeded()
         let dock = try XCTUnwrap(inspector.view.subviews.compactMap { $0 as? InspectorDock }.first)
-        let start = dock.arrangedSubviews[1].frame
-        let last = dock.arrangedSubviews[3].frame
-        dock.beginPreview()
-        dock.preview(500)
-        XCTAssertEqual(dock.lens.frame.maxX, last.maxX, accuracy: 1)
+        let buttons = dock.control.subviews.compactMap { $0 as? UIButton }
+        let map = try XCTUnwrap(buttons.first { $0.accessibilityIdentifier == "puntivia.mapTab" })
+        let settings = try XCTUnwrap(buttons.first { $0.accessibilityIdentifier == "puntivia.applicationTab" })
+        XCTAssertEqual(dock.control.selectedIndex, 1)
+        dock.control.setPresented(false)
+        settings.sendActions(for: .primaryActionTriggered)
         XCTAssertEqual(inspector.selectedIndex, 1)
-        dock.finish(at: nil)
-        XCTAssertEqual(dock.lens.frame.minX, start.minX, accuracy: 1)
-        dock.beginPreview()
-        dock.preview(150)
-        dock.finish(at: CGPoint(x: last.midX, y: -24))
-        XCTAssertEqual(inspector.selectedIndex, 1)
-        dock.beginPreview()
-        dock.preview(150)
-        dock.finish(at: CGPoint(x: last.midX, y: last.midY))
+        dock.control.setPresented(true)
+        settings.sendActions(for: .primaryActionTriggered)
         XCTAssertEqual(inspector.selectedIndex, 3)
-        XCTAssertEqual(dock.lens.frame.minX, last.minX, accuracy: 1)
+        XCTAssertEqual(dock.control.selectedIndex, 3)
+        inspector.selectTab(0)
+        XCTAssertEqual(dock.control.selectedIndex, 0)
+        inspector.openMapPreferences()
+        XCTAssertFalse(inspector.mapIsVisible)
+        map.sendActions(for: .primaryActionTriggered)
+        XCTAssertTrue(inspector.mapIsVisible)
+        XCTAssertEqual(dock.control.selectedIndex, 0)
         XCTAssertFalse(runtime.hasConsent)
     }
 
@@ -173,7 +188,7 @@ final class InspectorEntryTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(options.frame.width, 48)
             XCTAssertFalse(options.frame.intersects(search.frame))
             for button in [search, options] {
-                let glass = try XCTUnwrap(toolbar.subviews.compactMap { $0 as? UIVisualEffectView }
+                let glass = try XCTUnwrap(toolbar.subviews.compactMap { $0 as? GlassSurface }
                     .first { $0.frame == button.frame })
                 XCTAssertFalse(glass.isUserInteractionEnabled)
                 XCTAssertLessThan(try XCTUnwrap(toolbar.subviews.firstIndex(of: glass)),

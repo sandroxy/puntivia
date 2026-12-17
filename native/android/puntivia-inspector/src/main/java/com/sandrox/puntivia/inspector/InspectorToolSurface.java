@@ -15,6 +15,53 @@ final class InspectorToolSurface extends LinearLayout {
     final InspectorToolbarActions toolbarActions;
     private final InspectorViews ui;
     private ListView list;
+    private InspectorDock choices;
+    private boolean changingChoice;
+
+    // A selection rebuilds the form synchronously. Keep the same control attached
+    // while replacing its siblings so Fluvetro can finish the release.
+    void changeChoice(java.util.function.IntConsumer change, int item) {
+        changingChoice = true;
+        try { change.accept(item); }
+        finally {
+            if (changingChoice && choices != null) {
+                content.removeView(choices);
+                closeChoices();
+            }
+            changingChoice = false;
+        }
+    }
+
+    void clearForm() {
+        if (!changingChoice || choices == null || choices.getParent() != content) {
+            closeChoices();
+            content.removeAllViews();
+            return;
+        }
+        for (int i = content.getChildCount() - 1; i >= 0; --i) {
+            if (content.getChildAt(i) != choices) content.removeViewAt(i);
+        }
+    }
+
+    InspectorDock choiceStrip(String tag, int count, boolean wrap) {
+        changingChoice = false;
+        if (choices != null) {
+            if (!wrap && tag.equals(choices.getTag()) && choices.getChildCount() == count) {
+                choices.bringToFront();
+                return choices;
+            }
+            content.removeView(choices);
+            closeChoices();
+        }
+        if (!wrap) choices = ui.glassOwner == null ? new InspectorDock(ui) : ui.glassOwner.tasks(ui, count);
+        return choices;
+    }
+
+    void closeChoices() {
+        if (choices != null) choices.close();
+        choices = null;
+    }
+
     private int cover;
     static final class ReadingPosition {
         final int row, top;

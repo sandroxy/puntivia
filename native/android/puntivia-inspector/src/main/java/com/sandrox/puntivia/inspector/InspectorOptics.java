@@ -7,7 +7,7 @@ import android.widget.TextView;
 
 /** The light belongs to the page or material, independently of the user's action colour. */
 final class InspectorOptics {
-    enum Material { CANVAS, FACE, GLASS, BOOKMARK }
+    enum Material { CANVAS, FACE, BOOKMARK }
     enum Mark { GAUGE, GRID, PIN, PATH, SHAPES, GLOBE, BLOCKS, RADIUS, POINT, LINE, POLYGON, CIRCLE }
     /** A one-pixel divider does not change the layout or the touchable width. */
     static Drawable rule(int color, int thickness) {
@@ -37,7 +37,6 @@ final class InspectorOptics {
 
     static int canvasBottom(boolean dark) { return dark ? 0xff0c171b : 0xffd7e4e6; }
 
-    /** Stable high-contrast glass backing for hosts without validated background sampling. */
     static Drawable material(InspectorViews u, Material type, int radius) {
         return material(u, type, radius, null);
     }
@@ -51,22 +50,20 @@ final class InspectorOptics {
                 rect.set(b);
                 if (b.isEmpty()) return;
                 float w = b.width(), h = b.height();
-                boolean dark = u.dark, canvas = type == Material.CANVAS, glass = type == Material.GLASS;
+                boolean dark = u.dark, canvas = type == Material.CANVAS;
                 int[] colors;
                 if (canvas) colors = dark ? new int[]{0xff142225,0xff111e22,canvasBottom(true)}
                                          : new int[]{0xfff6f3e7,0xffe6ebe6,canvasBottom(false)};
                 else if (type == Material.FACE) colors = dark ? new int[]{0xff2b4039,0xff233a34,0xff2d3d33}
                                          : new int[]{0xffe6f0e6,0xffd3e3da,0xffd2dfd3};
-                else if (glass) colors = dark ? new int[]{0xff223236,0xff142126,0xff1b2b2d}
-                                         : new int[]{0xfff5f7f1,0xffe4eeeb,0xffedf2ee};
                 else colors = dark ? new int[]{0xff203035,0xff152326,0xff101d20}
                                    : new int[]{0xfff9f9ef,0xffedf3ee,0xffe2ece7};
                 base = new LinearGradient(0,0,canvas ? 0 : w*.52f,h,colors,null,Shader.TileMode.CLAMP);
                 int tint = dark ? 0x20e5d2a7 : 0x80ffffff;
                 light = new RadialGradient(canvas ? 0 : w*.94f,0,canvas ? w*.74f : w*.65f,
                         canvas ? (dark ? 0x1ab6b79f : 0x7ffff9dd) : tint, tint & 0x00ffffff,Shader.TileMode.CLAMP);
-                edge = new LinearGradient(0,0,w*.23f,h,new int[]{glass ? 0xbfffffff : (dark ? 0x8be5d2a7 : 0xcfffffff),
-                    dark ? 0x465f7773 : 0x557c9189,glass ? 0x99ffffff : u.outline},null,Shader.TileMode.CLAMP);
+                edge = new LinearGradient(0,0,w*.23f,h,new int[]{dark ? 0x8be5d2a7 : 0xcfffffff,
+                    dark ? 0x465f7773 : 0x557c9189,u.outline},null,Shader.TileMode.CLAMP);
             }
             @Override public void draw(Canvas c) {
                 if (rect.isEmpty()) return;

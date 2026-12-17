@@ -78,7 +78,6 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     private var askedConsent = false, presentingConsent = false, askedAuthorization = false
     private var diagnostics: Subscription?, consent: Subscription?
     private let dock = InspectorDock()
-    private let dockMaterial = UIVisualEffectView()
     private lazy var dockClearance = dock.bottomAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -8)
     private let readingEdge = UIView()
     private let readingFade = CAGradientLayer()
@@ -93,7 +92,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     private lazy var historyNavigation = UINavigationController(rootViewController: InspectorToolsScreen(owner: self, page: .history))
     private lazy var settingsNavigation = UINavigationController(rootViewController: InspectorToolsScreen(owner: self, page: .application))
     private let tabNames = ["map", "tools", "history", "application"]
-    private let tabIcons = ["map", "tools", "history", "settings"]
+    private lazy var tabIcons = ["map", "tools", "history", "settings"].map { InspectorStyle.icon($0, size: 18) }
     private var toolScreens: [InspectorToolsScreen] {
         [mapNavigation, navigation, historyNavigation, settingsNavigation].flatMap { $0.viewControllers.compactMap { $0 as? InspectorToolsScreen } }
     }
@@ -126,6 +125,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     public override func viewDidLoad() {
         super.viewDidLoad()
         overrideUserInterfaceStyle = display.appearance
+        view.backgroundColor = .pvCanvas
         view.tintColor = display.accent
         askedConsent = runtime.hasConsent || !(policy?.offerConsentOnLaunch() ?? false)
         delegate = self
@@ -142,34 +142,9 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         if #available(iOS 18.0, *) { mode = .tabBar }
         if #available(iOS 26.0, *) { tabBarMinimizeBehavior = .never }
         if #available(iOS 18.0, *) { setTabBarHidden(true, animated: false) } else { tabBar.isHidden = true }
-        dock.axis = .horizontal
-        dock.distribution = .fillEqually
-        dock.isLayoutMarginsRelativeArrangement = true
-        dock.layoutMargins = .init(top: 4, left: 4, bottom: 4, right: 4)
-        dock.backgroundColor = display.palette.dock
-        dock.layer.cornerRadius = 32
-        dockMaterial.isUserInteractionEnabled = false
-        dockMaterial.layer.cornerRadius = 32
-        dockMaterial.clipsToBounds = true
-        dockMaterial.translatesAutoresizingMaskIntoConstraints = false
-        dock.layer.shadowColor = UIColor.black.cgColor
-        dock.layer.shadowRadius = 6
-        dock.layer.shadowOffset = CGSize(width: 0, height: 2)
         dock.translatesAutoresizingMaskIntoConstraints = false
         dock.accessibilityIdentifier = "puntivia.dock"
-        for (index, id) in tabNames.enumerated() {
-            let tab = UIButton(type: .system)
-            tab.tag = index
-            tab.accessibilityIdentifier = "puntivia." + id + "Tab"
-            tab.addTarget(self, action: #selector(selectPanel(_:)), for: .touchUpInside)
-            dock.addArrangedSubview(tab)
-        }
-        dock.insertSubview(dockMaterial, at: 0)
-        dock.installLens(above: dockMaterial)
         dock.commit = { [weak self] index in self?.selectTab(index) }
-        NotificationCenter.default.addObserver(self, selector: #selector(updateDockMaterial),
-            name: UIAccessibility.reduceTransparencyStatusDidChangeNotification, object: nil)
-        updateDockMaterial()
         readingFade.name = "puntivia.readingFade"
         readingEdge.layer.addSublayer(readingFade)
         view.addSubview(readingEdge)
@@ -178,10 +153,6 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
             dock.widthAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.widthAnchor, constant: -32),
             dock.heightAnchor.constraint(equalToConstant: InspectorDock.barHeight),
             dock.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
-            dockMaterial.topAnchor.constraint(equalTo: dock.topAnchor),
-            dockMaterial.bottomAnchor.constraint(equalTo: dock.bottomAnchor),
-            dockMaterial.leadingAnchor.constraint(equalTo: dock.leadingAnchor),
-            dockMaterial.trailingAnchor.constraint(equalTo: dock.trailingAnchor),
             dockClearance,
             dock.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor, constant: -23),
         ])
@@ -205,9 +176,6 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         NotificationCenter.default.addObserver(
             self, selector: #selector(sleepUI), name: UIApplication.willResignActiveNotification, object: nil)
     }
-    @objc private func selectPanel(_ sender: UIButton) {
-        selectTab(sender.tag)
-    }
     func selectTab(_ index: Int) {
         if index == 0 { mapNavigation.popToRootViewController(animated: false) }
         guard index != selectedIndex else { return }
@@ -217,45 +185,30 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         selectedIndex = index
         refresh()
     }
-    @objc private func updateDockMaterial() {
-        let solid = UIAccessibility.isReduceTransparencyEnabled
-        dock.backgroundColor = solid ? display.palette.dock : .clear
-        InspectorGlass.apply(to: dockMaterial, solidColor: display.palette.dock)
-        dock.updateLens(display.palette)
-    }
     private func updateDock() {
-        guard lastPanel != selectedIndex else { return }
-        let animate = lastPanel != nil && dock.window != nil && !UIAccessibility.isReduceMotionEnabled
+        guard dock.control.status != "CLOSED", lastPanel != selectedIndex else { return }
         lastPanel = selectedIndex
-        updateDockMaterial()
         updateReadingFade()
-        positionSelection(animated: animate)
-        for case let tab as UIButton in dock.arrangedSubviews {
-            let active = selectedIndex == tab.tag
-            let ink = (active ? display.palette.selectedInk : display.palette.dockText).resolvedColor(with: traitCollection)
-            var config = UIButton.Configuration.plain()
-            config.cornerStyle = .capsule
-            config.title = copy(tabNames[tab.tag])
-            config.image = InspectorStyle.icon(tabIcons[tab.tag], size: 18)
-            config.titleTextAttributesTransformer = .init { attributes in
-                var value = attributes
-                value.font = InspectorStyle.text(12, .semibold)
-                value.foregroundColor = ink
-                return value
+        dock.configure(names: tabNames.map { copy($0) },
+                       identifiers: tabNames.map { "puntivia." + $0 + "Tab" },
+                       selected: selectedIndex, palette: display.palette,
+                       icons: tabIcons)
+        // A second tap on Map returns from its search or settings page. A change
+        // of tab already does that in selectTab, so never dispatch it twice.
+        if let map = dock.control.subviews.first(where: { $0.accessibilityIdentifier == "puntivia.mapTab" }) as? UIButton {
+            let action = UIAction(identifier: UIAction.Identifier("puntivia.returnToMap")) { [weak self] _ in
+                guard let self, self.selectedIndex == 0, !self.mapIsVisible else { return }
+                self.mapNavigation.popToRootViewController(animated: false)
             }
-            config.titleLineBreakMode = .byClipping
-            config.contentInsets = .init(top: 4, leading: 3, bottom: 4, trailing: 3)
-            config.preferredSymbolConfigurationForImage = .init(pointSize: 15)
-            config.imagePlacement = .top
-            config.imagePadding = 3
-            config.baseForegroundColor = ink
-            config.imageColorTransformer = .init { _ in ink }
-            tab.tintAdjustmentMode = .normal
-            tab.configuration = config
-            tab.titleLabel?.numberOfLines = 1
-            tab.titleLabel?.adjustsFontSizeToFitWidth = true
-            tab.titleLabel?.minimumScaleFactor = 0.75
-            tab.accessibilityTraits = active ? [.button, .selected] : .button
+            map.addAction(action, for: .primaryActionTriggered)
+        }
+    }
+
+    public override func traitCollectionDidChange(_ previous: UITraitCollection?) {
+        super.traitCollectionDidChange(previous)
+        if isViewLoaded, dock.superview != nil, previous?.userInterfaceStyle != traitCollection.userInterfaceStyle {
+            lastPanel = nil
+            updateDock()
         }
     }
     var inheritedStyle: UIUserInterfaceStyle {
@@ -270,9 +223,6 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         updateDock()
         mapScreen.updateDisplay()
         toolScreens.forEach { $0.refreshValues() }
-    }
-    private func positionSelection(animated: Bool) {
-        dock.position(at: selectedIndex, animated: animated)
     }
     func bottomCover(at viewportBottom: CGFloat) -> CGFloat {
         guard let window = view.window else { return max(23, view.safeAreaInsets.bottom + 8) + InspectorDock.barHeight }
@@ -302,10 +252,6 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     }
     public override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        dock.layer.shadowOpacity = UIAccessibility.isReduceTransparencyEnabled ? 0 : 0.08
-        dock.layer.shadowPath = UIBezierPath(roundedRect: dock.bounds, cornerRadius: 32).cgPath
-        dock.layoutIfNeeded()
-        positionSelection(animated: false)
         view.bringSubviewToFront(dock)
         updateReadingFade()
     }
@@ -332,6 +278,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     public func disconnect() {
         toolScreens.forEach { $0.detachContent() }
         sleepUI()
+        dock.control.close()
         fences.stop(reason: "hostClosed")
         backgroundTask.stop(reason: "background_host_ended")
         offlineMaps.close()
@@ -362,12 +309,14 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     @objc private func wake() {
         guard viewIfLoaded?.window != nil else { return }
         foreground = true
+        dock.control.setPresented(true)
         queryServices()
         refresh()
     }
     @objc private func sleepUI() {
         backgroundTask.save(force: true)
         foreground = false
+        dock.control.setPresented(false)
         checkingServices += 1
         services = nil
         mapScreen.suspend()

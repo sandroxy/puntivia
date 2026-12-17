@@ -5,6 +5,8 @@ let indoor = false
 let navigation = false
 let vendor = "native/ios/Vendor/"
 let sources = "native/ios/Sources/"
+// Optional SDK variants live two levels below the repository root.
+let fluvetro = (indoor || navigation) ? "../../../fluvetro" : "../fluvetro"
 let package = Package(
     name: "Puntivia",
     defaultLocalization: "en",
@@ -14,7 +16,7 @@ let package = Package(
         .library(name: "PuntiviaMap", targets: ["PuntiviaMap"]),
         .library(name: "PuntiviaInspector", targets: ["PuntiviaInspector"])
     ] + (navigation ? [.library(name: "PuntiviaNavigation", targets: ["PuntiviaNavigation"])] : []),
-    dependencies: indoor ? [.package(path: "ZipArchive")] : [],
+    dependencies: [.package(path: fluvetro)] + (indoor ? [.package(path: "ZipArchive")] : []),
     targets: [
         .binaryTarget(name: "BMKLocationKit", path: vendor + "BMKLocationKit.xcframework"),
         .binaryTarget(name: "BaiduMapAPI_Base", path: vendor + "BaiduMapAPI_Base.xcframework"),
@@ -35,9 +37,9 @@ let package = Package(
                     .linkedLibrary("sqlite3"), .linkedLibrary("c++"), .linkedLibrary("z")
                 ]),
         .target(name: "PuntiviaMap", dependencies: ["PuntiviaLocation", "BaiduMapDriver", "BaiduMapAPI_Search", "BaiduMapAPI_Map", "BaiduMapAPI_Utils"], path: sources + "PuntiviaMap"),
-        .target(name: "PuntiviaInspector", dependencies: ["PuntiviaLocation", "PuntiviaMap", "BaiduMapAPI_Base", "BaiduMapAPI_Map", "BaiduMapAPI_Search", "BaiduMapAPI_Utils"], path: sources + "PuntiviaInspector",
+        .target(name: "PuntiviaInspector", dependencies: [.product(name: "Fluvetro", package: "fluvetro"), "PuntiviaLocation", "PuntiviaMap", "BaiduMapAPI_Base", "BaiduMapAPI_Map", "BaiduMapAPI_Search", "BaiduMapAPI_Utils"], path: sources + "PuntiviaInspector",
                 resources: [.process("Resources")]),
-        .testTarget(name: "PuntiviaInspectorTests", dependencies: ["PuntiviaInspector", "PuntiviaLocation"], path: "native/ios/Tests/PuntiviaInspectorTests"),
+        .testTarget(name: "PuntiviaInspectorTests", dependencies: ["PuntiviaInspector", "PuntiviaLocation", .product(name: "Fluvetro", package: "fluvetro")], path: "native/ios/Tests/PuntiviaInspectorTests"),
         .target(name: "BaiduNavigationPlanning", path: sources + "BaiduNavigationPlanning"),
         .testTarget(name: "PuntiviaMapTests", dependencies: ["PuntiviaMap", "BaiduMapDriver", "BaiduNavigationPlanning"], path: "native/ios/Tests/PuntiviaMapTests"),
         .testTarget(name: "PuntiviaLocationTests", dependencies: ["PuntiviaLocation", "BaiduLocationDriver"], path: "native/ios/Tests/PuntiviaLocationTests")

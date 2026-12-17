@@ -11,10 +11,9 @@ import android.widget.TextView;
 
 import static com.sandrox.puntivia.inspector.R.string.*;
 
-/** Map controls have opaque optical backing. The map itself is never a recording source. */
+/** Physical buttons and accessibility stay on the same target in both rendering modes. */
 final class InspectorMapActions {
-    final LinearLayout search, zoom;
-    final ImageView settings;
+    final View search, zoom, settings;
     final TextView plus, minus;
     private final InspectorViews ui;
     private final View compassSpace;
@@ -23,75 +22,86 @@ final class InspectorMapActions {
 
     InspectorMapActions(InspectorViews ui) {
         this.ui = ui;
-        search = ui.row();
-        search.setPadding(ui.dp(14), 0, ui.dp(12), 0);
-        search.addView(ui.icon(R.drawable.pv_input_search, ui.ink), ui.square(18));
+        LinearLayout field = ui.row();
+        field.setPadding(ui.dp(14), 0, ui.dp(12), 0);
+        field.addView(ui.icon(R.drawable.pv_input_search, ui.ink), ui.square(18));
         TextView prompt = ui.text(14, ui.ink, false);
         prompt.setText(pv_map_search_action);
         prompt.setPadding(ui.dp(9), 0, 0, 0);
         prompt.setMaxLines(1);
         prompt.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        search.addView(prompt, new LinearLayout.LayoutParams(0, -2, 1));
-        ui.makeAction(search, "mapSearch", 24, ui.dock);
+        field.addView(prompt, new LinearLayout.LayoutParams(0, -2, 1));
+        search = surface(ui, field, "mapSearch");
         search.setContentDescription(ui.s(pv_map_search_action));
-        surface(ui, search);
         ui.toolbar.addView(search, new LinearLayout.LayoutParams(0, ui.dp(48), 1));
-        settings = ui.icon(R.drawable.pv_layer, ui.ink);
-        settings.setPadding(ui.dp(11), ui.dp(11), ui.dp(11), ui.dp(11));
+        ImageView layers = ui.icon(R.drawable.pv_layer, ui.ink);
+        layers.setPadding(ui.dp(11), ui.dp(11), ui.dp(11), ui.dp(11));
+        settings = surface(ui, layers, "mapOptions");
         settings.setContentDescription(ui.s(pv_map_settings));
-        ui.makeAction(settings, "mapOptions", 24, ui.dock);
-        surface(ui, settings);
         LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48));
         size.leftMargin = ui.dp(8);
         ui.toolbar.addView(settings, size);
         compassSpace = new View(ui.context);
         ui.toolbar.addView(compassSpace, new LinearLayout.LayoutParams(ui.dp(57), 1));
-        zoom = ui.column();
-        surface(ui, zoom);
-        plus = step("+", pv_map_zoom_in, "mapZoomIn");
+        // Both buttons retain their own click semantics. Only the shared surface
+        // reacts to pressure, using the children's native drawable states.
+        LinearLayout steps = new LinearLayout(ui.context) {
+            @Override public void childDrawableStateChanged(View child) {
+                super.childDrawableStateChanged(child);
+                if (!(getParent() instanceof View) || (child != plus && child != minus)) return;
+                View surface = (View) getParent();
+                boolean pressed = plus.isPressed() || minus.isPressed();
+                if (pressed != surface.isPressed()) surface.setPressed(pressed);
+            }
+        };
+        steps.setOrientation(LinearLayout.VERTICAL);
+        plus = step(steps, "+", pv_map_zoom_in, "mapZoomIn");
         View divider = new View(ui.context);
         divider.setBackgroundColor(ui.outline);
         LinearLayout.LayoutParams line = new LinearLayout.LayoutParams(-1, 1);
         line.leftMargin = line.rightMargin = ui.dp(9);
-        zoom.addView(divider, line);
-        minus = step("−", pv_map_zoom_out, "mapZoomOut");
+        steps.addView(divider, line);
+        minus = step(steps, "−", pv_map_zoom_out, "mapZoomOut");
+        zoom = surface(ui, steps, null);
         bounds = new FrameLayout.LayoutParams(ui.dp(48), -2, Gravity.END | Gravity.TOP);
         bounds.rightMargin = ui.dp(16);
         zoom.setVisibility(View.GONE);
         ui.mapPage.addView(zoom, bounds);
     }
 
-    static void surface(InspectorViews ui, View item) {
-        surface(ui, item, InspectorOptics.material(ui, InspectorOptics.Material.GLASS, 24));
+    static View surface(InspectorViews ui, View content, String action) {
+        FrameLayout plate = ui.glassOwner == null ? new FrameLayout(ui.context) : ui.glassOwner.mapSurface(ui);
+        plate.addView(content, new FrameLayout.LayoutParams(-1, -1));
+        if (action != null) {
+            content.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            ui.makeAction(plate, action, 24, ui.dock);
+        } else {
+            // The zoom pair owns two distinct action targets in one non-clickable surface.
+            plate.setBackground(ui.actionBackground(24, ui.dock));
+        }
+        return plate;
     }
 
     static void drawingAction(InspectorViews ui, TextView item) {
         InspectorActionButton.style(item, ui, false, false, 24, InspectorActionButton.Elevation.NAVIGATION);
-        // Only enabled actions use the map material. Disabled actions keep their neutral fill.
+        // Disabled drawing actions keep their native disabled appearance.
         Drawable action = item.getBackground();
         item.setBackground(null);
         StateListDrawable states = new StateListDrawable();
         states.addState(new int[]{-android.R.attr.state_enabled}, action);
-        states.addState(android.util.StateSet.WILD_CARD, InspectorOptics.material(ui, InspectorOptics.Material.GLASS, 24));
-        surface(ui, item, states);
-    }
-
-    private static void surface(InspectorViews ui, View item, Drawable background) {
-        item.setForeground(new android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(ui.dark ? 0x28ffffff : 0x14000000),
-                null, ui.shape(android.graphics.Color.WHITE, 24, false)));
-        item.setBackground(background);
+        states.addState(android.util.StateSet.WILD_CARD, ui.shape(ui.dock, 24, false));
+        item.setBackground(states);
         item.setClipToOutline(true);
         item.setElevation(ui.dp(2));
     }
 
-    private TextView step(String symbol, int label, String tag) {
+    private TextView step(LinearLayout steps, String symbol, int label, String tag) {
         TextView button = ui.text(23, ui.ink, false);
         button.setText(symbol);
         button.setGravity(Gravity.CENTER);
         button.setContentDescription(ui.s(label));
-        ui.makeAction(button, tag, 24, android.graphics.Color.TRANSPARENT);
-        zoom.addView(button, ui.square(48));
+        ui.markAction(button, tag);
+        steps.addView(button, ui.square(48));
         return button;
     }
 

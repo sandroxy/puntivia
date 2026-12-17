@@ -5,19 +5,23 @@ import android.graphics.Canvas;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.Window;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
 import com.sandrox.fluvetro.GlassAppearance;
+import com.sandrox.fluvetro.GlassLayout;
 import com.sandrox.fluvetro.GlassSelection;
 import com.sandrox.fluvetro.GlassSession;
 import com.sandrox.fluvetro.RecordingBudget;
 import com.sandrox.fluvetro.ViewBackdrop;
 
 /** One session for the activity, including locale and appearance rebinds. */
-final class InspectorDockOwner implements AutoCloseable {
+final class InspectorGlassOwner implements AutoCloseable {
     private final Window window;
     private final GlassSession session;
-    InspectorDockOwner(Window window) {
+    private final java.util.List<GlassLayout> mapActions = new java.util.ArrayList<>();
+    private ViewBackdrop mapBackdrop;
+    InspectorGlassOwner(Window window) {
         this.window = window;
         session = new GlassSession(window.getContext());
     }
@@ -35,12 +39,32 @@ final class InspectorDockOwner implements AutoCloseable {
         return new OpticalDock(ui, session, window, count, true);
     }
 
+    FrameLayout mapSurface(InspectorViews ui) {
+        if (mapBackdrop == null) mapBackdrop = new ViewBackdrop(ui.mapBackdrop, window, ui.canvas, true);
+        GlassLayout surface = new GlassLayout(ui.context, session, mapBackdrop,
+                new GlassAppearance(ui.dark, ui.ink, ui.ink));
+        surface.material().setPreserveContentColors(true);
+        mapActions.add(surface);
+        return surface;
+    }
+
+    // The toolbar and every control must already belong to the map's view tree.
+    void bindMapSurfaces(InspectorViews ui) {
+        for (GlassLayout surface : mapActions) surface.material().setOverflow(ui.mapPage, ui.mapPage);
+    }
+
+    void releaseMapSurfaces() {
+        for (GlassLayout surface : mapActions) surface.close();
+        mapActions.clear();
+        mapBackdrop = null;
+    }
+
     void foreground(boolean active) { session.setEnabled(active); }
-    @Override public void close() { session.close(); }
+    @Override public void close() { releaseMapSurfaces(); session.close(); }
 
     private static final class OpticalDock extends InspectorDock {
         private final GlassSelection material;
-        private boolean closed, opticalGesture;
+        private boolean closed;
         OpticalDock(InspectorViews ui, GlassSession session, Window window, int count, boolean inline) {
             super(ui);
             // The scene excludes this dock. Fluvetro checks the map texture's window,
@@ -48,7 +72,8 @@ final class InspectorDockOwner implements AutoCloseable {
             ViewBackdrop backdrop = new ViewBackdrop(inline ? ui.paper : ui.scene, window, ui.canvas, !inline);
             material = new GlassSelection(this, session, backdrop,
                     new GlassAppearance(ui.dark, ui.dockText, ui.palette.selectedInk),
-                    count, true, this::drawLabel);
+                    count, inline, this::drawLabel);
+            material.setDragReleasePolicy(GlassSelection.DragReleasePolicy.INSIDE);
             if (!inline) material.setPriority(RecordingBudget.Priority.HIGH);
         }
         private void drawLabel(Canvas canvas, int index) {
@@ -67,7 +92,6 @@ final class InspectorDockOwner implements AutoCloseable {
         @Override void select(int index) {
             super.select(index);
             if (closed) return;
-            material.inkChanged();
             material.syncSelection(index);
         }
         @Override public void draw(Canvas canvas) {
@@ -75,21 +99,11 @@ final class InspectorDockOwner implements AutoCloseable {
             else super.onDrawForeground(canvas);
         }
         @Override public boolean onInterceptTouchEvent(MotionEvent event) {
-            if (event.getActionMasked() == MotionEvent.ACTION_DOWN)
-                opticalGesture = !closed && material.isMaterialReady();
-            return opticalGesture ? !closed && material.intercept(event) : super.onInterceptTouchEvent(event);
+            return !closed && material.intercept(event);
         }
-        @SuppressLint("ClickableViewAccessibility") // GlassSelection uses the original child performClick.
+        @SuppressLint("ClickableViewAccessibility") // GlassSelection delegates commits to the native child.
         @Override public boolean onTouchEvent(MotionEvent event) {
-            if (!opticalGesture) return super.onTouchEvent(event);
-            if (closed) return false;
-            if (event.getActionMasked() != MotionEvent.ACTION_UP || releaseIndex(event) >= 0)
-                return material.touch(event);
-            // Fluvetro tracks the horizontal drag beyond the view. Navigation requires a release on the dock.
-            MotionEvent cancel = MotionEvent.obtain(event);
-            cancel.setAction(MotionEvent.ACTION_CANCEL);
-            try { return material.touch(cancel); }
-            finally { cancel.recycle(); }
+            return !closed && material.touch(event);
         }
         @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
             super.onLayout(changed, l, t, r, b);
@@ -139,7 +153,6 @@ final class InspectorDockOwner implements AutoCloseable {
         @Override public void close() {
             if (!closed) material.close();
             closed = true;
-            super.close();
         }
     }
 }

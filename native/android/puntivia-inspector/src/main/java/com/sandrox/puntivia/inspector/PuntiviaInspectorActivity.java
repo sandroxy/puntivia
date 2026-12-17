@@ -250,16 +250,19 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         accessChanges = runtime.observeAccess(stateNow -> refresh());
     }
 
-    private InspectorDockOwner dockOwner;
+    private InspectorGlassOwner glassOwner;
     InspectorNotification notification;
     private void bindDisplay() {
         if (notification != null) notification.dismiss();
         InspectorViews previous = ui;
         if (previous != null && map != null)
             previous.mapSlot.removeView(map.view());
-        if (dockOwner == null) dockOwner = new InspectorDockOwner(getWindow());
-        if (previous != null) previous.dockSurface.close();
-        ui = new InspectorViews(display.context(), display.accent(), dockOwner);
+        if (glassOwner == null) glassOwner = new InspectorGlassOwner(getWindow());
+        if (previous != null) {
+            previous.closeSurfaces();
+            glassOwner.releaseMapSurfaces();
+        }
+        ui = new InspectorViews(display.context(), display.accent(), glassOwner);
         notification = new InspectorNotification(ui);
         fmt = new InspectorFormat(ui.context);
         if (sections == null) {
@@ -410,14 +413,14 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        dockOwner.foreground(true);
+        glassOwner.foreground(true);
         if (!mapPage && tools != null) tools.maps.resume();
         foreground = true;
         refresh();
     }
     @Override
     protected void onPause() {
-        dockOwner.foreground(false);
+        glassOwner.foreground(false);
         if (notification != null) notification.dismiss();
         if (backgroundTask != null)
             backgroundTask.save(true);
@@ -448,8 +451,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
     @Override
     protected void onDestroy() {
-        ui.dockSurface.close();
-        dockOwner.close();
+        ui.closeSurfaces();
+        glassOwner.close();
         if (notification != null) notification.dismiss();
         if (fenceTask != null) fenceTask.close();
         if (backgroundTask != null)
@@ -790,7 +793,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                         if(drawing!=null)drawing.cursorMoved();
                     }
                 }, mapPreferences.startupCenter(runtime), mapPreferences.zoom(),
-                        dockOwner.usesMapTexture() ? PuntiviaMap.SurfaceKind.TEXTURE : PuntiviaMap.SurfaceKind.STANDARD);
+                        glassOwner.usesMapTexture() ? PuntiviaMap.SurfaceKind.TEXTURE : PuntiviaMap.SurfaceKind.STANDARD);
                 map.setZoomControlsVisible(false);
                 positionMapControls();
                 mapPreferences.apply(map);
