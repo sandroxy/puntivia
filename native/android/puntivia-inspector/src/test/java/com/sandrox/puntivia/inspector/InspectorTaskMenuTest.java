@@ -107,14 +107,20 @@ public final class InspectorTaskMenuTest {
         assertNotNull(surface.content.findViewWithTag("puntivia.pageTitle"));
         assertNull(surface.navigation.findViewWithTag("puntivia.pageTitle"));
         android.graphics.Point centre = new android.graphics.Point(w / 2,h / 2);
-        u.reticle.place(centre,w,0,h);
+        u.reticle.place(centre, w, 0, h, -52);
         assertEquals(View.VISIBLE,u.reticle.getVisibility());
         assertEquals(centre.x, u.reticle.getX()+u.reticle.diameter()/2f,0.1f);
         assertEquals(centre.y, u.reticle.getY()+u.reticle.diameter()/2f,0.1f);
         assertFalse(u.reticle.isClickable());
-        u.reticle.place(centre,w,0,centre.y+1);
+        u.reticle.setHeading(359d);
+        u.reticle.setHeading(1d);
+        u.reticle.place(centre, w, 0, centre.y + 1, 0);
         assertEquals(View.INVISIBLE,u.reticle.getVisibility());
-        u.reticle.place(null,w,0,h);
+        u.reticle.place(centre, w, 0, h, Float.NaN);
+        assertEquals(View.INVISIBLE,u.reticle.getVisibility());
+        u.reticle.place(centre, w, 0, h, 0);
+        assertEquals(View.VISIBLE,u.reticle.getVisibility());
+        u.reticle.place(null, w, 0, h, 0);
         assertEquals(View.INVISIBLE,u.reticle.getVisibility());
         for (View tab : u.tab) checkText(tab);
         String[] ids = {"settings","mapSettings","geocoding","reverse_geocoding","coordinate_conversion",

@@ -418,9 +418,9 @@ final class InspectorViews {
         mapPage.addView(target, new FrameLayout.LayoutParams(dp(24), dp(32)));
         return target;
     }
-    void indexDevice(android.graphics.Point position) {
+    void indexDevice(android.graphics.Point position, float northAngle) {
         int limit = card.getVisibility() == View.VISIBLE ? (int)card.getY() : mapPage.getHeight();
-        reticle.place(position,mapPage.getWidth(),toolbar.getBottom(),limit);
+        reticle.place(position, mapPage.getWidth(), toolbar.getBottom(), limit, northAngle);
     }
     void placeMarker(View marker, android.graphics.Point p, boolean pin) {
         if (p == null || p.x < 0 || p.y < 0 || p.x > mapPage.getWidth() || p.y > mapPage.getHeight()) {

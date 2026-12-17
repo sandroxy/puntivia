@@ -18,6 +18,7 @@ import SwiftUI
     private var displayedRoute: InspectorRoutePlan?
     private let deviceMarker = UIView(), selectedMarker = UIView()
     private let reticle = InspectorReticle()
+    private var signalOnPlacement = false
     private var headingWatch: Subscription?, bearing: Double?
     private let recenter = UIButton(type: .system), north = UIButton(type: .system)
     private var recenterPresentation: RecenterPresentation?
@@ -437,6 +438,8 @@ import SwiftUI
         hideSurface()
     }
     func hideSurface() {
+        reticle.hide()
+        signalOnPlacement = false
         timer?.invalidate()
         timer = nil
         if appeared {
@@ -771,20 +774,22 @@ import SwiftUI
         headingWatch?.close()
         headingWatch = nil
         bearing = nil
-        try? map?.setDeviceHeading(nil)
+        reticle.setHeading(nil)
+        setMapHeading(nil)
     }
     private func receive(_ event: InspectorMapRequests.Event) {
         switch event {
-        case .result(let result, _):
+        case .result(let result, let refreshed):
             switch result {
             case .success(let sample):
+                signalOnPlacement = refreshed || !usableFix
                 fix = sample; fresh = true; problem = nil
                 do { try displayFix(sample) } catch let error as LocationProblem { mapError = error } catch {}
             case .failure(let error): problem = error
             }
         case .stale:
             fresh = false
-            try? map?.setDeviceHeading(nil)
+            setMapHeading(nil)
         case .state:
             if !requests.running {
                 stopHeading(); fresh = false
@@ -792,7 +797,7 @@ import SwiftUI
                 headingWatch = try? owner.runtime.observeDeviceHeading { [weak self] degrees in
                     guard let self else { return }
                     self.bearing = degrees
-                    try? self.map?.setDeviceHeading(self.fresh ? degrees : nil)
+                    self.showHeading(self.currentSample ? degrees : nil)
                 }
             }
         }
@@ -838,19 +843,48 @@ import SwiftUI
     }
 
     @objc private func resetNorth() { map?.resetNorth(); updateCompass() }
+    // Exactly one pointer owns the bearing. Fall back to the map tip when
+    // the screen-space scale would conflict with perspective or an overlay.
+    private func showHeading(_ degrees: Double?) {
+        if reticle.isHidden { setMapHeading(degrees) }
+        else { reticle.setHeading(degrees) }
+    }
+
+    private func setMapHeading(_ degrees: Double?) {
+        do { try map?.setDeviceHeading(degrees) }
+        catch let error as LocationProblem { mapError = error }
+        catch {
+            let cause = error as NSError
+            mapError = LocationProblem("providerFailed", stage: "map", nativeCode: cause.code, nativeDomain: cause.domain)
+        }
+    }
+
     private func updateCompass() {
         let zoom = map?.zoomLevel.map { String(format: "%g", $0) } ?? t("unknown")
         slot.accessibilityValue = map?.centerPoint.map { t.point($0) + " · " + t("camera_zoom") + " · " + zoom }
         placeMarker(selectedMarker, point: selected, pin: true)
         placeMarker(deviceMarker, point: owner.ready ? fix?.coordinate : nil, pin: false)
         var centre: CGPoint?
-        if case .device = context, drawing == nil, !deviceMarker.isHidden, usableFix { centre = deviceMarker.center }
+        let degrees = map?.northAngle ?? 0
+        if case .device = context, drawing == nil, appeared, !deviceMarker.isHidden, usableFix,
+           let map, let status = try? map.cameraStatus(), status.fOverlooking == 0 {
+            centre = deviceMarker.center
+        }
         let area = CGRect(x: view.bounds.minX, y: toolbar.frame.maxY, width: view.bounds.width,
                           height: max(0, sheet.frame.minY - toolbar.frame.maxY))
-        reticle.place(at: centre, visibleArea: area)
-        north.isHidden = map == nil || drawing != nil
+        let wasHidden = reticle.isHidden
+        reticle.place(at: centre, visibleArea: area, northAngle: degrees)
+        if wasHidden != reticle.isHidden {
+            if !reticle.isHidden { setMapHeading(nil) }
+            showHeading(usableFix ? bearing : nil)
+        }
+        if signalOnPlacement, pendingFocus == nil, map?.isReady == true {
+            signalOnPlacement = false
+            reticle.signalFix()
+        }
+        north.isHidden = map == nil || drawing != nil || !degrees.isFinite
         positionScaleControls()
-        let degrees = map?.northAngle ?? 0
+        guard degrees.isFinite else { return }
         needle.transform = CGAffineTransform(rotationAngle: degrees * .pi / 180)
         north.accessibilityValue = "\(Int(degrees.rounded()))°"
     }
@@ -893,14 +927,17 @@ import SwiftUI
     private func displayFix(_ sample: LocationFix) throws {
         guard let map else { return }
         try map.setLocationFix(sample, center: false)
-        try map.setDeviceHeading(owner.requestPolicy.acceptsAge(seconds: age(of: sample)) ? bearing : nil)
+        showHeading(owner.requestPolicy.acceptsAge(seconds: age(of: sample)) ? bearing : nil)
         if centerOnNextFix && owner.requestPolicy.acceptsAge(seconds: age(of: sample)) {
             centerOnNextFix = false
             pendingFocus = (sample.coordinate, owner.mapPreferences.zoom)
             scheduleFocus()
         }
     }
-    private var usableFix: Bool { owner.ready && fresh && fix.map { owner.requestPolicy.acceptsAge(seconds: age(of: $0)) } == true }
+    private var currentSample: Bool {
+        fresh && fix.map { owner.requestPolicy.acceptsAge(seconds: age(of: $0)) } == true
+    }
+    private var usableFix: Bool { owner.ready && currentSample }
     @objc private func center() {
         if selected != nil || context.shape != nil || context.routeSummary != nil {
             map?.clearPoint()

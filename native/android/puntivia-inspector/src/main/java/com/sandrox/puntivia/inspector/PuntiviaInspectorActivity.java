@@ -158,6 +158,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     private boolean focusScheduled;
     private Subscription accessChanges, headingWatch;
     private Double bearing;
+    private boolean signalOnPlacement;
     private final InspectorAddress deviceAddress = new InspectorAddress(),
                                    pickedAddress = new InspectorAddress();
     private LocationFix fix;
@@ -437,6 +438,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
 
     private void pauseMap() {
+        ui.reticle.hideScale();
+        signalOnPlacement = false;
         deviceAddress.pause();
         pickedAddress.pause();
         if (mapVisible && map != null)
@@ -891,11 +894,13 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     private void stopMapHeading() {
         if (headingWatch != null) headingWatch.close();
         headingWatch = null; bearing = null;
+        ui.reticle.setHeading(null);
         if (map != null && runtime.hasConsent()) map.setDeviceHeading(null);
     }
     private InspectorMapRequests createMapRequests() {
         return new InspectorMapRequests(runtime, requestPolicy, new InspectorMapRequests.Listener() {
             public void onFix(LocationFix sample, boolean refreshed) {
+                signalOnPlacement = refreshed || !usableFix();
                 fix = sample; fresh = true; locationError = null;
                 try { displayFix(sample); } catch (LocationProblem problem) { mapError = problem; }
                 render();
@@ -911,7 +916,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                 else if (mapRequests.phase() == InspectorMapRequests.Phase.WATCHING && headingWatch == null && ready()) {
                     headingWatch = runtime.observeDeviceHeading(value -> {
                         bearing = value;
-                        if (map != null && runtime.hasConsent()) map.setDeviceHeading(fresh ? value : null);
+                        showHeading(currentSample() ? value : null);
                     });
                 }
                 render();
@@ -923,7 +928,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             return;
         boolean center = centerOnNextFix && requestPolicy.acceptsAge(sampleAge(sample));
         map.setLocationFix(sample, false);
-        map.setDeviceHeading(requestPolicy.acceptsAge(sampleAge(sample)) ? bearing : null);
+        showHeading(requestPolicy.acceptsAge(sampleAge(sample)) ? bearing : null);
         if (center) {
             centerOnNextFix = false;
             pendingFocus = new CameraFocus(sample.coordinate, mapPreferences.zoom());
@@ -959,7 +964,10 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
 
     private boolean usableFix() {
-        return ready() && fresh && fix != null && requestPolicy.acceptsAge(sampleAge(fix));
+        return ready() && currentSample();
+    }
+    private boolean currentSample() {
+        return fresh && fix != null && requestPolicy.acceptsAge(sampleAge(fix));
     }
 
     private void recenter() {
@@ -1025,22 +1033,43 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         }
     }
 
+    // Keep the SDK tip for other map contexts, including tilted views.
+    private void showHeading(Double degrees) {
+        if (ui.reticle.getVisibility() == View.VISIBLE) ui.reticle.setHeading(degrees);
+        else if (map != null && runtime.hasConsent()) map.setDeviceHeading(degrees);
+    }
+
     private void updateCompass() {
         if (ui == null)
             return;
         float angle = map == null ? 0 : map.northAngle();
+        var camera = map != null && map.isReady() ? map.cameraStatus() : null;
         GeoPoint center = map == null ? null : map.centerPoint();
-        ui.mapSlot.setContentDescription(center == null ? ui.s(pv_map) : fmt.row(pv_map, fmt.point(center)) + " · " + ui.s(pv_camera_zoom) + " · " + map.zoomLevel());
+        ui.mapSlot.setContentDescription(center == null || camera == null ? ui.s(pv_map)
+                : fmt.row(pv_map, fmt.point(center)) + " · " + ui.s(pv_camera_zoom) + " · " + camera.zoom);
         android.graphics.Point device = projected(map != null && ready() && fix != null ? fix.coordinate : null);
         ui.placeMarker(ui.deviceMarker,device,false);
-        ui.indexDevice(device != null && drawing == null && context.kind == InspectorMapContext.Kind.DEVICE && usableFix()
-                ? device : null);
+        boolean wasVisible = ui.reticle.getVisibility() == View.VISIBLE;
+        boolean showScale = camera != null && camera.overlook == 0 && mapVisible && drawing == null
+                && device != null && context.kind == InspectorMapContext.Kind.DEVICE && usableFix();
+        ui.indexDevice(showScale ? device : null, angle);
+        boolean visible = ui.reticle.getVisibility() == View.VISIBLE;
+        if (wasVisible != visible) {
+            if (visible) map.setDeviceHeading(null);
+            showHeading(usableFix() ? bearing : null);
+        }
+        if (signalOnPlacement && pendingFocus == null && map != null && map.isReady()) {
+            signalOnPlacement = false;
+            ui.reticle.signalFix();
+        }
         ui.placeMarker(ui.selectedMarker, projected(context.point), true);
-        ui.needle.setRotation(angle);
-        ui.north.setContentDescription(ui.s(pv_north_reset) + " · " + Math.round(angle) + "°");
-        ui.north.setVisibility(map == null || drawing != null ? View.GONE : View.VISIBLE);
-        boolean zoomable = drawing == null && map != null && map.isReady();
-        ui.mapActions.camera(zoomable, zoomable ? map.zoomLevel() : Float.NaN);
+        if (Float.isFinite(angle)) {
+            ui.needle.setRotation(angle);
+            ui.north.setContentDescription(ui.s(pv_north_reset) + " · " + Math.round(angle) + "°");
+        }
+        ui.north.setVisibility(map == null || drawing != null || !Float.isFinite(angle) ? View.GONE : View.VISIBLE);
+        boolean zoomable = drawing == null && camera != null;
+        ui.mapActions.camera(zoomable, zoomable ? camera.zoom : Float.NaN);
     }
 
     private android.graphics.Point projected(GeoPoint point) {

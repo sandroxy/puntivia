@@ -32,6 +32,17 @@ public final class InspectorWorkspaceLayoutTest {
         @Override protected boolean allowsConfigurationTests() { return true; }
         @Override protected Boolean inspectorDarkAppearance() { return true; }
     }
+    @Test public void bearingCrossesNorthByTheShortArcAndSettlesAtTheSensorAngle() {
+        double clockwise = InspectorReticle.nextHeading(359, 1, .016);
+        double counterclockwise = InspectorReticle.nextHeading(1, 359, .016);
+        assertTrue(clockwise > 359 && clockwise < 361);
+        assertTrue(counterclockwise < 1 && counterclockwise > -1);
+        assertEquals(InspectorReticle.nextHeading(359, 1, .032),
+                InspectorReticle.nextHeading(clockwise, 1, .016), 1e-8);
+        assertEquals(1, InspectorReticle.nextHeading(360.99, 1, .016), 0);
+        assertEquals(359, InspectorReticle.nextHeading(-.99, 359, .016), 0);
+    }
+
     @Test public void mapTimingPreservesMissingZeroAndReversedSamples() {
         try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
             InspectorFormat fmt = new InspectorFormat(lifecycle.get());

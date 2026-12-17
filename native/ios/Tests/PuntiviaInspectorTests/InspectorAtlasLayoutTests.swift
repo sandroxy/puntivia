@@ -21,17 +21,35 @@ final class InspectorAtlasLayoutTests: XCTestCase {
         XCTAssertEqual(defaults.dictionary(forKey: "puntivia.inspector.display")?["accent"] as? String, "clay")
     }
 
+    @MainActor func testBearingCrossesNorthByTheShortArcAndSettlesAtTheSensorAngle() {
+        let clockwise = InspectorReticle.nextHeading(from: 359, to: 1, elapsed: 0.016)
+        let counterclockwise = InspectorReticle.nextHeading(from: 1, to: 359, elapsed: 0.016)
+        XCTAssertTrue(clockwise > 359 && clockwise < 361)
+        XCTAssertTrue(counterclockwise < 1 && counterclockwise > -1)
+        XCTAssertEqual(InspectorReticle.nextHeading(from: 359, to: 1, elapsed: 0.032),
+                       InspectorReticle.nextHeading(from: clockwise, to: 1, elapsed: 0.016), accuracy: 1e-8)
+        XCTAssertEqual(InspectorReticle.nextHeading(from: 360.99, to: 1, elapsed: 0.016), 1)
+        XCTAssertEqual(InspectorReticle.nextHeading(from: -0.99, to: 359, elapsed: 0.016), 359)
+    }
+
     @MainActor func testReticleOnlyIndexesAVisibleCentreAndNeverReceivesTouches() {
         let reticle = InspectorReticle()
         let area = CGRect(x: 0, y: 40, width: 320, height: 320)
         let point = CGPoint(x: 128.5, y: 180.25)
-        reticle.place(at: point, visibleArea: area)
+        reticle.place(at: point, visibleArea: area, northAngle: -52)
         XCTAssertFalse(reticle.isHidden)
         XCTAssertEqual(reticle.center, point)
         XCTAssertFalse(reticle.isUserInteractionEnabled)
-        reticle.place(at: CGPoint(x: 12,y: 160),visibleArea: area)
+        reticle.setHeading(359)
+        reticle.setHeading(1)
+        XCTAssertNil(reticle.hitTest(CGPoint(x: reticle.bounds.midX, y: reticle.bounds.midY), with: nil))
+        reticle.place(at: CGPoint(x: 12, y: 160), visibleArea: area, northAngle: 0)
         XCTAssertTrue(reticle.isHidden)
-        reticle.place(at: nil,visibleArea: area)
+        reticle.place(at: point, visibleArea: area, northAngle: .nan)
+        XCTAssertTrue(reticle.isHidden)
+        reticle.place(at: point, visibleArea: area, northAngle: 0)
+        XCTAssertFalse(reticle.isHidden)
+        reticle.place(at: nil, visibleArea: area, northAngle: 0)
         XCTAssertTrue(reticle.isHidden)
     }
 

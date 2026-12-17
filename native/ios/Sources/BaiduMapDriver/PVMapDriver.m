@@ -151,8 +151,13 @@ static PVMapEngine *engine;
 }
 
 - (void)setDarkAppearance:(BOOL)dark {
+    BOOL changed = _darkAppearance != dark;
     _darkAppearance = dark;
     [self applyBasemap];
+    if (changed && self.accuracyCircle) {
+        BMKOverlayView *existing = [self.surface viewForOverlay:self.accuracyCircle];
+        if ([existing isKindOfClass:BMKCircleView.class]) [self styleAccuracyCircle:(BMKCircleView *)existing];
+    }
 }
 
 // Both properties belong to the same renderer. Apply the host's choices once the map is initialized.
@@ -263,16 +268,29 @@ static PVMapEngine *engine;
     self.accuracyCircle = nil;
 }
 
+// The geographic boundary should remain legible without tinting the entire map at street scale.
+- (void)styleAccuracyCircle:(BMKCircleView *)view {
+    view.strokeColor = self.darkAppearance
+        ? [UIColor colorWithRed:146/255.0 green:215/255.0 blue:240/255.0 alpha:0.68]
+        : [UIColor colorWithRed:35/255.0 green:95/255.0 blue:133/255.0 alpha:0.68];
+    view.fillColor = self.darkAppearance
+        ? [UIColor colorWithRed:161/255.0 green:213/255.0 blue:242/255.0 alpha:0.055]
+        : [UIColor colorWithRed:102/255.0 green:153/255.0 blue:189/255.0 alpha:0.055];
+}
+
 - (BMKOverlayView *)mapView:(BMKMapView *)mapView viewForOverlay:(id<BMKOverlay>)overlay {
     BMKOverlayView *custom = [self.drawings viewForOverlay:overlay];
     if (custom) return custom;
     BOOL target = overlay == self.targetCircle;
     if (!target && overlay != self.accuracyCircle) return nil;
     BMKCircleView *view = [[BMKCircleView alloc] initWithCircle:(BMKCircle *)overlay];
-    UIColor *ink = target ? [UIColor colorWithRed:0.20 green:0.39 blue:0.31 alpha:1]
-                          : [UIColor colorWithRed:0.78 green:0.32 blue:0.17 alpha:1];
-    view.fillColor = [ink colorWithAlphaComponent:0.13];
-    view.strokeColor = [ink colorWithAlphaComponent:0.65];
+    if (target) {
+        UIColor *ink = [UIColor colorWithRed:0.20 green:0.39 blue:0.31 alpha:1];
+        view.fillColor = [ink colorWithAlphaComponent:0.13];
+        view.strokeColor = [ink colorWithAlphaComponent:0.65];
+    } else {
+        [self styleAccuracyCircle:view];
+    }
     view.lineWidth = 1;
     return view;
 }

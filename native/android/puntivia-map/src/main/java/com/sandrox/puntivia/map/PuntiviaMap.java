@@ -78,6 +78,7 @@ public final class PuntiviaMap implements Subscription {
     private Circle targetArea;
     private boolean ready;
     private Circle accuracy;
+    private boolean darkAppearance;
 
     private volatile boolean closed;
 
@@ -299,9 +300,20 @@ public final class PuntiviaMap implements Subscription {
 
     public void setDarkAppearance(boolean dark) {
         PuntiviaLocation.requireMain();
-        if (!closed) surface.getMap().setMapThemeMode(dark ? com.baidu.mapapi.map.BMThemeMode.MapThemeModeDark
+        if (closed) return;
+        surface.getMap().setMapThemeMode(dark ? com.baidu.mapapi.map.BMThemeMode.MapThemeModeDark
                 : com.baidu.mapapi.map.BMThemeMode.MapThemeModeDefault);
+        if (darkAppearance == dark) return;
+        darkAppearance = dark;
+        if (accuracy != null) {
+            accuracy.setStroke(accuracyStroke());
+            accuracy.setFillColor(accuracyFill());
+        }
     }
+
+    // Keep the geographic boundary distinct from the warm device marker even at street scale.
+    private Stroke accuracyStroke() { return new Stroke(dp(1), darkAppearance ? 0xad92d7f0 : 0xad235f85); }
+    private int accuracyFill() { return darkAppearance ? 0x0ea1d5f2 : 0x0e6699bd; }
 
     /** Insets the supplier logo and scale above an overlay, in map-view pixels. */
     public void positionControlsAbove(int bottomPixels) {
@@ -367,7 +379,7 @@ public final class PuntiviaMap implements Subscription {
         if (accuracyMeters != null && accuracyMeters > 0) {
             int radius = Math.max(1, (int) Math.round(accuracyMeters));
             if (accuracy == null) accuracy = (Circle) map.addOverlay(new CircleOptions().center(point).radius(radius)
-                    .fillColor(0x22c7522b).stroke(new Stroke(dp(1), 0x99ad3e1c)).zIndex(1));
+                    .fillColor(accuracyFill()).stroke(accuracyStroke()).zIndex(1));
             else { accuracy.setCenter(point); accuracy.setRadius(radius); }
         } else if (accuracy != null) { accuracy.remove(); accuracy = null; }
         if (center) map.setMapStatus(MapStatusUpdateFactory.newLatLng(point));
