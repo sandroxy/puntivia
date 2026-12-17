@@ -144,7 +144,7 @@ final class InspectorCapabilitySamples {
         group(pv_sample_rendering, entry(Page.SAMPLE_CLUSTER, pv_sample_cluster_hint),
             entry(Page.SAMPLE_HEAT, pv_sample_heat_hint), entry(Page.SAMPLE_TRACE, pv_sample_trace_hint));
         group(pv_sample_coordinates, entry(Page.SAMPLE_PROJECTION, pv_sample_projection_hint));
-        group(pv_sample_location, entry(Page.SAMPLE_HOTSPOT, pv_sample_hotspot_hint),
+        group(pv_sample_location, entry(Page.REQUESTS, pv_requests_hint), entry(Page.SAMPLE_HOTSPOT, pv_sample_hotspot_hint),
             entry(Page.SAMPLE_STORED_POSITION, pv_sample_stored_position_hint),
             entry(Page.SAMPLE_OFFLINE_LOCATION, pv_sample_offline_location_hint),
             entry(Page.SAMPLE_REMINDER, pv_sample_reminder_hint), entry(Page.SAMPLE_WEB, pv_sample_web_hint));
@@ -156,9 +156,9 @@ final class InspectorCapabilitySamples {
             query("district", pv_sample_query_district, pv_sample_query_district_hint),
             query("indoorPoi", pv_sample_query_indoorPoi, pv_sample_query_indoorPoi_hint),
             query("building", pv_sample_query_building, pv_sample_query_building_hint));
-        group(pv_sample_host, entry(Page.SAMPLE_FAVORITES, pv_sample_favorites_hint),
-            entry(host.standaloneMap() ? Page.SAMPLE_STARTUP : Page.REQUESTS,
-                host.standaloneMap() ? pv_sample_startup_hint : pv_requests_hint));
+        Entry favorites = entry(Page.SAMPLE_FAVORITES, pv_sample_favorites_hint);
+        if (host.standaloneMap()) group(pv_sample_host, favorites, entry(Page.SAMPLE_STARTUP, pv_sample_startup_hint));
+        else group(pv_sample_host, favorites);
         if (menuContent.getChildCount() == 0) {
             layout.gap(menuContent, 16); layout.row(menuContent, "samples.empty", s(pv_no_matches), "", 0, null);
         }

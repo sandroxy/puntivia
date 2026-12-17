@@ -1,5 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
+    <string name="pv_recenter_timeout">未等到新位置，已保留当前视野</string>
     <string name="pv_refreshing_location">正在刷新位置…</string>
     <string name="pv_application">设置</string>
     <string name="pv_parameter_configuration">参数配置</string>

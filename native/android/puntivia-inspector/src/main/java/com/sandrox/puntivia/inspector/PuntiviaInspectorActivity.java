@@ -140,6 +140,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     private final Runnable tick = new Runnable() {
         public void run() {
             if (foreground && mapPage) {
+                expireCenter();
                 render();
                 main.postDelayed(this, 1000);
             }
@@ -148,7 +149,6 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     InspectorMapPreferences mapPreferences;
     boolean coldTools;
     private boolean foreground, mapPage, prompted, expanded, explicitWatch, fresh, failedMap;
-    private boolean centerOnNextFix = true;
     private static final class CameraFocus {
         final GeoPoint point;
         final Float zoom;
@@ -633,8 +633,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             map.close();
         map = null; renderedSelection=null; geometryAccent=null; geometryRenderer.close();
         footerHeight = -1;
-        centerOnNextFix = true;
-
+        mapRequests.resetCamera();
         pendingFocus = null;
     }
     PuntiviaMap toolSurface(InspectorMapLab workspace) {
@@ -659,7 +658,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
     void beginDrawing(InspectorDrawing editor) {
         if (drawing != editor && drawing != null) drawing.hideDraft(map);
-        drawing = editor; workspaceFocus = null; centerOnNextFix = false; pendingFocus = null;
+        drawing = editor; workspaceFocus = null; mapRequests.cancelFocus(); pendingFocus = null;
         context = InspectorMapContext.device(); if (map != null) map.clearPoint();
         if(map!=null)editor.showDraft(map);
         projectMap(); refreshDrawing(); if (map != null) map.view().requestFocus();
@@ -673,7 +672,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         }
     }
     void stageWorkspace(GeoPoint point, float zoom) {
-        centerOnNextFix = false; pendingFocus = null;
+        mapRequests.cancelFocus(); pendingFocus = null;
         workspaceFocus = () -> map.moveCamera(point, zoom, ui.focusAnchor(), false); ui.mapPage.post(this::applyWorkspaceFocus);
     }
     GeoPoint drawingCoordinate() { return map!=null&&map.isReady()?map.coordinateAt(ui.focusAnchor()):null; }
@@ -707,7 +706,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
     void showWorkspace(Runnable focus) {
         if (drawing != null) drawing.hideDraft(map);
-        drawing = null; refreshDrawing(); centerOnNextFix = false; pendingFocus = null;
+        drawing = null; refreshDrawing(); mapRequests.cancelFocus(); pendingFocus = null;
         workspaceFocus = focus; projectMap(); ui.mapPage.post(this::applyWorkspaceFocus);
     }
     GeoPoint selectedCoordinate() { return runtime.hasConsent() ? context.point : null; }
@@ -788,8 +787,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                         if(starMap!=null)starMap.update();
                     }
                     public void onCameraGesture() {
-                        centerOnNextFix = false;
-                        pendingFocus = null;
+                        cancelCameraFocus();
                         if(drawing!=null)drawing.cursorMoved();
                     }
                 }, mapPreferences.startupCenter(runtime), mapPreferences.zoom(),
@@ -877,7 +875,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         GeoPoint point = next.point;
         if (map == null)
             return;
-        centerOnNextFix = false;
+        mapRequests.cancelFocus();
         try {
             map.clearPoint();
             pickedAddress.clear();
@@ -892,6 +890,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         render();
     }
     void stopMapWatch() {
+        pendingFocus = null;
         mapRequests.stop();
     }
     private void stopMapHeading() {
@@ -902,13 +901,14 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
     private InspectorMapRequests createMapRequests() {
         return new InspectorMapRequests(runtime, requestPolicy, new InspectorMapRequests.Listener() {
-            public void onFix(LocationFix sample, boolean refreshed) {
-                signalOnPlacement = refreshed || !usableFix();
+            public void onFix(LocationFix sample) {
+                expireCenter();
+                signalOnPlacement = !usableFix() || mapRequests.waitingForCenter();
                 fix = sample; fresh = true; locationError = null;
                 try { displayFix(sample); } catch (LocationProblem problem) { mapError = problem; }
                 render();
             }
-            public void onError(LocationProblem problem, boolean refreshed) { locationError = problem; render(); }
+            public void onError(LocationProblem problem) { locationError = problem; }
             public void onStale() {
                 fresh = false;
                 if (map != null && runtime.hasConsent()) map.setDeviceHeading(null);
@@ -916,7 +916,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             }
             public void onState() {
                 if (!mapRequests.running()) { stopMapHeading(); fresh = false; }
-                else if (mapRequests.phase() == InspectorMapRequests.Phase.WATCHING && headingWatch == null && ready()) {
+                else if (headingWatch == null && ready()) {
                     headingWatch = runtime.observeDeviceHeading(value -> {
                         bearing = value;
                         showHeading(currentSample() ? value : null);
@@ -929,14 +929,28 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     private void displayFix(LocationFix sample) {
         if (map == null)
             return;
-        boolean center = centerOnNextFix && requestPolicy.acceptsAge(sampleAge(sample));
+        boolean current = requestPolicy.acceptsAge(sampleAge(sample));
         map.setLocationFix(sample, false);
-        showHeading(requestPolicy.acceptsAge(sampleAge(sample)) ? bearing : null);
-        if (center) {
-            centerOnNextFix = false;
-            pendingFocus = new CameraFocus(sample.coordinate, mapPreferences.zoom());
-            scheduleFocus();
-        }
+        showHeading(current ? bearing : null);
+        if (mapRequests.takeFocus(current)) focusDevice(sample);
+    }
+
+    private void focusDevice(LocationFix sample) {
+        pendingFocus = new CameraFocus(sample.coordinate, mapPreferences.zoom());
+        scheduleFocus();
+    }
+
+    private void cancelCameraFocus() {
+        boolean waiting = mapRequests.waitingForCenter();
+        mapRequests.cancelFocus();
+        pendingFocus = null;
+        signalOnPlacement = false;
+        if (waiting) render();
+    }
+
+    private void expireCenter() {
+        if (mapRequests.expireCenter(android.os.SystemClock.elapsedRealtime()))
+            notification.show(ui.toolbar, InspectorNotification.Kind.INFO, ui.s(pv_recenter_timeout));
     }
 
     private void scheduleFocus() {
@@ -981,20 +995,25 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             updateArea();
             pickedAddress.clear();
             pendingFocus = null;
-            centerOnNextFix = false;
+            mapRequests.cancelFocus();
             if (!usableFix()) {
                 render();
                 return;
             }
         }
-        centerOnNextFix = true;
         explicitWatch = true;
         locationError = null;
         if (!ready()) {
             accessAction();
             return;
         }
-        mapRequests.refresh();
+        if (map == null) ensureMap();
+        if (map == null) { render(); return; }
+        if (mapRequests.recenter(currentSample(), android.os.SystemClock.elapsedRealtime(), requestPolicy.firstFixTimeoutMs)) {
+            signalOnPlacement = true;
+            focusDevice(fix);
+        }
+        render();
     }
     private void primary() {
         if (context.kind == InspectorMapContext.Kind.ROUTE) { removeRoute(); return; }
@@ -1029,8 +1048,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             }
             float zoom = Math.max(4, Math.min(22, map.zoomLevel() + step));
             map.moveCamera(point, zoom, anchor, false);
-            centerOnNextFix = false;
-            pendingFocus = null;
+            cancelCameraFocus();
         } catch (LocationProblem error) {
             notification.show(ui.toolbar, InspectorNotification.Kind.ERROR, fmt.problem(error));
         }
@@ -1246,7 +1264,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         ui.readings.setAddress(record == null && shown != null ? fullAddress : null, title, address.failed());
         ui.readings.arrange(picked, record != null, object != null);
         int returnText = picked && !usableFix() ? pv_end_selection : pv_return_device;
-        boolean refreshing = mapRequests.phase() == InspectorMapRequests.Phase.REFRESHING;
+        boolean refreshing = mapRequests.waitingForCenter();
         ui.recenterLabel.setText(returnText);
         ui.targetIcon.setImageResource(picked && !usableFix() ? R.drawable.pv_pin : R.drawable.pv_target);
         ui.recenterLabel.setVisibility(picked ? View.VISIBLE : View.GONE);

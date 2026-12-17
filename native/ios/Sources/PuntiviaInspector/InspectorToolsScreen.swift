@@ -123,8 +123,8 @@ final class ToolUpdates: ObservableObject {}
     super.viewWillDisappear(animated)
     view.endEditing(true)
     if page == .sampleHotspot { hotspotSample.stop() }
+    if isMovingFromParent || isBeingDismissed || (page == .requests && owner.policy != nil) { stopOwned() }
     if isMovingFromParent || isBeingDismissed {
-      stopOwned()
       mapTools.leave(page); stopSearch(); locationTools.leave()
     }
   }

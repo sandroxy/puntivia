@@ -3,16 +3,15 @@ package com.sandrox.puntivia.inspector;
 import com.sandrox.puntivia.location.*;
 import java.util.function.Consumer;
 
-/** Owns one foreground map request. Cancelled callbacks cannot restart acquisition or update the map. */
+/** Keeps the map's foreground watch independent of one-time camera moves. */
 final class InspectorMapRequests {
-    enum Phase { IDLE, WATCHING, REFRESHING, FAILED }
+    private enum Phase { IDLE, WATCHING, FAILED }
     interface Source {
         Subscription watch(Consumer<PuntiviaLocation.Freshness> freshness, PuntiviaLocation.Listener listener);
-        Subscription locate(PuntiviaLocation.Listener listener);
     }
     interface Listener {
-        void onFix(LocationFix fix, boolean refreshed);
-        void onError(LocationProblem problem, boolean refreshed);
+        void onFix(LocationFix fix);
+        void onError(LocationProblem problem);
         void onStale();
         void onState();
     }
@@ -21,70 +20,80 @@ final class InspectorMapRequests {
     private Subscription request;
     private long generation;
     private Phase phase = Phase.IDLE;
+    private boolean initialFocus = true;
+    private Long centerDeadline;
 
     InspectorMapRequests(PuntiviaLocation runtime, InspectorRequestPolicy policy, Listener listener) {
-        this(new Source() {
-            public Subscription watch(Consumer<PuntiviaLocation.Freshness> freshness, PuntiviaLocation.Listener reply) {
-                return policy.staleAfterMs == null
-                        ? runtime.watch(policy.firstFixTimeoutMs, LocationRequestSnapshot.Origin.MAP, reply)
-                        : runtime.watch(policy.firstFixTimeoutMs, policy.staleAfterMs, LocationRequestSnapshot.Origin.MAP, freshness, reply);
-            }
-            public Subscription locate(PuntiviaLocation.Listener reply) {
-                return runtime.locate(policy.firstFixTimeoutMs, LocationRequestSnapshot.Origin.MAP, reply);
-            }
-        }, listener);
+        this((freshness, reply) -> policy.staleAfterMs == null
+                ? runtime.watch(policy.firstFixTimeoutMs, LocationRequestSnapshot.Origin.MAP, reply)
+                : runtime.watch(policy.firstFixTimeoutMs, policy.staleAfterMs, LocationRequestSnapshot.Origin.MAP, freshness, reply),
+                listener);
     }
     InspectorMapRequests(Source source, Listener listener) { this.source = source; this.listener = listener; }
-    Phase phase() { return phase; }
-    boolean running() { return phase == Phase.WATCHING || phase == Phase.REFRESHING; }
+    boolean running() { return phase == Phase.WATCHING; }
+    boolean waitingForCenter() { return centerDeadline != null; }
+
+    /** Returns true when the visible fix can be centered without waiting for a callback. */
+    boolean recenter(boolean current, long nowMs, long timeoutMs) {
+        initialFocus = false;
+        if (running() && current) {
+            centerDeadline = null;
+            return true;
+        }
+        if (!waitingForCenter()) centerDeadline = nowMs + timeoutMs;
+        if (phase == Phase.FAILED) phase = Phase.IDLE;
+        resume();
+        return false;
+    }
+
+    void resetCamera() { initialFocus = true; centerDeadline = null; }
+    void cancelFocus() { initialFocus = false; centerDeadline = null; }
+    boolean takeFocus(boolean fresh) {
+        if (!fresh || (!initialFocus && !waitingForCenter())) return false;
+        cancelFocus();
+        return true;
+    }
+    // Only the camera wait expires. The watch retains its own timeout and recovery policy.
+    boolean expireCenter(long nowMs) {
+        if (centerDeadline == null || nowMs < centerDeadline) return false;
+        centerDeadline = null;
+        return true;
+    }
     void resume() {
         if (phase != Phase.IDLE) return;
         final long token = ++generation;
         phase = Phase.WATCHING;
         try {
             Subscription handle = source.watch(freshness -> {
-                if (generation == token && phase == Phase.WATCHING && freshness == PuntiviaLocation.Freshness.STALE)
+                if (generation == token && running() && freshness == PuntiviaLocation.Freshness.STALE)
                     listener.onStale();
             }, new PuntiviaLocation.Listener() {
                 public void onFix(LocationFix fix) {
-                    if (generation == token && phase == Phase.WATCHING) listener.onFix(fix, false);
+                    if (generation == token && running()) listener.onFix(fix);
                 }
                 public void onError(LocationProblem problem) {
-                    if (generation != token || phase != Phase.WATCHING) return;
-                    request = null; phase = Phase.FAILED;
-                    listener.onError(problem, false); listener.onState();
+                    if (generation == token && running()) fail(problem);
                 }
             });
-            if (generation == token && phase == Phase.WATCHING) request = handle; else handle.close();
+            if (generation == token && running()) request = handle; else handle.close();
         } catch (LocationProblem problem) {
-            phase = Phase.FAILED; listener.onError(problem, false);
+            if (generation == token && running()) fail(problem);
+            return;
         }
-        listener.onState();
+        if (generation == token && running()) listener.onState();
     }
-    void refresh() {
-        if (phase == Phase.REFRESHING) return;
-        stop();
-        final long token = generation;
-        phase = Phase.REFRESHING;
-        try {
-            Subscription handle = source.locate(new PuntiviaLocation.Listener() {
-                public void onFix(LocationFix fix) { finish(token, fix, null); }
-                public void onError(LocationProblem problem) { finish(token, null, problem); }
-            });
-            if (generation == token && phase == Phase.REFRESHING) request = handle; else handle.close();
-        } catch (LocationProblem problem) { finish(token, null, problem); }
+    private void fail(LocationProblem problem) {
+        request = null;
+        phase = Phase.FAILED;
+        centerDeadline = null;
+        listener.onError(problem);
         listener.onState();
-    }
-    private void finish(long token, LocationFix fix, LocationProblem problem) {
-        if (generation != token || phase != Phase.REFRESHING) return;
-        request = null; phase = Phase.IDLE;
-        if (problem == null) listener.onFix(fix, true); else listener.onError(problem, true);
-        if (generation == token && phase == Phase.IDLE) resume();
     }
     void stop() {
         generation++;
         Subscription handle = request;
         request = null; phase = Phase.IDLE;
+        centerDeadline = null;
         if (handle != null) handle.close();
         listener.onState();
     }

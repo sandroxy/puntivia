@@ -568,6 +568,7 @@
 "request_history_hint" = "查看请求结果、耗时与当时的配置";
 "callback_history_hint" = "对照 SDK 返回的结果，查看位置是否被采用及原因";
 "more_actions" = "更多操作";
+"recenter_timeout" = "未等到新位置，已保留当前视野";
 "refreshing_location" = "正在刷新位置…";
 "save" = "保存";
 "confirm" = "确定";
@@ -1373,7 +1374,7 @@
 
 "sample_startup_hint" = "安排下一次启动跳过地图与自动定位";
 
-"requests_hint" = "发起宿主定位请求并观察其生命周期";
+"requests_hint" = "单次取点或持续定位，查看实际回包";
 
 "sample_query_aoi" = "AOI 检索";
 

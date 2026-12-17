@@ -568,6 +568,7 @@
 "request_history_hint" = "Results, timing and the configuration used by each request";
 "callback_history_hint" = "Compare SDK results and see why each location was used or skipped";
 "more_actions" = "More actions";
+"recenter_timeout" = "No fresh location received. The map stayed in place.";
 "refreshing_location" = "Refreshing location…";
 "save" = "Save";
 "confirm" = "Confirm";
@@ -1373,7 +1374,7 @@
 
 "sample_startup_hint" = "Skip the map and automatic location on the next launch";
 
-"requests_hint" = "Start host location requests and inspect their lifecycle";
+"requests_hint" = "Request one fix or watch for updates and inspect the results";
 
 "sample_query_aoi" = "AOI search";
 

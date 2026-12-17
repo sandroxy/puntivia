@@ -271,6 +271,7 @@ final class InspectorTools {
                 positions.remove(selected);
             }
         }
+        if (page == Page.REQUESTS && selected != page && host.standaloneMap()) stopOwned();
         if (InspectorCoordinateTools.handles(page) && page != selected) coordinates.close();
         if (maps.handles(page) && page != selected)
             maps.leaving(page, selected);
@@ -481,11 +482,13 @@ final class InspectorTools {
                 layout.command(group, "locate", s(pv_once), s(pv_once_hint), R.drawable.pv_locate, false, () -> run(true));
         watchRow = layout.command(
                 group, "watch", s(pv_watch), s(pv_watch_hint), R.drawable.pv_pulse, false, () -> run(false));
-        layout.section(pv_new_fix_deadline);
-        choices = layout.choice(pv_new_fix_deadline, "deadlineChoice", new String[] {"15 s", "90 s"}, new String[] {"deadline", "deadline90"}, host.requestPolicy.firstFixTimeoutMs == 15000 ? 0 : 1, i -> {
-            host.requestPolicy.firstFixTimeoutMs = i == 0 ? 15000 : 90000;
-            update();
-        });
+        if (!host.standaloneMap()) {
+            layout.section(pv_new_fix_deadline);
+            choices = layout.choice(pv_new_fix_deadline, "deadlineChoice", new String[] {"15 s", "90 s"}, new String[] {"deadline", "deadline90"}, host.requestPolicy.firstFixTimeoutMs == 15000 ? 0 : 1, i -> {
+                host.requestPolicy.firstFixTimeoutMs = i == 0 ? 15000 : 90000;
+                update();
+            });
+        }
         layout.section(pv_history_records);
         LinearLayout config = layout.panel();
         layout.row(config, "snapshot", s(pv_latest_receipt), lastTestId == null ? "" : "#" + lastTestId,
@@ -580,7 +583,7 @@ final class InspectorTools {
             requestStatus.setTextColor(problem == null ? ui.ink : ui.bad);
             requestStatus.setText(lastTestId == null ? caption : caption + "   ·   #" + lastTestId);
             requestStatus.setContentDescription(caption + "\n" + host.fmt.sample(sample));
-            choices.select(host.requestPolicy.firstFixTimeoutMs == 15000 ? 0 : host.requestPolicy.firstFixTimeoutMs == 90000 ? 1 : -1);
+            if (!host.standaloneMap()) choices.select(host.requestPolicy.firstFixTimeoutMs == 15000 ? 0 : host.requestPolicy.firstFixTimeoutMs == 90000 ? 1 : -1);
             singleRow.name.setText(gettingOne ? pv_cancel_once : pv_once);
             singleRow.icon.setImageResource(gettingOne ? R.drawable.pv_stop : R.drawable.pv_locate);
             watchRow.name.setText(watching ? pv_stop : pv_watch);

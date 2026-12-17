@@ -764,7 +764,7 @@
     <string name="pv_sample_reminder_hint">接近指定地点时接收距离提醒</string>
     <string name="pv_sample_favorites_hint">操作 SDK 收藏，与应用星标独立</string>
     <string name="pv_sample_startup_hint">安排下一次启动跳过地图与自动定位</string>
-    <string name="pv_requests_hint">发起宿主定位请求并观察其生命周期</string>
+    <string name="pv_requests_hint">单次取点或持续定位，查看实际回包</string>
     <string name="pv_sample_query_aoi">AOI 检索</string>
     <string name="pv_sample_query_aoi_hint">查询指定地点的兴趣区域</string>
     <string name="pv_sample_query_bus">公交线路查询</string>

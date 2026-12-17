@@ -176,10 +176,12 @@ import SwiftUI
           icon: screen.continuous == nil ? "pulse" : "stop", hint: t("watch_hint"))
       }
     }.toolPanel()
-    InspectorToolComponents.section(t("new_fix_deadline"))
-    InspectorChoiceField(t: t, title: t("new_fix_deadline"), id: "deadlineChoice",
-      names: ["15 s", "90 s"], ids: ["deadline", "deadline90"], index: screen.timeout == 15000 ? 0 : 1
-    ) { screen.setDeadline($0 == 0 ? 15000 : 90000) }
+    if owner.policy == nil {
+      InspectorToolComponents.section(t("new_fix_deadline"))
+      InspectorChoiceField(t: t, title: t("new_fix_deadline"), id: "deadlineChoice",
+        names: ["15 s", "90 s"], ids: ["deadline", "deadline90"], index: screen.timeout == 15000 ? 0 : 1
+      ) { screen.setDeadline($0 == 0 ? 15000 : 90000) }
+    }
     InspectorToolComponents.section(t("history_records"))
     VStack(spacing: 0) {
       control("snapshot", action: { screen.open(.snapshot) }) {

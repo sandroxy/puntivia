@@ -75,7 +75,6 @@ import SwiftUI
         self?.receive(event)
     }
     private var live: Bool { requests.running }
-    private var centerOnNextFix = true
     private var pendingFocus: (point: GeoPoint, zoom: Double?)?
     private var presentedOnMap = false, focusScheduled = false
     private var footerHeight: CGFloat = -1, footerBottom: CGFloat = -1
@@ -426,7 +425,7 @@ import SwiftUI
         }
         if timer == nil {
             timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated { self?.render() }
+                MainActor.assumeIsolated { self?.expireCenter(); self?.render() }
             }
         }
         render()
@@ -454,6 +453,7 @@ import SwiftUI
         stopHeading()
         deviceAddress.clear()
         if let error = problem, ["permissionDenied", "servicesDisabled"].contains(error.code) { problem = nil }
+        pendingFocus = nil
         requests.stop()
         fresh = false
         map?.clearLocation()
@@ -467,8 +467,7 @@ import SwiftUI
         map?.close()
         map = nil; renderedSelection = nil; geometryAccent = nil
         footerHeight = -1
-        centerOnNextFix = true
-
+        requests.resetCamera()
         pendingFocus = nil
     }
     func clearPrivate() {
@@ -506,7 +505,7 @@ import SwiftUI
             addChild(host); drawingPanel.addArrangedSubview(host.view); host.view.heightAnchor.constraint(equalToConstant: 44).isActive = true; host.didMove(toParent: self)
             drawingControls = host
         }
-        drawing = workspace; centerOnNextFix = false; pendingFocus = nil
+        drawing = workspace; requests.cancelFocus(); pendingFocus = nil
         context = .device; map?.clearPoint()
         owner.projectMap(); refreshWorkspace(); becomeFirstResponder()
     }
@@ -536,11 +535,11 @@ import SwiftUI
         visibleMapAnchor
     }
     func stageWorkspace(_ action: @escaping (PuntiviaMap) throws -> Void) {
-        centerOnNextFix = false; pendingFocus = nil; workspaceFocus = action; applyWorkspaceFocus()
+        requests.cancelFocus(); pendingFocus = nil; workspaceFocus = action; applyWorkspaceFocus()
     }
     func showWorkspace(_ action: @escaping (PuntiviaMap) throws -> Void) {
         drawing?.hideDraft(); drawing = nil; render()
-        centerOnNextFix = false; pendingFocus = nil
+        requests.cancelFocus(); pendingFocus = nil
         owner.projectMap(); workspaceFocus = action
         DispatchQueue.main.async { [weak self] in
             self?.view.layoutIfNeeded(); self?.applyWorkspaceFocus()
@@ -638,8 +637,7 @@ import SwiftUI
                     else if let object = self.owner.drawings.objects.first(where: { $0.id == id }) { self.showDrawing(object, focus: false) }
                 }
                 surface.onCameraGesture = { [weak self] in
-                    self?.centerOnNextFix = false
-                    self?.pendingFocus = nil
+                    self?.cancelCameraFocus()
                     self?.drawing?.cursorMoved()
                 }
                 surface.onPlace = { [weak self] place in self?.pick(place.coordinate, place: place) }
@@ -685,7 +683,7 @@ import SwiftUI
         guard let map else { return }
         do {
             map.clearPoint()
-            centerOnNextFix = false
+            requests.cancelFocus()
             pickedAddress.clear()
             context = supplied ?? .point(point, name: place?.name, identifier: place?.id, address: nil, place: place)
             sheet.scroll.setContentOffset(.zero, animated: false)
@@ -782,13 +780,14 @@ import SwiftUI
     }
     private func receive(_ event: InspectorMapRequests.Event) {
         switch event {
-        case .result(let result, let refreshed):
+        case .result(let result):
             switch result {
             case .success(let sample):
-                signalOnPlacement = refreshed || !usableFix
+                expireCenter()
+                signalOnPlacement = !usableFix || requests.waitingForCenter
                 fix = sample; fresh = true; problem = nil
                 do { try displayFix(sample) } catch let error as LocationProblem { mapError = error } catch {}
-            case .failure(let error): problem = error
+            case .failure(let error): problem = error; return
             }
         case .stale:
             fresh = false
@@ -796,7 +795,7 @@ import SwiftUI
         case .state:
             if !requests.running {
                 stopHeading(); fresh = false
-            } else if requests.phase == .watching, headingWatch == nil, owner.ready {
+            } else if headingWatch == nil, owner.ready {
                 headingWatch = try? owner.runtime.observeDeviceHeading { [weak self] degrees in
                     guard let self else { return }
                     self.bearing = degrees
@@ -838,8 +837,7 @@ import SwiftUI
                 return
             }
             try map.moveCamera(to: point, zoom: min(22, max(4, level + step)), anchor: anchor)
-            centerOnNextFix = false
-            pendingFocus = nil
+            cancelCameraFocus()
         } catch let error as LocationProblem {
             showNotification(t.problem(error), kind: .error)
         } catch { showNotification(error.localizedDescription, kind: .error) }
@@ -930,12 +928,24 @@ import SwiftUI
     private func displayFix(_ sample: LocationFix) throws {
         guard let map else { return }
         try map.setLocationFix(sample, center: false)
-        showHeading(owner.requestPolicy.acceptsAge(seconds: age(of: sample)) ? bearing : nil)
-        if centerOnNextFix && owner.requestPolicy.acceptsAge(seconds: age(of: sample)) {
-            centerOnNextFix = false
-            pendingFocus = (sample.coordinate, owner.mapPreferences.zoom)
-            scheduleFocus()
-        }
+        let current = owner.requestPolicy.acceptsAge(seconds: age(of: sample))
+        showHeading(current ? bearing : nil)
+        if requests.takeFocus(fresh: current) { focusDevice(sample) }
+    }
+    private func focusDevice(_ sample: LocationFix) {
+        pendingFocus = (sample.coordinate, owner.mapPreferences.zoom)
+        scheduleFocus()
+    }
+    private var uptimeMs: Int { Int(ProcessInfo.processInfo.systemUptime * 1000) }
+    private func expireCenter() {
+        if requests.expireCenter(nowMs: uptimeMs) { showNotification(t("recenter_timeout"), kind: .info) }
+    }
+    private func cancelCameraFocus() {
+        let waiting = requests.waitingForCenter
+        requests.cancelFocus()
+        pendingFocus = nil
+        signalOnPlacement = false
+        if waiting { render() }
     }
     private var currentSample: Bool {
         fresh && fix.map { owner.requestPolicy.acceptsAge(seconds: age(of: $0)) } == true
@@ -947,19 +957,25 @@ import SwiftUI
             pickedAddress.clear()
             context = .device
             updateArea()
-            centerOnNextFix = false
+            requests.cancelFocus()
             pendingFocus = nil
             render()
             if !usableFix { return }
         }
-        centerOnNextFix = true
         explicitWatch = true
         problem = nil
         guard owner.ready else {
             owner.accessAction()
             return
         }
-        requests.refresh()
+        if map == nil { ensureMap() }
+        guard map != nil else { render(); return }
+        if requests.recenter(current: currentSample, nowMs: uptimeMs, timeoutMs: owner.requestPolicy.firstFixTimeoutMs),
+           let fix {
+            signalOnPlacement = true
+            focusDevice(fix)
+        }
+        render()
     }
     private func age(of sample: LocationFix) -> Int64 {
         max(0, (Int64(Date().timeIntervalSince1970 * 1000) - (sample.sampledAtMs ?? sample.receivedAtMs)) / 1000)
@@ -1172,7 +1188,7 @@ import SwiftUI
         readings.setAddress(history == nil && shown != nil ? context.address ?? address.address ?? t(address.statusKey) : nil, retry: address.failed, summary: title, text: t)
         readings.arrange(picked: picked, recorded: history != nil, geometry: object != nil)
         sheet.contentChanged()
-        let refreshing = requests.phase == .refreshing
+        let refreshing = requests.waitingForCenter
         let label = t(refreshing ? "refreshing_location" : usableFix ? "return_device" : "end_selection")
         let presentation = RecenterPresentation(title: picked ? t(usableFix ? "return_device" : "end_selection") : nil,
             symbol: picked && !usableFix ? "pin" : "target", loading: refreshing)

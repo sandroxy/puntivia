@@ -22,9 +22,9 @@ import SwiftUI
     [
       ("sample_rendering", [.init(.sampleCluster), .init(.sampleHeat), .init(.sampleTrace)]),
       ("sample_coordinates", [.init(.sampleProjection)]),
-      ("sample_location", [.init(.sampleHotspot)]),
+      ("sample_location", [.init(.requests), .init(.sampleHotspot)]),
       ("sample_queries", ["aoi", "bus", "weather", "pickup", "district", "building"].map { .init(.sampleQuery, preset: $0) }),
-      ("sample_host", [.init(.sampleFavorites), .init(screen.owner.policy != nil ? .sampleStartup : .requests)]),
+      ("sample_host", screen.owner.policy != nil ? [.init(.sampleFavorites), .init(.sampleStartup)] : [.init(.sampleFavorites)]),
     ]
   }
   private func matches(_ item: Entry) -> Bool {

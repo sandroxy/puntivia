@@ -1,24 +1,25 @@
 import PuntiviaLocation
 
-/// The map owns one foreground request at a time. Refresh releases only this map's watch.
-/// A late callback from a cancelled request must not restart acquisition or update the map.
+/// Keeps the map's foreground watch independent of one-time camera moves.
 @MainActor final class InspectorMapRequests {
-    enum Phase { case idle, watching, refreshing, failed }
+    private enum Phase { case idle, watching, failed }
     enum Event {
-        case result(Result<LocationFix, LocationProblem>, refreshed: Bool)
+        case result(Result<LocationFix, LocationProblem>)
         case stale
         case state
     }
     typealias Reply = (Result<LocationFix, LocationProblem>) -> Void
     typealias Watch = (@escaping (PuntiviaLocation.Freshness) -> Void, @escaping Reply) throws -> Subscription
-    typealias Locate = (@escaping Reply) throws -> Subscription
 
-    private let watch: Watch, locate: Locate
+    private let watch: Watch
     private let receive: (Event) -> Void
     private var request: Subscription?
     private var generation = 0
-    private(set) var phase = Phase.idle
-    var running: Bool { phase == .watching || phase == .refreshing }
+    private var phase = Phase.idle
+    private var initialFocus = true
+    private var centerDeadline: Int?
+    var running: Bool { phase == .watching }
+    var waitingForCenter: Bool { centerDeadline != nil }
 
     convenience init(runtime: PuntiviaLocation, policy: InspectorRequestPolicy, receive: @escaping (Event) -> Void) {
         self.init(watch: { freshness, reply in
@@ -27,12 +28,37 @@ import PuntiviaLocation
                                          freshness: freshness, listener: reply)
             }
             return try runtime.watch(firstFixTimeoutMs: policy.firstFixTimeoutMs, origin: .map, listener: reply)
-        }, locate: { reply in
-            try runtime.locate(timeoutMs: policy.firstFixTimeoutMs, origin: .map, listener: reply)
         }, receive: receive)
     }
-    init(watch: @escaping Watch, locate: @escaping Locate, receive: @escaping (Event) -> Void) {
-        self.watch = watch; self.locate = locate; self.receive = receive
+    init(watch: @escaping Watch, receive: @escaping (Event) -> Void) {
+        self.watch = watch; self.receive = receive
+    }
+
+    /// Returns true when the visible fix can be centered without waiting for a callback.
+    func recenter(current: Bool, nowMs: Int, timeoutMs: Int) -> Bool {
+        initialFocus = false
+        if running && current {
+            centerDeadline = nil
+            return true
+        }
+        if !waitingForCenter { centerDeadline = nowMs + timeoutMs }
+        if phase == .failed { phase = .idle }
+        resume()
+        return false
+    }
+
+    func resetCamera() { initialFocus = true; centerDeadline = nil }
+    func cancelFocus() { initialFocus = false; centerDeadline = nil }
+    func takeFocus(fresh: Bool) -> Bool {
+        guard fresh, initialFocus || waitingForCenter else { return false }
+        cancelFocus()
+        return true
+    }
+    // Only the camera wait expires. The watch retains its own timeout and recovery policy.
+    func expireCenter(nowMs: Int) -> Bool {
+        guard let deadline = centerDeadline, nowMs >= deadline else { return false }
+        centerDeadline = nil
+        return true
     }
     func resume() {
         guard phase == .idle else { return }
@@ -41,50 +67,36 @@ import PuntiviaLocation
         phase = .watching
         do {
             let handle = try watch({ [weak self] freshness in
-                guard let self, self.generation == token, self.phase == .watching else { return }
+                guard let self, self.generation == token, self.running else { return }
                 if freshness == .stale { self.receive(.stale) }
             }, { [weak self] result in
-                guard let self, self.generation == token, self.phase == .watching else { return }
-                if case .failure = result { self.request = nil; self.phase = .failed }
-                self.receive(.result(result, refreshed: false))
-                self.receive(.state)
+                guard let self, self.generation == token, self.running else { return }
+                switch result {
+                case .success: self.receive(.result(result))
+                case .failure(let error): self.fail(error)
+                }
             })
-            if generation == token, phase == .watching { request = handle } else { handle.close() }
+            if generation == token, running { request = handle } else { handle.close() }
         } catch let error as LocationProblem {
-            phase = .failed; receive(.result(.failure(error), refreshed: false))
+            if generation == token, running { fail(error) }
         } catch {
-            phase = .failed
-            receive(.result(.failure(LocationProblem("providerFailed", stage: "mapWatch")), refreshed: false))
+            if generation == token, running { fail(LocationProblem("providerFailed", stage: "mapWatch")) }
         }
-        receive(.state)
+        if generation == token, running { receive(.state) }
     }
-    func refresh() {
-        guard phase != .refreshing else { return }
-        stop()
-        let token = generation
-        phase = .refreshing
-        do {
-            let handle = try locate { [weak self] result in self?.finish(result, token: token) }
-            if generation == token, phase == .refreshing { request = handle } else { handle.close() }
-        } catch let error as LocationProblem {
-            finish(.failure(error), token: token)
-        } catch {
-            finish(.failure(LocationProblem("providerFailed", stage: "mapRefresh")), token: token)
-        }
-        receive(.state)
-    }
-    private func finish(_ result: Result<LocationFix, LocationProblem>, token: Int) {
-        guard generation == token, phase == .refreshing else { return }
+    private func fail(_ error: LocationProblem) {
         request = nil
-        phase = .idle
-        receive(.result(result, refreshed: true))
-        if generation == token, phase == .idle { resume() }
+        phase = .failed
+        centerDeadline = nil
+        receive(.result(.failure(error)))
+        receive(.state)
     }
     func stop() {
         generation += 1
         let handle = request
         request = nil
         phase = .idle
+        centerDeadline = nil
         handle?.close()
         receive(.state)
     }

@@ -765,7 +765,7 @@
     <string name="pv_sample_reminder_hint">Receive distance alerts when approaching a place</string>
     <string name="pv_sample_favorites_hint">Manage SDK favorites independently of app stars</string>
     <string name="pv_sample_startup_hint">Skip the map and automatic location on the next launch</string>
-    <string name="pv_requests_hint">Start host location requests and inspect their lifecycle</string>
+    <string name="pv_requests_hint">Request one fix or watch for updates and inspect the results</string>
     <string name="pv_sample_query_aoi">AOI search</string>
     <string name="pv_sample_query_aoi_hint">Query areas of interest at a location</string>
     <string name="pv_sample_query_bus">Bus line lookup</string>
