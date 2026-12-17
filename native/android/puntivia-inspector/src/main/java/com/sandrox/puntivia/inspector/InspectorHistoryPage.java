@@ -144,17 +144,13 @@ final class InspectorHistoryPage {
         }
     }
     private final class RecordRow extends LinearLayout {
-        final TextView day;
-        final LinearLayout dayHeading;
+        private TextView day;
+        private LinearLayout dayHeading;
         final InspectorLogEntry body;
         InspectorHistoryDatabase.Record record;
         RecordRow() {
             super(layout.u.context);
             setOrientation(VERTICAL);
-            day = layout.text("",21,layout.u.ink,false);
-            day.setTypeface(layout.u.numericSerif);
-            dayHeading = layout.u.sectionHeading(day, false);
-            addView(dayHeading, new LayoutParams(-1, -2));
             body = new InspectorLogEntry(layout);
             addView(body, new LayoutParams(-1,-2));
             layout.tap(body,"",() -> open(record));
@@ -162,10 +158,21 @@ final class InspectorHistoryPage {
         void bind(InspectorHistoryDatabase.Record r,String heading,boolean last,boolean firstPage,boolean sameSecond) {
             record = r;
             boolean first = heading != null;
-            dayHeading.setVisibility(first ? VISIBLE : GONE);
             if (first) {
-                day.setText(heading);
+                // Most visible records share a day. Inflate the heading only for
+                // rows that actually cross a day boundary, then reuse it.
+                if (dayHeading == null) {
+                    day = layout.text(heading, 21, layout.u.ink, false);
+                    day.setTypeface(layout.u.numericSerif);
+                    dayHeading = layout.u.sectionHeading(day, false);
+                    addView(dayHeading, 0, new LayoutParams(-1, -2));
+                } else {
+                    dayHeading.setVisibility(VISIBLE);
+                    day.setText(heading);
+                }
                 dayHeading.setPadding(0,firstPage ? 0 : layout.u.dp(18),0,layout.u.dp(8));
+            } else if (dayHeading != null) {
+                dayHeading.setVisibility(GONE);
             }
             String time = text.readingTime(r.receivedAtMs, sameSecond);
             String delivered = r.fields.get("deliveredCount");

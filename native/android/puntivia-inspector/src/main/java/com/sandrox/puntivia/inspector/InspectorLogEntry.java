@@ -17,13 +17,15 @@ final class InspectorLogEntry extends LinearLayout {
         super(layout.u.context);
         u = layout.u;
         setWillNotDraw(false);
+        // The weighted text column has no common baseline with the trailing reading.
+        // Measure it once, at its final width.
+        setBaselineAligned(false);
         setGravity(Gravity.CENTER_VERTICAL);
         setPadding(u.dp(22),u.dp(12),0,u.dp(12));
         setMinimumHeight(u.dp(80));
         LinearLayout words = u.column();
         time = u.text(20,u.ink,false);
         time.setTypeface(u.numericSerif);
-        time.setFontFeatureSettings("tnum");
         words.addView(time);
         layout.gap(words,5);
         subtitle = u.text(13,u.sub,false);
