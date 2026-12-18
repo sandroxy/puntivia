@@ -13,12 +13,11 @@ import SwiftUI
     private var text: InspectorHistoryText { .init(t: t) }
     var body: some View {
         ScrollViewReader { proxy in
-            reading.onChange(of: history.readingRevision) { _ in proxy.scrollTo("historyTop", anchor: .top) }
+            reading.onChange(of: history.readingRevision) { _ in proxy.scrollTo(InspectorReadingAnchor.top, anchor: .top) }
         }
     }
     private var reading: some View {
         InspectorReadingView(screen: screen) {
-            Color.clear.frame(height: 0).id("historyTop")
             if !screen.owner.runtime.hasConsent {
                 UI.row(t("history_consent")).toolPanel()
                 Button {

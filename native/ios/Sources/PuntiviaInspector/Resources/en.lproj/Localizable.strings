@@ -664,7 +664,7 @@
 "history_invalid_coordinate" = "Invalid coordinates";
 "history_cached" = "Cached location";
 "history_duplicate" = "Duplicate timestamp";
-"history_out_of_order" = "Older than the previous sample";
+"history_out_of_order" = "Older than an accepted sample";
 "history_map_unavailable" = "This record cannot be shown on the current map. Its original coordinates remain available to read and copy. If conversion is unsupported, choose the recorded coordinate system in Location configuration and restart the app.";
 "query_loading" = "Searching…";
 "query_failed" = "Query failed. Check the inputs or try again later.";

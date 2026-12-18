@@ -1,5 +1,7 @@
 import SwiftUI
 
+enum InspectorReadingAnchor { case top }
+
 /// Page actions belong to the header. Reading content clears the persistent tab bar.
 @MainActor struct InspectorReadingView<Content: View, Action: View>: View {
     let screen: InspectorToolsScreen
@@ -22,6 +24,8 @@ import SwiftUI
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 21).padding(.top, screen.showsToolNavigation ? 12 : 0)
                         .padding(.bottom, cover + 12)
+                        // Scroll to the padded container so the first control clears the divider.
+                        .id(InspectorReadingAnchor.top)
                 }.accessibilityIdentifier("puntivia.reading")
             }.clipped().overlay(alignment: .top) { InspectorNotificationView(notification: screen.notification) }
         }

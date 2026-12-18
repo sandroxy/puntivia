@@ -76,6 +76,8 @@ public final class LocationSupplement {
         Map<String, String> fields = new LinkedHashMap<>();
         if (fix.getLocationWhere() == BDLocation.LOCATION_WHERE_IN_CN || fix.getLocationWhere() == BDLocation.LOCATION_WHERE_OUT_CN)
             put(fields, "regionCode", Integer.toString(fix.getLocationWhere()));
+        // Preserve the network clock as reported. It carries no time zone or epoch.
+        if (fix.getLocType() == BDLocation.TypeNetWorkLocation) put(fields, "networkTime", fix.getTime());
         put(fields, "networkType", fix.getNetworkLocationType()); put(fields, "gnssProvider", fix.getGnssProvider());
         put(fields, "traffic", fix.getTraffic()); put(fields, "coveredBuildingID", fix.getIndoorLocationSurpportBuidlingID());
         if (fix.getDelayTime() >= 0) put(fields, "delaySeconds", Long.toString(fix.getDelayTime()));

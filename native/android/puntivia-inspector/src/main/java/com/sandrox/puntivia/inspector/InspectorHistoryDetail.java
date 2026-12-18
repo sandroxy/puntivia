@@ -51,7 +51,9 @@ final class InspectorHistoryDetail {
         if(f.containsKey("provider.mockGnssProbability")){fact(measures,pv_location_mock_risk,f.get("provider.mockGnssProbability"));note(s(pv_location_risk_hint));}
         if(f.containsKey("floor"))fact(measures,pv_floor,f.get("floor"));
         if(f.containsKey("environment")&&!f.get("environment").equals("unknown"))fact(measures,pv_environment,s(f.get("environment").equals("indoor")?pv_indoor:f.get("environment").equals("outdoor")?pv_outdoor:pv_undetermined));
-        layout.section(pv_history_times);LinearLayout times=layout.panel();fact(times,pv_history_sampled,time(f.get("sampledAtMs")));fact(times,pv_history_received,text.date(r.receivedAtMs,true));
+        layout.section(pv_history_times);LinearLayout times=layout.panel();fact(times,pv_history_sampled,time(f.get("sampledAtMs")));
+        if(f.containsKey("provider.networkTime")) fact(times,pv_history_network_time,f.get("provider.networkTime"));
+        fact(times,pv_history_received,text.date(r.receivedAtMs,true));
         if(f.containsKey("sampledAtMs")){fact(times,pv_history_delta,String.format(Locale.getDefault(),"%.3f s",(r.receivedAtMs-Long.parseLong(f.get("sampledAtMs")))/1000.0));note(s(pv_history_delta_hint));}
     }
     private void request(InspectorHistoryDatabase.Record r){

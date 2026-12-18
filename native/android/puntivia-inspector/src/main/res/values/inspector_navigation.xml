@@ -49,6 +49,7 @@
     <string name="pv_history_permission">System precision permission</string>
     <string name="pv_history_accuracy">Estimated horizontal error</string>
     <string name="pv_history_sampled">Sampled at</string>
+    <string name="pv_history_network_time">Network time (as reported)</string>
     <string name="pv_history_received">Received at</string>
     <string name="pv_history_open_record">View record</string>
     <string name="pv_history_consent">Grant location privacy consent to view saved locations.</string>

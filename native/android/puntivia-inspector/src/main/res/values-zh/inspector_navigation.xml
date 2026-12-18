@@ -49,6 +49,7 @@
     <string name="pv_history_permission">系统授权精度</string>
     <string name="pv_history_accuracy">估计水平误差</string>
     <string name="pv_history_sampled">采样时间</string>
+    <string name="pv_history_network_time">网络定位原始时间</string>
     <string name="pv_history_received">接收时间</string>
     <string name="pv_history_open_record">查看记录</string>
     <string name="pv_history_consent">同意位置隐私授权后可查看已保存的位置。</string>
