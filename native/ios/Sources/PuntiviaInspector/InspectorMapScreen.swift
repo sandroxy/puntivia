@@ -492,6 +492,7 @@ import SwiftUI
         suspend()
         closeMap()
         fix = nil
+        requests.clearSamples()
         context = .device
         problem = nil
         mapError = nil

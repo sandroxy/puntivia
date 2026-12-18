@@ -632,6 +632,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         stopMapWatch();
         for (InspectorTools section : sections) section.clear();
         fix = null;
+        mapRequests.clearSamples();
         context = InspectorMapContext.device();
         locationError = null;
         mapError = null;

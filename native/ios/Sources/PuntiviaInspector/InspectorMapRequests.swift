@@ -15,6 +15,7 @@ import PuntiviaLocation
     private let receive: (Event) -> Void
     private var request: Subscription?
     private var generation = 0
+    private var latestSampleTime: Int64?
     private var phase = Phase.idle
     private var initialFocus = true
     private var centerDeadline: Int?
@@ -47,6 +48,7 @@ import PuntiviaLocation
         return false
     }
 
+    func clearSamples() { latestSampleTime = nil }
     func resetCamera() { initialFocus = true; centerDeadline = nil }
     func cancelFocus() { initialFocus = false; centerDeadline = nil }
     func takeFocus(fresh: Bool) -> Bool {
@@ -64,6 +66,9 @@ import PuntiviaLocation
         guard phase == .idle else { return }
         generation += 1
         let token = generation
+        // The provider orders each session independently. Keep the retained map from
+        // going backwards when Core Location replays a sample on resubscription.
+        let previousWatchTime = latestSampleTime
         phase = .watching
         do {
             let handle = try watch({ [weak self] freshness in
@@ -72,7 +77,12 @@ import PuntiviaLocation
             }, { [weak self] result in
                 guard let self, self.generation == token, self.running else { return }
                 switch result {
-                case .success: self.receive(.result(result))
+                case .success(let fix):
+                    if let time = fix.sampledAtMs {
+                        if let previousWatchTime, time <= previousWatchTime { return }
+                        self.latestSampleTime = time
+                    }
+                    self.receive(.result(result))
                 case .failure(let error): self.fail(error)
                 }
             })

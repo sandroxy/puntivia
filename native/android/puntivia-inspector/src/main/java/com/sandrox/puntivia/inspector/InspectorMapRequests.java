@@ -15,6 +15,7 @@ final class InspectorMapRequests {
         void onStale();
         void onState();
     }
+    private final InspectorMapSamples samples = new InspectorMapSamples();
     private final Source source;
     private final Listener listener;
     private Subscription request;
@@ -46,6 +47,7 @@ final class InspectorMapRequests {
         return false;
     }
 
+    void clearSamples() { samples.clear(); }
     void resetCamera() { initialFocus = true; centerDeadline = null; }
     void cancelFocus() { initialFocus = false; centerDeadline = null; }
     boolean takeFocus(boolean fresh) {
@@ -62,6 +64,7 @@ final class InspectorMapRequests {
     void resume() {
         if (phase != Phase.IDLE) return;
         final long token = ++generation;
+        samples.beginWatch();
         phase = Phase.WATCHING;
         try {
             Subscription handle = source.watch(freshness -> {
@@ -69,7 +72,7 @@ final class InspectorMapRequests {
                     listener.onStale();
             }, new PuntiviaLocation.Listener() {
                 public void onFix(LocationFix fix) {
-                    if (generation == token && running()) listener.onFix(fix);
+                    if (generation == token && running() && samples.accept(token, fix)) listener.onFix(fix);
                 }
                 public void onError(LocationProblem problem) {
                     if (generation == token && running()) fail(problem);

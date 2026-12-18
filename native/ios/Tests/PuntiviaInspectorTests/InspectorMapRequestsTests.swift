@@ -24,6 +24,35 @@ import XCTest
             }
         })
     }
+    func testResumingMapRejectsProvenReplayWithoutConsumingCameraFocus() throws {
+        let f = Fixture()
+        func deliver(_ time: Int64?, _ longitude: Double = 0) throws {
+            let point = try GeoPoint(latitude: 0, longitude: longitude, coordinateSystem: .gcj02)
+            f.watch?(.success(LocationFix(coordinate: point, sampledAtMs: time, receivedAtMs: 9_000,
+                                          horizontalAccuracyMeters: 125)))
+        }
+        f.requests.resume()
+        try deliver(100)
+        try deliver(101, 1)
+        try deliver(102)
+        XCTAssertEqual(f.fixes, 3)
+        f.requests.stop()
+        XCTAssertFalse(f.requests.recenter(current: false, nowMs: 0, timeoutMs: 500))
+        try deliver(101, 1)
+        try deliver(102)
+        XCTAssertEqual(f.fixes, 3)
+        XCTAssertTrue(f.requests.waitingForCenter)
+        try deliver(103)
+        XCTAssertEqual(f.fixes, 4)
+        XCTAssertTrue(f.requests.takeFocus(fresh: true))
+        try deliver(nil, 1)
+        XCTAssertEqual(f.fixes, 5)
+        f.requests.stop()
+        f.requests.clearSamples()
+        f.requests.resume()
+        try deliver(50)
+        XCTAssertEqual(f.fixes, 6)
+    }
     func testRepeatedRecenterUsesCurrentFixWithoutInterruptingTheWatch() {
         let f = Fixture()
         f.requests.resume()
