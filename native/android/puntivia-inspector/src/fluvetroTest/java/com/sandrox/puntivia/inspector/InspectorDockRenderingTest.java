@@ -87,15 +87,19 @@ public final class InspectorDockRenderingTest {
         }
     }
 
-    @Test public void releasingBeyondTheDockCancelsTheGlassPreview() {
-        checkRelease(false);
+    @Test public void releasingBeyondTheDockCommitsTheGlassPreview() {
+        checkRelease(false, MotionEvent.ACTION_UP);
+    }
+
+    @Test public void cancellingBeyondTheDockKeepsTheCurrentPage() {
+        checkRelease(false, MotionEvent.ACTION_CANCEL);
     }
 
     @Test public void releasingInsideTheDockCommitsTheGlassPreview() {
-        checkRelease(true);
+        checkRelease(true, MotionEvent.ACTION_UP);
     }
 
-    private static void checkRelease(boolean inside) {
+    private static void checkRelease(boolean inside, int action) {
         try (ActivityScenario<Surface> scene = ActivityScenario.launch(Surface.class)) {
             awaitGlass(scene);
             scene.onActivity(activity -> {
@@ -111,9 +115,9 @@ public final class InspectorDockRenderingTest {
                 assertTrue(activity.selection().isPreviewing());
                 assertEquals(3, activity.selection().previewTargetIndex());
                 assertEquals(1, activity.selection().selectedIndex());
-                dispatch(dock, down, MotionEvent.ACTION_UP, to, inside ? y : -dock.getHeight());
+                dispatch(dock, down, action, to, inside ? y : -dock.getHeight());
                 assertFalse(activity.selection().isPreviewing());
-                int expected = inside ? 3 : 1;
+                int expected = action == MotionEvent.ACTION_UP ? 3 : 1;
                 assertEquals(expected, activity.selection().selectedIndex());
                 assertTrue(activity.ui.tab[expected].isSelected());
             });

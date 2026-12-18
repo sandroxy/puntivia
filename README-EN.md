@@ -39,7 +39,7 @@ A fixed-size compass dial follows the device dot and lets map gestures pass thro
 
 The blue accuracy circle scales with the map according to the reported horizontal accuracy. The location marker can cover a small circle, and a large circle can extend beyond the screen. The dial and pulse sizes are independent of accuracy.
 
-Tap a tab or drag from the selected tab to preview another page. The same gesture works on single-row selectors for travel mode, search area and place source. Dragging outside keeps the preview active. Release inside the original control, including its padding, to commit the preview. The enlarged lens does not extend the hit area. Releasing outside or cancelling keeps the current page or choice. When labels need more space, each option becomes a separate button.
+Tap a tab or drag from the selected tab. The bottom bar keeps tracking the preview even when your finger moves outside the bar. Lift your finger to open the tab indicated by the lens. Single-row selectors for travel mode, search area and place source commit only if you release inside the control. You can drag back in before releasing. The original bounds include padding and stay fixed as the lens expands. Cancelling the gesture keeps the current page or choice. When labels need more space, each option becomes a separate button.
 
 The Inspector uses a local Fluvetro checkout for the dock, selectors and floating map controls. Keep `fluvetro` and `puntivia` in separate sibling directories.
 

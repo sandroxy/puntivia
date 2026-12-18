@@ -12,11 +12,11 @@ final class InspectorGlassOwner implements AutoCloseable {
     InspectorGlassOwner(Window window) {}
     boolean usesMapTexture() { return false; }
     InspectorDock create(InspectorViews ui) {
-        InspectorDock dock = new NativeStrip(ui);
+        InspectorDock dock = new NativeStrip(ui, false);
         dock.setElevation(ui.dp(5));
         return dock;
     }
-    InspectorDock tasks(InspectorViews ui, int count) { return new NativeStrip(ui); }
+    InspectorDock tasks(InspectorViews ui, int count) { return new NativeStrip(ui, true); }
     FrameLayout mapSurface(InspectorViews ui) { return new FrameLayout(ui.context); }
     void bindMapSurfaces(InspectorViews ui) {}
     void releaseMapSurfaces() {}
@@ -27,11 +27,13 @@ final class InspectorGlassOwner implements AutoCloseable {
     // navigation for standalone hosts using only the native buttons and their states.
     private static final class NativeStrip extends InspectorDock {
         private final int slop;
+        private final boolean inline;
         private View origin;
         private float x, y;
 
-        NativeStrip(InspectorViews ui) {
+        NativeStrip(InspectorViews ui, boolean inline) {
             super(ui);
+            this.inline = inline;
             slop = ViewConfiguration.get(ui.context).getScaledTouchSlop();
         }
 
@@ -64,9 +66,10 @@ final class InspectorGlassOwner implements AutoCloseable {
             if (event.getActionMasked() == MotionEvent.ACTION_MOVE) return true;
             View start = origin;
             origin = null;
-            if (event.getActionMasked() == MotionEvent.ACTION_UP && isEnabled() && start.isSelected() &&
-                    start.isEnabled() && event.getY() >= 0 && event.getY() < getHeight() &&
-                    event.getX() >= 0 && event.getX() < getWidth()) {
+            boolean inside = event.getY() >= 0 && event.getY() < getHeight()
+                    && event.getX() >= 0 && event.getX() < getWidth();
+            if (event.getActionMasked() == MotionEvent.ACTION_UP && isEnabled() && start.isSelected()
+                    && start.isEnabled() && (!inline || inside)) {
                 int slot = Math.round((event.getX() - x) / Math.max(1, start.getWidth()));
                 if (getLayoutDirection() == LAYOUT_DIRECTION_RTL) slot = -slot;
                 int target = Math.min(getChildCount() - 1, Math.max(0, indexOfChild(start) + slot));

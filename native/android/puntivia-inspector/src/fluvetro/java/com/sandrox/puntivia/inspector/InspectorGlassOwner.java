@@ -72,7 +72,8 @@ final class InspectorGlassOwner implements AutoCloseable {
             material = new GlassSelection(this, session, backdrop,
                     new GlassAppearance(ui.dark, ui.dockText, ui.palette.selectedInk),
                     count, inline, this::drawLabel);
-            material.setDragReleasePolicy(GlassSelection.DragReleasePolicy.INSIDE);
+            material.setDragReleasePolicy(inline ? GlassSelection.DragReleasePolicy.INSIDE
+                    : GlassSelection.DragReleasePolicy.PREVIEW);
             if (!inline) material.setPriority(RecordingBudget.Priority.HIGH);
         }
         private void drawLabel(Canvas canvas, int index) {

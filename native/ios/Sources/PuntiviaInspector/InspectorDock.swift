@@ -34,7 +34,7 @@ import UIKit
                                    selectedColor: palette.selectedInk.resolvedColor(with: traits),
                                    fallbackColor: palette.dock.resolvedColor(with: traits))
         options.textSize = inline ? 13 : 12
-        options.dragReleasePolicy = .inside
+        options.dragReleasePolicy = inline ? .inside : .preview
         do { try control.apply(options) }
         catch { preconditionFailure("Invalid Inspector selection: \(error)") }
 
