@@ -35,7 +35,7 @@ final class InspectorAddressHeading extends LinearLayout {
             addView(locality);
         }
         TextView street = ui.text(24, ui.ink, true);
-        street.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_BALANCED);
+        street.setBreakStrategy(InspectorAddressLines.BREAK_STRATEGY);
         street.setLineSpacing(ui.dp(4), 1);
         street.setText(region == null ? line : line.substring(region.length()));
         addView(street);

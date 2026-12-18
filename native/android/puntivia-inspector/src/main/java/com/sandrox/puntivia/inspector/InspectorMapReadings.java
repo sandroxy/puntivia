@@ -76,7 +76,7 @@ final class InspectorMapReadings {
         addressIcon(addressLabel, false);
         addressRow.addView(addressLabel, new LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT));
         address = u.text(16, u.ink, false);
-        address.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_BALANCED);
+        address.setBreakStrategy(InspectorAddressLines.BREAK_STRATEGY);
         address.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
             if (right - left != oldRight - oldLeft) wrapAddress();
         });

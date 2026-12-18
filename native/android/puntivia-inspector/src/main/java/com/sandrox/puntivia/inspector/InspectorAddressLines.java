@@ -6,6 +6,11 @@ import com.sandrox.puntivia.map.PlaceAddress;
 final class InspectorAddressLines {
     private InspectorAddressLines() {}
 
+    // TextView has supported balanced breaks since API 23. Its current IntDef uses
+    // the API 29 name for the same inlined value as Layout.BREAK_STRATEGY_BALANCED.
+    @android.annotation.SuppressLint("InlinedApi")
+    static final int BREAK_STRATEGY = android.graphics.text.LineBreaker.BREAK_STRATEGY_BALANCED;
+
     static String region(PlaceAddress address) {
         return region(address.formatted, address.province, address.city, address.district, address.street);
     }
