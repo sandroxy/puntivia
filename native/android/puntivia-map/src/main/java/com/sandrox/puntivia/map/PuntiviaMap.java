@@ -19,6 +19,7 @@ import com.baidu.mapapi.map.CircleOptions;
 import com.baidu.mapapi.map.Stroke;
 import com.sandrox.puntivia.location.LocationFix;
 import com.baidu.mapapi.map.MapPoi;
+import com.baidu.mapapi.map.MapStatusUpdate;
 import com.baidu.mapapi.map.MapStatusUpdateFactory;
 import com.baidu.mapapi.map.MapView;
 import com.baidu.mapapi.model.LatLng;
@@ -78,6 +79,7 @@ public final class PuntiviaMap implements Subscription {
     private BitmapDescriptor headingIcon;
     private Circle targetArea;
     private boolean ready;
+    private boolean cameraGestureActive;
     private Circle accuracy;
     private boolean darkAppearance;
 
@@ -148,17 +150,16 @@ public final class PuntiviaMap implements Subscription {
         surface.getMap().setOnMapStatusChangeListener(new BaiduMap.OnMapStatusChangeListener() {
             public void onMapStatusChangeStart(MapStatus status) { events.camera(MapEvents.Phase.START, status, null); }
             public void onMapStatusChangeStart(MapStatus status, int reason) {
+                cameraGestureActive = reason == REASON_GESTURE;
                 events.camera(MapEvents.Phase.START, status, reason);
-                if (!closed && reason == REASON_GESTURE) {
-
-                    listener.onCameraGesture();
-                }
+                if (!closed && reason == REASON_GESTURE) listener.onCameraGesture();
             }
             public void onMapStatusChange(MapStatus status) {
                 if (!closed) cameraChanged(status);
                 events.camera(MapEvents.Phase.CHANGE, status, null);
             }
             public void onMapStatusChangeFinish(MapStatus status) {
+                cameraGestureActive = false;
                 if (!closed) cameraChanged(status);
                 events.camera(MapEvents.Phase.FINISH, status, null);
             }
@@ -230,7 +231,8 @@ public final class PuntiviaMap implements Subscription {
         }
         if ((long)surface.view.getWidth() <= (long)insets.left + insets.right || (long)surface.view.getHeight() <= (long)insets.top + insets.bottom)
             throw new LocationProblem("invalidViewport", "map", "Map has insufficient visible area");
-        surface.getMap().setMapStatus(MapStatusUpdateFactory.newLatLngBounds(bounds.build(), insets.left,insets.top,insets.right,insets.bottom));
+        updateCamera(MapStatusUpdateFactory.newLatLngBounds(bounds.build(),
+                insets.left, insets.top, insets.right, insets.bottom), 0);
     }
 
     /** Actual camera zoom after the supplier has applied its bounds and constraints. */
@@ -258,8 +260,15 @@ public final class PuntiviaMap implements Subscription {
         if (durationMs < 0) throw new IllegalArgumentException("Expected a nonnegative duration");
         if (status == null) throw new IllegalArgumentException("A camera status is required");
         if (status.target != null) location.mapPoint(status.target.latitude, status.target.longitude);
-        if (durationMs == 0) surface.getMap().setMapStatus(MapStatusUpdateFactory.newMapStatus(status));
-        else surface.getMap().animateMapStatus(MapStatusUpdateFactory.newMapStatus(status), durationMs);
+        updateCamera(MapStatusUpdateFactory.newMapStatus(status), durationMs);
+    }
+
+    private void updateCamera(MapStatusUpdate update, int durationMs) {
+        // In Baidu 9.0.0 a direct set during a fling can leave the next pinch unrecognized.
+        // A zero-duration transition takes over the gesture without adding a visible animation.
+        BaiduMap map = surface.getMap();
+        if (durationMs > 0 || cameraGestureActive) map.animateMapStatus(update, durationMs);
+        else map.setMapStatus(update);
     }
 
     public void viewportPadding(int left, int top, int right, int bottom) {
@@ -344,10 +353,7 @@ public final class PuntiviaMap implements Subscription {
             marker = (Marker) surface.getMap().addOverlay(new MarkerOptions().position(coordinate)
                     .icon(pinIcon).anchor(0.5f, 1).zIndex(12));
         } else marker.setPosition(coordinate);
-        if (center) {
-
-            surface.getMap().setMapStatus(MapStatusUpdateFactory.newLatLng(coordinate));
-        }
+        if (center) updateCamera(MapStatusUpdateFactory.newLatLng(coordinate), 0);
     }
 
     /** Updates the device layer independently of reference pins and map selections. */
@@ -383,7 +389,7 @@ public final class PuntiviaMap implements Subscription {
                 if (accuracy.getRadius() != radius) accuracy.setRadius(radius);
             }
         } else if (accuracy != null) { accuracy.remove(); accuracy = null; }
-        if (center) map.setMapStatus(MapStatusUpdateFactory.newLatLng(point));
+        if (center) updateCamera(MapStatusUpdateFactory.newLatLng(point), 0);
     }
 
     /** Returns coordinates in this view's pixels for host overlays and accessibility. */
@@ -502,8 +508,7 @@ public final class PuntiviaMap implements Subscription {
         if (anchor != null) status.targetScreen(anchor);
         else if (surface.view.getWidth() > 0) status.targetScreen(new Point(surface.view.getWidth() / 2, surface.view.getHeight() / 2));
 
-        if (animated) map.animateMapStatus(MapStatusUpdateFactory.newMapStatus(status.build()), 300);
-        else map.setMapStatus(MapStatusUpdateFactory.newMapStatus(status.build()));
+        updateCamera(MapStatusUpdateFactory.newMapStatus(status.build()), animated ? 300 : 0);
     }
 
     public void setTargetArea(GeoPoint center, double radiusMeters) {
@@ -580,7 +585,7 @@ public final class PuntiviaMap implements Subscription {
         PuntiviaLocation.requireMain();
         if (closed) return;
         BaiduMap map = surface.getMap();
-        map.setMapStatus(MapStatusUpdateFactory.newMapStatus(new MapStatus.Builder(map.getMapStatus()).rotate(0).build()));
+        updateCamera(MapStatusUpdateFactory.newMapStatus(new MapStatus.Builder(map.getMapStatus()).rotate(0).build()), 0);
     }
 
     public void clearLocation() {
@@ -599,7 +604,10 @@ public final class PuntiviaMap implements Subscription {
     }
 
     public void onResume() { if (!closed) surface.onResume(); }
-    public void onPause() { if (!closed) surface.onPause(); }
+    public void onPause() {
+        cameraGestureActive = false;
+        if (!closed) surface.onPause();
+    }
 
     @Override public void close() {
         PuntiviaLocation.requireMain();
