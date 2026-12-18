@@ -22,6 +22,9 @@ final class InspectorDrawing {
     private final InspectorDrawingCatalog catalog=new InspectorDrawingCatalog();
     private final Set<String> changing=new HashSet<>();
     private final List<GeoPoint> vertices=new ArrayList<>();
+    // Unchanged vertices retain their original coordinate system and place metadata across renumbering.
+    private final Map<GeoPoint,InspectorPlace> vertexSources = new IdentityHashMap<>();
+    private int insertion = -1;
     private static final class VertexChange {
         enum Kind { INSERT, REMOVE, REPLACE, RADIUS }
         final Kind kind; final int index; final GeoPoint point;
@@ -50,6 +53,12 @@ final class InspectorDrawing {
         star=shape==null?null:shape.star;type=shape==null?selectedType:shape.type;draftName=shape==null?"":star==null?shape.name:star.name;
         circleRadius=shape==null?null:shape.radiusMeters;
         vertices.clear();if(shape!=null) vertices.addAll(shape.points);undo.clear();editingVertex=-1;editing=true;movedCursor=false;
+        insertion = -1;
+        vertexSources.clear();
+        if (shape != null && shape.sourcePoints != null) {
+            for (int n = 0; n < Math.min(vertices.size(), shape.sourcePoints.size()); n++)
+                vertexSources.put(vertices.get(n), shape.sourcePoints.get(n));
+        }
         map=host.toolSurface(tools.maps);
         host.beginDrawing(this);tools.replace(tools.page);
         if(shape!=null)host.focusGeometry(shape.bounds());
@@ -97,7 +106,9 @@ final class InspectorDrawing {
     }
     boolean onObject(String key) {
         if(active && key.startsWith(DRAFT+".vertex.")) {
-            int index=Integer.parseInt(key.substring((DRAFT+".vertex.").length()));selectVertex(index);return true;
+            if (inserting()) host.notification.show(host.ui.root, InspectorNotification.Kind.ERROR, layout.u.s(pv_drawing_duplicate_vertex));
+            else selectVertex(Integer.parseInt(key.substring((DRAFT+".vertex.").length())));
+            return true;
         }
         if(!active&&objects.containsKey(key)){show(key,false);return true;}
         return false;
@@ -190,7 +201,7 @@ final class InspectorDrawing {
         layout.form(pv_drawing_rename,new int[]{pv_object_name},new String[]{draftName},values -> {draftName=values[0];host.refreshDrawing();});
     }
     void editVertices() {
-        if(saving) return;
+        if(saving || inserting()) return;
         if(type==3){
             layout.form(pv_circle_radius,new int[]{pv_radius_metres},new String[]{circleRadius==null?"":circleRadius.toString()},values -> {
                 double value=Double.parseDouble(values[0]); if(!Double.isFinite(value)||value<=0)throw new IllegalArgumentException(layout.u.s(pv_input_positive_number));
@@ -203,6 +214,7 @@ final class InspectorDrawing {
     }
     private void renderVertices(InspectorSheet sheet) {
         sheet.content.removeAllViews();
+        if (type == 1 && !vertices.isEmpty()) insertionRow(sheet, 0);
         for(int i=0;i<vertices.size();i++) {
             final int index=i;
             InspectorToolLayout.Row row=layout.row(sheet.content,"vertex"+i,host.ui.s(pv_drawing_vertex,i+1),InspectorCoordinateText.format(vertices.get(i)),0,() -> {
@@ -212,14 +224,61 @@ final class InspectorDrawing {
                 undo.push(new VertexChange(VertexChange.Kind.INSERT,index,vertices.get(index)));vertices.remove(index);editingVertex=-1;refresh(map);
                 if(vertices.isEmpty())sheet.dialog.dismiss();else renderVertices(sheet);
             });
+            if (index + 1 < vertices.size() || (type == 2 && vertices.size() >= 3))
+                insertionRow(sheet, index + 1);
+        }
+    }
+    private String slotTitle(int slot) {
+        return slot == 0 ? layout.u.s(pv_vertex_prepend)
+            : host.ui.s(pv_vertex_between, slot, slot == vertices.size() ? 1 : slot + 1);
+    }
+    private void insertionRow(InspectorSheet sheet, int slot) {
+        TextView button = layout.button(sheet.content, pv_vertex_insert, "insertVertex"+slot, 0, () -> {
+            sheet.dialog.dismiss();
+            if (saving || slot > vertices.size() || vertices.isEmpty()) return;
+            insertion = slot;
+            editingVertex = -1;
+            movedCursor = false;
+            refresh(map);
+            GeoPoint next = afterInsertion(), previous = beforeInsertion();
+            if (previous == null) host.stageWorkspace(next, map.zoomLevel());
+            else {
+                double delta = (next.longitude - previous.longitude + 540) % 360 - 180;
+                double middle = (previous.longitude + delta / 2 + 540) % 360 - 180;
+                host.stageWorkspace(new GeoPoint((next.latitude + previous.latitude) / 2, middle, next.coordinateSystem), map.zoomLevel());
+            }
+        }, false);
+        button.setText("＋  " + slotTitle(slot));
+    }
+    boolean inserting() { return insertion >= 0; }
+    GeoPoint beforeInsertion() { return insertion > 0 ? vertices.get(insertion - 1) : null; }
+    GeoPoint afterInsertion() { return inserting() ? vertices.get(insertion % vertices.size()) : null; }
+    void drawGuide(android.graphics.Canvas canvas, android.graphics.Point anchor, android.graphics.Paint stroke) {
+        if (!active || map == null || !map.isReady()) return;
+        for (GeoPoint vertex : new GeoPoint[]{beforeInsertion(), afterInsertion()}) {
+            if (vertex == null) continue;
+            android.graphics.Point end = map.screenPosition(vertex);
+            if (end != null) canvas.drawLine(anchor.x, anchor.y, end.x, end.y, stroke);
         }
     }
     private void selectVertex(int index) {
-        if(index<0||index>=vertices.size())return;
+        if(saving||inserting()||index<0||index>=vertices.size())return;
         editingVertex=index;movedCursor=false;refresh(map);host.stageWorkspace(vertices.get(index),map.zoomLevel());
     }
     void add(PuntiviaMap map,GeoPoint point) {
         if(saving || point==null) return;
+        if (inserting()) {
+            if ((beforeInsertion() != null && InspectorGeometryValidation.same(beforeInsertion(), point))
+                    || InspectorGeometryValidation.same(afterInsertion(), point)) {
+                host.notification.show(host.ui.root, InspectorNotification.Kind.ERROR, layout.u.s(pv_drawing_duplicate_vertex));
+                return;
+            }
+            undo.push(new VertexChange(VertexChange.Kind.REMOVE, insertion, null));
+            vertices.add(insertion, point);
+            insertion = -1;
+            refresh(map);
+            return;
+        }
         if(type==3){if(vertices.isEmpty()){undo.push(new VertexChange(VertexChange.Kind.REMOVE,0,null));vertices.add(point);}else{undo.push(new VertexChange(VertexChange.Kind.REPLACE,0,vertices.get(0)));vertices.set(0,point);}refresh(map);return;}
         if(!movedCursor&&editingVertex>=0&&editingVertex<vertices.size())point=vertices.get(editingVertex);
         if(editingVertex>=0&&editingVertex<vertices.size()&&InspectorGeometryValidation.same(vertices.get(editingVertex),point)){editingVertex=-1;refresh(map);return;}
@@ -230,7 +289,7 @@ final class InspectorDrawing {
         } else {undo.push(new VertexChange(VertexChange.Kind.REMOVE,vertices.size(),null));vertices.add(point);}refresh(map);
     }
     void undo(PuntiviaMap map) {
-        if(saving||undo.isEmpty())return;
+        if(saving||inserting()||undo.isEmpty())return;
         VertexChange change=undo.pop();
         switch(change.kind){
             case INSERT: vertices.add(change.index,change.point);break;
@@ -249,7 +308,7 @@ final class InspectorDrawing {
         Shape shape=objects.get(key);
         host.geometryRenderer.draw(map,key,type,name,points,shape!=null&&shape.star!=null,Objects.equals(selectedID,key),shape==null?null:shape.radiusMeters);
     }
-    boolean canSave(){return !saving && (type==0 ? map!=null&&map.isReady() : vertices.size()>=(type==3?1:type+1)&&(type!=3||circleRadius!=null));}
+    boolean canSave(){return !inserting() && !saving && (type==0 ? map!=null&&map.isReady() : vertices.size()>=(type==3?1:type+1)&&(type!=3||circleRadius!=null));}
     boolean isPoint(){return type==0;}
     boolean isCircle(){return type==3;}
     String radiusText(){return layout.u.s(pv_circle_radius)+(circleRadius==null?"":" · "+java.math.BigDecimal.valueOf(circleRadius).stripTrailingZeros().toPlainString());}
@@ -269,13 +328,13 @@ final class InspectorDrawing {
     boolean hasObjects(){for(Shape shape:objects.values())if(shape.star==null)return true;return false;}
     boolean hasVertices(){return !vertices.isEmpty();}
     int vertexCount(){return vertices.size();}
-    boolean canUndo(){return !saving && !undo.isEmpty();}
+    boolean canUndo(){return !inserting() && !saving && !undo.isEmpty();}
     boolean canEdit(){return !saving;}
     boolean editsStar(){return star!=null;}
     boolean replacingVertex(){return editingVertex>=0;}
     private String defaultName(String key,int kind){return layout.u.s(TYPES[kind])+(key==null?" "+(sequence+1):key.startsWith("shape-")?" "+key.substring(6):"");}
     String title(){return draftName.isEmpty()?star==null?defaultName(id,type):star.title():draftName;}
-    String detail(){return type==3?layout.u.s(pv_drawing_circle_hint):type==0?layout.u.s(pv_drawing_point_hint):editingVertex>=0?host.ui.s(pv_drawing_editing_vertex,editingVertex+1)+"\n"+layout.u.s(pv_drawing_point_hint):host.ui.s(pv_geometry_point_count,vertices.size());}
+    String detail(){return inserting()?slotTitle(insertion)+"\n"+layout.u.s(pv_vertex_position):type==3?layout.u.s(pv_drawing_circle_hint):type==0?layout.u.s(pv_drawing_point_hint):editingVertex>=0?host.ui.s(pv_drawing_editing_vertex,editingVertex+1)+"\n"+layout.u.s(pv_drawing_point_hint):host.ui.s(pv_geometry_point_count,vertices.size());}
     String objectName(String key){Shape shape=objects.get(key);return shape==null?null:shape.name;}
     void importStar(PuntiviaMap map,InspectorStars.Item item){
         List<GeoPoint> points=new ArrayList<>();for(InspectorPlace place:item.points)points.add(place.mapPoint(host.runtime));
@@ -297,33 +356,37 @@ final class InspectorDrawing {
         if(type!=0&&editingVertex>=0){GeoPoint point=host.drawingCoordinate();if(point==null)return;add(map,point);}
         if((type==1||type==2)&&!InspectorGeometryValidation.valid(vertices,type==2)){host.notification.show(host.ui.root,InspectorNotification.Kind.ERROR,layout.u.s(pv_drawing_invalid_geometry));return;}
         if(star==null){finish(map);return;}
-        saving=true;host.refreshDrawing();List<InspectorPlace> points=new ArrayList<>();
-        for(int i=0;i<vertices.size();i++){
-            GeoPoint vertex=vertices.get(i);InspectorPlace old=i<star.points.size()?star.points.get(i):null;GeoPoint previous=old==null?null:old.mapPoint(host.runtime);
-            points.add(previous!=null&&previous.latitude==vertex.latitude&&previous.longitude==vertex.longitude?old:new InspectorPlace(vertex));
-        }
+        saving=true;host.refreshDrawing();
+        List<InspectorPlace> points=preservedVertices();
         InspectorStars.Item value=new InspectorStars.Item(star.id,draftName.trim(),type,points,circleRadius,star.regionId==null?star.id:star.regionId);
         host.stars().save(value,error -> {saving=false;host.refreshDrawing();if(error!=null)notice(error);else{star=value;finish(map);}});
     }
     private void finish(PuntiviaMap map){
         String key=star!=null?"star."+star.id:id==null?"shape-"+(++sequence):id;
         Shape shape=new Shape(type,star!=null?star.title():draftName.trim().isEmpty()?defaultName(key,type):draftName.trim(),vertices);shape.star=star;
-        Shape previous=objects.get(id);shape.radiusMeters=circleRadius;shape.regionId=star!=null?(star.regionId==null?star.id:star.regionId):previous==null?UUID.randomUUID().toString():previous.regionId;shape.sourcePoints=new ArrayList<>();
-        for(int i=0;i<vertices.size();i++) {
-            GeoPoint point=vertices.get(i);
-            if(previous!=null&&previous.sourcePoints!=null&&i<previous.points.size()&&i<previous.sourcePoints.size()
-                    &&previous.points.get(i).latitude==point.latitude&&previous.points.get(i).longitude==point.longitude)shape.sourcePoints.add(previous.sourcePoints.get(i));
-            else shape.sourcePoints.add(new InspectorPlace(point));
-        }
+        Shape previous=objects.get(id);shape.radiusMeters=circleRadius;shape.regionId=star!=null?(star.regionId==null?star.id:star.regionId):previous==null?UUID.randomUUID().toString():previous.regionId;shape.sourcePoints=preservedVertices();
+        vertexSources.clear();
         objects.put(key,shape);plot(map,key,type,shape.name,vertices);host.geometryRenderer.clearDraft(map);editing=false;active=false;undo.clear();host.endDrawing(this);show(key,false);
         tools.replace(tools.page);host.notification.show(host.ui.root,InspectorNotification.Kind.SUCCESS,layout.u.s(pv_drawing_saved));
     }
-    void cancel(PuntiviaMap map){if(saving)return;hideDraft(map);editing=false;undo.clear();host.endDrawing(this);tools.replace(tools.page);}
+    private List<InspectorPlace> preservedVertices() {
+        List<InspectorPlace> places = new ArrayList<>(vertices.size());
+        for (GeoPoint vertex : vertices) {
+            InspectorPlace source = vertexSources.get(vertex);
+            places.add(source != null ? source : new InspectorPlace(vertex));
+        }
+        return places;
+    }
+    void cancel(PuntiviaMap map){
+        if(saving)return;
+        if(inserting()){insertion=-1;refresh(map);return;}
+        vertexSources.clear();
+        hideDraft(map);editing=false;undo.clear();host.endDrawing(this);tools.replace(tools.page);}
     void showDraft(PuntiviaMap map){this.map=map;active=true;if(id!=null)host.geometryRenderer.remove(map,id);refresh(map);}
     void hideDraft(PuntiviaMap map){active=false;if(map==null)return;host.geometryRenderer.clearDraft(map);Shape original=objects.get(id);if(original!=null)plot(map,id,original.type,original.name,original.points);}
     void surfaceClosed(){map=null;active=false;}
     void renderAll(PuntiviaMap map){this.map=map;if(map==null)return;for(Map.Entry<String,Shape> entry:objects.entrySet()){if(active&&Objects.equals(id,entry.getKey()))continue;Shape shape=entry.getValue();plot(map,entry.getKey(),shape.type,shape.name,shape.points);}}
     void removeAll(PuntiviaMap map){for(Shape shape:objects.values())if(shape.star==null&&locked(shape.regionId))return;for(String key:new ArrayList<>(objects.keySet()))if(objects.get(key).star==null)removeVisible(key,false);removed=null;host.refreshDrawingSelection();}
-    void clear(){selectedID=null;objects.clear();catalog.clear();vertices.clear();removed=null;id=null;editing=false;active=false;undo.clear();}
+    void clear(){selectedID=null;objects.clear();catalog.clear();vertices.clear();vertexSources.clear();insertion=-1;removed=null;id=null;editing=false;active=false;undo.clear();}
     private void notice(Exception error){host.notification.show(host.ui.root,InspectorNotification.Kind.ERROR,error.getMessage());}
 }

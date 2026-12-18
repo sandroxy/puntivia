@@ -419,7 +419,6 @@ final class InspectorMapLab {
         if (examples != null) examples.cameraChanged();
     }
     void onCameraChanged() { if (examples != null) examples.cameraChanged(); if (routeVisible && map != null) routeRenderer.updateLabels(map, host); }
-    void onObject(String id) { drawings.onObject(id); }
     void showStar(InspectorStars.Item item, boolean focus) {
         map = host.toolSurface(this); drawings.importStar(map, item);
         if (focus) drawings.show("star."+item.id,true);

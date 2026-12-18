@@ -44,7 +44,7 @@ import SwiftUI
     func render(on map: PuntiviaMap, excluding hiddenID: String? = nil) throws {
         for shape in objects where shape.id != hiddenID { try shape.draw(on: map, accent: accent, selected: shape.id == selectedID) }
     }
-    @discardableResult func save(id: String?, starID: String? = nil, name: String, unnamed: String, kind: Kind, points: [GeoPoint], radiusMeters: Double? = nil, map: PuntiviaMap) throws -> Shape {
+    @discardableResult func save(id: String?, starID: String? = nil, name: String, unnamed: String, kind: Kind, points: [GeoPoint], sources: [InspectorPlace]? = nil, radiusMeters: Double? = nil, map: PuntiviaMap) throws -> Shape {
         guard points.count >= kind.minimumPoints else { throw LocationProblem("missingVertices", stage: "drawing") }
         let radius = radiusMeters ?? objects.first(where: { $0.id == id })?.radiusMeters
         if kind == .circle, !(radius.map { $0.isFinite && $0 > 0 } ?? false) { throw LocationProblem("invalidRadius", stage: "drawing") }
@@ -54,12 +54,7 @@ import SwiftUI
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let fallbackName = unnamed + (key.hasPrefix("shape-") ? " " + String(key.dropFirst(6)) : "")
         let previous = objects.first { $0.id == id }
-        let sources = points.enumerated().map { index, point -> InspectorPlace in
-            if let previous, let original = previous.sourcePoints, previous.points.indices.contains(index), original.indices.contains(index),
-               previous.points[index].latitude == point.latitude, previous.points[index].longitude == point.longitude { return original[index] }
-            return InspectorPlace(point)
-        }
-        let shape = Shape(id: key, name: trimmed.isEmpty ? fallbackName : trimmed, kind: kind, points: points, starID: starID, sourcePoints: sources, radiusMeters: radius, regionID: previous?.regionID ?? UUID().uuidString)
+        let shape = Shape(id: key, name: trimmed.isEmpty ? fallbackName : trimmed, kind: kind, points: points, starID: starID, sourcePoints: sources ?? previous?.sourcePoints ?? points.map { InspectorPlace($0) }, radiusMeters: radius, regionID: previous?.regionID ?? UUID().uuidString)
         try shape.draw(on: map, accent: accent, selected: shape.id == selectedID)
         if let index = objects.firstIndex(where: { $0.id == key }) {
             objects[index] = shape

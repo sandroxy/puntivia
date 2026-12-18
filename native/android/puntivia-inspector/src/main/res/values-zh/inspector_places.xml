@@ -94,4 +94,8 @@
     <string name="pv_star_map_failed">星标恢复失败</string>
     <string name="pv_route_measured_geometry">原始折线 · %1$d 段共 %2$s，仅统计有坐标的线段，不含补画连线。</string>
     <string name="pv_route_no_measured_edge">只有独立锚点，无法计算原始折线长度。</string>
+    <string name="pv_vertex_prepend">在第一个点前插入</string>
+    <string name="pv_vertex_between">在 %1$d 和 %2$d 之间插入</string>
+    <string name="pv_vertex_insert">在此插入</string>
+    <string name="pv_vertex_position">移动地图，对准新顶点</string>
 </resources>

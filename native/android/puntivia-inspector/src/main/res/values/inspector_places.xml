@@ -94,4 +94,8 @@
     <string name="pv_star_map_failed">Unable to restore starred objects</string>
     <string name="pv_route_measured_geometry">Source geometry · %1$d continuous sections, %2$s in total. Excludes display connectors.</string>
     <string name="pv_route_no_measured_edge">No measurable line segments. Display connectors are excluded.</string>
+    <string name="pv_vertex_prepend">Insert before the first vertex</string>
+    <string name="pv_vertex_between">Insert between %1$d and %2$d</string>
+    <string name="pv_vertex_insert">Insert here</string>
+    <string name="pv_vertex_position">Move the map to position the new vertex</string>
 </resources>

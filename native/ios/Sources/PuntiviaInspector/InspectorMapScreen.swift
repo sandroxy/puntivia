@@ -44,6 +44,7 @@ import SwiftUI
     private let workspaces = NSHashTable<InspectorMapLab>.weakObjects()
     private weak var drawing: InspectorMapLab?
     private var drawingControls: UIHostingController<AnyView>?
+    private let insertionGuide = CAShapeLayer()
     private let drawingCrosshair = UIImageView()
     private let drawingRename = InspectorActionButton(primary: false, compact: true, elevated: false, iconOnly: true)
     private let geometryActions = UIStackView()
@@ -116,6 +117,11 @@ import SwiftUI
         slot.accessibilityTraits = [.allowsDirectInteraction]
         slot.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(slot)
+        insertionGuide.fillColor = nil
+        insertionGuide.lineWidth = 2
+        insertionGuide.lineDashPattern = [5, 4]
+        insertionGuide.actions = ["path": NSNull()]
+        view.layer.addSublayer(insertionGuide)
         blank.axis = .vertical; blank.alignment = .center; blank.spacing = 8
         let brand = UIImageView(image: InspectorStyle.art("brand")?.withRenderingMode(.alwaysTemplate))
         brand.contentMode = .scaleAspectFit
@@ -353,6 +359,7 @@ import SwiftUI
         sheet.resize(available: view.safeAreaLayoutGuide.layoutFrame.height, readings: readings)
         positionMapNotice()
         drawingCrosshair.center = slot.convert(drawingAnchor, to: view)
+        updateInsertionGuide()
         let paper = UIColor.pvCanvas.resolvedColor(with: traitCollection)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -531,6 +538,20 @@ import SwiftUI
         drawing = nil; render(); starMap.update()
     }
     func refreshWorkspace() { if drawing != nil { render() } }
+    private func updateInsertionGuide() {
+        guard let map, map.isReady, let drawing, drawing.insertion != nil else {
+            if insertionGuide.path != nil { insertionGuide.path = nil }
+            return
+        }
+        let path = UIBezierPath()
+        for vertex in drawing.insertionNeighbors {
+            guard let end = try? map.screenPosition(of: vertex) else { continue }
+            path.move(to: drawingAnchor)
+            path.addLine(to: end)
+        }
+        insertionGuide.strokeColor = owner.display.accent.resolvedColor(with: traitCollection).cgColor
+        insertionGuide.path = path.cgPath
+    }
     func drawingCoordinate() -> GeoPoint? {
         guard let native = map?.view as? BMKMapView, map?.isReady == true else { return nil }
         view.layoutIfNeeded()
@@ -655,6 +676,7 @@ import SwiftUI
                     self.updateDeviceOverlay(newAnchor: newAnchor)
                 }
                 surface.onCameraChanged = { [weak self] in
+                    if self?.drawing?.insertion != nil { self?.updateInsertionGuide() }
                     self?.updateCompass(); self?.workspaces.allObjects.forEach { $0.cameraChanged() }
                     self?.starMap.update()
                 }
@@ -1061,6 +1083,7 @@ import SwiftUI
         }
         let editing = drawing != nil && owner.runtime.hasConsent
         drawingCrosshair.isHidden = !editing
+        updateInsertionGuide()
         if let map {
             map.view.tintColor = owner.display.accent
             owner.drawings.accent = owner.display.accent
@@ -1086,19 +1109,23 @@ import SwiftUI
         positionRecenter(editing: editing)
         if let drawing, editing {
             drawingTitle.text = drawing.displayName
-            drawingNote.text = drawing.kind == .circle ? t("drawing_circle_hint") : drawing.kind == .point ? t("drawing_point_hint") : drawing.editingVertex.map { String(format: t("drawing_editing_vertex"), $0 + 1) + "\n" + t("drawing_point_hint") } ?? String(format: t("geometry_point_count"), drawing.vertices.count)
+            if let slot = drawing.insertion {
+                drawingNote.text = drawing.slotTitle(slot) + "\n" + t("vertex_position")
+            } else {
+                drawingNote.text = drawing.kind == .circle ? t("drawing_circle_hint") : drawing.kind == .point ? t("drawing_point_hint") : drawing.editingVertex.map { String(format: t("drawing_editing_vertex"), $0 + 1) + "\n" + t("drawing_point_hint") } ?? String(format: t("geometry_point_count"), drawing.vertices.count)
+            }
             drawingControls?.view.isHidden = drawing.kind == .point || (drawing.kind != .circle && drawing.vertices.isEmpty)
             drawingAdd.isHidden = drawing.kind == .point; drawingUndo.isHidden = drawing.kind == .point
             drawingRename.isEnabled = !drawing.savingDrawing
             InspectorStyle.capsule(drawingSave, title: t(drawing.starID == nil ? "drawing_done" : "save"), symbol: "check", primary: true)
             InspectorStyle.capsule(drawingCancel, title: t("cancel"), symbol: "close")
-            InspectorStyle.capsule(drawingAdd, title: t(drawing.kind == .circle ? (drawing.vertices.isEmpty ? "circle_set_center" : "circle_move_center") : drawing.editingVertex == nil ? "add_center" : "drawing_replace_vertex"), symbol: "target")
+            InspectorStyle.capsule(drawingAdd, title: t(drawing.insertion != nil ? "vertex_insert" : drawing.kind == .circle ? (drawing.vertices.isEmpty ? "circle_set_center" : "circle_move_center") : drawing.editingVertex == nil ? "add_center" : "drawing_replace_vertex"), symbol: "target")
             InspectorStyle.action(drawingAdd, radius: 10, fontSize: 13, elevated: false, onFace: true)
             InspectorStyle.capsule(drawingUndo, title: t("undo_vertex"), symbol: "undo")
-            drawingSave.isEnabled = !drawing.savingDrawing && (drawing.kind == .point ? map?.isReady == true : drawing.vertices.count >= drawing.kind.minimumPoints && (drawing.kind != .circle || drawing.circleRadius != nil))
+            drawingSave.isEnabled = drawing.insertion == nil && !drawing.savingDrawing && (drawing.kind == .point ? map?.isReady == true : drawing.vertices.count >= drawing.kind.minimumPoints && (drawing.kind != .circle || drawing.circleRadius != nil))
             drawingCancel.isEnabled = !drawing.savingDrawing
             drawingAdd.isEnabled = !drawing.savingDrawing && map?.isReady == true && map?.centerPoint != nil
-            drawingUndo.isEnabled = !drawing.savingDrawing && drawing.canUndoDrawing
+            drawingUndo.isEnabled = drawing.insertion == nil && !drawing.savingDrawing && drawing.canUndoDrawing
             drawingPanel.layer.borderColor = UIColor.pvLine.resolvedColor(with: traitCollection).cgColor
         }
         let allowed = owner.runtime.hasConsent

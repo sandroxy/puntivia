@@ -47,10 +47,12 @@ import UIKit
     @Published var circleRadius: Double?
     @Published var editingDrawing = false
     @Published var editingVertex: Int?
+    @Published private(set) var insertion: Int?
+    private var vertexSources: [InspectorPlace?] = []
     private var movedCursor = false
     func cursorMoved() { movedCursor = true }
     private enum VertexChange {
-        case insert(Int, GeoPoint), remove(Int), replace(Int, GeoPoint), radius(Double?)
+        case insert(Int, GeoPoint, InspectorPlace?), remove(Int), replace(Int, GeoPoint), radius(Double?)
     }
     private var vertexHistory = [VertexChange]()
     var canUndoDrawing: Bool { !vertexHistory.isEmpty }
@@ -136,12 +138,48 @@ import UIKit
         if start { originSource = source } else { destinationSource = source }
         invalidateQuery()
     }
+    func slotTitle(_ slot: Int) -> String {
+        slot == 0 ? t("vertex_prepend") : String(format: t("vertex_between"), slot, slot == vertices.count ? 1 : slot + 1)
+    }
+    var insertionNeighbors: [GeoPoint] {
+        guard let slot = insertion, !vertices.isEmpty else { return [] }
+        return slot == 0 ? [vertices[0]] : [vertices[slot-1], vertices[slot % vertices.count]]
+    }
+    func beginInsertion(_ slot: Int) {
+        guard !savingDrawing, !vertices.isEmpty, (0...vertices.count).contains(slot) else { return }
+        perform {
+            let next = vertices[slot % vertices.count]
+            var target = next
+            if slot > 0 {
+                let previous = vertices[slot - 1]
+                let delta = (next.longitude - previous.longitude + 540).truncatingRemainder(dividingBy: 360) - 180
+                let middle = (previous.longitude + delta / 2 + 540).truncatingRemainder(dividingBy: 360) - 180
+                target = try GeoPoint(latitude: (next.latitude + previous.latitude) / 2, longitude: middle, coordinateSystem: next.coordinateSystem)
+            }
+            insertion = slot
+            editingVertex = nil
+            movedCursor = false
+            paintDraft()
+            owner.mapScreen.focusWorkspace(target)
+        }
+    }
     func vertex(_ coordinate: GeoPoint) {
         guard !savingDrawing else { return }
         var point = coordinate
+        if let slot = insertion {
+            guard !insertionNeighbors.contains(where: { InspectorGeometryValidation.same($0, point) }) else {
+                owner.mapScreen.showNotification(t("drawing_duplicate_vertex"), kind: .error); return
+            }
+            vertexHistory.append(.remove(slot))
+            vertices.insert(point, at: slot)
+            vertexSources.insert(nil, at: slot)
+            insertion = nil
+            paintDraft()
+            return
+        }
         if kind == .circle {
             if let old = vertices.first { vertexHistory.append(.replace(0, old)); vertices = [point] }
-            else { vertexHistory.append(.remove(0)); vertices = [point] }
+            else { vertexHistory.append(.remove(0)); vertices = [point]; vertexSources = [nil] }
             paintDraft(); return
         }
         if !movedCursor, let index = editingVertex, vertices.indices.contains(index) { point = vertices[index] }
@@ -151,25 +189,27 @@ import UIKit
         }
         if let index = editingVertex, vertices.indices.contains(index) {
             vertexHistory.append(.replace(index, vertices[index])); vertices[index] = point; editingVertex = nil
-        } else { vertexHistory.append(.remove(vertices.count)); vertices.append(point) }
+        } else { vertexHistory.append(.remove(vertices.count)); vertices.append(point); vertexSources.append(nil) }
         paintDraft()
     }
     func undoVertex() {
-        guard !savingDrawing, let change = vertexHistory.popLast() else { return }
+        guard !savingDrawing, insertion == nil, let change = vertexHistory.popLast() else { return }
         switch change {
-        case .insert(let index, let point): vertices.insert(point, at: index)
-        case .remove(let index): vertices.remove(at: index)
+        case .insert(let index, let point, let source):
+            vertices.insert(point, at: index); vertexSources.insert(source, at: index)
+        case .remove(let index):
+            vertices.remove(at: index); vertexSources.remove(at: index)
         case .replace(let index, let point): vertices[index] = point
         case .radius(let radius): circleRadius = radius
         }
         editingVertex = nil; paintDraft()
     }
     func removeVertex(_ index: Int) {
-        guard !savingDrawing, vertices.indices.contains(index) else { return }
-        vertexHistory.append(.insert(index, vertices[index])); vertices.remove(at: index); editingVertex = nil; paintDraft()
+        guard !savingDrawing, insertion == nil, vertices.indices.contains(index) else { return }
+        vertexHistory.append(.insert(index, vertices[index], vertexSources.remove(at: index))); vertices.remove(at: index); editingVertex = nil; paintDraft()
     }
     func selectVertex(_ index: Int) {
-        guard !savingDrawing, vertices.indices.contains(index) else { return }
+        guard !savingDrawing, insertion == nil, vertices.indices.contains(index) else { return }
         editingVertex = index
         movedCursor = false
         paintDraft()
@@ -180,6 +220,11 @@ import UIKit
         guard !editingDrawing else { beginDrawing(); owner.mapScreen.showNotification(t("drawing_finish_first"), kind: .error); return }
         objectID = shape?.id; starID = shape?.starID; savedStar = shape?.saved
         objectName = shape?.saved?.name ?? shape?.name ?? ""; self.kind = shape?.kind ?? kind; vertices = shape?.points ?? []
+        vertexSources = vertices.indices.map { index in
+            guard let sources = shape?.sourcePoints, sources.indices.contains(index) else { return nil }
+            return sources[index]
+        }
+        insertion = nil
         circleRadius = shape?.radiusMeters
         vertexHistory = []; editingVertex = nil; editingDrawing = true
         movedCursor = false
@@ -222,7 +267,8 @@ import UIKit
     func cameraChanged() { examples?.cameraChanged(); if routeVisible, let map { routeRenderer.updateLabels(map) } }
     func objectSelected(_ id: String) {
         if editingDrawing, id.hasPrefix(InspectorGeometryRenderer.draftID + ".vertex."), let index = Int(id.split(separator: ".").last ?? ""), vertices.indices.contains(index) {
-            selectVertex(index)
+            if insertion != nil { owner.mapScreen.showNotification(t("drawing_duplicate_vertex"), kind: .error) }
+            else { selectVertex(index) }
         }
     }
     var displayName: String { objectName.isEmpty ? savedStar?.title ?? drawings.defaultName(kind: kind, id: objectID, text: t) : objectName }
@@ -263,9 +309,8 @@ import UIKit
     }
     private func preservedVertices() -> [InspectorPlace] {
         vertices.enumerated().map { index, point in
-            if let savedStar, index < savedStar.points.count,
-               let old = try? savedStar.points[index].mapPoint(runtime),
-               old.latitude == point.latitude && old.longitude == point.longitude { return savedStar.points[index] }
+            if vertexSources.indices.contains(index), let source = vertexSources[index],
+               let old = try? source.mapPoint(runtime), old.latitude == point.latitude, old.longitude == point.longitude { return source }
             return InspectorPlace(point)
         }
     }
@@ -360,7 +405,7 @@ import UIKit
         if let objectID, let shape = drawings.objects.first(where: { $0.id == objectID }), owner.fences.protects(shape.regionID) {
             geometryNotice(t("fence_locked"), error: true); return
         }
-        guard !savingDrawing else { return }
+        guard !savingDrawing, insertion == nil else { return }
         if kind == .point {
             if vertices.isEmpty || movedCursor {
                 guard let point = owner.mapScreen.drawingCoordinate() else { return }
@@ -389,10 +434,10 @@ import UIKit
     private func finishDrawing() {
         perform {
             guard let map else { throw LocationProblem("closed", stage: "drawing") }
-            var shape = try drawings.save(id: objectID, starID: starID, name: savedStar?.title ?? objectName, unnamed: t(kind.label), kind: kind, points: vertices, radiusMeters: circleRadius, map: map)
+            var shape = try drawings.save(id: objectID, starID: starID, name: savedStar?.title ?? objectName, unnamed: t(kind.label), kind: kind, points: vertices, sources: preservedVertices(), radiusMeters: circleRadius, map: map)
             if let savedStar { shape = try drawings.importStar(savedStar, runtime: runtime) }
             try InspectorGeometryRenderer.clearDraft(on: map)
-            editingDrawing = false; editingVertex = nil; vertexHistory = []
+            editingDrawing = false; editingVertex = nil; vertexHistory = []; vertexSources = []
             owner.mapScreen.endDrawing(self); owner.mapScreen.showDrawing(shape, focus: false)
             page = .mapLab; screen?.refreshValues(); owner.mapScreen.showNotification(t("drawing_saved"), kind: .success)
         }
@@ -402,7 +447,11 @@ import UIKit
         try? InspectorGeometryRenderer.clearDraft(on: map)
         if let objectID, let object = drawings.objects.first(where: { $0.id == objectID }) { try? object.draw(on: map, accent: owner.display.accent) }
     }
-    func cancelDrawing() { guard !savingDrawing else { return }; hideDraft(); editingDrawing = false; editingVertex = nil; vertexHistory = []; owner.mapScreen.endDrawing(self); screen?.refreshValues() }
+    func cancelDrawing() {
+        guard !savingDrawing else { return }
+        if insertion != nil { insertion = nil; paintDraft(); return }
+        vertexSources = []
+        hideDraft(); editingDrawing = false; editingVertex = nil; vertexHistory = []; owner.mapScreen.endDrawing(self); screen?.refreshValues() }
     func leave(_ page: InspectorToolsScreen.Page) {
         if [.mapSearch, .routes].contains(page) {
             queryRevision += 1; request?.close(); request = nil

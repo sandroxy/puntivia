@@ -33,7 +33,7 @@ final class InspectorGeometryRenderer {
         Bitmap bitmap = symbol(starred, selected);
         BitmapDescriptor image = BitmapDescriptorFactory.fromBitmap(bitmap); bitmap.recycle();
         putImage(map, id, new MarkerOptions().position(new LatLng(point.latitude, point.longitude))
-            .icon(image).anchor(.5f, starred ? .5f : 34f / 36f).clickable(true).zIndex(selected ? 12 : 8), image);
+            .icon(image).anchor(.5f, starred ? .5f : 34f / 36f).clickable(true).zIndex(selected ? 12 : 10), image);
     }
     private Bitmap symbol(boolean starred, boolean selected) {
         float factor = selected ? 1.18f : 1f, scale = density() * factor;
@@ -69,8 +69,8 @@ final class InspectorGeometryRenderer {
     void draw(PuntiviaMap map, String id, int kind, String name, List<GeoPoint> points, boolean starred, boolean selected, Double radiusMeters) {
         if (kind == 0) marker(map,id,points.get(0),starred,selected,name);
         else if (kind == 1) map.objects.line(id,points,host.ui.accent,selected?5:3,selected?9:7);
-        else if(kind==3) map.objects.circle(id,points.get(0),radiusMeters,(host.ui.accent & 0x00ffffff)|0x24000000,host.ui.accent,selected?3.5f:2,selected?9:7);
-        else map.objects.polygon(id,points,(host.ui.accent & 0x00ffffff) | 0x24000000,host.ui.accent,selected?3.5f:2,selected?9:7);
+        else if(kind==3) map.objects.circle(id,points.get(0),radiusMeters,(host.ui.accent & 0x00ffffff)|0x24000000,host.ui.accent,selected?3.5f:2,selected?4:3);
+        else map.objects.polygon(id,points,(host.ui.accent & 0x00ffffff) | 0x24000000,host.ui.accent,selected?3.5f:2,selected?4:3);
     }
     /** Geometry updates run on edit commands, not map-camera or natural-location frames. */
     void draft(PuntiviaMap map, List<GeoPoint> points, int kind, int active, Double radiusMeters) {
@@ -95,7 +95,7 @@ final class InspectorGeometryRenderer {
             paint.setStyle(Paint.Style.FILL);paint.setTextSize(11);paint.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));paint.setTextAlign(Paint.Align.CENTER);
             canvas.drawText(Integer.toString(i+1),13,13-(paint.ascent()+paint.descent())/2,paint);
             BitmapDescriptor image=BitmapDescriptorFactory.fromBitmap(bitmap);bitmap.recycle();GeoPoint point=points.get(i);String id=DRAFT+".vertex."+i;
-            putImage(map,id,new MarkerOptions().position(new LatLng(point.latitude,point.longitude)).icon(image).anchor(.5f,.5f).clickable(true).zIndex(11),image);
+            putImage(map,id,new MarkerOptions().position(new LatLng(point.latitude,point.longitude)).icon(image).anchor(.5f,.5f).clickable(true).zIndex(13),image);
         }
     }
     void clearDraft(PuntiviaMap map) {

@@ -27,6 +27,8 @@ final class InspectorViews {
     final InspectorPalette palette;
     final int ink, muted, accent, tint, canvas, surface, outline, controlLine, dock, dockText, selectedColor;
     final int secondaryFill, onFaceFill, destructiveFill, disabledFill, disabledInk;
+    final View insertionGuide;
+    private InspectorDrawing guideEditor;
     final FrameLayout root, scene, body, mapPage, mapSlot, mapBackdrop;
     final InspectorGlassOwner glassOwner;
     final View paper;
@@ -109,6 +111,19 @@ final class InspectorViews {
         mapSlot.setTag("puntivia.surface");
         mapBackdrop = new FrameLayout(context);
         mapBackdrop.addView(mapSlot, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
+        insertionGuide = new View(context) {
+            private final android.graphics.Paint stroke = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            @Override protected void onDraw(android.graphics.Canvas canvas) {
+                if (guideEditor == null || !guideEditor.inserting()) return;
+                android.graphics.Point origin = focusAnchor();
+                stroke.setStrokeWidth(dp(2));
+                stroke.setColor(accent);
+                stroke.setPathEffect(new android.graphics.DashPathEffect(new float[]{dp(5), dp(4)}, 0));
+                guideEditor.drawGuide(canvas, origin, stroke);
+            }
+        };
+        insertionGuide.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        mapBackdrop.addView(insertionGuide, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
         mapPage.addView(mapBackdrop, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
         scene = new FrameLayout(context);
         root.addView(scene, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
@@ -553,6 +568,9 @@ final class InspectorViews {
     }
     void renderDrawing(InspectorDrawing editor) {
         boolean editing = editor != null;
+        guideEditor = editing && editor.inserting() ? editor : null;
+        insertionGuide.setVisibility(guideEditor == null ? View.GONE : View.VISIBLE);
+        if (guideEditor != null) insertionGuide.invalidate();
         drawingPanel.setVisibility(editing ? View.VISIBLE : View.GONE);
         drawingCrosshair.setVisibility(editing ? View.VISIBLE : View.GONE);
         drawingSave.setVisibility(editing ? View.VISIBLE : View.GONE); drawingCancel.setVisibility(editing ? View.VISIBLE : View.GONE); drawingUndo.setVisibility(editing ? View.VISIBLE : View.GONE);
@@ -562,10 +580,10 @@ final class InspectorViews {
             north.setVisibility(View.GONE); drawingTitle.setText(editor.title()); drawingNote.setText(editor.detail());
             drawingSave.setText(s(editor.editsStar()?pv_save:pv_drawing_done)); drawingSave.setEnabled(editor.canSave()); drawingUndo.setEnabled(editor.canUndo());
             drawingCancel.setEnabled(editor.canEdit()); drawingRename.setEnabled(editor.canEdit());
-            drawingVertices.setEnabled(editor.canEdit() && (editor.isCircle() || editor.hasVertices()));
+            drawingVertices.setEnabled(!editor.inserting() && editor.canEdit() && (editor.isCircle() || editor.hasVertices()));
             drawingVertices.setText(editor.isCircle()?editor.radiusText():s(pv_drawing_adjust_vertex)+" · "+editor.vertexCount());
             drawingVertices.setVisibility(editor.isPoint()||(!editor.isCircle()&&!editor.hasVertices())?View.GONE:View.VISIBLE);
-            drawingAdd.setVisibility(editor.isPoint()?View.GONE:View.VISIBLE);drawingUndo.setVisibility(editor.isPoint()?View.GONE:View.VISIBLE); drawingAdd.setText(s(editor.isCircle()?(editor.hasVertices()?pv_circle_move_center:pv_circle_set_center):editor.replacingVertex()?pv_drawing_replace_vertex:pv_add_center));
+            drawingAdd.setVisibility(editor.isPoint()?View.GONE:View.VISIBLE);drawingUndo.setVisibility(editor.isPoint()?View.GONE:View.VISIBLE); drawingAdd.setText(s(editor.inserting()?pv_vertex_insert:editor.isCircle()?(editor.hasVertices()?pv_circle_move_center:pv_circle_set_center):editor.replacingVertex()?pv_drawing_replace_vertex:pv_add_center));
         }
         positionControl();
     }

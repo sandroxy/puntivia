@@ -813,7 +813,10 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                         starMap.connect(map);
                     }
                     public void onObject(String id) {
-                        for (InspectorMapLab workspace : new java.util.ArrayList<>(mapWorkspaces)) workspace.onObject(id);
+                        if (drawing != null) { drawing.onObject(id); return; }
+                        for (InspectorMapLab workspace : new java.util.ArrayList<>(mapWorkspaces)) {
+                            if (workspace.drawings.onObject(id)) return;
+                        }
                     }
                     public void onLongPress(GeoPoint p) {
                         if (drawing != null) {drawing.cursorMoved();stageWorkspace(p,map.zoomLevel());} else select(p);
@@ -828,6 +831,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                 map.events.setListener(new MapEvents.Listener() {
                     @Override public void onCamera(MapEvents.Phase phase, MapStatus status, Integer reason) {
                         if (phase == MapEvents.Phase.START) return;
+                        if (drawing != null && drawing.inserting()) ui.insertionGuide.postInvalidateOnAnimation();
                         updateCompass(status, phase == MapEvents.Phase.FINISH);
                         if (!mapWorkspaces.isEmpty())
                             for (InspectorMapLab workspace : new java.util.ArrayList<>(mapWorkspaces)) workspace.onCameraChanged();

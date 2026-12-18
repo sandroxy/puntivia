@@ -1554,3 +1554,7 @@
 "map_anchor_unavailable" = "暂时无法读取地图中心点，请在地图就绪后重试。";
 "map_search_action" = "搜索地点或地址";
 "map_search_prompt" = "搜索地点或地址";
+"vertex_prepend" = "在第一个点前插入";
+"vertex_between" = "在 %1$d 和 %2$d 之间插入";
+"vertex_insert" = "在此插入";
+"vertex_position" = "移动地图，对准新顶点";

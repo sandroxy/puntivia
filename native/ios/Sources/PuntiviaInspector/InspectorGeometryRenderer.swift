@@ -20,7 +20,7 @@ import UIKit
             // Location's visible tip is at y = 34 in a 36 pt image, including transparent padding.
             view?.centerOffset = CGPoint(x: 0, y: starred ? 0 : -16 * (selected ? 1.18 : 1))
             view?.canShowCallout = false
-            view?.layer.zPosition = selected ? 12 : 8
+            view?.layer.zPosition = selected ? 12 : 10
             view?.accessibilityLabel = title
             return view
         }
@@ -70,9 +70,9 @@ import UIKit
         } else if shape.kind == .line {
             try map.putObject(shape.id, .line(shape.points, color: accent, width: selected ? 5 : 3), order: selected ? 9 : 7)
         } else if shape.kind == .polygon {
-            try map.putObject(shape.id, .polygon(shape.points, fill: accent.withAlphaComponent(0.14), stroke: accent, width: selected ? 3.5 : 2), order: selected ? 9 : 7)
+            try map.putObject(shape.id, .polygon(shape.points, fill: accent.withAlphaComponent(0.14), stroke: accent, width: selected ? 3.5 : 2), order: selected ? 4 : 3)
         } else if shape.kind == .circle, let center = shape.points.first, let radius = shape.radiusMeters {
-            try map.putObject(shape.id, .circle(center, radiusMeters: radius, fill: accent.withAlphaComponent(0.14), stroke: accent, width: selected ? 3.5 : 2), order: selected ? 9 : 7)
+            try map.putObject(shape.id, .circle(center, radiusMeters: radius, fill: accent.withAlphaComponent(0.14), stroke: accent, width: selected ? 3.5 : 2), order: selected ? 4 : 3)
         }
     }
 
@@ -111,7 +111,7 @@ import UIKit
                 title.draw(at: CGPoint(x: (26 - size.width) / 2, y: (26 - size.height) / 2), withAttributes: [.font: font, .foregroundColor: UIColor.white])
             }
             let view = BMKAnnotationView(annotation: annotation, reuseIdentifier: "puntivia.geometry.vertex")
-            view?.image = image; view?.canShowCallout = false; view?.layer.zPosition = 11
+            view?.image = image; view?.canShowCallout = false; view?.layer.zPosition = 13
             return view
         }
     }
