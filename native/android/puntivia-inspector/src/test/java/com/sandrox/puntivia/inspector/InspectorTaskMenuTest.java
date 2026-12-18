@@ -54,9 +54,22 @@ public final class InspectorTaskMenuTest {
                 assertEquals(p.y, u.deviceLayer.getY() + child.getY() + child.getHeight() / 2f, 0.5f);
             }
         }
-        u.indexDevice(new android.graphics.Point(2, centre.y), true, 0);
-        assertEquals(View.VISIBLE, u.deviceLayer.getVisibility());
-        assertEquals(View.INVISIBLE, u.reticle.getVisibility());
+        u.card.setVisibility(View.VISIBLE);
+        place(u.root, w, h);
+        for (android.graphics.Point edge : new android.graphics.Point[]{
+                new android.graphics.Point(2, centre.y), new android.graphics.Point(w-2, centre.y),
+                new android.graphics.Point(centre.x, 2), new android.graphics.Point(centre.x, h-2)}) {
+            u.indexDevice(edge, true, 0);
+            assertEquals(View.VISIBLE, u.deviceLayer.getVisibility());
+            assertEquals(View.VISIBLE, u.reticle.getVisibility());
+        }
+        u.reticle.signalFix();
+        u.reticle.clearReading();
+        u.indexDevice(centre, true, 24);
+        assertEquals(View.VISIBLE, u.reticle.getVisibility());
+        assertEquals(2, visibleDialImages(u.reticle));
+        u.reticle.setHeading(42d);
+        assertEquals(3, visibleDialImages(u.reticle));
         u.indexDevice(centre, true, Float.NaN);
         assertEquals(View.INVISIBLE, u.reticle.getVisibility());
         u.indexDevice(centre, true, 0);
@@ -66,6 +79,16 @@ public final class InspectorTaskMenuTest {
         assertEquals(View.VISIBLE, u.deviceLayer.getVisibility());
         u.indexDevice(null, false, 0);
         assertEquals(View.INVISIBLE, u.deviceLayer.getVisibility());
+    }
+
+    // Face and scale persist. The third image is the live direction beam.
+    private static int visibleDialImages(InspectorReticle dial) {
+        int count = 0;
+        for (int i = 0; i < dial.getChildCount(); i++) {
+            View child = dial.getChildAt(i);
+            if (child instanceof android.widget.ImageView && child.getVisibility() == View.VISIBLE) count++;
+        }
+        return count;
     }
 
     @Test public void nativeDockPresentsOneAccessibleActionPerTabAndKeepsMapNavigation() {

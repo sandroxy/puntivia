@@ -436,8 +436,7 @@ final class InspectorViews {
         boolean inside = position != null && position.x >= 0 && position.x <= mapPage.getWidth()
                 && position.y >= 0 && position.y <= mapPage.getHeight();
         deviceMarker.setVisibility(inside ? View.VISIBLE : View.INVISIBLE);
-        int limit = card.getVisibility() == View.VISIBLE ? (int)card.getY() : mapPage.getHeight();
-        reticle.updateScale(showScale ? position : null, mapPage.getWidth(), toolbar.getBottom(), limit, northAngle);
+        reticle.updateScale(showScale && position != null, northAngle);
     }
     void indexSelection(android.graphics.Point p) {
         if (p == null || p.x < 0 || p.y < 0 || p.x > mapPage.getWidth() || p.y > mapPage.getHeight()) {

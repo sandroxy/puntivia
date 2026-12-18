@@ -39,9 +39,8 @@ final class InspectorAtlasLayoutTests: XCTestCase {
         let marker = UIView(frame: CGRect(x: 108.5, y: 150.25, width: 20, height: 20))
         container.addSubview(marker)
         let reticle = InspectorReticle()
-        let area = CGRect(x: 0, y: 40, width: 320, height: 320)
         reticle.attach(to: marker)
-        reticle.update(in: viewport, visibleArea: area, northAngle: -52)
+        reticle.update(northAngle: -52)
         XCTAssertFalse(reticle.isHidden)
         XCTAssertFalse(reticle.isUserInteractionEnabled)
         reticle.setHeading(359)
@@ -53,18 +52,30 @@ final class InspectorAtlasLayoutTests: XCTestCase {
             XCTAssertEqual(reticle.convert(CGPoint(x: reticle.bounds.midX, y: reticle.bounds.midY), to: viewport),
                            container.convert(point, to: viewport))
         }
-        reticle.update(in: viewport, visibleArea: area, northAngle: 0)
-        XCTAssertTrue(reticle.isHidden)
+        for edge in [CGPoint(x: 1, y: 125), CGPoint(x: 339, y: 125), CGPoint(x: 112, y: 1), CGPoint(x: 112, y: 449)] {
+            marker.center = container.convert(edge, from: viewport)
+            reticle.update(northAngle: 0)
+            XCTAssertFalse(reticle.isHidden)
+        }
+        reticle.signalFix()
+        reticle.clearReading()
+        reticle.update(northAngle: 24)
+        XCTAssertFalse(reticle.isHidden)
+        let images = reticle.subviews.compactMap { $0 as? UIImageView }
+        XCTAssertEqual(images.filter { !$0.isHidden }.count, 2)
+        XCTAssertTrue(reticle.subviews.flatMap { $0.layer.sublayers ?? [] }.allSatisfy { $0.animation(forKey: "arrival") == nil })
+        reticle.setHeading(42)
+        XCTAssertEqual(images.filter { !$0.isHidden }.count, 3)
         let replacement = UIView(frame: CGRect(x: 144, y: 152, width: 24, height: 24))
         container.addSubview(replacement)
         reticle.attach(to: replacement)
         XCTAssertTrue(marker.subviews.isEmpty)
         XCTAssertEqual(reticle.center, CGPoint(x: 12, y: 12))
-        reticle.update(in: viewport, visibleArea: area, northAngle: .nan)
+        reticle.update(northAngle: .nan)
         XCTAssertTrue(reticle.isHidden)
-        reticle.update(in: viewport, visibleArea: area, northAngle: 0)
+        reticle.update(northAngle: 0)
         XCTAssertFalse(reticle.isHidden)
-        reticle.update(in: viewport, visibleArea: area, northAngle: nil)
+        reticle.update(northAngle: nil)
         XCTAssertTrue(reticle.isHidden)
     }
 

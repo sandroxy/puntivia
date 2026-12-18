@@ -64,6 +64,9 @@ import UIKit
     func hide() {
         guard !isHidden else { return }
         isHidden = true
+        clearReading()
+    }
+    func clearReading() {
         pulse.layer.sublayers?.forEach { $0.removeAnimation(forKey: "arrival") }
         setHeading(nil)
     }
@@ -72,17 +75,15 @@ import UIKit
         if window == nil { hide() }
     }
 
-    // Move with the SDK annotation. Screen coordinates decide only whether the
-    // complete scale fits between the controls, never its position.
+    // The map clips the dial and its annotation together beneath the controls.
     func attach(to marker: UIView) {
         if superview !== marker { marker.addSubview(self) }
         let origin = CGPoint(x: marker.bounds.midX, y: marker.bounds.midY)
         if center != origin { center = origin }
     }
 
-    func update(in viewport: UIView, visibleArea: CGRect, northAngle: Double?) {
-        guard let northAngle, northAngle.isFinite, isDescendant(of: viewport),
-              visibleArea.contains(convert(bounds, to: viewport)) else { hide(); return }
+    func update(northAngle: Double?) {
+        guard let northAngle, northAngle.isFinite, superview != nil else { hide(); return }
         if isHidden { prepare(); isHidden = false }
         guard northAngle != self.northAngle else { return }
         self.northAngle = northAngle

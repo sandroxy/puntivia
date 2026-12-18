@@ -916,7 +916,13 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     private void stopMapHeading() {
         if (headingWatch != null) headingWatch.close();
         headingWatch = null; bearing = null;
-        ui.reticle.setHeading(null);
+        markPositionPrevious();
+    }
+    // Keep the last dot and north reference, without suggesting a live reading.
+    private void markPositionPrevious() {
+        fresh = false;
+        signalOnPlacement = false;
+        ui.reticle.clearReading();
         if (map != null && runtime.hasConsent()) map.setDeviceHeading(null);
     }
     private InspectorMapRequests createMapRequests() {
@@ -930,12 +936,11 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             }
             public void onError(LocationProblem problem) { locationError = problem; }
             public void onStale() {
-                fresh = false;
-                if (map != null && runtime.hasConsent()) map.setDeviceHeading(null);
+                markPositionPrevious();
                 render();
             }
             public void onState() {
-                if (!mapRequests.running()) { stopMapHeading(); fresh = false; }
+                if (!mapRequests.running()) stopMapHeading();
                 else if (headingWatch == null && ready()) {
                     headingWatch = runtime.observeDeviceHeading(value -> {
                         bearing = value;
@@ -1126,7 +1131,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         android.graphics.Point device = projected(available ? fix.coordinate : null);
         boolean wasVisible = ui.reticle.getVisibility() == View.VISIBLE;
         boolean showScale = levelCamera && device != null && ui.deviceSymbol.getDrawable() != null
-                && context.kind == InspectorMapContext.Kind.DEVICE && drawing == null && currentSample();
+                && context.kind == InspectorMapContext.Kind.DEVICE && drawing == null;
         ui.indexDevice(device, showScale, dialNorth);
         boolean visible = ui.reticle.getVisibility() == View.VISIBLE;
         if (wasVisible != visible) {
@@ -1135,7 +1140,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         }
         if (signalOnPlacement && pendingFocus == null && device != null) {
             signalOnPlacement = false;
-            ui.reticle.signalFix();
+            if (currentSample()) ui.reticle.signalFix();
         }
         ui.indexSelection(projected(context.point));
         return true;
@@ -1202,13 +1207,14 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         boolean allowed = runtime.hasConsent(), permission = runtime.hasForegroundPermission(),
                 service = runtime.servicesEnabled();
         boolean available = allowed && permission && service && runtime.hasAccessKey();
-        boolean current = available && currentSample();
         long age = fix == null ? 0 : sampleAge(fix);
+        if (fresh && !requestPolicy.acceptsAge(age)) markPositionPrevious();
+        boolean current = available && fresh && fix != null;
         int state = !allowed            ? pv_pending
                 : !service              ? pv_off
                 : !permission           ? pv_denied
                 : locationError != null ? pv_failure
-                : fix != null           ? (fresh && requestPolicy.acceptsAge(age) ? pv_current : pv_previous)
+                : fix != null           ? (fresh ? pv_current : pv_previous)
                 : mapRequests.running() ? pv_searching
                                         : pv_idle;
         boolean missingKey = allowed && mapError != null && "missingKey".equals(mapError.code);
@@ -1239,6 +1245,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             subtitle = context.address != null ? context.address : address.result != null && address.result.description != null ? address.result.description : ui.s(pv_manual_selection);
         } else if ((!allowed || !permission) && !providesAccessControls()) subtitle = ui.s(pv_permission_hint);
         else if (!allowed) subtitle = ui.s(pv_map_notice);
+        else if (mapError == null && state == pv_failure && fix != null)
+            subtitle = ui.s(pv_previous) + " · " + fmt.age(fix, age);
         else if (mapError != null || locationError != null) subtitle = ui.s(pv_map_update_failed);
         else {
             if (available && addressTitle != null) title = addressTitle;

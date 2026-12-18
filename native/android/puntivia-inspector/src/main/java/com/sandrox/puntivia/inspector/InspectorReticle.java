@@ -12,7 +12,7 @@ import android.widget.ImageView;
 import android.widget.TextView;
 import java.util.Objects;
 
-/** A bearing scale centred by its parent. Only its visibility depends on screen coordinates. */
+/** The map clips the dial and its device dot together beneath the controls. */
 final class InspectorReticle extends FrameLayout {
     private final InspectorViews ui;
     private final int half;
@@ -80,6 +80,9 @@ final class InspectorReticle extends FrameLayout {
     private void hideScale() {
         if (getVisibility() == INVISIBLE) return;
         setVisibility(INVISIBLE);
+        clearReading();
+    }
+    void clearReading() {
         arrival.cancel();
         pulse.update(0, 0);
         setHeading(null);
@@ -88,9 +91,8 @@ final class InspectorReticle extends FrameLayout {
         hideScale();
         super.onDetachedFromWindow();
     }
-    void updateScale(Point point, int width, int top, int bottom, float degrees) {
-        if (point == null || !Float.isFinite(degrees) || point.x < half || point.x > width-half
-                || point.y < top+half || point.y > bottom-half) {
+    void updateScale(boolean enabled, float degrees) {
+        if (!enabled || !Float.isFinite(degrees)) {
             hideScale();
             return;
         }

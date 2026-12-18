@@ -451,7 +451,6 @@ import SwiftUI
         deviceAddress.pause()
         pickedAddress.pause()
         requests.stop()
-        fresh = false
         pendingFocus = nil
         hideSurface()
     }
@@ -473,7 +472,6 @@ import SwiftUI
         if let error = problem, ["permissionDenied", "servicesDisabled"].contains(error.code) { problem = nil }
         pendingFocus = nil
         requests.stop()
-        fresh = false
         map?.clearLocation()
     }
     func closeMap() {
@@ -804,7 +802,13 @@ import SwiftUI
         headingWatch?.close()
         headingWatch = nil
         bearing = nil
-        reticle.setHeading(nil)
+        markPositionPrevious()
+    }
+    // Keep the last dot and north reference, without suggesting a live reading.
+    private func markPositionPrevious() {
+        fresh = false
+        signalOnPlacement = false
+        reticle.clearReading()
         setMapHeading(nil)
     }
     private func receive(_ event: InspectorMapRequests.Event) {
@@ -819,11 +823,10 @@ import SwiftUI
             case .failure(let error): problem = error; return
             }
         case .stale:
-            fresh = false
-            setMapHeading(nil)
+            markPositionPrevious()
         case .state:
             if !requests.running {
-                stopHeading(); fresh = false
+                stopHeading()
             } else if headingWatch == nil, owner.ready {
                 headingWatch = try? owner.runtime.observeDeviceHeading { [weak self] degrees in
                     guard let self else { return }
@@ -897,7 +900,7 @@ import SwiftUI
         }
         let degrees = map?.northAngle ?? 0
         showsDevice = owner.ready && fix != nil && appeared
-        if showsDevice, case .device = context, drawing == nil, currentSample,
+        if showsDevice, case .device = context, drawing == nil,
            let map, let status = try? map.cameraStatus(), status.fOverlooking == 0 {
             dialNorth = degrees
         } else {
@@ -921,17 +924,15 @@ import SwiftUI
         }
         let center = marker.convert(reticle.center, to: view)
         placeMarker(deviceMarker, at: center, pin: false)
-        let area = CGRect(x: view.bounds.minX, y: toolbar.frame.maxY, width: view.bounds.width,
-                          height: max(0, sheet.frame.minY - toolbar.frame.maxY))
         let wasHidden = reticle.isHidden
-        reticle.update(in: view, visibleArea: area, northAngle: dialNorth)
+        reticle.update(northAngle: dialNorth)
         if newAnchor || wasHidden != reticle.isHidden {
             if !reticle.isHidden { setMapHeading(nil) }
             showHeading(currentSample ? bearing : nil)
         }
         if signalOnPlacement, pendingFocus == nil, map?.isReady == true {
             signalOnPlacement = false
-            reticle.signalFix()
+            if currentSample { reticle.signalFix() }
         }
     }
     private func placeMarker(_ marker: UIView, at center: CGPoint, pin: Bool) {
@@ -1116,6 +1117,7 @@ import SwiftUI
         }
         let allowed = owner.runtime.hasConsent
         let age = fix.map { self.age(of: $0) } ?? 0
+        if fresh, !owner.requestPolicy.acceptsAge(seconds: age) { markPositionPrevious() }
         let missingKey = allowed && mapError?.code == "missingKey"
         let state: String
         if !allowed {
@@ -1129,7 +1131,7 @@ import SwiftUI
         } else if problem != nil {
             state = "failure"
         } else if fix != nil {
-            state = fresh && owner.requestPolicy.acceptsAge(seconds: age) ? "current" : "previous"
+            state = fresh ? "current" : "previous"
         } else {
             state = live ? "searching" : "idle"
         }
@@ -1168,6 +1170,8 @@ import SwiftUI
         } else if (!allowed || !owner.authorized) && !owner.providesAccessControls {
             subtitle = t("permission_hint")
         } else if !allowed { subtitle = t("map_notice")
+        } else if mapError == nil, state == "failure", let fix {
+            subtitle = t("previous") + " · " + ageText(fix, seconds: age)
         } else if mapError != nil || problem != nil { subtitle = t("map_update_failed")
         } else {
             if owner.ready { title = addressTitle ?? title }
