@@ -193,7 +193,7 @@ import SwiftUI
         drawingPanel.axis = .vertical; drawingPanel.spacing = 8
         drawingPanel.isLayoutMarginsRelativeArrangement = true
         drawingPanel.layoutMargins = .init(top: 14, left: 14, bottom: 14, right: 14)
-        drawingPanel.backgroundColor = .pvPane; drawingPanel.layer.cornerRadius = 23; drawingPanel.layer.borderWidth = 1
+        InspectorMapSheet.installSurface(on: drawingPanel)
         drawingPanel.translatesAutoresizingMaskIntoConstraints = false
         let drawingActions = UIStackView(arrangedSubviews: [drawingAdd]); drawingActions.spacing = 8
         drawingActions.distribution = .fillEqually
@@ -530,9 +530,15 @@ import SwiftUI
         if drawing !== workspace || drawingControls == nil {
             drawingControls?.willMove(toParent: nil); drawingControls?.view.removeFromSuperview(); drawingControls?.removeFromParent()
             let content = InspectorDrawingControls(owner: owner, state: workspace)
-                .environment(\.inspectorPalette, owner.display.palette).environment(\.inspectorAccent, Color(uiColor: owner.display.accent))
+                .modifier(InspectorTheme(palette: owner.display.palette))
             let host = UIHostingController(rootView: AnyView(content)); host.view.backgroundColor = .clear
-            addChild(host); drawingPanel.addArrangedSubview(host.view); host.view.heightAnchor.constraint(equalToConstant: 44).isActive = true; host.didMove(toParent: self)
+            addChild(host)
+            drawingPanel.addArrangedSubview(host.view)
+            let height = host.view.heightAnchor.constraint(equalToConstant: InspectorDrawingControls.rowHeight)
+            // A hidden arranged view must still be able to collapse to zero.
+            height.priority = UILayoutPriority(999)
+            height.isActive = true
+            host.didMove(toParent: self)
             drawingControls = host
         }
         drawing = workspace; requests.cancelFocus(); pendingFocus = nil
@@ -740,6 +746,7 @@ import SwiftUI
     override func traitCollectionDidChange(_ previous: UITraitCollection?) {
         super.traitCollectionDidChange(previous)
         if traitCollection.hasDifferentColorAppearance(comparedTo: previous) {
+            drawingPanel.layer.borderColor = UIColor.pvLine.resolvedColor(with: traitCollection).cgColor
             map?.setDarkAppearance(traitCollection.userInterfaceStyle == .dark)
             if let map, map.isReady {
                 updateArea()
@@ -1165,7 +1172,6 @@ import SwiftUI
             drawingCancel.isEnabled = !drawing.savingDrawing
             drawingAdd.isEnabled = !drawing.savingDrawing && map?.isReady == true && map?.centerPoint != nil
             drawingUndo.isEnabled = drawing.insertion == nil && !drawing.savingDrawing && drawing.canUndoDrawing
-            drawingPanel.layer.borderColor = UIColor.pvLine.resolvedColor(with: traitCollection).cgColor
         }
         let allowed = owner.runtime.hasConsent
         let age = fix.map { self.age(of: $0) } ?? 0

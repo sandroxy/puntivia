@@ -1576,3 +1576,7 @@
 "layer_range_off" = "Reference circles are hidden in Map settings";
 "objects_hidden_count" = "%1$d total · %2$d hidden";
 "range_visibility_note" = "Hidden in Map annotations";
+"object_range_off" = "Circle off";
+"object_range_hidden" = "Circle hidden";
+"object_follow_layer" = "Show when the layer is on";
+"object_hide_individually" = "Hide individually";

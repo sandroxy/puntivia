@@ -48,14 +48,14 @@ import UIKit
             HStack(spacing: 0, content: actions).fixedSize(horizontal: true, vertical: false)
         }.fixedSize(horizontal: false, vertical: true)
     }
-    static func action(_ symbol: String, title: String, id: String, destructive: Bool = false, action: @escaping () -> Void) -> some View {
+    static func action(_ symbol: String, title: String, id: String, destructive: Bool = false, subdued: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Group {
                 if ["eye", "eye.slash", "ellipsis"].contains(symbol) {
                     Image(systemName: symbol).font(.system(size: 19, weight: .medium))
                 } else { InspectorToolComponents.icon(symbol, 20) }
             }
-                .foregroundColor(destructive ? InspectorToolComponents.color(.pvDestructive) : .accentColor)
+                .foregroundColor(destructive ? InspectorToolComponents.color(.pvDestructive) : subdued ? InspectorToolComponents.color(.pvSub) : .accentColor)
                 .frame(width: 48).frame(minHeight: 48, maxHeight: .infinity).contentShape(Rectangle())
         }.buttonStyle(InspectorRowStyle(fillsSheet: false)).accessibilityLabel(title).accessibilityIdentifier("puntivia." + id)
     }
@@ -102,9 +102,9 @@ import UIKit
                 let display = entry.star?.presentation ?? entry.drawing?.display ?? InspectorObjectDisplay()
                 let layer = InspectorDrawing.Layer(kind: entry.kind?.rawValue ?? 0, starred: entry.star != nil)
                 InspectorObjectRow(kind: entry.kind, title: entry.title,
-                    detail: display.hint(t(entry.kindLabel), hiddenLayer: !drawings.visible(layer), t: t), id: "object." + entry.key,
+                    detail: display.hint(t(entry.kindLabel), hiddenLayer: !drawings.visible(layer), rangesVisible: drawings.visible(.ranges), t: t), id: "object." + entry.key,
                     open: { if let star = entry.star { screen.owner.showStar(star) } else if let shape = entry.drawing { screen.owner.mapScreen.showDrawing(shape) } }) {
-                    InspectorObjectActions(t: t, title: entry.title, id: entry.key, star: entry.star, display: display, state: state) {
+                    InspectorObjectActions(t: t, title: entry.title, id: entry.key, star: entry.star, display: display, hiddenLayer: !drawings.visible(layer), state: state) {
                         if let star = entry.star { state.renameStar(star, on: screen) }
                         else if let shape = entry.drawing { InspectorNamePrompt.show(on: screen, t: t, value: shape.name, accent: screen.owner.display.accent) { rename(shape, name: $0) } }
                     } toggleStar: {

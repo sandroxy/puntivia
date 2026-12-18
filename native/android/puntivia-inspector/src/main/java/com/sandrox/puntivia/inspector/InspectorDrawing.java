@@ -1,5 +1,7 @@
 package com.sandrox.puntivia.inspector;
 
+import android.view.Gravity;
+import android.view.View;
 import android.widget.*;
 import com.sandrox.puntivia.location.GeoPoint;
 import com.sandrox.puntivia.map.PuntiviaMap;
@@ -82,7 +84,8 @@ final class InspectorDrawing {
         if(editing) { layout.button(layout.page,pv_drawing_resume,"resumeDrawing",R.drawable.pv_map,() -> host.beginDrawing(this),false);layout.gap(layout.page,12); }
         layout.primary(layout.page,pv_new_object,"drawNew",this::chooseKind).setEnabled(!editing);
         layout.gap(layout.page, 12);
-        layersRow(layout.panel());
+        InspectorObjectRows rows = new InspectorObjectRows(host, layout, this, () -> tools.replace(tools.page));
+        layersRow(layout.panel(), rows::refreshLayers);
         TextView count=layout.section(layout.u.s(pv_drawn_objects),"…");
         LinearLayout group=layout.panel();
         layout.row(group,"objectsLoading",layout.u.s(pv_history_loading),"",0,null);
@@ -90,26 +93,9 @@ final class InspectorDrawing {
             if(group.getParent()!=layout.page)return;
             group.removeAllViews();
             if(error!=null){layout.row(group,"objectsError",error.getMessage(),"",0,null);return;}
-            List<InspectorDrawingCatalog.Entry> entries=catalog.entries(objects,stars);
-            int hidden = 0;
-            for (InspectorDrawingCatalog.Entry entry : entries) {
-                InspectorObjectDisplay display = entry.star == null ? entry.drawing.display : entry.star.display;
-                if (!visible(entry.kind(), entry.star != null, display)) hidden++;
-            }
-            count.setText(hidden == 0 ? String.valueOf(entries.size()) : layout.u.s(pv_objects_hidden_count, entries.size(), hidden));
-            for(InspectorDrawingCatalog.Entry entry:entries){
-                String key=entry.key;Shape shape=entry.drawing;InspectorStars.Item saved=entry.star;
-                InspectorObjectDisplay display = saved == null ? shape.display : saved.display;
-                InspectorToolLayout.Row row = layout.row(group, "object."+key, entry.title(),
-                    displayHint(layout.u.s(TYPES[entry.kind()]), display, entry.kind(), saved != null), 0,
-                    () -> { if (saved == null) show(key,shape); else host.showStar(saved,true); });
-                layout.objectKind(row, entry.kind());
-                objectActions(row, key, display, saved, null,
-                    () -> tools.replace(tools.page),
-                    () -> { if (saved == null) renamePrompt(key,shape); else renameStar(saved, () -> tools.replace(tools.page)); },
-                    () -> { if (saved == null) star(key,shape); else unstar(saved, () -> tools.replace(tools.page)); },
-                    () -> { if (saved == null) remove(key); else confirmDeleteStar(saved, () -> tools.replace(tools.page)); });
-            }
+            for (InspectorDrawingCatalog.Entry entry : catalog.entries(objects, stars))
+                rows.add(group, entry, layout.u.s(TYPES[entry.kind()]), null, null);
+            rows.showCount(count);
         });
         if(removed!=null) {
             layout.gap(layout.page,12);
@@ -117,32 +103,6 @@ final class InspectorDrawing {
                 objects.put(removedID,removed);plot(map,removedID,removed.type,removed.name,removed.points);removed=null;tools.replace(tools.page);
             },false).setText(layout.u.s(pv_restore_object)+" · "+removed.name);
         }
-    }
-    String displayHint(String information, InspectorObjectDisplay display, int kind, boolean starred) {
-        String state = display.hidden ? layout.u.s(pv_object_hidden)
-            : !host.layerVisible(layer(kind, starred)) ? layout.u.s(pv_object_layer_hidden) : "";
-        if (display.rangeMeters != null) information = join(display.rangeMeters + " m", information);
-        return join(state, information);
-    }
-    private static String join(String a, String b) { return a.isEmpty() ? b : b.isEmpty() ? a : a + " · " + b; }
-
-    void objectActions(InspectorToolLayout.Row row, String key, InspectorObjectDisplay display, InspectorStars.Item saved,
-                       Integer starIndex, Runnable refresh, Runnable rename, Runnable toggleStar, Runnable delete) {
-        String suffix = starIndex == null ? "." + key : starIndex.toString();
-        layout.rowAction(row, display.hidden ? R.drawable.pv_input_eye_off : R.drawable.pv_input_eye,
-            display.hidden ? pv_object_show : pv_object_hide, (starIndex == null ? "visibilityObject" : "starVisibility") + suffix,
-            false, () -> updateDisplay(key, saved, display.toggleHidden(), true, refresh));
-        layout.rowAction(row, saved == null ? R.drawable.pv_star : R.drawable.pv_star_filled, saved == null ? pv_star : pv_unstar,
-            (starIndex == null ? "starObject" : "starUnsave") + suffix, false, toggleStar);
-        layout.rowAction(row, R.drawable.pv_more, pv_more_actions, (starIndex == null ? "moreObject" : "starMore") + suffix, false, () -> {
-            InspectorSheet sheet = new InspectorSheet(layout.u, row.name.getText().toString());
-            layout.row(sheet.content, (starIndex == null ? "renameObject" : "starRename") + suffix,
-                layout.u.s(pv_drawing_rename), "", R.drawable.pv_edit, () -> { sheet.dialog.dismiss(); rename.run(); });
-            layout.row(sheet.content, (starIndex == null ? "deleteObject" : "starDelete") + suffix,
-                layout.u.s(pv_remove_object), "", R.drawable.pv_trash, () -> { sheet.dialog.dismiss(); delete.run(); })
-                .name.setTextColor(layout.u.bad);
-            sheet.show();
-        });
     }
     private String layerSummary() {
         return layout.u.s(host.hiddenLayers.isEmpty() ? pv_layer_status_all :
@@ -154,8 +114,11 @@ final class InspectorDrawing {
         row.view.setEnabled(enabled);
         row.name.setAlpha(enabled ? 1f : 0.45f);
     }
-    void layersRow(LinearLayout group) {
-        layout.row(group, "objectLayers", layout.u.s(pv_object_layers), layerSummary(), R.drawable.pv_down, () -> {
+    void layersRow(LinearLayout group, Runnable changed) {
+        InspectorToolLayout.Row row = layout.row(group, "objectLayers", layout.u.s(pv_object_layers),
+            layerSummary(), R.drawable.pv_down, null);
+        layout.tap(row.view, "objectLayers", () -> {
+            EnumSet<Layer> before = host.hiddenLayers.clone();
             InspectorSheet sheet = new InspectorSheet(layout.u, layout.u.s(pv_object_layers));
             int[] names = {pv_layer_all, pv_layer_stars, pv_layer_points, pv_layer_lines, pv_layer_areas, pv_layer_ranges};
             java.util.List<Switch> controls = new ArrayList<>();
@@ -169,7 +132,11 @@ final class InspectorDrawing {
                 setLayerEnabled(toggle, layer == Layer.ALL || !host.hiddenLayers.contains(Layer.ALL));
             }
             sheet.content.addView(layout.text(layout.u.s(pv_layer_note), 13, layout.u.sub, false));
-            sheet.onDismiss(() -> tools.replace(tools.page));
+            sheet.onDismiss(() -> {
+                if (before.equals(host.hiddenLayers) || !row.view.isAttachedToWindow()) return;
+                row.hint(layerSummary());
+                if (changed != null) changed.run();
+            });
             sheet.show();
         });
     }
@@ -190,17 +157,17 @@ final class InspectorDrawing {
         if(!active&&objects.containsKey(key)){show(key,false);return true;}
         return false;
     }
-    private void renamePrompt(String key,Shape shape) {
+    void renamePrompt(String key,Shape shape) {
         layout.form(pv_drawing_rename,new int[]{pv_object_name},new String[]{shape.star==null?shape.name:shape.star.name},values -> rename(key,shape,values[0]));
     }
-    void updateDisplay(String key, InspectorStars.Item star, InspectorObjectDisplay value, boolean dismiss, Runnable finished) {
+    void updateDisplay(String key, InspectorStars.Item star, InspectorObjectDisplay value, boolean dismiss, java.util.function.Consumer<InspectorStars.Item> finished) {
         if (!changing.add(key)) return;
         if (star == null) {
             Shape shape = objects.get(key);
             if (shape != null) shape.display = value;
             changing.remove(key);
             host.displayChanged(key, dismiss && value.hidden);
-            finished.run();
+            finished.accept(null);
             return;
         }
         host.stars().updateDisplay(star.id, value, (saved, error) -> {
@@ -214,7 +181,7 @@ final class InspectorDrawing {
                 }
             }
             host.displayChanged(key, error == null && dismiss && value.hidden);
-            finished.run();
+            if (error == null) finished.accept(saved);
         });
     }
     void renameStar(InspectorStars.Item item,Runnable finished){
@@ -318,7 +285,7 @@ final class InspectorDrawing {
         if (type == 1 && !vertices.isEmpty()) insertionRow(sheet, 0);
         for(int i=0;i<vertices.size();i++) {
             final int index=i;
-            InspectorToolLayout.Row row=layout.row(sheet.content,"vertex"+i,host.ui.s(pv_drawing_vertex,i+1),InspectorCoordinateText.format(vertices.get(i)),0,() -> {
+            InspectorToolLayout.Row row=layout.undividedRow(sheet.content,"vertex"+i,host.ui.s(pv_drawing_vertex,i+1),InspectorCoordinateText.format(vertices.get(i)),0,0,() -> {
                 sheet.dialog.dismiss();selectVertex(index);
             });
             layout.rowAction(row,R.drawable.pv_trash,pv_remove_object,"removeVertex"+i,true,() -> {
@@ -334,7 +301,21 @@ final class InspectorDrawing {
             : host.ui.s(pv_vertex_between, slot, slot == vertices.size() ? 1 : slot + 1);
     }
     private void insertionRow(InspectorSheet sheet, int slot) {
-        TextView button = layout.button(sheet.content, pv_vertex_insert, "insertVertex"+slot, 0, () -> {
+        InspectorViews ui = layout.u;
+        LinearLayout button = ui.row();
+        button.setGravity(Gravity.CENTER);
+        button.setMinimumHeight(ui.dp(48));
+        ui.makeAction(button, "insertVertex" + slot, 10, android.graphics.Color.TRANSPARENT);
+        button.setContentDescription(slotTitle(slot));
+        insertionRule(button);
+        TextView label = layout.text("+  " + slotTitle(slot), 13, ui.accent, true);
+        label.setGravity(Gravity.CENTER);
+        label.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6));
+        label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        button.addView(label, new LinearLayout.LayoutParams(-2, -2));
+        insertionRule(button);
+        sheet.content.addView(button);
+        button.setOnClickListener(v -> {
             sheet.dialog.dismiss();
             if (saving || slot > vertices.size() || vertices.isEmpty()) return;
             insertion = slot;
@@ -348,8 +329,14 @@ final class InspectorDrawing {
                 double middle = (previous.longitude + delta / 2 + 540) % 360 - 180;
                 host.stageWorkspace(new GeoPoint((next.latitude + previous.latitude) / 2, middle, next.coordinateSystem), map.zoomLevel());
             }
-        }, false);
-        button.setText("＋  " + slotTitle(slot));
+        });
+    }
+    private void insertionRule(LinearLayout parent) {
+        View rule = new View(layout.u.context);
+        rule.setBackgroundColor(layout.u.outline);
+        rule.setAlpha(.65f);
+        int height = Math.max(1, Math.round(layout.u.context.getResources().getDisplayMetrics().density * .5f));
+        parent.addView(rule, new LinearLayout.LayoutParams(0, height, 1));
     }
     boolean inserting() { return insertion >= 0; }
     GeoPoint beforeInsertion() { return insertion > 0 ? vertices.get(insertion - 1) : null; }

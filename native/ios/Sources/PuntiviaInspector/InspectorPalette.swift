@@ -115,6 +115,27 @@ private struct InspectorPressedKey: EnvironmentKey {
   static let defaultValue = false
 }
 
+/// Sheets get a separate presentation host. Carry the presenter's effective appearance across
+/// that boundary without overriding the window of an embedding application.
+struct InspectorTheme: ViewModifier {
+  let palette: InspectorPalette
+  @Environment(\.colorScheme) private var scheme
+
+  func body(content: Content) -> some View {
+    let accent = Color(uiColor: palette.accent)
+    content.environment(\.inspectorPalette, palette)
+      .environment(\.inspectorAccent, accent)
+      .environment(\.inspectorSheetScheme, scheme)
+      .accentColor(accent)
+  }
+}
+
+private struct InspectorSheetSchemeKey: EnvironmentKey {
+  static let defaultValue: ColorScheme? = nil
+}
+private struct InspectorAccentKey: EnvironmentKey {
+  static let defaultValue = Color(uiColor: .pvAccent)
+}
 private struct InspectorPaletteKey: EnvironmentKey {
   static let defaultValue = InspectorPalette(accent: .pvAccent)
 }
@@ -122,6 +143,14 @@ extension EnvironmentValues {
   var inspectorPressed: Bool {
     get { self[InspectorPressedKey.self] }
     set { self[InspectorPressedKey.self] = newValue }
+  }
+  var inspectorSheetScheme: ColorScheme? {
+    get { self[InspectorSheetSchemeKey.self] }
+    set { self[InspectorSheetSchemeKey.self] = newValue }
+  }
+  var inspectorAccent: Color {
+    get { self[InspectorAccentKey.self] }
+    set { self[InspectorAccentKey.self] = newValue }
   }
   var inspectorPalette: InspectorPalette {
     get { self[InspectorPaletteKey.self] }

@@ -266,6 +266,9 @@ final class InspectorToolLayout {
     Row row(LinearLayout box, String id, String title, String hint, int symbol, int horizontalInsetDp, Runnable action) {
         if (box.getChildCount() > 0)
             line(box, horizontalInsetDp);
+        return undividedRow(box, id, title, hint, symbol, horizontalInsetDp, action);
+    }
+    Row undividedRow(LinearLayout box, String id, String title, String hint, int symbol, int horizontalInsetDp, Runnable action) {
         LinearLayout r = u.row(), words = u.column();
         r.setTag(R.id.pv_row_surface,true);
         r.setMinimumHeight(u.dp(52));
@@ -301,7 +304,7 @@ final class InspectorToolLayout {
         return row;
     }
     /** Accessories own a full-height strip; text keeps its padding inside the row. */
-    void rowAction(Row row, int icon, int label, String id, boolean destructive, Runnable action) {
+    ImageView rowAction(Row row, int icon, int label, String id, boolean destructive, Runnable action) {
         if (!Boolean.TRUE.equals(row.view.getTag(R.id.pv_row_accessories))) {
             row.view.setTag(R.id.pv_row_accessories, true);
             View words = (View) row.name.getParent();
@@ -312,8 +315,10 @@ final class InspectorToolLayout {
         button.setPadding(u.dp(12), u.dp(12), u.dp(12), u.dp(12));
         button.setMinimumHeight(u.dp(48));
         button.setContentDescription(u.s(label));
+        button.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         tap(button, id, action);
         row.view.addView(button, new LinearLayout.LayoutParams(u.dp(48), -1));
+        return button;
     }
     /** Commands retain whole-row feedback without implying navigation. */
     Row command(LinearLayout box, String id, String title, String hint, int symbol, boolean destructive, Runnable action) {
@@ -453,22 +458,7 @@ final class InspectorToolLayout {
         TextView button = u.button(title, id, action);
         button.setTextSize(14);
         InspectorActionButton.style(button, u, false, destructive, 10);
-        if (icon != 0) {
-            android.graphics.drawable.Drawable drawing = u.context.getDrawable(icon).mutate();
-            drawing.setTintList(button.getTextColors()); drawing.setBounds(0, 0, u.dp(17), u.dp(17));
-            button.setCompoundDrawablesRelative(drawing, null, null, null); button.setCompoundDrawablePadding(u.dp(7));
-            // Resource-labelled actions center the icon and label together, including wrapped labels.
-            button.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-                android.text.Layout text = button.getLayout();
-                if (text == null) return;
-                float textWidth = 0;
-                for (int line = 0; line < text.getLineCount(); line++) textWidth = Math.max(textWidth, text.getLineWidth(line));
-                int offset = Math.max(0, Math.round((button.getWidth() - button.getPaddingLeft() - button.getPaddingRight()
-                        - drawing.getBounds().width() - button.getCompoundDrawablePadding() - textWidth) / 2));
-                if (button.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL) offset = -offset;
-                drawing.setBounds(offset, 0, offset + u.dp(17), u.dp(17));
-            });
-        }
+        if (icon != 0) InspectorActionButton.leadingIcon(button, u, icon, 17, 7);
         if (split) flexible(parent, button);
         else parent.addView(button);
         return button;

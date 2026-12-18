@@ -430,36 +430,32 @@ final class InspectorPlaceTools {
     }
     private void renderStars(boolean pointsOnly) {
         starRows.removeAllViews();
-        if (!pointsOnly) tools.maps.drawings.layersRow(layout.panel(starRows));
+        InspectorObjectRows rows = new InspectorObjectRows(host, layout, tools.maps.drawings, () -> loadStars(false, false));
+        if (!pointsOnly) tools.maps.drawings.layersRow(layout.panel(starRows), rows::refreshLayers);
         if (loadedStars.isEmpty())
             starRows.addView(layout.text(s(pv_stars_empty), 13, layout.u.sub, false));
         LinearLayout group = loadedStars.isEmpty() ? starRows : layout.panel(starRows);
         for (int i = 0; i < loadedStars.size(); i++) {
             InspectorStars.Item item = loadedStars.get(i);
-            InspectorToolLayout.Row row = layout.row(group, "star" + i, item.listTitle(),
-                item.kind == 0 ? item.listDetail() : s(item.kind == 1 ? pv_line_shape : item.kind == 3 ? pv_circle_shape : pv_polygon_shape),
-                0, () -> {
-                    if (pointsOnly) {
-                        InspectorPlace point = item.points.get(0);
-                        choose(new InspectorPlace(point.point, item.title(), point.address, point.uid));
-                    } else host.showStar(item, true);
+            String detail = item.kind == 0 ? item.listDetail() : s(item.kind == 1 ? pv_line_shape : item.kind == 3 ? pv_circle_shape : pv_polygon_shape);
+            if (pointsOnly) {
+                InspectorToolLayout.Row row = layout.row(group, "star" + i, item.listTitle(), detail, 0, () -> {
+                    InspectorPlace point = item.points.get(0);
+                    choose(new InspectorPlace(point.point, item.title(), point.address, point.uid));
                 });
-            layout.objectKind(row, item.kind);
-            if (!pointsOnly) {
-                row.hint(tools.maps.drawings.displayHint(row.hint.getText().toString(), item.display, item.kind, true));
-                tools.maps.drawings.objectActions(row, "star." + item.id, item.display, item, i,
-                    () -> loadStars(false,false), () -> renameStar(item),
-                    () -> tools.maps.drawings.unstar(item, () -> loadStars(false,false)),
-                    () -> tools.maps.drawings.confirmDeleteStar(item, () -> loadStars(false,false)));
+                layout.objectKind(row, item.kind);
+            } else {
+                rows.add(group, new InspectorDrawingCatalog.Entry(item), detail, i, saved -> {
+                    for (int n = 0; n < loadedStars.size(); n++) {
+                        if (loadedStars.get(n).id.equals(saved.id)) { loadedStars.set(n, saved); break; }
+                    }
+                });
             }
         }
         if (starMore) {
             layout.gap(starRows, 12);
             layout.button(starRows, pv_places_more, "starsMore", 0, () -> loadStars(true, pointsOnly), false);
         }
-    }
-    private void renameStar(InspectorStars.Item item) {
-        tools.maps.drawings.renameStar(item,()->loadStars(false,false));
     }
     void leave() {
         search.close();

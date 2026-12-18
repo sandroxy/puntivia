@@ -1,15 +1,10 @@
 import SwiftUI
 
-private struct InspectorAccentKey: EnvironmentKey { static let defaultValue = Color(uiColor: .pvAccent) }
 private struct InspectorSheetContentKey: EnvironmentKey { static let defaultValue = false }
 extension EnvironmentValues {
     var inspectorSheetContent: Bool {
         get { self[InspectorSheetContentKey.self] }
         set { self[InspectorSheetContentKey.self] = newValue }
-    }
-    var inspectorAccent: Color {
-        get { self[InspectorAccentKey.self] }
-        set { self[InspectorAccentKey.self] = newValue }
     }
 }
 private struct InspectorSheetSize: PreferenceKey {
@@ -217,6 +212,7 @@ private struct InspectorSheetSize: PreferenceKey {
     var readingSection: Int? = nil
     @ViewBuilder let content: () -> Content
     @Environment(\.inspectorAccent) private var accent
+    @Environment(\.inspectorSheetScheme) private var sheetScheme
     @State private var sizes: [String: CGFloat] = [:]
     private var naturalHeight: CGFloat { (sizes["header"] ?? 64) + (sizes["content"] ?? 160) + 8 }
     private var compactLimit: CGFloat { UIScreen.main.bounds.height * 0.6 }
@@ -253,6 +249,7 @@ private struct InspectorSheetSize: PreferenceKey {
                 }
             }
             .foregroundColor(UI.color(.pvInk)).accentColor(accent).tint(accent)
+            .preferredColorScheme(sheetScheme)
             .onPreferenceChange(InspectorSheetSize.self) { sizes = $0 }
             .onDisappear { notification?.clear() }
             .background(InspectorKeyboardDismissArea())

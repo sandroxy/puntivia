@@ -1576,3 +1576,7 @@
 "layer_range_off" = "参考范围已在地图配置中隐藏";
 "objects_hidden_count" = "%1$d 个 · 已隐藏 %2$d 个";
 "range_visibility_note" = "地图标注中已隐藏";
+"object_range_off" = "范围已关闭";
+"object_range_hidden" = "范围已隐藏";
+"object_follow_layer" = "随分组显示";
+"object_hide_individually" = "单独隐藏";

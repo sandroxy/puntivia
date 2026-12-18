@@ -25,9 +25,9 @@ import SwiftUI
                 let information = item.kind == 0 ? item.listDetail : t(item.kind == 1 ? "line_shape" : item.kind == 3 ? "circle_shape" : "polygon_shape")
                 let state = screen.owner.mapTools(for: .mapLab)
                 InspectorObjectRow(kind: InspectorDrawing.Kind(rawValue: item.kind), title: item.listTitle,
-                    detail: item.presentation.hint(information, hiddenLayer: !drawings.visible(layer), t: t),
+                    detail: item.presentation.hint(information, hiddenLayer: !drawings.visible(layer), rangesVisible: drawings.visible(.ranges), t: t),
                     id: "star\(index)", open: { screen.owner.showStar(item) }) {
-                    InspectorObjectActions(t: t, title: item.title, id: "star." + item.id, star: item, display: item.presentation,
+                    InspectorObjectActions(t: t, title: item.title, id: "star." + item.id, star: item, display: item.presentation, hiddenLayer: !drawings.visible(layer),
                         state: state, starIndex: index, rename: { rename(item) },
                         toggleStar: { state.unstarDrawing(item) }, delete: { state.confirmDeleteStar(item) })
                 }.disabled(drawings.changing.contains("star." + item.id))

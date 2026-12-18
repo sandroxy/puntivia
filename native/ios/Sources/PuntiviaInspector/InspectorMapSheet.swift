@@ -32,20 +32,25 @@ import UIKit
   }
   var settledTop: CGFloat { frame.minY + scroll.bounds.height - finalExtra }
 
-  init() {
-    super.init(frame: .zero)
-    backgroundColor = .pvFace
+  /// Both readings and drawing controls live directly on the map, below any modal sheet.
+  static func installSurface(on panel: UIView) {
+    panel.backgroundColor = .pvFace
     let face = InspectorOpticalSurface(.face, radius: 23)
     face.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-    face.frame = bounds
-    addSubview(face)
-    layer.cornerRadius = 23
-    layer.cornerCurve = .continuous
-    layer.borderWidth = 1
-    layer.shadowRadius = 5
-    layer.shadowOpacity = 0.12
-    layer.shadowOffset = CGSize(width: 0, height: 2)
-    layer.borderColor = UIColor.pvLine.resolvedColor(with: traitCollection).cgColor
+    face.frame = panel.bounds
+    panel.insertSubview(face, at: 0)
+    panel.layer.cornerRadius = face.layer.cornerRadius
+    panel.layer.cornerCurve = .continuous
+    panel.layer.borderWidth = 1
+    panel.layer.shadowRadius = 5
+    panel.layer.shadowOpacity = 0.12
+    panel.layer.shadowOffset = CGSize(width: 0, height: 2)
+    panel.layer.borderColor = UIColor.pvLine.resolvedColor(with: panel.traitCollection).cgColor
+  }
+
+  init() {
+    super.init(frame: .zero)
+    Self.installSurface(on: self)
     let detailViewport = UIView()
     scroll.translatesAutoresizingMaskIntoConstraints = false
     detailViewport.addSubview(scroll)

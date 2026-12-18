@@ -1,9 +1,15 @@
 import SwiftUI
 
 extension InspectorObjectDisplay {
-    @MainActor func hint(_ information: String, hiddenLayer: Bool, t: InspectorText) -> String {
+    @MainActor func hint(_ information: String, hiddenLayer: Bool, rangesVisible: Bool, t: InspectorText) -> String {
         let state = hidden ? t("object_hidden") : hiddenLayer ? t("object_layer_hidden") : ""
-        return [state, rangeMeters.map { "\($0) m" } ?? "", information].filter { !$0.isEmpty }.joined(separator: " · ")
+        var range = ""
+        if let meters = rangeMeters {
+            if !rangeEnabled { range = t("object_range_off") }
+            else if !rangesVisible && state.isEmpty { range = t("object_range_hidden") }
+            else { range = "\(meters) m" }
+        }
+        return [state, range, information].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
 
@@ -42,6 +48,7 @@ extension InspectorObjectDisplay {
     let id: String
     let star: InspectorStar?
     let display: InspectorObjectDisplay
+    let hiddenLayer: Bool
     let state: InspectorMapLab
     var starIndex: Int? = nil
     let rename: () -> Void
@@ -54,8 +61,10 @@ extension InspectorObjectDisplay {
         starIndex.map { saved + String($0) } ?? drawing + "." + id
     }
     var body: some View {
-        Row.action(display.hidden ? "eye.slash" : "eye", title: t(display.hidden ? "object_show" : "object_hide"),
-                   id: key("visibilityObject", "starVisibility")) {
+        let toggleTitle = hiddenLayer ? (display.hidden ? "object_follow_layer" : "object_hide_individually")
+                                      : (display.hidden ? "object_show" : "object_hide")
+        Row.action(display.hidden ? "eye.slash" : "eye", title: t(toggleTitle),
+                   id: key("visibilityObject", "starVisibility"), subdued: hiddenLayer) {
             var value = display
             value.hidden.toggle()
             state.updateDisplay(id: id, star: star, value: value, dismiss: value.hidden)
@@ -69,12 +78,11 @@ extension InspectorObjectDisplay {
                 switch selected { case .rename: rename(); case .delete: delete(); case nil: break }
             }) {
                 InspectorSheet(t: t, title: title, close: { open = false }) {
-                    Button { action = .rename; open = false } label: { UI.row(t("drawing_rename"), icon: "edit") }
+                    Button { action = .rename; open = false } label: { UI.command(t("drawing_rename"), icon: "edit") }
                         .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia." + key("renameObject", "starRename"))
                     UI.rule
                     Button { action = .delete; open = false } label: {
-                        HStack { Text(t("remove_object")); Spacer(); UI.icon("trash", 20) }
-                            .frame(minHeight: 48).foregroundColor(UI.color(.pvDestructive)).contentShape(Rectangle())
+                        UI.command(t("remove_object"), icon: "trash", destructive: true)
                     }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia." + key("deleteObject", "starDelete"))
                 }
             }

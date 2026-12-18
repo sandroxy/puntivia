@@ -934,7 +934,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                 render();
                 return;
             }
-            context.drawing.updateDisplay(context.objectID, context.star, display, false, () -> {});
+            context.drawing.updateDisplay(context.objectID, context.star, display, false, saved -> {});
         } else if (context.kind == InspectorMapContext.Kind.POINT && context.star == null) {
             temporaryDisplay = display;
             updateArea();

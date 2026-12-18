@@ -36,7 +36,7 @@ final class InspectorMapSettings {
         detail(display, InspectorMapPreferences.Detail.URBAN_HEAT, pv_urban_heat);
         editRow(display, InspectorMapSettingsEditor.Field.POI, pv_poi_categories, "");
         editRow(display, InspectorMapSettingsEditor.Field.TRAFFIC, pv_traffic_colors, "");
-        tools.maps.drawings.layersRow(display);
+        tools.maps.drawings.layersRow(display, null);
         layout.section(pv_map_gestures);
         LinearLayout gestures = layout.panel();
         toggles(gestures, MapLayers.Option.SCROLL, MapLayers.Option.ZOOM, MapLayers.Option.ROTATE, MapLayers.Option.TILT);

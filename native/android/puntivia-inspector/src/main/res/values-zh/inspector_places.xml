@@ -116,4 +116,8 @@
     <string name="pv_layer_range_off">参考范围已在地图配置中隐藏</string>
     <string name="pv_objects_hidden_count">%1$d 个 · 已隐藏 %2$d 个</string>
     <string name="pv_range_visibility_note">地图标注中已隐藏</string>
+    <string name="pv_object_range_off">范围已关闭</string>
+    <string name="pv_object_range_hidden">范围已隐藏</string>
+    <string name="pv_object_follow_layer">随分组显示</string>
+    <string name="pv_object_hide_individually">单独隐藏</string>
 </resources>

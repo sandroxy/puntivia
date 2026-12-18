@@ -76,11 +76,12 @@ import SwiftUI
           if screen.page == .twoPointDistance { InspectorDistanceAction(screen: screen, pair: screen.distancePair) }
         }
       }
-    }.environment(\.inspectorPalette, owner.display.palette).environment(\.inspectorAccent, Color(uiColor: owner.display.accent)).ignoresSafeArea(.container, edges: .bottom).accentColor(Color(uiColor: owner.display.accent)).environment(
-      \.locale, t.locale
-    ).frame(maxWidth: .infinity).background(InspectorMaterial(kind: .canvas).ignoresSafeArea()).foregroundColor(
-      InspectorToolComponents.color(.pvInk)
-    ).buttonStyle(InspectorPressStyle())
+    }.modifier(InspectorTheme(palette: owner.display.palette))
+      .ignoresSafeArea(.container, edges: .bottom)
+      .environment(\.locale, t.locale)
+      .frame(maxWidth: .infinity).background(InspectorMaterial(kind: .canvas).ignoresSafeArea())
+      .foregroundColor(InspectorToolComponents.color(.pvInk))
+      .buttonStyle(InspectorPressStyle())
       .dynamicTypeSize(...(DynamicTypeSize(InspectorStyle.nativeTextSizeLimit) ?? .large))
   }
   private func control<V: View>(

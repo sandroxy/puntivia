@@ -34,6 +34,22 @@ final class InspectorActionButton extends Button {
     static void style(View control, InspectorViews ui, boolean primary, boolean destructive, int radius) {
         style(control, ui, primary, destructive, radius, Elevation.RAISED);
     }
+    static void leadingIcon(TextView button, InspectorViews ui, int icon, int size, int gap) {
+        android.graphics.drawable.Drawable drawing = ui.context.getDrawable(icon).mutate();
+        drawing.setTintList(button.getTextColors()); drawing.setBounds(0, 0, ui.dp(size), ui.dp(size));
+        button.setCompoundDrawablesRelative(drawing, null, null, null); button.setCompoundDrawablePadding(ui.dp(gap));
+        // Resource-labelled actions center the icon and label together, including wrapped labels.
+        button.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            android.text.Layout text = button.getLayout();
+            if (text == null) return;
+            float textWidth = 0;
+            for (int line = 0; line < text.getLineCount(); line++) textWidth = Math.max(textWidth, text.getLineWidth(line));
+            int offset = Math.max(0, Math.round((button.getWidth() - button.getPaddingLeft() - button.getPaddingRight()
+                    - drawing.getBounds().width() - button.getCompoundDrawablePadding() - textWidth) / 2));
+            if (button.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL) offset = -offset;
+            drawing.setBounds(offset, 0, offset + ui.dp(size), ui.dp(size));
+        });
+    }
     static void cardIcon(ImageView control, InspectorViews ui) {
         style(control, ui, false, false, 12, Elevation.EMBEDDED);
         control.setBackgroundColor(Color.TRANSPARENT);

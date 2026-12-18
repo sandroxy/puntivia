@@ -1,7 +1,5 @@
 package com.sandrox.puntivia.inspector;
 
-import android.graphics.drawable.Drawable;
-import android.graphics.drawable.StateListDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -98,17 +96,18 @@ final class InspectorMapActions {
         return plate;
     }
 
-    static void drawingAction(InspectorViews ui, TextView item) {
-        InspectorActionButton.style(item, ui, false, false, 24, InspectorActionButton.Elevation.NAVIGATION);
-        // Disabled drawing actions keep their native disabled appearance.
-        Drawable action = item.getBackground();
-        item.setBackground(null);
-        StateListDrawable states = new StateListDrawable();
-        states.addState(new int[]{-android.R.attr.state_enabled}, action);
-        states.addState(android.util.StateSet.WILD_CARD, ui.shape(ui.dock, 24, false));
-        item.setBackground(states);
-        item.setClipToOutline(true);
-        item.setElevation(ui.dp(2));
+    static void installDrawingToolbar(InspectorViews ui, TextView cancel, TextView undo, TextView save) {
+        // Only visible actions take space. Editing a point omits Undo entirely.
+        for (TextView button : new TextView[]{cancel, undo, save}) {
+            button.setTextSize(13);
+            button.setMaxLines(1);
+            button.setPadding(ui.dp(6), 0, ui.dp(6), 0);
+            InspectorActionButton.style(button, ui, button == save, false, 24, InspectorActionButton.Elevation.NAVIGATION);
+            LinearLayout.LayoutParams bounds = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1);
+            if (button != cancel) bounds.setMarginStart(ui.dp(8));
+            ui.toolbar.addView(button, bounds);
+        }
+        InspectorActionButton.leadingIcon(undo, ui, R.drawable.pv_undo, 18, 6);
     }
 
     private TextView step(LinearLayout steps, String symbol, int label, String tag) {
