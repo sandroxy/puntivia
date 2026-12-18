@@ -3,7 +3,7 @@ import UIKit
 
 /// The search and compass live outside the map's gesture surface. Scale controls yield to the sheet.
 @MainActor final class InspectorMapActions {
-    let search = UIButton(type: .system)
+    let search = SearchButton(type: .system)
     let settings = UIButton(type: .system)
     let zoom = UIStackView()
     private let plus = UIButton(type: .system)
@@ -21,6 +21,18 @@ import UIKit
         search.contentHorizontalAlignment = .leading
         search.setContentHuggingPriority(.defaultLow, for: .horizontal)
         search.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        var field = UIButton.Configuration.plain()
+        field.preferredSymbolConfigurationForImage = .init(pointSize: 17, weight: .medium)
+        field.image = UIImage(systemName: "magnifyingglass")
+        field.imagePadding = 9
+        field.contentInsets = .init(top: 0, leading: 14, bottom: 0, trailing: 8)
+        field.titleLineBreakMode = .byTruncatingTail
+        search.configuration = field
+        var layers = UIButton.Configuration.plain()
+        layers.contentInsets = .zero
+        layers.preferredSymbolConfigurationForImage = .init(pointSize: 19, weight: .medium)
+        layers.image = UIImage(systemName: "square.3.layers.3d")
+        settings.configuration = layers
         for item in [search, settings, compassSpace] { toolbar.addArrangedSubview(item) }
         // Hidden arranged subviews must be free to collapse while drawing.
         for constraint in [settings.widthAnchor.constraint(equalToConstant: 48),
@@ -83,26 +95,34 @@ import UIKit
         }
     }
 
-    func labels(_ t: InspectorText) {
-        var field = UIButton.Configuration.plain()
-        field.preferredSymbolConfigurationForImage = .init(pointSize: 17, weight: .medium)
-        field.image = UIImage(systemName: "magnifyingglass")
-        field.imagePadding = 9
-        field.contentInsets = .init(top: 0, leading: 14, bottom: 0, trailing: 8)
-        field.title = t("map_search_action")
-        field.titleTextAttributesTransformer = .init { input in
-            var result = input
-            result.font = InspectorStyle.text(14, .medium)
-            return result
+    final class SearchButton: UIButton {
+        private var full = "", compact = ""
+
+        func localize(_ t: InspectorText) {
+            full = t("map_search_prompt")
+            compact = t("search_action")
+            accessibilityLabel = t("map_search_action")
+            configuration?.title = full
         }
-        field.titleLineBreakMode = .byTruncatingTail
-        search.configuration = field
-        search.accessibilityLabel = t("map_search_action")
-        var layers = UIButton.Configuration.plain()
-        layers.contentInsets = .zero
-        layers.preferredSymbolConfigurationForImage = .init(pointSize: 19, weight: .medium)
-        layers.image = UIImage(systemName: "square.3.layers.3d")
-        settings.configuration = layers
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            guard bounds.width > 0, !full.isEmpty, var field = configuration,
+                  let font = titleLabel?.font, let image = imageView else { return }
+            // Measure against the whole slot, independent of which title was visible last.
+            let insets = field.contentInsets
+            let available = bounds.width - insets.leading - insets.trailing - field.imagePadding - image.bounds.width
+            let width = (full as NSString).size(withAttributes: [.font: font]).width
+            let title = ceil(width) <= available ? full : compact
+            if field.title != title {
+                field.title = title
+                configuration = field
+            }
+        }
+    }
+
+    func labels(_ t: InspectorText) {
+        search.localize(t)
         settings.accessibilityLabel = t("map_settings")
         plus.accessibilityLabel = t("map_zoom_in")
         minus.accessibilityLabel = t("map_zoom_out")

@@ -23,7 +23,7 @@ import UIKit
   init() {
     content.axis = .vertical; content.spacing = 12
     let lines = coordinateLines; lines.axis = .vertical; lines.spacing = 7
-    caption.font = InspectorStyle.text(12, .semibold); caption.textColor = .pvSub; caption.numberOfLines = 0
+    caption.numberOfLines = 0
     coordinate.axis = .vertical; coordinate.spacing = 7
     coordinateRule.backgroundColor = .pvLine
     coordinateRule.heightAnchor.constraint(equalToConstant: 0.5).isActive = true
@@ -32,12 +32,15 @@ import UIKit
     let coordinateHeading = UIStackView(arrangedSubviews: [caption, addressLink])
     coordinateHeading.alignment = .center; coordinateHeading.spacing = 8
     caption.setContentHuggingPriority(.defaultLow, for: .horizontal)
+    caption.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     addressLink.setContentHuggingPriority(.required, for: .horizontal)
-    addressLink.titleLabel?.font = InspectorStyle.text(12)
-    addressLink.semanticContentAttribute = .forceRightToLeft
-    addressLink.setImage(InspectorStyle.icon("chevron", size: 10), for: .normal)
-    addressLink.imageEdgeInsets = .init(top: 0, left: 6, bottom: 0, right: -6)
-    addressLink.contentEdgeInsets = .init(top: 0, left: 4, bottom: 0, right: 6)
+    addressLink.setContentCompressionResistancePriority(.required, for: .horizontal)
+    addressLink.tintColor = .pvEtch
+    var link = UIButton.Configuration.plain()
+    link.imagePlacement = .trailing
+    link.imagePadding = 5
+    link.contentInsets = .init(top: 0, leading: 4, bottom: 0, trailing: 0)
+    addressLink.configuration = link
     addressLink.accessibilityIdentifier = "puntivia.addressDetailsLink"
     let linkHeight = addressLink.heightAnchor.constraint(greaterThanOrEqualToConstant: 48)
     linkHeight.priority = .init(999); linkHeight.isActive = true
@@ -98,7 +101,7 @@ import UIKit
     route.isHidden = point == nil || !picked; route.setTitle(text("map_point_route"), for: .normal)
     placeActions.isHidden = point == nil
     if let point {
-      caption.text = text("geo_axes") + "  ·  " + point.coordinateSystem.displayName
+      InspectorMapCaption.showCoordinates(in: caption, system: point.coordinateSystem.displayName, text: text)
       for (i, v) in [point.longitude, point.latitude].enumerated() {
         axes[i].text = text(i == 0 ? "longitude" : "latitude")
         numbers[i].font = InspectorStyle.monospaced(20, .medium)
@@ -188,15 +191,53 @@ import UIKit
     return boundary
   }
 
-  func setAddress(_ value: String?, retry: Bool, summary: String, text: InspectorText) {
-    let compact = value != nil && value == summary
+  func setAddress(_ addressLine: String?, status: String? = nil, region: String? = nil,
+                  retry: Bool, summary: String, text: InspectorText) {
+    let value = addressLine ?? status
+    let compact = addressLine != nil && addressLine == summary
     address.isHidden = value == nil || compact
     addressLink.isHidden = !compact
-    addressLink.setTitle(text("map_address_details"), for: .normal)
-    addressLink.accessibilityLabel = text("map_address_details")
+    let title = text("map_address_details")
+    if compact, var link = addressLink.configuration {
+      let icon = InspectorMapCaption.addressIcon(retry: retry)
+      if addressLink.titleLabel?.text != title || link.image !== icon {
+        link.attributedTitle = AttributedString(InspectorMapCaption.title(title, chinese: text.usesChineseLabels))
+        link.image = icon
+        addressLink.configuration = link
+        addressLink.accessibilityLabel = title
+      }
+      return
+    }
     guard let value else { return }
-    address.render(value, title: text("map_address_details"), retry: retry, spoken: text.row("address", value))
+    address.render(value, title: title, chinese: text.usesChineseLabels, retry: retry,
+                   spoken: text.row("address", value), isStatus: addressLine == nil, region: region)
   }
+}
+
+/// Short labels belong to their values and stay smaller than the section headings below.
+@MainActor enum InspectorMapCaption {
+  static func title(_ string: String, chinese: Bool) -> NSAttributedString {
+    NSAttributedString(string: string, attributes: [
+      .font: InspectorStyle.text(12, .semibold), .foregroundColor: UIColor.pvEtch,
+      .kern: chinese ? 0.96 : 0.3])
+  }
+
+  static func showCoordinates(in caption: UILabel, system: String, text: InspectorText) {
+    let name = text("geo_axes"), separator = "\u{2002}—\u{2002}"
+    guard caption.text != name + separator + system else { return }
+    let line = NSMutableAttributedString(attributedString: title(name, chinese: text.usesChineseLabels))
+    line.append(NSAttributedString(string: separator, attributes: [
+      .font: InspectorStyle.text(12), .foregroundColor: UIColor.pvEtch]))
+    line.append(NSAttributedString(string: system, attributes: [
+      .font: InspectorStyle.monospaced(12, .medium), .foregroundColor: UIColor.pvSub]))
+    caption.attributedText = line
+    caption.accessibilityLabel = text.row("geo_axes", system)
+  }
+
+  private static let symbol = UIImage.SymbolConfiguration(pointSize: 12, weight: .medium)
+  private static let arrow = UIImage(systemName: "arrow.right", withConfiguration: symbol)
+  private static let refresh = UIImage(systemName: "arrow.clockwise", withConfiguration: symbol)
+  static func addressIcon(retry: Bool) -> UIImage? { retry ? refresh : arrow }
 }
 
 @MainActor private final class InspectorMapHeading: UIStackView {

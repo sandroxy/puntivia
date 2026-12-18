@@ -205,8 +205,7 @@ final class InspectorTools {
             }
             return;
         }
-        layout.section(pv_address);
-        layout.row(layout.panel(), "nearbyAddress", Objects.toString(lookupResult.formatted, s(pv_field_absent)), "", 0, null);
+        layout.page.addView(new InspectorAddressHeading(ui, lookupResult));
         layout.section(s(pv_nearby_places), Integer.toString(lookupResult.nearby.size()));
         LinearLayout list = layout.panel();
         list.setTag("puntivia.nearbyResults");

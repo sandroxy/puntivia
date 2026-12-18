@@ -34,4 +34,5 @@
     <string name="pv_map_zoom_out">缩小地图</string>
     <string name="pv_map_anchor_unavailable">暂时无法读取地图中心点，请在地图就绪后重试。</string>
     <string name="pv_map_search_action">搜索地点或地址</string>
+    <string name="pv_map_search_prompt">@string/pv_map_search_action</string>
 </resources>

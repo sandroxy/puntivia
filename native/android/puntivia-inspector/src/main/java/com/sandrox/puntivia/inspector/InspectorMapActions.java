@@ -23,10 +23,26 @@ final class InspectorMapActions {
     InspectorMapActions(InspectorViews ui) {
         this.ui = ui;
         LinearLayout field = ui.row();
+        field.setBaselineAligned(false);
         field.setPadding(ui.dp(14), 0, ui.dp(12), 0);
         field.addView(ui.icon(R.drawable.pv_input_search, ui.ink), ui.square(18));
-        TextView prompt = ui.text(14, ui.ink, false);
-        prompt.setText(pv_map_search_action);
+        TextView prompt = new TextView(ui.context) {
+            private final String full = ui.s(pv_map_search_prompt);
+            private final String compact = ui.s(pv_search_action);
+
+            // Measure the full prompt even after a narrower window has selected the compact copy.
+            @Override protected void onMeasure(int widthSpec, int heightSpec) {
+                int width = MeasureSpec.getSize(widthSpec) - getCompoundPaddingLeft() - getCompoundPaddingRight();
+                boolean fits = MeasureSpec.getMode(widthSpec) == MeasureSpec.UNSPECIFIED
+                        || Math.ceil(getPaint().measureText(full)) <= width;
+                String label = fits ? full : compact;
+                if (!label.contentEquals(getText())) setText(label);
+                super.onMeasure(widthSpec, heightSpec);
+            }
+        };
+        prompt.setTextSize(14);
+        prompt.setTextColor(ui.ink);
+        prompt.setIncludeFontPadding(false);
         prompt.setPadding(ui.dp(9), 0, 0, 0);
         prompt.setMaxLines(1);
         prompt.setEllipsize(android.text.TextUtils.TruncateAt.END);

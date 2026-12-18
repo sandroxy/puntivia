@@ -113,6 +113,10 @@
     <string name="pv_course">Course</string>
     <string name="pv_device_heading">Device heading</string>
     <string name="pv_target_range">Reference radius</string>
+    <string name="pv_radius_confirm">OK</string>
+    <string name="pv_radius_minimum">The radius must be at least 1 m.</string>
+    <string name="pv_radius_whole_number">Enter a whole number.</string>
+    <string name="pv_radius_too_large">The radius exceeds the supported range.</string>
     <string name="pv_target_distance">Distance to reference point</string>
     <string name="pv_area_action">Show the reference area around the selected point</string>
     <string name="pv_area_clear">Remove target area</string>

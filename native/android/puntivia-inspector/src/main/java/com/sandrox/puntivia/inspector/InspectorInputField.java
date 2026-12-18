@@ -105,11 +105,20 @@ final class InspectorInputField extends LinearLayout {
             field.number(true, true, "°");
             field.edit.setHint(ui.s(name == pv_latitude ? pv_input_latitude : pv_input_longitude));
             field.validation(text -> inRange(text, -limit, limit, false) ? null : ui.s(name == pv_latitude ? pv_input_latitude : pv_input_longitude));
-        } else if (name == pv_radius_metres || name == pv_target_range) {
-            field.number(name == pv_radius_metres, false, ui.s(pv_input_metres));
-            field.edit.setHint(ui.s(name == pv_target_range ? pv_input_positive_integer : pv_input_positive_number));
-            field.validation(text -> inRange(text, name == pv_target_range ? 1 : Double.MIN_VALUE, name == pv_target_range ? Integer.MAX_VALUE : Float.MAX_VALUE, name == pv_target_range)
-                    ? null : ui.s(name == pv_target_range ? pv_input_positive_integer : pv_input_positive_number));
+        } else if (name == pv_target_range) {
+            // Request a number pad without a DigitsKeyListener silently turning pasted "1.5" into "15".
+            field.edit.setRawInputType(InputType.TYPE_CLASS_NUMBER);
+            field.edit.setHint(null);
+            field.edit.setContentDescription(ui.s(pv_radius_metres));
+            field.body.removeView(field.unit);
+            field.unit.setText(pv_input_metres);
+            field.unit.setVisibility(VISIBLE);
+            field.body.addView(field.unit);
+        } else if (name == pv_radius_metres) {
+            field.number(true, false, ui.s(pv_input_metres));
+            field.edit.setHint(ui.s(pv_input_positive_number));
+            field.validation(text -> inRange(text, Double.MIN_VALUE, Float.MAX_VALUE, false)
+                    ? null : ui.s(pv_input_positive_number));
         } else if (name == pv_count_input) {
             field.number(false, false, ""); field.edit.setHint(ui.s(pv_input_positive_integer));
             field.validation(text -> inRange(text, 1, Integer.MAX_VALUE, true) ? null : ui.s(pv_input_positive_integer));

@@ -101,6 +101,10 @@
 "course" = "Course";
 "device_heading" = "Device heading";
 "target_range" = "Reference radius";
+"radius_confirm" = "OK";
+"radius_minimum" = "The radius must be at least 1 m.";
+"radius_whole_number" = "Enter a whole number.";
+"radius_too_large" = "The radius exceeds the supported range.";
 "target_distance" = "Distance to reference point";
 "area_action" = "Show the reference area around the selected point";
 "area_clear" = "Remove target area";
@@ -1549,3 +1553,4 @@
 "map_zoom_out" = "Zoom out";
 "map_anchor_unavailable" = "The visible map center is unavailable. Try again when the map is ready.";
 "map_search_action" = "Find a place or address";
+"map_search_prompt" = "Place or address";

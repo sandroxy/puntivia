@@ -156,6 +156,7 @@ final class InspectorEntryTests: XCTestCase {
             for button in [actions.search, actions.settings] {
                 button.layoutIfNeeded()
                 XCTAssertEqual(button.maximumContentSizeCategory, InspectorStyle.nativeTextSizeLimit)
+                XCTAssertEqual(button.configuration?.baseForegroundColor, .pvInk)
                 let icon = try XCTUnwrap(button.imageView)
                 XCTAssertNotNil(icon.image)
                 XCTAssertGreaterThan(icon.bounds.height, 0)
@@ -163,9 +164,18 @@ final class InspectorEntryTests: XCTestCase {
                 XCTAssertTrue(button.bounds.contains(icon.convert(icon.bounds, to: button)))
             }
             let label = try XCTUnwrap(actions.search.titleLabel)
-            XCTAssertEqual(label.text, text("map_search_action"))
+            XCTAssertEqual(label.text, text("map_search_prompt"))
             XCTAssertLessThanOrEqual(label.font.pointSize, 14 * InspectorStyle.maximumTextScale + 0.5)
             XCTAssertLessThanOrEqual(label.intrinsicContentSize.height, actions.search.bounds.height)
+            for width: CGFloat in [288, 248, 328, 358] {
+                toolbar.frame.size.width = width
+                toolbar.layoutIfNeeded()
+                actions.search.layoutIfNeeded()
+                XCTAssertEqual(actions.search.accessibilityLabel, text("map_search_action"))
+                XCTAssertLessThanOrEqual(label.intrinsicContentSize.width, label.bounds.width + 0.5)
+                if width == 248 { XCTAssertEqual(label.text, text("search_action")) }
+                if width == 358 { XCTAssertEqual(label.text, text("map_search_prompt")) }
+            }
         }
     }
 

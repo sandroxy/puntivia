@@ -726,33 +726,19 @@ import SwiftUI
     // the radius readout change only when the first valid radius is confirmed.
     private weak var pendingAreaEditor: UIAlertController?
     func editRadius(from presenter: UIViewController, enabling: Bool = false, changed: @escaping () -> Void) {
-        let alert = UIAlertController(title: t("target_range"), message: t("radius_positive"), preferredStyle: .alert)
-        if enabling { pendingAreaEditor = alert }
-        alert.addTextField { field in
-            field.keyboardType = .numberPad; field.text = self.referenceRadiusMeters.map(String.init)
-            field.placeholder = self.t("input_positive_integer"); field.clearButtonMode = .whileEditing
-            field.accessibilityIdentifier = "puntivia.radiusInput"
-        }
-        alert.addAction(UIAlertAction(title: t("cancel"), style: .cancel) { [weak self] _ in
+        let alert = InspectorReferenceRadius.editor(referenceRadiusMeters, text: t, cancel: { [weak self] in
             guard enabling else { return }
             self?.pendingAreaEditor = nil
             self?.render()
-        })
-        let apply = UIAlertAction(title: t("apply"), style: .default) { [weak self, weak alert] _ in
-            guard let self, let value = Int(alert?.textFields?.first?.text ?? ""), (1...Int(Int32.max)).contains(value) else { return }
+        }) { [weak self] value in
+            guard let self else { return }
             if enabling { self.pendingAreaEditor = nil; self.referenceArea = true }
             self.setReferenceRadius(value)
             changed()
         }
-        apply.isEnabled = referenceRadiusMeters != nil
-        alert.addAction(apply)
-        alert.preferredAction = apply
+        if enabling { pendingAreaEditor = alert }
         alert.view.tintColor = owner.display.accent
         alert.view.maximumContentSizeCategory = InspectorStyle.nativeTextSizeLimit
-        alert.textFields?.first?.addAction(UIAction { [weak alert] _ in
-            let value = Int(alert?.textFields?.first?.text ?? "") ?? 0
-            apply.isEnabled = (1...Int(Int32.max)).contains(value)
-        }, for: .editingChanged)
         presenter.present(alert, animated: true) { [weak alert] in
             guard let alert else { return }
             (alert.presentationController?.containerView ?? alert.view).addGestureRecognizer(InspectorKeyboardDismissGesture())
@@ -1247,7 +1233,12 @@ import SwiftUI
         if context.star != nil { readings.star.setTitle(t("unstar"), for: .normal) }
         else if object != nil && object?.kind != .point { readings.star.setTitle(t("star"), for: .normal) }
         readings.showRange(picked && selected != nil && history == nil); readings.radius.isHidden = history != nil || !referenceArea
-        readings.setAddress(history == nil && shown != nil ? context.address ?? address.address ?? t(address.statusKey) : nil, retry: address.failed, summary: title, text: t)
+        let showsAddress = history == nil && shown != nil
+        let line = showsAddress ? context.address ?? address.address : nil
+        readings.setAddress(line,
+                            status: showsAddress ? t(address.statusKey) : nil,
+                            region: line == address.result?.formatted ? address.region : nil,
+                            retry: address.failed, summary: title, text: t)
         readings.arrange(picked: picked, recorded: history != nil, geometry: object != nil)
         sheet.contentChanged()
         let refreshing = requests.waitingForCenter

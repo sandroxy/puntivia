@@ -34,4 +34,5 @@
     <string name="pv_map_zoom_out">Zoom out</string>
     <string name="pv_map_anchor_unavailable">The visible map center is unavailable. Try again when the map is ready.</string>
     <string name="pv_map_search_action">Find a place or address</string>
+    <string name="pv_map_search_prompt">Place or address</string>
 </resources>

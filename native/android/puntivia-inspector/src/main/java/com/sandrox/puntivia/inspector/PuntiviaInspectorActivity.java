@@ -837,11 +837,10 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         EditText input = field.edit; input.setTag("puntivia.radiusInput");
         if (referenceRadiusMeters != null) input.setText(String.valueOf(referenceRadiusMeters));
         input.selectAll();
-        input.setContentDescription(ui.s(pv_target_range));
         InspectorDialog dialog = new InspectorDialog(ui);
-        dialog.setTitle(pv_target_range); dialog.setMessage(ui.s(pv_radius_positive)); dialog.setView(field);
+        dialog.setTitle(pv_target_range); dialog.setMessage(ui.s(pv_input_positive_integer)); dialog.setView(field);
         dialog.setButton(-2, ui.s(pv_cancel), false, null);
-        dialog.setButton(-1, ui.s(pv_apply), false, null);
+        dialog.setButton(-1, ui.s(pv_radius_confirm), false, null);
         dialog.getButton(-1).setEnabled(referenceRadiusMeters != null);
         if (enabling) {
             pendingArea = true;
@@ -855,21 +854,18 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
             public void onTextChanged(CharSequence text, int start, int before, int count) {}
             public void afterTextChanged(android.text.Editable text) {
-                boolean valid;
-                try { valid = Integer.parseInt(text.toString()) > 0; }
-                catch (NumberFormatException error) { valid = false; }
-                dialog.getButton(-1).setEnabled(valid);
+                InspectorReferenceRadius result = InspectorReferenceRadius.parse(text.toString());
+                dialog.setMessage(ui.s(result.message));
+                dialog.getButton(-1).setEnabled(result.meters != null);
             }
         });
         dialog.setOnShowListener(ignored -> dialog.getButton(-1).setOnClickListener(view -> {
-            try {
-                int meters = Integer.parseInt(input.getText().toString());
-                if (meters <= 0) { input.setError(ui.s(pv_radius_positive)); return; }
-                if (enabling) referenceArea = true;
-                setReferenceRadius(meters);
-                dialog.dismiss();
-                render();
-            } catch (IllegalArgumentException error) { input.setError(ui.s(pv_radius_positive)); }
+            Integer meters = InspectorReferenceRadius.parse(input.getText().toString()).meters;
+            if (meters == null) return;
+            if (enabling) referenceArea = true;
+            setReferenceRadius(meters);
+            dialog.dismiss();
+            render();
         }));
         dialog.show();
         input.requestFocus();
@@ -1319,8 +1315,12 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         ui.readings.starLabel(context.star != null ? pv_unstar : pv_star, context.star != null);
         ui.readings.rangeActions.setVisibility(picked && context.point!=null && record == null ? View.VISIBLE : View.GONE);
         ui.readings.radius.setVisibility(referenceArea ? View.VISIBLE : View.GONE);
-        String fullAddress = picked && context.address != null ? context.address : address.address != null ? address.address : ui.s(address.statusLabel());
-        ui.readings.setAddress(record == null && shown != null ? fullAddress : null, title, address.failed());
+        boolean showsAddress = record == null && shown != null;
+        String fullAddress = picked && context.address != null ? context.address : address.address;
+        String region = showsAddress && address.result != null && fullAddress != null
+                && fullAddress.equals(address.result.formatted) ? address.region : null;
+        ui.readings.setAddress(showsAddress ? fullAddress : null, showsAddress ? ui.s(address.statusLabel()) : null,
+                region, title, address.failed());
         ui.readings.arrange(picked, record != null, object != null);
         int returnText = picked && !current ? pv_end_selection : pv_return_device;
         boolean refreshing = mapRequests.waitingForCenter();

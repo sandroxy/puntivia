@@ -55,6 +55,76 @@ public final class InspectorWorkspaceLayoutTest {
             assertTrue(new InspectorFormat.MapSample(fmt, 0L, 418351).interval.contains("6 分 58.351 秒"));
         }
     }
+    @Test public void addressHeadingSplitsOnlyTheExactAdministrativePrefix() {
+        assertEquals("上海市黄浦区", InspectorAddressLines.region("上海市黄浦区西藏中路18号", "上海市", "上海市", "黄浦区", null));
+        assertEquals("江苏省苏州市相城区", InspectorAddressLines.region("江苏省苏州市相城区澄阳街道澄阳立交", "江苏省", "苏州市", "相城区", null));
+        assertEquals("上海市黄浦区南京东路街道", InspectorAddressLines.region("上海市黄浦区南京东路街道延安东路483号", "上海市", "上海市", "黄浦区", "延安东路"));
+        assertNull(InspectorAddressLines.region("上海市黄浦区", "上海市", "上海市", "黄浦区", null));
+        assertNull(InspectorAddressLines.region("上海市黄浦区西藏中路", null, "上海市", "浦东新区", null));
+        assertNull(InspectorAddressLines.region("Yorkshire", null, "York", null, null));
+        assertNull(InspectorAddressLines.region("西藏中路18号", null, null, null, null));
+    }
+    @Test public void duplicateAddressKeepsTheCoordinateSystemAndDetailsActionIntact() {
+        try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
+            Host host = lifecycle.get();
+            var config = new android.content.res.Configuration();
+            config.setLocale(java.util.Locale.ENGLISH);
+            config.fontScale = 1.3f;
+            InspectorViews ui = new InspectorViews(host.createConfigurationContext(config), host.ui.accent);
+            InspectorMapReadings panel = new InspectorMapReadings(ui);
+            panel.update(new GeoPoint(0, 0, CoordinateSystem.BD09LL), true, "", Collections.emptyList(),
+                    Collections.emptyList(), null);
+            panel.setAddress("Street", null, null, "Street", false);
+            panel.arrange(true, false, false);
+            for (int width : new int[]{248, 326}) {
+                panel.content.measure(View.MeasureSpec.makeMeasureSpec(ui.dp(width), View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.UNSPECIFIED);
+                panel.content.layout(0, 0, ui.dp(width), panel.content.getMeasuredHeight());
+                assertEquals(View.GONE, panel.addressRow.getVisibility());
+                assertEquals(View.VISIBLE, panel.addressLink.getVisibility());
+                assertEquals(1, panel.addressLink.getLineCount());
+                assertTrue(panel.addressLink.getHeight() >= ui.dp(48));
+                String label = panel.axesCaption.getText().toString();
+                assertTrue(label.endsWith("BD-09LL"));
+                android.text.Layout layout = panel.axesCaption.getLayout();
+                assertEquals(layout.getLineForOffset(label.indexOf("BD-09LL")), layout.getLineForOffset(label.length() - 1));
+                assertTrue(panel.axesCaption.getLineCount() <= 2);
+            }
+        }
+    }
+
+    @Test public void addressBreakTracksAvailableWidthAndPreservesTheSpokenAddress() {
+        try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
+            InspectorViews ui = lifecycle.get().ui;
+            InspectorMapReadings panel = new InspectorMapReadings(ui);
+            String region = "上海市黄浦区南京东路街道", street = "延安东路483号306室";
+            panel.setAddress(region + street, null, region, "Place", false);
+            TextView label = panel.address;
+            int narrow = (int) Math.ceil(Math.max(label.getPaint().measureText(region), label.getPaint().measureText(street))) + 6;
+            int wide = (int) Math.ceil(label.getPaint().measureText(region + street)) + 6;
+            label.layout(0, 0, narrow, 150);
+            assertEquals(region + "\n" + street, label.getText().toString());
+            assertTrue(label.getContentDescription().toString().contains(region + street));
+            label.layout(0, 0, wide, 150);
+            assertEquals(region + street, label.getText().toString());
+        }
+    }
+    @Test public void referenceRadiusKeepsPastedTextAndRejectsInvalidMeters() {
+        try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
+            InspectorViews ui = lifecycle.get().ui;
+            InspectorInputField field = InspectorInputField.named(ui, R.string.pv_target_range).embedded().withoutLabel();
+            assertNull(field.edit.getHint());
+            field.edit.getText().replace(0, 0, "1.5");
+            assertEquals("1.5", field.edit.getText().toString());
+            assertEquals(R.string.pv_radius_whole_number, InspectorReferenceRadius.parse("1.5").message);
+            assertEquals(R.string.pv_radius_minimum, InspectorReferenceRadius.parse("0").message);
+            assertEquals(R.string.pv_radius_too_large, InspectorReferenceRadius.parse("2147483648").message);
+            for (String value : new String[]{"", "0", "-1", "1.5", "2m", "1e3", "2147483648"})
+                assertNull(value, InspectorReferenceRadius.parse(value).meters);
+            for (int n : new int[]{1, 125, Integer.MAX_VALUE})
+                assertEquals(Integer.valueOf(n), InspectorReferenceRadius.parse(Integer.toString(n)).meters);
+        }
+    }
     @Test public void mapDetailsKeepMeasurementsWholeAndDetachTimingForSelectedPlaces() {
         try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
             InspectorViews ui = lifecycle.get().ui;
@@ -66,7 +136,7 @@ public final class InspectorWorkspaceLayoutTest {
             sample.observations.add(Pair.create(R.string.pv_speed, "0.0 m/s"));
             GeoPoint point = new GeoPoint(0, 0, CoordinateSystem.GCJ02);
             panel.update(point, false, "", Collections.emptyList(), Collections.emptyList(), sample);
-            panel.setAddress("Street", "Place", false);
+            panel.setAddress("Street", null, null, "Place", false);
             panel.arrange(false, false, false);
             ViewGroup content = panel.content;
             content.measure(View.MeasureSpec.makeMeasureSpec(ui.dp(320), View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
@@ -135,6 +205,30 @@ public final class InspectorWorkspaceLayoutTest {
                 int to = height - group.getChildAt(2).getHeight() / 2;
                 for (int y = from; y <= to; y++) assertNotEquals("break at " + y, 0, image.getPixel(x, y));
             } finally { image.recycle(); }
+        }
+    }
+
+    @Test public void mapSearchKeepsACompletePromptWhenTheWindowResizes() {
+        try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
+            Host host = lifecycle.get();
+            for (String language : new String[]{"zh-Hans", "en"}) {
+                var config = new android.content.res.Configuration();
+                config.setLocale(java.util.Locale.forLanguageTag(language));
+                config.fontScale = 1.3f;
+                InspectorViews ui = new InspectorViews(host.createConfigurationContext(config), host.ui.accent);
+                ViewGroup search = (ViewGroup) ui.mapActions.search;
+                TextView prompt = (TextView) ((ViewGroup) search.getChildAt(0)).getChildAt(1);
+                for (int width : new int[]{390, 320, 280, 360, 390}) {
+                    ui.toolbar.measure(View.MeasureSpec.makeMeasureSpec(ui.dp(width), View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.makeMeasureSpec(ui.dp(48), View.MeasureSpec.EXACTLY));
+                    ui.toolbar.layout(0, 0, ui.dp(width), ui.dp(48));
+                    assertEquals(ui.s(R.string.pv_map_search_action), search.getContentDescription());
+                    assertEquals(1, prompt.getLineCount());
+                    assertEquals(0, prompt.getLayout().getEllipsisCount(0));
+                    if (width == 280) assertEquals(ui.s(R.string.pv_search_action), prompt.getText());
+                    if (width >= 360) assertEquals(ui.s(R.string.pv_map_search_prompt), prompt.getText());
+                }
+            }
         }
     }
 

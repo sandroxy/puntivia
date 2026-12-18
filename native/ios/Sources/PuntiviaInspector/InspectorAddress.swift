@@ -8,7 +8,10 @@ import PuntiviaMap
     private var anchor: GeoPoint?, request: Subscription?, nextSearch: TimeInterval = 0
     private var generation = 0
     private(set) var state = State.waiting
-    private(set) var result: PlaceAddress?
+    private(set) var result: PlaceAddress? {
+        didSet { region = result.flatMap(InspectorAddressLines.region) }
+    }
+    private(set) var region: String?
     private(set) var address: String?
     var failed: Bool { state == .failed }
     var statusKey: String {

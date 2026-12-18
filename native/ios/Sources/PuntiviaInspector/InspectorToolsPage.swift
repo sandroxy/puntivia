@@ -122,8 +122,7 @@ import SwiftUI
       InspectorToolComponents.row(t("reverse_source"), hint: t.point(point)).toolPanel()
         .accessibilityIdentifier("puntivia.nearbySource")
       if let result = screen.lookupResult {
-        InspectorToolComponents.section(t("address"))
-        InspectorToolComponents.row(result.formatted).toolPanel()
+        InspectorAddressHeading(address: result)
         InspectorToolComponents.section(t("nearby_places"), aside: String(result.nearby.count))
         VStack(spacing: 0) {
           if result.nearby.isEmpty { InspectorToolComponents.row(t("no_places")) }

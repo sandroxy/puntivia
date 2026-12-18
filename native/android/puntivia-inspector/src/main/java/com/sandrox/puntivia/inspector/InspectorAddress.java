@@ -12,7 +12,7 @@ final class InspectorAddress {
     private GeoPoint anchor;
     private Subscription request;
     private long nextSearch, generation;
-    String address;
+    String address, region;
     PlaceAddress result;
     State state = State.WAITING;
     boolean failed() { return state == State.FAILED; }
@@ -27,7 +27,7 @@ final class InspectorAddress {
     private void discard() {
         generation++;
         if (request != null) request.close();
-        request = null; anchor = null; address = null; result = null; state = State.WAITING;
+        request = null; anchor = null; address = null; region = null; result = null; state = State.WAITING;
     }
     void clear() { discard(); nextSearch = 0; }
     void pause() {
@@ -61,7 +61,8 @@ final class InspectorAddress {
             Subscription handle = lookup.start(new PuntiviaGeocoder.Listener() {
                 public void onAddress(PlaceAddress value) {
                     if (generation != expected) return;
-                    result = value; address = value.formatted; request = null; state = State.AVAILABLE;
+                    result = value; address = value.formatted; region = InspectorAddressLines.region(value);
+                    request = null; state = State.AVAILABLE;
                     changed.run();
                 }
                 public void onError(LocationProblem error) {

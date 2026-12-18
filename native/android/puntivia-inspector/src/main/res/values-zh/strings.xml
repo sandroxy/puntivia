@@ -113,6 +113,10 @@
     <string name="pv_course">行进方向</string>
     <string name="pv_device_heading">设备朝向</string>
     <string name="pv_target_range">参考半径</string>
+    <string name="pv_radius_confirm">确定</string>
+    <string name="pv_radius_minimum">半径至少为 1 米</string>
+    <string name="pv_radius_whole_number">请输入整数</string>
+    <string name="pv_radius_too_large">半径超出支持范围</string>
     <string name="pv_target_distance">距参考点</string>
     <string name="pv_area_action">显示所选点的参考范围</string>
     <string name="pv_area_clear">移除目标范围</string>

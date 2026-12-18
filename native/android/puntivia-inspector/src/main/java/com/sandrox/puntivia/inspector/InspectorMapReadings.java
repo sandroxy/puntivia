@@ -1,6 +1,10 @@
 package com.sandrox.puntivia.inspector;
 
 import android.graphics.Typeface;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.TypefaceSpan;
 import android.util.Pair;
 import android.view.Gravity;
 import android.view.View;
@@ -15,11 +19,15 @@ final class InspectorMapReadings {
     final LinearLayout content, coordinates, words;
     final ImageView copy;
     final TextView address, addressLink, nearby, route, star, axesCaption;
+    private String fullAddress = "", addressRegion;
+    private boolean showingStatus;
     final LinearLayout addressRow, rangeActions, placeActions;
     final TextView radius;
     final Switch range;
     private final InspectorViews u;
-    private final TextView empty, observationLabel;
+    private final TextView empty, observationLabel, addressLabel;
+    private String coordinateSystem;
+    private boolean retryAddress;
     private final LinearLayout observationTitle, timingTitle, technicalTitle;
     private final InspectorMapTimeline timing;
     private final View coordinateRule;
@@ -37,14 +45,12 @@ final class InspectorMapReadings {
         rule.bottomMargin = u.dp(12);
         coordinates.addView(coordinateRule, rule);
         LinearLayout coordinateHeading = u.row();
-        axesCaption = u.text(12, u.sub, true);
+        axesCaption = caption(pv_geo_axes);
         coordinateHeading.addView(axesCaption, new LinearLayout.LayoutParams(0,WRAP_CONTENT,1));
-        addressLink = u.text(12,u.accent,false); addressLink.setText(pv_map_address_details);
+        addressLink = caption(pv_map_address_details);
         addressLink.setGravity(Gravity.CENTER_VERTICAL); addressLink.setMinHeight(u.dp(48));
         addressLink.setPadding(u.dp(4),0,0,0);
-        android.graphics.drawable.Drawable arrow = u.context.getDrawable(R.drawable.pv_chevron).mutate();
-        arrow.setTint(u.accent); arrow.setBounds(0,0,u.dp(10),u.dp(10));
-        addressLink.setCompoundDrawables(null,null,arrow,null); addressLink.setCompoundDrawablePadding(u.dp(6));
+        addressIcon(addressLink, false);
         u.makeAction(addressLink,"addressDetailsLink",0,android.graphics.Color.TRANSPARENT);
         addressLink.setVisibility(View.GONE); coordinateHeading.addView(addressLink); coordinates.addView(coordinateHeading);
         LinearLayout coordinateValues = u.row();
@@ -65,13 +71,18 @@ final class InspectorMapReadings {
         copy.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         coordinateValues.addView(copy, u.square(48)); coordinates.addView(coordinateValues);
         empty = u.text(13, u.muted, false); empty.setText(pv_no_fix);
-        addressRow = u.row();
-        TextView addressLabel = u.text(12, u.sub, false); addressLabel.setText(pv_map_address_details);
-        LinearLayout addressText = u.column(); addressText.addView(addressLabel);
-        address = u.text(14, u.ink, false); addressText.addView(address);
-        addressRow.addView(addressText,new LinearLayout.LayoutParams(0,WRAP_CONTENT,1));
-        LinearLayout.LayoutParams addressArrow = u.square(12); addressArrow.leftMargin = u.dp(8);
-        addressRow.addView(u.icon(R.drawable.pv_chevron,u.sub),addressArrow);
+        addressRow = u.column();
+        addressLabel = caption(pv_map_address_details);
+        addressIcon(addressLabel, false);
+        addressRow.addView(addressLabel, new LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT));
+        address = u.text(16, u.ink, false);
+        address.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_BALANCED);
+        address.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (right - left != oldRight - oldLeft) wrapAddress();
+        });
+        address.setPadding(0, u.dp(5), 0, 0);
+        address.setLineSpacing(u.dp(2), 1);
+        addressRow.addView(address, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
         addressRow.setMinimumHeight(u.dp(48)); addressRow.setGravity(Gravity.CENTER_VERTICAL);
         u.makeAction(addressRow, "addressDetails", 0, android.graphics.Color.TRANSPARENT);
         essentials = new Facts(false); observations = new Facts(false); technical = new Facts(true);
@@ -105,6 +116,31 @@ final class InspectorMapReadings {
         timingTitle = u.sectionHeading(heading(pv_map_timing, "mapTiming"), false);
         timing = new InspectorMapTimeline(u);
     }
+    private TextView caption(int title) {
+        TextView label = u.text(12, InspectorOptics.etch(u), true);
+        label.setLetterSpacing(InspectorOptics.chinese(u) ? .08f : .025f);
+        label.setText(title);
+        return label;
+    }
+    private void addressIcon(TextView label, boolean retry) {
+        android.graphics.drawable.Drawable icon = u.context.getDrawable(retry ? R.drawable.pv_refresh : R.drawable.pv_arrow_right).mutate();
+        icon.setTint(label.getCurrentTextColor());
+        icon.setBounds(0, 0, u.dp(14), u.dp(14));
+        label.setCompoundDrawablesRelative(null, null, icon, null);
+        label.setCompoundDrawablePadding(u.dp(5));
+    }
+    private void showCoordinateSystem(String system) {
+        if (system.equals(coordinateSystem)) return;
+        coordinateSystem = system;
+        String title = u.s(pv_geo_axes);
+        SpannableStringBuilder label = new SpannableStringBuilder(title).append("\u2002—\u2002");
+        int start = label.length();
+        label.append(system);
+        label.setSpan(new TypefaceSpan("monospace"), start, label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        label.setSpan(new ForegroundColorSpan(u.sub), start, label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        axesCaption.setText(label);
+        axesCaption.setContentDescription(title + " " + system);
+    }
     private TextView heading(int label, String id) {
         TextView title = InspectorOptics.title(u, u.s(label), 19); title.setTag("puntivia." + id);
         if (android.os.Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
@@ -125,7 +161,7 @@ final class InspectorMapReadings {
         rangeActions.setVisibility(picked ? View.VISIBLE : View.GONE);
         coordinates.setVisibility(point == null ? View.GONE : View.VISIBLE); empty.setVisibility(point == null ? View.VISIBLE : View.GONE);
         if (point != null) {
-            axesCaption.setText(u.s(pv_geo_axes) + "   ·   " + InspectorCoordinateText.systemName(point.coordinateSystem));
+            showCoordinateSystem(InspectorCoordinateText.systemName(point.coordinateSystem));
             double[] pair = {point.longitude, point.latitude};
             for (int i = 0; i < 2; i++) {
                 double v = pair[i]; axes[i].setText(i == 0 ? pv_longitude : pv_latitude);
@@ -154,14 +190,37 @@ final class InspectorMapReadings {
         timingTitle.setVisibility(timing.getVisibility());
         technical.render(extra, Collections.emptySet());
     }
-    void setAddress(String value, String summary, boolean retry) {
-        boolean compact = value != null && value.equals(summary);
+    void setAddress(String addressLine, String status, String region, String summary, boolean retry) {
+        String value = addressLine != null ? addressLine : status;
+        boolean compact = addressLine != null && addressLine.equals(summary);
         addressRow.setVisibility(value == null || compact ? View.GONE : View.VISIBLE);
         addressLink.setVisibility(compact ? View.VISIBLE : View.GONE);
-        address.setVisibility(View.VISIBLE);
-        address.setText(value == null ? "" : value);
-        address.setContentDescription(value == null ? "" : u.s(pv_address) + " " + value);
-        ((ImageView)addressRow.getChildAt(1)).setImageResource(retry ? R.drawable.pv_refresh : R.drawable.pv_chevron);
+        String line = value == null ? "" : value;
+        if (showingStatus != (addressLine == null) || !line.equals(fullAddress) || !Objects.equals(region, addressRegion)) {
+            fullAddress = line;
+            addressRegion = region;
+            showingStatus = addressLine == null;
+            address.setTextSize(showingStatus ? 14 : 16);
+            address.setTypeface(showingStatus ? Typeface.DEFAULT : Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            address.setContentDescription(value == null ? "" : u.s(pv_address) + " " + value);
+            wrapAddress();
+        }
+        if (retry != retryAddress) {
+            retryAddress = retry;
+            addressIcon(addressLabel, retry);
+            addressIcon(addressLink, retry);
+        }
+    }
+    private void wrapAddress() {
+        int width = address.getWidth() - address.getCompoundPaddingLeft() - address.getCompoundPaddingRight();
+        String display = fullAddress;
+        android.text.TextPaint paint = address.getPaint();
+        if (width > 0 && addressRegion != null && fullAddress.startsWith(addressRegion)
+                && paint.measureText(fullAddress) > width && paint.measureText(addressRegion) <= width) {
+            String street = fullAddress.substring(addressRegion.length());
+            if (paint.measureText(street) <= width) display = addressRegion + "\n" + street;
+        }
+        if (!display.contentEquals(address.getText())) address.setText(display);
     }
     void showGeometry(boolean geometry) {
         content.setPadding(content.getPaddingLeft(), content.getPaddingTop(), content.getPaddingRight(), geometry ? 0 : u.dp(8));
