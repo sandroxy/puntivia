@@ -123,6 +123,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     final InspectorLocationConfiguration configuration = new InspectorLocationConfiguration();
     final InspectorRequestPolicy requestPolicy = new InspectorRequestPolicy();
     private int selectedTab;
+    private Runnable unregisterPageBack;
     private PuntiviaMap map;
     PuntiviaMap currentMap() { return map; }
     void mapPreferencesDidChange() { if (map == null) { failedMap = false; mapError = null; } }
@@ -464,6 +465,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
     @Override
     protected void onDestroy() {
+        releasePageBack();
         ui.closeSurfaces();
         glassOwner.close();
         if (notification != null) notification.dismiss();
@@ -494,14 +496,33 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         out.putBoolean("expanded", expanded);
         out.putBoolean("prompted", prompted);
     }
+    private boolean hasPageBack() {
+        return !mapPage && (!tools.atRoot() || standaloneMap());
+    }
+
+    /** Leave the system's back-to-home or back-to-host gesture intact at the root. */
+    void syncPageBack() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        if (!hasPageBack()) {
+            releasePageBack();
+        } else if (unregisterPageBack == null) {
+            android.window.OnBackInvokedDispatcher dispatcher = getOnBackInvokedDispatcher();
+            android.window.OnBackInvokedCallback callback = this::onBackPressed;
+            dispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback);
+            unregisterPageBack = () -> dispatcher.unregisterOnBackInvokedCallback(callback);
+        }
+    }
+
+    private void releasePageBack() {
+        if (unregisterPageBack == null) return;
+        unregisterPageBack.run();
+        unregisterPageBack = null;
+    }
+
     @Override
     public void onBackPressed() {
-        if (!mapPage && !tools.atRoot())
-            tools.back();
-        else if (!mapPage && standaloneMap())
-            showPage(true);
-        else
-            super.onBackPressed();
+        if (hasPageBack()) tools.back();
+        else super.onBackPressed();
     }
     void projectMap() { selectTab(0); }
     void showPage(boolean toMap) { selectTab(toMap ? 0 : 1); }
@@ -524,6 +545,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (index == 2)
             history.all.reload();
         ui.select(index);
+        syncPageBack();
         if (mapPage) ui.mapSlot.post(this::applyWorkspaceFocus);
         if (!mapPage) tools.maps.resume();
         refresh();

@@ -287,6 +287,7 @@ final class InspectorTools {
             }
         }
         page = selected;
+        if (host.tools == this) host.syncPageBack();
         boolean home = path.isEmpty(), embedded = !host.standaloneMap();
         String title = samples.handles(page) ? samples.title() : page == Page.PLACE_PICKER ? places.pickerTitle
                                           : s(title(page));
