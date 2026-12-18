@@ -13,10 +13,19 @@ final class InspectorDrawing {
     static final class Shape {
         final int type; final String name; final List<GeoPoint> points;
         InspectorStars.Item star;
+        InspectorObjectDisplay display = InspectorObjectDisplay.DEFAULT;
         List<InspectorPlace> sourcePoints;
         Double radiusMeters; String regionId=UUID.randomUUID().toString();
         List<GeoPoint> bounds(){return type==3?InspectorGeometryValidation.circleBounds(points.get(0),radiusMeters):points;}
         Shape(int type,String name,List<GeoPoint> points) { this.type=type;this.name=name;this.points=new ArrayList<>(points); }
+    }
+    enum Layer { ALL, STARS, POINTS, LINES, AREAS, RANGES }
+    static Layer layer(int kind, boolean starred) {
+        if (kind == 0) return starred ? Layer.STARS : Layer.POINTS;
+        return kind == 1 ? Layer.LINES : Layer.AREAS;
+    }
+    boolean visible(int kind, boolean starred, InspectorObjectDisplay display) {
+        return !display.hidden && host.layerVisible(layer(kind, starred));
     }
     private final Map<String,Shape> objects=new LinkedHashMap<>();
     private final InspectorDrawingCatalog catalog=new InspectorDrawingCatalog();
@@ -72,6 +81,8 @@ final class InspectorDrawing {
         this.map=map;
         if(editing) { layout.button(layout.page,pv_drawing_resume,"resumeDrawing",R.drawable.pv_map,() -> host.beginDrawing(this),false);layout.gap(layout.page,12); }
         layout.primary(layout.page,pv_new_object,"drawNew",this::chooseKind).setEnabled(!editing);
+        layout.gap(layout.page, 12);
+        layersRow(layout.panel());
         TextView count=layout.section(layout.u.s(pv_drawn_objects),"…");
         LinearLayout group=layout.panel();
         layout.row(group,"objectsLoading",layout.u.s(pv_history_loading),"",0,null);
@@ -79,14 +90,25 @@ final class InspectorDrawing {
             if(group.getParent()!=layout.page)return;
             group.removeAllViews();
             if(error!=null){layout.row(group,"objectsError",error.getMessage(),"",0,null);return;}
-            List<InspectorDrawingCatalog.Entry> entries=catalog.entries(objects,stars);count.setText(String.valueOf(entries.size()));
+            List<InspectorDrawingCatalog.Entry> entries=catalog.entries(objects,stars);
+            int hidden = 0;
+            for (InspectorDrawingCatalog.Entry entry : entries) {
+                InspectorObjectDisplay display = entry.star == null ? entry.drawing.display : entry.star.display;
+                if (!visible(entry.kind(), entry.star != null, display)) hidden++;
+            }
+            count.setText(hidden == 0 ? String.valueOf(entries.size()) : layout.u.s(pv_objects_hidden_count, entries.size(), hidden));
             for(InspectorDrawingCatalog.Entry entry:entries){
                 String key=entry.key;Shape shape=entry.drawing;InspectorStars.Item saved=entry.star;
-                InspectorToolLayout.Row row=layout.row(group,"object."+key,entry.title(),layout.u.s(TYPES[entry.kind()]),0,()->{if(saved==null)show(key,shape);else host.showStar(saved,true);});
+                InspectorObjectDisplay display = saved == null ? shape.display : saved.display;
+                InspectorToolLayout.Row row = layout.row(group, "object."+key, entry.title(),
+                    displayHint(layout.u.s(TYPES[entry.kind()]), display, entry.kind(), saved != null), 0,
+                    () -> { if (saved == null) show(key,shape); else host.showStar(saved,true); });
                 layout.objectKind(row, entry.kind());
-                layout.rowAction(row,R.drawable.pv_edit,pv_drawing_rename,"renameObject."+key,false,()->{if(saved==null)renamePrompt(key,shape);else renameStar(saved,()->tools.replace(tools.page));});
-                layout.rowAction(row,saved==null?R.drawable.pv_star:R.drawable.pv_star_filled,saved==null?pv_star:pv_unstar,"starObject."+key,false,()->{if(saved==null)star(key,shape);else unstar(saved,()->tools.replace(tools.page));});
-                layout.rowAction(row,R.drawable.pv_trash,pv_remove_object,"deleteObject."+key,true,()->{if(saved==null)remove(key);else confirmDeleteStar(saved,()->tools.replace(tools.page));});
+                objectActions(row, key, display, saved, null,
+                    () -> tools.replace(tools.page),
+                    () -> { if (saved == null) renamePrompt(key,shape); else renameStar(saved, () -> tools.replace(tools.page)); },
+                    () -> { if (saved == null) star(key,shape); else unstar(saved, () -> tools.replace(tools.page)); },
+                    () -> { if (saved == null) remove(key); else confirmDeleteStar(saved, () -> tools.replace(tools.page)); });
             }
         });
         if(removed!=null) {
@@ -95,6 +117,61 @@ final class InspectorDrawing {
                 objects.put(removedID,removed);plot(map,removedID,removed.type,removed.name,removed.points);removed=null;tools.replace(tools.page);
             },false).setText(layout.u.s(pv_restore_object)+" · "+removed.name);
         }
+    }
+    String displayHint(String information, InspectorObjectDisplay display, int kind, boolean starred) {
+        String state = display.hidden ? layout.u.s(pv_object_hidden)
+            : !host.layerVisible(layer(kind, starred)) ? layout.u.s(pv_object_layer_hidden) : "";
+        if (display.rangeMeters != null) information = join(display.rangeMeters + " m", information);
+        return join(state, information);
+    }
+    private static String join(String a, String b) { return a.isEmpty() ? b : b.isEmpty() ? a : a + " · " + b; }
+
+    void objectActions(InspectorToolLayout.Row row, String key, InspectorObjectDisplay display, InspectorStars.Item saved,
+                       Integer starIndex, Runnable refresh, Runnable rename, Runnable toggleStar, Runnable delete) {
+        String suffix = starIndex == null ? "." + key : starIndex.toString();
+        layout.rowAction(row, display.hidden ? R.drawable.pv_input_eye_off : R.drawable.pv_input_eye,
+            display.hidden ? pv_object_show : pv_object_hide, (starIndex == null ? "visibilityObject" : "starVisibility") + suffix,
+            false, () -> updateDisplay(key, saved, display.toggleHidden(), true, refresh));
+        layout.rowAction(row, saved == null ? R.drawable.pv_star : R.drawable.pv_star_filled, saved == null ? pv_star : pv_unstar,
+            (starIndex == null ? "starObject" : "starUnsave") + suffix, false, toggleStar);
+        layout.rowAction(row, R.drawable.pv_more, pv_more_actions, (starIndex == null ? "moreObject" : "starMore") + suffix, false, () -> {
+            InspectorSheet sheet = new InspectorSheet(layout.u, row.name.getText().toString());
+            layout.row(sheet.content, (starIndex == null ? "renameObject" : "starRename") + suffix,
+                layout.u.s(pv_drawing_rename), "", R.drawable.pv_edit, () -> { sheet.dialog.dismiss(); rename.run(); });
+            layout.row(sheet.content, (starIndex == null ? "deleteObject" : "starDelete") + suffix,
+                layout.u.s(pv_remove_object), "", R.drawable.pv_trash, () -> { sheet.dialog.dismiss(); delete.run(); })
+                .name.setTextColor(layout.u.bad);
+            sheet.show();
+        });
+    }
+    private String layerSummary() {
+        return layout.u.s(host.hiddenLayers.isEmpty() ? pv_layer_status_all :
+            host.hiddenLayers.contains(Layer.ALL) ? pv_layer_status_off : pv_layer_status_some);
+    }
+    private void setLayerEnabled(Switch control, boolean enabled) {
+        control.setEnabled(enabled);
+        InspectorToolLayout.Row row = (InspectorToolLayout.Row)control.getTag(R.id.puntivia_row);
+        row.view.setEnabled(enabled);
+        row.name.setAlpha(enabled ? 1f : 0.45f);
+    }
+    void layersRow(LinearLayout group) {
+        layout.row(group, "objectLayers", layout.u.s(pv_object_layers), layerSummary(), R.drawable.pv_down, () -> {
+            InspectorSheet sheet = new InspectorSheet(layout.u, layout.u.s(pv_object_layers));
+            int[] names = {pv_layer_all, pv_layer_stars, pv_layer_points, pv_layer_lines, pv_layer_areas, pv_layer_ranges};
+            java.util.List<Switch> controls = new ArrayList<>();
+            for (Layer layer : Layer.values()) {
+                Switch toggle = layout.toggle(sheet.content, layout.u.s(names[layer.ordinal()]), "",
+                    "layer_" + layer.name().toLowerCase(Locale.ROOT), !host.hiddenLayers.contains(layer), enabled -> {
+                        host.setLayerVisible(layer, enabled);
+                        if (layer == Layer.ALL) for (int n = 1; n < controls.size(); n++) setLayerEnabled(controls.get(n), enabled);
+                    });
+                controls.add(toggle);
+                setLayerEnabled(toggle, layer == Layer.ALL || !host.hiddenLayers.contains(Layer.ALL));
+            }
+            sheet.content.addView(layout.text(layout.u.s(pv_layer_note), 13, layout.u.sub, false));
+            sheet.onDismiss(() -> tools.replace(tools.page));
+            sheet.show();
+        });
     }
     private void show(String key,Shape shape) { host.showDrawing(this,key,shape,true); }
     void show(String key, boolean focus) { Shape shape=objects.get(key); if(shape!=null)host.showDrawing(this,key,shape,focus); }
@@ -116,9 +193,33 @@ final class InspectorDrawing {
     private void renamePrompt(String key,Shape shape) {
         layout.form(pv_drawing_rename,new int[]{pv_object_name},new String[]{shape.star==null?shape.name:shape.star.name},values -> rename(key,shape,values[0]));
     }
+    void updateDisplay(String key, InspectorStars.Item star, InspectorObjectDisplay value, boolean dismiss, Runnable finished) {
+        if (!changing.add(key)) return;
+        if (star == null) {
+            Shape shape = objects.get(key);
+            if (shape != null) shape.display = value;
+            changing.remove(key);
+            host.displayChanged(key, dismiss && value.hidden);
+            finished.run();
+            return;
+        }
+        host.stars().updateDisplay(star.id, value, (saved, error) -> {
+            changing.remove(key);
+            if (error != null) notice(error);
+            else {
+                Shape current = objects.get(key);
+                if (current != null && current.star != null) {
+                    current.display = saved.display;
+                    current.star = saved;
+                }
+            }
+            host.displayChanged(key, error == null && dismiss && value.hidden);
+            finished.run();
+        });
+    }
     void renameStar(InspectorStars.Item item,Runnable finished){
         layout.form(pv_drawing_rename,new int[]{pv_object_name},new String[]{item.name},values->{
-            InspectorStars.Item renamed=new InspectorStars.Item(item.id,values[0],item.kind,item.points,item.radiusMeters,item.regionId);
+            InspectorStars.Item renamed=new InspectorStars.Item(item.id,values[0],item.kind,item.points,item.radiusMeters,item.regionId,item.display);
             host.stars().save(renamed,error->{
                 if(error!=null){notice(error);return;}
                 if(containsStar(item.id)){importStar(map,renamed);host.refreshDrawingSelection();}
@@ -163,7 +264,7 @@ final class InspectorDrawing {
         catch(RuntimeException error){changing.remove(key);notice(error);return;}
         host.stars().remove(item,error -> {
             changing.remove(key);if(error!=null){notice(error);return;}
-            Shape shape=new Shape(item.kind,item.title(),points);shape.sourcePoints=item.points;shape.radiusMeters=item.radiusMeters;shape.regionId=item.regionId==null?item.id:item.regionId;
+            Shape shape=new Shape(item.kind,item.title(),points);shape.sourcePoints=item.points;shape.display=item.display;shape.radiusMeters=item.radiusMeters;shape.regionId=item.regionId==null?item.id:item.regionId;
             objects.put(key,shape);
             if(map!=null)plot(map,key,shape.type,shape.name,shape.points);
             host.refreshDrawingSelection();finished.run();
@@ -172,9 +273,9 @@ final class InspectorDrawing {
     }
     private void rename(String key,Shape shape,String value) {
         String name=value.trim().isEmpty()&&shape.star==null?defaultName(key,shape.type):value.trim();
-        Shape updated=new Shape(shape.type,name,shape.points);updated.star=shape.star;updated.sourcePoints=shape.sourcePoints;updated.radiusMeters=shape.radiusMeters;updated.regionId=shape.regionId;
+        Shape updated=new Shape(shape.type,name,shape.points);updated.star=shape.star;updated.display=shape.display;updated.sourcePoints=shape.sourcePoints;updated.radiusMeters=shape.radiusMeters;updated.regionId=shape.regionId;
         if(shape.star!=null) {
-            InspectorStars.Item saved=new InspectorStars.Item(shape.star.id,name,shape.type,shape.star.points,shape.radiusMeters,shape.regionId);
+            InspectorStars.Item saved=new InspectorStars.Item(shape.star.id,name,shape.type,shape.star.points,shape.radiusMeters,shape.regionId,shape.display);
             host.stars().save(saved,error -> {
                 if(error!=null) notice(error);else {importStar(map,saved);host.refreshDrawingSelection();tools.replace(tools.page);}
             });
@@ -185,7 +286,7 @@ final class InspectorDrawing {
         List<InspectorPlace> points=new ArrayList<>();
         if(shape.sourcePoints!=null)points.addAll(shape.sourcePoints);else for(GeoPoint point:shape.points)points.add(new InspectorPlace(point));
         String identity=key.startsWith("star.")?key.substring(5):UUID.randomUUID().toString();
-        InspectorStars.Item saved=new InspectorStars.Item(identity,shape.name,shape.type,points,shape.radiusMeters,shape.regionId);
+        InspectorStars.Item saved=new InspectorStars.Item(identity,shape.name,shape.type,points,shape.radiusMeters,shape.regionId,shape.display);
         host.stars().save(saved,error -> {
             changing.remove(key);
             if(error!=null) notice(error);else {
@@ -306,7 +407,15 @@ final class InspectorDrawing {
     void refreshAppearance(){if(map!=null)refresh(map);}
     private void plot(PuntiviaMap map,String key,int type,String name,List<GeoPoint> points) {
         Shape shape=objects.get(key);
-        host.geometryRenderer.draw(map,key,type,name,points,shape!=null&&shape.star!=null,Objects.equals(selectedID,key),shape==null?null:shape.radiusMeters);
+        if (shape == null || (active && Objects.equals(id, key))) return;
+        boolean selected = Objects.equals(selectedID, key);
+        if (!selected && !visible(type, shape.star != null, shape.display)) {
+            host.geometryRenderer.remove(map, key);
+            return;
+        }
+        host.geometryRenderer.draw(map,key,type,name,points,shape.star!=null,selected,shape.radiusMeters);
+        if (type == 0) host.geometryRenderer.range(map, key, points.get(0),
+            shape.display.rangeEnabled && host.layerVisible(Layer.RANGES) ? shape.display.rangeMeters : null, selected);
     }
     boolean canSave(){return !inserting() && !saving && (type==0 ? map!=null&&map.isReady() : vertices.size()>=(type==3?1:type+1)&&(type!=3||circleRadius!=null));}
     boolean isPoint(){return type==0;}
@@ -318,10 +427,11 @@ final class InspectorDrawing {
     }
     List<InspectorFenceRegion> regions() {
         List<InspectorFenceRegion> result=new ArrayList<>();
-        for(Shape shape:objects.values())if(shape.star==null&&(shape.type==2||shape.type==3)) {
+        for(Shape shape:objects.values())if(shape.star==null&&(shape.type==2||shape.type==3||
+                (shape.type==0 && shape.display.rangeMeters!=null))) {
             List<InspectorPlace> points=shape.sourcePoints;
             if(points==null){points=new ArrayList<>();for(GeoPoint p:shape.points)points.add(new InspectorPlace(p));}
-            result.add(new InspectorFenceRegion(shape.regionId,shape.name,shape.type,points,shape.radiusMeters,"fence_drawn"));
+            result.add(new InspectorFenceRegion(shape.regionId,shape.name,shape.type==0?3:shape.type,points,shape.type==0?Double.valueOf(shape.display.rangeMeters):shape.radiusMeters,"fence_drawn"));
         }
         return result;
     }
@@ -342,7 +452,7 @@ final class InspectorDrawing {
     }
     void importStar(PuntiviaMap map,InspectorStars.Item item,List<GeoPoint> points){
         this.map=map;
-        Shape shape=new Shape(item.kind,item.title(),points);shape.star=item;shape.sourcePoints=item.points;shape.radiusMeters=item.radiusMeters;shape.regionId=item.regionId==null?item.id:item.regionId;String key="star."+item.id;objects.put(key,shape);if(map!=null)plot(map,key,item.kind,item.title(),points);
+        Shape shape=new Shape(item.kind,item.title(),points);shape.star=item;shape.sourcePoints=item.points;shape.display=item.display;shape.radiusMeters=item.radiusMeters;shape.regionId=item.regionId==null?item.id:item.regionId;String key="star."+item.id;objects.put(key,shape);if(map!=null)plot(map,key,item.kind,item.title(),points);
     }
     Set<String> displayedStars(){Set<String> result=new HashSet<>();for(Map.Entry<String,Shape> entry:objects.entrySet())if(entry.getValue().star!=null)result.add(entry.getKey());return result;}
     boolean isChanging(String key) { return changing.contains(key); }
@@ -358,13 +468,15 @@ final class InspectorDrawing {
         if(star==null){finish(map);return;}
         saving=true;host.refreshDrawing();
         List<InspectorPlace> points=preservedVertices();
-        InspectorStars.Item value=new InspectorStars.Item(star.id,draftName.trim(),type,points,circleRadius,star.regionId==null?star.id:star.regionId);
+        InspectorStars.Item value=new InspectorStars.Item(star.id,draftName.trim(),type,points,circleRadius,star.regionId==null?star.id:star.regionId,original.display);
         host.stars().save(value,error -> {saving=false;host.refreshDrawing();if(error!=null)notice(error);else{star=value;finish(map);}});
     }
     private void finish(PuntiviaMap map){
         String key=star!=null?"star."+star.id:id==null?"shape-"+(++sequence):id;
         Shape shape=new Shape(type,star!=null?star.title():draftName.trim().isEmpty()?defaultName(key,type):draftName.trim(),vertices);shape.star=star;
-        Shape previous=objects.get(id);shape.radiusMeters=circleRadius;shape.regionId=star!=null?(star.regionId==null?star.id:star.regionId):previous==null?UUID.randomUUID().toString():previous.regionId;shape.sourcePoints=preservedVertices();
+        Shape previous=objects.get(id);
+        if (previous != null) shape.display = previous.display;
+        shape.radiusMeters=circleRadius;shape.regionId=star!=null?(star.regionId==null?star.id:star.regionId):previous==null?UUID.randomUUID().toString():previous.regionId;shape.sourcePoints=preservedVertices();
         vertexSources.clear();
         objects.put(key,shape);plot(map,key,type,shape.name,vertices);host.geometryRenderer.clearDraft(map);editing=false;active=false;undo.clear();host.endDrawing(this);show(key,false);
         tools.replace(tools.page);host.notification.show(host.ui.root,InspectorNotification.Kind.SUCCESS,layout.u.s(pv_drawing_saved));

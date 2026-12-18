@@ -26,7 +26,8 @@ final class InspectorStarMap implements AutoCloseable {
         final InspectorStars.Item item;
         final List<GeoPoint> points;
         final Bounds bounds;
-        Entry(InspectorStars.Item item,List<GeoPoint> points){this.item=item;this.points=points;bounds=new Bounds(item.kind==3?InspectorGeometryValidation.circleBounds(points.get(0),item.radiusMeters):points,false);}
+        Entry(InspectorStars.Item item,List<GeoPoint> points){this.item=item;this.points=points;bounds=new Bounds(item.kind==3?InspectorGeometryValidation.circleBounds(points.get(0),item.radiusMeters)
+            : item.kind==0 && item.display.rangeEnabled ? InspectorGeometryValidation.circleBounds(points.get(0),item.display.rangeMeters) : points,false);}
     }
     private static final class Preparation {
         final InspectorStars.Item item;
@@ -133,7 +134,7 @@ final class InspectorStarMap implements AutoCloseable {
                     Entry entry=visible.get(i-removals.size());String key="star."+entry.item.id;
                     if(workspace.drawings.protectedStar(key))continue;
                     InspectorDrawing.Shape current=workspace.drawings.object(key);
-                    if(current==null||current.star==null||!same(current.star,entry.item)||!rendered.contains(key))workspace.drawings.importStar(map,entry.item,entry.points);
+                    if(current==null||current.star==null||!same(current.star,entry.item)||rendered.contains(key)!=workspace.drawings.visible(entry.item.kind,true,entry.item.display))workspace.drawings.importStar(map,entry.item,entry.points);
                 }
             }catch(RuntimeException error){report(error);}
         }
@@ -141,7 +142,8 @@ final class InspectorStarMap implements AutoCloseable {
     }
     private static boolean same(InspectorStars.Item a,InspectorStars.Item b) {
         if(a==b)return true;
-        if(!a.name.equals(b.name)||a.kind!=b.kind||a.points.size()!=b.points.size())return false;
+        if (!Objects.equals(a.radiusMeters,b.radiusMeters) || !Objects.equals(a.regionId,b.regionId)) return false;
+        if(!a.display.equals(b.display)||!a.name.equals(b.name)||a.kind!=b.kind||a.points.size()!=b.points.size())return false;
         for(int i=0;i<a.points.size();i++) {
             InspectorPlace x=a.points.get(i),y=b.points.get(i);
             if(x.point.latitude!=y.point.latitude||x.point.longitude!=y.point.longitude||x.point.coordinateSystem!=y.point.coordinateSystem

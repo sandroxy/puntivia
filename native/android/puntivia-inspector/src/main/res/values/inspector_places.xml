@@ -98,4 +98,22 @@
     <string name="pv_vertex_between">Insert between %1$d and %2$d</string>
     <string name="pv_vertex_insert">Insert here</string>
     <string name="pv_vertex_position">Move the map to position the new vertex</string>
+    <string name="pv_object_layers">Map annotations</string>
+    <string name="pv_object_show">Show on map</string>
+    <string name="pv_object_hide">Hide on map</string>
+    <string name="pv_object_hidden">Hidden</string>
+    <string name="pv_object_layer_hidden">Layer hidden</string>
+    <string name="pv_layer_all">Show annotations</string>
+    <string name="pv_layer_stars">Starred places</string>
+    <string name="pv_layer_points">Other points</string>
+    <string name="pv_layer_lines">Lines</string>
+    <string name="pv_layer_areas">Polygons and circles</string>
+    <string name="pv_layer_ranges">Reference circles</string>
+    <string name="pv_layer_note">Layer switches apply to this session. Individually hidden objects stay hidden. Tap a name to preview it. Monitoring continues even when an object is hidden.</string>
+    <string name="pv_layer_status_all">All layers on</string>
+    <string name="pv_layer_status_some">Some layers hidden</string>
+    <string name="pv_layer_status_off">Annotations hidden</string>
+    <string name="pv_layer_range_off">Reference circles are hidden in Map settings</string>
+    <string name="pv_objects_hidden_count">%1$d total · %2$d hidden</string>
+    <string name="pv_range_visibility_note">Hidden in Map annotations</string>
 </resources>

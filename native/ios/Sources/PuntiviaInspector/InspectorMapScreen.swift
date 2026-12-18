@@ -90,7 +90,14 @@ import SwiftUI
     private var pendingFocus: (point: GeoPoint, zoom: Double?)?
     private var presentedOnMap = false, focusScheduled = false
     private var footerHeight: CGFloat = -1, footerBottom: CGFloat = -1
-    private var referenceArea = false
+    private var temporaryDisplay = InspectorObjectDisplay()
+    private var pointDisplay: InspectorObjectDisplay {
+        if let shape = context.shape { return shape.display }
+        if let star = context.star { return star.presentation }
+        if case .point = context { return temporaryDisplay }
+        return InspectorObjectDisplay()
+    }
+    private var referenceArea: Bool { pointDisplay.rangeEnabled }
     private var mapFailed = false
     func mapPreferencesDidChange() {
         if map == nil { mapFailed = false; mapError = nil }
@@ -260,9 +267,7 @@ import SwiftUI
             if self.referenceRadiusMeters == nil {
                 self.editRadius(from: self, enabling: true) {}
             } else {
-                self.referenceArea = self.readings.range.isOn
-                self.updateArea()
-                self.render()
+                if let meters = self.referenceRadiusMeters { self.changeRange(meters, enabled: self.readings.range.isOn) }
             }
         }, for: .valueChanged)
         readings.star.addAction(UIAction { [weak self] _ in
@@ -277,7 +282,7 @@ import SwiftUI
             let identity = self.context.readingIdentity
             guard let displayPoint = self.selected ?? self.fix?.coordinate else { return }
             self.savingStar = true; self.render()
-            let item = InspectorStar(id: "point:" + place.id, name: "", kind: 0, points: [place])
+            let item = InspectorStar(id: "point:" + place.id, name: "", kind: 0, points: [place], display: self.pointDisplay)
             self.owner.stars.add(item) { [weak self] result in
                 guard let self else { return }; self.savingStar = false
                 switch result {
@@ -494,6 +499,7 @@ import SwiftUI
         pendingFocus = nil
     }
     func clearPrivate() {
+        temporaryDisplay = InspectorObjectDisplay()
         suspend()
         closeMap()
         fix = nil
@@ -530,7 +536,7 @@ import SwiftUI
             drawingControls = host
         }
         drawing = workspace; requests.cancelFocus(); pendingFocus = nil
-        context = .device; map?.clearPoint()
+        context = .device; map?.clearPoint(); updateArea()
         owner.projectMap(); refreshWorkspace(); becomeFirstResponder()
     }
     func endDrawing(_ workspace: InspectorMapLab) {
@@ -592,12 +598,22 @@ import SwiftUI
         let history = InspectorMapContext.history(record, original: points.original, display: points.display)
         showWorkspace { [weak self] _ in self?.pick(points.display, context: history) }
     }
+    func setLayer(_ layer: InspectorDrawing.Layer, visible: Bool) {
+        if visible { owner.drawings.hiddenLayers.remove(layer) } else { owner.drawings.hiddenLayers.insert(layer) }
+        if let shape = context.shape, !owner.drawings.visible(shape.layer) { context = .device }
+        refreshObjects()
+    }
+    func displayChanged(id: String?) {
+        if let id, context.shape?.id == id { context = .device }
+        refreshObjects()
+    }
     func refreshObjects() {
         if let previous = context.shape {
             context = owner.drawings.objects.first(where: { $0.id == previous.id }).map(InspectorMapContext.drawing) ?? .device
         } else if let star = context.star, let shape = owner.drawings.objects.first(where: { $0.starID == star.id }) {
             context = .drawing(shape)
         }
+        updateArea()
         if let map { owner.mapTools(for: .mapLab).perform { try self.owner.drawings.render(on: map, excluding: self.drawing?.objectID) } }
         render()
         starMap.update()
@@ -607,7 +623,7 @@ import SwiftUI
         showWorkspace { [weak self] map in
             guard let self else { return }
             try self.owner.drawings.select(shape.id, on: map)
-            try shape.draw(on: map, accent: owner.display.accent, selected: true)
+            try self.owner.drawings.draw(shape, on: map)
             self.render()
             if focus {
                 if shape.kind == .point, let point = shape.points.first {
@@ -698,6 +714,7 @@ import SwiftUI
                     do {
                         _ = try self.owner.mapTools(for: .mapLab).drawingSurface()
                         self.starMap.connect(map)
+                        self.updateArea()
                     } catch { self.showNotification(self.t("star_map_failed") + " · " + error.localizedDescription, kind: .error) }
                 }
                 try owner.mapPreferences.apply(to: surface)
@@ -724,6 +741,12 @@ import SwiftUI
         super.traitCollectionDidChange(previous)
         if traitCollection.hasDifferentColorAppearance(comparedTo: previous) {
             map?.setDarkAppearance(traitCollection.userInterfaceStyle == .dark)
+            if let map, map.isReady {
+                updateArea()
+                owner.mapTools(for: .mapLab).perform {
+                    try owner.drawings.render(on: map, excluding: drawing?.objectID)
+                }
+            }
         }
     }
 
@@ -734,6 +757,7 @@ import SwiftUI
             map.clearPoint()
             requests.cancelFocus()
             pickedAddress.clear()
+            temporaryDisplay = InspectorObjectDisplay()
             context = supplied ?? .point(point, name: place?.name, identifier: place?.id, address: nil, place: place)
             sheet.scroll.setContentOffset(.zero, animated: false)
             updateArea()
@@ -742,7 +766,7 @@ import SwiftUI
             scheduleFocus()
         } catch let error as LocationProblem { mapError = error; render() } catch {}
     }
-    private(set) var referenceRadiusMeters: Int?
+    var referenceRadiusMeters: Int? { pointDisplay.rangeMeters }
     var radiusLabel: String { referenceRadiusMeters.map { "\($0) m" } ?? "—" }
     // Keep the user's switch gesture visible behind the editor. The map and
     // the radius readout change only when the first valid radius is confirmed.
@@ -754,8 +778,8 @@ import SwiftUI
             self?.render()
         }) { [weak self] value in
             guard let self else { return }
-            if enabling { self.pendingAreaEditor = nil; self.referenceArea = true }
-            self.setReferenceRadius(value)
+            if enabling { self.pendingAreaEditor = nil }
+            self.changeRange(value, enabled: enabling || self.referenceArea)
             changed()
         }
         if enabling { pendingAreaEditor = alert }
@@ -766,19 +790,34 @@ import SwiftUI
             (alert.presentationController?.containerView ?? alert.view).addGestureRecognizer(InspectorKeyboardDismissGesture())
         }
     }
-    func setReferenceRadius(_ meters: Int) {
+    private func changeRange(_ meters: Int, enabled: Bool) {
         guard (1...Int(Int32.max)).contains(meters) else { return }
-        referenceRadiusMeters = meters
-        updateArea()
-        render()
+        if enabled && !owner.drawings.visible(.ranges) { showNotification(t("layer_range_off"), kind: .info) }
+        var value = pointDisplay
+        value.rangeMeters = meters
+        value.rangeEnabled = enabled
+        if let shape = context.shape, shape.kind == .point {
+            guard meters == shape.display.rangeMeters || !owner.fences.protects(shape.regionID) else {
+                showNotification(t("fence_locked"), kind: .error); render(); return
+            }
+            owner.mapTools(for: .mapLab).updateDisplay(id: shape.id, star: shape.saved, value: value)
+        } else if case .point = context, context.star == nil {
+            temporaryDisplay = value
+            updateArea()
+            render()
+        }
     }
     var showsReferenceArea: Bool { referenceArea }
     private func updateArea() {
-        if referenceArea, context.record == nil, let selected, let referenceRadiusMeters {
-            try? map?.setTargetArea(center: selected, radiusMeters: Double(referenceRadiusMeters))
-        } else {
-            map?.clearTargetArea()
-        }
+        guard let map else { return }
+        do {
+            if case .point = context, context.star == nil, referenceArea, owner.drawings.visible(.ranges), let selected {
+                try InspectorGeometryRenderer.range(InspectorGeometryRenderer.selectionID, point: selected,
+                    meters: referenceRadiusMeters, selected: true, on: map)
+            } else {
+                try map.removeObject(InspectorGeometryRenderer.selectionID + ".range")
+            }
+        } catch { showNotification(error.localizedDescription, kind: .error) }
     }
     func recenterFromTools() { center() }
     private func scheduleFocus() {
@@ -1231,7 +1270,10 @@ import SwiftUI
         } else if picked, let selected {
             readings.radius.setTitle(radiusLabel, for: .normal)
             readings.radius.accessibilityLabel = t("target_range") + " " + radiusLabel
-            if pendingAreaEditor == nil && readings.range.isOn != referenceArea {
+            let savingDisplay = object.map { owner.drawings.changing.contains($0.id) } ?? false
+            readings.range.isEnabled = !savingDisplay
+            readings.radius.isEnabled = !savingDisplay
+            if !savingDisplay && pendingAreaEditor == nil && readings.range.isOn != referenceArea {
                 readings.range.setOn(referenceArea, animated: readings.range.window != nil && !UIAccessibility.isReduceMotionEnabled)
             }
             if let fix, (try? selected.distance(to: fix.coordinate)) != nil {
@@ -1259,7 +1301,8 @@ import SwiftUI
         geometryRemove.accessibilityLabel = t("remove_object")
         if context.star != nil { readings.star.setTitle(t("unstar"), for: .normal) }
         else if object != nil && object?.kind != .point { readings.star.setTitle(t("star"), for: .normal) }
-        readings.showRange(picked && selected != nil && history == nil); readings.radius.isHidden = history != nil || !referenceArea
+        readings.showRange(picked && selected != nil && history == nil, layerVisible: owner.drawings.visible(.ranges))
+        readings.radius.isHidden = history != nil || !referenceArea
         let showsAddress = history == nil && shown != nil
         let line = showsAddress ? context.address ?? address.address : nil
         readings.setAddress(line,

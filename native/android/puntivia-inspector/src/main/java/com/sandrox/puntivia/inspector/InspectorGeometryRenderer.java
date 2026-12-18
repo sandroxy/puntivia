@@ -25,6 +25,7 @@ final class InspectorGeometryRenderer {
     }
     void remove(PuntiviaMap map, String id) {
         map.objects.remove(id);
+        map.objects.remove(id + ".range");
         BitmapDescriptor image = images.remove(id);
         if (image != null) image.recycle();
     }
@@ -71,6 +72,17 @@ final class InspectorGeometryRenderer {
         else if (kind == 1) map.objects.line(id,points,host.ui.accent,selected?5:3,selected?9:7);
         else if(kind==3) map.objects.circle(id,points.get(0),radiusMeters,(host.ui.accent & 0x00ffffff)|0x24000000,host.ui.accent,selected?3.5f:2,selected?4:3);
         else map.objects.polygon(id,points,(host.ui.accent & 0x00ffffff) | 0x24000000,host.ui.accent,selected?3.5f:2,selected?4:3);
+    }
+    void range(PuntiviaMap map, String id, GeoPoint point, Integer meters, boolean selected) {
+        String key = id + ".range";
+        if (meters == null) { map.objects.remove(key); return; }
+        // The ring is contextual information. Never intercept taps meant for the map or another object.
+        int edge = host.ui.dark ? (selected ? 0xf4f5ba61 : 0xbed7b17a)
+                               : (selected ? 0xe9b17a1d : 0xa68f7136);
+        int width = Math.max(1, Math.round(density() * (selected ? 1.8f : 1.2f)));
+        map.objects.putProviderObject(key, new CircleOptions().center(new LatLng(point.latitude, point.longitude))
+            .radius(meters).setClickable(false).zIndex(1).stroke(new Stroke(width, edge))
+            .fillColor(selected ? 0x18eca728 : 0x09eca728));
     }
     /** Geometry updates run on edit commands, not map-camera or natural-location frames. */
     void draft(PuntiviaMap map, List<GeoPoint> points, int kind, int active, Double radiusMeters) {

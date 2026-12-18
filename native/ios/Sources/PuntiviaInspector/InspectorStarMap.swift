@@ -31,7 +31,8 @@ struct InspectorStarBounds: Sendable {
         let conversions: [InspectorPlace.MapConversion]
         func convert() throws -> Entry {
             let points = try conversions.map { try $0.convert() }
-            let bounds = item.kind == 3 ? InspectorGeometryValidation.circleBounds(points[0], radius: item.radiusMeters!) : points
+            let radius = item.kind == 3 ? item.radiusMeters : item.kind == 0 && item.presentation.rangeEnabled ? item.presentation.rangeMeters.map(Double.init) : nil
+            let bounds = radius.map { InspectorGeometryValidation.circleBounds(points[0], radius: $0) } ?? points
             return Entry(item: item, points: points, bounds: InspectorStarBounds(
                 latitudes: bounds.map(\.latitude), longitudes: bounds.map(\.longitude)))
         }
@@ -138,9 +139,11 @@ struct InspectorStarBounds: Sendable {
                 do {
                     if !protectedIDs().contains(id) && !owner.drawings.changing.contains(id) {
                         let current = owner.drawings.objects.first { $0.id == id }
-                        if current?.saved != entry.item || !rendered.contains(id) {
+                        let layer = InspectorDrawing.Layer(kind: entry.item.kind, starred: true)
+                        let shown = !entry.item.presentation.hidden && owner.drawings.visible(layer)
+                        if current?.saved != entry.item || rendered.contains(id) != shown {
                             let shape = try owner.drawings.importStar(entry.item, points: entry.points)
-                            try shape.draw(on: map, accent: owner.display.accent)
+                            try owner.drawings.draw(shape, on: map)
                         }
                     }
                 } catch { reportFailure(error.localizedDescription) }

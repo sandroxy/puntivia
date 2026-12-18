@@ -50,7 +50,11 @@ import UIKit
     }
     static func action(_ symbol: String, title: String, id: String, destructive: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            InspectorToolComponents.icon(symbol, 20)
+            Group {
+                if ["eye", "eye.slash", "ellipsis"].contains(symbol) {
+                    Image(systemName: symbol).font(.system(size: 19, weight: .medium))
+                } else { InspectorToolComponents.icon(symbol, 20) }
+            }
                 .foregroundColor(destructive ? InspectorToolComponents.color(.pvDestructive) : .accentColor)
                 .frame(width: 48).frame(minHeight: 48, maxHeight: .infinity).contentShape(Rectangle())
         }.buttonStyle(InspectorRowStyle(fillsSheet: false)).accessibilityLabel(title).accessibilityIdentifier("puntivia." + id)
@@ -70,6 +74,11 @@ import UIKit
     private var objects: [InspectorDrawingCatalog.Entry] { drawings.catalog.entries(drawings: drawings.objects, stars: stars.catalog ?? []) }
     var body: some View {
       let objects = self.objects
+      let hidden = objects.filter { entry in
+          let display = entry.star?.presentation ?? entry.drawing?.display
+          return display?.hidden == true || !drawings.visible(.init(kind: entry.kind?.rawValue ?? 0, starred: entry.star != nil))
+      }.count
+      let summary = hidden == 0 ? String(objects.count) : String(format: t("objects_hidden_count"), objects.count, hidden)
       VStack(spacing: 0) {
         if state.editingDrawing {
             Button { state.beginDrawing() } label: { UI.action(t("drawing_resume"), icon: "map") }
@@ -84,21 +93,23 @@ import UIKit
                     }
                 }
             }
-        UI.section(t("drawn_objects"), aside: stars.catalog == nil ? "" : String(objects.count))
+        InspectorLayerControls(screen: screen, drawings: drawings).toolPanel().padding(.top, 12)
+        UI.section(t("drawn_objects"), aside: stars.catalog == nil ? "" : summary)
         if let loadError { Text(loadError).font(UI.font(13)).foregroundColor(UI.color(.pvDestructive)) }
         if stars.catalog == nil && loadError == nil { Text(t("history_loading")).font(UI.font(13)).foregroundColor(UI.color(.pvSub)) }
         LazyVStack(spacing: 0) {
             ForEach(objects) { entry in
-                InspectorObjectRow(kind: entry.kind, title: entry.title, detail: t(entry.kindLabel), id: "object." + entry.key,
+                let display = entry.star?.presentation ?? entry.drawing?.display ?? InspectorObjectDisplay()
+                let layer = InspectorDrawing.Layer(kind: entry.kind?.rawValue ?? 0, starred: entry.star != nil)
+                InspectorObjectRow(kind: entry.kind, title: entry.title,
+                    detail: display.hint(t(entry.kindLabel), hiddenLayer: !drawings.visible(layer), t: t), id: "object." + entry.key,
                     open: { if let star = entry.star { screen.owner.showStar(star) } else if let shape = entry.drawing { screen.owner.mapScreen.showDrawing(shape) } }) {
-                    InspectorObjectRow<EmptyView>.action("edit", title: t("drawing_rename"), id: "renameObject." + entry.key) {
+                    InspectorObjectActions(t: t, title: entry.title, id: entry.key, star: entry.star, display: display, state: state) {
                         if let star = entry.star { state.renameStar(star, on: screen) }
                         else if let shape = entry.drawing { InspectorNamePrompt.show(on: screen, t: t, value: shape.name, accent: screen.owner.display.accent) { rename(shape, name: $0) } }
-                    }
-                    InspectorObjectRow<EmptyView>.action(entry.star == nil ? "star" : "star.fill", title: t(entry.star == nil ? "star" : "unstar"), id: "starObject." + entry.key) {
+                    } toggleStar: {
                         if let star = entry.star { state.unstarDrawing(star) } else if let shape = entry.drawing { state.starDrawing(shape) }
-                    }
-                    InspectorObjectRow<EmptyView>.action("trash", title: t("remove_object"), id: "deleteObject." + entry.key, destructive: true) {
+                    } delete: {
                         if let star = entry.star { state.confirmDeleteStar(star) } else if let shape = entry.drawing { state.deleteDrawing(shape) }
                     }
                 }.disabled(drawings.changing.contains(entry.key))

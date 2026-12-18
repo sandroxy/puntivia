@@ -52,7 +52,11 @@ final class InspectorGeofences implements AutoCloseable {
             if(failure!=null){error=failure.getMessage();done.run();return;}
             Map<String,InspectorFenceRegion> all=new LinkedHashMap<>();
             for(InspectorFenceRegion region:host.drawingRegions())all.put(region.id,region);
-            for(InspectorStars.Item item:items)if(item.kind==2||item.kind==3){String id=item.regionId==null?item.id:item.regionId;all.put(id,new InspectorFenceRegion(id,item.title(),item.kind,item.points,item.radiusMeters,"fence_starred"));}
+            for(InspectorStars.Item item:items)if(item.kind==2 || item.kind==3 || (item.kind==0 && item.display.rangeMeters!=null)){
+                String id=item.regionId==null?item.id:item.regionId;
+                Double radius = item.kind == 0 ? Double.valueOf(item.display.rangeMeters) : item.radiusMeters;
+                all.put(id,new InspectorFenceRegion(id,item.title(),item.kind==0?3:item.kind,item.points,radius,"fence_starred"));
+            }
             regions.clear();regions.addAll(all.values());
             if(!running){Set<String> valid=new HashSet<>(all.keySet());for(Source source:sources)valid.add(source.id);selected.retainAll(valid);}
             done.run();

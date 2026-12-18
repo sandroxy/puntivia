@@ -22,7 +22,7 @@ final class InspectorMapReadings {
     private String fullAddress = "", addressRegion;
     private boolean showingStatus;
     final LinearLayout addressRow, rangeActions, placeActions;
-    final TextView radius;
+    final TextView radius, rangeVisibility;
     final Switch range;
     private final InspectorViews u;
     private final TextView empty, observationLabel, addressLabel;
@@ -89,7 +89,14 @@ final class InspectorMapReadings {
         rangeActions = u.row(); rangeActions.setGravity(Gravity.CENTER_VERTICAL); rangeActions.setMinimumHeight(u.dp(48));
         rangeActions.setTag("puntivia.referenceRange");
         TextView rangeLabel = u.text(14,u.ink,false); rangeLabel.setText(pv_map_reference_range);
-        rangeActions.addView(rangeLabel,new LinearLayout.LayoutParams(0,WRAP_CONTENT,1));
+        LinearLayout rangeCaption = u.column();
+        rangeCaption.addView(rangeLabel);
+        rangeVisibility = u.text(12, u.sub, false);
+        rangeVisibility.setTag("puntivia.rangeVisibility");
+        rangeVisibility.setText(pv_range_visibility_note);
+        rangeVisibility.setVisibility(View.GONE);
+        rangeCaption.addView(rangeVisibility);
+        rangeActions.addView(rangeCaption, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
         radius = u.text(13,u.accent,true); radius.setGravity(Gravity.CENTER); radius.setMinHeight(u.dp(48)); radius.setPadding(u.dp(8),0,u.dp(8),0);
         u.makeAction(radius,"radiusValue",10,android.graphics.Color.TRANSPARENT);
         InspectorActionButton.style(radius,u,false,false,10,InspectorActionButton.Elevation.ON_FACE); rangeActions.addView(radius);

@@ -11,6 +11,25 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(manifest = Config.NONE, sdk = 28)
 public final class InspectorStarTest {
+    @Test public void oldPointsStayVisibleAndReferenceRingsNeverBecomeCircleGeometry() throws Exception {
+        InspectorPlace center = new InspectorPlace(new GeoPoint(31, 121, CoordinateSystem.GCJ02));
+        InspectorStars.Item saved = new InspectorStars.Item("station", "Station", 0, Collections.singletonList(center));
+        org.json.JSONObject old = new org.json.JSONObject(saved.json());
+        old.remove("display");
+        assertEquals(InspectorObjectDisplay.DEFAULT, InspectorStars.Item.read(old.toString()).display);
+        InspectorObjectDisplay display = new InspectorObjectDisplay(false, 100, true).toggleHidden();
+        InspectorStars.Item restored = InspectorStars.Item.read(saved.withDisplay(display).json());
+        assertEquals(0, restored.kind);
+        assertNull(restored.radiusMeters);
+        assertEquals(display, restored.display);
+        assertTrue(restored.display.hidden);
+        assertTrue(restored.display.rangeEnabled);
+        InspectorStars.Item disabled = restored.withDisplay(new InspectorObjectDisplay(false, 100, false));
+        assertEquals(Integer.valueOf(100), InspectorStars.Item.read(disabled.json()).display.rangeMeters);
+        assertThrows(IllegalArgumentException.class, () -> new InspectorObjectDisplay(false, null, true));
+        assertThrows(IllegalArgumentException.class, () -> new InspectorObjectDisplay(false, 0, true));
+    }
+
     @Test public void circleRoundTripKeepsRadiusAndRegionIdentity() throws Exception {
         InspectorPlace center=new InspectorPlace(new GeoPoint(31,121,CoordinateSystem.GCJ02));
         InspectorStars.Item circle=new InspectorStars.Item("saved-circle","Park",3,Arrays.asList(center),125.5,"region-a");

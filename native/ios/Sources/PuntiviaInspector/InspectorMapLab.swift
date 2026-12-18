@@ -304,7 +304,7 @@ import UIKit
     }
     func beginDrawing() {
         open()
-        if let objectID { perform { try map?.removeObject(objectID) } }
+        if let objectID { perform { try InspectorGeometryRenderer.remove(objectID, on: map) } }
         owner.mapScreen.beginDrawing(self); paintDraft()
     }
     private func preservedVertices() -> [InspectorPlace] {
@@ -317,7 +317,7 @@ import UIKit
     func starDrawing(_ shape: InspectorDrawing.Shape) {
         guard shape.starID == nil, drawings.changing.insert(shape.id).inserted else { return }
         let identity = shape.id.hasPrefix("star.") ? String(shape.id.dropFirst(5)) : UUID().uuidString
-        let item = InspectorStar(id: identity, name: shape.name, kind: shape.kind.rawValue, points: shape.sourcePoints ?? shape.points.map { InspectorPlace($0) }, radiusMeters: shape.radiusMeters, regionID: shape.regionID)
+        let item = InspectorStar(id: identity, name: shape.name, kind: shape.kind.rawValue, points: shape.sourcePoints ?? shape.points.map { InspectorPlace($0) }, radiusMeters: shape.radiusMeters, regionID: shape.regionID, display: shape.display)
         owner.stars.save(item) { [weak self] okay in
             guard let self else { return }
             defer { self.drawings.changing.remove(shape.id) }
@@ -326,10 +326,29 @@ import UIKit
                 let selected = self.drawings.selectedID == shape.id
                 try self.drawings.remove(shape.id, on: self.map, undoable: false)
                 let saved = try self.drawings.importStar(item, runtime: self.runtime)
-                if let map = self.map { try saved.draw(on: map, accent: self.owner.display.accent) }
+                if let map = self.map { try self.drawings.draw(saved, on: map) }
                 if selected { try self.owner.mapScreen.replaceDrawingSelection(saved) }
                 self.owner.mapScreen.refreshObjects()
                 self.geometryNotice(self.t("star_saved"))
+            }
+        }
+    }
+    func updateDisplay(id: String, star: InspectorStar?, value: InspectorObjectDisplay, dismiss: Bool = false) {
+        guard drawings.changing.insert(id).inserted else { return }
+        func finish(_ updated: InspectorStar?) {
+            drawings.changing.remove(id)
+            if objectID == id { savedStar = updated }
+            drawings.updateDisplay(id: id, display: value, star: updated)
+            owner.mapScreen.displayChanged(id: dismiss ? id : nil)
+        }
+        guard let star else { finish(nil); return }
+        owner.stars.updateDisplay(star.id, value) { [self] result in
+            switch result {
+            case .success(let updated): finish(updated)
+            case .failure(let error):
+                drawings.changing.remove(id)
+                geometryNotice(error.localizedDescription, error: true)
+                owner.mapScreen.refreshObjects()
             }
         }
     }
@@ -422,7 +441,7 @@ import UIKit
         }
         if let starID {
             savingDrawing = true
-            let item = InspectorStar(id: starID, name: objectName, kind: kind.rawValue, points: preservedVertices(), radiusMeters: circleRadius, regionID: savedStar?.regionID ?? savedStar?.id)
+            let item = InspectorStar(id: starID, name: objectName, kind: kind.rawValue, points: preservedVertices(), radiusMeters: circleRadius, regionID: savedStar?.regionID ?? savedStar?.id, display: savedStar?.display)
             owner.stars.save(item) { [weak self] okay in
                 guard let self else { return }
                 self.savingDrawing = false
@@ -445,7 +464,7 @@ import UIKit
     func hideDraft() {
         guard let map else { return }
         try? InspectorGeometryRenderer.clearDraft(on: map)
-        if let objectID, let object = drawings.objects.first(where: { $0.id == objectID }) { try? object.draw(on: map, accent: owner.display.accent) }
+        if let objectID, let object = drawings.objects.first(where: { $0.id == objectID }) { perform { try drawings.draw(object, on: map) } }
     }
     func cancelDrawing() {
         guard !savingDrawing else { return }
@@ -577,7 +596,7 @@ import UIKit
         search?.close(); search = nil
         if editingDrawing, let map {
             try? InspectorGeometryRenderer.clearDraft(on: map)
-            if let objectID, let object = drawings.objects.first(where: { $0.id == objectID }) { try? object.draw(on: map, accent: owner.display.accent) }
+            if let objectID, let object = drawings.objects.first(where: { $0.id == objectID }) { perform { try drawings.draw(object, on: map) } }
         }
         owner.mapScreen.releaseWorkspace(self)
         map = nil

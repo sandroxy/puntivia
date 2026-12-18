@@ -430,6 +430,7 @@ final class InspectorPlaceTools {
     }
     private void renderStars(boolean pointsOnly) {
         starRows.removeAllViews();
+        if (!pointsOnly) tools.maps.drawings.layersRow(layout.panel(starRows));
         if (loadedStars.isEmpty())
             starRows.addView(layout.text(s(pv_stars_empty), 13, layout.u.sub, false));
         LinearLayout group = loadedStars.isEmpty() ? starRows : layout.panel(starRows);
@@ -445,10 +446,11 @@ final class InspectorPlaceTools {
                 });
             layout.objectKind(row, item.kind);
             if (!pointsOnly) {
-                layout.rowAction(row,R.drawable.pv_edit,pv_drawing_rename,"starRename"+i,false,() -> renameStar(item));
-                layout.rowAction(row,R.drawable.pv_star_filled,pv_unstar,"starUnsave"+i,false,() -> tools.maps.drawings.unstar(item,() -> loadStars(false,false)));
-                layout.rowAction(row,R.drawable.pv_trash,pv_remove_object,"starDelete"+i,true,() -> tools.maps.drawings.confirmDeleteStar(item,() -> loadStars(false,false)));
-
+                row.hint(tools.maps.drawings.displayHint(row.hint.getText().toString(), item.display, item.kind, true));
+                tools.maps.drawings.objectActions(row, "star." + item.id, item.display, item, i,
+                    () -> loadStars(false,false), () -> renameStar(item),
+                    () -> tools.maps.drawings.unstar(item, () -> loadStars(false,false)),
+                    () -> tools.maps.drawings.confirmDeleteStar(item, () -> loadStars(false,false)));
             }
         }
         if (starMore) {

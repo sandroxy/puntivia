@@ -51,6 +51,35 @@ public final class InspectorStarMapTest {
             assertEquals(3,snapshot.get().stream().map(item->item.kind).distinct().count());
         }finally{store.close();}
     }
+    @Test public void changingDisplayKeepsTheLatestNameAndNeverResurrectsADeletedStar() throws Exception {
+        InspectorPlace point = new InspectorPlace(new GeoPoint(31, 121, CoordinateSystem.GCJ02));
+        InspectorStars.Item saved = new InspectorStars.Item("home", "Renamed", 0, Collections.singletonList(point));
+        InspectorObjectDisplay hidden = new InspectorObjectDisplay(true, 125, true);
+        InspectorStars store = new InspectorStars(RuntimeEnvironment.getApplication());
+        AtomicReference<InspectorStars.Item> result = new AtomicReference<>();
+        AtomicReference<Exception> failure = new AtomicReference<>();
+        try {
+            store.save(saved, failure::set);
+            store.updateDisplay(saved.id, hidden, (item, error) -> {
+                if (error != null) failure.set(error);
+                result.set(item);
+            });
+            waitFor(() -> result.get() != null || failure.get() != null);
+            assertNull(failure.get());
+            assertEquals("Renamed", result.get().name);
+            assertEquals(hidden, result.get().display);
+            AtomicReference<List<InspectorStars.Item>> page = new AtomicReference<>();
+            store.load("Renamed", 0, true, (items, error) -> { page.set(items); failure.set(error); });
+            waitFor(() -> page.get() != null || failure.get() != null);
+            assertNull(failure.get());
+            assertEquals(hidden, page.get().get(0).display);
+            store.remove(saved, failure::set);
+            store.updateDisplay(saved.id, hidden.toggleHidden(), (item, error) -> failure.set(error));
+            waitFor(() -> failure.get() != null);
+            assertTrue(failure.get() instanceof android.database.sqlite.SQLiteException);
+        } finally { store.close(); }
+    }
+
     @Test public void repeatedAddPreservesSavedNameAndPayload() throws Exception {
         InspectorStars store=new InspectorStars(RuntimeEnvironment.getApplication());
         InspectorPlace point=new InspectorPlace(new GeoPoint(31,121,CoordinateSystem.GCJ02),"","Saved address","");

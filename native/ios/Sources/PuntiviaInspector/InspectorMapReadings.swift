@@ -9,7 +9,7 @@ import UIKit
   let content = UIStackView(), coordinate = UIStackView(), copy = InspectorActionButton(primary: false, compact: true, elevated: false, onFace: true)
   let addressLink = UIButton(type: .system)
   let address = InspectorAddressView(), radius = InspectorActionButton(primary: false, compact: true, elevated: false, onFace: true), range = UISwitch()
-  private let rangeLabel = UILabel()
+  private let rangeLabel = UILabel(), rangeVisibility = UILabel()
   private let rangeActions = UIStackView(), placeActions = UIStackView()
   private let coordinateLines = UIStackView(), coordinateRule = UIView()
   private let axes = [UILabel(), UILabel()], numbers = [UILabel(), UILabel()]
@@ -66,8 +66,15 @@ import UIKit
     rangeActions.accessibilityIdentifier = "puntivia.referenceRange"
     range.accessibilityIdentifier = "puntivia.rangeToggle"; radius.accessibilityIdentifier = "puntivia.radiusValue"
     rangeLabel.font = InspectorStyle.text(14); rangeLabel.textColor = .pvInk
-    [rangeLabel, radius, range].forEach(rangeActions.addArrangedSubview)
-    rangeLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
+    rangeVisibility.font = InspectorStyle.text(12); rangeVisibility.textColor = .pvSub
+    rangeVisibility.numberOfLines = 0; rangeVisibility.isHidden = true
+    rangeVisibility.accessibilityIdentifier = "puntivia.rangeVisibility"
+    let caption = UIStackView(arrangedSubviews: [rangeLabel, rangeVisibility])
+    caption.axis = .vertical; caption.spacing = 2
+    [caption, radius, range].forEach(rangeActions.addArrangedSubview)
+    caption.setContentHuggingPriority(.defaultLow, for: .horizontal)
+    caption.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    radius.setContentCompressionResistancePriority(.required, for: .horizontal)
     radius.setContentHuggingPriority(.required, for: .horizontal)
     range.setContentHuggingPriority(.required, for: .horizontal)
     radius.titleLabel?.font = InspectorStyle.text(13, .medium)
@@ -131,7 +138,12 @@ import UIKit
     content.layoutMargins.bottom = geometry ? 0 : 8
     if geometry { empty.isHidden = true; star.isHidden = false; nearby.isHidden = true; route.isHidden = true; placeActions.isHidden = false }
   }
-  func showRange(_ shown: Bool) { rangeActions.isHidden = !shown }
+  func showRange(_ shown: Bool, layerVisible: Bool) {
+    rangeActions.isHidden = !shown
+    rangeVisibility.isHidden = layerVisible
+    rangeVisibility.text = text("range_visibility_note")
+    range.accessibilityHint = layerVisible ? nil : text("range_visibility_note")
+  }
   func placeStar(in objectActions: UIStackView?) {
     let target = objectActions ?? placeActions
     if star.superview !== target {

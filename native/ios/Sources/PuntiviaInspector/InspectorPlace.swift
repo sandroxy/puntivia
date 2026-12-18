@@ -47,6 +47,13 @@ struct InspectorPlace: Codable, Identifiable, Equatable, Sendable {
   }
 }
 
+/// Geometry stays a point even when its reference circle is visible.
+struct InspectorObjectDisplay: Codable, Equatable, Sendable {
+  var hidden = false
+  var rangeMeters: Int?
+  var rangeEnabled = false
+}
+
 struct InspectorStar: Codable, Identifiable, Equatable, Sendable {
   let id: String
   var name: String
@@ -54,6 +61,8 @@ struct InspectorStar: Codable, Identifiable, Equatable, Sendable {
   var points: [InspectorPlace]
   var radiusMeters: Double? = nil
   var regionID: String? = nil
+  var display: InspectorObjectDisplay? = nil
+  var presentation: InspectorObjectDisplay { display ?? InspectorObjectDisplay() }
   var title: String { name.isEmpty ? points.first?.title ?? "" : name }
   var detail: String { points.first?.address ?? "" }
   var listTitle: String {

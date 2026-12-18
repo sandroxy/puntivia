@@ -37,13 +37,16 @@ import SwiftUI
         owner.stars.snapshot { [weak self] result in
             guard let self else { return }
             do {
-                let stars = try result.get().filter { [2, 3].contains($0.kind) }
-                var values = self.owner.drawings.unsavedObjects.filter { $0.kind == .polygon || $0.kind == .circle }.map {
-                    InspectorFenceRegion(id: $0.regionID, name: $0.name, kind: $0.kind.rawValue,
-                        points: $0.sourcePoints ?? $0.points.map { InspectorPlace($0) }, radiusMeters: $0.radiusMeters, source: "fence_drawn")
+                let stars = try result.get().filter { [2, 3].contains($0.kind) || ($0.kind == 0 && $0.presentation.rangeMeters != nil) }
+                var values = self.owner.drawings.unsavedObjects.filter {
+                    $0.kind == .polygon || $0.kind == .circle || ($0.kind == .point && $0.display.rangeMeters != nil)
+                }.map {
+                    InspectorFenceRegion(id: $0.regionID, name: $0.name, kind: $0.kind == .point ? 3 : $0.kind.rawValue,
+                        points: $0.sourcePoints ?? $0.points.map { InspectorPlace($0) },
+                        radiusMeters: $0.kind == .point ? $0.display.rangeMeters.map(Double.init) : $0.radiusMeters, source: "fence_drawn")
                 }
-                values += stars.map { InspectorFenceRegion(id: $0.regionID ?? $0.id, name: $0.title, kind: $0.kind,
-                    points: $0.points, radiusMeters: $0.radiusMeters, source: "fence_starred") }
+                values += stars.map { InspectorFenceRegion(id: $0.regionID ?? $0.id, name: $0.title, kind: $0.kind == 0 ? 3 : $0.kind,
+                    points: $0.points, radiusMeters: $0.kind == 0 ? $0.presentation.rangeMeters.map(Double.init) : $0.radiusMeters, source: "fence_starred") }
                 var seen = Set<String>()
                 self.regions = values.filter { seen.insert($0.id).inserted }
                 if !self.running { self.selected.formIntersection(seen) }

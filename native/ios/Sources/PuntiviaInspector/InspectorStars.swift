@@ -53,6 +53,20 @@ import SwiftUI
       items.removeAll { $0.id == value.id }; items.append(value)
     }, completion: completion)
   }
+  /// Keep the original ordering and read the current payload on the serial database queue.
+  func updateDisplay(_ id: String, _ display: InspectorObjectDisplay, completion: @escaping (Result<InspectorStar, Error>) -> Void) {
+    queue.async { [database] in
+      let result = Result { try database.updateDisplay(id, display) }
+      DispatchQueue.main.async {
+        if case .success(let saved) = result {
+          if let index = self.catalog?.firstIndex(where: { $0.id == id }) { self.catalog?[index] = saved }
+          if let index = self.entries.firstIndex(where: { $0.id == id }) { self.entries[index] = saved }
+        }
+        completion(result)
+        if case .success = result { self.mapChanged?() }
+      }
+    }
+  }
   /// Adding the same point again selects its saved identity without overwriting its user-authored name.
   func add(_ value: InspectorStar, completion: @escaping (Result<InspectorStar, Error>) -> Void) {
     queue.async { [database] in
@@ -178,6 +192,27 @@ private final class StarDatabase {
     }
     guard code == SQLITE_DONE else { throw failure() }
     try save(value); return value
+  }
+  func updateDisplay(_ id: String, _ display: InspectorObjectDisplay) throws -> InspectorStar {
+    var saved: InspectorStar
+    do {
+      let read = try statement("SELECT payload FROM stars WHERE id=?")
+      defer { sqlite3_finalize(read) }
+      sqlite3_bind_text(read, 1, id, -1, transient)
+      let status = sqlite3_step(read)
+      if status == SQLITE_DONE { throw CocoaError(.fileNoSuchFile) }
+      guard status == SQLITE_ROW else { throw failure() }
+      let data = Data(bytes: sqlite3_column_blob(read, 0), count: Int(sqlite3_column_bytes(read, 0)))
+      saved = try JSONDecoder().decode(InspectorStar.self, from: data)
+    }
+    saved.display = display
+    let q = try statement("UPDATE stars SET payload=? WHERE id=?")
+    defer { sqlite3_finalize(q) }
+    let data = try JSONEncoder().encode(saved)
+    _ = data.withUnsafeBytes { sqlite3_bind_blob(q, 1, $0.baseAddress, Int32(data.count), transient) }
+    sqlite3_bind_text(q, 2, id, -1, transient)
+    guard sqlite3_step(q) == SQLITE_DONE, sqlite3_changes(db) == 1 else { throw failure() }
+    return saved
   }
   func save(_ value: InspectorStar) throws {
     let q = try statement(

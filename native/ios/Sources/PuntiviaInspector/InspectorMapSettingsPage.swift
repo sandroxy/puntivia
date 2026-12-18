@@ -35,6 +35,8 @@ import SwiftUI
                 editRow(.poi, title: "poi_categories", value: "")
                 UI.rule
                 editRow(.traffic, title: "traffic_colors", value: "")
+                UI.rule
+                InspectorLayerControls(screen: screen, drawings: screen.owner.drawings)
             }.toolPanel()
             UI.section(t("map_gestures"))
             VStack(spacing: 0) {

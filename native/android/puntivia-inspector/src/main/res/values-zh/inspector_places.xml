@@ -98,4 +98,22 @@
     <string name="pv_vertex_between">在 %1$d 和 %2$d 之间插入</string>
     <string name="pv_vertex_insert">在此插入</string>
     <string name="pv_vertex_position">移动地图，对准新顶点</string>
+    <string name="pv_object_layers">地图标注</string>
+    <string name="pv_object_show">在地图上显示</string>
+    <string name="pv_object_hide">从地图上隐藏</string>
+    <string name="pv_object_hidden">已隐藏</string>
+    <string name="pv_object_layer_hidden">分组已隐藏</string>
+    <string name="pv_layer_all">显示地图标注</string>
+    <string name="pv_layer_stars">星标地点</string>
+    <string name="pv_layer_points">未星标的点</string>
+    <string name="pv_layer_lines">折线</string>
+    <string name="pv_layer_areas">多边形和圆形</string>
+    <string name="pv_layer_ranges">参考范围</string>
+    <string name="pv_layer_note">分组开关仅本次生效。单独隐藏的对象仍会隐藏，点列表里的名称可临时查看。隐藏不影响围栏监测。</string>
+    <string name="pv_layer_status_all">分组全部开启</string>
+    <string name="pv_layer_status_some">部分分组已隐藏</string>
+    <string name="pv_layer_status_off">标注已隐藏</string>
+    <string name="pv_layer_range_off">参考范围已在地图配置中隐藏</string>
+    <string name="pv_objects_hidden_count">%1$d 个 · 已隐藏 %2$d 个</string>
+    <string name="pv_range_visibility_note">地图标注中已隐藏</string>
 </resources>

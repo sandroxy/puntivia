@@ -17,10 +17,18 @@ final class InspectorStars implements AutoCloseable {
         final List<InspectorPlace> points;
         final Double radiusMeters;
         final String regionId;
+        final InspectorObjectDisplay display;
         Item(String id, String name, int kind, List<InspectorPlace> points) {
             this(id,name,kind,points,null,null);
         }
         Item(String id,String name,int kind,List<InspectorPlace> points,Double radiusMeters,String regionId) {
+            this(id, name, kind, points, radiusMeters, regionId, InspectorObjectDisplay.DEFAULT);
+        }
+        Item withDisplay(InspectorObjectDisplay value) {
+            return new Item(id, name, kind, points, radiusMeters, regionId, value);
+        }
+        Item(String id, String name, int kind, List<InspectorPlace> points, Double radiusMeters, String regionId, InspectorObjectDisplay display) {
+            this.display = display;
             this.radiusMeters=radiusMeters; this.regionId=regionId;
             this.id = id;
             this.name = name;
@@ -55,14 +63,14 @@ final class InspectorStars implements AutoCloseable {
         String json() throws JSONException {
             JSONArray all = new JSONArray();
             for (InspectorPlace p : points) all.put(p.json());
-            return new JSONObject().put("id", id).put("name", name).put("kind", kind).put("points", all).put("radiusMeters",radiusMeters).put("regionId",regionId).toString();
+            return new JSONObject().put("id", id).put("name", name).put("kind", kind).put("points", all).put("radiusMeters",radiusMeters).put("regionId",regionId).put("display",display.json()).toString();
         }
         static Item read(String raw) throws JSONException {
             JSONObject value = new JSONObject(raw);
             JSONArray all = value.getJSONArray("points");
             List<InspectorPlace> points = new ArrayList<>();
             for (int i = 0; i < all.length(); i++) points.add(InspectorPlace.read(all.getJSONObject(i)));
-            return new Item(value.getString("id"), value.getString("name"), value.getInt("kind"), points, value.has("radiusMeters")?value.getDouble("radiusMeters"):null, value.has("regionId")?value.getString("regionId"):null);
+            return new Item(value.getString("id"), value.getString("name"), value.getInt("kind"), points, value.has("radiusMeters")?value.getDouble("radiusMeters"):null, value.has("regionId")?value.getString("regionId"):null, InspectorObjectDisplay.read(value));
         }
     }
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -100,6 +108,25 @@ final class InspectorStars implements AutoCloseable {
             put(item);
             return true;
         }, (value, error) -> { done.accept(error); if(error==null&&mapChanged!=null)mapChanged.run(); });
+    }
+    /** Display changes neither move a row to the front nor resurrect deleted stars. */
+    void updateDisplay(String id, InspectorObjectDisplay display, BiConsumer<Item,Exception> done) {
+        execute(() -> {
+            SQLiteDatabase db = database.getWritableDatabase();
+            Item saved;
+            try (Cursor cursor = db.rawQuery("SELECT payload FROM stars WHERE id=?", new String[]{id})) {
+                if (!cursor.moveToFirst()) throw new SQLiteException("Star no longer exists");
+                saved = Item.read(cursor.getString(0)).withDisplay(display);
+            }
+            ContentValues values = new ContentValues();
+            values.put("payload", saved.json());
+            if (db.update("stars", values, "id=?", new String[]{id}) != 1)
+                throw new SQLiteException("Unable to update star");
+            return saved;
+        }, (saved, error) -> {
+            done.accept(saved, error);
+            if (error == null && mapChanged != null) mapChanged.run();
+        });
     }
     /** Repeated adds preserve an existing point's name and metadata. */
     void add(Item proposed, BiConsumer<Item,Exception> done) {

@@ -486,7 +486,7 @@
     <string name="pv_fence_registered">已启用</string>
     <string name="pv_fence_failed">启动失败</string>
     <string name="pv_fence_empty">暂无可用区域</string>
-    <string name="pv_fence_empty_hint">在地图绘制中创建圆形或多边形；绘制和星标中的区域会显示在这里。</string>
+    <string name="pv_fence_empty_hint">在地图绘制中创建圆形或多边形，也可以给绘制点或星标地点设置参考半径，再到这里选择。</string>
     <string name="pv_fence_drawn">绘制</string>
     <string name="pv_fence_starred">星标</string>
     <string name="pv_fence_no_events">尚无事件</string>

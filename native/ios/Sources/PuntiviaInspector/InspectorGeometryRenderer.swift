@@ -76,6 +76,34 @@ import UIKit
         }
     }
 
+    static func range(_ id: String, point: GeoPoint, meters: Int?, selected: Bool, on map: PuntiviaMap) throws {
+        let key = id + ".range"
+        guard let meters else { try map.removeObject(key); return }
+        let center = CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
+        guard let ring = BMKCircle(center: center, radius: Double(meters)) else {
+            throw LocationProblem("invalidRadius", stage: "drawing")
+        }
+        let dark = map.view.traitCollection.userInterfaceStyle == .dark
+        try map.putProviderOverlay(key, overlay: ring, order: 1) { overlay in
+            guard let circle = overlay as? BMKCircle, let view = BMKCircleView(circle: circle) else { return nil }
+            view.isClickable = false
+            if dark {
+                view.strokeColor = selected ? UIColor(red: 0.96, green: 0.73, blue: 0.38, alpha: 0.96)
+                    : UIColor(red: 0.84, green: 0.69, blue: 0.48, alpha: 0.75)
+            } else {
+                view.strokeColor = selected ? UIColor(red: 0.69, green: 0.48, blue: 0.11, alpha: 0.91)
+                    : UIColor(red: 0.56, green: 0.44, blue: 0.21, alpha: 0.65)
+            }
+            view.fillColor = UIColor(red: 0.93, green: 0.66, blue: 0.16, alpha: selected ? 0.095 : 0.035)
+            view.lineWidth = selected ? 1.8 : 1.2
+            return view
+        }
+    }
+    static func remove(_ id: String, on map: PuntiviaMap?) throws {
+        try map?.removeObject(id)
+        try map?.removeObject(id + ".range")
+    }
+
     /// Called only when vertices change, never from map movement or location callbacks.
     static func draft(_ points: [GeoPoint], kind: InspectorDrawing.Kind, active: Int?, radius: Double? = nil, on map: PuntiviaMap, accent: UIColor) throws {
         try clearDraft(on: map)

@@ -186,7 +186,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         return point == null ? null : new InspectorPlace(point, context.name, context.address != null ? context.address : pickedAddress.address == null ? "" : pickedAddress.address, context.identifier);
     }
     void showStar(InspectorStars.Item item, boolean focus) {
-        try { tools.maps.showStar(item, focus); }
+        try { sections[0].maps.showStar(item, focus); }
         catch (RuntimeException error) { notification.show(ui.toolbar, InspectorNotification.Kind.ERROR, error.getMessage()); }
     }
     void starDisplayedPoint() {
@@ -196,7 +196,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (point == null || savingStar) return;
         String identity = context.readingIdentity();
         GeoPoint displayPoint = context.point == null ? fix.coordinate : context.point;
-        InspectorStars.Item item = new InspectorStars.Item("point:" + point.id(), "", 0, java.util.Collections.singletonList(point));
+        InspectorStars.Item item = new InspectorStars.Item("point:" + point.id(), "", 0, java.util.Collections.singletonList(point)).withDisplay(pointDisplay());
         savingStar = true; render();
         stars().add(item, (saved, error) -> {
             savingStar = false;
@@ -354,9 +354,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             if (referenceRadiusMeters == null) {
                 editRadius(true);
             } else {
-                referenceArea = checked;
-                updateArea();
-                render();
+                changeRange(referenceRadiusMeters, checked);
             }
         });
         ui.readings.star.setOnClickListener(v -> starDisplayedPoint());
@@ -648,6 +646,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (offlineMaps != null)
             offlineMaps.close();
         if (fenceTask != null) fenceTask.stop("consentWithdrawn");
+        temporaryDisplay = InspectorObjectDisplay.DEFAULT;
+        hiddenLayers.clear();
         mapPreferences.clear();
         // The runtime closes the old map synchronously when consent is withdrawn.
         closeMap();
@@ -695,7 +695,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     void beginDrawing(InspectorDrawing editor) {
         if (drawing != editor && drawing != null) drawing.hideDraft(map);
         drawing = editor; workspaceFocus = null; mapRequests.cancelFocus(); pendingFocus = null;
-        context = InspectorMapContext.device(); if (map != null) map.clearPoint();
+        context = InspectorMapContext.device(); if (map != null) map.clearPoint(); updateArea();
         if(map!=null)editor.showDraft(map);
         projectMap(); refreshDrawing(); if (map != null) map.view().requestFocus();
     }
@@ -722,6 +722,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     void refreshDrawingSelection() {
         if(context.drawing!=null){InspectorDrawing.Shape shape=context.drawing.object(context.objectID);context=shape==null?InspectorMapContext.device():InspectorMapContext.drawing(context.drawing,context.objectID,shape);}
         else if(context.star!=null)for(InspectorMapLab workspace:mapWorkspaces){String key="star."+context.star.id;InspectorDrawing.Shape shape=workspace.drawings.object(key);if(shape!=null){context=InspectorMapContext.drawing(workspace.drawings,key,shape);break;}}
+        updateArea();
         for(InspectorMapLab workspace:mapWorkspaces)workspace.drawings.renderAll(map);
         render();
     }
@@ -811,6 +812,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                         refreshDrawing(); applyWorkspaceFocus();
                         if(starMap==null)starMap=new InspectorStarMap(PuntiviaInspectorActivity.this,sections[0].maps);
                         starMap.connect(map);
+                        updateArea();
                     }
                     public void onObject(String id) {
                         if (drawing != null) { drawing.onObject(id); return; }
@@ -854,8 +856,34 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         }
 
     }
-    boolean referenceArea;
-    Integer referenceRadiusMeters;
+    final java.util.EnumSet<InspectorDrawing.Layer> hiddenLayers = java.util.EnumSet.noneOf(InspectorDrawing.Layer.class);
+    boolean layerVisible(InspectorDrawing.Layer layer) {
+        return !hiddenLayers.contains(InspectorDrawing.Layer.ALL) && !hiddenLayers.contains(layer);
+    }
+    void setLayerVisible(InspectorDrawing.Layer layer, boolean visible) {
+        if (visible) hiddenLayers.remove(layer); else hiddenLayers.add(layer);
+        if (context.shape != null && !layerVisible(InspectorDrawing.layer(context.shape.type, context.shape.star != null)))
+            context = InspectorMapContext.device();
+        updateArea();
+        refreshDrawingSelection();
+    }
+    void displayChanged(String key, boolean hidden) {
+        if (hidden && key.equals(context.objectID)) context = InspectorMapContext.device();
+        refreshDrawingSelection();
+    }
+    private InspectorObjectDisplay temporaryDisplay = InspectorObjectDisplay.DEFAULT;
+    private InspectorObjectDisplay pointDisplay() {
+        if (context.shape != null) return context.shape.display;
+        if (context.star != null) return context.star.display;
+        return context.kind == InspectorMapContext.Kind.POINT ? temporaryDisplay : InspectorObjectDisplay.DEFAULT;
+    }
+    private void syncRange() {
+        InspectorObjectDisplay value = pointDisplay();
+        referenceArea = value.rangeEnabled;
+        referenceRadiusMeters = value.rangeMeters;
+    }
+    private boolean referenceArea;
+    private Integer referenceRadiusMeters;
     String radiusLabel() { return referenceRadiusMeters == null ? "—" : referenceRadiusMeters + " m"; }
     private boolean pendingArea;
     private void editRadius(boolean enabling) {
@@ -872,7 +900,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             pendingArea = true;
             dialog.setOnDismissListener(ignored -> {
                 pendingArea = false;
-                if (!isFinishing() && !isDestroyed() && ui.readings.range.isChecked() != referenceArea)
+                if (!isFinishing() && !isDestroyed() && ui.readings.range.isEnabled() && ui.readings.range.isChecked() != referenceArea)
                     ui.readings.range.setChecked(referenceArea);
             });
         }
@@ -888,26 +916,38 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         dialog.setOnShowListener(ignored -> dialog.getButton(-1).setOnClickListener(view -> {
             Integer meters = InspectorReferenceRadius.parse(input.getText().toString()).meters;
             if (meters == null) return;
-            if (enabling) referenceArea = true;
-            setReferenceRadius(meters);
+            changeRange(meters, enabling || referenceArea);
             dialog.dismiss();
             render();
         }));
         dialog.show();
         input.requestFocus();
     }
-    void setReferenceRadius(int meters) {
-        if (meters < 1) throw new IllegalArgumentException("Radius must be positive");
-        referenceRadiusMeters = meters;
-        updateArea();
+    private void changeRange(int meters, boolean enabled) {
+        if (enabled && !layerVisible(InspectorDrawing.Layer.RANGES))
+            notification.show(ui.root, InspectorNotification.Kind.INFO, ui.s(pv_layer_range_off));
+        InspectorObjectDisplay current = pointDisplay();
+        InspectorObjectDisplay display = new InspectorObjectDisplay(current.hidden, meters, enabled);
+        if (context.shape != null && context.shape.type == 0) {
+            if (!java.util.Objects.equals(current.rangeMeters, meters) && fences().protects(context.shape.regionId)) {
+                notification.show(ui.root, InspectorNotification.Kind.ERROR, ui.s(pv_fence_locked));
+                render();
+                return;
+            }
+            context.drawing.updateDisplay(context.objectID, context.star, display, false, () -> {});
+        } else if (context.kind == InspectorMapContext.Kind.POINT && context.star == null) {
+            temporaryDisplay = display;
+            updateArea();
+        }
+        render();
     }
     private void updateArea() {
-        if (map == null)
-            return;
-        if (referenceArea && context.kind == InspectorMapContext.Kind.POINT && referenceRadiusMeters != null)
-            map.setTargetArea(context.point, referenceRadiusMeters);
-        else
-            map.clearTargetArea();
+        syncRange();
+        if (map == null) return;
+        if (context.kind == InspectorMapContext.Kind.POINT && context.star == null && referenceArea
+                && layerVisible(InspectorDrawing.Layer.RANGES))
+            geometryRenderer.range(map, InspectorGeometryRenderer.SELECTION, context.point, referenceRadiusMeters, true);
+        else map.objects.remove(InspectorGeometryRenderer.SELECTION + ".range");
     }
     private void select(GeoPoint point) { select(point, null); }
     private void select(GeoPoint point, PuntiviaMap.BasemapPlace place) {
@@ -921,6 +961,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         try {
             map.clearPoint();
             pickedAddress.clear();
+            temporaryDisplay = InspectorObjectDisplay.DEFAULT;
             context = next;
             updateArea();
             pendingFocus = new CameraFocus(point, null);
@@ -1204,6 +1245,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
 
     private void render() {
+        syncRange();
         if (!readingIdentity.equals(context.readingIdentity())) {
             readingIdentity = context.readingIdentity();
             ui.floating.scrollTo(0, 0);
@@ -1314,7 +1356,10 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             technical.add(android.util.Pair.create(pv_history_native_outcome, record.outcome));
             technical.add(android.util.Pair.create(pv_history_record_id, record.id));
         } else if (picked) {
-            if (!pendingArea && ui.readings.range.isChecked() != referenceArea) ui.readings.range.setChecked(referenceArea);
+            boolean updating = context.drawing != null && context.drawing.isChanging(context.objectID);
+            ui.readings.range.setEnabled(!updating);
+            ui.readings.radius.setEnabled(!updating);
+            if (!updating && !pendingArea && ui.readings.range.isChecked() != referenceArea) ui.readings.range.setChecked(referenceArea);
             ui.readings.radius.setText(radiusLabel());
             ui.readings.radius.setContentDescription(ui.s(pv_target_range) + " " + radiusLabel());
             if (fix != null && context.point!=null && context.point.coordinateSystem == fix.coordinate.coordinateSystem) {
@@ -1340,6 +1385,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         ui.geometryRemove.setContentDescription(ui.s(pv_remove_object));
         ui.readings.starLabel(context.star != null ? pv_unstar : pv_star, context.star != null);
         ui.readings.rangeActions.setVisibility(picked && context.point!=null && record == null ? View.VISIBLE : View.GONE);
+        ui.readings.rangeVisibility.setVisibility(layerVisible(InspectorDrawing.Layer.RANGES) ? View.GONE : View.VISIBLE);
         ui.readings.radius.setVisibility(referenceArea ? View.VISIBLE : View.GONE);
         boolean showsAddress = record == null && shown != null;
         String fullAddress = picked && context.address != null ? context.address : address.address;
