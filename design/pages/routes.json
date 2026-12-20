@@ -23,13 +23,23 @@
       "native/ios/Sources/PuntiviaInspector/InspectorMapLabPage.swift",
       "native/ios/Sources/PuntiviaInspector/InspectorRouteViews.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceTools.java",
-      "native/ios/Sources/PuntiviaInspector/InspectorPlacePicker.swift"
+      "native/ios/Sources/PuntiviaInspector/InspectorPlacePicker.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorExchange.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorExchange.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapLab.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapLab.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRouteCards.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRouteFlow.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRoutePlan.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRoutePlan.java"
     ],
     "intent": "起终点形成明确的纵向关系，方案用用时、步行与换乘组合建立可比较的阅读结构。",
     "preserve": [
       "四种出行方式、全部方案、方案切换和原始路段全部保留。",
       "线路配色遵循官方数据及既有匹配逻辑。",
-      "查询结果与地图绘制状态分别表达。"
+      "查询结果与地图绘制状态分别表达。",
+      "只旋转交换图标，反光从交换键向端点卡片内部传播。文字和箭头不随光变形。",
+      "点击方案主体在地图上查看。展开行程详情不会替用户改选路线。"
     ],
     "actions": [
       {
@@ -56,8 +66,7 @@
         ],
         "swap": {
           "label": "交换起终点",
-          "style": "secondary",
-          "icon": "arrow-left-right"
+          "style": "secondary"
         }
       },
       {
@@ -68,34 +77,60 @@
           "步行",
           "骑行",
           "驾车",
-          "公交"
+          "公共交通"
         ],
-        "selected": "公交",
+        "selected": "公共交通",
         "material": "liquid"
       },
       {
         "type": "route",
         "id": "results",
-        "title": "路线方案",
         "items": [
           {
-            "duration": "38 min",
+            "duration": "38 分钟",
             "detail": "4.8 km · 步行 820 m · 换乘 1 次",
-            "legs": [
-              "步行",
-              "地铁 1 号线",
-              "地铁 4 号线"
+            "selected": true,
+            "badges": [
+              {
+                "mode": "walk",
+                "title": "6 分钟"
+              },
+              {
+                "mode": "rail",
+                "title": "地铁 1 号线"
+              },
+              {
+                "mode": "rail",
+                "title": "地铁 4 号线"
+              },
+              {
+                "mode": "walk",
+                "title": "6 分钟"
+              }
             ]
           },
           {
-            "duration": "46 min",
+            "duration": "46 分钟",
             "detail": "5.2 km · 步行 430 m · 无换乘",
-            "legs": [
-              "步行",
-              "公交 28 路"
+            "state": "bus",
+            "badges": [
+              {
+                "mode": "walk",
+                "title": "6 分钟"
+              },
+              {
+                "mode": "bus",
+                "title": "公交 28 路"
+              },
+              {
+                "mode": "walk",
+                "title": "3 分钟"
+              }
             ]
           }
-        ]
+        ],
+        "title": "备选路线",
+        "aside": "2"
       },
       {
         "type": "actions",
@@ -104,11 +139,17 @@
           {
             "label": "移除地图上的路线",
             "style": "secondary"
-          },
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "nav-link",
+        "title": "",
+        "items": [
           {
-            "label": "使用说明",
-            "target": "nav-conditions",
-            "style": "secondary"
+            "label": "导航接入条件",
+            "target": "nav-conditions"
           }
         ]
       }
@@ -132,7 +173,7 @@
                 "步行",
                 "骑行",
                 "驾车",
-                "公交"
+                "公共交通"
               ],
               "selected": "步行",
               "material": "liquid"
@@ -142,18 +183,96 @@
             {
               "type": "route",
               "id": "results",
-              "title": "路线方案",
               "items": [
                 {
-                  "duration": "24 min",
+                  "duration": "24 分钟",
                   "detail": "1.8 km · 步行",
-                  "legs": [
-                    "湖滨路",
-                    "南山路"
-                  ],
-                  "target": "route-detail"
+                  "target": "route-detail",
+                  "state": "walk",
+                  "selected": true,
+                  "title": "湖滨路 → 南山路"
                 }
-              ]
+              ],
+              "title": "备选路线",
+              "aside": "1"
+            }
+          ]
+        }
+      },
+      {
+        "id": "bike",
+        "label": "骑行方案",
+        "replace": {
+          "mode": [
+            {
+              "type": "segments",
+              "id": "mode",
+              "title": "出行方式",
+              "items": [
+                "步行",
+                "骑行",
+                "驾车",
+                "公共交通"
+              ],
+              "selected": "骑行",
+              "material": "liquid"
+            }
+          ],
+          "results": [
+            {
+              "type": "route",
+              "id": "results",
+              "items": [
+                {
+                  "duration": "32 分钟",
+                  "detail": "7.9 km · 骑行",
+                  "target": "route-detail",
+                  "state": "bike",
+                  "selected": true,
+                  "title": "湖滨路 → 环城北路 → 杭州东站"
+                }
+              ],
+              "title": "备选路线",
+              "aside": "1"
+            }
+          ]
+        }
+      },
+      {
+        "id": "drive",
+        "label": "驾车方案",
+        "replace": {
+          "mode": [
+            {
+              "type": "segments",
+              "id": "mode",
+              "title": "出行方式",
+              "items": [
+                "步行",
+                "骑行",
+                "驾车",
+                "公共交通"
+              ],
+              "selected": "驾车",
+              "material": "liquid"
+            }
+          ],
+          "results": [
+            {
+              "type": "route",
+              "id": "results",
+              "items": [
+                {
+                  "duration": "22 分钟",
+                  "detail": "9.4 km · 驾车",
+                  "target": "route-detail",
+                  "state": "drive",
+                  "selected": true,
+                  "title": "湖滨路 → 环城北路 → 杭州东站"
+                }
+              ],
+              "title": "备选路线",
+              "aside": "1"
             }
           ]
         }
@@ -170,7 +289,8 @@
               "detail": "按出行方式查询路线。"
             }
           ],
-          "route-footer": []
+          "route-footer": [],
+          "nav-link": []
         }
       },
       {
@@ -186,7 +306,8 @@
               "tone": "info"
             }
           ],
-          "route-footer": []
+          "route-footer": [],
+          "nav-link": []
         }
       },
       {
@@ -200,7 +321,9 @@
               "text": "没有找到可用方案",
               "detail": "调整地点或出行方式。"
             }
-          ]
+          ],
+          "nav-link": [],
+          "route-footer": []
         }
       },
       {
@@ -214,6 +337,58 @@
               "text": "方案已取得，地图绘制失败",
               "detail": "保留全部方案与原始路段，可继续查看详情。",
               "tone": "warning"
+            }
+          ],
+          "nav-link": [],
+          "results": [
+            {
+              "type": "route",
+              "id": "results",
+              "items": [
+                {
+                  "duration": "38 分钟",
+                  "detail": "4.8 km · 步行 820 m · 换乘 1 次",
+                  "badges": [
+                    {
+                      "mode": "walk",
+                      "title": "6 分钟"
+                    },
+                    {
+                      "mode": "rail",
+                      "title": "地铁 1 号线"
+                    },
+                    {
+                      "mode": "rail",
+                      "title": "地铁 4 号线"
+                    },
+                    {
+                      "mode": "walk",
+                      "title": "6 分钟"
+                    }
+                  ]
+                },
+                {
+                  "duration": "46 分钟",
+                  "detail": "5.2 km · 步行 430 m · 无换乘",
+                  "state": "bus",
+                  "badges": [
+                    {
+                      "mode": "walk",
+                      "title": "6 分钟"
+                    },
+                    {
+                      "mode": "bus",
+                      "title": "公交 28 路"
+                    },
+                    {
+                      "mode": "walk",
+                      "title": "3 分钟"
+                    }
+                  ]
+                }
+              ],
+              "title": "备选路线",
+              "aside": "2"
             }
           ]
         }
@@ -233,9 +408,8 @@
         }
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "原生构图 · 待真机评审",
-    "intro": "",
+    "context": "工具 / 路线规划",
+    "review": "原生构图 · 双端",
     "adaptation": "journey",
     "flex": [
       "地名过长允许换行，连接线的端点仍对齐两行中心。交换入口跟随两个端点。",
@@ -248,8 +422,8 @@
     "group": "routes",
     "coverage": "routes",
     "parent": "routes",
-    "layout": "editorial",
-    "tab": "tools",
+    "layout": "sheet",
+    "tab": null,
     "native": {
       "android": [],
       "ios": []
@@ -263,32 +437,43 @@
       "native/ios/Sources/PuntiviaInspector/InspectorRouteViews.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapLab.java",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRouteCards.java",
-      "native/ios/Sources/PuntiviaInspector/InspectorMapLab.swift"
+      "native/ios/Sources/PuntiviaInspector/InspectorMapLab.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceTools.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRouteFlow.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRoutePlan.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRoutePlan.java"
     ],
-    "intent": "行程总量在前，各段时间与换乘按发生顺序相连。具体说明留在对应路段旁。",
+    "intent": "方案主体负责地图预览，行程详情单独在抽屉查看。先读耗时、换乘和里程，沿连续的路段线核对各站、步行和原始信息。",
     "preserve": [
       "每段的起终点、站数、换乘和同段备选线路可读。",
       "未提供的时长显示未提供，不补零。",
       "地图预览后只在所选方案展示原始折线统计。供应商里程另列，缺段不补线，只有锚点时明确无法量测。"
     ],
-    "actions": [
-      {
-        "label": "在地图查看",
-        "target": "map-route",
-        "style": "primary"
-      }
-    ],
+    "actions": [],
     "blocks": [
       {
-        "type": "readout",
+        "type": "trip",
         "id": "summary",
-        "title": "湖滨公园 → 杭州东站",
-        "values": [
-          "38"
-        ],
-        "unit": "min",
+        "duration": "38 分钟",
         "detail": "4.8 km · 步行 820 m · 换乘 1 次",
-        "material": "jade"
+        "badges": [
+          {
+            "mode": "walk",
+            "title": "6 分钟"
+          },
+          {
+            "mode": "rail",
+            "title": "地铁 1 号线"
+          },
+          {
+            "mode": "rail",
+            "title": "地铁 4 号线"
+          },
+          {
+            "mode": "walk",
+            "title": "6 分钟"
+          }
+        ]
       },
       {
         "type": "timeline",
@@ -319,15 +504,13 @@
       {
         "type": "rows",
         "id": "native-legs",
-        "title": "SDK 原始路段信息",
+        "title": "",
         "items": [
           {
-            "label": "同段其他可乘线路",
-            "value": "按 SDK 方案展开"
-          },
-          {
-            "label": "所选方案",
-            "value": "方案 01"
+            "label": "SDK 原始路段信息",
+            "target": "route-detail",
+            "mode": "choice",
+            "state": "source"
           }
         ]
       }
@@ -393,16 +576,261 @@
             }
           ]
         }
+      },
+      {
+        "id": "source",
+        "label": "展开原始路段",
+        "replace": {
+          "native-legs": [
+            {
+              "type": "rows",
+              "id": "native-legs",
+              "title": "",
+              "items": [
+                {
+                  "label": "SDK 原始路段信息",
+                  "target": "route-detail",
+                  "mode": "choice",
+                  "expanded": true
+                },
+                {
+                  "label": "1. 步行 · 420 m",
+                  "hint": "步行至龙翔桥站"
+                },
+                {
+                  "label": "2. 地铁 1 号线",
+                  "hint": "龙翔桥 → 近江"
+                },
+                {
+                  "label": "3. 地铁 4 号线",
+                  "hint": "近江 → 火车东站"
+                },
+                {
+                  "label": "4. 步行 · 400 m",
+                  "hint": "步行至终点"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "bus",
+        "label": "公交 28 路",
+        "replace": {
+          "summary": [
+            {
+              "type": "trip",
+              "id": "summary",
+              "duration": "46 分钟",
+              "detail": "5.2 km · 步行 430 m · 无换乘",
+              "badges": [
+                {
+                  "mode": "walk",
+                  "title": "6 分钟"
+                },
+                {
+                  "mode": "bus",
+                  "title": "公交 28 路"
+                },
+                {
+                  "mode": "walk",
+                  "title": "3 分钟"
+                }
+              ]
+            }
+          ],
+          "legs": [
+            {
+              "type": "timeline",
+              "id": "legs",
+              "items": [
+                {
+                  "time": "01",
+                  "label": "步行至车站",
+                  "detail": "260 m"
+                },
+                {
+                  "time": "02",
+                  "label": "公交 28 路",
+                  "detail": "乘坐 8 站"
+                },
+                {
+                  "time": "03",
+                  "label": "步行至终点",
+                  "detail": "170 m"
+                }
+              ]
+            }
+          ],
+          "native-legs": [
+            {
+              "type": "rows",
+              "id": "native-legs",
+              "title": "",
+              "items": [
+                {
+                  "label": "SDK 原始路段信息",
+                  "mode": "choice"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "walk",
+        "label": "步行",
+        "replace": {
+          "summary": [
+            {
+              "type": "trip",
+              "id": "summary",
+              "duration": "24 分钟",
+              "detail": "1.8 km · 步行"
+            }
+          ],
+          "legs": [
+            {
+              "type": "timeline",
+              "id": "legs",
+              "items": [
+                {
+                  "time": "01",
+                  "label": "湖滨路",
+                  "detail": "步行"
+                },
+                {
+                  "time": "02",
+                  "label": "南山路",
+                  "detail": "步行"
+                }
+              ]
+            }
+          ],
+          "native-legs": [
+            {
+              "type": "rows",
+              "id": "native-legs",
+              "title": "",
+              "items": [
+                {
+                  "label": "SDK 原始路段信息",
+                  "mode": "choice"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "bike",
+        "label": "骑行",
+        "replace": {
+          "summary": [
+            {
+              "type": "trip",
+              "id": "summary",
+              "duration": "32 分钟",
+              "detail": "7.9 km · 骑行"
+            }
+          ],
+          "legs": [
+            {
+              "type": "timeline",
+              "id": "legs",
+              "items": [
+                {
+                  "time": "01",
+                  "label": "湖滨路",
+                  "detail": "骑行"
+                },
+                {
+                  "time": "02",
+                  "label": "环城北路",
+                  "detail": "骑行"
+                },
+                {
+                  "time": "03",
+                  "label": "杭州东站",
+                  "detail": "骑行"
+                }
+              ]
+            }
+          ],
+          "native-legs": [
+            {
+              "type": "rows",
+              "id": "native-legs",
+              "title": "",
+              "items": [
+                {
+                  "label": "SDK 原始路段信息",
+                  "mode": "choice"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "drive",
+        "label": "驾车",
+        "replace": {
+          "summary": [
+            {
+              "type": "trip",
+              "id": "summary",
+              "duration": "22 分钟",
+              "detail": "9.4 km · 驾车"
+            }
+          ],
+          "legs": [
+            {
+              "type": "timeline",
+              "id": "legs",
+              "items": [
+                {
+                  "time": "01",
+                  "label": "湖滨路",
+                  "detail": "驾车"
+                },
+                {
+                  "time": "02",
+                  "label": "环城北路",
+                  "detail": "驾车"
+                },
+                {
+                  "time": "03",
+                  "label": "杭州东站",
+                  "detail": "驾车"
+                }
+              ]
+            }
+          ],
+          "native-legs": [
+            {
+              "type": "rows",
+              "id": "native-legs",
+              "title": "",
+              "items": [
+                {
+                  "label": "SDK 原始路段信息",
+                  "mode": "choice"
+                }
+              ]
+            }
+          ]
+        }
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "原生构图 · 待真机评审",
-    "intro": "",
+    "context": "路线规划 / 行程详情",
+    "review": "行程详情 · 双端",
     "adaptation": "journey"
   },
   {
     "id": "nav-conditions",
-    "title": "路线使用说明",
+    "title": "导航接入条件",
     "group": "routes",
     "coverage": "routes",
     "parent": "routes",
@@ -462,9 +890,8 @@
         "replace": {}
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "原生构图 · 待真机评审",
-    "intro": "",
+    "context": "路线规划 / 导航接入条件",
+    "review": "原生构图 · 双端",
     "adaptation": "journey"
   }
 ]

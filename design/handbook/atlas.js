@@ -4,7 +4,6 @@
   const pages = JSON.parse(document.getElementById('atlas-data').textContent);
   const atlas = document.getElementById('page-atlas');
   const book = document.getElementById('book-layout');
-  const glass = document.getElementById('glass-lab');
   const mount = document.getElementById('screen-mount');
   const catalogToggle = document.getElementById('catalog-toggle');
   function expandCatalog(open) {
@@ -41,40 +40,69 @@
     const size = shown && shown < Number(preferences.width) ? shown + ' LU · 适应窗口' : preferences.width + ' LU';
     setText('stage-size', size + ' · ' + fields.platform.selectedOptions[0].textContent);
   }
-  new ResizeObserver(updateSize).observe(mount);
-  function setHash(id, state, replace = false) {
+  function fitHeader(bar) {
+    bar.classList.remove('folded');
+    const title = bar.querySelector('h2');
+    bar.classList.toggle('folded', title.scrollWidth > title.clientWidth + 1 || bar.scrollWidth > bar.clientWidth + 1);
+  }
+  function fitSearch() {
+    const text = mount.querySelector('.search-map span');
+    if (!text) return;
+    text.textContent = '搜索地点或地址';
+    if (text.scrollWidth > text.clientWidth + 1) text.textContent = '搜索';
+  }
+  let lastWidth;
+  new ResizeObserver(() => {
+    updateSize();
+    if (mount.clientWidth === lastWidth) return;
+    lastWidth = mount.clientWidth;
+    fitSearch();
+    const bar = mount.querySelector('.page-toolbar');
+    if (bar) fitHeader(bar);
+  }).observe(mount);
+  function setHash(id, state, replace = false, subject = history.state?.subject) {
     const query = new URLSearchParams({...preferences, state});
     const hash = '#page/' + id + '?' + query;
-    const stateData = {atlasTrail: [...trail]};
+    const stateData = {atlasTrail: [...trail], subject};
     if (replace || location.hash === hash) history.replaceState(stateData, '', hash);
     else history.pushState(stateData, '', hash);
     render();
   }
-  function go(id, {back = false, catalog = false} = {}) {
+  function go(id, {back = false, catalog = false, state = null, subject = null} = {}) {
     if (!pages[id]) return;
     if (catalog) {
       trail.length = 0;
       expandCatalog(false);
     }
     else if (back || trail.at(-1) === id) trail.pop();
+    else if (['offline-remove','object-delete','object-rename'].includes(current) && trail.includes(id))
+      trail.length = trail.lastIndexOf(id);
     else if (current && current !== id) trail.push(current);
     pendingNavigation = true;
-    setHash(id, remembered.get(id) || 'default');
+    setHash(id, state || (back && remembered.get(id)) || 'default', false, subject);
+  }
+  function applyBlocks(content, state, pageId) {
+    for (const [id, html] of Object.entries(state.replace)) {
+      const target = content.querySelector('[data-block="' + id + '"]');
+      if (!target) throw new Error('Missing state block ' + pageId + '/' + id);
+      const fragment = document.createElement('template'); fragment.innerHTML = html;
+      target.replaceWith(fragment.content);
+    }
   }
   function render() {
     const parsed = route();
-    if (!pendingNavigation) trail.splice(0, trail.length, ...(history.state?.atlasTrail || []));
+    if (!pendingNavigation) trail.splice(0, trail.length, ...(history.state?.atlasTrail || []).filter(key => pages[key]));
     const isAtlas = !!parsed;
-    const isGlass = location.hash === '#glass';
-    const view = isGlass ? 'glass' : isAtlas ? 'atlas' : 'book';
-    atlas.hidden = !isAtlas; book.hidden = isAtlas || isGlass; glass.hidden = !isGlass;
+    const view = isAtlas ? 'atlas' : 'book';
+    atlas.hidden = !isAtlas; book.hidden = isAtlas;
     document.body.dataset.view = view;
     document.querySelectorAll('[data-view-link]').forEach(link => {
       if (link.dataset.viewLink === view) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     });
-    if (isGlass) { document.title = 'Puntivia · 液态玻璃样板'; window.scrollTo({top:0, behavior:'instant'}); return; }
     if (!isAtlas) {
+      current = null;
+      trail.length = 0;
       document.title = 'Puntivia · 光学图志视觉规范';
       const anchor = document.getElementById(location.hash.slice(1));
       if (anchor && book.contains(anchor)) requestAnimationFrame(() => anchor.scrollIntoView({block:'start', behavior:'instant'}));
@@ -83,6 +111,7 @@
     if (!pages[parsed.id]) {
       current = null;
       previewToggle.querySelector('span').textContent = '没有可预览的页面';
+      document.getElementById('atlas-parent').hidden = true;
       setText('atlas-title', '未找到这个页面');
       setText('atlas-review', '');
       setText('atlas-breadcrumb', parsed.id);
@@ -114,26 +143,29 @@
     remembered.set(page.id, state.id);
     mount.replaceChildren(document.getElementById('screen-' + page.id).content.cloneNode(true));
     const screen = mount.querySelector('.screen');
-    const content = screen.querySelector('.active-content');
-    for (const [id, html] of Object.entries(state.replace)) {
-      const target = content.querySelector('[data-block="' + id + '"]');
-      if (!target) throw new Error('Missing state block ' + page.id + '/' + id);
-      const fragment = document.createElement('template'); fragment.innerHTML = html;
-      target.replaceWith(fragment.content);
-    }
-    const plane = screen.querySelector(':scope > .map-plane');
-    const geometry = content.querySelector('.geometry-preview svg');
-    if (plane && geometry) plane.append(geometry);
+    const content = screen.querySelector('.active-content:not(.scene-underlay *)');
+    applyBlocks(content, state, page.id);
     if (Object.hasOwn(state, 'actions')) screen.querySelector(':scope > .page-toolbar [data-header-actions], .sheet-surface > [data-header-actions], .dialog-surface > [data-header-actions]').innerHTML = state.actions;
     // Hidden controls must be excluded from optical capture as well as hit testing.
     if (page.id === 'map' && state.id === 'privacy') {
       screen.querySelectorAll('[data-requires-map]').forEach(el => { el.hidden = true; });
+    }
+    const subject = history.state?.subject;
+    if (subject) {
+      const label = {
+        'offline-city': '.sheet-title h2',
+        'object-menu': '.sheet-title h2',
+        'object-rename': '.active-content [data-block="name"] .field-value',
+        'offline-remove': '.active-content [data-block="subject"] .page-note',
+      }[page.id];
+      if (label) screen.querySelector(label).textContent = subject;
     }
     screen.dataset.state = state.id;
     screen.dataset.appearance = preferences.appearance;
     screen.dataset.device = preferences.platform;
     screen.dataset.accent = preferences.accent;
     screen.style.setProperty('--text-scale', preferences.text);
+    screen.querySelectorAll('[data-inherited-appearance]').forEach(el => { el.textContent = preferences.appearance === 'dark' ? '深色' : '浅色'; });
     screen.querySelectorAll('[data-current-accent]').forEach(el=>{el.textContent=fields.accent.selectedOptions[0].textContent;});
     screen.querySelectorAll('[data-accent-selection] .page-choice').forEach(el=>{el.classList.toggle('selected',el.dataset.choiceAccent===preferences.accent);});
     screen.querySelectorAll('[data-platform]').forEach(el => { el.hidden = el.dataset.platform !== preferences.platform; });
@@ -144,31 +176,81 @@
         link.removeAttribute('data-open-page');
       });
     }
+    for (const scene of screen.querySelectorAll('.map-scene')) {
+      const display = scene.querySelector('.map-display');
+      if (display) scene.prepend(display);
+    }
+    fitSearch();
+    document.fonts.ready.then(() => { if (screen.isConnected) fitSearch(); });
+    screen.querySelectorAll('[data-optical-selector="state"] .page-choice').forEach(item => {
+      item.tabIndex = 0;
+      item.setAttribute('role', 'button');
+      item.setAttribute('aria-pressed', String(item.classList.contains('selected')));
+    });
     const caller = trail.at(-1);
+    const parent = pages[caller] ? caller : page.parent;
+    const backLink = document.getElementById('atlas-parent');
+    backLink.hidden = !parent;
+    if (parent) {
+      backLink.textContent = '← 返回' + pages[parent].title;
+      backLink.dataset.openPage = parent;
+      backLink.href = '#page/' + parent;
+    }
     if (caller && pages[caller]) {
-      const shared = ['place-picker','coordinate-source','history-filter','history-record','history-configuration','history-raw','history-extras','request-detail','host-request-picker'].includes(page.id);
-      screen.querySelectorAll('[data-context-back]').forEach(link => {
+      const underlay = screen.querySelector('.scene-underlay');
+      const origin = pages[caller];
+      if (underlay && !['sheet','dialog'].includes(origin.layout)) {
+        const template = document.getElementById('screen-' + caller).content.cloneNode(true);
+        const variant = origin.variants.find(v => v.id === remembered.get(caller));
+        if (variant) applyBlocks(template.querySelector('.active-content'), variant, caller);
+        const scene = template.querySelector('.map-scene');
+        const content = template.querySelector('.active-content');
+        if (scene) {
+          scene.querySelector('.page-dock')?.remove();
+          underlay.replaceChildren(scene);
+        } else {
+          const heading = document.createElement('div');
+          heading.className = 'parent-caption';
+          heading.textContent = origin.displayTitle || origin.title;
+          underlay.replaceChildren(heading, ...Array.from(content.children).slice(0, 3));
+        }
+        underlay.querySelectorAll('[data-optical]').forEach(node => node.removeAttribute('data-optical'));
+        underlay.querySelectorAll('[data-platform]').forEach(node => { node.hidden = node.dataset.platform !== preferences.platform; });
+        for (const display of underlay.querySelectorAll('.map-display')) display.closest('.map-scene').prepend(display);
+      }
+      const shared = ['history-menu','object-layers','place-picker','coordinate-source','history-filter','history-record','request-detail','host-request-picker'].includes(page.id);
+      screen.querySelectorAll('[data-context-back]:not(.scene-underlay *)').forEach(link => {
         link.dataset.openPage = caller;
         link.href = '#page/' + caller;
-        link.querySelector('span').textContent = pages[caller].title;
+        const label = pages[caller].navTitle || pages[caller].title;
+        link.setAttribute('aria-label', '返回' + label);
+        const caption = screen.querySelector('[data-parent-name]');
+        if (caption) caption.textContent = label;
       });
-      if (shared) screen.querySelectorAll('[data-open-page]').forEach(link => {
+      if (shared) screen.querySelectorAll('[data-open-page]:not(.scene-underlay *)').forEach(link => {
         if (link.dataset.openPage === page.parent) { link.dataset.openPage = caller; link.href = '#page/' + caller; link.dataset.contextBack = ''; }
       });
     }
     document.querySelector('.atlas-stage').style.setProperty('--preview-width', preferences.width + 'px');
     previewToggle.querySelector('span').textContent = [state.label, fields.platform.selectedOptions[0].textContent, fields.appearance.selectedOptions[0].textContent].join(' · ');
     updateSize();
+    // The fixed header has two independent groups. Move the whole command group
+    // onto the next line if the translated title and the actions cannot coexist.
+    const bar = screen.querySelector(':scope > .page-toolbar');
+    if (bar) {
+      fitHeader(bar);
+      document.fonts.ready.then(() => { if (bar.isConnected) fitHeader(bar); });
+    }
     setText('atlas-breadcrumb', page.groupTitle + ' / ' + page.id);
     setText('atlas-title', page.title);
     setText('atlas-review', page.review.replace(' · ', '\n'));
     const stateNote = parsed.options.state && parsed.options.state !== state.id ? ' · 当前平台没有此状态，显示默认示例。' : '';
     const accentNote=unavailableAccent?' · 链接中的主题已不可用，当前显示默认主题。':'';
-    setText('atlas-context', page.context+stateNote+accentNote);
+    setText('atlas-context', [page.context, state.note, stateNote, accentNote].filter(Boolean).join(' · '));
     setText('atlas-intent', page.intent);
     list('atlas-preserve', page.preserve); list('atlas-flex', page.flex);
     const native = ['android','ios'].filter(k => page.native[k].length).map(k => (k === 'ios' ? 'iOS' : 'Android') + ' · ' + page.native[k].join(', '));
-    setText('atlas-native', native.length ? native.join(' / ') : '现有页面的展开、选择或上下文状态，不新增功能。');
+    setText('atlas-native', native.length ? native.join(' / ') : '由所在页面承载的上下文或操作状态。');
     const designFiles = ['design/' + page.source];
     if (page.adaptation) designFiles.push('design/pages/adaptations.json · ' + page.adaptation);
     list('atlas-sources', [...designFiles, ...page.sources]);
@@ -185,13 +267,46 @@
     pendingNavigation = false;
     document.dispatchEvent(new Event('handbook:render'));
   }
+  const selections = {
+    'place-picker':['default','stars','coordinates'],
+    search:['default','city'],
+    routes:['walk','bike','drive','default'],
+  };
+  mount.addEventListener('handbook:select', event => {
+    const next = selections[current]?.[event.detail];
+    if (!next || event.target.closest('.scene-underlay')) return;
+    const keyboard = event.target.contains(document.activeElement);
+    setHash(current, next, true);
+    if (keyboard) mount.querySelector('.segment-control .selected')?.focus({preventScroll:true});
+  });
   document.addEventListener('click', event => {
+    const fold = event.target.closest('[data-fold-card]');
+    if (fold) {
+      event.preventDefault();
+      const detail = fold.closest('.map-card, .map-reading-surface')?.querySelector('.map-details');
+      if (detail) {
+        detail.hidden = !detail.hidden;
+        fold.firstChild.textContent = detail.hidden ? '详情' : '收起';
+        fold.setAttribute('aria-expanded', String(!detail.hidden));
+      }
+      return;
+    }
+    const accent = event.target.closest('[data-choice-accent]');
+    if (accent && current==='preference-accent') {
+      preferences.accent = accent.dataset.choiceAccent;
+      go('preferences', {back:true});
+      return;
+    }
     const link = event.target.closest('[data-open-page], [data-catalog-page]');
     if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     if (link.getAttribute('aria-disabled') === 'true') return;
     const id = link.dataset.openPage || link.dataset.catalogPage;
-    go(id, {catalog: !!link.dataset.catalogPage || !!link.closest('.page-dock'), back: link.hasAttribute('data-context-back')});
+    const inherit = (current === 'object-menu' && id === 'object-rename')
+      || (current === 'offline-city' && id === 'offline-remove');
+    const subject = link.dataset.subject || (inherit ? history.state?.subject : null)
+      || (current === 'map-draw' && id === 'object-rename' ? mount.querySelector('.draft-title strong')?.textContent : null);
+    go(id, {subject, state:link.dataset.openState, catalog: !!link.dataset.catalogPage || !!link.closest('.page-dock'), back: link.hasAttribute('data-context-back')});
   });
   for (const [key, control] of Object.entries(fields)) {
     control.addEventListener('change', () => {

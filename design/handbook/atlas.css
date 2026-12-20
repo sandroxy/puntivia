@@ -1,4 +1,4 @@
-/* The atlas frame is documentation UI; .screen contains the product proposal. */
+/* The atlas frame is documentation UI; .screen contains the native reference. */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .book-modes{display:flex;gap:8px;margin-left:auto;white-space:nowrap}.book-modes a{font-size:12px;padding:8px 13px;border-radius:5px;text-decoration:none}.book-modes a[aria-current]{background:#203c33;color:#f2eee0}.book-actions{margin-left:0}body[data-view="atlas"] .book-actions{display:none}
 #page-atlas{display:grid;grid-template-columns:244px minmax(0,1fr);max-width:1700px;margin:auto}
@@ -37,3 +37,6 @@ html{scroll-padding-top:calc(var(--book-bar-height,70px) + 16px)}
   .atlas-controls select{max-width:min(190px,80vw)}
   .atlas-stage .stage-caption{margin-bottom:8px}
 }
+
+#atlas-parent{display:inline-block;padding-block:8px;color:var(--book-muted);font-size:12px;text-underline-offset:4px}
+#atlas-parent[hidden]{display:none}

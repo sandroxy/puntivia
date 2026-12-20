@@ -1,0 +1,23 @@
+/* The row and each accessory are siblings. A short label must never shrink a target. */
+.screen :is(.object-item,.vertex-item){display:flex;align-items:stretch;min-height:52px}
+.object-item+.object-item{border-top:var(--hairline)}
+:is(.object-item,.vertex-item)>a:first-child{display:flex;align-items:center;gap:9px;min-width:0;flex:1;font-size:calc(15px*var(--text-scale));line-height:1.4;padding:13px 0;font-weight:500}
+.object-item .object-outline{height:32px;width:24px;flex:none;color:var(--etch)}
+:is(.object-item,.vertex-item) small{display:block;color:var(--secondary);margin-top:4px;font-weight:400;font-size:calc(13px*var(--text-scale));white-space:pre-line}
+.screen :is(.object-item,.vertex-item)>:not(:first-child){display:grid;place-items:center;width:48px;min-height:48px;padding:0;flex:none;background:none;border:0;color:var(--action)}
+.screen[data-device=android] .object-item>:not(:first-child){color:var(--ink)}
+.screen .object-item>button.subdued{color:var(--secondary);opacity:.78}
+.screen .vertex-item>a:first-child{display:block}
+.screen .vertex-item>button,.object-menu a:last-child{color:var(--danger)}
+.slot-link{display:flex;align-items:center;gap:10px;color:var(--action);min-height:48px;padding-block:6px;line-height:1.35;font-size:calc(13px*var(--text-scale));font-weight:600;text-align:center}
+.slot-link span{display:flex;align-items:center;gap:5px}
+.slot-link .icon{height:14px;width:14px}
+.slot-link:before,.slot-link:after{content:"";flex:1;min-width:12px;border-top:var(--hairline)}
+.object-menu a{display:flex;align-items:center;gap:12px;min-height:52px;font-weight:500}
+.object-menu a+a{border-top:var(--hairline)}
+.screen :is(.object-item,.vertex-item,.object-menu)>:active,.slot-link:active{background:color-mix(in srgb,var(--pressedFill) 55%,transparent)}
+.screen[data-group=objects] .actions>.page-actions>.page-action{width:100%}
+.screen[data-page=object-kind] .page-row .row-end{display:none}
+.screen [data-block=layers]{margin-top:12px}
+.screen .page-row[aria-disabled=true]{opacity:.45}
+@container(max-width:350px){.object-item small{font-size:12px}}

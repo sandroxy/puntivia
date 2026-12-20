@@ -1,53 +1,37 @@
-# Puntivia 视觉设计系统
+# Puntivia 光学图志
 
-**光学图志 · Optical Atlas**
+[English](README-EN.md) · [系统与原生版本](system.json) · [逐页资料](pages/README.md) · [许可](assets/README.md)
 
-一台有地图册气质的光学测绘仪。版本与评审进度见 `system.json`。以工具首页为构图参照，整册明暗外观、强调色与页面组合进入评审。双端原生已接入四个页签、宿主入口与子任务的视觉规则。图册按页区分专用构图、共享面板和宿主状态。各状态的实机效果仍待核对。
+[打开离线手册](build/index.html)。首次使用请先构建。图册与规范手册共用一个入口，可搜索页面、切换平台、状态、主题、外观、宽度和字号。手机上通过目录和“调整预览”切换。
 
-## 当前交付
+## 使用
 
-正式手册的可视化入口是 `.build/design-handbook/index.html`，可直接在浏览器离线打开。规则、组件与逐页面效果在同一入口查看；示例内容不代表真实设备读数。
+- 从 [地图选点](build/index.html#page/map-selected)、[多边形插入](build/index.html#page/map-draw?state=insert)、[路线规划](build/index.html#page/routes)、[定位记录](build/index.html#page/history-record) 或 [设置](build/index.html#page/settings) 查看页面。
+- 从 [规范手册](build/index.html#cover) 查看颜色、排版、组件、工作流、原生对应和校验方法。组件取自页面块，说明入口链接回图册。
+- 原生代码决定业务与交互。手册使用中文示意数据、离线矢量底图和浏览器材料预览。长页面完整展开，底栏绘在末端。手册不发起定位、下载、上传或产品操作。
 
-打开后从工具首页出发。建议依次查看定位参数的待应用与下次启动、行程详情中的供应商里程与原始折线、请求详情中的轨迹回看与采样不足、历史与无坐标记录、地图等待与选点、离线下载、权限撤回。切换明暗和平台时可保留页面，比较相同任务的不同表达。
+## 构建
 
-当前图册包括 **144 个页面及子状态、347 个状态视图**，覆盖 Android 49 个与 iOS 44 个原生页面枚举，以及地图上下文、抽屉和确认框。切换平台、状态、宽度、文字大小、明暗和主题色可核对构图理由、必须保持的关系和允许变化的范围。示例数据用于视觉核对，功能与设备验收仍以实际产品为准。详见[逐页维护](pages/README.md)。
-
-同一 HTML 的“玻璃样板”入口（`#glass`）提供参考 Fluvetro 的深浅底栏、实时背景折射、按压与拖动透镜、三种受控背景和实底对照。逐页图册已将同一配方用于底栏、地图浮动控件、搜索入口与重要任务切换；读数、表单、列表和长抽屉使用稳定衬底。Android 可选用 Fluvetro 为普通页面和地图底栏取景。默认构建及取景不可用时使用实底。iOS 按系统版本与透明度偏好选用材质。其余位置以[平台映射](implementation/platforms.md)为准。采用范围与理由见[液态玻璃的使用边界](components/glass-placement.md)，配方与来源见 [glass-optics.json](tokens/glass-optics.json)。
-
-- [设计原则](foundations/intent.md)：视觉语言与功能边界。
-- [配色与强调](foundations/accents.md)：工具首页与定位参数的完整深浅页面、配方与评审范围。
-- [设计变量](tokens/optical-atlas.tokens.json)：颜色、尺寸、时间和材料参数。
-- [页面覆盖](patterns/coverage.json)：原生枚举与地图上下文的对应关系。
-- [逐页面源与维护方式](pages/README.md)：完整页面、状态、代码依据与退役规则。
-- [平台映射](implementation/platforms.md)、[验收与维护](implementation/validation.md)：原生实现与视觉差异的处理。
-
-## 生成与检查
-
-需要 Python 3.10 或更高版本，以及 Node.js 24 或更高版本与 npm。构建器读取设计源和原生页面定义，不修改应用实现。
+在仓库根目录使用 Python 3.10 或更新版本、Node.js 和 npm。首次或依赖改变时准备本地依赖。
 
 ```sh
 python3 -m venv .build/design-handbook-tools
 .build/design-handbook-tools/bin/python -m pip install -r design/handbook/requirements.txt
 python3 design/handbook/dependencies.py
+```
+
+日常校验与生成使用同一组命令。
+
+```sh
 .build/design-handbook-tools/bin/python design/handbook/build.py --check
 .build/design-handbook-tools/bin/python design/handbook/build.py
 ```
 
-浏览器依赖通过锁文件安装在 `.build/design-handbook-webdeps/`，仅用于手册构建。html2canvas-pro 在内存中采样当前手册内容；不会生成或保存页面截图。生成的 HTML 内置采样器与光学程序，离线浏览不需要网络。
+打开 `design/build/index.html`。离线转移时连同相邻的 `assets` 目录保留。构建产物被 Git 忽略，固定目录只保留当前输出。Markdown、JSON、渲染代码和必要许可随项目维护。无需保存 PDF、截图集、录屏或逐版本导出包。
 
-## 一套持续维护的依据
+## 同步
 
-| 内容 | 权威来源 |
-| --- | --- |
-| 意图、组件语义、适配条件 | 本目录 Markdown |
-| 可度量的设计值 | `tokens/optical-atlas.tokens.json` |
-| 逐页面内容、状态、设计关系与来源 | `pages/` |
-| 渲染与共享组件 | `handbook/` |
-| 实际使用的字体与图标 | `assets/`，许可见 [素材说明](assets/README.md) |
-| 当前可浏览结果 | `.build/design-handbook/`，可重建，不加入 Git |
-
-采纳新的设计细节时，同步修改规范、变量或页面源。运行数据、文案长度、SDK 地图与平台字体差异按页面的适配条件处理。实现偏差不自动升级为规范。
-
-版本号说明当前依据，不创建旧版本副本。持续维护当前 HTML 及必需资源，不维护 PDF、截图或 ZIP 图册。**已贴给用户确认的当轮评审图保留到用户查看并明确反馈，在处理下一轮时清理并按需替换；未交付的测试图用后即删。** 具体保留位置与状态见[评审图的保留](implementation/validation.md)。文本历史由 Git 管理，不将可再生的大文件加入历史。
-
-源目录不保存调查记录、聊天记录、机器路径、凭据或临时测试输出。
+1. 比较原生实现与 `system.json` 对应的原生基线。按 [更新规则](implementation/validation.md) 复核页面、变体、组件和本地化内容。
+2. 同步 [覆盖索引](patterns/coverage.json)、页面数据和 [变量](tokens/optical-atlas.tokens.json)。原生版本指向所核对的代码提交。
+3. 原生输入发生变化且复核完毕时，运行 `.build/design-handbook-tools/bin/python design/handbook/build.py --accept-source-review` 更新摘要，然后再校验和构建。
+4. 打开页面核对渲染。设备证据单列。移除退役入口、关联样例和无用资源，历史可从 Git 查阅。

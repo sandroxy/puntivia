@@ -31,8 +31,6 @@
       "native/ios/Sources/PuntiviaInspector/PuntiviaInspectorController.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDock.java",
       "native/ios/Sources/PuntiviaInspector/InspectorDock.swift",
-      "native/android/puntivia-inspector/src/standard/java/com/sandrox/puntivia/inspector/InspectorDockOwner.java",
-      "native/android/puntivia-inspector/src/fluvetro/java/com/sandrox/puntivia/inspector/InspectorDockOwner.java",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorToolLayout.java",
       "native/ios/Sources/PuntiviaInspector/InspectorToolComponents.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorToolSurface.java",
@@ -89,12 +87,12 @@
               {
                 "label": "坐标转换",
                 "target": "coordinate-conversion",
-                "hint": "不同坐标系之间"
+                "hint": "在不同坐标系间转换"
               },
               {
                 "label": "两点测距",
                 "target": "distance",
-                "hint": "两处位置的距离"
+                "hint": "两点之间的直线距离"
               }
             ],
             "id": "coordinates"
@@ -171,6 +169,7 @@
     "displayTitle": "空间工具",
     "intro": "探索 · 测量\n绘制 · 监测",
     "context": "工具首页 · 十三个独立入口",
-    "review": "原生构图 · 待真机评审"
+    "review": "原生构图 · 双端",
+    "navTitle": "工具"
   }
 ]

@@ -40,12 +40,16 @@
       {
         "label": "请求记录",
         "target": "requests",
-        "style": "secondary"
+        "style": "secondary",
+        "icon": "pv-pulse",
+        "iconOnly": true
       },
       {
-        "label": "管理",
+        "label": "记录管理",
         "target": "history-menu",
-        "style": "secondary"
+        "style": "secondary",
+        "icon": "pv-settings",
+        "iconOnly": true
       }
     ],
     "blocks": [
@@ -57,7 +61,7 @@
         "filter": {
           "label": "筛选",
           "target": "history-filter",
-          "icon": "sliders-horizontal"
+          "icon": "pv-filter"
         },
         "summary": ""
       },
@@ -82,14 +86,16 @@
             "target": "history-record",
             "stamp": "14:31:58",
             "detail": "与上一条的采样时间相同",
-            "tone": "warning"
+            "tone": "warning",
+            "state": "discarded"
           },
           {
             "label": "未能定位",
             "target": "history-record",
             "stamp": "14:31:42",
             "detail": "请求超时",
-            "tone": "danger"
+            "tone": "danger",
+            "state": "no-coordinate"
           }
         ],
         "readings": true
@@ -128,7 +134,7 @@
               "filter": {
                 "label": "筛选",
                 "target": "history-filter",
-                "icon": "sliders-horizontal"
+                "icon": "pv-filter"
               },
               "summary": ""
             }
@@ -163,7 +169,7 @@
               "filter": {
                 "label": "筛选",
                 "target": "history-filter",
-                "icon": "sliders-horizontal"
+                "icon": "pv-filter"
               },
               "summary": "未能定位"
             }
@@ -193,7 +199,7 @@
               "filter": {
                 "label": "筛选",
                 "target": "history-filter",
-                "icon": "sliders-horizontal"
+                "icon": "pv-filter"
               },
               "summary": ""
             }
@@ -223,7 +229,7 @@
               "filter": {
                 "label": "筛选",
                 "target": "history-filter",
-                "icon": "sliders-horizontal"
+                "icon": "pv-filter"
               },
               "summary": ""
             }
@@ -255,10 +261,10 @@
       }
     ],
     "displayTitle": "位置记录",
-    "context": "当前完整页面概念",
-    "review": "原生构图 · 待真机评审",
-    "intro": "",
-    "adaptation": "journal"
+    "context": "位置记录",
+    "review": "原生构图 · 双端",
+    "adaptation": "journal",
+    "navTitle": "历史"
   },
   {
     "id": "background-records",
@@ -308,7 +314,7 @@
         "filter": {
           "label": "筛选",
           "target": "history-filter",
-          "icon": "sliders-horizontal"
+          "icon": "pv-filter"
         },
         "summary": ""
       },
@@ -333,14 +339,16 @@
             "target": "history-record",
             "stamp": "14:31:58",
             "detail": "与上一条的采样时间相同",
-            "tone": "warning"
+            "tone": "warning",
+            "state": "discarded"
           },
           {
             "label": "未能定位",
             "target": "history-record",
             "stamp": "14:31:42",
             "detail": "请求超时",
-            "tone": "danger"
+            "tone": "danger",
+            "state": "no-coordinate"
           }
         ],
         "readings": true
@@ -379,7 +387,7 @@
               "filter": {
                 "label": "筛选",
                 "target": "history-filter",
-                "icon": "sliders-horizontal"
+                "icon": "pv-filter"
               },
               "summary": ""
             }
@@ -414,7 +422,7 @@
               "filter": {
                 "label": "筛选",
                 "target": "history-filter",
-                "icon": "sliders-horizontal"
+                "icon": "pv-filter"
               },
               "summary": "未能定位"
             }
@@ -444,7 +452,7 @@
               "filter": {
                 "label": "筛选",
                 "target": "history-filter",
-                "icon": "sliders-horizontal"
+                "icon": "pv-filter"
               },
               "summary": ""
             }
@@ -474,7 +482,7 @@
               "filter": {
                 "label": "筛选",
                 "target": "history-filter",
-                "icon": "sliders-horizontal"
+                "icon": "pv-filter"
               },
               "summary": ""
             }
@@ -505,9 +513,8 @@
         }
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "原生构图 · 待真机评审",
-    "intro": "",
+    "context": "后台定位 / 本次定位记录",
+    "review": "原生构图 · 双端",
     "adaptation": "journal"
   },
   {
@@ -554,12 +561,16 @@
     ],
     "blocks": [
       {
-        "type": "actions",
+        "type": "rows",
         "id": "reset",
+        "title": "",
         "items": [
           {
             "label": "重置筛选",
-            "style": "secondary"
+            "target": "history-filter",
+            "state": "all",
+            "icon": "pv-undo",
+            "command": true
           }
         ]
       },
@@ -582,18 +593,18 @@
         "id": "category",
         "title": "记录类型",
         "items": [
-          "全部",
+          "全部记录",
           "已采用",
           "未采用",
           "未能定位"
         ],
-        "selected": "全部",
+        "selected": "全部记录",
         "disclosure": true
       },
       {
         "type": "choices",
         "id": "android-source",
-        "title": "位置来源",
+        "title": "定位来源",
         "items": [
           "不限",
           "GNSS",
@@ -602,7 +613,7 @@
           "网络",
           "离线",
           "缓存",
-          "未知"
+          "未提供"
         ],
         "selected": "不限",
         "platform": "android",
@@ -611,11 +622,11 @@
       {
         "type": "choices",
         "id": "ios-source",
-        "title": "位置来源",
+        "title": "定位来源",
         "items": [
           "不限",
-          "系统定位",
-          "未知"
+          "iOS 系统定位",
+          "未提供"
         ],
         "selected": "不限",
         "platform": "ios",
@@ -627,10 +638,10 @@
         "title": "处理原因",
         "items": [
           "不限",
-          "无效坐标",
-          "缓存回放",
-          "重复采样",
-          "乱序采样"
+          "坐标无效",
+          "缓存位置",
+          "采样时间重复",
+          "早于已采用的采样"
         ],
         "selected": "不限",
         "disclosure": true
@@ -639,13 +650,58 @@
     "variants": [
       {
         "id": "default",
-        "label": "完整效果",
+        "label": "今天",
         "replace": {}
+      },
+      {
+        "id": "all",
+        "label": "全部条件已重置",
+        "replace": {
+          "reset": [],
+          "range": [
+            {
+              "type": "choices",
+              "id": "range",
+              "title": "时间范围",
+              "items": [
+                "全部时间",
+                "最近 1 小时",
+                "最近 24 小时",
+                "今天",
+                "最近 7 天"
+              ],
+              "selected": "全部时间",
+              "disclosure": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "reasons",
+        "label": "展开处理原因",
+        "replace": {
+          "reason": [
+            {
+              "type": "choices",
+              "id": "reason",
+              "title": "处理原因",
+              "items": [
+                "不限",
+                "坐标无效",
+                "缓存位置",
+                "采样时间重复",
+                "早于已采用的采样"
+              ],
+              "selected": "不限",
+              "disclosure": true,
+              "expanded": true
+            }
+          ]
+        }
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "历史 / 筛选记录",
+    "review": "选择与展开 · 双端",
     "adaptation": "options"
   },
   {
@@ -674,13 +730,7 @@
     "preserve": [
       "筛选、每页50条、跳页、有更新、存储边界。"
     ],
-    "actions": [
-      {
-        "label": "收起",
-        "target": "history",
-        "style": "secondary"
-      }
-    ],
+    "actions": [],
     "blocks": [
       {
         "type": "text",
@@ -706,9 +756,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "历史 / 记录管理",
+    "review": "选择与展开 · 双端",
     "adaptation": "evidence"
   },
   {
@@ -762,14 +811,13 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "确认与弹窗 · 待真机评审",
-    "intro": "",
+    "context": "历史 / 清空记录",
+    "review": "确认与弹窗 · 双端",
     "adaptation": "confirmation"
   },
   {
     "id": "history-record",
-    "title": "位置详情",
+    "title": "定位记录",
     "group": "history",
     "coverage": "history-record",
     "parent": "history",
@@ -793,7 +841,7 @@
       "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
       "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
-    "intent": "先读处理结果，再看可用的坐标与精度。采样、接收和实际配置保持可追溯。",
+    "intent": "处理状态和接收时刻先行。地址与坐标共用位置面，复制和上图分开。实际配置、原始字段与临时附加字段在原页展开。",
     "preserve": [
       "时刻、授权、来源、实际配置都绑定这条记录。",
       "原始字段与临时附加字段分开，明确临时数据不持久保存。",
@@ -802,35 +850,18 @@
     "actions": [],
     "blocks": [
       {
-        "type": "notice",
+        "type": "record-heading",
         "id": "outcome",
         "text": "已采用",
-        "detail": "14:32:07.602 · 本次记录",
-        "tone": "info"
+        "detail": "12 月 20 日 14:32:07.602"
       },
       {
-        "type": "readout",
+        "type": "record-position",
         "id": "position",
         "title": "记录位置",
-        "values": [
-          "120.158223",
-          "30.256295"
-        ],
-        "technical": true,
-        "detail": "BD-09LL · 浙江省杭州市上城区湖滨路",
-        "actions": [
-          {
-            "label": "复制坐标",
-            "style": "secondary",
-            "icon": "copy"
-          },
-          {
-            "label": "在地图查看",
-            "target": "map-history",
-            "style": "secondary"
-          }
-        ],
-        "material": "jade"
+        "coordinate": "120.158223, 30.256295",
+        "system": "BD-09LL",
+        "address": "浙江省杭州市上城区湖滨路"
       },
       {
         "type": "rows",
@@ -891,39 +922,32 @@
         ]
       },
       {
-        "type": "timeline",
+        "type": "rows",
         "id": "timing",
         "title": "采样与接收",
         "items": [
           {
-            "time": "14:32:07.418",
-            "label": "采样时间"
+            "label": "采样时间",
+            "value": "14:32:07.418",
+            "mono": true
           },
           {
-            "time": "14:32:07.602",
             "label": "接收时间",
-            "detail": "间隔 184 ms · 可能包含缓存与时钟差异"
+            "value": "14:32:07.602",
+            "mono": true
+          },
+          {
+            "label": "接收间隔",
+            "value": "184 ms",
+            "mono": true
           }
         ]
       },
       {
-        "type": "rows",
+        "type": "evidence",
         "id": "more",
-        "title": "详细证据",
-        "items": [
-          {
-            "label": "当时实际配置",
-            "target": "history-configuration"
-          },
-          {
-            "label": "原始字段",
-            "target": "history-raw"
-          },
-          {
-            "label": "临时附加字段",
-            "target": "history-extras"
-          }
-        ]
+        "title": "当时实际配置",
+        "extras": true
       }
     ],
     "variants": [
@@ -938,11 +962,45 @@
         "replace": {
           "outcome": [
             {
-              "type": "notice",
+              "type": "record-heading",
               "id": "outcome",
               "text": "未采用",
-              "detail": "采样时间重复；保留原始位置与处理原因。",
-              "tone": "warning"
+              "detail": "12 月 20 日 14:31:58.602"
+            },
+            {
+              "type": "rows",
+              "id": "reason",
+              "title": "",
+              "items": [
+                {
+                  "label": "处理原因",
+                  "hint": "采样时间重复"
+                }
+              ]
+            }
+          ],
+          "timing": [
+            {
+              "type": "rows",
+              "id": "timing",
+              "title": "采样与接收",
+              "items": [
+                {
+                  "label": "采样时间",
+                  "value": "14:31:58.418",
+                  "mono": true
+                },
+                {
+                  "label": "接收时间",
+                  "value": "14:31:58.602",
+                  "mono": true
+                },
+                {
+                  "label": "接收间隔",
+                  "value": "184 ms",
+                  "mono": true
+                }
+              ]
             }
           ]
         }
@@ -953,19 +1011,33 @@
         "replace": {
           "outcome": [
             {
-              "type": "notice",
+              "type": "record-heading",
               "id": "outcome",
               "text": "未能定位",
-              "detail": "本次请求未取得有效位置。",
-              "tone": "danger"
+              "detail": "12 月 20 日 14:31:42.602"
+            },
+            {
+              "type": "rows",
+              "id": "reason",
+              "title": "",
+              "items": [
+                {
+                  "label": "处理原因",
+                  "hint": "定位请求超时"
+                }
+              ]
             }
           ],
           "position": [
             {
-              "type": "empty",
+              "type": "rows",
               "id": "position",
-              "text": "没有可展示的坐标",
-              "detail": "记录仍然存在，可查看实际原因与当时配置。"
+              "title": "记录位置",
+              "items": [
+                {
+                  "label": "这条记录没有可显示的坐标"
+                }
+              ]
             }
           ],
           "observations": [
@@ -984,6 +1056,26 @@
                 }
               ]
             }
+          ],
+          "timing": [
+            {
+              "type": "rows",
+              "id": "timing",
+              "title": "采样与接收",
+              "items": [
+                {
+                  "label": "接收时间",
+                  "value": "14:31:42.602"
+                }
+              ]
+            }
+          ],
+          "more": [
+            {
+              "type": "evidence",
+              "id": "more",
+              "title": "当时实际配置"
+            }
           ]
         }
       },
@@ -993,25 +1085,26 @@
         "replace": {
           "position": [
             {
-              "type": "readout",
+              "type": "text",
+              "id": "legacy",
+              "text": "旧记录未保存地址和附加观测值；不会用当前位置补填。"
+            },
+            {
+              "type": "record-position",
               "id": "position",
               "title": "记录位置",
-              "values": [
-                "120.158223",
-                "30.256295"
-              ],
-              "technical": true,
-              "detail": "地址未记录 · 不使用当前位置补填",
-              "material": "jade"
+              "coordinate": "120.158223, 30.256295",
+              "system": "BD-09LL",
+              "address": ""
             }
           ],
-          "observations": [
+          "observations": [],
+          "more": [
             {
-              "type": "notice",
-              "id": "observations",
-              "text": "旧记录未保存附加观测",
-              "detail": "缺失字段保持未记录。",
-              "tone": "info"
+              "type": "evidence",
+              "id": "more",
+              "title": "当时实际配置",
+              "missing": true
             }
           ]
         }
@@ -1020,525 +1113,209 @@
         "id": "map-failure",
         "label": "地图转换失败",
         "replace": {
-          "outcome": [
+          "position": [
+            {
+              "type": "record-position",
+              "id": "position",
+              "title": "记录位置",
+              "coordinate": "120.158223, 30.256295",
+              "system": "BD-09LL",
+              "address": "浙江省杭州市上城区湖滨路"
+            },
             {
               "type": "notice",
+              "id": "error",
+              "text": "此记录暂时无法在当前地图显示。原始坐标和记录仍可查看、复制；若原因为坐标转换不受支持，可在定位配置选择记录的坐标系后重新启动应用。",
+              "tone": "danger"
+            }
+          ]
+        }
+      },
+      {
+        "id": "out-of-order",
+        "label": "早于已采用的采样",
+        "replace": {
+          "outcome": [
+            {
+              "type": "record-heading",
               "id": "outcome",
-              "text": "原记录可读，当前地图暂不能显示",
-              "detail": "保留原始坐标和复制操作；不丢弃历史记录。",
-              "tone": "warning"
+              "text": "未采用",
+              "detail": "12 月 20 日 14:32:07.602"
+            },
+            {
+              "type": "rows",
+              "id": "reason",
+              "title": "",
+              "items": [
+                {
+                  "label": "处理原因",
+                  "hint": "早于已采用的采样"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "profile",
+        "label": "当时实际配置",
+        "replace": {
+          "more": [
+            {
+              "type": "evidence",
+              "id": "more",
+              "title": "当时实际配置",
+              "extras": true,
+              "opened": "profile"
+            }
+          ]
+        }
+      },
+      {
+        "id": "raw",
+        "label": "原始字段",
+        "replace": {
+          "more": [
+            {
+              "type": "evidence",
+              "id": "more",
+              "title": "当时实际配置",
+              "extras": true,
+              "opened": "raw"
+            }
+          ]
+        }
+      },
+      {
+        "id": "extras",
+        "label": "临时附加字段",
+        "replace": {
+          "more": [
+            {
+              "type": "evidence",
+              "id": "more",
+              "title": "当时实际配置",
+              "extras": true,
+              "opened": "extras"
+            }
+          ]
+        }
+      },
+      {
+        "id": "single",
+        "label": "单次定位 · 已采用",
+        "replace": {
+          "outcome": [
+            {
+              "type": "record-heading",
+              "id": "outcome",
+              "text": "已采用",
+              "detail": "12 月 20 日 13:45:13.820"
+            }
+          ],
+          "timing": [
+            {
+              "type": "rows",
+              "id": "timing",
+              "title": "采样与接收",
+              "items": [
+                {
+                  "label": "采样时间",
+                  "value": "13:45:13.636",
+                  "mono": true
+                },
+                {
+                  "label": "接收时间",
+                  "value": "13:45:13.820",
+                  "mono": true
+                },
+                {
+                  "label": "接收间隔",
+                  "value": "184 ms",
+                  "mono": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "timeout",
+        "label": "单次定位 · 未能定位",
+        "replace": {
+          "outcome": [
+            {
+              "type": "record-heading",
+              "id": "outcome",
+              "text": "未能定位",
+              "detail": "12 月 20 日 13:40:25.000"
+            },
+            {
+              "type": "rows",
+              "id": "reason",
+              "title": "",
+              "items": [
+                {
+                  "label": "处理原因",
+                  "hint": "定位请求超时"
+                }
+              ]
+            }
+          ],
+          "position": [
+            {
+              "type": "rows",
+              "id": "position",
+              "title": "记录位置",
+              "items": [
+                {
+                  "label": "这条记录没有可显示的坐标"
+                }
+              ]
+            }
+          ],
+          "observations": [
+            {
+              "type": "rows",
+              "id": "observations",
+              "title": "现场观测",
+              "items": [
+                {
+                  "label": "水平精度",
+                  "value": "未提供"
+                },
+                {
+                  "label": "来源",
+                  "value": "未知"
+                }
+              ]
+            }
+          ],
+          "timing": [
+            {
+              "type": "rows",
+              "id": "timing",
+              "title": "采样与接收",
+              "items": [
+                {
+                  "label": "接收时间",
+                  "value": "13:40:25.000"
+                }
+              ]
+            }
+          ],
+          "more": [
+            {
+              "type": "evidence",
+              "id": "more",
+              "title": "当时实际配置"
             }
           ]
         }
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "原生构图 · 待真机评审",
-    "intro": "",
-    "adaptation": "evidence"
-  },
-  {
-    "id": "history-configuration",
-    "title": "当时实际配置",
-    "group": "history",
-    "coverage": "history-record",
-    "parent": "history-record",
-    "layout": "sheet",
-    "tab": null,
-    "native": {
-      "android": [],
-      "ios": []
-    },
-    "platforms": [
-      "android",
-      "ios"
-    ],
-    "sources": [
-      "native/ios/Sources/PuntiviaInspector/InspectorHistoryDetail.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryDetail.java",
-      "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
-      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
-    ],
-    "intent": "明确这是记录时实际使用的快照。键值按平台列示，避免与当前可编辑草稿混淆。",
-    "preserve": [
-      "当次观测、时间、实际配置、原始字段、上图。"
-    ],
-    "actions": [
-      {
-        "label": "收起",
-        "target": "history-record",
-        "style": "secondary"
-      }
-    ],
-    "blocks": [
-      {
-        "type": "notice",
-        "id": "scope",
-        "text": "请求时刻的配置",
-        "detail": "仅有差异时补充提交值，不读取当前全局配置替换。",
-        "tone": "info"
-      },
-      {
-        "type": "rows",
-        "id": "full-android",
-        "title": "实际配置",
-        "items": [
-          {
-            "label": "场景预设",
-            "value": "未提供读回值",
-            "hint": "提交值按本次请求记录显示"
-          },
-          {
-            "label": "定位模式",
-            "value": "未提供读回值",
-            "hint": "提交值按本次请求记录显示"
-          },
-          {
-            "label": "首次返回策略",
-            "value": "速度优先",
-            "hint": ""
-          },
-          {
-            "label": "SDK 单次定位",
-            "value": "关闭",
-            "hint": ""
-          },
-          {
-            "label": "扫描间隔",
-            "value": "1000 ms",
-            "hint": ""
-          },
-          {
-            "label": "启用 GNSS",
-            "value": "关闭",
-            "hint": ""
-          },
-          {
-            "label": "有效 GNSS 每秒回报",
-            "value": "关闭",
-            "hint": ""
-          },
-          {
-            "label": "SDK 网络超时",
-            "value": "12000 ms",
-            "hint": ""
-          },
-          {
-            "label": "Wi-Fi 缓存有效期",
-            "value": "2147483647 ms",
-            "hint": ""
-          },
-          {
-            "label": "返回地址",
-            "value": "关闭",
-            "hint": ""
-          },
-          {
-            "label": "位置描述",
-            "value": "关闭",
-            "hint": ""
-          },
-          {
-            "label": "附近兴趣点",
-            "value": "关闭",
-            "hint": ""
-          },
-          {
-            "label": "兴趣点区域",
-            "value": "关闭",
-            "hint": ""
-          },
-          {
-            "label": "常规语义信息",
-            "value": "关闭",
-            "hint": ""
-          },
-          {
-            "label": "新版逆地理数据",
-            "value": "开启",
-            "hint": ""
-          },
-          {
-            "label": "设备方向信息",
-            "value": "关闭",
-            "hint": ""
-          },
-          {
-            "label": "附加海拔",
-            "value": "关闭",
-            "hint": ""
-          },
-          {
-            "label": "北斗模式",
-            "value": "关闭",
-            "hint": ""
-          },
-          {
-            "label": "仅北斗",
-            "value": "关闭",
-            "hint": ""
-          },
-          {
-            "label": "旧版定位优先级",
-            "value": "1",
-            "hint": ""
-          },
-          {
-            "label": "自动通知模式",
-            "value": "关闭",
-            "hint": ""
-          },
-          {
-            "label": "自动通知最短间隔",
-            "value": "0 ms",
-            "hint": ""
-          },
-          {
-            "label": "自动通知最短距离",
-            "value": "0 m",
-            "hint": ""
-          },
-          {
-            "label": "自动通知灵敏度",
-            "value": "0.5",
-            "hint": ""
-          },
-          {
-            "label": "自动通知最长间隔",
-            "value": "0 ms",
-            "hint": ""
-          },
-          {
-            "label": "允许 SDK 缓存",
-            "value": "开启",
-            "hint": ""
-          },
-          {
-            "label": "禁用旧版定位缓存",
-            "value": "开启",
-            "hint": ""
-          },
-          {
-            "label": "系统网络定位回退",
-            "value": "开启",
-            "hint": ""
-          },
-          {
-            "label": "允许模拟 GNSS",
-            "value": "关闭",
-            "hint": ""
-          },
-          {
-            "label": "忽略缓存异常",
-            "value": "开启",
-            "hint": ""
-          },
-          {
-            "label": "忽略服务进程退出",
-            "value": "开启",
-            "hint": ""
-          },
-          {
-            "label": "SDK 定位状态标志",
-            "value": "开启",
-            "hint": ""
-          },
-          {
-            "label": "使用全球服务地址",
-            "value": "未提供读回值",
-            "hint": "提交值按本次请求记录显示"
-          },
-          {
-            "label": "产品标识",
-            "value": "未提供读回值",
-            "hint": "提交值按本次请求记录显示"
-          },
-          {
-            "label": "服务名称（旧接口）",
-            "value": "未提供读回值",
-            "hint": "提交值按本次请求记录显示"
-          },
-          {
-            "label": "HTTP 代理主机",
-            "value": "未提供读回值",
-            "hint": "提交值按本次请求记录显示"
-          },
-          {
-            "label": "HTTP 代理端口",
-            "value": "未提供读回值",
-            "hint": "提交值按本次请求记录显示"
-          },
-          {
-            "label": "代理用户名",
-            "value": "未提供读回值",
-            "hint": "提交值按本次请求记录显示"
-          },
-          {
-            "label": "代理密码",
-            "value": "未提供读回值",
-            "hint": "提交值按本次请求记录显示"
-          },
-          {
-            "label": "尝试高精度室内定位",
-            "value": "关闭",
-            "hint": ""
-          }
-        ],
-        "platform": "android"
-      },
-      {
-        "type": "rows",
-        "id": "full-ios",
-        "title": "实际配置",
-        "items": [
-          {
-            "label": "目标水平精度",
-            "value": "最佳",
-            "hint": ""
-          },
-          {
-            "label": "最小位移",
-            "value": "不按位移过滤",
-            "hint": ""
-          },
-          {
-            "label": "显示方向校准界面",
-            "value": "未提供读回值",
-            "hint": "提交值按本次请求记录显示"
-          },
-          {
-            "label": "朝向变化阈值",
-            "value": "1°",
-            "hint": ""
-          },
-          {
-            "label": "活动类型",
-            "value": "汽车",
-            "hint": ""
-          },
-          {
-            "label": "允许自动暂停",
-            "value": "关闭",
-            "hint": ""
-          },
-          {
-            "label": "允许后台更新",
-            "value": "关闭",
-            "hint": ""
-          },
-          {
-            "label": "后台定位指示器",
-            "value": "关闭",
-            "hint": ""
-          },
-          {
-            "label": "SDK 单次定位超时",
-            "value": "10 s",
-            "hint": ""
-          },
-          {
-            "label": "SDK 单次逆地理超时",
-            "value": "10 s",
-            "hint": ""
-          },
-          {
-            "label": "持续定位返回地址",
-            "value": "开启",
-            "hint": ""
-          },
-          {
-            "label": "新版逆地理数据",
-            "value": "开启",
-            "hint": ""
-          },
-          {
-            "label": "单次定位请求地址",
-            "value": "未提供读回值",
-            "hint": "提交值按本次请求记录显示"
-          },
-          {
-            "label": "单次定位请求网络状态",
-            "value": "未提供读回值",
-            "hint": "提交值按本次请求记录显示"
-          },
-          {
-            "label": "供应商用户标识",
-            "value": "未提供读回值",
-            "hint": "提交值按本次请求记录显示"
-          },
-          {
-            "label": "尝试高精度室内定位",
-            "value": "关闭",
-            "hint": ""
-          }
-        ],
-        "platform": "ios"
-      }
-    ],
-    "variants": [
-      {
-        "id": "default",
-        "label": "完整效果",
-        "replace": {}
-      }
-    ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
-    "adaptation": "evidence"
-  },
-  {
-    "id": "history-raw",
-    "title": "原始字段",
-    "group": "history",
-    "coverage": "history-record",
-    "parent": "history-record",
-    "layout": "sheet",
-    "tab": null,
-    "native": {
-      "android": [],
-      "ios": []
-    },
-    "platforms": [
-      "android",
-      "ios"
-    ],
-    "sources": [
-      "native/ios/Sources/PuntiviaInspector/InspectorHistoryDetail.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryDetail.java",
-      "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
-      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
-    ],
-    "intent": "原始值和字段键分层排版，允许整段换行，避免截断导致误判缺失。",
-    "preserve": [
-      "当次观测、时间、实际配置、原始字段、上图。"
-    ],
-    "actions": [
-      {
-        "label": "收起",
-        "target": "history-record",
-        "style": "secondary"
-      }
-    ],
-    "blocks": [
-      {
-        "type": "rows",
-        "id": "raw",
-        "items": [
-          {
-            "label": "recordID",
-            "value": "example-record-01",
-            "mono": true
-          },
-          {
-            "label": "outcome",
-            "value": "fixAccepted",
-            "mono": true
-          },
-          {
-            "label": "longitude",
-            "value": "120.158223",
-            "mono": true
-          },
-          {
-            "label": "latitude",
-            "value": "30.256295",
-            "mono": true
-          },
-          {
-            "label": "coordinateSystem",
-            "value": "BD09LL",
-            "mono": true
-          },
-          {
-            "label": "accuracyMeters",
-            "value": "18",
-            "mono": true
-          }
-        ]
-      },
-      {
-        "type": "text",
-        "id": "keys",
-        "text": "按记录保存时的字段顺序排列。"
-      }
-    ],
-    "variants": [
-      {
-        "id": "default",
-        "label": "完整效果",
-        "replace": {}
-      }
-    ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
-    "adaptation": "evidence"
-  },
-  {
-    "id": "history-extras",
-    "title": "临时附加字段",
-    "group": "history",
-    "coverage": "history-record",
-    "parent": "history-record",
-    "layout": "sheet",
-    "tab": null,
-    "native": {
-      "android": [],
-      "ios": []
-    },
-    "platforms": [
-      "android",
-      "ios"
-    ],
-    "sources": [
-      "native/ios/Sources/PuntiviaInspector/InspectorHistoryDetail.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryDetail.java",
-      "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
-      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
-    ],
-    "intent": "先说明附加字段的生命周期，再显示临时内容，缺失时也保留原因。",
-    "preserve": [
-      "当次观测、时间、实际配置、原始字段、上图。"
-    ],
-    "actions": [
-      {
-        "label": "收起",
-        "target": "history-record",
-        "style": "secondary"
-      }
-    ],
-    "blocks": [
-      {
-        "type": "notice",
-        "id": "lifetime",
-        "text": "仅在本次进程短暂保留",
-        "detail": "未写入历史存储，进程结束后不能重建。",
-        "tone": "info"
-      },
-      {
-        "type": "rows",
-        "id": "extras",
-        "title": "字段示例",
-        "items": [
-          {
-            "label": "providerField",
-            "value": "原生附加值",
-            "mono": true
-          }
-        ]
-      }
-    ],
-    "variants": [
-      {
-        "id": "default",
-        "label": "完整效果",
-        "replace": {}
-      }
-    ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "历史 / 定位记录",
+    "review": "原生构图 · 双端",
     "adaptation": "evidence"
   },
   {
@@ -1578,12 +1355,16 @@
       {
         "label": "关键事件",
         "target": "events",
-        "style": "secondary"
+        "style": "secondary",
+        "icon": "pv-record-list",
+        "iconOnly": true
       },
       {
-        "label": "管理",
+        "label": "记录管理",
         "target": "history-menu",
-        "style": "secondary"
+        "style": "secondary",
+        "icon": "pv-settings",
+        "iconOnly": true
       }
     ],
     "blocks": [
@@ -1595,7 +1376,7 @@
         "filter": {
           "label": "时间范围",
           "target": "request-filter",
-          "icon": "sliders-horizontal"
+          "icon": "pv-filter"
         },
         "summary": ""
       },
@@ -1615,7 +1396,8 @@
             "target": "request-detail",
             "stamp": "13:45:12",
             "detail": "已完成",
-            "value": "交付 1"
+            "value": "交付 1",
+            "state": "single"
           },
           {
             "label": "单次定位",
@@ -1623,7 +1405,8 @@
             "stamp": "13:40:10",
             "detail": "超时",
             "tone": "danger",
-            "value": "交付 0"
+            "value": "交付 0",
+            "state": "timeout"
           }
         ],
         "readings": true,
@@ -1642,9 +1425,8 @@
         "replace": {}
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "原生构图 · 待真机评审",
-    "intro": "",
+    "context": "历史 / 请求记录",
+    "review": "原生构图 · 双端",
     "adaptation": "journal"
   },
   {
@@ -1709,9 +1491,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "请求记录 / 时间范围",
+    "review": "选择与展开 · 双端",
     "adaptation": "options"
   },
   {
@@ -1744,7 +1525,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorTrackPlayer.swift",
       "native/ios/Sources/PuntiviaInspector/InspectorTrack.swift",
       "native/ios/Sources/PuntiviaInspector/InspectorHistoryDatabase.swift",
-      "native/ios/Sources/PuntiviaInspector/InspectorHistory.swift"
+      "native/ios/Sources/PuntiviaInspector/InspectorHistory.swift",
+      "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
+      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
     ],
     "intent": "先确认请求状态和身份，再按时间串起事件，以配置快照解释当时的行为。",
     "preserve": [
@@ -1757,10 +1540,10 @@
     "actions": [],
     "blocks": [
       {
-        "type": "notice",
+        "type": "record-heading",
         "id": "state",
         "text": "持续定位 · 进行中",
-        "detail": "#24 · 本次请求",
+        "detail": "12 月 20 日 14:32:07.602",
         "tone": "info"
       },
       {
@@ -1824,19 +1607,9 @@
         ]
       },
       {
-        "type": "rows",
+        "type": "evidence",
         "id": "configuration",
-        "title": "",
-        "items": [
-          {
-            "label": "当时实际配置",
-            "target": "history-configuration"
-          },
-          {
-            "label": "原始字段",
-            "target": "history-raw"
-          }
-        ]
+        "title": "当时实际配置"
       }
     ],
     "variants": [
@@ -1851,10 +1624,10 @@
         "replace": {
           "state": [
             {
-              "type": "notice",
+              "type": "record-heading",
               "id": "state",
               "text": "持续定位 · 请求结束时刻未知",
-              "detail": "这是上次进程留下的未结束请求，不能推测实际结束时间。",
+              "detail": "12 月 20 日 14:32:07.602",
               "tone": "warning"
             }
           ],
@@ -1946,10 +1719,10 @@
         "replace": {
           "state": [
             {
-              "type": "notice",
+              "type": "record-heading",
               "id": "state",
               "text": "单次定位 · 已结束",
-              "detail": "#25 · 本次请求",
+              "detail": "12 月 20 日 13:45:12",
               "tone": "info"
             }
           ],
@@ -1961,15 +1734,15 @@
               "items": [
                 {
                   "label": "开始时间",
-                  "value": "14:20:00"
+                  "value": "13:45:12"
                 },
                 {
                   "label": "首个采用结果",
-                  "value": "14:20:01.820"
+                  "value": "13:45:13.820"
                 },
                 {
                   "label": "结束时间",
-                  "value": "14:20:01.820"
+                  "value": "13:45:13.820"
                 },
                 {
                   "label": "回调数",
@@ -1981,18 +1754,99 @@
                 },
                 {
                   "label": "关联定位记录",
-                  "target": "request-records"
+                  "target": "request-records",
+                  "state": "single"
                 }
               ]
             }
           ],
           "review": []
         }
+      },
+      {
+        "id": "timeout",
+        "label": "单次请求超时",
+        "replace": {
+          "state": [
+            {
+              "type": "record-heading",
+              "id": "state",
+              "text": "单次定位 · 超时",
+              "detail": "12 月 20 日 13:40:10",
+              "tone": "danger"
+            }
+          ],
+          "request": [
+            {
+              "type": "rows",
+              "id": "request",
+              "title": "请求状态",
+              "items": [
+                {
+                  "label": "开始时间",
+                  "value": "13:40:10"
+                },
+                {
+                  "label": "首个采用结果",
+                  "value": "未提供"
+                },
+                {
+                  "label": "结束时间",
+                  "value": "13:40:25"
+                },
+                {
+                  "label": "回调数",
+                  "value": "0"
+                },
+                {
+                  "label": "采用数",
+                  "value": "0"
+                },
+                {
+                  "label": "关联定位记录",
+                  "target": "request-records",
+                  "state": "timeout"
+                }
+              ]
+            }
+          ],
+          "review": [],
+          "events": [
+            {
+              "type": "timeline",
+              "id": "events",
+              "title": "关键事件",
+              "items": [
+                {
+                  "time": "+0 ms",
+                  "label": "请求开始"
+                },
+                {
+                  "time": "+15 s",
+                  "label": "请求超时"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "snapshot",
+        "label": "展开当时实际配置",
+        "replace": {
+          "configuration": [
+            {
+              "type": "evidence",
+              "id": "configuration",
+              "title": "当时实际配置",
+              "opened": "profile"
+            }
+          ]
+        }
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "原生构图 · 待真机评审",
-    "intro": "",
+    "context": "请求记录 / 请求详情",
+    "review": "原生构图 · 双端",
     "adaptation": "evidence"
   },
   {
@@ -2033,12 +1887,12 @@
       {
         "id": "filter",
         "type": "record-controls",
-        "count": "共 386 条",
-        "status": "新增 3 条记录",
+        "count": "共 132 条",
+        "status": "刷新后显示新记录",
         "filter": {
           "label": "筛选",
           "target": "history-filter",
-          "icon": "sliders-horizontal"
+          "icon": "pv-filter"
         },
         "summary": ""
       },
@@ -2063,14 +1917,16 @@
             "target": "history-record",
             "stamp": "14:31:58",
             "detail": "与上一条的采样时间相同",
-            "tone": "warning"
+            "tone": "warning",
+            "state": "discarded"
           },
           {
             "label": "未能定位",
             "target": "history-record",
             "stamp": "14:31:42",
             "detail": "请求超时",
-            "tone": "danger"
+            "tone": "danger",
+            "state": "no-coordinate"
           }
         ],
         "readings": true
@@ -2078,7 +1934,7 @@
       {
         "type": "pagination",
         "id": "pagination",
-        "value": "1 / 8"
+        "value": "1 / 3"
       }
     ],
     "variants": [
@@ -2086,11 +1942,110 @@
         "id": "default",
         "label": "完整效果",
         "replace": {}
+      },
+      {
+        "id": "single",
+        "label": "单次请求 · 已采用",
+        "replace": {
+          "scope": [
+            {
+              "type": "notice",
+              "id": "scope",
+              "text": "限定请求 #23",
+              "detail": "保留请求范围，筛选与分页沿用历史阅读方式。",
+              "tone": "info"
+            }
+          ],
+          "filter": [
+            {
+              "id": "filter",
+              "type": "record-controls",
+              "count": "共 1 条",
+              "status": "",
+              "filter": {
+                "label": "筛选",
+                "target": "history-filter",
+                "icon": "pv-filter"
+              },
+              "summary": ""
+            }
+          ],
+          "records": [
+            {
+              "type": "journal",
+              "id": "records",
+              "title": "今天",
+              "items": [
+                {
+                  "label": "已采用",
+                  "value": "±18 m",
+                  "target": "history-record",
+                  "stamp": "13:45:13",
+                  "tone": "success",
+                  "details": {
+                    "android": "GNSS · BD-09LL · 湖滨路",
+                    "ios": "系统定位 · BD-09LL · 湖滨路"
+                  },
+                  "state": "single"
+                }
+              ],
+              "readings": true
+            }
+          ],
+          "pagination": []
+        }
+      },
+      {
+        "id": "timeout",
+        "label": "单次请求 · 未能定位",
+        "replace": {
+          "scope": [
+            {
+              "type": "notice",
+              "id": "scope",
+              "text": "限定请求 #22",
+              "detail": "保留请求范围，筛选与分页沿用历史阅读方式。",
+              "tone": "info"
+            }
+          ],
+          "filter": [
+            {
+              "id": "filter",
+              "type": "record-controls",
+              "count": "共 1 条",
+              "status": "",
+              "filter": {
+                "label": "筛选",
+                "target": "history-filter",
+                "icon": "pv-filter"
+              },
+              "summary": ""
+            }
+          ],
+          "records": [
+            {
+              "type": "journal",
+              "id": "records",
+              "title": "今天",
+              "items": [
+                {
+                  "label": "未能定位",
+                  "target": "history-record",
+                  "stamp": "13:40:25",
+                  "detail": "请求超时",
+                  "tone": "danger",
+                  "state": "timeout"
+                }
+              ],
+              "readings": true
+            }
+          ],
+          "pagination": []
+        }
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "原生构图 · 待真机评审",
-    "intro": "",
+    "context": "请求详情 / 关联定位记录",
+    "review": "原生构图 · 双端",
     "adaptation": "journal"
   },
   {
@@ -2195,9 +2150,8 @@
         }
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "原生构图 · 待真机评审",
-    "intro": "",
+    "context": "请求记录 / 关键事件",
+    "review": "原生构图 · 双端",
     "adaptation": "journal"
   }
 ]

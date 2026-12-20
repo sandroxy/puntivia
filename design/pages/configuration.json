@@ -68,9 +68,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "参数编辑 · 待真机评审",
-    "intro": "",
+    "context": "定位参数 / 场景预设",
+    "review": "参数编辑 · Android",
     "adaptation": "options"
   },
   {
@@ -143,9 +142,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "参数编辑 · 待真机评审",
-    "intro": "",
+    "context": "定位参数 / 定位模式",
+    "review": "参数编辑 · Android",
     "adaptation": "options"
   },
   {
@@ -216,9 +214,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "参数编辑 · 待真机评审",
-    "intro": "",
+    "context": "定位参数 / 首次返回策略",
+    "review": "参数编辑 · Android",
     "adaptation": "options"
   },
   {
@@ -289,9 +286,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "参数编辑 · 待真机评审",
-    "intro": "",
+    "context": "定位参数 / 旧版定位优先级",
+    "review": "参数编辑 · Android",
     "adaptation": "options"
   },
   {
@@ -375,9 +371,8 @@
         }
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "参数编辑 · 待真机评审",
-    "intro": "",
+    "context": "定位参数 / 扫描间隔",
+    "review": "参数编辑 · Android",
     "adaptation": "parameters"
   },
   {
@@ -461,9 +456,8 @@
         }
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "参数编辑 · 待真机评审",
-    "intro": "",
+    "context": "定位参数 / SDK 网络超时",
+    "review": "参数编辑 · Android",
     "adaptation": "parameters"
   },
   {
@@ -547,9 +541,8 @@
         }
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "参数编辑 · 待真机评审",
-    "intro": "",
+    "context": "定位参数 / Wi-Fi 缓存有效期",
+    "review": "参数编辑 · Android",
     "adaptation": "parameters"
   },
   {
@@ -670,9 +663,8 @@
         }
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "参数编辑 · 待真机评审",
-    "intro": "",
+    "context": "定位参数 / 自动通知模式",
+    "review": "参数编辑 · Android",
     "adaptation": "parameters"
   },
   {
@@ -736,9 +728,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "参数编辑 · 待真机评审",
-    "intro": "",
+    "context": "定位参数 / 产品标识",
+    "review": "参数编辑 · Android",
     "adaptation": "parameters"
   },
   {
@@ -802,9 +793,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "参数编辑 · 待真机评审",
-    "intro": "",
+    "context": "定位参数 / 服务名称（旧接口）",
+    "review": "参数编辑 · Android",
     "adaptation": "parameters"
   },
   {
@@ -903,9 +893,8 @@
         }
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "参数编辑 · 待真机评审",
-    "intro": "",
+    "context": "定位参数 / HTTP 代理主机",
+    "review": "参数编辑 · Android",
     "adaptation": "parameters"
   },
   {
@@ -981,9 +970,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "参数编辑 · 待真机评审",
-    "intro": "",
+    "context": "定位参数 / 目标水平精度",
+    "review": "参数编辑 · iOS",
     "adaptation": "options"
   },
   {
@@ -1057,9 +1045,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "参数编辑 · 待真机评审",
-    "intro": "",
+    "context": "定位参数 / 活动类型",
+    "review": "参数编辑 · iOS",
     "adaptation": "options"
   },
   {
@@ -1155,9 +1142,8 @@
         }
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "参数编辑 · 待真机评审",
-    "intro": "",
+    "context": "定位参数 / 尝试高精度室内定位",
+    "review": "参数编辑 · iOS",
     "adaptation": "options"
   },
   {
@@ -1270,9 +1256,8 @@
         }
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "参数编辑 · 待真机评审",
-    "intro": "",
+    "context": "定位参数 / 最小位移",
+    "review": "参数编辑 · iOS",
     "adaptation": "parameters"
   },
   {
@@ -1385,9 +1370,8 @@
         }
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "参数编辑 · 待真机评审",
-    "intro": "",
+    "context": "定位参数 / 朝向变化阈值",
+    "review": "参数编辑 · iOS",
     "adaptation": "parameters"
   },
   {
@@ -1459,9 +1443,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "参数编辑 · 待真机评审",
-    "intro": "",
+    "context": "定位参数 / 允许自动暂停",
+    "review": "参数编辑 · iOS",
     "adaptation": "options"
   },
   {
@@ -1545,9 +1528,8 @@
         }
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "参数编辑 · 待真机评审",
-    "intro": "",
+    "context": "定位参数 / SDK 单次定位超时",
+    "review": "参数编辑 · iOS",
     "adaptation": "parameters"
   },
   {
@@ -1631,9 +1613,8 @@
         }
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "参数编辑 · 待真机评审",
-    "intro": "",
+    "context": "定位参数 / SDK 单次逆地理超时",
+    "review": "参数编辑 · iOS",
     "adaptation": "parameters"
   },
   {
@@ -1678,13 +1659,12 @@
     ],
     "actions": [
       {
-        "label": "应用 (2)",
-        "style": "primary"
+        "label": "恢复偏好",
+        "style": "secondary"
       },
       {
-        "label": "更多",
-        "target": "configuration-menu",
-        "style": "secondary"
+        "label": "应用 (2)",
+        "style": "primary"
       }
     ],
     "blocks": [
@@ -2163,14 +2143,13 @@
         },
         "actions": [
           {
+            "label": "恢复偏好",
+            "style": "secondary"
+          },
+          {
             "label": "应用",
             "style": "primary",
             "disabled": true
-          },
-          {
-            "label": "更多",
-            "target": "configuration-menu",
-            "style": "secondary"
           }
         ]
       },
@@ -2235,14 +2214,13 @@
         },
         "actions": [
           {
+            "label": "恢复偏好",
+            "style": "secondary"
+          },
+          {
             "label": "应用",
             "style": "primary",
             "disabled": true
-          },
-          {
-            "label": "更多",
-            "target": "configuration-menu",
-            "style": "secondary"
           }
         ]
       },
@@ -2290,14 +2268,13 @@
         },
         "actions": [
           {
+            "label": "恢复偏好",
+            "style": "secondary"
+          },
+          {
             "label": "应用",
             "style": "primary",
             "disabled": true
-          },
-          {
-            "label": "更多",
-            "target": "configuration-menu",
-            "style": "secondary"
           }
         ]
       },
@@ -2385,84 +2362,15 @@
               "id": "timing",
               "text": "没有匹配的参数",
               "detail": "尝试其他名称或 SDK 字段。",
-              "icon": "search"
+              "icon": "pv-input-search"
             }
           ]
         }
       }
     ],
-    "intro": "",
     "context": "定位参数 · 全局草稿与当前进程",
-    "review": "原生构图 · 待真机评审",
+    "review": "原生构图 · 双端",
     "adaptation": "configuration"
-  },
-  {
-    "id": "configuration-menu",
-    "title": "配置操作",
-    "group": "configuration",
-    "coverage": "configuration",
-    "parent": "configuration",
-    "layout": "sheet",
-    "tab": null,
-    "native": {
-      "android": [],
-      "ios": []
-    },
-    "platforms": [
-      "android",
-      "ios"
-    ],
-    "sources": [
-      "native/ios/Sources/PuntiviaInspector/InspectorConfigurationPage.swift",
-      "native/ios/Sources/PuntiviaInspector/InspectorParameterSheet.swift",
-      "native/ios/Sources/PuntiviaInspector/InspectorLocationConfiguration.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorLocationConfiguration.java",
-      "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/BaiduLocationSettings.java",
-      "native/ios/Sources/PuntiviaLocation/BaiduLocationSettings.swift"
-    ],
-    "intent": "恢复偏好与影响范围共同出现，说明后续仍需应用，避免把动作误读为立刻重置。",
-    "preserve": [
-      "全局配置、差异、恢复、当前与下次启动语义。"
-    ],
-    "actions": [
-      {
-        "label": "收起",
-        "target": "configuration",
-        "style": "secondary"
-      }
-    ],
-    "blocks": [
-      {
-        "type": "actions",
-        "id": "restore",
-        "items": [
-          {
-            "label": "恢复偏好",
-            "target": "configuration",
-            "style": "primary"
-          }
-        ]
-      },
-      {
-        "type": "text",
-        "id": "restore-note",
-        "text": "恢复 SDK 参数、等待策略和宿主提供的启动偏好；只修改草稿，仍需应用。"
-      }
-    ],
-    "variants": [
-      {
-        "id": "default",
-        "label": "完整效果",
-        "replace": {}
-      }
-    ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
-    "adaptation": "parameters-list",
-    "flex": [
-      "恢复偏好涉及的字段可以随宿主变化，先写入草稿的行为保持。"
-    ]
   },
   {
     "id": "config-coordinate",
@@ -2530,9 +2438,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "定位参数 / 坐标系",
+    "review": "选择与展开 · 双端",
     "adaptation": "options"
   },
   {
@@ -2598,9 +2505,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "定位参数 / 首个位置等待上限",
+    "review": "选择与展开 · 双端",
     "adaptation": "parameters"
   },
   {
@@ -2705,9 +2611,8 @@
         }
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "定位参数 / 位置过期提醒",
+    "review": "选择与展开 · 双端",
     "adaptation": "parameters"
   },
   {
@@ -2733,13 +2638,18 @@
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorMapSettingsPage.swift",
       "native/ios/Sources/PuntiviaInspector/InspectorMapPreferences.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapPreferences.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapPreferences.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapSettings.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorObjectActions.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawing.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawing.java"
     ],
     "intent": "把启动视野作为一组空间参数。地图显示、手势、控件和室内能力按可达性向下展开。",
     "preserve": [
       "开关即时保存；输入与选项在抽屉确认后保存。",
       "启动中心和默认缩放不会被手势或当前设备位置覆盖。",
-      "官方底图与交通色保持官方语义；保留用户已有自定义路况能力。"
+      "官方底图与交通色保持官方语义；保留用户已有自定义路况能力。",
+      "iOS 单列路况事件，Android 单独控制双指单击缩小和底图指南针。"
     ],
     "actions": [
       {
@@ -2780,40 +2690,48 @@
             "mode": "choice"
           },
           {
-            "label": "显示建筑",
+            "label": "立体建筑",
             "mode": "switch",
             "on": true
           },
           {
-            "label": "显示地点",
+            "label": "底图地点",
             "mode": "switch",
             "on": true
           },
           {
-            "label": "路况",
+            "label": "实时路况",
             "mode": "switch",
             "on": false
           },
           {
             "label": "路况事件",
             "mode": "switch",
-            "on": false
+            "on": false,
+            "platform": "ios"
           },
           {
-            "label": "城市热力",
+            "label": "城市热力图",
             "mode": "switch",
-            "on": false
+            "on": false,
+            "hint": "百度城市热度数据；仅在支持的地区和缩放级别显示。"
           },
           {
-            "label": "地点分类",
+            "label": "地点标签分类",
             "target": "map-setting-poi",
             "mode": "choice"
           },
           {
             "label": "路况颜色",
-            "value": "SDK 配色",
             "target": "map-setting-traffic",
             "mode": "choice"
+          },
+          {
+            "label": "地图标注",
+            "target": "object-layers",
+            "hint": "分组全部开启",
+            "mode": "choice",
+            "state": "default"
           }
         ]
       },
@@ -2823,7 +2741,7 @@
         "title": "手势",
         "items": [
           {
-            "label": "拖动",
+            "label": "平移",
             "mode": "switch",
             "on": true
           },
@@ -2843,20 +2761,27 @@
             "on": true
           },
           {
-            "label": "点击缩放",
+            "label": "双击／双指单击缩放",
             "mode": "switch",
-            "on": true
+            "on": true,
+            "platform": "ios"
+          },
+          {
+            "label": "双击缩放",
+            "mode": "switch",
+            "on": true,
+            "platform": "android"
+          },
+          {
+            "label": "双指单击缩小",
+            "mode": "switch",
+            "on": true,
+            "platform": "android"
           },
           {
             "label": "双击后滑动缩放",
             "mode": "switch",
             "on": false
-          },
-          {
-            "label": "双指单击缩放",
-            "mode": "switch",
-            "on": true,
-            "platform": "android"
           }
         ]
       },
@@ -2866,9 +2791,15 @@
         "title": "地图控件",
         "items": [
           {
-            "label": "显示比例尺",
+            "label": "比例尺",
             "mode": "switch",
             "on": true
+          },
+          {
+            "label": "底图指南针",
+            "mode": "switch",
+            "on": true,
+            "platform": "android"
           }
         ]
       },
@@ -2878,7 +2809,7 @@
         "title": "室内地图",
         "items": [
           {
-            "label": "启用室内地图",
+            "label": "室内地图",
             "mode": "switch",
             "on": false
           }
@@ -2902,12 +2833,12 @@
               "title": "室内地图",
               "items": [
                 {
-                  "label": "启用室内地图",
+                  "label": "室内地图",
                   "mode": "switch",
                   "on": true
                 },
                 {
-                  "label": "显示楼层",
+                  "label": "地图展示楼层",
                   "value": "F1",
                   "target": "map-setting-floor",
                   "mode": "choice"
@@ -2928,26 +2859,22 @@
               "title": "室内地图",
               "items": [
                 {
-                  "label": "启用室内地图",
+                  "label": "室内地图",
                   "mode": "switch",
                   "on": true
+                },
+                {
+                  "label": "当前视野没有可切换的楼层",
+                  "hint": "在地图中放大至有室内地图的建筑后，可在这里选择楼层。"
                 }
               ]
-            },
-            {
-              "type": "notice",
-              "id": "floor-unavailable",
-              "text": "当前没有可切换楼层",
-              "detail": "仅在 SDK 提供室内楼层时显示。",
-              "tone": "info"
             }
           ]
         }
       }
     ],
-    "intro": "管理启动视野与地图表现。",
-    "context": "当前完整页面概念",
-    "review": "原生构图 · 待真机评审",
+    "context": "工具 / 地图配置",
+    "review": "原生构图 · 双端",
     "adaptation": "parameters-list"
   },
   {
@@ -3003,9 +2930,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地图配置 / 默认缩放",
+    "review": "选择与展开 · 双端",
     "adaptation": "parameters-list"
   },
   {
@@ -3083,9 +3009,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地图配置 / 启动中心",
+    "review": "选择与展开 · 双端",
     "adaptation": "parameters-list"
   },
   {
@@ -3150,9 +3075,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地图配置 / 底图类型",
+    "review": "选择与展开 · 双端",
     "adaptation": "options"
   },
   {
@@ -3235,9 +3159,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地图配置 / 地点标签分类",
+    "review": "选择与展开 · 双端",
     "adaptation": "parameters-list"
   },
   {
@@ -3347,9 +3270,8 @@
         }
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地图配置 / 路况颜色",
+    "review": "选择与展开 · 双端",
     "adaptation": "parameters-list"
   },
   {
@@ -3415,9 +3337,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地图配置 / 显示楼层",
+    "review": "选择与展开 · 双端",
     "adaptation": "options"
   }
 ]

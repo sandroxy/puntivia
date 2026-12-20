@@ -1,7 +1,7 @@
 [
   {
     "id": "attached",
-    "title": "定位附加信息",
+    "title": "定位附加结果",
     "group": "host",
     "coverage": "host-location",
     "parent": "host-requests",
@@ -157,9 +157,8 @@
         }
       }
     ],
-    "context": "嵌入宿主 / 已有兼容路径",
-    "review": "宿主入口 · 待真机评审",
-    "intro": "",
+    "context": "定位请求 / 定位附加结果",
+    "review": "宿主入口 · 双端",
     "adaptation": "host"
   },
   {
@@ -193,8 +192,8 @@
     ],
     "intent": "当前请求状态先于命令，等待上限与回执紧随。最近有效位置不替代新请求结果。",
     "preserve": [
-      "仅宿主检查器或已有兼容路径使用此构图，不加入独立应用工具首页。",
-      "首个新位置等待上限与 SDK 自身超时不同。"
+      "从能力样例的定位服务进入，保留宿主入口。请求控制和历史请求记录分别呈现。",
+      "等待上限、单次与持续会话、主动取点和回执分别显示。"
     ],
     "actions": [],
     "blocks": [
@@ -259,11 +258,11 @@
             "target": "configuration"
           },
           {
-            "label": "诊断过程",
+            "label": "权限与诊断",
             "target": "host-health"
           },
           {
-            "label": "定位附加信息",
+            "label": "定位附加结果",
             "target": "attached"
           }
         ]
@@ -328,14 +327,13 @@
         }
       }
     ],
-    "context": "嵌入宿主 / 已有兼容路径",
-    "review": "宿主子状态 · 待真机评审",
-    "intro": "",
+    "context": "能力样例 · 定位服务",
+    "review": "能力样例 · 双端",
     "adaptation": "host"
   },
   {
     "id": "host-health",
-    "title": "诊断过程",
+    "title": "权限与诊断",
     "group": "host",
     "coverage": "host-location",
     "parent": "host-requests",
@@ -427,14 +425,13 @@
         }
       }
     ],
-    "context": "嵌入宿主 / 已有兼容路径",
-    "review": "宿主子状态 · 待真机评审",
-    "intro": "",
+    "context": "定位请求 / 权限与诊断",
+    "review": "宿主子状态 · 双端",
     "adaptation": "host"
   },
   {
     "id": "host-snapshot",
-    "title": "请求配置回执",
+    "title": "本轮实际配置",
     "group": "host",
     "coverage": "host-location",
     "parent": "host-requests",
@@ -902,14 +899,13 @@
         }
       }
     ],
-    "context": "嵌入宿主 / 已有兼容路径",
-    "review": "宿主子状态 · 待真机评审",
-    "intro": "",
+    "context": "定位请求 / 本轮实际配置",
+    "review": "宿主子状态 · 双端",
     "adaptation": "host"
   },
   {
     "id": "host-callbacks",
-    "title": "相关回调",
+    "title": "回调与采用",
     "group": "host",
     "coverage": "host-location",
     "parent": "host-snapshot",
@@ -1092,7 +1088,7 @@
             "target": "host-snapshot"
           },
           {
-            "label": "诊断过程",
+            "label": "权限与诊断",
             "target": "host-health"
           }
         ]
@@ -1194,9 +1190,8 @@
         }
       }
     ],
-    "context": "嵌入宿主 / 已有兼容路径",
-    "review": "宿主子状态 · 待真机评审",
-    "intro": "",
+    "context": "本轮实际配置 / 回调与采用",
+    "review": "宿主子状态 · 双端",
     "adaptation": "host"
   },
   {
@@ -1228,13 +1223,7 @@
     "preserve": [
       "只切换检查器内选中的请求，不发起新请求。"
     ],
-    "actions": [
-      {
-        "label": "返回回执",
-        "target": "host-snapshot",
-        "style": "secondary"
-      }
-    ],
+    "actions": [],
     "blocks": [
       {
         "type": "choices",
@@ -1255,8 +1244,8 @@
         "replace": {}
       }
     ],
-    "context": "已有回执的展开状态；不要求新增原生路由",
-    "review": "宿主子状态 · 待真机评审",
+    "context": "本轮实际配置 / 选择请求",
+    "review": "宿主子状态 · 双端",
     "adaptation": "options"
   },
   {
@@ -1288,13 +1277,7 @@
     "preserve": [
       "这是最近回包或最近采用条目的展开状态；两者身份与字段分别保持。"
     ],
-    "actions": [
-      {
-        "label": "收起",
-        "target": "host-callbacks",
-        "style": "secondary"
-      }
-    ],
+    "actions": [],
     "blocks": [
       {
         "type": "readout",
@@ -1358,8 +1341,8 @@
         "replace": {}
       }
     ],
-    "context": "已有回执的展开状态；不要求新增原生路由",
-    "review": "宿主子状态 · 待真机评审",
+    "context": "回调与采用 / 定位回包字段",
+    "review": "宿主子状态 · 双端",
     "adaptation": "host"
   }
 ]

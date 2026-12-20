@@ -1,7 +1,7 @@
 [
   {
     "id": "samples",
-    "title": "能力示例",
+    "title": "能力样例",
     "group": "samples",
     "coverage": "samples",
     "parent": "settings",
@@ -25,17 +25,17 @@
     ],
     "intent": "以能力分区的紧凑目录表达技术功能，避免将示例误认为普通用户必须经过的产品步骤。",
     "preserve": [
-      "示例按平台实际能力出现，Android 专属入口不出现在 iOS。",
-      "进入页面不隐式发起定位或查询。"
+      "定位请求始终在定位服务组。独立宿主有启动流程，嵌入宿主省略这一项。",
+      "Android 的最近位置、离线请求、接近提醒、Web 定位和室内地点检索分别展示。"
     ],
     "actions": [],
     "blocks": [
       {
         "type": "field",
         "id": "search",
-        "label": "搜索示例",
+        "label": "搜索样例名称或用途",
         "value": "",
-        "placeholder": "按能力或名称搜索"
+        "placeholder": "搜索样例名称或用途"
       },
       {
         "type": "rows",
@@ -44,108 +44,131 @@
         "items": [
           {
             "label": "点聚合",
-            "target": "sample-cluster"
+            "target": "sample-cluster",
+            "hint": "缩放地图，观察邻近点的聚合与展开"
           },
           {
             "label": "热力图",
-            "target": "sample-heat"
+            "target": "sample-heat",
+            "hint": "用样例点展示分布密度"
           },
           {
-            "label": "轨迹动画",
-            "target": "sample-trace"
+            "label": "轨迹回放",
+            "target": "sample-trace",
+            "hint": "播放合成轨迹，观察轨迹动画"
           }
         ]
       },
       {
         "type": "rows",
         "id": "coordinates",
-        "title": "坐标与投影",
+        "title": "坐标运算",
         "items": [
           {
-            "label": "百度墨卡托投影",
-            "target": "projection"
+            "label": "坐标投影",
+            "target": "projection",
+            "hint": "经纬度转为 BD-09MC 米制坐标"
           }
         ]
       },
       {
         "type": "rows",
         "id": "location",
-        "title": "定位能力",
+        "title": "定位服务",
         "items": [
           {
-            "label": "热点 / 网络状态",
-            "target": "hotspot"
+            "label": "定位请求",
+            "target": "host-requests",
+            "hint": "单次取点或持续定位，查看实际回包"
           },
           {
-            "label": "读取 SDK 缓存位置",
+            "label": "移动热点识别",
+            "target": "hotspot",
+            "hint": "识别当前 Wi-Fi 是否为移动热点"
+          },
+          {
+            "label": "SDK 最近位置",
             "target": "stored-position",
-            "platform": "android"
+            "platform": "android",
+            "hint": "读取 SDK 最近保存的位置与采样时间"
           },
           {
             "label": "离线定位请求",
             "target": "offline-location",
-            "platform": "android"
+            "platform": "android",
+            "hint": "主动请求并查看离线定位回包"
           },
           {
-            "label": "位置提醒",
+            "label": "接近提醒",
             "target": "reminder",
-            "platform": "android"
+            "platform": "android",
+            "hint": "接近指定地点时接收距离提醒"
           },
           {
-            "label": "网页定位助手",
+            "label": "Web 定位",
             "target": "web",
-            "platform": "android"
+            "platform": "android",
+            "hint": "由原生定位 SDK 为本地网页提供位置；关闭网页后释放绑定。"
           }
         ]
       },
       {
         "type": "rows",
         "id": "queries",
-        "title": "服务查询",
+        "title": "专项查询",
         "items": [
           {
-            "label": "AOI 查询",
-            "target": "query-aoi"
+            "label": "AOI 检索",
+            "target": "query-aoi",
+            "hint": "查询指定地点的兴趣区域"
           },
           {
             "label": "公交线路查询",
-            "target": "query-bus"
+            "target": "query-bus",
+            "hint": "通过线路标识查询公交线路"
           },
           {
             "label": "天气查询",
-            "target": "query-weather"
+            "target": "query-weather",
+            "hint": "按行政区划代码查询天气"
           },
           {
             "label": "推荐上车点",
-            "target": "query-pickup"
+            "target": "query-pickup",
+            "hint": "查询指定地点附近的推荐上车点"
           },
           {
-            "label": "行政区划",
-            "target": "query-district"
+            "label": "行政区边界",
+            "target": "query-district",
+            "hint": "按城市和区域名称查询边界数据"
           },
           {
-            "label": "室内地点查询",
+            "label": "室内地点检索",
             "target": "query-indoor-poi",
-            "platform": "android"
+            "platform": "android",
+            "hint": "通过建筑标识查询室内地点"
           },
           {
             "label": "建筑物查询",
-            "target": "query-building"
+            "target": "query-building",
+            "hint": "查询指定地点的建筑物信息"
           }
         ]
       },
       {
         "type": "rows",
         "id": "host",
-        "title": "宿主与资源",
+        "title": "宿主协作",
         "items": [
           {
             "label": "SDK 收藏",
-            "target": "sdk-favorites"
+            "target": "sdk-favorites",
+            "hint": "操作 SDK 收藏，与应用星标独立"
           },
           {
-            "label": "下次启动设置",
-            "target": "startup"
+            "label": "启动流程",
+            "target": "startup",
+            "hint": "安排下一次启动跳过地图与自动定位"
           }
         ]
       }
@@ -164,15 +187,12 @@
             {
               "type": "rows",
               "id": "host",
-              "title": "宿主与资源",
+              "title": "宿主协作",
               "items": [
                 {
                   "label": "SDK 收藏",
-                  "target": "sdk-favorites"
-                },
-                {
-                  "label": "定位请求",
-                  "target": "host-requests"
+                  "target": "sdk-favorites",
+                  "hint": "操作 SDK 收藏，与应用星标独立"
                 }
               ]
             }
@@ -191,16 +211,24 @@
             {
               "type": "empty",
               "id": "host",
-              "text": "没有匹配的示例",
+              "text": "没有匹配的样例",
               "detail": "尝试其他名称。"
+            }
+          ],
+          "search": [
+            {
+              "type": "field",
+              "id": "search",
+              "label": "搜索样例名称或用途",
+              "value": "路灯",
+              "placeholder": "搜索样例名称或用途"
             }
           ]
         }
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "原生构图 · 待真机评审",
-    "intro": "",
+    "context": "设置 / 能力样例",
+    "review": "原生构图 · 双端",
     "adaptation": "samples"
   },
   {
@@ -227,49 +255,50 @@
       "native/ios/Sources/PuntiviaInspector/InspectorCapabilitySamples.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorCapabilitySamples.java",
       "native/ios/Sources/PuntiviaInspector/InspectorMapExamples.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapExamples.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapExamples.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapLab.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapLab.java"
     ],
-    "intent": "用点簇示意区分聚合尺度，实测反馈与执行操作置于示意下方。",
+    "intent": "在此控制样例，切回地图查看实际覆盖物。当前状态和移除按钮紧邻，避免把预览图误看成真实地图。",
     "preserve": [
-      "聚合/热力/轨迹，独立样例图层和清理。",
-      "未同意隐私授权时允许浏览说明，不自动初始化地图、读取收藏或弹出授权。"
+      "保留地图就绪条件、当前样例和移除范围。",
+      "同时只标识实际显示的样例。"
     ],
     "actions": [],
     "blocks": [
       {
         "type": "text",
         "id": "scope",
-        "text": "启动后在地图页呈现；切换页面保留效果，结束后移除。"
-      },
-      {
-        "type": "geometry",
-        "id": "preview",
-        "shape": "cluster",
-        "caption": "效果类型示意 · 真实渲染由 SDK 完成"
-      },
-      {
-        "type": "notice",
-        "id": "status",
-        "text": "此示例正在呈现",
-        "detail": "其他渲染示例启动后会替换当前效果。",
-        "tone": "info"
+        "text": "样例会显示在选中地点或当前位置附近，切到地图即可查看。不会记录或模拟设备位置。"
       },
       {
         "type": "actions",
-        "id": "actions",
+        "id": "start",
         "items": [
           {
-            "label": "重新开始",
+            "label": "显示样例",
             "style": "primary"
-          },
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "status",
+        "title": "样例状态",
+        "items": [
           {
-            "label": "查看地图",
-            "target": "map",
-            "style": "secondary"
-          },
+            "label": "样例已显示，可切到地图查看"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "end",
+        "items": [
           {
-            "label": "结束示例",
-            "style": "secondary"
+            "label": "移除样例",
+            "style": "secondary",
+            "disabled": false
           }
         ]
       }
@@ -277,7 +306,7 @@
     "variants": [
       {
         "id": "default",
-        "label": "已启动",
+        "label": "已显示",
         "replace": {}
       },
       {
@@ -286,24 +315,23 @@
         "replace": {
           "status": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "status",
-              "text": "尚未运行此示例",
-              "detail": "",
-              "tone": "info"
-            }
-          ],
-          "actions": [
-            {
-              "type": "actions",
-              "id": "actions",
+              "title": "样例状态",
               "items": [
                 {
-                  "label": "开始示例",
-                  "style": "primary"
-                },
+                  "label": "地图上还没有样例"
+                }
+              ]
+            }
+          ],
+          "end": [
+            {
+              "type": "actions",
+              "id": "end",
+              "items": [
                 {
-                  "label": "结束示例",
+                  "label": "移除样例",
                   "style": "secondary",
                   "disabled": true
                 }
@@ -314,28 +342,27 @@
       },
       {
         "id": "replaced",
-        "label": "被其他示例替换",
+        "label": "已被其他样例替换",
         "replace": {
           "status": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "status",
-              "text": "已被其他渲染示例替换",
-              "detail": "",
-              "tone": "info"
-            }
-          ],
-          "actions": [
-            {
-              "type": "actions",
-              "id": "actions",
+              "title": "样例状态",
               "items": [
                 {
-                  "label": "重新开始",
-                  "style": "primary"
-                },
+                  "label": "当前显示的是另一种样例"
+                }
+              ]
+            }
+          ],
+          "end": [
+            {
+              "type": "actions",
+              "id": "end",
+              "items": [
                 {
-                  "label": "结束示例",
+                  "label": "移除样例",
                   "style": "secondary",
                   "disabled": true
                 }
@@ -346,24 +373,40 @@
       },
       {
         "id": "unavailable",
-        "label": "地图尚未就绪",
+        "label": "地图未就绪",
         "replace": {
           "status": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "status",
-              "text": "地图暂不可用",
-              "detail": "保留实际失败原因，地图就绪后才能启动。",
-              "tone": "warning"
-            }
-          ],
-          "actions": [
-            {
-              "type": "actions",
-              "id": "actions",
+              "title": "样例状态",
               "items": [
                 {
-                  "label": "开始示例",
+                  "label": "地图上还没有样例"
+                }
+              ]
+            }
+          ],
+          "end": [
+            {
+              "type": "actions",
+              "id": "end",
+              "items": [
+                {
+                  "label": "移除样例",
+                  "style": "secondary",
+                  "disabled": true
+                }
+              ]
+            }
+          ],
+          "start": [
+            {
+              "type": "actions",
+              "id": "start",
+              "items": [
+                {
+                  "label": "显示样例",
                   "style": "primary",
                   "disabled": true
                 }
@@ -373,9 +416,8 @@
         }
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "原生构图 · 待真机评审",
-    "intro": "",
+    "context": "能力样例 / 点聚合",
+    "review": "原生构图 · 双端",
     "adaptation": "samples"
   },
   {
@@ -402,49 +444,50 @@
       "native/ios/Sources/PuntiviaInspector/InspectorCapabilitySamples.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorCapabilitySamples.java",
       "native/ios/Sources/PuntiviaInspector/InspectorMapExamples.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapExamples.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapExamples.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapLab.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapLab.java"
     ],
-    "intent": "以连续密度轮廓说明热力示例，保留样例边界和运行状态，不推断真实人流。",
+    "intent": "在此控制样例，切回地图查看实际覆盖物。当前状态和移除按钮紧邻，避免把预览图误看成真实地图。",
     "preserve": [
-      "聚合/热力/轨迹，独立样例图层和清理。",
-      "未同意隐私授权时允许浏览说明，不自动初始化地图、读取收藏或弹出授权。"
+      "保留地图就绪条件、当前样例和移除范围。",
+      "同时只标识实际显示的样例。"
     ],
     "actions": [],
     "blocks": [
       {
         "type": "text",
         "id": "scope",
-        "text": "启动后在地图页呈现；切换页面保留效果，结束后移除。"
-      },
-      {
-        "type": "geometry",
-        "id": "preview",
-        "shape": "heat",
-        "caption": "效果类型示意 · 真实渲染由 SDK 完成"
-      },
-      {
-        "type": "notice",
-        "id": "status",
-        "text": "此示例正在呈现",
-        "detail": "其他渲染示例启动后会替换当前效果。",
-        "tone": "info"
+        "text": "样例会显示在选中地点或当前位置附近，切到地图即可查看。不会记录或模拟设备位置。"
       },
       {
         "type": "actions",
-        "id": "actions",
+        "id": "start",
         "items": [
           {
-            "label": "重新开始",
+            "label": "显示样例",
             "style": "primary"
-          },
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "status",
+        "title": "样例状态",
+        "items": [
           {
-            "label": "查看地图",
-            "target": "map",
-            "style": "secondary"
-          },
+            "label": "样例已显示，可切到地图查看"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "end",
+        "items": [
           {
-            "label": "结束示例",
-            "style": "secondary"
+            "label": "移除样例",
+            "style": "secondary",
+            "disabled": false
           }
         ]
       }
@@ -452,7 +495,7 @@
     "variants": [
       {
         "id": "default",
-        "label": "已启动",
+        "label": "已显示",
         "replace": {}
       },
       {
@@ -461,24 +504,23 @@
         "replace": {
           "status": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "status",
-              "text": "尚未运行此示例",
-              "detail": "",
-              "tone": "info"
-            }
-          ],
-          "actions": [
-            {
-              "type": "actions",
-              "id": "actions",
+              "title": "样例状态",
               "items": [
                 {
-                  "label": "开始示例",
-                  "style": "primary"
-                },
+                  "label": "地图上还没有样例"
+                }
+              ]
+            }
+          ],
+          "end": [
+            {
+              "type": "actions",
+              "id": "end",
+              "items": [
                 {
-                  "label": "结束示例",
+                  "label": "移除样例",
                   "style": "secondary",
                   "disabled": true
                 }
@@ -489,28 +531,27 @@
       },
       {
         "id": "replaced",
-        "label": "被其他示例替换",
+        "label": "已被其他样例替换",
         "replace": {
           "status": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "status",
-              "text": "已被其他渲染示例替换",
-              "detail": "",
-              "tone": "info"
-            }
-          ],
-          "actions": [
-            {
-              "type": "actions",
-              "id": "actions",
+              "title": "样例状态",
               "items": [
                 {
-                  "label": "重新开始",
-                  "style": "primary"
-                },
+                  "label": "当前显示的是另一种样例"
+                }
+              ]
+            }
+          ],
+          "end": [
+            {
+              "type": "actions",
+              "id": "end",
+              "items": [
                 {
-                  "label": "结束示例",
+                  "label": "移除样例",
                   "style": "secondary",
                   "disabled": true
                 }
@@ -521,24 +562,40 @@
       },
       {
         "id": "unavailable",
-        "label": "地图尚未就绪",
+        "label": "地图未就绪",
         "replace": {
           "status": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "status",
-              "text": "地图暂不可用",
-              "detail": "保留实际失败原因，地图就绪后才能启动。",
-              "tone": "warning"
-            }
-          ],
-          "actions": [
-            {
-              "type": "actions",
-              "id": "actions",
+              "title": "样例状态",
               "items": [
                 {
-                  "label": "开始示例",
+                  "label": "地图上还没有样例"
+                }
+              ]
+            }
+          ],
+          "end": [
+            {
+              "type": "actions",
+              "id": "end",
+              "items": [
+                {
+                  "label": "移除样例",
+                  "style": "secondary",
+                  "disabled": true
+                }
+              ]
+            }
+          ],
+          "start": [
+            {
+              "type": "actions",
+              "id": "start",
+              "items": [
+                {
+                  "label": "显示样例",
                   "style": "primary",
                   "disabled": true
                 }
@@ -548,14 +605,13 @@
         }
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "原生构图 · 待真机评审",
-    "intro": "",
+    "context": "能力样例 / 热力图",
+    "review": "原生构图 · 双端",
     "adaptation": "samples"
   },
   {
     "id": "sample-trace",
-    "title": "轨迹动画",
+    "title": "轨迹回放",
     "group": "samples",
     "coverage": "render-samples",
     "parent": "samples",
@@ -577,49 +633,50 @@
       "native/ios/Sources/PuntiviaInspector/InspectorCapabilitySamples.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorCapabilitySamples.java",
       "native/ios/Sources/PuntiviaInspector/InspectorMapExamples.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapExamples.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapExamples.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapLab.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapLab.java"
     ],
-    "intent": "轨迹轮廓交代运动路径，播放控制和当前状态独立于图形，静态图也能理解。",
+    "intent": "在此控制样例，切回地图查看实际覆盖物。当前状态和移除按钮紧邻，避免把预览图误看成真实地图。",
     "preserve": [
-      "聚合/热力/轨迹，独立样例图层和清理。",
-      "未同意隐私授权时允许浏览说明，不自动初始化地图、读取收藏或弹出授权。"
+      "保留地图就绪条件、当前样例和移除范围。",
+      "同时只标识实际显示的样例。"
     ],
     "actions": [],
     "blocks": [
       {
         "type": "text",
         "id": "scope",
-        "text": "启动后在地图页呈现；切换页面保留效果，结束后移除。"
-      },
-      {
-        "type": "geometry",
-        "id": "preview",
-        "shape": "line",
-        "caption": "效果类型示意 · 真实渲染由 SDK 完成"
-      },
-      {
-        "type": "notice",
-        "id": "status",
-        "text": "此示例正在呈现",
-        "detail": "其他渲染示例启动后会替换当前效果。",
-        "tone": "info"
+        "text": "样例会显示在选中地点或当前位置附近，切到地图即可查看。不会记录或模拟设备位置。"
       },
       {
         "type": "actions",
-        "id": "actions",
+        "id": "start",
         "items": [
           {
-            "label": "重新开始",
+            "label": "显示样例",
             "style": "primary"
-          },
+          }
+        ]
+      },
+      {
+        "type": "rows",
+        "id": "status",
+        "title": "样例状态",
+        "items": [
           {
-            "label": "查看地图",
-            "target": "map",
-            "style": "secondary"
-          },
+            "label": "样例已显示，可切到地图查看"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "end",
+        "items": [
           {
-            "label": "结束示例",
-            "style": "secondary"
+            "label": "移除样例",
+            "style": "secondary",
+            "disabled": false
           }
         ]
       }
@@ -627,7 +684,7 @@
     "variants": [
       {
         "id": "default",
-        "label": "已启动",
+        "label": "已显示",
         "replace": {}
       },
       {
@@ -636,24 +693,23 @@
         "replace": {
           "status": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "status",
-              "text": "尚未运行此示例",
-              "detail": "",
-              "tone": "info"
-            }
-          ],
-          "actions": [
-            {
-              "type": "actions",
-              "id": "actions",
+              "title": "样例状态",
               "items": [
                 {
-                  "label": "开始示例",
-                  "style": "primary"
-                },
+                  "label": "地图上还没有样例"
+                }
+              ]
+            }
+          ],
+          "end": [
+            {
+              "type": "actions",
+              "id": "end",
+              "items": [
                 {
-                  "label": "结束示例",
+                  "label": "移除样例",
                   "style": "secondary",
                   "disabled": true
                 }
@@ -664,28 +720,27 @@
       },
       {
         "id": "replaced",
-        "label": "被其他示例替换",
+        "label": "已被其他样例替换",
         "replace": {
           "status": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "status",
-              "text": "已被其他渲染示例替换",
-              "detail": "",
-              "tone": "info"
-            }
-          ],
-          "actions": [
-            {
-              "type": "actions",
-              "id": "actions",
+              "title": "样例状态",
               "items": [
                 {
-                  "label": "重新开始",
-                  "style": "primary"
-                },
+                  "label": "当前显示的是另一种样例"
+                }
+              ]
+            }
+          ],
+          "end": [
+            {
+              "type": "actions",
+              "id": "end",
+              "items": [
                 {
-                  "label": "结束示例",
+                  "label": "移除样例",
                   "style": "secondary",
                   "disabled": true
                 }
@@ -696,24 +751,40 @@
       },
       {
         "id": "unavailable",
-        "label": "地图尚未就绪",
+        "label": "地图未就绪",
         "replace": {
           "status": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "status",
-              "text": "地图暂不可用",
-              "detail": "保留实际失败原因，地图就绪后才能启动。",
-              "tone": "warning"
-            }
-          ],
-          "actions": [
-            {
-              "type": "actions",
-              "id": "actions",
+              "title": "样例状态",
               "items": [
                 {
-                  "label": "开始示例",
+                  "label": "地图上还没有样例"
+                }
+              ]
+            }
+          ],
+          "end": [
+            {
+              "type": "actions",
+              "id": "end",
+              "items": [
+                {
+                  "label": "移除样例",
+                  "style": "secondary",
+                  "disabled": true
+                }
+              ]
+            }
+          ],
+          "start": [
+            {
+              "type": "actions",
+              "id": "start",
+              "items": [
+                {
+                  "label": "显示样例",
                   "style": "primary",
                   "disabled": true
                 }
@@ -723,14 +794,13 @@
         }
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "原生构图 · 待真机评审",
-    "intro": "",
+    "context": "能力样例 / 轨迹回放",
+    "review": "原生构图 · 双端",
     "adaptation": "samples"
   },
   {
     "id": "projection",
-    "title": "百度墨卡托投影",
+    "title": "坐标投影",
     "group": "samples",
     "coverage": "projection",
     "parent": "samples",
@@ -764,7 +834,7 @@
         "title": "输入地点",
         "items": [
           {
-            "label": "示例位置",
+            "label": "地点",
             "value": "湖滨公园",
             "target": "place-picker"
           }
@@ -815,7 +885,7 @@
               "title": "输入地点",
               "items": [
                 {
-                  "label": "示例位置",
+                  "label": "地点",
                   "value": "选择地点",
                   "target": "place-picker"
                 }
@@ -854,9 +924,8 @@
         }
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "原生构图 · 待真机评审",
-    "intro": "",
+    "context": "能力样例 / 坐标投影",
+    "review": "原生构图 · 双端",
     "adaptation": "samples"
   },
   {
@@ -903,7 +972,7 @@
         "title": "添加位置",
         "items": [
           {
-            "label": "示例位置",
+            "label": "地点",
             "value": "湖滨公园",
             "target": "place-picker"
           }
@@ -914,7 +983,7 @@
         "id": "add",
         "items": [
           {
-            "label": "添加到 SDK 收藏",
+            "label": "添加样例收藏",
             "style": "primary"
           }
         ]
@@ -982,9 +1051,8 @@
         }
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "复用组件 · 待真机评审",
-    "intro": "",
+    "context": "能力样例 / SDK 收藏",
+    "review": "复用组件 · 双端",
     "adaptation": "objects"
   },
   {
@@ -1037,14 +1105,13 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "确认与弹窗 · 待真机评审",
-    "intro": "",
+    "context": "SDK 收藏 / 删除此 SDK 收藏",
+    "review": "确认与弹窗 · 双端",
     "adaptation": "confirmation"
   },
   {
     "id": "query-aoi",
-    "title": "AOI 查询",
+    "title": "AOI 检索",
     "group": "samples",
     "coverage": "query-samples",
     "parent": "samples",
@@ -1066,21 +1133,21 @@
       "native/ios/Sources/PuntiviaInspector/InspectorGuideSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGuideSearch.java"
     ],
-    "intent": "以输入位置引出周围区域结果，保留区域名称与返回范围，允许多行。",
+    "intent": "查询指定地点的兴趣区域。下方仅呈现 SDK 提供的结果数。",
     "preserve": [
       "编辑输入立即取消旧请求并清除旧结果；不展示过期查询。",
-      "AOI、建筑、上车点与天气只保留原生已实现的数量摘要；不编造服务详情页。",
-      "Android 公交查询只需线路 UID；iOS 还需城市。"
+      "数量为零与字段未提供分开显示。",
+      "只有请求失败且有接口标识时才显示技术详情。"
     ],
     "actions": [],
     "blocks": [
       {
         "type": "rows",
         "id": "inputs",
-        "title": "查询地点",
+        "title": "查询条件",
         "items": [
           {
-            "label": "示例位置",
+            "label": "地点",
             "value": "湖滨公园",
             "target": "place-picker"
           }
@@ -1091,19 +1158,20 @@
         "id": "run",
         "items": [
           {
-            "label": "提交查询",
+            "label": "查询",
             "style": "primary"
           }
         ]
       },
       {
-        "type": "readout",
+        "type": "rows",
         "id": "result",
-        "title": "返回数量",
-        "values": [
-          "3"
-        ],
-        "unit": "条"
+        "title": "查询结果",
+        "items": [
+          {
+            "label": "结果数 · 3"
+          }
+        ]
       }
     ],
     "variants": [
@@ -1125,11 +1193,14 @@
         "replace": {
           "result": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "result",
-              "text": "正在查询",
-              "detail": "",
-              "tone": "info"
+              "title": "查询结果",
+              "items": [
+                {
+                  "label": "正在查询…"
+                }
+              ]
             }
           ],
           "run": [
@@ -1138,8 +1209,8 @@
               "id": "run",
               "items": [
                 {
-                  "label": "正在查询",
-                  "style": "secondary",
+                  "label": "正在查询…",
+                  "style": "primary",
                   "disabled": true
                 }
               ]
@@ -1149,15 +1220,36 @@
       },
       {
         "id": "empty",
-        "label": "空结果或未提供",
+        "label": "结果数为零",
         "replace": {
           "result": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "result",
-              "text": "返回数量 · 0",
-              "detail": "零项和 SDK 没有提供结果字段分别呈现。",
-              "tone": "info"
+              "title": "查询结果",
+              "items": [
+                {
+                  "label": "结果数 · 0"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "missing",
+        "label": "未提供结果字段",
+        "replace": {
+          "result": [
+            {
+              "type": "rows",
+              "id": "result",
+              "title": "查询结果",
+              "items": [
+                {
+                  "label": "未提供"
+                }
+              ]
             }
           ]
         }
@@ -1168,11 +1260,14 @@
         "replace": {
           "result": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "result",
-              "text": "查询未能完成",
-              "detail": "展示原生错误与发生阶段。",
-              "tone": "danger"
+              "title": "查询结果",
+              "items": [
+                {
+                  "label": "查询超时"
+                }
+              ]
             },
             {
               "type": "rows",
@@ -1180,19 +1275,18 @@
               "title": "技术详情",
               "items": [
                 {
-                  "label": "操作标识",
-                  "value": "失败时的实际查询操作",
-                  "mono": true
+                  "label": "请求接口",
+                  "hint": "areaOfInterest"
                 }
               ]
             }
           ]
-        }
+        },
+        "note": "此处用超时示意失败回执，实际文案取自原生错误。"
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "复用组件 · 待真机评审",
-    "intro": "",
+    "context": "能力样例 / AOI 检索",
+    "review": "复用组件 · 双端",
     "adaptation": "samples"
   },
   {
@@ -1215,18 +1309,24 @@
       "native/ios/Sources/PuntiviaInspector/InspectorGuideSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGuideSearch.java"
     ],
-    "intent": "城市和线路标识成对输入，查询结果在操作后单独展开，线路名称不截断。",
+    "intent": "通过线路标识查询公交线路。下方保留 SDK 返回的名称。",
     "preserve": [
       "编辑输入立即取消旧请求并清除旧结果；不展示过期查询。",
-      "AOI、建筑、上车点与天气只保留原生已实现的数量摘要；不编造服务详情页。",
-      "Android 公交查询只需线路 UID；iOS 还需城市。"
+      "名称未提供时保留缺失状态。",
+      "只有请求失败且有接口标识时才显示技术详情。",
+      "Android 仅需线路 UID，iOS 还需城市。"
     ],
     "actions": [],
     "blocks": [
       {
+        "type": "section",
+        "id": "input-heading",
+        "title": "查询条件"
+      },
+      {
         "type": "field",
         "id": "city",
-        "label": "城市",
+        "label": "城市或地区",
         "value": "杭州",
         "platform": "ios"
       },
@@ -1241,20 +1341,20 @@
         "id": "run",
         "items": [
           {
-            "label": "提交查询",
+            "label": "查询",
             "style": "primary"
           }
         ]
       },
       {
-        "type": "readout",
+        "type": "rows",
         "id": "result",
         "title": "查询结果",
-        "values": [
-          "28 路"
-        ],
-        "unit": "",
-        "detail": "杭州市 · 公交线路"
+        "items": [
+          {
+            "label": "28 路"
+          }
+        ]
       }
     ],
     "variants": [
@@ -1276,11 +1376,14 @@
         "replace": {
           "result": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "result",
-              "text": "正在查询",
-              "detail": "",
-              "tone": "info"
+              "title": "查询结果",
+              "items": [
+                {
+                  "label": "正在查询…"
+                }
+              ]
             }
           ],
           "run": [
@@ -1289,8 +1392,8 @@
               "id": "run",
               "items": [
                 {
-                  "label": "正在查询",
-                  "style": "secondary",
+                  "label": "正在查询…",
+                  "style": "primary",
                   "disabled": true
                 }
               ]
@@ -1300,15 +1403,18 @@
       },
       {
         "id": "empty",
-        "label": "空结果或未提供",
+        "label": "名称未提供",
         "replace": {
           "result": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "result",
-              "text": "结果未提供",
-              "detail": "零项和 SDK 没有提供结果字段分别呈现。",
-              "tone": "info"
+              "title": "查询结果",
+              "items": [
+                {
+                  "label": "未提供"
+                }
+              ]
             }
           ]
         }
@@ -1319,11 +1425,14 @@
         "replace": {
           "result": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "result",
-              "text": "查询未能完成",
-              "detail": "展示原生错误与发生阶段。",
-              "tone": "danger"
+              "title": "查询结果",
+              "items": [
+                {
+                  "label": "查询超时"
+                }
+              ]
             },
             {
               "type": "rows",
@@ -1331,19 +1440,18 @@
               "title": "技术详情",
               "items": [
                 {
-                  "label": "操作标识",
-                  "value": "失败时的实际查询操作",
-                  "mono": true
+                  "label": "请求接口",
+                  "hint": "busLine"
                 }
               ]
             }
           ]
-        }
+        },
+        "note": "此处用超时示意失败回执，实际文案取自原生错误。"
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "复用组件 · 待真机评审",
-    "intro": "",
+    "context": "能力样例 / 公交线路查询",
+    "review": "复用组件 · 双端",
     "adaptation": "samples"
   },
   {
@@ -1366,11 +1474,11 @@
       "native/ios/Sources/PuntiviaInspector/InspectorGuideSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGuideSearch.java"
     ],
-    "intent": "区划代码与天气读数分开，避免以当前设备位置替代实际查询对象。",
+    "intent": "按行政区划代码查询天气。下方仅呈现 SDK 提供的结果数。",
     "preserve": [
       "编辑输入立即取消旧请求并清除旧结果；不展示过期查询。",
-      "AOI、建筑、上车点与天气只保留原生已实现的数量摘要；不编造服务详情页。",
-      "Android 公交查询只需线路 UID；iOS 还需城市。"
+      "数量为零与字段未提供分开显示。",
+      "只有请求失败且有接口标识时才显示技术详情。"
     ],
     "actions": [],
     "blocks": [
@@ -1378,26 +1486,28 @@
         "type": "field",
         "id": "term",
         "label": "行政区划代码",
-        "value": "330102"
+        "value": "330102",
+        "title": "查询条件"
       },
       {
         "type": "actions",
         "id": "run",
         "items": [
           {
-            "label": "提交查询",
+            "label": "查询",
             "style": "primary"
           }
         ]
       },
       {
-        "type": "readout",
+        "type": "rows",
         "id": "result",
-        "title": "返回数量",
-        "values": [
-          "5"
-        ],
-        "unit": "条"
+        "title": "查询结果",
+        "items": [
+          {
+            "label": "结果数 · 5"
+          }
+        ]
       }
     ],
     "variants": [
@@ -1419,11 +1529,14 @@
         "replace": {
           "result": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "result",
-              "text": "正在查询",
-              "detail": "",
-              "tone": "info"
+              "title": "查询结果",
+              "items": [
+                {
+                  "label": "正在查询…"
+                }
+              ]
             }
           ],
           "run": [
@@ -1432,8 +1545,8 @@
               "id": "run",
               "items": [
                 {
-                  "label": "正在查询",
-                  "style": "secondary",
+                  "label": "正在查询…",
+                  "style": "primary",
                   "disabled": true
                 }
               ]
@@ -1443,15 +1556,36 @@
       },
       {
         "id": "empty",
-        "label": "空结果或未提供",
+        "label": "结果数为零",
         "replace": {
           "result": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "result",
-              "text": "返回数量 · 0",
-              "detail": "零项和 SDK 没有提供结果字段分别呈现。",
-              "tone": "info"
+              "title": "查询结果",
+              "items": [
+                {
+                  "label": "结果数 · 0"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "missing",
+        "label": "未提供结果字段",
+        "replace": {
+          "result": [
+            {
+              "type": "rows",
+              "id": "result",
+              "title": "查询结果",
+              "items": [
+                {
+                  "label": "未提供"
+                }
+              ]
             }
           ]
         }
@@ -1462,11 +1596,14 @@
         "replace": {
           "result": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "result",
-              "text": "查询未能完成",
-              "detail": "展示原生错误与发生阶段。",
-              "tone": "danger"
+              "title": "查询结果",
+              "items": [
+                {
+                  "label": "查询超时"
+                }
+              ]
             },
             {
               "type": "rows",
@@ -1474,19 +1611,18 @@
               "title": "技术详情",
               "items": [
                 {
-                  "label": "操作标识",
-                  "value": "失败时的实际查询操作",
-                  "mono": true
+                  "label": "请求接口",
+                  "hint": "weather"
                 }
               ]
             }
           ]
-        }
+        },
+        "note": "此处用超时示意失败回执，实际文案取自原生错误。"
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "复用组件 · 待真机评审",
-    "intro": "",
+    "context": "能力样例 / 天气查询",
+    "review": "复用组件 · 双端",
     "adaptation": "samples"
   },
   {
@@ -1509,21 +1645,21 @@
       "native/ios/Sources/PuntiviaInspector/InspectorGuideSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGuideSearch.java"
     ],
-    "intent": "输入地点与推荐上车结果分层，先读推荐点，再核对返回的补充信息。",
+    "intent": "查询指定地点附近的推荐上车点。下方仅呈现 SDK 提供的结果数。",
     "preserve": [
       "编辑输入立即取消旧请求并清除旧结果；不展示过期查询。",
-      "AOI、建筑、上车点与天气只保留原生已实现的数量摘要；不编造服务详情页。",
-      "Android 公交查询只需线路 UID；iOS 还需城市。"
+      "数量为零与字段未提供分开显示。",
+      "只有请求失败且有接口标识时才显示技术详情。"
     ],
     "actions": [],
     "blocks": [
       {
         "type": "rows",
         "id": "inputs",
-        "title": "查询地点",
+        "title": "查询条件",
         "items": [
           {
-            "label": "示例位置",
+            "label": "地点",
             "value": "湖滨公园",
             "target": "place-picker"
           }
@@ -1534,19 +1670,20 @@
         "id": "run",
         "items": [
           {
-            "label": "提交查询",
+            "label": "查询",
             "style": "primary"
           }
         ]
       },
       {
-        "type": "readout",
+        "type": "rows",
         "id": "result",
-        "title": "返回数量",
-        "values": [
-          "2"
-        ],
-        "unit": "条"
+        "title": "查询结果",
+        "items": [
+          {
+            "label": "结果数 · 2"
+          }
+        ]
       }
     ],
     "variants": [
@@ -1568,11 +1705,14 @@
         "replace": {
           "result": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "result",
-              "text": "正在查询",
-              "detail": "",
-              "tone": "info"
+              "title": "查询结果",
+              "items": [
+                {
+                  "label": "正在查询…"
+                }
+              ]
             }
           ],
           "run": [
@@ -1581,8 +1721,8 @@
               "id": "run",
               "items": [
                 {
-                  "label": "正在查询",
-                  "style": "secondary",
+                  "label": "正在查询…",
+                  "style": "primary",
                   "disabled": true
                 }
               ]
@@ -1592,15 +1732,36 @@
       },
       {
         "id": "empty",
-        "label": "空结果或未提供",
+        "label": "结果数为零",
         "replace": {
           "result": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "result",
-              "text": "返回数量 · 0",
-              "detail": "零项和 SDK 没有提供结果字段分别呈现。",
-              "tone": "info"
+              "title": "查询结果",
+              "items": [
+                {
+                  "label": "结果数 · 0"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "missing",
+        "label": "未提供结果字段",
+        "replace": {
+          "result": [
+            {
+              "type": "rows",
+              "id": "result",
+              "title": "查询结果",
+              "items": [
+                {
+                  "label": "未提供"
+                }
+              ]
             }
           ]
         }
@@ -1611,11 +1772,14 @@
         "replace": {
           "result": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "result",
-              "text": "查询未能完成",
-              "detail": "展示原生错误与发生阶段。",
-              "tone": "danger"
+              "title": "查询结果",
+              "items": [
+                {
+                  "label": "查询超时"
+                }
+              ]
             },
             {
               "type": "rows",
@@ -1623,24 +1787,23 @@
               "title": "技术详情",
               "items": [
                 {
-                  "label": "操作标识",
-                  "value": "失败时的实际查询操作",
-                  "mono": true
+                  "label": "请求接口",
+                  "hint": "pickupPoints"
                 }
               ]
             }
           ]
-        }
+        },
+        "note": "此处用超时示意失败回执，实际文案取自原生错误。"
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "复用组件 · 待真机评审",
-    "intro": "",
+    "context": "能力样例 / 推荐上车点",
+    "review": "复用组件 · 双端",
     "adaptation": "samples"
   },
   {
     "id": "query-district",
-    "title": "行政区划",
+    "title": "行政区边界",
     "group": "samples",
     "coverage": "query-samples",
     "parent": "samples",
@@ -1658,19 +1821,20 @@
       "native/ios/Sources/PuntiviaInspector/InspectorGuideSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGuideSearch.java"
     ],
-    "intent": "城市与区域词限定查询范围，行政区划名称优先于辅助代码。",
+    "intent": "按城市和区域名称查询边界数据。下方保留 SDK 返回的名称。",
     "preserve": [
       "编辑输入立即取消旧请求并清除旧结果；不展示过期查询。",
-      "AOI、建筑、上车点与天气只保留原生已实现的数量摘要；不编造服务详情页。",
-      "Android 公交查询只需线路 UID；iOS 还需城市。"
+      "名称未提供时保留缺失状态。",
+      "只有请求失败且有接口标识时才显示技术详情。"
     ],
     "actions": [],
     "blocks": [
       {
         "type": "field",
         "id": "city",
-        "label": "城市",
-        "value": "杭州"
+        "label": "城市或地区",
+        "value": "杭州",
+        "title": "查询条件"
       },
       {
         "type": "field",
@@ -1683,19 +1847,20 @@
         "id": "run",
         "items": [
           {
-            "label": "提交查询",
+            "label": "查询",
             "style": "primary"
           }
         ]
       },
       {
-        "type": "readout",
+        "type": "rows",
         "id": "result",
         "title": "查询结果",
-        "values": [
-          "杭州市"
-        ],
-        "unit": ""
+        "items": [
+          {
+            "label": "杭州市"
+          }
+        ]
       }
     ],
     "variants": [
@@ -1717,11 +1882,14 @@
         "replace": {
           "result": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "result",
-              "text": "正在查询",
-              "detail": "",
-              "tone": "info"
+              "title": "查询结果",
+              "items": [
+                {
+                  "label": "正在查询…"
+                }
+              ]
             }
           ],
           "run": [
@@ -1730,8 +1898,8 @@
               "id": "run",
               "items": [
                 {
-                  "label": "正在查询",
-                  "style": "secondary",
+                  "label": "正在查询…",
+                  "style": "primary",
                   "disabled": true
                 }
               ]
@@ -1741,15 +1909,18 @@
       },
       {
         "id": "empty",
-        "label": "空结果或未提供",
+        "label": "名称未提供",
         "replace": {
           "result": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "result",
-              "text": "结果未提供",
-              "detail": "零项和 SDK 没有提供结果字段分别呈现。",
-              "tone": "info"
+              "title": "查询结果",
+              "items": [
+                {
+                  "label": "未提供"
+                }
+              ]
             }
           ]
         }
@@ -1760,11 +1931,14 @@
         "replace": {
           "result": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "result",
-              "text": "查询未能完成",
-              "detail": "展示原生错误与发生阶段。",
-              "tone": "danger"
+              "title": "查询结果",
+              "items": [
+                {
+                  "label": "查询超时"
+                }
+              ]
             },
             {
               "type": "rows",
@@ -1772,24 +1946,23 @@
               "title": "技术详情",
               "items": [
                 {
-                  "label": "操作标识",
-                  "value": "失败时的实际查询操作",
-                  "mono": true
+                  "label": "请求接口",
+                  "hint": "district"
                 }
               ]
             }
           ]
-        }
+        },
+        "note": "此处用超时示意失败回执，实际文案取自原生错误。"
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "复用组件 · 待真机评审",
-    "intro": "",
+    "context": "能力样例 / 行政区边界",
+    "review": "复用组件 · 双端",
     "adaptation": "samples"
   },
   {
     "id": "query-indoor-poi",
-    "title": "室内地点查询",
+    "title": "室内地点检索",
     "group": "samples",
     "coverage": "query-samples",
     "parent": "samples",
@@ -1806,19 +1979,20 @@
       "native/ios/Sources/PuntiviaInspector/InspectorGuideSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGuideSearch.java"
     ],
-    "intent": "建筑标识先于室内关键词，两者共同限定结果，避免误读为全城检索。",
+    "intent": "通过建筑标识查询室内地点。下方仅呈现 SDK 提供的结果数。",
     "preserve": [
       "编辑输入立即取消旧请求并清除旧结果；不展示过期查询。",
-      "AOI、建筑、上车点与天气只保留原生已实现的数量摘要；不编造服务详情页。",
-      "Android 公交查询只需线路 UID；iOS 还需城市。"
+      "数量为零与字段未提供分开显示。",
+      "只有请求失败且有接口标识时才显示技术详情。"
     ],
     "actions": [],
     "blocks": [
       {
         "type": "field",
         "id": "building",
-        "label": "建筑物 UID",
-        "value": "示例建筑物 UID"
+        "label": "建筑标识",
+        "value": "示例建筑物 UID",
+        "title": "查询条件"
       },
       {
         "type": "field",
@@ -1831,19 +2005,20 @@
         "id": "run",
         "items": [
           {
-            "label": "提交查询",
+            "label": "查询",
             "style": "primary"
           }
         ]
       },
       {
-        "type": "readout",
+        "type": "rows",
         "id": "result",
-        "title": "返回数量",
-        "values": [
-          "4"
-        ],
-        "unit": "条"
+        "title": "查询结果",
+        "items": [
+          {
+            "label": "结果数 · 4"
+          }
+        ]
       }
     ],
     "variants": [
@@ -1865,11 +2040,14 @@
         "replace": {
           "result": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "result",
-              "text": "正在查询",
-              "detail": "",
-              "tone": "info"
+              "title": "查询结果",
+              "items": [
+                {
+                  "label": "正在查询…"
+                }
+              ]
             }
           ],
           "run": [
@@ -1878,8 +2056,8 @@
               "id": "run",
               "items": [
                 {
-                  "label": "正在查询",
-                  "style": "secondary",
+                  "label": "正在查询…",
+                  "style": "primary",
                   "disabled": true
                 }
               ]
@@ -1889,15 +2067,36 @@
       },
       {
         "id": "empty",
-        "label": "空结果或未提供",
+        "label": "结果数为零",
         "replace": {
           "result": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "result",
-              "text": "返回数量 · 0",
-              "detail": "零项和 SDK 没有提供结果字段分别呈现。",
-              "tone": "info"
+              "title": "查询结果",
+              "items": [
+                {
+                  "label": "结果数 · 0"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "missing",
+        "label": "未提供结果字段",
+        "replace": {
+          "result": [
+            {
+              "type": "rows",
+              "id": "result",
+              "title": "查询结果",
+              "items": [
+                {
+                  "label": "未提供"
+                }
+              ]
             }
           ]
         }
@@ -1908,11 +2107,14 @@
         "replace": {
           "result": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "result",
-              "text": "查询未能完成",
-              "detail": "展示原生错误与发生阶段。",
-              "tone": "danger"
+              "title": "查询结果",
+              "items": [
+                {
+                  "label": "查询超时"
+                }
+              ]
             },
             {
               "type": "rows",
@@ -1920,19 +2122,18 @@
               "title": "技术详情",
               "items": [
                 {
-                  "label": "操作标识",
-                  "value": "失败时的实际查询操作",
-                  "mono": true
+                  "label": "请求接口",
+                  "hint": "indoorPlaces"
                 }
               ]
             }
           ]
-        }
+        },
+        "note": "此处用超时示意失败回执，实际文案取自原生错误。"
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "复用组件 · 待真机评审",
-    "intro": "",
+    "context": "能力样例 / 室内地点检索",
+    "review": "复用组件 · Android",
     "adaptation": "samples"
   },
   {
@@ -1955,21 +2156,21 @@
       "native/ios/Sources/PuntiviaInspector/InspectorGuideSearch.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGuideSearch.java"
     ],
-    "intent": "输入坐标与建筑结果上下对照，缺失建筑时不补造名称或轮廓。",
+    "intent": "查询指定地点的建筑物信息。下方仅呈现 SDK 提供的结果数。",
     "preserve": [
       "编辑输入立即取消旧请求并清除旧结果；不展示过期查询。",
-      "AOI、建筑、上车点与天气只保留原生已实现的数量摘要；不编造服务详情页。",
-      "Android 公交查询只需线路 UID；iOS 还需城市。"
+      "数量为零与字段未提供分开显示。",
+      "只有请求失败且有接口标识时才显示技术详情。"
     ],
     "actions": [],
     "blocks": [
       {
         "type": "rows",
         "id": "inputs",
-        "title": "查询地点",
+        "title": "查询条件",
         "items": [
           {
-            "label": "示例位置",
+            "label": "地点",
             "value": "湖滨公园",
             "target": "place-picker"
           }
@@ -1980,19 +2181,20 @@
         "id": "run",
         "items": [
           {
-            "label": "提交查询",
+            "label": "查询",
             "style": "primary"
           }
         ]
       },
       {
-        "type": "readout",
+        "type": "rows",
         "id": "result",
-        "title": "返回数量",
-        "values": [
-          "2"
-        ],
-        "unit": "条"
+        "title": "查询结果",
+        "items": [
+          {
+            "label": "结果数 · 2"
+          }
+        ]
       }
     ],
     "variants": [
@@ -2014,11 +2216,14 @@
         "replace": {
           "result": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "result",
-              "text": "正在查询",
-              "detail": "",
-              "tone": "info"
+              "title": "查询结果",
+              "items": [
+                {
+                  "label": "正在查询…"
+                }
+              ]
             }
           ],
           "run": [
@@ -2027,8 +2232,8 @@
               "id": "run",
               "items": [
                 {
-                  "label": "正在查询",
-                  "style": "secondary",
+                  "label": "正在查询…",
+                  "style": "primary",
                   "disabled": true
                 }
               ]
@@ -2038,15 +2243,36 @@
       },
       {
         "id": "empty",
-        "label": "空结果或未提供",
+        "label": "结果数为零",
         "replace": {
           "result": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "result",
-              "text": "返回数量 · 0",
-              "detail": "零项和 SDK 没有提供结果字段分别呈现。",
-              "tone": "info"
+              "title": "查询结果",
+              "items": [
+                {
+                  "label": "结果数 · 0"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "missing",
+        "label": "未提供结果字段",
+        "replace": {
+          "result": [
+            {
+              "type": "rows",
+              "id": "result",
+              "title": "查询结果",
+              "items": [
+                {
+                  "label": "未提供"
+                }
+              ]
             }
           ]
         }
@@ -2057,11 +2283,14 @@
         "replace": {
           "result": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "result",
-              "text": "查询未能完成",
-              "detail": "展示原生错误与发生阶段。",
-              "tone": "danger"
+              "title": "查询结果",
+              "items": [
+                {
+                  "label": "查询超时"
+                }
+              ]
             },
             {
               "type": "rows",
@@ -2069,24 +2298,23 @@
               "title": "技术详情",
               "items": [
                 {
-                  "label": "操作标识",
-                  "value": "失败时的实际查询操作",
-                  "mono": true
+                  "label": "请求接口",
+                  "hint": "building"
                 }
               ]
             }
           ]
-        }
+        },
+        "note": "此处用超时示意失败回执，实际文案取自原生错误。"
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "复用组件 · 待真机评审",
-    "intro": "",
+    "context": "能力样例 / 建筑物查询",
+    "review": "复用组件 · 双端",
     "adaptation": "samples"
   },
   {
     "id": "hotspot",
-    "title": "热点与网络状态",
+    "title": "移动热点识别",
     "group": "samples",
     "coverage": "hotspot",
     "parent": "samples",
@@ -2107,96 +2335,122 @@
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorHotspotSample.swift"
     ],
-    "intent": "将主动读取与已有网络事实分开，Wi-Fi 信息独立呈现，缺失与空值各自可辨。",
+    "intent": "识别入口紧跟用途说明，下面依次保留识别结果、接收时刻和 SDK 状态码。",
     "preserve": [
-      "主动启动、完成与离页释放，不解释为网络质量。"
+      "状态码按平台各自的连接类型解释。",
+      "未知、没有收到结果和查询失败分开显示。"
     ],
     "actions": [],
     "blocks": [
       {
         "type": "text",
         "id": "scope",
-        "text": "用户发起一次 SDK 查询，查询完成或离开后释放支持监听。"
+        "text": "识别当前连接的 Wi-Fi 是否为移动热点。"
       },
       {
         "type": "actions",
         "id": "run",
         "items": [
           {
-            "label": "开始识别",
+            "label": "识别当前网络",
             "style": "primary"
           }
         ]
       },
       {
         "type": "rows",
-        "id": "values",
-        "title": "SDK 返回",
+        "id": "status",
+        "title": "样例状态",
         "items": [
           {
             "label": "识别结果",
-            "value": "Wi-Fi"
+            "value": "移动热点"
           },
           {
             "label": "接收时间",
             "value": "14:32:07"
           },
           {
-            "label": "SDK 状态值",
+            "label": "SDK 状态码",
             "value": "1",
-            "platform": "ios"
+            "platform": "android"
           },
           {
-            "label": "SDK 状态值",
-            "value": "按实际返回值",
-            "platform": "android"
+            "label": "SDK 状态码",
+            "value": "2",
+            "platform": "ios"
           }
         ]
-      },
-      {
-        "type": "actions",
-        "id": "wifi",
-        "items": [
-          {
-            "label": "打开 Wi-Fi 设置",
-            "style": "secondary"
-          }
-        ],
-        "platform": "android"
       }
     ],
     "variants": [
       {
         "id": "default",
-        "label": "收到结果",
+        "label": "移动热点",
         "replace": {}
       },
       {
         "id": "idle",
         "label": "尚未运行",
         "replace": {
-          "values": [
+          "status": [
             {
-              "type": "notice",
-              "id": "values",
-              "text": "尚未识别",
-              "detail": "",
-              "tone": "info"
+              "type": "rows",
+              "id": "status",
+              "title": "样例状态",
+              "items": [
+                {
+                  "label": "识别结果",
+                  "value": "尚未运行"
+                },
+                {
+                  "label": "接收时间",
+                  "value": "未提供"
+                },
+                {
+                  "label": "SDK 状态码",
+                  "value": "未提供",
+                  "platform": "android"
+                },
+                {
+                  "label": "SDK 状态码",
+                  "value": "未提供",
+                  "platform": "ios"
+                }
+              ]
             }
           ]
         }
       },
       {
         "id": "preparing",
-        "label": "服务准备中",
+        "label": "正在准备定位服务",
         "replace": {
-          "values": [
+          "status": [
             {
-              "type": "notice",
-              "id": "values",
-              "text": "正在准备定位服务",
-              "detail": "",
-              "tone": "info"
+              "type": "rows",
+              "id": "status",
+              "title": "样例状态",
+              "items": [
+                {
+                  "label": "识别结果",
+                  "value": "正在准备定位服务"
+                },
+                {
+                  "label": "接收时间",
+                  "value": "未提供"
+                },
+                {
+                  "label": "SDK 状态码",
+                  "value": "未提供",
+                  "platform": "android"
+                },
+                {
+                  "label": "SDK 状态码",
+                  "value": "未提供",
+                  "platform": "ios"
+                }
+              ]
             }
           ],
           "run": [
@@ -2205,8 +2459,8 @@
               "id": "run",
               "items": [
                 {
-                  "label": "准备中",
-                  "style": "secondary",
+                  "label": "识别当前网络",
+                  "style": "primary",
                   "disabled": true
                 }
               ]
@@ -2216,15 +2470,33 @@
       },
       {
         "id": "waiting",
-        "label": "等待结果",
+        "label": "等待 SDK 回调",
         "replace": {
-          "values": [
+          "status": [
             {
-              "type": "notice",
-              "id": "values",
-              "text": "等待 SDK 结果",
-              "detail": "",
-              "tone": "info"
+              "type": "rows",
+              "id": "status",
+              "title": "样例状态",
+              "items": [
+                {
+                  "label": "识别结果",
+                  "value": "等待 SDK 回调"
+                },
+                {
+                  "label": "接收时间",
+                  "value": "未提供"
+                },
+                {
+                  "label": "SDK 状态码",
+                  "value": "未提供",
+                  "platform": "android"
+                },
+                {
+                  "label": "SDK 状态码",
+                  "value": "未提供",
+                  "platform": "ios"
+                }
+              ]
             }
           ],
           "run": [
@@ -2233,8 +2505,8 @@
               "id": "run",
               "items": [
                 {
-                  "label": "等待中",
-                  "style": "secondary",
+                  "label": "识别当前网络",
+                  "style": "primary",
                   "disabled": true
                 }
               ]
@@ -2244,43 +2516,78 @@
       },
       {
         "id": "none",
-        "label": "未收到结果",
+        "label": "未收到识别结果",
         "replace": {
-          "values": [
+          "status": [
             {
-              "type": "notice",
-              "id": "values",
-              "text": "等待期内未收到结果",
-              "detail": "不等于确认没有网络。",
-              "tone": "warning"
+              "type": "rows",
+              "id": "status",
+              "title": "样例状态",
+              "items": [
+                {
+                  "label": "识别结果",
+                  "value": "未收到识别结果"
+                },
+                {
+                  "label": "接收时间",
+                  "value": "未提供"
+                },
+                {
+                  "label": "SDK 状态码",
+                  "value": "未提供",
+                  "platform": "android"
+                },
+                {
+                  "label": "SDK 状态码",
+                  "value": "未提供",
+                  "platform": "ios"
+                }
+              ]
             }
           ]
         }
       },
       {
         "id": "failed",
-        "label": "查询失败",
+        "label": "操作未完成",
         "replace": {
-          "values": [
+          "status": [
             {
-              "type": "notice",
-              "id": "values",
-              "text": "识别失败",
-              "detail": "保留原生原因。",
-              "tone": "danger"
+              "type": "rows",
+              "id": "status",
+              "title": "样例状态",
+              "items": [
+                {
+                  "label": "识别结果",
+                  "value": "操作未完成"
+                },
+                {
+                  "label": "接收时间",
+                  "value": "未提供"
+                },
+                {
+                  "label": "SDK 状态码",
+                  "value": "未提供",
+                  "platform": "android"
+                },
+                {
+                  "label": "SDK 状态码",
+                  "value": "未提供",
+                  "platform": "ios"
+                }
+              ]
             }
           ]
         }
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "复用组件 · 待真机评审",
-    "intro": "",
+    "context": "能力样例 / 移动热点识别",
+    "review": "复用组件 · 双端",
     "adaptation": "samples"
   },
   {
     "id": "startup",
-    "title": "下次启动设置",
+    "title": "启动流程",
     "group": "samples",
     "coverage": "startup",
     "parent": "samples",
@@ -2362,14 +2669,13 @@
         }
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "复用组件 · 待真机评审",
-    "intro": "",
+    "context": "能力样例 / 启动流程",
+    "review": "复用组件 · 双端",
     "adaptation": "samples"
   },
   {
     "id": "stored-position",
-    "title": "SDK 缓存位置",
+    "title": "SDK 最近位置",
     "group": "samples",
     "coverage": "stored-position",
     "parent": "samples",
@@ -2396,48 +2702,37 @@
       {
         "type": "text",
         "id": "scope",
-        "text": "显式读取 SDK 已保存的位置；它可能早于当前会话。"
+        "text": "位置可能早于本次读取，以原采样时间为准。"
       },
       {
         "type": "actions",
         "id": "read",
         "items": [
           {
-            "label": "读取缓存位置",
+            "label": "读取位置",
             "style": "primary"
           }
         ]
       },
       {
-        "type": "notice",
-        "id": "status",
-        "text": "缓存位置可用",
-        "detail": "",
-        "tone": "info"
-      },
-      {
-        "type": "readout",
-        "id": "position",
-        "title": "已保存位置",
-        "values": [
-          "120.158223",
-          "30.256295"
-        ],
-        "technical": true,
-        "detail": "坐标系按 SDK 已保存值显示",
-        "material": "jade"
-      },
-      {
         "type": "rows",
         "id": "facts",
-        "title": "来源与时间",
+        "title": "样例状态",
         "items": [
           {
-            "label": "水平精度",
-            "value": "±25 m"
+            "label": "样例状态",
+            "value": "已读取 SDK 最近位置"
           },
           {
-            "label": "位置来源",
+            "label": "经度、纬度",
+            "value": "120.158223, 30.256295"
+          },
+          {
+            "label": "水平精度",
+            "value": "25.0 m"
+          },
+          {
+            "label": "定位来源",
             "value": "Wi-Fi"
           },
           {
@@ -2459,42 +2754,85 @@
       },
       {
         "id": "empty",
-        "label": "SDK 没有保存位置",
+        "label": "没有保存位置",
         "replace": {
-          "status": [
+          "facts": [
             {
-              "type": "notice",
-              "id": "status",
-              "text": "没有可读取的缓存位置",
-              "detail": "",
-              "tone": "info"
+              "type": "rows",
+              "id": "facts",
+              "title": "样例状态",
+              "items": [
+                {
+                  "label": "样例状态",
+                  "value": "SDK 尚未提供最近位置"
+                },
+                {
+                  "label": "经度、纬度",
+                  "value": "未提供"
+                },
+                {
+                  "label": "水平精度",
+                  "value": "未提供"
+                },
+                {
+                  "label": "定位来源",
+                  "value": "未提供"
+                },
+                {
+                  "label": "采样时间",
+                  "value": "未提供"
+                },
+                {
+                  "label": "读取时间",
+                  "value": "14:32:07"
+                }
+              ]
             }
-          ],
-          "position": [],
-          "facts": []
+          ]
         }
       },
       {
         "id": "failure",
         "label": "读取失败",
         "replace": {
-          "status": [
+          "facts": [
             {
-              "type": "notice",
-              "id": "status",
-              "text": "读取失败",
-              "detail": "保留 SDK 实际错误。",
-              "tone": "danger"
+              "type": "rows",
+              "id": "facts",
+              "title": "样例状态",
+              "items": [
+                {
+                  "label": "样例状态",
+                  "value": "操作未完成"
+                },
+                {
+                  "label": "经度、纬度",
+                  "value": "未提供"
+                },
+                {
+                  "label": "水平精度",
+                  "value": "未提供"
+                },
+                {
+                  "label": "定位来源",
+                  "value": "未提供"
+                },
+                {
+                  "label": "采样时间",
+                  "value": "未提供"
+                },
+                {
+                  "label": "读取时间",
+                  "value": "14:32:07"
+                }
+              ]
             }
-          ],
-          "position": [],
-          "facts": []
+          ]
         }
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "复用组件 · 待真机评审",
-    "intro": "",
+    "context": "能力样例 / SDK 最近位置",
+    "review": "复用组件 · Android",
     "adaptation": "samples"
   },
   {
@@ -2526,7 +2864,7 @@
       {
         "type": "text",
         "id": "scope",
-        "text": "使用 SDK 离线定位请求，不等同于下载离线地图。"
+        "text": "提交后仅显示收到的离线定位回包，普通定位回包不计入本次结果。"
       },
       {
         "type": "actions",
@@ -2540,61 +2878,51 @@
       },
       {
         "type": "rows",
-        "id": "submission",
-        "title": "请求提交",
+        "id": "submit",
+        "title": "样例状态",
         "items": [
           {
-            "label": "提交状态",
-            "value": "已提交"
+            "label": "请求提交",
+            "value": "SDK 已接受请求"
           },
           {
-            "label": "SDK 请求码",
-            "value": "实际返回值"
+            "label": "请求返回码",
+            "value": "0"
           }
         ]
       },
       {
-        "type": "notice",
-        "id": "status",
-        "text": "已收到离线回调",
-        "detail": "",
-        "tone": "info"
-      },
-      {
-        "type": "readout",
-        "id": "position",
-        "title": "回调位置",
-        "values": [
-          "120.158223",
-          "30.256295"
-        ],
-        "technical": true,
-        "material": "jade"
-      },
-      {
         "type": "rows",
         "id": "facts",
-        "title": "回调详情",
+        "title": "离线回包",
         "items": [
           {
-            "label": "水平精度",
-            "value": "±80 m"
+            "label": "样例状态",
+            "value": "已收到离线回包"
           },
           {
-            "label": "来源",
+            "label": "经度、纬度",
+            "value": "120.158223, 30.256295"
+          },
+          {
+            "label": "水平精度",
+            "value": "80.0 m"
+          },
+          {
+            "label": "定位来源",
             "value": "离线"
           },
           {
             "label": "采样时间",
-            "value": "14:32:07.418"
+            "value": "14:20:07"
           },
           {
             "label": "接收时间",
-            "value": "14:32:07.602"
+            "value": "14:32:07"
           },
           {
-            "label": "SDK 状态值",
-            "value": "实际返回值"
+            "label": "SDK 状态码",
+            "value": "66"
           },
           {
             "label": "处理结果",
@@ -2611,63 +2939,166 @@
       },
       {
         "id": "submitted",
-        "label": "提交成功 / 没有回调",
+        "label": "已接受 · 等待回调",
         "replace": {
-          "status": [
+          "run": [
             {
-              "type": "notice",
-              "id": "status",
-              "text": "已提交，尚无回调",
-              "detail": "提交成功不能写成定位成功。",
-              "tone": "info"
+              "type": "actions",
+              "id": "run",
+              "items": [
+                {
+                  "label": "请求离线定位",
+                  "style": "primary",
+                  "disabled": true
+                }
+              ]
             }
           ],
-          "position": [],
-          "facts": []
+          "facts": [
+            {
+              "type": "rows",
+              "id": "facts",
+              "title": "离线回包",
+              "items": [
+                {
+                  "label": "样例状态",
+                  "value": "等待 SDK 回调"
+                },
+                {
+                  "label": "经度、纬度",
+                  "value": "未提供"
+                },
+                {
+                  "label": "水平精度",
+                  "value": "未提供"
+                },
+                {
+                  "label": "定位来源",
+                  "value": "未提供"
+                },
+                {
+                  "label": "采样时间",
+                  "value": "未提供"
+                },
+                {
+                  "label": "接收时间",
+                  "value": "未提供"
+                },
+                {
+                  "label": "SDK 状态码",
+                  "value": "未提供"
+                },
+                {
+                  "label": "处理结果",
+                  "value": "未提供"
+                }
+              ]
+            }
+          ]
         }
       },
       {
         "id": "none",
-        "label": "等待结束 / 未收到结果",
+        "label": "等待结束 · 未收到结果",
         "replace": {
-          "status": [
+          "facts": [
             {
-              "type": "notice",
-              "id": "status",
-              "text": "未收到离线定位结果",
-              "detail": "提交码仍可查看。",
-              "tone": "warning"
+              "type": "rows",
+              "id": "facts",
+              "title": "离线回包",
+              "items": [
+                {
+                  "label": "样例状态",
+                  "value": "15 秒内未收到离线回包"
+                },
+                {
+                  "label": "经度、纬度",
+                  "value": "未提供"
+                },
+                {
+                  "label": "水平精度",
+                  "value": "未提供"
+                },
+                {
+                  "label": "定位来源",
+                  "value": "未提供"
+                },
+                {
+                  "label": "采样时间",
+                  "value": "未提供"
+                },
+                {
+                  "label": "接收时间",
+                  "value": "未提供"
+                },
+                {
+                  "label": "SDK 状态码",
+                  "value": "未提供"
+                },
+                {
+                  "label": "处理结果",
+                  "value": "未提供"
+                }
+              ]
             }
-          ],
-          "position": [],
-          "facts": []
+          ]
         }
       },
       {
         "id": "failure",
         "label": "离线回调失败",
         "replace": {
-          "status": [
+          "facts": [
             {
-              "type": "notice",
-              "id": "status",
-              "text": "离线回调失败",
-              "detail": "保留回调原始状态及处理结果。",
-              "tone": "danger"
+              "type": "rows",
+              "id": "facts",
+              "title": "离线回包",
+              "items": [
+                {
+                  "label": "样例状态",
+                  "value": "SDK 未获得离线位置"
+                },
+                {
+                  "label": "经度、纬度",
+                  "value": "未提供"
+                },
+                {
+                  "label": "水平精度",
+                  "value": "未提供"
+                },
+                {
+                  "label": "定位来源",
+                  "value": "未提供"
+                },
+                {
+                  "label": "采样时间",
+                  "value": "未提供"
+                },
+                {
+                  "label": "接收时间",
+                  "value": "14:32:07"
+                },
+                {
+                  "label": "SDK 状态码",
+                  "value": "67"
+                },
+                {
+                  "label": "处理结果",
+                  "value": "定位失败"
+                }
+              ]
             }
-          ],
-          "position": []
+          ]
         }
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "复用组件 · 待真机评审",
-    "intro": "",
+    "context": "能力样例 / 离线定位请求",
+    "review": "复用组件 · Android",
     "adaptation": "samples"
   },
   {
     "id": "reminder",
-    "title": "位置提醒",
+    "title": "接近提醒",
     "group": "samples",
     "coverage": "reminder",
     "parent": "samples",
@@ -2698,18 +3129,22 @@
         "title": "目标",
         "items": [
           {
-            "label": "目标位置",
+            "label": "地点",
             "value": "湖滨公园",
             "target": "place-picker"
           }
         ]
       },
       {
+        "type": "text",
+        "id": "hint",
+        "text": "接近提醒与地理围栏独立。离开本页或切到后台时停止。"
+      },
+      {
         "type": "field",
         "id": "radius",
-        "label": "提醒半径",
+        "label": "半径（米）",
         "value": "500",
-        "unit": "m",
         "mono": true
       },
       {
@@ -2799,9 +3234,8 @@
             {
               "type": "field",
               "id": "radius",
-              "label": "提醒半径",
+              "label": "半径（米）",
               "value": "-5",
-              "unit": "m",
               "error": "请输入有效的正数半径。",
               "mono": true
             }
@@ -2809,14 +3243,13 @@
         }
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "复用组件 · 待真机评审",
-    "intro": "",
+    "context": "能力样例 / 接近提醒",
+    "review": "复用组件 · Android",
     "adaptation": "samples"
   },
   {
     "id": "web",
-    "title": "网页定位助手",
+    "title": "Web 定位",
     "group": "samples",
     "coverage": "web",
     "parent": "samples",
@@ -2843,14 +3276,14 @@
       {
         "type": "text",
         "id": "scope",
-        "text": "打开随应用提供的网页，验证网页单次定位。"
+        "text": "由原生定位 SDK 为本地网页提供位置；关闭网页后释放绑定。"
       },
       {
         "type": "actions",
         "id": "open",
         "items": [
           {
-            "label": "打开定位助手",
+            "label": "网页辅助定位",
             "target": "web-assistant",
             "style": "primary"
           }
@@ -2871,9 +3304,8 @@
         "replace": {}
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "复用组件 · 待真机评审",
-    "intro": "",
+    "context": "能力样例 / Web 定位",
+    "review": "复用组件 · Android",
     "adaptation": "samples"
   },
   {
@@ -2958,9 +3390,8 @@
         }
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "确认与弹窗 · 待真机评审",
-    "intro": "",
+    "context": "Web 定位 / 网页定位助手",
+    "review": "确认与弹窗 · Android",
     "adaptation": "confirmation"
   }
 ]

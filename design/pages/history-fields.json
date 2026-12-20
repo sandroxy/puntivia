@@ -1,0 +1,354 @@
+{
+  "profile": [
+    {
+      "type": "rows",
+      "id": "full-android",
+      "items": [
+        {
+          "label": "场景预设",
+          "value": "未提供读回值",
+          "hint": "提交值按本次请求记录显示"
+        },
+        {
+          "label": "定位模式",
+          "value": "未提供读回值",
+          "hint": "提交值按本次请求记录显示"
+        },
+        {
+          "label": "首次返回策略",
+          "value": "速度优先",
+          "hint": ""
+        },
+        {
+          "label": "SDK 单次定位",
+          "value": "关闭",
+          "hint": ""
+        },
+        {
+          "label": "扫描间隔",
+          "value": "1000 ms",
+          "hint": ""
+        },
+        {
+          "label": "启用 GNSS",
+          "value": "关闭",
+          "hint": ""
+        },
+        {
+          "label": "有效 GNSS 每秒回报",
+          "value": "关闭",
+          "hint": ""
+        },
+        {
+          "label": "SDK 网络超时",
+          "value": "12000 ms",
+          "hint": ""
+        },
+        {
+          "label": "Wi-Fi 缓存有效期",
+          "value": "2147483647 ms",
+          "hint": ""
+        },
+        {
+          "label": "返回地址",
+          "value": "关闭",
+          "hint": ""
+        },
+        {
+          "label": "位置描述",
+          "value": "关闭",
+          "hint": ""
+        },
+        {
+          "label": "附近兴趣点",
+          "value": "关闭",
+          "hint": ""
+        },
+        {
+          "label": "兴趣点区域",
+          "value": "关闭",
+          "hint": ""
+        },
+        {
+          "label": "常规语义信息",
+          "value": "关闭",
+          "hint": ""
+        },
+        {
+          "label": "新版逆地理数据",
+          "value": "开启",
+          "hint": ""
+        },
+        {
+          "label": "设备方向信息",
+          "value": "关闭",
+          "hint": ""
+        },
+        {
+          "label": "附加海拔",
+          "value": "关闭",
+          "hint": ""
+        },
+        {
+          "label": "北斗模式",
+          "value": "关闭",
+          "hint": ""
+        },
+        {
+          "label": "仅北斗",
+          "value": "关闭",
+          "hint": ""
+        },
+        {
+          "label": "旧版定位优先级",
+          "value": "1",
+          "hint": ""
+        },
+        {
+          "label": "自动通知模式",
+          "value": "关闭",
+          "hint": ""
+        },
+        {
+          "label": "自动通知最短间隔",
+          "value": "0 ms",
+          "hint": ""
+        },
+        {
+          "label": "自动通知最短距离",
+          "value": "0 m",
+          "hint": ""
+        },
+        {
+          "label": "自动通知灵敏度",
+          "value": "0.5",
+          "hint": ""
+        },
+        {
+          "label": "自动通知最长间隔",
+          "value": "0 ms",
+          "hint": ""
+        },
+        {
+          "label": "允许 SDK 缓存",
+          "value": "开启",
+          "hint": ""
+        },
+        {
+          "label": "禁用旧版定位缓存",
+          "value": "开启",
+          "hint": ""
+        },
+        {
+          "label": "系统网络定位回退",
+          "value": "开启",
+          "hint": ""
+        },
+        {
+          "label": "允许模拟 GNSS",
+          "value": "关闭",
+          "hint": ""
+        },
+        {
+          "label": "忽略缓存异常",
+          "value": "开启",
+          "hint": ""
+        },
+        {
+          "label": "忽略服务进程退出",
+          "value": "开启",
+          "hint": ""
+        },
+        {
+          "label": "SDK 定位状态标志",
+          "value": "开启",
+          "hint": ""
+        },
+        {
+          "label": "使用全球服务地址",
+          "value": "未提供读回值",
+          "hint": "提交值按本次请求记录显示"
+        },
+        {
+          "label": "产品标识",
+          "value": "未提供读回值",
+          "hint": "提交值按本次请求记录显示"
+        },
+        {
+          "label": "服务名称（旧接口）",
+          "value": "未提供读回值",
+          "hint": "提交值按本次请求记录显示"
+        },
+        {
+          "label": "HTTP 代理主机",
+          "value": "未提供读回值",
+          "hint": "提交值按本次请求记录显示"
+        },
+        {
+          "label": "HTTP 代理端口",
+          "value": "未提供读回值",
+          "hint": "提交值按本次请求记录显示"
+        },
+        {
+          "label": "代理用户名",
+          "value": "未提供读回值",
+          "hint": "提交值按本次请求记录显示"
+        },
+        {
+          "label": "代理密码",
+          "value": "未提供读回值",
+          "hint": "提交值按本次请求记录显示"
+        },
+        {
+          "label": "尝试高精度室内定位",
+          "value": "关闭",
+          "hint": ""
+        }
+      ],
+      "platform": "android"
+    },
+    {
+      "type": "rows",
+      "id": "full-ios",
+      "items": [
+        {
+          "label": "目标水平精度",
+          "value": "最佳",
+          "hint": ""
+        },
+        {
+          "label": "最小位移",
+          "value": "不按位移过滤",
+          "hint": ""
+        },
+        {
+          "label": "显示方向校准界面",
+          "value": "未提供读回值",
+          "hint": "提交值按本次请求记录显示"
+        },
+        {
+          "label": "朝向变化阈值",
+          "value": "1°",
+          "hint": ""
+        },
+        {
+          "label": "活动类型",
+          "value": "汽车",
+          "hint": ""
+        },
+        {
+          "label": "允许自动暂停",
+          "value": "关闭",
+          "hint": ""
+        },
+        {
+          "label": "允许后台更新",
+          "value": "关闭",
+          "hint": ""
+        },
+        {
+          "label": "后台定位指示器",
+          "value": "关闭",
+          "hint": ""
+        },
+        {
+          "label": "SDK 单次定位超时",
+          "value": "10 s",
+          "hint": ""
+        },
+        {
+          "label": "SDK 单次逆地理超时",
+          "value": "10 s",
+          "hint": ""
+        },
+        {
+          "label": "持续定位返回地址",
+          "value": "开启",
+          "hint": ""
+        },
+        {
+          "label": "新版逆地理数据",
+          "value": "开启",
+          "hint": ""
+        },
+        {
+          "label": "单次定位请求地址",
+          "value": "未提供读回值",
+          "hint": "提交值按本次请求记录显示"
+        },
+        {
+          "label": "单次定位请求网络状态",
+          "value": "未提供读回值",
+          "hint": "提交值按本次请求记录显示"
+        },
+        {
+          "label": "供应商用户标识",
+          "value": "未提供读回值",
+          "hint": "提交值按本次请求记录显示"
+        },
+        {
+          "label": "尝试高精度室内定位",
+          "value": "关闭",
+          "hint": ""
+        }
+      ],
+      "platform": "ios"
+    }
+  ],
+  "raw": [
+    {
+      "type": "rows",
+      "id": "raw",
+      "items": [
+        {
+          "label": "recordID",
+          "value": "example-record-01",
+          "mono": true
+        },
+        {
+          "label": "outcome",
+          "value": "fixAccepted",
+          "mono": true
+        },
+        {
+          "label": "longitude",
+          "value": "120.158223",
+          "mono": true
+        },
+        {
+          "label": "latitude",
+          "value": "30.256295",
+          "mono": true
+        },
+        {
+          "label": "coordinateSystem",
+          "value": "BD09LL",
+          "mono": true
+        },
+        {
+          "label": "accuracyMeters",
+          "value": "18",
+          "mono": true
+        }
+      ]
+    }
+  ],
+  "extras": [
+    {
+      "type": "text",
+      "id": "lifetime",
+      "text": "原生附加字段仅在本次进程中短暂保留，未写入历史存储。"
+    },
+    {
+      "type": "rows",
+      "id": "extras",
+      "items": [
+        {
+          "label": "providerField",
+          "value": "原生附加值",
+          "mono": true
+        }
+      ]
+    }
+  ]
+}

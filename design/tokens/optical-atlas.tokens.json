@@ -2,8 +2,8 @@
   "$extensions": {
     "io.github.sandroxy.puntivia": {
       "system": "Optical Atlas",
-      "version": "3.0.0",
-      "status": "review",
+      "version": "3.1.0",
+      "status": "native-reference",
       "dimensionConvention": "Logical design units: px in interchange, pt/dp for native layout, pt/sp for type."
     }
   },
@@ -1033,9 +1033,9 @@
             "$value": {
               "colorSpace": "srgb",
               "components": [
-                0.160784,
-                0.145098,
-                0.121569
+                0,
+                0,
+                0
               ],
               "alpha": 1
             },
@@ -1144,9 +1144,9 @@
             "$value": {
               "colorSpace": "srgb",
               "components": [
-                1.0,
-                0.980392,
-                0.937255
+                1,
+                1,
+                1
               ],
               "alpha": 1
             },
@@ -1257,9 +1257,9 @@
             "$value": {
               "colorSpace": "srgb",
               "components": [
-                0.113725,
-                0.176471,
-                0.235294
+                0,
+                0,
+                0
               ],
               "alpha": 1
             },
@@ -1368,9 +1368,9 @@
             "$value": {
               "colorSpace": "srgb",
               "components": [
-                0.980392,
-                0.988235,
-                0.992157
+                1,
+                1,
+                1
               ],
               "alpha": 1
             },
@@ -1481,9 +1481,9 @@
             "$value": {
               "colorSpace": "srgb",
               "components": [
-                0.12549,
-                0.188235,
-                0.164706
+                0,
+                0,
+                0
               ],
               "alpha": 1
             },
@@ -1592,9 +1592,9 @@
             "$value": {
               "colorSpace": "srgb",
               "components": [
-                0.968627,
-                0.980392,
-                0.968627
+                1,
+                1,
+                1
               ],
               "alpha": 1
             },
@@ -1802,6 +1802,22 @@
           "unit": "px"
         },
         "$description": "控制面板的下端圆角"
+      },
+      "mapCard": {
+        "$type": "dimension",
+        "$value": {
+          "value": 23,
+          "unit": "px"
+        },
+        "$description": "地图读数面外圆角"
+      },
+      "endpoints": {
+        "$type": "dimension",
+        "$value": {
+          "value": 20,
+          "unit": "px"
+        },
+        "$description": "双端点工作面圆角"
       }
     },
     "size": {
@@ -1868,6 +1884,22 @@
           "unit": "px"
         },
         "$description": "较宽页面的横向留白"
+      },
+      "dock": {
+        "$type": "dimension",
+        "$value": {
+          "value": 64,
+          "unit": "px"
+        },
+        "$description": "底部四项导航的标准高度"
+      },
+      "dialRadius": {
+        "$type": "dimension",
+        "$value": {
+          "value": 76,
+          "unit": "px"
+        },
+        "$description": "方向盘外缘半径"
       }
     },
     "font": {
@@ -1990,6 +2022,46 @@
           "unit": "px"
         },
         "$description": "装饰性英文眉题，另有完整中文名称"
+      },
+      "rootTitle": {
+        "$type": "dimension",
+        "$value": {
+          "value": 38,
+          "unit": "px"
+        },
+        "$description": "历史与设置宽屏标题"
+      },
+      "parent": {
+        "$type": "dimension",
+        "$value": {
+          "value": 11.5,
+          "unit": "px"
+        },
+        "$description": "子页面上方父级名称"
+      },
+      "address": {
+        "$type": "dimension",
+        "$value": {
+          "value": 15,
+          "unit": "px"
+        },
+        "$description": "卡片地址正文"
+      },
+      "coordinate": {
+        "$type": "dimension",
+        "$value": {
+          "value": 20,
+          "unit": "px"
+        },
+        "$description": "地图卡片中的经纬度"
+      },
+      "addressStreet": {
+        "$type": "dimension",
+        "$value": {
+          "value": 24,
+          "unit": "px"
+        },
+        "$description": "地址详情的街道门牌"
       }
     },
     "stroke": {
@@ -2091,6 +2163,30 @@
         "unit": "ms"
       },
       "$description": "短提示建议停留时间；错误另保留。"
+    },
+    "turn": {
+      "$type": "duration",
+      "$value": {
+        "value": 320,
+        "unit": "ms"
+      },
+      "$description": "两点交换图标半转"
+    },
+    "exchange": {
+      "$type": "duration",
+      "$value": {
+        "value": 855,
+        "unit": "ms"
+      },
+      "$description": "交换卡片边缘与柔光传播总时长"
+    },
+    "signal": {
+      "$type": "duration",
+      "$value": {
+        "value": 660,
+        "unit": "ms"
+      },
+      "$description": "一次新定位信号的光波"
     }
   },
   "ease": {
@@ -2131,7 +2227,7 @@
         "$type": "fontFamily",
         "$value": [
           "Instrument Serif",
-          "Noto Serif SC",
+          "Puntivia Display SC",
           "serif"
         ],
         "$description": "静态展示标题。"
@@ -2185,7 +2281,7 @@
     "maxScale": {
       "$type": "number",
       "$value": 1.3,
-      "$description": "现有应用字号政策，变更须单独评审。"
+      "$description": "图册大字预览比例上限。原生按具体组件与系统字号处理。"
     }
   },
   "shadow": {

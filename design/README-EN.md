@@ -1,27 +1,37 @@
-# Puntivia visual design system
+# Puntivia Optical Atlas
 
-**Optical Atlas**
+[简体中文](README.md) · [System and native revision](system.json) · [Page sources](pages/README.md) · [Licenses](assets/README.md)
 
-An editorial atlas built around precision instruments, directional light and liquid-glass controls. Tools Home sets the visual direction. The light and dark appearances, accents and full set of page compositions are ready for review. Both native inspectors apply the visual system to the four tabs, embedded workflows and their child views. Page labels distinguish custom compositions, shared panels and contextual states. Physical-device checks remain open.
+[Open the offline handbook](build/index.html) after building it locally. The page atlas and component guide share one entry point. Search by page name or stable identifier and choose a platform, state, appearance, accent, width and text scale.
 
-Open `.build/design-handbook/index.html` for the current offline handbook and page atlas. Chinese Markdown defines design intent, JSON defines values and page content, and shared HTML components render the examples. See [the guide](README.md), [tokens](tokens/optical-atlas.tokens.json), [coverage](patterns/coverage.json) and [validation](implementation/validation.md).
+## Reading the atlas
 
-Start at Tools Home, then compare pending and saved settings, provider distance and measured route geometry, request playback with and without continuous samples, history with and without a position, map selection, offline downloads and consent withdrawal. Keep one task in view while switching appearance and platform.
+- Compare [map selections](build/index.html#page/map-selected), [vertex insertion](build/index.html#page/map-draw?state=insert), [route planning](build/index.html#page/routes), [location records](build/index.html#page/history-record) and [settings](build/index.html#page/settings).
+- Open the [reference guide](build/index.html#cover) for colors, typography, component examples, workflows and verification. Examples use the same renderers as the pages.
+- Native code defines behavior. The handbook uses Chinese sample copy, a schematic offline map and browser approximations of optical effects. It expands long pages and shows the dock at the end. It never calls location, map or download services.
 
-The atlas contains **144 page and substate concepts with 347 state views**, mapped to all 49 Android and 44 iOS page identifiers plus map contexts, sheets and confirmations. Switch platform, state, width, text scale, appearance and accent. Read the rationale, preserved relationships and permitted adaptations beside each page. [Page maintenance](pages/README.md) covers sources, fingerprints and retirement. The concepts use example data. Product behavior and device verification remain separate.
+## Build
 
-The **Color composition** chapter (`#accents`) compares warm gold, mist blue and silver across a single shared palette. Accent changes affect primary actions, selection and focus. Coordinates, switch states, map colors and lighting keep their own roles. The preview defaults to warm gold. Native inspectors read legacy clay, lake and pine as warm gold, mist blue and moon silver. Embedded panels can inherit the host accent.
-
-The same HTML includes a **Glass study** (`#glass`): paired dark/light bottom bars, live refraction, a press-and-drag selection lens, three controlled backgrounds, and an opaque comparison. It adapts a pinned Fluvetro optical recipe for browser review; the page atlas now applies the same recipe to navigation docks, floating map controls, collapsed search, and key task selectors. Reading surfaces, forms, lists and long sheets stay opaque. On Android, the optional Fluvetro build samples Inspector pages and eligible map textures behind the dock. The default build and unavailable sources use an opaque backing. The iOS dock selects system glass, system material or an opaque backing according to OS version and transparency settings. See the [placement inventory](components/glass-placement.md) for adopted roles and boundaries, and [the optical recipe](tokens/glass-optics.json) for source provenance. Rendering failures are explicit, motion respects system preferences, and temporary graphics resources are released when leaving the study.
+Run from the repository root with Python 3.10 or newer, Node.js and npm. Prepare the shared tools once and refresh them when pinned dependencies change.
 
 ```sh
 python3 -m venv .build/design-handbook-tools
 .build/design-handbook-tools/bin/python -m pip install -r design/handbook/requirements.txt
 python3 design/handbook/dependencies.py
+```
+
+Validate the sources and generate the current edition.
+
+```sh
 .build/design-handbook-tools/bin/python design/handbook/build.py --check
 .build/design-handbook-tools/bin/python design/handbook/build.py
 ```
 
-Python 3.10+ and Node.js 24+ with npm are required. Pinned browser dependencies are installed under `.build/design-handbook-webdeps/`. html2canvas-pro samples only the current handbook DOM in memory; it does not save screenshots. The sampler and optical code are bundled into the offline HTML. Keep one current HTML build and its required assets. PDF, screenshot atlases, ZIP archives and versioned output copies are not maintained. Screenshots explicitly presented for review remain available until the user has viewed them and provided feedback; retire that batch when processing the next review, together with its obsolete comparison output. Disposable test captures are removed promptly. See [review-image retention](implementation/validation.md). Retire replaced outputs and unused assets; keep source history in Git. Generated output stays in `.build/`.
+Open `design/build/index.html`. Keep the adjacent `assets` directory when moving the offline output. The build directory is ignored. Maintain the Markdown, JSON, renderers and required licenses in Git. Keep only the current generated edition and avoid archived screenshots, videos and PDFs.
 
-Accepted design changes must update the relevant source. Content and platform adaptation follow documented conditions. SDK basemaps, official route/transit colors, geometry and attribution remain external constraints. Existing functionality, privacy ownership and task lifecycles remain authoritative.
+## Updating a reference
+
+1. Compare the native revision recorded in `system.json` with the implementation. Review affected pages, states, shared components and localized copy using the [maintenance rules](implementation/validation.md).
+2. Update the [coverage index](patterns/coverage.json), page data and [tokens](tokens/optical-atlas.tokens.json). Record the actual native commit that was reviewed.
+3. When tracked native inputs change, run `.build/design-handbook-tools/bin/python design/handbook/build.py --accept-source-review` only after reviewing the changes. Validate and rebuild.
+4. Inspect the browser output. Record simulator and device results separately. Retire obsolete entries, examples and unused assets together. Git retains earlier editions.

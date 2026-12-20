@@ -23,9 +23,11 @@
       "native/ios/Sources/PuntiviaInspector/InspectorToolsPage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDock.java",
       "native/ios/Sources/PuntiviaInspector/InspectorDock.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTools.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTools.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorDisplay.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDisplay.java"
     ],
-    "intent": "以字号和行距区分常用偏好、运行环境和示例。语言与外观保留更醒目的入口，权限与运行信息同列，技术样例独立收尾。",
+    "intent": "语言与外观用独立的展示字入口。权限和环境放在同一节，SDK 样例放在参考资料，提示语解释进入后的用途。",
     "preserve": [
       "偏好、权限、环境、参考能力。"
     ],
@@ -38,7 +40,6 @@
         "items": [
           {
             "label": "语言与外观",
-            "value": "跟随系统",
             "target": "preferences"
           }
         ]
@@ -50,13 +51,12 @@
         "items": [
           {
             "label": "权限与隐私",
-            "value": "查看当前状态",
             "target": "access"
           },
           {
             "label": "运行环境",
-            "value": "应用、系统与 SDK",
-            "target": "runtime"
+            "target": "runtime",
+            "hint": "应用信息、定位环境与 SDK 版本"
           }
         ]
       },
@@ -67,8 +67,8 @@
         "items": [
           {
             "label": "能力样例",
-            "value": "地图与定位能力",
-            "target": "samples"
+            "target": "samples",
+            "hint": "体验尚未融入常用场景的能力"
           }
         ]
       }
@@ -80,9 +80,8 @@
         "replace": {}
       }
     ],
-    "intro": "",
-    "context": "当前完整页面概念",
-    "review": "原生构图 · 待真机评审",
+    "context": "设置",
+    "review": "原生构图 · 双端",
     "adaptation": "settings"
   },
   {
@@ -116,7 +115,12 @@
       "系统外观、宿主覆盖和本地选择来源明确。",
       "保留主题选择、宿主默认和即时生效；当前候选使用暖金、雾蓝、月银的完整深浅配方。"
     ],
-    "actions": [],
+    "actions": [
+      {
+        "label": "重置",
+        "style": "secondary"
+      }
+    ],
     "blocks": [
       {
         "type": "rows",
@@ -124,10 +128,11 @@
         "title": "语言",
         "items": [
           {
-            "label": "应用语言",
+            "label": "界面语言",
             "value": "跟随系统",
             "target": "preference-language",
-            "mode": "choice"
+            "mode": "choice",
+            "state": "default"
           }
         ]
       },
@@ -137,26 +142,26 @@
         "title": "外观",
         "items": [
           {
-            "label": "明暗外观",
+            "label": "外观模式",
             "value": "跟随系统",
             "target": "preference-appearance",
-            "mode": "choice"
+            "mode": "choice",
+            "state": "default"
           },
           {
             "label": "主题色",
             "value": "暖金",
             "target": "preference-accent",
             "mode": "choice",
-            "valueRole": "accent"
+            "valueRole": "accent",
+            "state": "default"
           }
         ]
       },
       {
-        "type": "notice",
+        "type": "text",
         "id": "scope",
-        "text": "选择后立即生效",
-        "detail": "独立应用保存偏好；嵌入宿主时的临时覆盖仅作用于本次查看。",
-        "tone": "info"
+        "text": "选择会保存在此设备的 Puntivia 中。"
       }
     ],
     "variants": [
@@ -169,38 +174,69 @@
         "id": "embedded",
         "label": "嵌入宿主",
         "replace": {
+          "language": [
+            {
+              "type": "rows",
+              "id": "language",
+              "title": "语言",
+              "items": [
+                {
+                  "label": "界面语言",
+                  "value": "跟随宿主",
+                  "target": "preference-language",
+                  "mode": "choice",
+                  "state": "embedded"
+                }
+              ]
+            }
+          ],
           "appearance": [
             {
               "type": "rows",
               "id": "appearance",
-              "title": "本次查看",
+              "title": "外观",
               "items": [
                 {
-                  "label": "明暗外观",
+                  "label": "外观模式",
                   "value": "跟随宿主",
                   "target": "preference-appearance",
-                  "mode": "choice"
+                  "mode": "choice",
+                  "state": "embedded"
                 },
                 {
                   "label": "主题色",
-                  "value": "宿主默认",
+                  "value": "跟随宿主",
                   "target": "preference-accent",
-                  "mode": "choice"
+                  "mode": "choice",
+                  "valueRole": "host",
+                  "state": "embedded"
                 }
               ]
             }
+          ],
+          "scope": [
+            {
+              "type": "text",
+              "id": "scope",
+              "text": "仅对本次调试工具生效，关闭后重新跟随宿主。"
+            }
           ]
-        }
+        },
+        "actions": [
+          {
+            "label": "跟随宿主",
+            "style": "secondary"
+          }
+        ]
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "原生构图 · 待真机评审",
-    "intro": "",
+    "context": "设置 / 语言与外观",
+    "review": "原生构图 · 双端",
     "adaptation": "settings"
   },
   {
     "id": "preference-language",
-    "title": "应用语言",
+    "title": "界面语言",
     "group": "settings",
     "coverage": "preferences",
     "parent": "preferences",
@@ -224,20 +260,18 @@
       "选项立即生效，不增加应用确认。",
       "英语标签保持原文，跟随系统与显式语言分别存储。"
     ],
-    "actions": [
-      {
-        "label": "收起",
-        "target": "preferences",
-        "style": "secondary"
-      }
-    ],
+    "actions": [],
     "blocks": [
       {
         "type": "choices",
         "id": "language",
         "title": "",
         "items": [
-          "跟随系统",
+          {
+            "label": "跟随系统",
+            "hint": "简体中文",
+            "bindAppearance": false
+          },
           "简体中文",
           "English"
         ],
@@ -247,18 +281,41 @@
     "variants": [
       {
         "id": "default",
-        "label": "完整效果",
+        "label": "独立应用",
         "replace": {}
+      },
+      {
+        "id": "embedded",
+        "label": "嵌入宿主",
+        "replace": {
+          "language": [
+            {
+              "type": "choices",
+              "id": "language",
+              "title": "",
+              "items": [
+                {
+                  "label": "跟随宿主",
+                  "hint": "简体中文",
+                  "bindAppearance": false
+                },
+                "简体中文",
+                "English"
+              ],
+              "selected": "跟随宿主",
+              "bindAccent": false
+            }
+          ]
+        }
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "语言与外观 / 界面语言",
+    "review": "选择与展开 · 双端",
     "adaptation": "options"
   },
   {
     "id": "preference-appearance",
-    "title": "明暗外观",
+    "title": "外观模式",
     "group": "settings",
     "coverage": "preferences",
     "parent": "preferences",
@@ -281,20 +338,18 @@
     "preserve": [
       "语言、明暗、主题色、恢复、宿主继承和即时生效。"
     ],
-    "actions": [
-      {
-        "label": "收起",
-        "target": "preferences",
-        "style": "secondary"
-      }
-    ],
+    "actions": [],
     "blocks": [
       {
         "type": "choices",
         "id": "appearance",
         "title": "",
         "items": [
-          "跟随系统",
+          {
+            "label": "跟随系统",
+            "hint": "浅色",
+            "bindAppearance": true
+          },
           "浅色",
           "深色"
         ],
@@ -317,19 +372,23 @@
               "id": "appearance",
               "title": "",
               "items": [
-                "跟随宿主",
+                {
+                  "label": "跟随宿主",
+                  "hint": "浅色",
+                  "bindAppearance": true
+                },
                 "浅色",
                 "深色"
               ],
-              "selected": "跟随宿主"
+              "selected": "跟随宿主",
+              "bindAccent": false
             }
           ]
         }
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "语言与外观 / 外观模式",
+    "review": "选择与展开 · 双端",
     "adaptation": "options"
   },
   {
@@ -360,13 +419,7 @@
       "语言、明暗、主题色、恢复、宿主继承和即时生效。",
       "旧赤陶、湖蓝、松绿对应暖金、雾蓝、月银。嵌入面板可跟随宿主或仅在本次打开时覆盖。"
     ],
-    "actions": [
-      {
-        "label": "收起",
-        "target": "preferences",
-        "style": "secondary"
-      }
-    ],
+    "actions": [],
     "blocks": [
       {
         "type": "choices",
@@ -375,18 +428,15 @@
         "items": [
           {
             "label": "暖金",
-            "accent": "gold",
-            "hint": "香槟 / 古铜"
+            "accent": "gold"
           },
           {
             "label": "雾蓝",
-            "accent": "blue",
-            "hint": "钢蓝 / 墨蓝"
+            "accent": "blue"
           },
           {
             "label": "月银",
-            "accent": "silver",
-            "hint": "珍珠 / 石墨"
+            "accent": "silver"
           }
         ],
         "selected": "暖金",
@@ -409,32 +459,29 @@
               "id": "accent",
               "title": "",
               "items": [
-                "宿主默认",
+                "跟随宿主",
                 {
                   "label": "暖金",
-                  "accent": "gold",
-                  "hint": "香槟 / 古铜"
+                  "accent": "gold"
                 },
                 {
                   "label": "雾蓝",
-                  "accent": "blue",
-                  "hint": "钢蓝 / 墨蓝"
+                  "accent": "blue"
                 },
                 {
                   "label": "月银",
-                  "accent": "silver",
-                  "hint": "珍珠 / 石墨"
+                  "accent": "silver"
                 }
               ],
-              "selected": "宿主默认"
+              "selected": "跟随宿主",
+              "bindAccent": false
             }
           ]
         }
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "语言与外观 / 主题色",
+    "review": "选择与展开 · 双端",
     "adaptation": "options"
   },
   {
@@ -461,7 +508,7 @@
       "native/ios/Sources/PuntiviaInspector/InspectorAccessPage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorAccessPage.java"
     ],
-    "intent": "按隐私决定、系统权限与精度逐层展开。将撤回决定与系统授权操作分隔。",
+    "intent": "先核对地图与定位服务的隐私同意，再查看系统授权范围、精度和服务。隐私操作紧接同意状态。",
     "preserve": [
       "隐私同意、系统权限、精度授权和系统服务分开。",
       "系统权限弹窗维持系统样式，图册只规定应用自己的前后说明。",
@@ -470,32 +517,54 @@
     "actions": [],
     "blocks": [
       {
-        "type": "notice",
+        "type": "rows",
         "id": "consent",
-        "text": "已同意位置隐私",
-        "detail": "此同意与系统定位权限分别管理。",
-        "tone": "info"
+        "title": "隐私",
+        "items": [
+          {
+            "label": "地图与定位服务",
+            "value": "已同意"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "id": "consent-action",
+        "items": [
+          {
+            "label": "撤回隐私同意",
+            "target": "access-withdraw",
+            "style": "danger"
+          }
+        ]
       },
       {
         "type": "rows",
         "id": "system",
-        "title": "系统权限",
+        "title": "系统定位",
         "items": [
           {
-            "label": "位置权限",
-            "value": "使用应用期间"
+            "label": "定位授权",
+            "value": "使用期间",
+            "platform": "ios"
+          },
+          {
+            "label": "前台定位",
+            "value": "已允许",
+            "platform": "android"
           },
           {
             "label": "精度授权",
             "value": "精确位置"
           },
           {
-            "label": "系统定位服务",
-            "value": "已开启"
+            "label": "后台定位",
+            "value": "未允许",
+            "platform": "android"
           },
           {
-            "label": "后台定位",
-            "value": "按实际权限与宿主配置显示"
+            "label": "系统定位",
+            "value": "已开启"
           }
         ]
       },
@@ -508,36 +577,12 @@
             "style": "secondary"
           }
         ]
-      },
-      {
-        "type": "rows",
-        "id": "precision",
-        "title": "精度授权",
-        "items": [
-          {
-            "label": "临时精确位置",
-            "value": "宿主已声明用途时可申请",
-            "platform": "ios"
-          }
-        ],
-        "platform": "ios"
-      },
-      {
-        "type": "actions",
-        "id": "withdraw",
-        "items": [
-          {
-            "label": "撤回隐私同意",
-            "target": "access-withdraw",
-            "style": "danger"
-          }
-        ]
       }
     ],
     "variants": [
       {
         "id": "default",
-        "label": "已同意 / 权限可用",
+        "label": "已同意 · 精确位置",
         "replace": {}
       },
       {
@@ -546,21 +591,25 @@
         "replace": {
           "consent": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "consent",
-              "text": "尚未同意位置隐私",
-              "detail": "同意后才能启动涉及位置的能力。",
-              "tone": "warning"
-            }
-          ],
-          "withdraw": [
-            {
-              "type": "actions",
-              "id": "withdraw",
+              "title": "隐私",
               "items": [
                 {
-                  "label": "同意位置隐私",
-                  "style": "primary"
+                  "label": "地图与定位服务",
+                  "value": "未同意"
+                }
+              ]
+            }
+          ],
+          "consent-action": [
+            {
+              "type": "actions",
+              "id": "consent-action",
+              "items": [
+                {
+                  "label": "查看隐私授权",
+                  "style": "secondary"
                 }
               ]
             }
@@ -575,18 +624,29 @@
             {
               "type": "rows",
               "id": "system",
-              "title": "系统权限",
+              "title": "系统定位",
               "items": [
                 {
-                  "label": "位置权限",
-                  "value": "已拒绝"
+                  "label": "定位授权",
+                  "value": "未获定位权限",
+                  "platform": "ios"
+                },
+                {
+                  "label": "前台定位",
+                  "value": "未获定位权限",
+                  "platform": "android"
                 },
                 {
                   "label": "精度授权",
-                  "value": "未知"
+                  "value": "尚未授权定位"
                 },
                 {
-                  "label": "系统定位服务",
+                  "label": "后台定位",
+                  "value": "未允许",
+                  "platform": "android"
+                },
+                {
+                  "label": "系统定位",
                   "value": "已开启"
                 }
               ]
@@ -596,27 +656,68 @@
       },
       {
         "id": "approximate",
-        "label": "近似位置",
+        "label": "大致位置",
         "replace": {
           "system": [
             {
               "type": "rows",
               "id": "system",
-              "title": "系统权限",
+              "title": "系统定位",
               "items": [
                 {
-                  "label": "位置权限",
-                  "value": "使用应用期间"
+                  "label": "定位授权",
+                  "value": "使用期间",
+                  "platform": "ios"
+                },
+                {
+                  "label": "前台定位",
+                  "value": "已允许",
+                  "platform": "android"
                 },
                 {
                   "label": "精度授权",
-                  "value": "近似位置"
+                  "value": "大致位置"
                 },
                 {
-                  "label": "系统定位服务",
+                  "label": "后台定位",
+                  "value": "未允许",
+                  "platform": "android"
+                },
+                {
+                  "label": "系统定位",
                   "value": "已开启"
                 }
               ]
+            }
+          ],
+          "system-actions": [
+            {
+              "type": "actions",
+              "id": "system-actions",
+              "items": [
+                {
+                  "label": "打开系统设置",
+                  "style": "secondary"
+                }
+              ]
+            },
+            {
+              "type": "actions",
+              "id": "temporary",
+              "items": [
+                {
+                  "label": "临时使用精确位置",
+                  "style": "secondary",
+                  "icon": "pv-target"
+                }
+              ],
+              "platform": "ios"
+            },
+            {
+              "type": "text",
+              "id": "purpose",
+              "text": "向系统申请临时精确位置；最终授权以系统决定为准。",
+              "platform": "ios"
             }
           ]
         }
@@ -629,18 +730,29 @@
             {
               "type": "rows",
               "id": "system",
-              "title": "系统权限",
+              "title": "系统定位",
               "items": [
                 {
-                  "label": "位置权限",
-                  "value": "使用应用期间"
+                  "label": "定位授权",
+                  "value": "使用期间",
+                  "platform": "ios"
+                },
+                {
+                  "label": "前台定位",
+                  "value": "已允许",
+                  "platform": "android"
                 },
                 {
                   "label": "精度授权",
                   "value": "精确位置"
                 },
                 {
-                  "label": "系统定位服务",
+                  "label": "后台定位",
+                  "value": "未允许",
+                  "platform": "android"
+                },
+                {
+                  "label": "系统定位",
                   "value": "已关闭"
                 }
               ]
@@ -652,54 +764,79 @@
         "id": "host-owned",
         "label": "宿主管理隐私",
         "replace": {
-          "consent": [
+          "consent-action": [
             {
-              "type": "notice",
-              "id": "consent",
-              "text": "由宿主管理位置隐私",
-              "detail": "本页读取宿主状态，按宿主提供的入口处理。",
-              "tone": "info"
-            }
-          ],
-          "withdraw": [
-            {
-              "type": "actions",
-              "id": "withdraw",
-              "items": [
-                {
-                  "label": "查看宿主隐私设置",
-                  "style": "secondary"
-                }
-              ]
+              "type": "text",
+              "id": "policy",
+              "text": "隐私同意由宿主应用管理。"
             }
           ]
         }
       },
       {
         "id": "no-purpose",
-        "label": "iOS 未配置临时精确用途",
+        "label": "未配置临时精确位置用途",
         "replace": {
-          "precision": [
+          "system": [
             {
-              "type": "notice",
-              "id": "precision",
-              "text": "未提供临时精确位置申请",
-              "detail": "宿主未声明相应用途；可以前往系统设置。",
-              "tone": "info"
+              "type": "rows",
+              "id": "system",
+              "title": "系统定位",
+              "items": [
+                {
+                  "label": "定位授权",
+                  "value": "使用期间",
+                  "platform": "ios"
+                },
+                {
+                  "label": "前台定位",
+                  "value": "已允许",
+                  "platform": "android"
+                },
+                {
+                  "label": "精度授权",
+                  "value": "大致位置"
+                },
+                {
+                  "label": "后台定位",
+                  "value": "未允许",
+                  "platform": "android"
+                },
+                {
+                  "label": "系统定位",
+                  "value": "已开启"
+                }
+              ]
+            }
+          ],
+          "system-actions": [
+            {
+              "type": "actions",
+              "id": "system-actions",
+              "items": [
+                {
+                  "label": "打开系统设置",
+                  "style": "secondary"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "purpose",
+              "text": "宿主未提供临时精确位置申请，可在系统设置中调整。"
             }
           ]
         },
         "platform": "ios"
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "复用组件 · 待真机评审",
-    "intro": "",
+    "context": "设置 / 权限与隐私",
+    "review": "复用组件 · 双端",
     "adaptation": "settings"
   },
   {
     "id": "access-withdraw",
-    "title": "撤回位置隐私同意",
+    "title": "撤回隐私同意",
     "group": "settings",
     "coverage": "access",
     "parent": "access",
@@ -728,16 +865,17 @@
         "style": "secondary"
       },
       {
-        "label": "撤回同意",
+        "label": "撤回隐私同意",
         "target": "access",
-        "style": "danger"
+        "style": "danger",
+        "state": "not-consented"
       }
     ],
     "blocks": [
       {
         "type": "text",
         "id": "warning",
-        "text": "撤回后按宿主隐私策略停止涉及位置的能力，关闭当前监听和相关资源。再次使用时需要重新同意。"
+        "text": "撤回后将停止定位、围栏监测和后台定位，并结束当前地图任务。再次使用需重新同意。"
       }
     ],
     "variants": [
@@ -747,14 +885,13 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "确认与弹窗 · 待真机评审",
-    "intro": "",
+    "context": "权限与隐私 / 撤回隐私同意",
+    "review": "确认与弹窗 · 双端",
     "adaptation": "confirmation"
   },
   {
     "id": "runtime",
-    "title": "运行信息",
+    "title": "运行环境",
     "group": "settings",
     "coverage": "runtime",
     "parent": "settings",
@@ -784,129 +921,148 @@
     ],
     "actions": [
       {
-        "label": "复制全部",
+        "label": "复制环境信息",
         "style": "secondary",
-        "icon": "copy"
+        "icon": "pv-copy",
+        "iconOnly": true
       },
       {
-        "label": "刷新",
-        "style": "secondary"
+        "label": "刷新环境信息",
+        "style": "secondary",
+        "icon": "pv-refresh",
+        "iconOnly": true
       }
     ],
     "blocks": [
       {
         "type": "text",
         "id": "read",
-        "text": "读取于 14:32:07"
+        "text": "读取时间 · 14:32:07"
       },
       {
         "type": "rows",
         "id": "host",
-        "title": "应用",
+        "title": "宿主应用",
         "items": [
           {
-            "label": "名称",
+            "label": "应用名称",
             "value": "Puntivia"
           },
           {
             "label": "应用标识",
-            "value": "未提供",
-            "mono": true
+            "hint": "org.example.puntivia"
           },
           {
-            "label": "版本",
-            "value": "未提供"
+            "label": "应用版本",
+            "value": "1.0"
           },
           {
-            "label": "构建号",
-            "value": "未提供"
+            "label": "构建版本",
+            "value": "12"
           }
         ]
       },
       {
         "type": "rows",
-        "id": "android",
-        "title": "Android 运行环境",
-        "items": [
-          {
-            "label": "目标 API",
-            "value": "未提供"
-          },
-          {
-            "label": "定位服务声明",
-            "value": "已声明"
-          }
-        ],
-        "platform": "android"
-      },
-      {
-        "type": "rows",
         "id": "system",
-        "title": "设备与系统",
+        "title": "定位环境",
         "items": [
           {
             "label": "系统版本",
-            "value": "未提供"
+            "value": "Android 15 (API 35)",
+            "platform": "android"
+          },
+          {
+            "label": "系统版本",
+            "value": "iOS 18.6",
+            "platform": "ios"
           },
           {
             "label": "设备型号",
-            "value": "未提供"
+            "value": "iPhone",
+            "platform": "ios"
           },
           {
-            "label": "低电量模式",
-            "value": "关闭"
+            "label": "设备型号",
+            "value": "Android",
+            "platform": "android"
+          },
+          {
+            "label": "目标 Android API",
+            "value": "35",
+            "platform": "android"
+          },
+          {
+            "label": "节电模式",
+            "value": "已关闭"
           }
         ]
       },
       {
         "type": "rows",
         "id": "sdk",
-        "title": "SDK",
+        "title": "SDK 版本",
         "items": [
           {
-            "label": "定位 SDK",
-            "value": "未提供"
+            "label": "百度定位 SDK",
+            "value": "2.1.4",
+            "platform": "ios"
           },
           {
-            "label": "地图 SDK",
-            "value": "未提供"
+            "label": "百度定位 SDK",
+            "value": "9.6.9.1",
+            "platform": "android"
+          },
+          {
+            "label": "百度地图 SDK",
+            "value": "8.0.0.1",
+            "platform": "ios"
+          },
+          {
+            "label": "百度地图 SDK",
+            "value": "9.0.0",
+            "platform": "android"
           }
         ]
       },
       {
         "type": "rows",
         "id": "integration",
-        "title": "集成配置",
+        "title": "接入配置",
         "items": [
           {
-            "label": "AK 配置",
+            "label": "百度 AK",
             "value": "已配置"
           },
           {
-            "label": "后台定位模式",
+            "label": "定位服务声明",
+            "value": "已声明",
+            "platform": "android"
+          },
+          {
+            "label": "后台定位声明",
             "value": "已声明",
             "platform": "ios"
           },
           {
-            "label": "临时精确位置用途",
-            "value": "已声明",
+            "label": "临时精确位置说明",
+            "value": "已配置",
             "platform": "ios"
           }
         ]
       },
       {
-        "type": "notice",
+        "type": "text",
         "id": "key",
-        "text": "配置存在不等于鉴权成功",
-        "detail": "不展示密钥原文；鉴权失败保留原生错误。",
-        "tone": "info"
+        "text": "AK 已配置仅表示已提供密钥，不代表鉴权通过；实际鉴权失败会随对应请求报告。"
       }
     ],
     "variants": [
       {
         "id": "default",
-        "label": "完整读取",
-        "replace": {}
+        "label": "已读取",
+        "replace": {},
+        "note": "应用标识、系统与版本均为排版示例，运行时以宿主读回为准。"
       },
       {
         "id": "partial",
@@ -916,32 +1072,59 @@
             {
               "type": "rows",
               "id": "sdk",
-              "title": "SDK",
+              "title": "SDK 版本",
               "items": [
                 {
-                  "label": "定位 SDK",
-                  "value": "无法读取"
+                  "label": "百度定位 SDK",
+                  "value": "读取失败"
                 },
                 {
-                  "label": "地图 SDK",
-                  "value": "实际版本"
+                  "label": "百度地图 SDK",
+                  "value": "8.0.0.1",
+                  "platform": "ios"
+                },
+                {
+                  "label": "百度地图 SDK",
+                  "value": "9.0.0",
+                  "platform": "android"
                 }
               ]
-            },
+            }
+          ]
+        }
+      },
+      {
+        "id": "consent",
+        "label": "尚未同意",
+        "replace": {
+          "sdk": [
             {
-              "type": "notice",
-              "id": "sdk-error",
-              "text": "部分运行信息未读取",
-              "detail": "其余真实字段保留；错误按失败来源显示。",
-              "tone": "warning"
+              "type": "rows",
+              "id": "sdk",
+              "title": "SDK 版本",
+              "items": [
+                {
+                  "label": "百度定位 SDK",
+                  "value": "隐私同意后读取"
+                },
+                {
+                  "label": "百度地图 SDK",
+                  "value": "8.0.0.1",
+                  "platform": "ios"
+                },
+                {
+                  "label": "百度地图 SDK",
+                  "value": "9.0.0",
+                  "platform": "android"
+                }
+              ]
             }
           ]
         }
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "复用组件 · 待真机评审",
-    "intro": "",
+    "context": "设置 / 运行环境",
+    "review": "复用组件 · 双端",
     "adaptation": "evidence"
   }
 ]

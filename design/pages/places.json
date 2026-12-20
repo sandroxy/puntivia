@@ -303,9 +303,8 @@
         }
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "原生构图 · 待真机评审",
-    "intro": "",
+    "context": "两点测距 / 选择地点",
+    "review": "原生构图 · 双端",
     "adaptation": "locations"
   },
   {
@@ -588,9 +587,8 @@
         ]
       }
     ],
-    "intro": "",
-    "context": "当前完整页面概念",
-    "review": "原生构图 · 待真机评审",
+    "context": "工具 / 地点检索",
+    "review": "原生构图 · 双端",
     "adaptation": "locations"
   },
   {
@@ -619,13 +617,7 @@
     "preserve": [
       "完整分类来源于项目 place-categories.json；页面示例不替换分类数据。"
     ],
-    "actions": [
-      {
-        "label": "返回",
-        "target": "search",
-        "style": "secondary"
-      }
-    ],
+    "actions": [],
     "blocks": [
       {
         "type": "rows",
@@ -730,9 +722,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地点检索 / 地点分类",
+    "review": "选择与展开 · 双端",
     "adaptation": "categories"
   },
   {
@@ -757,59 +748,65 @@
     ],
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorToolsPage.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTools.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTools.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorAddressHeading.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorAddressHeading.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorAddressView.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorAddress.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorAddress.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceTools.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorAddressLines.java"
     ],
-    "intent": "先交代所查位置，再放大地址。周边与技术字段分层，长地址始终能完整读出。",
+    "intent": "先交代查询点，再按行政区和街道门牌排出可读地址。周边地点作为逆地理结果随附，技术标识另行展开。",
     "preserve": [
-      "同一选点、逆地理附带地点和原始UID；不混同完整搜索。"
+      "查询点与地图卡片一致。地址没有可核实的行政区前缀时，整条地址保持原样。",
+      "地点名称和地址同读，数量来自本次回包。有标识时才显示技术详情。"
     ],
     "actions": [],
     "blocks": [
       {
-        "type": "readout",
+        "type": "rows",
         "id": "source",
-        "title": "查询位置",
-        "values": [
-          "120.158223",
-          "30.256295"
-        ],
-        "technical": true,
-        "detail": "BD-09LL"
-      },
-      {
-        "type": "readout",
-        "id": "address",
-        "title": "地址",
-        "values": [
-          "浙江省杭州市"
-        ],
-        "detail": "上城区 · 湖滨路",
-        "material": "jade"
-      },
-      {
-        "type": "results",
-        "id": "nearby",
-        "title": "附近地点",
+        "title": "",
         "items": [
           {
-            "label": "湖滨公园",
-            "detail": "杭州市上城区湖滨路"
-          },
-          {
-            "label": "公共服务点",
-            "detail": "湖滨路沿线"
+            "label": "查询位置",
+            "hint": "GCJ-02  ·  120.160012, 30.258213"
           }
         ]
       },
       {
+        "type": "address",
+        "id": "address",
+        "region": "浙江省杭州市上城区",
+        "street": "湖滨路 16 号"
+      },
+      {
         "type": "rows",
-        "id": "technical",
-        "title": "技术详情",
+        "id": "nearby",
+        "title": "周边地点",
         "items": [
           {
-            "label": "POI UID",
-            "value": "按原始查询结果显示",
-            "mono": true
+            "label": "湖滨公园",
+            "hint": "杭州市上城区湖滨路 16 号"
+          },
+          {
+            "label": "湖滨路步行街",
+            "hint": "上城区湖滨路"
+          }
+        ],
+        "aside": "2"
+      },
+      {
+        "type": "rows",
+        "id": "technical",
+        "title": "",
+        "items": [
+          {
+            "label": "技术详情",
+            "target": "address-details",
+            "mode": "choice",
+            "state": "technical"
           }
         ]
       }
@@ -817,20 +814,58 @@
     "variants": [
       {
         "id": "default",
-        "label": "地址与附近地点",
+        "label": "完整地址",
         "replace": {}
       },
       {
-        "id": "loading",
-        "label": "加载中",
+        "id": "single",
+        "label": "未匹配到行政区前缀",
         "replace": {
           "address": [
             {
-              "type": "notice",
+              "type": "address",
               "id": "address",
-              "text": "正在查询地址",
-              "detail": "",
-              "tone": "info"
+              "street": "湖滨路步行街北入口"
+            }
+          ]
+        }
+      },
+      {
+        "id": "technical",
+        "label": "技术详情已展开",
+        "replace": {
+          "technical": [
+            {
+              "type": "rows",
+              "id": "technical",
+              "title": "",
+              "items": [
+                {
+                  "label": "技术详情",
+                  "target": "address-details",
+                  "mode": "choice",
+                  "state": "default",
+                  "expanded": true
+                },
+                {
+                  "label": "湖滨公园",
+                  "hint": "POI UID · 地点标识"
+                }
+              ]
+            }
+          ]
+        },
+        "note": "标识为离线排版用虚构值。"
+      },
+      {
+        "id": "loading",
+        "label": "查询中",
+        "replace": {
+          "address": [
+            {
+              "type": "text",
+              "id": "address",
+              "text": "查询中…"
             }
           ],
           "nearby": [],
@@ -839,16 +874,22 @@
       },
       {
         "id": "empty-nearby",
-        "label": "地址有结果 / 附近地点为空",
+        "label": "没有周边地点",
         "replace": {
           "nearby": [
             {
-              "type": "empty",
+              "type": "rows",
               "id": "nearby",
-              "text": "没有附近地点",
-              "detail": "地址结果仍然可读。"
+              "title": "周边地点",
+              "items": [
+                {
+                  "label": "未返回周边地点"
+                }
+              ],
+              "aside": "0"
             }
-          ]
+          ],
+          "technical": []
         }
       },
       {
@@ -860,7 +901,6 @@
               "type": "notice",
               "id": "address",
               "text": "地址查询失败",
-              "detail": "保留原始查询点，可再次查询。",
               "tone": "danger"
             },
             {
@@ -879,9 +919,8 @@
         }
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "复用组件 · 待真机评审",
-    "intro": "",
+    "context": "地图选点 / 地址详情",
+    "review": "复用组件 · 双端",
     "adaptation": "locations"
   },
   {
@@ -963,9 +1002,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地点分类 / 美食",
+    "review": "选择与展开 · 双端",
     "adaptation": "categories"
   },
   {
@@ -1035,9 +1073,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地点分类 / 酒店",
+    "review": "选择与展开 · 双端",
     "adaptation": "categories"
   },
   {
@@ -1123,9 +1160,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地点分类 / 购物",
+    "review": "选择与展开 · 双端",
     "adaptation": "categories"
   },
   {
@@ -1247,9 +1283,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地点分类 / 生活服务",
+    "review": "选择与展开 · 双端",
     "adaptation": "categories"
   },
   {
@@ -1319,9 +1354,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地点分类 / 丽人",
+    "review": "选择与展开 · 双端",
     "adaptation": "categories"
   },
   {
@@ -1423,9 +1457,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地点分类 / 旅游景点",
+    "review": "选择与展开 · 双端",
     "adaptation": "categories"
   },
   {
@@ -1519,9 +1552,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地点分类 / 休闲娱乐",
+    "review": "选择与展开 · 双端",
     "adaptation": "categories"
   },
   {
@@ -1587,9 +1619,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地点分类 / 运动健身",
+    "review": "选择与展开 · 双端",
     "adaptation": "categories"
   },
   {
@@ -1691,9 +1722,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地点分类 / 教育培训",
+    "review": "选择与展开 · 双端",
     "adaptation": "categories"
   },
   {
@@ -1771,9 +1801,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地点分类 / 文化传媒",
+    "review": "选择与展开 · 双端",
     "adaptation": "categories"
   },
   {
@@ -1887,9 +1916,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地点分类 / 医疗",
+    "review": "选择与展开 · 双端",
     "adaptation": "categories"
   },
   {
@@ -1967,9 +1995,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地点分类 / 汽车服务",
+    "review": "选择与展开 · 双端",
     "adaptation": "categories"
   },
   {
@@ -2103,9 +2130,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地点分类 / 交通设施",
+    "review": "选择与展开 · 双端",
     "adaptation": "categories"
   },
   {
@@ -2179,9 +2205,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地点分类 / 金融",
+    "review": "选择与展开 · 双端",
     "adaptation": "categories"
   },
   {
@@ -2251,9 +2276,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地点分类 / 房地产",
+    "review": "选择与展开 · 双端",
     "adaptation": "categories"
   },
   {
@@ -2323,9 +2347,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地点分类 / 公司企业",
+    "review": "选择与展开 · 双端",
     "adaptation": "categories"
   },
   {
@@ -2423,9 +2446,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地点分类 / 政府机构",
+    "review": "选择与展开 · 双端",
     "adaptation": "categories"
   },
   {
@@ -2531,9 +2553,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地点分类 / 出入口",
+    "review": "选择与展开 · 双端",
     "adaptation": "categories"
   },
   {
@@ -2599,9 +2620,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地点分类 / 自然地物",
+    "review": "选择与展开 · 双端",
     "adaptation": "categories"
   },
   {
@@ -2687,9 +2707,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地点分类 / 行政地标",
+    "review": "选择与展开 · 双端",
     "adaptation": "categories"
   },
   {
@@ -2747,9 +2766,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地点分类 / 门址",
+    "review": "选择与展开 · 双端",
     "adaptation": "categories"
   }
 ]

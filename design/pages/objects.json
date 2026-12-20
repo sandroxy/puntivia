@@ -20,226 +20,245 @@
       "native/ios/Sources/PuntiviaInspector/InspectorDrawing.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawing.java",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapActions.java",
-      "native/ios/Sources/PuntiviaInspector/InspectorMapActions.swift"
+      "native/ios/Sources/PuntiviaInspector/InspectorMapActions.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapLab.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapLab.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingList.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorObjectActions.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorObjectRows.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingCatalog.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawingCatalog.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorObjectDisplay.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorStars.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorStars.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorStarsPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceTools.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapScreen.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorViews.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorGeometryRenderer.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGeometryRenderer.java"
     ],
-    "intent": "正在编辑的几何形状决定标题、预览和可调属性。撤销、取消与完成共同留在编辑区末端。",
+    "intent": "地图负责对准，卡片负责添加或移动。取消、撤销、完成占据顶部，只有当前能做的动作着色。",
     "preserve": [
-      "撤销、取消、完成始终可达；取消编辑恢复原对象。",
-      "顶点和圆半径仍使用现有几何校验。",
-      "编辑时收起地图检索、配置、朝北和缩放，保留绘制工具。"
+      "按可见按钮等分工具栏。点标记只有取消与完成，直接按准星保存。",
+      "折线与多边形从顶点列表选插入位置，取消先退出插入。落点后后续编号更新，撤销可恢复。",
+      "绘制期间收起方位盘，草稿轮廓和顶点各有独立命中区。"
     ],
     "actions": [],
     "blocks": [
       {
-        "type": "notice",
-        "id": "mode",
-        "text": "正在绘制多边形",
-        "detail": "在地图上添加顶点；取消将放弃本次编辑。",
-        "tone": "info"
-      },
-      {
-        "type": "geometry",
-        "id": "shape",
+        "type": "drawing",
+        "id": "draft",
         "shape": "polygon",
-        "caption": "5 个顶点 · 当前编辑形状"
-      },
-      {
-        "type": "actions",
-        "id": "add-vertex",
-        "items": [
-          {
-            "label": "添加中心点",
-            "style": "primary"
-          },
-          {
-            "label": "修改名称",
-            "target": "object-rename",
-            "style": "secondary"
-          }
-        ]
-      },
-      {
-        "type": "rows",
-        "id": "vertices",
-        "title": "",
-        "items": [
-          {
-            "label": "调整顶点",
-            "value": "5 个",
-            "target": "drawing-vertices"
-          },
-          {
-            "label": "图形类型",
-            "value": "多边形"
-          }
-        ]
-      },
-      {
-        "type": "actions",
-        "id": "draw-actions",
-        "items": [
-          {
-            "label": "撤销",
-            "style": "secondary",
-            "icon": "arrow-left-right"
-          },
-          {
-            "label": "取消",
-            "target": "objects",
-            "style": "secondary"
-          },
-          {
-            "label": "完成",
-            "target": "map-shape",
-            "style": "primary"
-          }
-        ]
+        "count": 5
       }
     ],
     "variants": [
       {
         "id": "default",
-        "label": "多边形编辑",
+        "label": "多边形 · 五个顶点",
         "replace": {}
       },
       {
-        "id": "circle",
-        "label": "圆形编辑",
+        "id": "empty",
+        "label": "等待添加",
         "replace": {
-          "shape": [
+          "draft": [
             {
-              "type": "geometry",
-              "id": "shape",
-              "shape": "circle",
-              "caption": "圆心与半径"
+              "type": "drawing",
+              "id": "draft",
+              "shape": "polygon",
+              "count": 0
             }
-          ],
-          "vertices": [
+          ]
+        }
+      },
+      {
+        "id": "first",
+        "label": "单个顶点",
+        "replace": {
+          "draft": [
             {
-              "type": "rows",
-              "id": "vertices",
-              "title": "",
-              "items": [
-                {
-                  "label": "半径",
-                  "value": "1000 m",
-                  "target": "drawing-radius"
-                }
-              ]
+              "type": "drawing",
+              "id": "draft",
+              "shape": "polygon",
+              "count": 1,
+              "undo": true
             }
-          ],
-          "mode": [
+          ]
+        }
+      },
+      {
+        "id": "open",
+        "label": "多边形 · 待闭合",
+        "replace": {
+          "draft": [
             {
-              "type": "notice",
-              "id": "mode",
-              "text": "正在绘制圆形",
-              "detail": "在地图上选择圆心并调整半径。",
-              "tone": "info"
+              "type": "drawing",
+              "id": "draft",
+              "shape": "polygon",
+              "count": 2,
+              "undo": true
             }
           ]
         }
       },
       {
         "id": "line",
-        "label": "折线编辑",
+        "label": "折线",
         "replace": {
-          "shape": [
+          "draft": [
             {
-              "type": "geometry",
-              "id": "shape",
+              "type": "drawing",
+              "id": "draft",
               "shape": "line",
-              "caption": "4 个顶点"
-            }
-          ],
-          "vertices": [
-            {
-              "type": "rows",
-              "id": "vertices",
-              "title": "",
-              "items": [
-                {
-                  "label": "调整顶点",
-                  "value": "4 个",
-                  "target": "drawing-vertices"
-                }
-              ]
-            }
-          ],
-          "mode": [
-            {
-              "type": "notice",
-              "id": "mode",
-              "text": "正在绘制折线",
-              "detail": "依次添加顶点，至少需要两个点。",
-              "tone": "info"
+              "count": 4
             }
           ]
         }
       },
       {
         "id": "point",
-        "label": "点对象编辑",
+        "label": "点标记",
         "replace": {
-          "shape": [
+          "draft": [
             {
-              "type": "geometry",
-              "id": "shape",
+              "type": "drawing",
+              "id": "draft",
               "shape": "point",
-              "caption": "地图点对象"
+              "count": 0
             }
-          ],
-          "vertices": [
+          ]
+        }
+      },
+      {
+        "id": "circle",
+        "label": "圆心与半径",
+        "replace": {
+          "draft": [
             {
-              "type": "rows",
-              "id": "vertices",
-              "title": "",
-              "items": [
-                {
-                  "label": "坐标",
-                  "value": "120.160012, 30.258213",
-                  "mono": true
-                }
-              ]
+              "type": "drawing",
+              "id": "draft",
+              "shape": "circle",
+              "count": 1,
+              "meters": 100
             }
-          ],
-          "mode": [
+          ]
+        }
+      },
+      {
+        "id": "no-centre",
+        "label": "尚未定圆心",
+        "replace": {
+          "draft": [
             {
-              "type": "notice",
-              "id": "mode",
-              "text": "正在绘制点",
-              "detail": "将地图中心对准需要标记的位置。",
-              "tone": "info"
+              "type": "drawing",
+              "id": "draft",
+              "shape": "circle",
+              "count": 0
+            }
+          ]
+        }
+      },
+      {
+        "id": "move",
+        "label": "调整第 2 个顶点",
+        "replace": {
+          "draft": [
+            {
+              "type": "drawing",
+              "id": "draft",
+              "shape": "polygon",
+              "count": 5,
+              "move": 2
+            }
+          ]
+        }
+      },
+      {
+        "id": "insert",
+        "label": "在 2 和 3 之间插入",
+        "replace": {
+          "draft": [
+            {
+              "type": "drawing",
+              "id": "draft",
+              "shape": "polygon",
+              "count": 5,
+              "slot": 2
+            }
+          ]
+        }
+      },
+      {
+        "id": "closing",
+        "label": "在 5 和 1 之间插入",
+        "replace": {
+          "draft": [
+            {
+              "type": "drawing",
+              "id": "draft",
+              "shape": "polygon",
+              "count": 5,
+              "slot": 5
+            }
+          ]
+        }
+      },
+      {
+        "id": "prepend",
+        "label": "在第一个点前插入",
+        "replace": {
+          "draft": [
+            {
+              "type": "drawing",
+              "id": "draft",
+              "shape": "line",
+              "count": 4,
+              "slot": 0
+            }
+          ]
+        }
+      },
+      {
+        "id": "inserted",
+        "label": "已插入 · 可撤销",
+        "replace": {
+          "draft": [
+            {
+              "type": "drawing",
+              "id": "draft",
+              "shape": "polygon",
+              "count": 6,
+              "undo": true
             }
           ]
         }
       },
       {
         "id": "invalid",
-        "label": "几何校验失败",
+        "label": "无效边界",
         "replace": {
-          "mode": [
+          "draft": [
             {
-              "type": "notice",
-              "id": "mode",
-              "text": "多边形不能自交",
-              "detail": "保留已输入的顶点，请调整后再次完成。",
-              "tone": "danger"
+              "type": "drawing",
+              "id": "draft",
+              "shape": "polygon",
+              "count": 5,
+              "invalid": true,
+              "undo": true
             }
           ]
         }
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "地图操作层 · 待真机评审",
-    "intro": "",
-    "adaptation": "drawing",
-    "flex": [
-      "为安全区、归属标识和比例尺让出位置，可缩短悬浮控件间距或调节面板高度。"
-    ]
+    "context": "地图绘制 / 地图绘制与编辑",
+    "review": "地图操作层 · 双端",
+    "adaptation": "drawing"
   },
   {
     "id": "drawing-vertices",
-    "title": "调整顶点",
+    "title": "顶点",
     "group": "objects",
     "coverage": "map-edit",
     "parent": "map-draw",
@@ -256,82 +275,137 @@
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift",
       "native/ios/Sources/PuntiviaInspector/InspectorDrawing.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawing.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawing.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapLab.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapLab.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingList.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorObjectActions.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorObjectRows.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingCatalog.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawingCatalog.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorObjectDisplay.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorStars.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorStars.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorStarsPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceTools.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapActions.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapActions.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapScreen.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorViews.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorGeometryRenderer.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGeometryRenderer.java"
     ],
-    "intent": "顺序编号与坐标同读，调整操作靠近顶点清单，避免序号和原始位置失去对应。",
+    "intent": "坐标与删除操作分开命中。插入入口落在对应的两点之间，首尾关系由几何类型决定。",
     "preserve": [
-      "点/线/面/圆、准星、顶点、半径、撤销与取消。"
+      "折线首行前可插入，多边形至少三点才显示闭合边入口。末尾追加回到地图操作。",
+      "点击某行移动该顶点，垃圾桶只移除该点。"
     ],
-    "actions": [
-      {
-        "label": "返回编辑",
-        "target": "map-draw",
-        "style": "primary"
-      }
-    ],
+    "actions": [],
     "blocks": [
       {
-        "type": "rows",
+        "type": "vertices",
         "id": "vertex-list",
-        "title": "顶点顺序",
-        "items": [
-          {
-            "label": "顶点 1",
-            "value": "120.1582, 30.2562",
-            "hint": "可移除；顺序决定线面结构"
-          },
-          {
-            "label": "顶点 2",
-            "value": "120.1590, 30.2571",
-            "hint": "可移除；顺序决定线面结构"
-          },
-          {
-            "label": "顶点 3",
-            "value": "120.1603, 30.2568",
-            "hint": "可移除；顺序决定线面结构"
-          },
-          {
-            "label": "顶点 4",
-            "value": "120.1608, 30.2556",
-            "hint": "可移除；顺序决定线面结构"
-          },
-          {
-            "label": "顶点 5",
-            "value": "120.1594, 30.2551",
-            "hint": "可移除；顺序决定线面结构"
-          }
-        ]
-      },
-      {
-        "type": "actions",
-        "id": "vertex-action",
-        "items": [
-          {
-            "label": "移除所选顶点",
-            "style": "danger"
-          }
-        ]
+        "points": [
+          "120.158223,30.256295",
+          "120.158906,30.257432",
+          "120.160731,30.257980",
+          "120.161742,30.256418",
+          "120.160125,30.255787"
+        ],
+        "closed": true
       }
     ],
     "variants": [
       {
         "id": "default",
-        "label": "完整效果",
+        "label": "多边形 · 含闭合边",
         "replace": {}
+      },
+      {
+        "id": "line",
+        "label": "折线 · 含开头",
+        "replace": {
+          "vertex-list": [
+            {
+              "type": "vertices",
+              "id": "vertex-list",
+              "points": [
+                "120.158223,30.256295",
+                "120.158906,30.257432",
+                "120.160731,30.257980",
+                "120.161742,30.256418"
+              ],
+              "closed": false
+            }
+          ]
+        }
+      },
+      {
+        "id": "open",
+        "label": "未闭合多边形",
+        "replace": {
+          "vertex-list": [
+            {
+              "type": "vertices",
+              "id": "vertex-list",
+              "points": [
+                "120.158223,30.256295",
+                "120.158906,30.257432"
+              ],
+              "closed": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "single",
+        "label": "首个顶点",
+        "replace": {
+          "vertex-list": [
+            {
+              "type": "vertices",
+              "id": "vertex-list",
+              "points": [
+                "120.158223,30.256295"
+              ],
+              "closed": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "six",
+        "label": "插入后自动重排",
+        "replace": {
+          "vertex-list": [
+            {
+              "type": "vertices",
+              "id": "vertex-list",
+              "points": [
+                "120.158223,30.256295",
+                "120.158906,30.257432",
+                "120.159886,30.257691",
+                "120.160731,30.257980",
+                "120.161742,30.256418",
+                "120.160125,30.255787"
+              ],
+              "closed": true
+            }
+          ]
+        }
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地图绘制与编辑 / 顶点",
+    "review": "选择与展开 · 双端",
     "adaptation": "objects"
   },
   {
     "id": "drawing-radius",
-    "title": "调整圆形半径",
+    "title": "半径（米）",
     "group": "objects",
     "coverage": "map-edit",
     "parent": "map-draw",
-    "layout": "sheet",
+    "layout": "dialog",
     "tab": null,
     "native": {
       "android": [],
@@ -344,49 +418,62 @@
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift",
       "native/ios/Sources/PuntiviaInspector/InspectorDrawing.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawing.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawing.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapLab.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapLab.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingList.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorObjectActions.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorObjectRows.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingCatalog.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawingCatalog.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorObjectDisplay.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorStars.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorStars.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorStarsPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceTools.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapActions.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapActions.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapScreen.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorViews.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorGeometryRenderer.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorGeometryRenderer.java"
     ],
-    "intent": "让米数成为唯一编辑焦点，保留对圆心和半径适用范围的说明。",
+    "intent": "当前圆形的几何半径与点的参考范围独立。",
     "preserve": [
-      "点/线/面/圆、准星、顶点、半径、撤销与取消。"
+      "圆心保留，确认后仍为绘制草稿。"
     ],
     "actions": [
       {
         "label": "取消",
         "target": "map-draw",
-        "style": "secondary"
+        "style": "secondary",
+        "state": "circle"
       },
       {
         "label": "确定",
         "target": "map-draw",
-        "style": "primary"
+        "style": "primary",
+        "state": "circle"
       }
     ],
     "blocks": [
       {
         "type": "field",
         "id": "circle-radius",
-        "label": "半径",
-        "value": "1000",
-        "unit": "m",
+        "label": "半径（米）",
+        "value": "100",
         "mono": true
-      },
-      {
-        "type": "text",
-        "id": "circle-help",
-        "text": "保留圆心；确认后更新当前编辑形状。"
       }
     ],
     "variants": [
       {
         "id": "default",
-        "label": "完整效果",
+        "label": "修改半径",
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地图绘制与编辑 / 半径（米）",
+    "review": "选择与展开 · 双端",
     "adaptation": "objects"
   },
   {
@@ -411,11 +498,26 @@
     ],
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorDrawingList.swift",
-      "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift"
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawing.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawing.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapLab.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapLab.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorObjectActions.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorObjectRows.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingCatalog.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawingCatalog.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorObjectDisplay.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorStars.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorStars.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorStarsPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceTools.java"
     ],
-    "intent": "用对象轮廓、来源和持久状态组织目录。全列表与星标子集共享身份，不把每个操作做成新的大卡片。",
+    "intent": "新建入口在前，分组控制紧随其后。每行直接提供查看、可见性、星标和更多操作。",
     "preserve": [
-      "点线面圆、改名、星标、删除、独立命中区。"
+      "图标各自有 48 个逻辑单位的点击区。点名称可临时查看隐藏对象。",
+      "分组控制只在本次会话生效，关闭分组不重写单项选择。",
+      "清除只针对未星标对象。保存的对象和路线不受影响。"
     ],
     "actions": [],
     "blocks": [
@@ -424,67 +526,56 @@
         "id": "create",
         "items": [
           {
-            "label": "新建对象",
+            "label": "新建地图对象",
             "target": "object-kind",
             "style": "primary",
-            "icon": "plus"
-          }
-        ]
-      },
-      {
-        "type": "results",
-        "id": "objects",
-        "title": "全部地图对象",
-        "items": [
-          {
-            "label": "湖滨范围",
-            "value": "18,420 m²",
-            "target": "map-shape",
-            "stamp": "面",
-            "detail": "5 个顶点 · 已星标",
-            "shape": "polygon"
-          },
-          {
-            "label": "步行记录线",
-            "target": "map-shape",
-            "stamp": "线",
-            "detail": "4 个顶点 · 本次会话",
-            "shape": "line"
-          },
-          {
-            "label": "参考范围",
-            "target": "map-shape",
-            "stamp": "圆",
-            "detail": "半径 1000 m · 已星标",
-            "shape": "circle"
-          },
-          {
-            "label": "集合点",
-            "target": "map-selected",
-            "stamp": "点",
-            "detail": "BD-09LL · 本次会话",
-            "shape": "point"
+            "disabled": false
           }
         ]
       },
       {
         "type": "rows",
-        "id": "object-management",
-        "title": "所选对象",
+        "id": "layers",
+        "title": "",
         "items": [
           {
-            "label": "改名",
-            "target": "object-rename"
-          },
-          {
-            "label": "添加 / 取消星标",
-            "target": "stars"
-          },
-          {
-            "label": "删除",
-            "target": "object-delete"
+            "label": "地图标注",
+            "target": "object-layers",
+            "hint": "分组全部开启",
+            "mode": "choice",
+            "state": "default"
           }
         ]
+      },
+      {
+        "type": "catalog",
+        "id": "items",
+        "items": [
+          {
+            "label": "湖滨范围",
+            "shape": "polygon",
+            "saved": true,
+            "hint": "多边形"
+          },
+          {
+            "label": "集合点",
+            "shape": "point",
+            "saved": true,
+            "hint": "100 m · 120.160012°E, 30.258213°N · GCJ-02"
+          },
+          {
+            "label": "湖滨步道",
+            "shape": "line",
+            "hint": "折线"
+          },
+          {
+            "label": "集合区",
+            "shape": "circle",
+            "hint": "圆形"
+          }
+        ],
+        "title": "地图对象",
+        "aside": "4"
       },
       {
         "type": "actions",
@@ -493,7 +584,8 @@
           {
             "label": "清除未星标对象",
             "target": "objects-clear",
-            "style": "danger"
+            "style": "danger",
+            "icon": "pv-trash"
           }
         ]
       }
@@ -501,37 +593,33 @@
     "variants": [
       {
         "id": "default",
-        "label": "包含临时与星标对象",
+        "label": "绘制与星标",
         "replace": {}
       },
       {
         "id": "empty",
-        "label": "没有对象",
+        "label": "空列表",
         "replace": {
-          "objects": [
+          "items": [
             {
-              "type": "empty",
-              "id": "objects",
-              "text": "还没有绘制对象",
-              "detail": "从点、线、面或圆开始；未星标对象保留到本次会话结束。"
+              "type": "catalog",
+              "id": "items",
+              "items": [],
+              "title": "地图对象",
+              "aside": "0"
             }
           ],
-          "object-management": []
-        }
-      },
-      {
-        "id": "editing",
-        "label": "有正在编辑的形状",
-        "replace": {
-          "create": [
+          "clear": [
             {
               "type": "actions",
-              "id": "create",
+              "id": "clear",
               "items": [
                 {
-                  "label": "返回地图继续编辑",
-                  "target": "map-draw",
-                  "style": "primary"
+                  "label": "清除未星标对象",
+                  "target": "objects-clear",
+                  "style": "danger",
+                  "icon": "pv-trash",
+                  "disabled": true
                 }
               ]
             }
@@ -539,23 +627,182 @@
         }
       },
       {
-        "id": "deleted",
-        "label": "删除后可恢复",
+        "id": "editing",
+        "label": "保留草稿",
         "replace": {
+          "create": [
+            {
+              "type": "actions",
+              "id": "resume",
+              "items": [
+                {
+                  "label": "继续绘制",
+                  "target": "map-draw",
+                  "style": "secondary",
+                  "icon": "pv-map"
+                }
+              ]
+            },
+            {
+              "type": "actions",
+              "id": "create",
+              "items": [
+                {
+                  "label": "新建地图对象",
+                  "target": "object-kind",
+                  "style": "primary",
+                  "disabled": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "hidden",
+        "label": "单项隐藏",
+        "replace": {
+          "items": [
+            {
+              "type": "catalog",
+              "id": "items",
+              "items": [
+                {
+                  "label": "湖滨范围",
+                  "shape": "polygon",
+                  "saved": true,
+                  "hint": "多边形"
+                },
+                {
+                  "label": "集合点",
+                  "shape": "point",
+                  "saved": true,
+                  "hint": "100 m · 120.160012°E, 30.258213°N · GCJ-02",
+                  "hidden": true
+                },
+                {
+                  "label": "湖滨步道",
+                  "shape": "line",
+                  "hint": "折线"
+                },
+                {
+                  "label": "集合区",
+                  "shape": "circle",
+                  "hint": "圆形"
+                }
+              ],
+              "title": "地图对象",
+              "aside": "4 个 · 已隐藏 1 个"
+            }
+          ]
+        }
+      },
+      {
+        "id": "group",
+        "label": "分组关闭",
+        "replace": {
+          "layers": [
+            {
+              "type": "rows",
+              "id": "layers",
+              "title": "",
+              "items": [
+                {
+                  "label": "地图标注",
+                  "target": "object-layers",
+                  "hint": "部分分组已隐藏",
+                  "mode": "choice",
+                  "state": "stars-off"
+                }
+              ]
+            }
+          ],
+          "items": [
+            {
+              "type": "catalog",
+              "id": "items",
+              "items": [
+                {
+                  "label": "湖滨范围",
+                  "shape": "polygon",
+                  "saved": true,
+                  "hint": "多边形"
+                },
+                {
+                  "label": "集合点",
+                  "shape": "point",
+                  "saved": true,
+                  "hint": "100 m · 120.160012°E, 30.258213°N · GCJ-02",
+                  "layerOff": true
+                },
+                {
+                  "label": "湖滨步道",
+                  "shape": "line",
+                  "hint": "折线"
+                },
+                {
+                  "label": "集合区",
+                  "shape": "circle",
+                  "hint": "圆形"
+                }
+              ],
+              "title": "地图对象",
+              "aside": "4 个 · 已隐藏 1 个"
+            }
+          ]
+        }
+      },
+      {
+        "id": "deleted",
+        "label": "可撤销删除",
+        "replace": {
+          "items": [
+            {
+              "type": "catalog",
+              "id": "items",
+              "items": [
+                {
+                  "label": "湖滨范围",
+                  "shape": "polygon",
+                  "saved": true,
+                  "hint": "多边形"
+                },
+                {
+                  "label": "集合点",
+                  "shape": "point",
+                  "saved": true,
+                  "hint": "100 m · 120.160012°E, 30.258213°N · GCJ-02"
+                },
+                {
+                  "label": "湖滨步道",
+                  "shape": "line",
+                  "hint": "折线"
+                }
+              ],
+              "title": "地图对象",
+              "aside": "3"
+            }
+          ],
           "clear": [
+            {
+              "type": "actions",
+              "id": "undo",
+              "items": [
+                {
+                  "label": "撤销删除 · 集合区",
+                  "style": "secondary"
+                }
+              ]
+            },
             {
               "type": "actions",
               "id": "clear",
               "items": [
                 {
-                  "label": "恢复上一个对象",
-                  "style": "secondary",
-                  "icon": "arrow-left-right"
-                },
-                {
                   "label": "清除未星标对象",
                   "target": "objects-clear",
-                  "style": "danger"
+                  "style": "danger",
+                  "icon": "pv-trash"
                 }
               ]
             }
@@ -563,14 +810,13 @@
         }
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "原生构图 · 待真机评审",
-    "intro": "",
+    "context": "工具 / 地图绘制",
+    "review": "原生构图 · 双端",
     "adaptation": "objects"
   },
   {
     "id": "object-kind",
-    "title": "新建对象",
+    "title": "几何类型",
     "group": "objects",
     "coverage": "objects",
     "parent": "objects",
@@ -586,40 +832,51 @@
     ],
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorDrawingList.swift",
-      "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift"
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawing.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawing.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapLab.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapLab.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorObjectActions.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorObjectRows.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingCatalog.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawingCatalog.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorObjectDisplay.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorStars.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorStars.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorStarsPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceTools.java"
     ],
-    "intent": "用同级选择区确定几何类型，再单独给出开始绘制操作，防止误以为已经创建对象。",
+    "intent": "选定类型直接进入地图。",
     "preserve": [
-      "点线面圆、改名、星标、删除、独立命中区。"
+      "四种类型一次选择，直接关闭不会创建草稿。"
     ],
-    "actions": [
-      {
-        "label": "取消",
-        "target": "objects",
-        "style": "secondary"
-      }
-    ],
+    "actions": [],
     "blocks": [
       {
-        "type": "choices",
+        "type": "rows",
         "id": "kind",
-        "title": "图形类型",
-        "items": [
-          "点",
-          "折线",
-          "多边形",
-          "圆形"
-        ],
-        "selected": "多边形"
-      },
-      {
-        "type": "actions",
-        "id": "begin",
+        "title": "",
         "items": [
           {
-            "label": "进入地图绘制",
+            "label": "点标记",
             "target": "map-draw",
-            "style": "primary"
+            "state": "point"
+          },
+          {
+            "label": "折线",
+            "target": "map-draw",
+            "state": "line"
+          },
+          {
+            "label": "多边形",
+            "target": "map-draw",
+            "state": "empty"
+          },
+          {
+            "label": "圆形",
+            "target": "map-draw",
+            "state": "no-centre"
           }
         ]
       }
@@ -627,18 +884,327 @@
     "variants": [
       {
         "id": "default",
-        "label": "完整效果",
+        "label": "选择几何类型",
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "地图绘制 / 几何类型",
+    "review": "选择与展开 · 双端",
+    "adaptation": "objects"
+  },
+  {
+    "id": "object-menu",
+    "title": "对象操作",
+    "group": "objects",
+    "coverage": "objects",
+    "parent": "objects",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingList.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawing.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawing.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapLab.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapLab.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorObjectActions.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorObjectRows.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingCatalog.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawingCatalog.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorObjectDisplay.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorStars.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorStars.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorStarsPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceTools.java"
+    ],
+    "intent": "对象名标明操作目标。改名和删除都是命令行，删除在图标和文字上同时显示危险色。",
+    "preserve": [
+      "关闭不改变对象，删除前另行确认。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "object-menu",
+        "id": "commands"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "对象操作",
+        "replace": {}
+      }
+    ],
+    "context": "地图绘制或星标 / 更多操作",
+    "review": "选择与展开 · 双端",
+    "adaptation": "objects",
+    "navTitle": "更多操作",
+    "displayTitle": "湖滨范围"
+  },
+  {
+    "id": "object-layers",
+    "title": "地图标注",
+    "group": "objects",
+    "coverage": "objects",
+    "parent": "objects",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingList.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawing.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawing.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapLab.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapLab.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorObjectActions.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorObjectRows.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingCatalog.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawingCatalog.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorObjectDisplay.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorStars.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorStars.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorStarsPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceTools.java"
+    ],
+    "intent": "总开关控制标注显示。分组选项保留自己的值，重新开启时恢复。",
+    "preserve": [
+      "从地图配置、地图绘制和星标打开同一抽屉。",
+      "单独隐藏不会被分组开启覆盖，隐藏不停止围栏监测。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "rows",
+        "id": "visibility",
+        "title": "",
+        "items": [
+          {
+            "label": "显示地图标注",
+            "mode": "switch",
+            "on": true,
+            "disabled": false
+          },
+          {
+            "label": "星标地点",
+            "mode": "switch",
+            "on": true,
+            "disabled": false
+          },
+          {
+            "label": "未星标的点",
+            "mode": "switch",
+            "on": true,
+            "disabled": false
+          },
+          {
+            "label": "折线",
+            "mode": "switch",
+            "on": true,
+            "disabled": false
+          },
+          {
+            "label": "多边形和圆形",
+            "mode": "switch",
+            "on": true,
+            "disabled": false
+          },
+          {
+            "label": "参考范围",
+            "mode": "switch",
+            "on": true,
+            "disabled": false
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "id": "note",
+        "text": "分组开关仅本次生效。单独隐藏的对象仍会隐藏，点列表里的名称可临时查看。隐藏不影响围栏监测。"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "全部开启",
+        "replace": {}
+      },
+      {
+        "id": "all-off",
+        "label": "全部隐藏",
+        "replace": {
+          "visibility": [
+            {
+              "type": "rows",
+              "id": "visibility",
+              "title": "",
+              "items": [
+                {
+                  "label": "显示地图标注",
+                  "mode": "switch",
+                  "on": false,
+                  "disabled": false
+                },
+                {
+                  "label": "星标地点",
+                  "mode": "switch",
+                  "on": true,
+                  "disabled": true
+                },
+                {
+                  "label": "未星标的点",
+                  "mode": "switch",
+                  "on": true,
+                  "disabled": true
+                },
+                {
+                  "label": "折线",
+                  "mode": "switch",
+                  "on": true,
+                  "disabled": true
+                },
+                {
+                  "label": "多边形和圆形",
+                  "mode": "switch",
+                  "on": true,
+                  "disabled": true
+                },
+                {
+                  "label": "参考范围",
+                  "mode": "switch",
+                  "on": true,
+                  "disabled": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "stars-off",
+        "label": "隐藏星标地点",
+        "replace": {
+          "visibility": [
+            {
+              "type": "rows",
+              "id": "visibility",
+              "title": "",
+              "items": [
+                {
+                  "label": "显示地图标注",
+                  "mode": "switch",
+                  "on": true,
+                  "disabled": false
+                },
+                {
+                  "label": "星标地点",
+                  "mode": "switch",
+                  "on": false,
+                  "disabled": false
+                },
+                {
+                  "label": "未星标的点",
+                  "mode": "switch",
+                  "on": true,
+                  "disabled": false
+                },
+                {
+                  "label": "折线",
+                  "mode": "switch",
+                  "on": true,
+                  "disabled": false
+                },
+                {
+                  "label": "多边形和圆形",
+                  "mode": "switch",
+                  "on": true,
+                  "disabled": false
+                },
+                {
+                  "label": "参考范围",
+                  "mode": "switch",
+                  "on": true,
+                  "disabled": false
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "ranges-off",
+        "label": "隐藏参考范围",
+        "replace": {
+          "visibility": [
+            {
+              "type": "rows",
+              "id": "visibility",
+              "title": "",
+              "items": [
+                {
+                  "label": "显示地图标注",
+                  "mode": "switch",
+                  "on": true,
+                  "disabled": false
+                },
+                {
+                  "label": "星标地点",
+                  "mode": "switch",
+                  "on": true,
+                  "disabled": false
+                },
+                {
+                  "label": "未星标的点",
+                  "mode": "switch",
+                  "on": true,
+                  "disabled": false
+                },
+                {
+                  "label": "折线",
+                  "mode": "switch",
+                  "on": true,
+                  "disabled": false
+                },
+                {
+                  "label": "多边形和圆形",
+                  "mode": "switch",
+                  "on": true,
+                  "disabled": false
+                },
+                {
+                  "label": "参考范围",
+                  "mode": "switch",
+                  "on": false,
+                  "disabled": false
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "context": "地图绘制 / 地图标注",
+    "review": "选择与展开 · 双端",
     "adaptation": "objects"
   },
   {
     "id": "object-rename",
-    "title": "对象名称",
+    "title": "修改名称",
     "group": "objects",
     "coverage": "objects",
     "parent": "objects",
@@ -654,7 +1220,20 @@
     ],
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorDrawingList.swift",
-      "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift"
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawing.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawing.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapLab.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapLab.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorObjectActions.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorObjectRows.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingCatalog.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawingCatalog.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorObjectDisplay.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorStars.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorStars.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorStarsPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceTools.java"
     ],
     "intent": "名称与现有对象身份相邻，避免重命名时失去对象上下文。",
     "preserve": [
@@ -677,13 +1256,8 @@
       {
         "type": "field",
         "id": "name",
-        "label": "名称",
+        "label": "对象名称",
         "value": "湖滨范围"
-      },
-      {
-        "type": "text",
-        "id": "identity",
-        "text": "名称变化保持原对象身份、原始坐标和星标状态。"
       }
     ],
     "variants": [
@@ -693,9 +1267,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "确认与弹窗 · 待真机评审",
-    "intro": "",
+    "context": "地图绘制 / 修改名称",
+    "review": "确认与弹窗 · 双端",
     "adaptation": "objects"
   },
   {
@@ -716,7 +1289,20 @@
     ],
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorDrawingList.swift",
-      "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift"
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawing.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawing.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapLab.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapLab.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorObjectActions.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorObjectRows.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingCatalog.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawingCatalog.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorObjectDisplay.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorStars.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorStars.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorStarsPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceTools.java"
     ],
     "intent": "明确单一对象的删除范围，危险操作与可撤回的取消选择并列。",
     "preserve": [
@@ -729,7 +1315,7 @@
         "style": "secondary"
       },
       {
-        "label": "删除",
+        "label": "删除对象",
         "target": "objects",
         "style": "danger"
       }
@@ -738,7 +1324,7 @@
       {
         "type": "text",
         "id": "warning",
-        "text": "将删除“湖滨范围”。若已添加星标，也会移除本机保存记录与地图图形。"
+        "text": "删除此对象及其星标记录？地图上的对应图形也会移除。"
       }
     ],
     "variants": [
@@ -748,9 +1334,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "确认与弹窗 · 待真机评审",
-    "intro": "",
+    "context": "地图绘制 / 删除对象",
+    "review": "确认与弹窗 · 双端",
     "adaptation": "confirmation"
   },
   {
@@ -771,7 +1356,20 @@
     ],
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorDrawingList.swift",
-      "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift"
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawing.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawing.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapLab.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapLab.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorObjectActions.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorObjectRows.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingCatalog.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawingCatalog.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorObjectDisplay.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorStars.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorStars.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorStarsPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceTools.java"
     ],
     "intent": "首先说明仅清除未星标对象。破坏性动作单独着色，避免与删除单个对象混用。",
     "preserve": [
@@ -784,7 +1382,7 @@
         "style": "secondary"
       },
       {
-        "label": "清除",
+        "label": "清除未星标对象",
         "target": "objects",
         "style": "danger"
       }
@@ -793,7 +1391,7 @@
       {
         "type": "text",
         "id": "warning",
-        "text": "清除本次会话中未加星标的对象。已星标对象、路线与能力样例覆盖物保持保留。"
+        "text": "删除全部未星标对象？已保存的星标、路线和其他图层不受影响。"
       }
     ],
     "variants": [
@@ -803,100 +1401,9 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "确认与弹窗 · 待真机评审",
-    "intro": "",
+    "context": "地图绘制 / 清除未星标对象",
+    "review": "确认与弹窗 · 双端",
     "adaptation": "confirmation"
-  },
-  {
-    "id": "object-coordinates",
-    "title": "对象原始坐标",
-    "group": "objects",
-    "coverage": "objects",
-    "parent": "map-shape",
-    "layout": "editorial",
-    "tab": "map",
-    "native": {
-      "android": [],
-      "ios": []
-    },
-    "platforms": [
-      "android",
-      "ios"
-    ],
-    "sources": [
-      "native/ios/Sources/PuntiviaInspector/InspectorDrawingList.swift",
-      "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift"
-    ],
-    "intent": "基准在顶点序列之前，依原始顺序逐对排列坐标，便于复制与查错。",
-    "preserve": [
-      "原始坐标和地图显示坐标分开，未编辑顶点不因改名或星标流转而改写。"
-    ],
-    "actions": [],
-    "blocks": [
-      {
-        "type": "rows",
-        "id": "coordinate-source",
-        "title": "来源",
-        "items": [
-          {
-            "label": "坐标系",
-            "value": "BD-09LL"
-          },
-          {
-            "label": "图形",
-            "value": "多边形"
-          },
-          {
-            "label": "名称",
-            "value": "湖滨范围"
-          }
-        ]
-      },
-      {
-        "type": "rows",
-        "id": "vertices",
-        "title": "顶点",
-        "items": [
-          {
-            "label": "01",
-            "value": "120.1582, 30.2562",
-            "mono": true
-          },
-          {
-            "label": "02",
-            "value": "120.1590, 30.2571",
-            "mono": true
-          },
-          {
-            "label": "03",
-            "value": "120.1603, 30.2568",
-            "mono": true
-          },
-          {
-            "label": "04",
-            "value": "120.1608, 30.2556",
-            "mono": true
-          },
-          {
-            "label": "05",
-            "value": "120.1594, 30.2551",
-            "mono": true
-          }
-        ]
-      }
-    ],
-    "variants": [
-      {
-        "id": "default",
-        "label": "完整效果",
-        "replace": {}
-      }
-    ],
-    "context": "对象坐标展开状态；不要求新增原生路由",
-    "review": "原生构图 · 待真机评审",
-    "intro": "",
-    "adaptation": "coordinates"
   },
   {
     "id": "stars",
@@ -919,69 +1426,66 @@
       "ios"
     ],
     "sources": [
-      "native/ios/Sources/PuntiviaInspector/InspectorStarsPage.swift"
+      "native/ios/Sources/PuntiviaInspector/InspectorStarsPage.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawing.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawing.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapLab.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapLab.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingList.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorObjectActions.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorObjectRows.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingCatalog.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawingCatalog.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorObjectDisplay.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorStars.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorStars.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceTools.java"
     ],
-    "intent": "以检索引出已保存的对象，星标管理与翻页独立，便于回看选择范围。",
+    "intent": "用名称或地址收窄清单。地图分组开关独立于查询，星标行保持与地图绘制相同的操作位置。",
     "preserve": [
-      "同一对象身份、搜索分页、原始坐标、取消星标仍留本会话。",
-      "没有地址和地点名的坐标点分行列出经度、纬度和原始坐标系，方向紧跟数值。选取和复制保留原始坐标。"
+      "加星保存点的范围设置。取消星标后本次可保留绘制物。",
+      "改变单项或分组显示状态保留查询与已读分页。",
+      "星标点、地图 SDK 收藏和地理围栏分别管理。"
     ],
     "actions": [],
     "blocks": [
       {
         "type": "field",
         "id": "search",
-        "label": "搜索星标",
+        "label": "搜索",
         "value": "",
-        "placeholder": "名称或地址"
-      },
-      {
-        "type": "results",
-        "id": "results",
-        "title": "保存在本机",
-        "items": [
-          {
-            "label": "湖滨范围",
-            "target": "map-shape",
-            "stamp": "面",
-            "detail": "BD-09LL · 5 个顶点",
-            "shape": "polygon"
-          },
-          {
-            "label": "参考范围",
-            "target": "map-shape",
-            "stamp": "圆",
-            "detail": "WGS-84 · 半径 1000 m",
-            "shape": "circle"
-          }
-        ]
+        "placeholder": "搜索名称或地址"
       },
       {
         "type": "rows",
-        "id": "star-actions",
-        "title": "对象操作",
+        "id": "layers",
+        "title": "",
         "items": [
           {
-            "label": "改名",
-            "target": "object-rename"
-          },
-          {
-            "label": "取消星标",
-            "hint": "对象仍留在本次会话"
-          },
-          {
-            "label": "删除",
-            "target": "object-delete"
+            "label": "地图标注",
+            "target": "object-layers",
+            "hint": "分组全部开启",
+            "mode": "choice",
+            "state": "default"
           }
         ]
       },
       {
-        "type": "actions",
-        "id": "more",
+        "type": "catalog",
+        "id": "items",
         "items": [
           {
-            "label": "加载更多",
-            "style": "secondary"
+            "label": "湖滨范围",
+            "shape": "polygon",
+            "saved": true,
+            "hint": "多边形"
+          },
+          {
+            "label": "集合点",
+            "shape": "point",
+            "saved": true,
+            "hint": "100 m · 120.160012°E, 30.258213°N · GCJ-02"
           }
         ]
       }
@@ -989,64 +1493,205 @@
     "variants": [
       {
         "id": "default",
-        "label": "星标列表",
+        "label": "已星标",
         "replace": {}
       },
       {
-        "id": "empty",
-        "label": "没有星标",
+        "id": "hidden",
+        "label": "单独隐藏",
         "replace": {
-          "results": [
+          "items": [
             {
-              "type": "empty",
-              "id": "results",
-              "text": "还没有星标",
-              "detail": "在地图或绘制列表中添加星标，保存在本机。"
-            }
-          ],
-          "star-actions": [],
-          "more": []
-        }
-      },
-      {
-        "id": "unavailable",
-        "label": "显示转换不可用",
-        "replace": {
-          "results": [
-            {
-              "type": "notice",
-              "id": "results",
-              "text": "此对象暂时无法在当前地图显示",
-              "detail": "原始坐标、名称与星标记录仍保留。",
-              "tone": "warning"
-            },
-            {
-              "type": "rows",
-              "id": "original",
-              "title": "原始信息",
+              "type": "catalog",
+              "id": "items",
               "items": [
                 {
-                  "label": "坐标系",
-                  "value": "WGS-84"
+                  "label": "湖滨范围",
+                  "shape": "polygon",
+                  "saved": true,
+                  "hint": "多边形"
                 },
                 {
-                  "label": "原始坐标",
-                  "target": "object-coordinates"
+                  "label": "集合点",
+                  "shape": "point",
+                  "saved": true,
+                  "hint": "100 m · 120.160012°E, 30.258213°N · GCJ-02",
+                  "hidden": true
                 }
               ]
             }
           ]
         }
+      },
+      {
+        "id": "group",
+        "label": "分组隐藏",
+        "replace": {
+          "layers": [
+            {
+              "type": "rows",
+              "id": "layers",
+              "title": "",
+              "items": [
+                {
+                  "label": "地图标注",
+                  "target": "object-layers",
+                  "hint": "部分分组已隐藏",
+                  "mode": "choice",
+                  "state": "stars-off"
+                }
+              ]
+            }
+          ],
+          "items": [
+            {
+              "type": "catalog",
+              "id": "items",
+              "items": [
+                {
+                  "label": "湖滨范围",
+                  "shape": "polygon",
+                  "saved": true,
+                  "hint": "多边形"
+                },
+                {
+                  "label": "集合点",
+                  "shape": "point",
+                  "saved": true,
+                  "hint": "100 m · 120.160012°E, 30.258213°N · GCJ-02",
+                  "layerOff": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "range-off",
+        "label": "关闭点的范围",
+        "replace": {
+          "items": [
+            {
+              "type": "catalog",
+              "id": "items",
+              "items": [
+                {
+                  "label": "集合点",
+                  "shape": "point",
+                  "saved": true,
+                  "hint": "范围已关闭 · 湖滨路 16 号"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "range-hidden",
+        "label": "范围图层关闭",
+        "replace": {
+          "layers": [
+            {
+              "type": "rows",
+              "id": "layers",
+              "title": "",
+              "items": [
+                {
+                  "label": "地图标注",
+                  "target": "object-layers",
+                  "hint": "部分分组已隐藏",
+                  "mode": "choice",
+                  "state": "ranges-off"
+                }
+              ]
+            }
+          ],
+          "items": [
+            {
+              "type": "catalog",
+              "id": "items",
+              "items": [
+                {
+                  "label": "集合点",
+                  "shape": "point",
+                  "saved": true,
+                  "hint": "范围已隐藏 · 湖滨路 16 号"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "empty",
+        "label": "没有星标",
+        "replace": {
+          "items": [
+            {
+              "type": "text",
+              "id": "empty",
+              "text": "还没有星标，可从地图选点或绘制图形添加"
+            }
+          ]
+        }
+      },
+      {
+        "id": "more",
+        "label": "还有下一页",
+        "replace": {
+          "items": [
+            {
+              "type": "catalog",
+              "id": "items",
+              "items": [
+                {
+                  "label": "湖滨范围",
+                  "shape": "polygon",
+                  "saved": true,
+                  "hint": "多边形"
+                },
+                {
+                  "label": "集合点",
+                  "shape": "point",
+                  "saved": true,
+                  "hint": "100 m · 120.160012°E, 30.258213°N · GCJ-02"
+                }
+              ]
+            },
+            {
+              "type": "actions",
+              "id": "more",
+              "items": [
+                {
+                  "label": "加载更多",
+                  "style": "secondary"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "unavailable",
+        "label": "读取失败",
+        "replace": {
+          "items": [
+            {
+              "type": "text",
+              "id": "error",
+              "text": "星标读取失败"
+            }
+          ]
+        }
       }
     ],
-    "intro": "",
-    "context": "当前完整页面概念",
-    "review": "原生构图 · 待真机评审",
+    "context": "工具 / 星标",
+    "review": "原生构图 · 双端",
     "adaptation": "objects"
   },
   {
     "id": "geometry",
-    "title": "区域关系",
+    "title": "区域运算",
     "group": "objects",
     "coverage": "geometry",
     "parent": "map-shape",
@@ -1066,38 +1711,57 @@
     ],
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorRegionGeometry.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRegionGeometry.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRegionGeometry.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawing.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawing.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorMapLab.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapLab.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingControls.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingList.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorObjectActions.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorObjectRows.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorDrawingCatalog.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorDrawingCatalog.java",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorObjectDisplay.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorStars.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorStars.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorStarsPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceTools.java"
     ],
-    "intent": "把区域轮廓和面积当作同一对象，判断地点与结论紧接其后，避免把判断结果当成面积量值。",
+    "intent": "先读原区域名称与面积，再选择待测地点，结论只针对本次几何关系。",
     "preserve": [
-      "原区域、面积、点包含；不是围栏事件。"
+      "不更改原图形，位置变化后旧结论失效。",
+      "不使用参考圈推断实际人员位置。"
     ],
     "actions": [],
     "blocks": [
       {
-        "type": "geometry",
-        "id": "shape",
-        "shape": "polygon",
-        "caption": "湖滨范围 · 原区域"
+        "type": "rows",
+        "id": "area",
+        "title": "",
+        "items": [
+          {
+            "label": "湖滨范围"
+          },
+          {
+            "label": "面积",
+            "value": "18420.0 m²"
+          }
+        ]
       },
       {
-        "type": "readout",
-        "id": "area",
-        "title": "区域面积",
-        "values": [
-          "18,420"
-        ],
-        "unit": "m²",
-        "material": "jade"
+        "type": "text",
+        "id": "hint",
+        "text": "判断坐标与区域的几何关系，不代表围栏事件或实际人员位置。"
       },
       {
         "type": "rows",
         "id": "point",
-        "title": "待判断地点",
+        "title": "",
         "items": [
           {
-            "label": "湖滨公园",
-            "value": "BD-09LL",
+            "label": "地点",
+            "value": "湖滨公园",
             "target": "place-picker"
           }
         ]
@@ -1108,16 +1772,15 @@
         "items": [
           {
             "label": "判断点是否在区域内",
-            "style": "primary"
+            "style": "primary",
+            "disabled": false
           }
         ]
       },
       {
-        "type": "notice",
+        "type": "text",
         "id": "result",
-        "text": "点在区域内",
-        "detail": "结果表示坐标与区域的几何关系，不代表实际人员位置或围栏事件。",
-        "tone": "info"
+        "text": "坐标位于区域内"
       }
     ],
     "variants": [
@@ -1132,28 +1795,40 @@
         "replace": {
           "result": [
             {
-              "type": "notice",
+              "type": "text",
               "id": "result",
-              "text": "点在区域外",
-              "detail": "保留原区域和待判断地点。",
-              "tone": "info"
+              "text": "坐标位于区域外"
             }
           ]
         }
       },
       {
         "id": "no-point",
-        "label": "尚未选择地点",
+        "label": "未选地点",
         "replace": {
           "point": [
             {
               "type": "rows",
               "id": "point",
-              "title": "待判断地点",
+              "title": "",
               "items": [
                 {
-                  "label": "选择地点",
+                  "label": "地点",
+                  "value": "选择地点",
                   "target": "place-picker"
+                }
+              ]
+            }
+          ],
+          "test": [
+            {
+              "type": "actions",
+              "id": "test",
+              "items": [
+                {
+                  "label": "判断点是否在区域内",
+                  "style": "primary",
+                  "disabled": true
                 }
               ]
             }
@@ -1169,17 +1844,15 @@
             {
               "type": "notice",
               "id": "result",
-              "text": "该区域不适用此坐标系",
-              "detail": "保留原区域和输入，不给出猜测结果。",
-              "tone": "warning"
+              "tone": "warning",
+              "text": "该区域不适用此坐标系"
             }
           ]
         }
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "复用组件 · 待真机评审",
-    "intro": "",
+    "context": "选中绘制对象 / 区域运算",
+    "review": "复用组件 · 双端",
     "adaptation": "geometry"
   }
 ]

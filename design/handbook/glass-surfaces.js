@@ -47,24 +47,23 @@
       this.motion.release(this.motion.selected,this.element.getBoundingClientRect().height);wake();
     }
     commit(index){
-      if(this.mode==='navigate')this.items[index].click();
-      else if(this.mode==='demo'){
-        this.motion.selected=index;this.items.forEach((el,i)=>{el.classList.toggle('active',i===index);el.setAttribute('aria-checked',String(i===index));el.tabIndex=i===index?0:-1;});
+      if (this.mode === 'navigate') this.items[index].click();
+      if (this.mode === 'state') {
+        this.element.dispatchEvent(new CustomEvent('handbook:select', {bubbles:true, detail:index}));
       }
-      // Atlas parameter/route choices are state illustrations. Their authoritative
-      // business state is selected in the atlas toolbar, not changed by this lens.
     }
     bind(){
       this.on('pointerdown',event=>{
         if(!event.isPrimary||event.button!==0||this.gesture||this.element.getAttribute('aria-disabled')==='true')return;
         const box=this.element.getBoundingClientRect(),index=this.index(event.clientX);
         this.gesture={id:event.pointerId,x:event.clientX,y:event.clientY,lastX:event.clientX,index,slot:(box.width-recipe.body.inset*2)/Math.max(1,this.items.length),moved:false};
+        if(this.mode==='navigate')this.element.setPointerCapture(event.pointerId);
         this.motion.hold(index,box.height);wake();
       });
       this.on('pointermove',event=>{
         const g=this.gesture;if(!g||g.id!==event.pointerId)return;
         const dx=event.clientX-g.x,dy=event.clientY-g.y;
-        if(Math.abs(dy)>Math.abs(dx)&&Math.abs(dy)>8){this.cancel();return;}
+        if(this.mode!=='navigate'&&!g.moved&&Math.abs(dy)>Math.abs(dx)&&Math.abs(dy)>8){this.cancel();return;}
         if(Math.abs(dx)>6){g.moved=true;if(!this.element.hasPointerCapture(event.pointerId))this.element.setPointerCapture(event.pointerId);}
         if(this.items.length){this.motion.position.target=clamp(g.index+dx/g.slot,0,this.items.length-1);if(reduced.matches)this.motion.position.snap(this.motion.position.target);}
         if(!reduced.matches)this.motion.panel.snap(this.motion.panel.value+event.clientX-g.lastX);g.lastX=event.clientX;wake();
@@ -73,26 +72,26 @@
         const g=this.gesture;if(!g||g.id!==event.pointerId)return;this.gesture=null;
         if(this.element.hasPointerCapture(event.pointerId))this.element.releasePointerCapture(event.pointerId);
         const next=Math.round(this.motion.position.target);
-        if(this.items.length&&['navigate','demo'].includes(this.mode)){
-          ghost={x:event.clientX,y:event.clientY,until:performance.now()+500};event.preventDefault();this.commit(next);
+        const box=this.element.getBoundingClientRect();
+        const inside=event.clientX>=box.left&&event.clientX<box.right&&event.clientY>=box.top&&event.clientY<box.bottom;
+        this.motion.release(this.motion.selected,box.height);wake();
+        if(this.items.length){
+          ghost={x:event.clientX,y:event.clientY,until:performance.now()+500};
+          event.preventDefault();
+          if(inside || (this.mode==='navigate' && g.moved))this.commit(next);
         }
-        this.motion.release(this.motion.selected,this.element.getBoundingClientRect().height||recipe.body.height);wake();
       });
       this.on('pointercancel',()=>this.cancel());
       this.on('lostpointercapture',event=>{if(event.target===this.element&&this.gesture?.id===event.pointerId&&!this.element.hasPointerCapture(event.pointerId))this.cancel();});
       this.on('pointerleave',event=>{if(event.pointerType==='mouse'&&this.gesture&&!this.element.hasPointerCapture(event.pointerId))this.cancel();});
       this.on('keydown',event=>{
         if(event.key==='Escape'){this.cancel();return;}
-        if(this.mode==='demo'&&['ArrowLeft','ArrowRight','Home','End'].includes(event.key)){
-          event.preventDefault();const n=this.items.length;
-          const next=event.key==='Home'?0:event.key==='End'?n-1:(this.motion.selected+(event.key==='ArrowLeft'?n-1:1))%n;
-          this.commit(next);this.motion.release(next,this.element.getBoundingClientRect().height);this.items[next].focus({preventScroll:true});wake();
+        if(this.mode!=='state')return;
+        const index=this.items.indexOf(event.target);
+        if(index>=0&&['Enter',' '].includes(event.key)){
+          event.preventDefault();
+          this.commit(index);
         }
-      });
-      this.on('click',event=>{
-        if(this.mode!=='demo'||event.detail!==0)return;
-        const index=this.items.indexOf(event.target.closest('button'));if(index<0)return;
-        this.commit(index);this.motion.release(index,this.element.getBoundingClientRect().height);wake();
       });
     }
     geometry(bounds,top){

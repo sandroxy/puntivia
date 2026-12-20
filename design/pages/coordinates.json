@@ -212,9 +212,8 @@
         }
       }
     ],
-    "intro": "",
-    "context": "当前完整页面概念",
-    "review": "原生构图 · 待真机评审",
+    "context": "工具 / 正地理编码",
+    "review": "原生构图 · 双端",
     "adaptation": "coordinates"
   },
   {
@@ -416,9 +415,8 @@
         }
       }
     ],
-    "intro": "",
-    "context": "当前完整页面概念",
-    "review": "原生构图 · 待真机评审",
+    "context": "工具 / 逆地理编码",
+    "review": "原生构图 · 双端",
     "adaptation": "coordinates"
   },
   {
@@ -590,9 +588,8 @@
         }
       }
     ],
-    "intro": "",
-    "context": "当前完整页面概念",
-    "review": "原生构图 · 待真机评审",
+    "context": "工具 / 坐标转换",
+    "review": "原生构图 · 双端",
     "adaptation": "coordinates"
   },
   {
@@ -619,13 +616,7 @@
     "preserve": [
       "只选择输入坐标系，不改变全局定位坐标系。"
     ],
-    "actions": [
-      {
-        "label": "返回",
-        "target": "coordinate-conversion",
-        "style": "secondary"
-      }
-    ],
+    "actions": [],
     "blocks": [
       {
         "type": "choices",
@@ -646,9 +637,8 @@
         "replace": {}
       }
     ],
-    "context": "独立展开的子状态；不要求新增原生路由",
-    "review": "选择与展开 · 待真机评审",
-    "intro": "",
+    "context": "坐标转换 / 输入坐标系",
+    "review": "选择与展开 · 双端",
     "adaptation": "options"
   },
   {
@@ -673,11 +663,14 @@
     ],
     "sources": [
       "native/ios/Sources/PuntiviaInspector/InspectorPlacePicker.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceTools.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPlaceTools.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorExchange.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorExchange.java"
     ],
     "intent": "两个来源以端点线相连，交换紧邻端点。距离在独立读数面单独放大，限定为直线距离。",
     "preserve": [
-      "两个独立地点上下文、直线距离、不改道路含义。"
+      "两个独立地点上下文、直线距离、不改道路含义。",
+      "只旋转交换图标，反光从交换键向端点卡片内部传播。文字和箭头不随光变形。"
     ],
     "actions": [
       {
@@ -704,8 +697,7 @@
         ],
         "swap": {
           "label": "交换端点",
-          "style": "secondary",
-          "icon": "arrow-left-right"
+          "style": "secondary"
         }
       },
       {
@@ -754,8 +746,7 @@
               ],
               "swap": {
                 "label": "交换端点",
-                "style": "secondary",
-                "icon": "arrow-left-right"
+                "style": "secondary"
               }
             }
           ],
@@ -792,9 +783,8 @@
         }
       }
     ],
-    "context": "当前完整页面概念",
-    "review": "原生构图 · 待真机评审",
-    "intro": "",
+    "context": "工具 / 两点测距",
+    "review": "原生构图 · 双端",
     "adaptation": "pair",
     "flex": [
       "横屏宽度充足时将两端点并排，交换按钮居中，优先保证每一轴的读数完整。"
