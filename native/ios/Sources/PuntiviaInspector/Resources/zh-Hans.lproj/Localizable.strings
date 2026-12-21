@@ -1476,6 +1476,7 @@
 "history_delivered_count" = "交付结果";
 "track_received" = "接收时间";
 "track_receipt_note" = "采样时间不完整，本次全程按接收时间回看。接收间隔不代表实际移动用时。";
+"track_gap_note" = "时间尺上的短虚线标出记录缺口。地图虚线仅关联缺口两侧的位置，实际走法未知，不计距离和时间。";
 "track_empty" = "这次请求下没有可查看的定位记录。";
 "track_untimed" = "回看至少需要同一段内两个连续的实测点。可在关联定位记录中查看单个点。";
 "track_sampled" = "采样时间";
@@ -1504,7 +1505,7 @@
 "track_interpolated" = "估算位置";
 "track_observed" = "采样点";
 "track_stats" = "%ld / %ld 条记录可回放 · %ld 段";
-"track_note" = "仅回看打开时仍保留的记录。长度按相邻点间的直线距离估算，可能包含定位漂移。分段之间不连线，中断时间不计入回放。";
+"track_note" = "仅回看打开时仍保留的记录。长度按各段内相邻点的直线距离估算，可能包含定位漂移。段间时间不计入回放。";
 "history_request_samples" = "关联定位记录";
 "history_no_events" = "没有保留的关键事件";
 "history_events_hint" = "只保留启停、超时、鉴权等关键事件；定位回包在关联记录中查看。";

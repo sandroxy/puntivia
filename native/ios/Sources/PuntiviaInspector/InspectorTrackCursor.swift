@@ -12,10 +12,6 @@ import UIKit
             func connected(_ i: Int) -> Bool {
                 i >= 0 && i + 1 < stops.count && stops[i].section == stops[i + 1].section
             }
-            func ease(_ fraction: CGFloat) -> CGFloat {
-                let k = max(0, min(1, fraction))
-                return k * k * (3 - 2 * k)
-            }
             func vector(_ i: Int) -> (angle: CGFloat, length: CGFloat) {
                 let dx = projected[i + 1].x - projected[i].x
                 let dy = projected[i + 1].y - projected[i].y
@@ -57,6 +53,29 @@ import UIKit
             }
             return Self(angle: angle, reach: reach)
         }
+    }
+
+    // Fade within measured time only. A paused frame or manual step always shows the full marker.
+    nonisolated static func visibility(_ track: InspectorTrack, index: Int, progress: Int64, rate: Int) -> CGFloat {
+        guard rate > 0, track.hasGaps, let playback = track.playback else { return 1 }
+        let section = track.stops[index].section
+        let left = section > 0 ? track.cuts[section-1] : nil
+        let right = section < track.cuts.count ? track.cuts[section] : nil
+        let start = left.map { track.stops[$0].progressMs } ?? 0
+        let end = right.map { track.stops[$0].progressMs } ?? playback.durationMs
+        let window = min(CGFloat(165*rate),CGFloat(end-start)*0.3)
+        if let left, CGFloat(progress-start) < window, track.displacesAcrossGap(left) {
+            return ease(CGFloat(progress-start)/window)
+        }
+        if let right, CGFloat(end-progress) < window, track.displacesAcrossGap(right) {
+            return ease(CGFloat(end-progress)/window)
+        }
+        return 1
+    }
+
+    nonisolated private static func ease(_ fraction: CGFloat) -> CGFloat {
+        let k = max(0, min(1, fraction))
+        return k * k * (3 - 2 * k)
     }
 
     private struct Material {
@@ -104,12 +123,18 @@ import UIKit
         outline.close()
     }
 
-    func draw(_ context: CGContext, at point: CGPoint, pose: Pose, ink: UIColor, edge: UIColor, dark: Bool) {
+    func draw(_ context: CGContext, at point: CGPoint, pose: Pose, ink: UIColor, edge: UIColor, dark: Bool,
+              visibility: CGFloat = 1) {
+        guard visibility > 0 else { return }
         if material?.dark != dark { material = Material(dark: dark) }
         guard let material else { return }
-        updateOutline(pose.reach)
+        updateOutline(pose.reach * Self.ease((visibility - 0.34) / 0.66))
         context.saveGState()
         context.translateBy(x: point.x, y: point.y)
+        if visibility < 1 {
+            context.setAlpha(visibility)
+            context.beginTransparencyLayer(in: CGRect(x: -24, y: -24, width: 48, height: 48), auxiliaryInfo: nil)
+        }
         context.drawRadialGradient(material.halo, startCenter: .zero, startRadius: 0,
                                    endCenter: .zero, endRadius: 23, options: [])
         context.saveGState()
@@ -128,6 +153,7 @@ import UIKit
         context.fillEllipse(in: CGRect(x: -8.2, y: -8.2, width: 16.4, height: 16.4))
         context.setFillColor(ink.cgColor)
         context.fillEllipse(in: CGRect(x: -5, y: -5, width: 10, height: 10))
+        if visibility < 1 { context.endTransparencyLayer() }
         context.restoreGState()
     }
 }

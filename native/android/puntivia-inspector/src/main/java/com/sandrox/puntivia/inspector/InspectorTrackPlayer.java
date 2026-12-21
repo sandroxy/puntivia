@@ -326,6 +326,7 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
         line(sheet,u.s(pv_track_elapsed)+"  "+readout.durationText,14,u.ink,false);
         if (track.receiptTimeline) line(sheet,u.s(pv_track_receipt_note),14,etch,false);
         line(sheet,u.s(track.singlePlace ? pv_track_same_track : pv_track_note),14,u.sub,false);
+        if (track.hasGaps) line(sheet,u.s(pv_track_gap_note),14,u.sub,false);
         details = sheet.dialog;
         sheet.onDismiss(() -> { if (details == sheet.dialog) details = null; });
         sheet.show();
@@ -366,7 +367,7 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
         speed = speed==4 ? 1 : speed*2;
         rate.setText(speed+"×");
         rate.setContentDescription(u.s(pv_track_rate)+" · "+rate.getText());
-        if (playing) { started = SystemClock.elapsedRealtime(); origin = at; }
+        if (playing) { started = SystemClock.elapsedRealtime(); origin = at; surface.setPlaybackRate(speed); }
     }
 
     private void toggle() {
@@ -375,6 +376,7 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
         started = SystemClock.elapsedRealtime();
         origin = at;
         playing = true;
+        surface.setPlaybackRate(speed);
         play.setImageResource(R.drawable.pv_track_pause);
         play.setContentDescription(u.s(pv_track_pause));
         canvas.postOnAnimation(this);
@@ -384,6 +386,7 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
         if (!playing) return;
         canvas.removeCallbacks(this);
         playing = false;
+        surface.setPlaybackRate(0);
         play.setImageResource(R.drawable.pv_track_play);
         play.setContentDescription(u.s(pv_track_play));
     }

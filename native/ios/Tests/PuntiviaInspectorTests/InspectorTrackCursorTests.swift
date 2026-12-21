@@ -7,16 +7,45 @@ final class InspectorTrackCursorTests: XCTestCase {
                         CGPoint(x: 100, y: -100), CGPoint(x: 200, y: -100), CGPoint(x: 100, y: -100),
                         CGPoint(x: 300, y: 20), CGPoint(x: 300, y: 120)]
 
-    private func track() throws -> InspectorTrack {
+    private func track(gap: Bool = false) throws -> InspectorTrack {
         var reader = try InspectorTrack.Reader(capacity: path.count)
         for (i, point) in path.enumerated() {
-            let fields = ["session": "a", "attempt": i < 6 ? "1" : "2", "sequence": String(i + 1),
+            let fields = ["session": "a", "attempt": i < 6 || gap ? "1" : "2",
+                          "sequence": String(i + 1 + (gap && i >= 6 ? 1 : 0)),
                           "coordinateSystem": "wgs84", "sampledAtMs": String(i * 1000),
                           "latitude": String(-Double(point.y) / 100000), "longitude": String(Double(point.x) / 100000)]
             try reader.accept(.init(id: "f\(i)", receivedAtMs: Int64(i * 1000), outcome: "fixAccepted",
                                     fields: fields, arguments: [:], actual: [:]))
         }
         return try reader.finish()
+    }
+
+    func testGapsFadeOnlyDuringPlaybackAndNeverAddTravel() throws {
+        let data = try track(gap: true)
+        XCTAssertEqual(data.cuts,[6])
+        XCTAssertEqual(InspectorTrackCursor.visibility(data,index: 6,progress: 5000,rate: 0),1)
+        XCTAssertEqual(InspectorTrackCursor.visibility(try track(),index: 6,progress: 5000,rate: 1),1)
+        XCTAssertEqual(InspectorTrackCursor.visibility(data,index: 6,progress: 5000,rate: 1),0)
+        let fading = InspectorTrackCursor.visibility(data,index: 4,progress: 4920,rate: 1)
+        XCTAssertEqual(fading,0.48,accuracy: 0.01)
+        XCTAssertEqual(fading,InspectorTrackCursor.visibility(data,index: 6,progress: 5080,rate: 1),accuracy: 0.001)
+        XCTAssertEqual(InspectorTrackCursor.visibility(data,index: 6,progress: 5300,rate: 4),1)
+        XCTAssertEqual(data.lastStop(at: 5000),6)
+        XCTAssertEqual(data.playback?.durationMs,6000)
+        XCTAssertEqual(try data.playback?.frame(at: 5000).sampledAtMs,6000)
+    }
+
+    @MainActor func testGapPatternFitsTheViewportAndAlwaysLeavesSpace() {
+        let gaps = UIBezierPath(), size = CGSize(width: 200,height: 100)
+        InspectorTrackMap.appendGap(gaps,from: .zero,to: CGPoint(x: 27,y: 0),size: size)
+        XCTAssertTrue(gaps.isEmpty)
+        InspectorTrackMap.appendGap(gaps,from: .zero,to: CGPoint(x: 28,y: 0),size: size)
+        var strokes = 0
+        gaps.cgPath.applyWithBlock { if $0.pointee.type == .addLineToPoint { strokes += 1 } }
+        XCTAssertEqual(strokes,2)
+        gaps.removeAllPoints()
+        InspectorTrackMap.appendGap(gaps,from: CGPoint(x: -100000000,y: 10),to: CGPoint(x: 100000000,y: 10),size: size)
+        XCTAssertTrue((-40...0).contains(gaps.bounds.minX) && (200...240).contains(gaps.bounds.maxX))
     }
 
     private var framing: InspectorTrackFraming {

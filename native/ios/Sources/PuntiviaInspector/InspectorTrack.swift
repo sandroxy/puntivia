@@ -19,6 +19,9 @@ struct InspectorTrack {
         let accuracy: Double?
     }
     let stops: [Stop]
+    /// Indices of the first stop after each cut, including hard breaks.
+    let cuts: [Int]
+    let hasGaps: Bool
 
     /// Presentation only. Identical reports do not prove that the device stayed still.
     private let repeats: [ClosedRange<Int>?]
@@ -36,6 +39,8 @@ struct InspectorTrack {
         self.sections = sections
         self.distanceMeters = distanceMeters
         self.stops = stops
+        cuts = stops.indices.dropFirst().filter { stops[$0].section != stops[$0 - 1].section }
+        hasGaps = cuts.contains { stops[$0].gapBefore }
         measured = stops.count
         var groups = [ClosedRange<Int>?](repeating: nil,count: stops.count)
         var a = 0, one = !stops.isEmpty
@@ -57,6 +62,10 @@ struct InspectorTrack {
     func repeated(at index: Int, between: Bool) -> ClosedRange<Int>? {
         guard let range = repeats[index], !between || index < range.upperBound else { return nil }
         return range
+    }
+
+    func displacesAcrossGap(_ index: Int) -> Bool {
+        stops[index].gapBefore && !Self.same(stops[index-1].coordinate,stops[index].coordinate)
     }
 
     func lastStop(at ms: Int64) -> Int {

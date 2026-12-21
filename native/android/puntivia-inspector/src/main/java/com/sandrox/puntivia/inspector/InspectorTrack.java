@@ -33,6 +33,9 @@ final class InspectorTrack {
         }
     }
     final List<Stop> stops;
+    /** Indices of the first stop after each cut, including hard breaks. */
+    final int[] cuts;
+    final boolean hasGaps;
 
     /** A display range, never a deletion, a noise threshold or evidence that the device was stationary. */
     static final class Repeat {
@@ -50,6 +53,11 @@ final class InspectorTrack {
         return r != null && (!between || index < r.last) ? r : null;
     }
 
+
+    boolean displacesAcrossGap(int index) {
+        Stop stop = stops.get(index);
+        return stop.gapBefore && !same(stops.get(index-1).coordinate,stop.coordinate);
+    }
 
     int lastStop(long ms) {
         int lo = 0, hi = stops.size();
@@ -93,6 +101,14 @@ final class InspectorTrack {
         sections = count;
         stops = java.util.Collections.unmodifiableList(measuredStops);
         measured = stops.size();
+        cuts = new int[Math.max(0, sections - 1)];
+        boolean anyGap = false;
+        for (int i = 1; i < measured; i++) {
+            Stop stop = stops.get(i);
+            if (stop.section != stops.get(i-1).section) cuts[stop.section-1] = i;
+            anyGap |= stop.gapBefore;
+        }
+        hasGaps = anyGap;
         repeats = new Repeat[measured];
         boolean one = measured > 0;
         for (int a = 0; a < measured;) {

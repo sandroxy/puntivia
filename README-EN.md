@@ -90,7 +90,9 @@ Settings → Reference → Capability samples groups map rendering, coordinate o
 
 Open **History → Requests**, select a continuous location request and choose **Track review**. Review reads a snapshot of the retained observations across all pages. It reuses the main map and hides live markers, the selected place and other overlays. The overview leaves room for the map controls and adjusts the framing if the path would pass under the follow button. You can follow the cursor or pan to stop following. Closing the review stops playback and restores the original camera and selection. Review never starts a location request or writes to history.
 
-A ring marks the start of the playable track and a rounded square marks the end. The markers combine when they are too close to distinguish on screen and fade as the cursor approaches. The line distinguishes the portion already played from the rest of the track. Gaps between segments stay open.
+A ring marks the start of the playable track and a rounded square marks the end. The markers combine when they are too close to distinguish on screen and fade as the cursor approaches. Solid lines distinguish the portion already played from the rest of the track.
+
+Two short dashes on the time scale mark a gap in the recording. When both sides can be played and there is room on the map, a thin dashed line connects the two positions. The route between them is unknown. The cursor never travels along a dashed line. Step through the fixes to inspect each side separately. A double slash marks a complete break with no connecting line on the map.
 
 Drag the scale for fine control, tap the progress bar to jump or step through individual fixes. Playback runs at 1×, 2× or 4×. The center dot marks the playback position. The tip points along the recorded path, even when you scrub backward. It retracts when there is no clear direction to show. The card labels actual fixes **Recorded** and positions interpolated between distinct fixes **Estimated**.
 

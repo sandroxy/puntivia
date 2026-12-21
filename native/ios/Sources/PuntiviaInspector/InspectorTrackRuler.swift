@@ -4,7 +4,6 @@ import UIKit
 @MainActor final class InspectorTrackRuler: UIControl {
     private let track: InspectorTrack
     private let duration: Int64
-    private let cuts: [Int64]
     private var origin: Int64 = 0
     private var down: CGFloat = 0
     private var overview = false
@@ -18,7 +17,6 @@ import UIKit
     init(track: InspectorTrack, duration: Int64, title: String) {
         self.track = track
         self.duration = duration
-        cuts = zip(track.stops, track.stops.dropFirst()).compactMap { $0.section == $1.section ? nil : $1.progressMs }
         super.init(frame: .zero)
         backgroundColor = .clear
         isOpaque = false
@@ -164,14 +162,31 @@ import UIKit
         line(3,rail,now,rail,2.4,etch)
         InspectorTrackTail.draw(from: 3, to: now, at: rail, dark: dark)
         ctx.setLineCap(.butt)
-        for cut in cuts {
+        var lastSlot: CGFloat = -10, lastCut: CGFloat = -10
+        for index in track.cuts {
+            let stop = track.stops[index], cut = stop.progressMs
             let slot = 3+(width-6)*CGFloat(cut)/CGFloat(duration)
-            line(slot,rail-4,slot,rail+4,3,.pvPane)
-            line(slot,rail-4,slot,rail+4,1,.pvSub)
+            if slot-lastSlot >= 5 {
+                line(slot,rail-4,slot,rail+4,3,.pvPane)
+                if stop.gapBefore {
+                    line(slot,rail-4,slot,rail-1,1.4,.pvSub)
+                    line(slot,rail+1,slot,rail+4,1.4,.pvSub)
+                } else {
+                    line(slot,rail-4,slot,rail+4,1,.pvSub)
+                }
+                lastSlot = slot
+            }
             if cut < left || cut > right { continue }
             let x = mid+CGFloat(cut-time)*unit
-            line(x-4,foot+10,x,foot+2,1.4,.pvInk)
-            line(x,foot+10,x+4,foot+2,1.4,.pvInk)
+            if x-lastCut < 12 { continue }
+            lastCut = x
+            if stop.gapBefore {
+                line(x-5,foot+6,x-1.5,foot+6,2,etch)
+                line(x+1.5,foot+6,x+5,foot+6,2,etch)
+            } else {
+                line(x-4,foot+10,x,foot+2,1.4,.pvInk)
+                line(x,foot+10,x+4,foot+2,1.4,.pvInk)
+            }
         }
         dot(now,rail,1.48,InspectorTrackTail.headColor(played: now - 3, dark: dark))
         Self.drawNeedle(in: ctx, x: mid, foot: foot, color: etch)

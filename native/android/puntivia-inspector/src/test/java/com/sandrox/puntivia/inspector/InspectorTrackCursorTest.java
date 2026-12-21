@@ -23,13 +23,15 @@ public final class InspectorTrackCursorTest {
             new Point(100, -100), new Point(200, -100), new Point(100, -100),
             new Point(300, 20), new Point(300, 120)};
 
-    private InspectorTrack track() {
+    private InspectorTrack track() { return track(false); }
+
+    private InspectorTrack track(boolean gap) {
         InspectorTrack.Reader reader = new InspectorTrack.Reader(path.length);
         for (int i = 0; i < path.length; i++) {
             Map<String, String> fields = new HashMap<>();
             fields.put("session", "a");
-            fields.put("attempt", i < 6 ? "1" : "2");
-            fields.put("sequence", String.valueOf(i + 1));
+            fields.put("attempt", i < 6 || gap ? "1" : "2");
+            fields.put("sequence", String.valueOf(i + 1 + (gap && i >= 6 ? 1 : 0)));
             fields.put("coordinateSystem", "wgs84");
             fields.put("latitude", String.valueOf(-path[i].y / 100000.0));
             fields.put("longitude", String.valueOf(path[i].x / 100000.0));
@@ -38,6 +40,37 @@ public final class InspectorTrackCursorTest {
                     fields, Collections.emptyMap(), Collections.emptyMap()));
         }
         return reader.finish();
+    }
+
+    @Test public void gapsFadeOnlyDuringPlaybackAndNeverAddTravel() {
+        InspectorTrack track = track(true);
+        assertArrayEquals(new int[]{6}, track.cuts);
+        assertEquals(1, InspectorTrackCursor.visibility(track,6,5000,0),0);
+        assertEquals(1, InspectorTrackCursor.visibility(track(false),6,5000,1),0);
+        assertEquals(0, InspectorTrackCursor.visibility(track,6,5000,1),0);
+        float fading = InspectorTrackCursor.visibility(track,4,4920,1);
+        assertEquals(.48f,fading,.01f);
+        assertEquals(fading,InspectorTrackCursor.visibility(track,6,5080,1),.001);
+        assertEquals(1,InspectorTrackCursor.visibility(track,6,5300,4),0);
+        assertEquals(6,track.lastStop(5000));
+        assertEquals(6000,track.playback.durationMs);
+        assertEquals(6000,track.playback.frameAt(5000).sampledAtMs);
+    }
+
+    @Test public void gapPatternFitsTheViewportAndAlwaysLeavesSpace() {
+        android.graphics.Path gaps = new android.graphics.Path();
+        InspectorTrackMap.appendGap(gaps,new Point(0,10),new Point(27,10),200,100,1);
+        assertTrue(gaps.isEmpty());
+        InspectorTrackMap.appendGap(gaps,new Point(0,10),new Point(28,10),200,100,1);
+        android.graphics.PathMeasure measure = new android.graphics.PathMeasure(gaps,false);
+        assertEquals(5.4,measure.getLength(),.01);
+        assertTrue(measure.nextContour());
+        assertFalse(measure.nextContour());
+        gaps.rewind();
+        InspectorTrackMap.appendGap(gaps,new Point(-100000000,10),new Point(100000000,10),200,100,1);
+        android.graphics.RectF box = new android.graphics.RectF();
+        gaps.computeBounds(box,true);
+        assertTrue(box.left >= -40 && box.left <= 0 && box.right >= 200 && box.right <= 240);
     }
 
     private InspectorTrackFraming framing() {
@@ -101,7 +134,7 @@ public final class InspectorTrackCursorTest {
             InspectorTrackCursor cursor = new InspectorTrackCursor(track, 4, ink, edge, dark);
             for (int ms : new int[]{0, 500, 920, 1000, 2500, 4000, 4500, 5000, 6000}) {
                 frame.eraseColor(Color.TRANSPARENT);
-                cursor.draw(canvas, center, path, track.lastStop(ms), ms);
+                cursor.draw(canvas, center, path, track.lastStop(ms), ms, 1);
                 // Sample both sides of the diagonal boundary to catch a diamond or square.
                 assertEquals(ink, frame.getPixel(100, 100));
                 assertEquals(ink, frame.getPixel(112, 112));

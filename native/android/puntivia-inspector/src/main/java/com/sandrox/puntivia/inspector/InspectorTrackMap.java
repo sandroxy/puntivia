@@ -179,16 +179,37 @@ final class InspectorTrackMap extends FrameLayout {
         }
     }
 
+    private int playbackRate;
+    void setPlaybackRate(int rate) {
+        boolean motion = android.os.Build.VERSION.SDK_INT >= 26
+                ? android.animation.ValueAnimator.areAnimatorsEnabled()
+                : android.provider.Settings.Global.getFloat(getContext().getContentResolver(),
+                        android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,1) != 0;
+        playbackRate = motion ? rate : 0;
+        if (playbackRate == 0 && trace.visibility != 1) {
+            trace.visibility = 1;
+            trace.invalidate();
+        }
+    }
+
     void display(GeoPoint point, int index, boolean interpolated, long progressMs) {
         if (map == null) return;
         try {
+            float visibility = InspectorTrackCursor.visibility(track,index,progressMs,playbackRate);
             InspectorTrack.Repeat group = track.repeatedAt(index,interpolated);
             if (group != null) {
-                if (trace.index == group.first && !trace.estimated) return;
+                if (trace.index == group.first && !trace.estimated) {
+                    if (trace.visibility != visibility) {
+                        trace.visibility = visibility;
+                        trace.invalidate();
+                    }
+                    return;
+                }
                 index = group.first;
                 interpolated = false;
             }
             current = interpolated ? InspectorMapContext.historyCoordinate(point,host.runtime) : points.get(index);
+            trace.visibility = visibility;
             trace.progress = progressMs;
             trace.index = index;
             trace.estimated = interpolated;
@@ -202,15 +223,36 @@ final class InspectorTrackMap extends FrameLayout {
         } catch (LocationProblem problem) { failure.accept(problem); }
     }
 
+    // Build at camera changes only. Limit the work to the projection of the viewport
+    // on the connector, even when a distant endpoint is millions of pixels away.
+    static void appendGap(Path path, Point a, Point b, int width, int height, float density) {
+        double dx = (double)b.x - a.x, dy = (double)b.y - a.y;
+        double length = Math.hypot(dx,dy), step = 14*density, half = 2.7*density;
+        int count = (int)(length / step);
+        if (count < 2) return;
+        dx /= length; dy /= length;
+        double first = (length - (count-1)*step)*0.5;
+        double center = (0.5*width-a.x)*dx + (0.5*height-a.y)*dy;
+        double radius = (Math.abs(dx)*width + Math.abs(dy)*height)*0.5 + step;
+        int start = Math.max(0,(int)Math.floor((center-radius-first)/step));
+        int end = Math.min(count,(int)Math.ceil((center+radius-first)/step));
+        for (int i = start; i < end; i++) {
+            double t = first + i*step;
+            path.moveTo((float)(a.x+(t-half)*dx),(float)(a.y+(t-half)*dy));
+            path.lineTo((float)(a.x+(t+half)*dx),(float)(a.y+(t+half)*dy));
+        }
+    }
+
     /** Cache projected section paths until the camera moves. A tick adds only the active edge. */
     private final class Trace extends View {
         final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        final Path whole = new Path(), past = new Path();
+        final Path whole = new Path(), past = new Path(), gaps = new Path();
         final Point[] projected = new Point[track.measured];
         final float d;
         final int edge, line, ink, endInk;
         boolean dirty = true, estimated;
         private final InspectorTrackCursor pointer;
+        float visibility = 1;
         long progress;
         int index, through = -1;
 
@@ -287,11 +329,14 @@ final class InspectorTrackMap extends FrameLayout {
         private boolean project() {
             dirty = true;
             whole.rewind();
+            gaps.rewind();
             for (int i=0;i<projected.length;i++) {
                 projected[i] = i > 0 && points.get(i) == points.get(i-1)
                         ? projected[i-1] : map.screenPosition(points.get(i));
                 if (projected[i] == null) return false;
                 append(whole,i);
+                if (track.stops.get(i).gapBefore)
+                    appendGap(gaps,projected[i-1],projected[i],getWidth(),getHeight(),d);
             }
             dirty = false;
             through = -1;
@@ -318,6 +363,10 @@ final class InspectorTrackMap extends FrameLayout {
             }
             if (through < 0 || index < through) { past.rewind(); through = -1; }
             while (through < index) append(past,++through);
+            if (!gaps.isEmpty()) {
+                stroke(c,gaps,edge,3.4f);
+                stroke(c,gaps,line,1.8f);
+            }
             stroke(c,whole,edge,6);
             stroke(c,whole,line,3.1f);
             // Draw the casing of the played prefix and live span before either fill.
@@ -330,7 +379,7 @@ final class InspectorTrackMap extends FrameLayout {
                 marker(c, first.x, first.y, cursor, true, false);
                 marker(c, end.x, end.y, cursor, false, true);
             }
-            pointer.draw(c, cursor, projected, index, progress);
+            pointer.draw(c, cursor, projected, index, progress, visibility);
         }
     }
 }

@@ -361,6 +361,7 @@ import PuntiviaLocation
         let stats = String(format: t("track_stats"),track.measured,track.retained,track.sections)
         let receiptTimeline = track.receiptTimeline
         let note = t(track.singlePlace ? "track_same_track" : "track_note")
+        let hasGaps = track.hasGaps
         let interval: String?
         if let group {
             let first = track.stops[group.lowerBound].timeMs, last = track.stops[group.upperBound].timeMs
@@ -392,6 +393,7 @@ import PuntiviaLocation
                 Text(span)
                 if receiptTimeline { Text(t("track_receipt_note")).foregroundColor(Color(UIColor.pvEtch)) }
                 Text(note).foregroundColor(Color(UIColor.pvSub))
+                if hasGaps { Text(t("track_gap_note")).foregroundColor(Color(UIColor.pvSub)) }
             }.frame(maxWidth: .infinity,alignment: .leading).font(InspectorToolComponents.font(14)).monospacedDigit()
         }
         let host = UIHostingController(rootView: sheet)
@@ -418,6 +420,7 @@ import PuntiviaLocation
     private func changeSpeed() {
         if timer != nil { tick() }
         speed = speed == 4 ? 1 : speed * 2
+        if timer != nil { surface?.playbackRate = speed }
         updateSpeed()
         origin = at
         started = ProcessInfo.processInfo.systemUptime
@@ -433,12 +436,14 @@ import PuntiviaLocation
             MainActor.assumeIsolated { self?.tick() }
         }
         self.timer = timer
+        surface?.playbackRate = speed
         RunLoop.main.add(timer,forMode: .common)
     }
     private func pause() {
         guard let timer else { return }
         timer.invalidate()
         self.timer = nil
+        surface?.playbackRate = 0
         play.setImage(UIImage(systemName: "play.fill"),for: .normal)
         play.accessibilityLabel = t("track_play")
     }

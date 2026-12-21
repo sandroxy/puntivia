@@ -23,7 +23,6 @@ final class InspectorTrackRuler extends View {
     private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path needle = new Path();
     private final float d;
-    private final long[] cuts;
     private long ms, origin;
     private double pixelsPerMs;
     private float down;
@@ -54,10 +53,6 @@ final class InspectorTrackRuler extends View {
         this.track = track;
         duration = track.playback.durationMs;
         this.seek = seek;
-        cuts = new long[track.sections - 1];
-        int section = 0;
-        for (InspectorTrack.Stop stop : track.stops)
-            if (stop.section != section) cuts[section++] = stop.progressMs;
         d = getResources().getDisplayMetrics().density;
         tail = new InspectorTrackTail(d, u.dark);
         int hue = u.dark ? 0xffe8ba : 0xe19030;
@@ -171,15 +166,32 @@ final class InspectorTrackRuler extends View {
         ink.setColor(etch); c.drawLine(edge,rail,now,rail,ink);
         tail.draw(c,edge,now,rail);
         ink.setStrokeCap(Paint.Cap.BUTT);
-        for (long cut : cuts) {
+        float lastSlot = -10*d, lastCut = -10*d;
+        for (int index : track.cuts) {
+            InspectorTrack.Stop stop = track.stops.get(index);
+            long cut = stop.progressMs;
             float x = edge + (w-2*edge)*(float)(cut/(double)duration);
-            stroke(c,x,rail-4*d,rail+4*d,d*3,u.pane);
-            stroke(c,x,rail-4*d,rail+4*d,d,u.sub);
+            if (x-lastSlot >= 5*d) {
+                stroke(c,x,rail-4*d,rail+4*d,d*3,u.pane);
+                if (stop.gapBefore) {
+                    stroke(c,x,rail-4*d,rail-d,1.4f*d,u.sub);
+                    stroke(c,x,rail+d,rail+4*d,1.4f*d,u.sub);
+                } else stroke(c,x,rail-4*d,rail+4*d,d,u.sub);
+                lastSlot = x;
+            }
             if (cut < left || cut > right) continue;
             x = mid + (float)((cut-ms)*pixelsPerMs);
-            ink.setColor(u.ink); ink.setStrokeWidth(1.4f*d);
-            c.drawLine(x-4*d,foot+10*d,x,foot+2*d,ink);
-            c.drawLine(x,foot+10*d,x+4*d,foot+2*d,ink);
+            if (x-lastCut < 12*d) continue;
+            lastCut = x;
+            if (stop.gapBefore) {
+                ink.setColor(etch); ink.setStrokeWidth(2*d);
+                c.drawLine(x-5*d,foot+6*d,x-1.5f*d,foot+6*d,ink);
+                c.drawLine(x+1.5f*d,foot+6*d,x+5*d,foot+6*d,ink);
+            } else {
+                ink.setColor(u.ink); ink.setStrokeWidth(1.4f*d);
+                c.drawLine(x-4*d,foot+10*d,x,foot+2*d,ink);
+                c.drawLine(x,foot+10*d,x+4*d,foot+2*d,ink);
+            }
         }
         tail.drawHead(c,edge,now,rail);
         needle.rewind();

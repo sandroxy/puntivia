@@ -180,6 +180,7 @@
     <string name="pv_history_event_timeout_invalid">Location timeout is invalid</string>
     <string name="pv_track_received">Received</string>
     <string name="pv_track_receipt_note">Sampling times are missing for some or all fixes. Playback uses receipt times throughout. Delivery intervals can differ from travel times.</string>
+    <string name="pv_track_gap_note">Short dashes on the timeline mark missing records. A dashed line on the map links the two sides of a gap. The path in between is unknown and adds no distance or time.</string>
     <string name="pv_track_empty">No observations are available for this request.</string>
     <string name="pv_track_untimed">Playback needs two consecutive fixes in one segment. Open linked observations to inspect individual fixes.</string>
     <string name="pv_track_sampled">Sampled</string>
@@ -208,5 +209,5 @@
     <string name="pv_track_interpolated">Estimated</string>
     <string name="pv_track_observed">Recorded</string>
     <string name="pv_track_stats">%1$d of %2$d records in playback · segments %3$d</string>
-    <string name="pv_track_note">Only records available when you opened this view are included. Length adds straight lines between fixes and may include drift. Gaps are excluded from both length and playback time.</string>
+    <string name="pv_track_note">Only records available when you opened this view are included. Length is estimated within each segment and may include drift. Playback skips the time between segments.</string>
 </resources>

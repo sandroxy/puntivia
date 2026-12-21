@@ -241,12 +241,30 @@ import PuntiviaMap
         do { try map.moveCamera(to: current,anchor: anchor) } catch { failure?(error) }
     }
 
+    var playbackRate = 0 {
+        didSet {
+            if playbackRate == 0 && trace.visibility != 1 {
+                trace.visibility = 1
+                trace.setNeedsDisplay()
+            }
+        }
+    }
+
     func display(_ point: GeoPoint, index: Int, interpolated: Bool, progressMs: Int64) {
         guard let map else { return }
         do {
             let group = track.repeated(at: index,between: interpolated)
             let i = group?.lowerBound ?? index
-            if group != nil, trace.index == i, !trace.estimated { return }
+            let visibility = InspectorTrackCursor.visibility(track, index: index, progress: progressMs,
+                                                             rate: UIAccessibility.isReduceMotionEnabled ? 0 : playbackRate)
+            if group != nil, trace.index == i, !trace.estimated {
+                if trace.visibility != visibility {
+                    trace.visibility = visibility
+                    trace.setNeedsDisplay()
+                }
+                return
+            }
+            trace.visibility = visibility
             let estimate = interpolated && group == nil
             let target = estimate ? try InspectorHistoryRecord.mapCoordinate(point, in: runtime) : points[i]
             current = target
@@ -261,6 +279,26 @@ import PuntiviaMap
         } catch { failure?(error) }
     }
 
+    // Limit work to the projection of the viewport on the connector, even when an
+    // endpoint is far beyond the screen. Keep the pattern anchored to the points.
+    static func appendGap(_ path: UIBezierPath, from a: CGPoint, to b: CGPoint, size: CGSize) {
+        let length = hypot(b.x-a.x,b.y-a.y), step: CGFloat = 14, half: CGFloat = 2.7
+        guard length >= 2*step, length.isFinite else { return }
+        let dx = (b.x-a.x)/length, dy = (b.y-a.y)/length
+        let count = floor(length/step)
+        let first = (length - (count-1)*step)*0.5
+        let center = (0.5*size.width-a.x)*dx + (0.5*size.height-a.y)*dy
+        let radius = (abs(dx)*size.width + abs(dy)*size.height)*0.5 + step
+        let start = max(0,floor((center-radius-first)/step))
+        let end = min(count,ceil((center+radius-first)/step))
+        guard end > start else { return }
+        for i in 0..<Int(end-start) {
+            let t = first + (start+CGFloat(i))*step
+            path.move(to: CGPoint(x: a.x+(t-half)*dx,y: a.y+(t-half)*dy))
+            path.addLine(to: CGPoint(x: a.x+(t+half)*dx,y: a.y+(t+half)*dy))
+        }
+    }
+
     /// Reproject on camera changes, extending only the played prefix while the camera rests.
     private final class Trace: UIView {
         weak var host: InspectorTrackMap?
@@ -268,11 +306,12 @@ import PuntiviaMap
         private let line = UIColor.themed(0x628197,0x698d9f)
         private let ink = UIColor.themed(0x00606e,0xa2edf0)
         private(set) var projected = [CGPoint]()
-        private let whole = UIBezierPath(), past = UIBezierPath()
+        private let whole = UIBezierPath(), past = UIBezierPath(), gaps = UIBezierPath()
         private var through = -1, dirty = true
         private let pointer = InspectorTrackCursor()
         private let endInk = UIColor.themed(0x3d607a,0xaccce1)
         private let span = UIBezierPath()
+        var visibility: CGFloat = 1
         var progress: Int64 = 0
         var index = 0, estimated = false
 
@@ -281,7 +320,7 @@ import PuntiviaMap
             isOpaque = false
             backgroundColor = .clear
             isUserInteractionEnabled = false
-            for path in [whole,past,span] { path.lineJoinStyle = .round; path.lineCapStyle = .round }
+            for path in [whole,past,span,gaps] { path.lineJoinStyle = .round; path.lineCapStyle = .round }
         }
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
@@ -294,6 +333,7 @@ import PuntiviaMap
             dirty = true
             projected.removeAll(keepingCapacity: true)
             whole.removeAllPoints()
+            gaps.removeAllPoints()
             for (i, point) in host.points.enumerated() {
                 if let range = host.track.repeated(at: i, between: false), range.lowerBound < i {
                     projected.append(projected[range.lowerBound])
@@ -302,6 +342,9 @@ import PuntiviaMap
                     projected.append(p)
                 }
                 append(whole, i, host.track.stops)
+                if host.track.stops[i].gapBefore {
+                    InspectorTrackMap.appendGap(gaps, from: projected[i-1], to: projected[i], size: bounds.size)
+                }
             }
             dirty = false
             through = -1
@@ -374,6 +417,10 @@ import PuntiviaMap
             }
             if through < 0 || index < through { past.removeAllPoints(); through = -1 }
             while through < index { through += 1; append(past, through, host.track.stops) }
+            if !gaps.isEmpty {
+                edge.setStroke(); gaps.lineWidth = 3.4; gaps.stroke()
+                line.setStroke(); gaps.lineWidth = 1.8; gaps.stroke()
+            }
             edge.setStroke(); whole.lineWidth = 6; whole.stroke()
             line.setStroke(); whole.lineWidth = 3.1; whole.stroke()
             if estimated {
@@ -396,7 +443,7 @@ import PuntiviaMap
             let pose = InspectorTrackCursor.Pose.resolve(host.track, projected: projected,
                                                          index: index, progressMs: progress)
             pointer.draw(context, at: cursor, pose: pose, ink: ink, edge: edge,
-                         dark: traitCollection.userInterfaceStyle == .dark)
+                         dark: traitCollection.userInterfaceStyle == .dark, visibility: visibility)
         }
     }
 }

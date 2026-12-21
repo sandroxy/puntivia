@@ -74,6 +74,22 @@ final class InspectorTrackCursor {
         }
     }
 
+    // Fade within measured time only. A paused frame or manual step always shows the full marker.
+    static float visibility(InspectorTrack track, int index, long progress, int rate) {
+        if (rate == 0 || !track.hasGaps) return 1;
+        int section = track.stops.get(index).section;
+        int left = section == 0 ? -1 : track.cuts[section-1];
+        int right = section == track.cuts.length ? -1 : track.cuts[section];
+        long start = left < 0 ? 0 : track.stops.get(left).progressMs;
+        long end = right < 0 ? track.playback.durationMs : track.stops.get(right).progressMs;
+        float window = Math.min(165 * rate, (end-start) * 0.3f);
+        if (progress-start < window && left >= 0 && track.displacesAcrossGap(left))
+            return Pose.ease((progress-start) / window);
+        if (end-progress < window && right >= 0 && track.displacesAcrossGap(right))
+            return Pose.ease((end-progress) / window);
+        return 1;
+    }
+
     private final Pose pose;
     private final float density;
     private final int ink, edge;
@@ -113,12 +129,14 @@ final class InspectorTrackCursor {
         outline.close();
     }
 
-    void draw(Canvas canvas, Point center, Point[] points, int index, long progressMs) {
+    void draw(Canvas canvas, Point center, Point[] points, int index, long progressMs, float visibility) {
+        if (visibility <= 0) return;
         pose.resolve(points, index, progressMs);
-        updateOutline(pose.reach);
+        updateOutline(pose.reach * Pose.ease((visibility - .34f) / .66f));
         canvas.save();
         canvas.translate(center.x, center.y);
         canvas.scale(density, density);
+        if (visibility < 1) canvas.saveLayerAlpha(-24,-24,24,24,Math.round(255 * visibility));
         paint.setShader(halo);
         canvas.drawCircle(0, 0, 23, paint);
         paint.setShader(null);
@@ -136,6 +154,7 @@ final class InspectorTrackCursor {
         canvas.drawCircle(0, 0, 8.2f, paint);
         paint.setColor(ink);
         canvas.drawCircle(0, 0, 5, paint);
+        if (visibility < 1) canvas.restore();
         canvas.restore();
     }
 }
