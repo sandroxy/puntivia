@@ -109,6 +109,56 @@ public final class InspectorHistoryDatabaseTest {
         assertEquals(200,reversed.playback.durationMs);
     }
 
+    @Test public void reviewClassifiesGaps() {
+        InspectorTrack track = review(observation(1,0), observation(2,1000),
+                observation(3,1500,"outcome","providerUnavailable"),
+                observation(4,3000,"longitude","0.01"), observation(5,4000,"longitude","0.01"));
+        assertEquals(2,track.sections);
+        assertEquals(4,track.measured);
+        assertTrue(track.stops.get(2).gapBefore);
+        assertEquals(Double.valueOf(0),track.distanceMeters);
+        assertEquals(2000,track.playback.durationMs);
+        assertEquals(3000,track.playback.frameAt(1000).sampledAtMs);
+        assertFalse(track.playback.frameAt(1000).interpolated);
+        assertTrue(review(observation(1,0),observation(2,1),observation(4,2,"outcome","sampleOutOfOrder"),
+                observation(5,3),observation(6,4)).stops.get(2).gapBefore);
+        assertFalse(review(observation(1,0),observation(2,1),observation(3,2,"outcome","providerFailed"),
+                observation(5,3),observation(6,4)).stops.get(2).gapBefore);
+        assertFalse(review(observation(1,0),observation(2,1),observation(4,1),
+                observation(5,2)).stops.get(2).gapBefore);
+        assertFalse(review(observation(1,0),observation(2,1),observation(4,2),
+                observation(6,4),observation(7,5)).stops.get(2).gapBefore);
+    }
+
+    @Test public void reviewVerifiesFloorContinuity() {
+        InspectorHistoryDatabase.Record a = observation(1,0,"buildingID","a","floor","1");
+        InspectorHistoryDatabase.Record b = observation(2,1,"buildingID","a","floor","1");
+        InspectorHistoryDatabase.Record c = observation(3,2,"buildingID","a");
+        assertEquals(1,review(a,b,c,observation(4,3,"buildingID","a","floor","1")).sections);
+        InspectorTrack change = review(a,b,c,observation(4,3,"buildingID","a","floor","2"),
+                observation(5,4,"buildingID","a","floor","2"));
+        assertEquals(2,change.sections);
+        assertFalse(change.stops.get(2).gapBefore);
+        assertFalse(review(a,b,observation(4,3,"buildingID","b","floor","1"),
+                observation(5,4,"buildingID","b","floor","1")).stops.get(2).gapBefore);
+    }
+
+    @Test public void reviewRequiresRecoveryEvent() throws Exception {
+        try (InspectorHistoryDatabase db = new InspectorHistoryDatabase(null)) {
+            db.append(Arrays.asList(observation(1,0,"requestIDs","r"),observation(2,10,"requestIDs","r"),
+                    observation(3,30,"attempt","2","requestIDs","r"),
+                    observation(4,40,"attempt","2","requestIDs","r")),40);
+            assertFalse(db.track("r",40).stops.get(2).gapBefore);
+            db.saveRequests(Collections.emptyList(),Arrays.asList(
+                    record("early",5,"recoveryRestart",Collections.singletonMap("attemptKey","a:1")),
+                    record("other",15,"recoveryRestart",Collections.singletonMap("attemptKey","b:1"))),40);
+            assertFalse(db.track("r",40).stops.get(2).gapBefore);
+            db.saveRequests(Collections.emptyList(),Collections.singletonList(
+                    record("match",20,"recoveryRestart",Collections.singletonMap("attemptKey","a:1"))),40);
+            assertTrue(db.track("r",40).stops.get(2).gapBefore);
+        }
+    }
+
     @Test public void reviewSeparatesReceiptTimesFromSamplingTimes() {
         InspectorTrack.Reader reader = new InspectorTrack.Reader(8);
         for (int n=1;n<=6;n++) {

@@ -5,6 +5,7 @@ import PuntiviaLocation
 struct InspectorTrack {
     let playback: TrackPlayback?
     let receiptTimeline: Bool
+    private enum Link { case continuous, gap, separate }
     let retained, measured, sections: Int
     let distanceMeters: Double?
 
@@ -13,6 +14,7 @@ struct InspectorTrack {
         let coordinate: GeoPoint
         let timeMs, progressMs: Int64
         let section: Int
+        let gapBefore: Bool
         let source: String?
         let accuracy: Double?
     }
@@ -73,7 +75,7 @@ struct InspectorTrack {
         let received: Int64
         let source, building, floor: String?
         let accuracy: Double?
-        let continues: Bool
+        let link: Link
     }
 
     struct Reader {
@@ -82,35 +84,39 @@ struct InspectorTrack {
         private var receiptTimeline = false
         private var retained = 0, sequence = 0
         private var session, attempt: String?
-        private var connected = false
+        private var pending = Link.separate
 
         init(capacity: Int) throws {
             guard capacity > 0 else { throw LocationProblem("invalidCapacity", stage: "track") }
             self.capacity = capacity
         }
 
+        private mutating func markGap() {
+            if pending == .continuous { pending = .gap }
+        }
+
         mutating func accept(_ row: InspectorHistoryRecord) throws {
             retained += 1
             let f = row.fields
             guard let owner = f["session"], let run = f["attempt"], let index = f["sequence"] else {
-                connected = false
+                pending = .separate
                 return
             }
             guard let next = Int(index) else { throw LocationProblem("invalidSample", stage: "track") }
-            connected = connected && owner == session && run == attempt && sequence < Int.max && next == sequence + 1
+            if owner != session || run != attempt || next <= sequence || next <= 0 { pending = .separate }
+            else if next > sequence + 1 { markGap() }
             session = owner
             attempt = run
             sequence = next
-            // These callbacks account for a sequence number but never replace a live fix.
+            // Replays account for a callback. No later outcome can undo a hard boundary.
             switch row.outcome {
             case "sampleTimeRepeated", "sampleOutOfOrder", "networkCacheReplay": return
+            case "providerUnavailable": markGap(); return
             case "fixAccepted": break
-            default: connected = false; return
+            default: pending = .separate; return
             }
-            guard let lat = f["latitude"], let lon = f["longitude"], let crs = f["coordinateSystem"] else {
-                connected = false
-                return
-            }
+            guard let lat = f["latitude"], let lon = f["longitude"] else { markGap(); return }
+            guard let crs = f["coordinateSystem"] else { pending = .separate; return }
             guard fixes.count < capacity else { throw LocationProblem("capacityReached", stage: "track") }
             guard let latitude = Double(lat), let longitude = Double(lon),
                   let system = CoordinateSystem(rawValue: crs) else { throw LocationProblem("invalidSample", stage: "track") }
@@ -121,33 +127,53 @@ struct InspectorTrack {
             let coordinate = try GeoPoint(latitude: latitude, longitude: longitude, coordinateSystem: system)
             fixes.append(Fix(coordinate: coordinate, sampled: sampled, received: row.receivedAtMs,
                              source: f["source"], building: f["buildingID"], floor: f["floor"],
-                             accuracy: f["accuracyMeters"].flatMap(Double.init), continues: connected))
+                             accuracy: f["accuracyMeters"].flatMap(Double.init), link: pending))
             if sampled == nil { receiptTimeline = true }
-            connected = true
+            pending = .continuous
+        }
+
+        private func time(_ fix: Fix) -> Int64 {
+            if !receiptTimeline, let sampled = fix.sampled { return sampled }
+            return fix.received
+        }
+
+        private func sameLevel(_ a: Fix, _ b: Fix) -> Bool {
+            a.building == b.building && a.floor == b.floor
+        }
+
+        // A single missing label, bracketed by matching observations, need not split a floor.
+        private func missingLabel(_ i: Int) -> Bool {
+            guard i >= 1, i + 1 < fixes.count else { return false }
+            let a = fixes[i-1], b = fixes[i], c = fixes[i+1]
+            return b.link == .continuous && c.link == .continuous
+                && time(a) < time(b) && time(b) < time(c) && sameLevel(a,c)
+                && (b.building == nil || b.building == a.building)
+                && (b.floor == nil || b.floor == a.floor)
         }
 
         func finish() throws -> InspectorTrack {
             var recorder = try TrackRecorder(policy: .init(), capacity: capacity)
             var heads = [Int]()
+            var gaps = Set<Int>()
             var previous: Fix?
             var last: Int64 = -1
             var knownSample: Int64?
             for (i, fix) in fixes.enumerated() {
-                let time: Int64
-                if receiptTimeline { time = fix.received }
-                else if let sampled = fix.sampled { time = sampled }
-                else { throw LocationProblem("invalidSample", stage: "track") }
-                var joins = previous != nil && fix.continues && previous?.building == fix.building && previous?.floor == fix.floor
-                let coincident = joins && time == last && previous.map { InspectorTrack.same($0.coordinate, fix.coordinate) } == true
+                let time = time(fix)
+                var link = fix.link
+                if let previous, !sameLevel(previous, fix), !missingLabel(i - 1), !missingLabel(i) { link = .separate }
+                let coincident = link == .continuous && time == last && previous.map { InspectorTrack.same($0.coordinate, fix.coordinate) } == true
+                if time < last || (time == last && !coincident) { link = .separate }
                 // A receipt timeline must not conceal a known reversal of provider time.
-                if joins, let knownSample, let sampled = fix.sampled,
-                   sampled < knownSample || (!coincident && sampled == knownSample) { joins = false }
-                if !joins || time < last || (time == last && !coincident) { knownSample = nil }
+                if let knownSample, let sampled = fix.sampled,
+                   sampled < knownSample || (!coincident && sampled == knownSample) { link = .separate }
+                if link != .continuous { knownSample = nil }
                 if let sampled = fix.sampled { knownSample = sampled }
                 previous = fix
-                if joins && coincident { continue }
+                if link == .continuous && coincident { continue }
+                if link == .gap { gaps.insert(heads.count) }
                 try recorder.append(TrackAnalysis.Sample(coordinate: fix.coordinate, sampledAtMs: time,
-                                                         accuracyMeters: fix.accuracy, startsSegment: !joins || time <= last))
+                                                         accuracyMeters: fix.accuracy, startsSegment: link != .continuous))
                 heads.append(i)
                 last = time
             }
@@ -155,6 +181,7 @@ struct InspectorTrack {
             let segments = analysis.segments.filter { $0.count > 1 }
             var stops = [Stop]()
             var elapsed: Int64 = 0
+            var previousIndex: Int?
             for (section, indices) in segments.enumerated() {
                 var previousTime: Int64?
                 for index in indices {
@@ -163,10 +190,14 @@ struct InspectorTrack {
                     if let previousTime { elapsed += time - previousTime }
                     // Several observations can share one instant without adding a zero-duration edge.
                     let end = index + 1 < heads.count ? heads[index + 1] : fixes.count
-                    for fix in fixes[heads[index]..<end] {
+                    for k in heads[index]..<end {
+                        let fix = fixes[k]
+                        // A non-playable singleton between segments rules out a direct connector.
+                        let gap = previousIndex == index - 1 && k == heads[index] && gaps.contains(index)
                         stops.append(Stop(coordinate: sample.coordinate, timeMs: time, progressMs: elapsed,
-                                          section: section, source: fix.source, accuracy: fix.accuracy))
+                                          section: section, gapBefore: gap, source: fix.source, accuracy: fix.accuracy))
                     }
+                    previousIndex = index
                     previousTime = time
                 }
             }

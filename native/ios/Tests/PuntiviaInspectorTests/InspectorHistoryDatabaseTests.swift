@@ -107,6 +107,42 @@ final class InspectorHistoryDatabaseTests: XCTestCase {
         XCTAssertEqual(reversed.playback?.durationMs,200)
     }
 
+    func testReviewClassifiesGaps() throws {
+        let track = try review(observation(1,0),observation(2,1000),
+                               observation(3,1500,["outcome":"providerUnavailable"]),
+                               observation(4,3000,["longitude":"0.01"]),observation(5,4000,["longitude":"0.01"]))
+        XCTAssertEqual(track.sections,2)
+        XCTAssertEqual(track.measured,4)
+        XCTAssertTrue(track.stops[2].gapBefore)
+        XCTAssertEqual(track.distanceMeters,0)
+        XCTAssertEqual(track.playback?.durationMs,2000)
+        XCTAssertEqual(try track.playback?.frame(at: 1000).sampledAtMs,3000)
+        XCTAssertEqual(try track.playback?.frame(at: 1000).interpolated,false)
+        XCTAssertTrue(try review(observation(1,0),observation(2,1),observation(4,2,["outcome":"sampleOutOfOrder"]),
+                                 observation(5,3),observation(6,4)).stops[2].gapBefore)
+        XCTAssertFalse(try review(observation(1,0),observation(2,1),observation(3,2,["outcome":"providerFailed"]),
+                                  observation(5,3),observation(6,4)).stops[2].gapBefore)
+        XCTAssertFalse(try review(observation(1,0),observation(2,1),observation(4,1),
+                                  observation(5,2)).stops[2].gapBefore)
+        XCTAssertFalse(try review(observation(1,0),observation(2,1),observation(4,2),
+                                  observation(6,4),observation(7,5)).stops[2].gapBefore)
+        XCTAssertFalse(try review(observation(1,0),observation(2,1),observation(3,2,["attempt":"2"]),
+                                  observation(4,3,["attempt":"2"])).stops[2].gapBefore)
+    }
+
+    func testReviewVerifiesFloorContinuity() throws {
+        let a = observation(1,0,["buildingID":"a","floor":"1"])
+        let b = observation(2,1,["buildingID":"a","floor":"1"])
+        let c = observation(3,2,["buildingID":"a"])
+        XCTAssertEqual(try review(a,b,c,observation(4,3,["buildingID":"a","floor":"1"])).sections,1)
+        let change = try review(a,b,c,observation(4,3,["buildingID":"a","floor":"2"]),
+                                observation(5,4,["buildingID":"a","floor":"2"]))
+        XCTAssertEqual(change.sections,2)
+        XCTAssertFalse(change.stops[2].gapBefore)
+        XCTAssertFalse(try review(a,b,observation(4,3,["buildingID":"b","floor":"1"]),
+                                  observation(5,4,["buildingID":"b","floor":"1"])).stops[2].gapBefore)
+    }
+
     func testReviewSeparatesReceiptTimesFromSamplingTimes() throws {
         var reader = try InspectorTrack.Reader(capacity: 8)
         for n in 1...6 {

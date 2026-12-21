@@ -258,9 +258,29 @@ final class InspectorHistoryDatabase implements AutoCloseable {
         try (Cursor rows = database.rawQuery("SELECT o.payload FROM observations o JOIN observation_requests r"
                 + " ON r.observation=o.id WHERE r.request=? AND o.received>=? ORDER BY o.rowid",
                 new String[]{request, Long.toString(now - ageMs)})) {
-            while (rows.moveToNext()) reader.accept(Record.parse(rows.getString(0)));
+            Record last = null;
+            while (rows.moveToNext()) {
+                Record row = Record.parse(rows.getString(0));
+                reader.accept(row, last != null && recoveredBetween(last, row));
+                last = row;
+            }
         }
         return reader.finish();
+    }
+
+    // Automatic recovery is logged on the outgoing attempt. A new attempt alone proves nothing.
+    private boolean recoveredBetween(Record before, Record after) throws JSONException {
+        String session = before.fields.get("session");
+        String run = before.fields.get("attempt"), next = after.fields.get("attempt");
+        if (session == null || !session.equals(after.fields.get("session")) || run == null || next == null
+                || run.equals(next) || Long.parseLong(next) - 1 != Long.parseLong(run)) return false;
+        try (Cursor events = database.rawQuery("SELECT payload FROM request_events WHERE attempt=? AND received BETWEEN ? AND ?",
+                new String[]{session + ":" + run, Long.toString(before.receivedAtMs), Long.toString(after.receivedAtMs)})) {
+            while (events.moveToNext()) {
+                if ("recoveryRestart".equals(Record.parse(events.getString(0)).outcome)) return true;
+            }
+        }
+        return false;
     }
 
     List<Record> events(String attemptKey,long now) throws JSONException {
