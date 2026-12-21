@@ -25,7 +25,9 @@ final class InspectorTrackMap extends FrameLayout {
     private GeoPoint current;
     private MapStatus savedCamera;
     private final java.util.Map<String,Overlay> hidden = new java.util.HashMap<>();
-    private final Rect viewport = new Rect();
+    private InspectorTrackFraming framing;
+    private boolean checkOverview;
+    private final Runnable checkProjection = this::checkProjection;
     private final Point anchor = new Point();
     private boolean following, fitted, active;
 
@@ -64,9 +66,14 @@ final class InspectorTrackMap extends FrameLayout {
     }
 
     void resume() {
-        if (map != null && !active) { active = true; map.onResume(); }
+        if (map != null && !active) {
+            active = true;
+            map.onResume();
+            if (checkOverview) trace.reproject();
+        }
     }
     void pause() {
+        removeCallbacks(checkProjection);
         if (map != null && active) { active = false; map.onPause(); }
     }
     void close() {
@@ -94,13 +101,16 @@ final class InspectorTrackMap extends FrameLayout {
     }
     void onCameraChanged() { trace.reproject(); }
     void onCameraGesture() {
+        checkOverview = false;
         if (following) { following = false; gesture.run(); }
     }
 
     // The map fills the window. Only its camera, SDK attribution and controls avoid the panel.
-    void viewport(Rect area) {
-        if (area.isEmpty() || area.equals(viewport)) return;
-        viewport.set(area);
+    void viewport(InspectorTrackFraming next) {
+        if (next.available.isEmpty() || (framing != null && next.area.equals(framing.area)
+                && next.follow.equals(framing.follow) && next.available.equals(framing.available))) return;
+        framing = next;
+        checkOverview = false;
         fitted = false;
         post(this::fitIfNeeded);
     }
@@ -116,33 +126,52 @@ final class InspectorTrackMap extends FrameLayout {
         fitIfNeeded();
     }
 
+    private void fit(Rect frame) {
+        map.fit(points, new Rect(frame.left, frame.top,
+                Math.max(0, getWidth() - frame.right), Math.max(0, getHeight() - frame.bottom)));
+    }
+
+    // Only automatic overview can schedule a second fit. Never chase a user gesture or a playback tick.
+    private void checkProjection() {
+        if (!active || !fitted || !checkOverview || trace.dirty || map == null || !map.isReady()) return;
+        checkOverview = false;
+        try {
+            Rect adjusted = framing.adjustment(trace.projected, track.stops);
+            if (adjusted != null) {
+                fit(adjusted);
+                trace.reproject();
+            } else trace.invalidate();
+        } catch (LocationProblem problem) { failure.accept(problem); }
+    }
+
     private void fitIfNeeded() {
-        if (fitted || map == null || !map.isReady() || viewport.isEmpty() ||
+        if (fitted || map == null || !map.isReady() || framing == null ||
                 map.view().getWidth() == 0 || getHeight() == 0) return;
         fitted = true;
         try {
             if (savedCamera == null) savedCamera = map.cameraStatus();
-            int side = Math.min(host.ui.dp(32),viewport.width()/6);
-            int top = Math.min(host.ui.dp(84),viewport.height()/3);
-            int bottom = Math.min(host.ui.dp(56),viewport.height()/4);
+            Rect viewport = framing.area;
             int footer = Math.max(0,getHeight()-viewport.bottom);
             boolean landscape = viewport.right < getWidth()-host.ui.dp(120);
             map.positionControlsAbove(footer+host.ui.dp(8));
             map.layers.logo(landscape ? LogoPosition.logoPostionleftBottom : LogoPosition.logoPostionRightBottom);
             map.layers.scalePosition(new Point(viewport.left+host.ui.dp(16),
                     Math.max(0,viewport.bottom-host.ui.dp(landscape ? 53 : 28))));
-            anchor.set(viewport.centerX(), (viewport.top+top+viewport.bottom-bottom)/2);
+            anchor.set(framing.available.centerX(), framing.available.centerY());
             MapStatus camera = map.cameraStatus();
             if (camera.rotate != 0 || camera.overlook != 0)
                 map.cameraStatus(new MapStatus.Builder(camera).rotate(0).overlook(0).build(),0);
             if (following || track.singlePlace) map.moveCamera(following ? current : points.get(0),19f,anchor,false);
-            else map.fit(points, new Rect(viewport.left+side,viewport.top+top,
-                    Math.max(0,getWidth()-viewport.right)+side,footer+bottom));
+            else {
+                fit(framing.available);
+                checkOverview = true;
+            }
             trace.reproject();
         } catch (LocationProblem problem) { failure.accept(problem); }
     }
 
     void follow(boolean enabled) {
+        checkOverview = false;
         following = enabled;
         if (enabled && map != null && map.isReady()) {
             try { map.moveCamera(current,null,anchor,false); }
@@ -164,7 +193,8 @@ final class InspectorTrackMap extends FrameLayout {
             trace.index = index;
             trace.estimated = interpolated;
             trace.invalidate();
-            if (following && map.isReady()) {
+            if (following && framing != null && map.isReady()) {
+                Rect viewport = framing.area;
                 Point p = map.screenPosition(current);
                 if (p != null && (Math.abs(p.x-anchor.x) > viewport.width()/5 || Math.abs(p.y-anchor.y) > viewport.height()/5))
                     map.moveCamera(current,null,anchor,false);
@@ -178,7 +208,7 @@ final class InspectorTrackMap extends FrameLayout {
         final Path whole = new Path(), past = new Path();
         final Point[] projected = new Point[track.measured];
         final float d;
-        final int edge, line, ink;
+        final int edge, line, ink, endInk;
         boolean dirty = true, estimated;
         private final InspectorTrackCursor pointer;
         long progress;
@@ -190,6 +220,7 @@ final class InspectorTrackMap extends FrameLayout {
             edge = host.ui.dark ? 0xff102632 : 0xfff9fff9;
             line = host.ui.dark ? 0xff698d9f : 0xff628197;
             ink = host.ui.dark ? 0xffa2edf0 : 0xff00606e;
+            endInk = host.ui.dark ? 0xffaccce1 : 0xff3d607a;
             pointer = new InspectorTrackCursor(track, d, ink, edge, host.ui.dark);
             paint.setStrokeCap(Paint.Cap.ROUND);
             paint.setStrokeJoin(Paint.Join.ROUND);
@@ -214,20 +245,68 @@ final class InspectorTrackMap extends FrameLayout {
             c.drawCircle(p.x,p.y,radius*d,paint);
         }
 
+        // Endpoints are passive. Merge overlapping footprints without moving the cursor.
+        private void marker(Canvas c, float x, float y, Point cursor, boolean start, boolean end) {
+            float distance = (float) Math.hypot(x - cursor.x, y - cursor.y) / d;
+            if (distance <= 12) return;
+            c.save();
+            c.translate(x, y);
+            c.scale(d, d);
+            if (distance < 26) c.saveLayerAlpha(-10, -10, 10, 10, Math.round(255 * (distance - 12) / 14));
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(edge);
+            if (end) {
+                float size = start ? 9 : 8;
+                c.drawRoundRect(-size, -size, size, size, 4.5f, 4.5f, paint);
+                size -= 1.6f;
+                paint.setColor(endInk);
+                c.drawRoundRect(-size, -size, size, size, 3, 3, paint);
+                paint.setColor(edge);
+                c.drawCircle(0, 0, start ? 5.2f : 2.1f, paint);
+            } else {
+                c.drawCircle(0, 0, 8, paint);
+                paint.setColor(ink);
+                c.drawCircle(0, 0, 6.4f, paint);
+                paint.setColor(edge);
+                c.drawCircle(0, 0, 4.3f, paint);
+            }
+            if (start) {
+                paint.setColor(ink);
+                c.drawCircle(0, 0, end ? 2.7f : 1.9f, paint);
+            }
+            if (distance < 26) c.restore();
+            c.restore();
+        }
+
+        private void played(Canvas c, Point cursor, int color, float width) {
+            stroke(c, past, color, width);
+            Point last = projected[index];
+            if (estimated) c.drawLine(last.x, last.y, cursor.x, cursor.y, paint);
+        }
+
+        private boolean project() {
+            dirty = true;
+            whole.rewind();
+            for (int i=0;i<projected.length;i++) {
+                projected[i] = i > 0 && points.get(i) == points.get(i-1)
+                        ? projected[i-1] : map.screenPosition(points.get(i));
+                if (projected[i] == null) return false;
+                append(whole,i);
+            }
+            dirty = false;
+            through = -1;
+            return true;
+        }
+
         @Override protected void onDraw(Canvas c) {
             if (map == null || !map.isReady()) return;
             Point cursor;
             try {
-                if (dirty) {
-                    whole.rewind();
-                    for (int i=0;i<projected.length;i++) {
-                        projected[i] = i > 0 && points.get(i) == points.get(i-1)
-                                ? projected[i-1] : map.screenPosition(points.get(i));
-                        if (projected[i] == null) return;
-                        append(whole,i);
-                    }
-                    dirty = false;
-                    through = -1;
+                if (dirty && !project()) return;
+                // Wait for a complete projection and never move the camera inside onDraw.
+                if (checkOverview) {
+                    if (active) InspectorTrackMap.this.post(checkProjection);
+                    return;
                 }
                 cursor = estimated ? map.screenPosition(current) : projected[index];
                 if (cursor == null) return;
@@ -241,15 +320,16 @@ final class InspectorTrackMap extends FrameLayout {
             while (through < index) append(past,++through);
             stroke(c,whole,edge,6);
             stroke(c,whole,line,3.1f);
-            stroke(c,past,ink,4);
-            Point last = projected[index];
-            if (estimated) c.drawLine(last.x,last.y,cursor.x,cursor.y,paint);
+            // Draw the casing of the played prefix and live span before either fill.
+            played(c, cursor, edge, 6);
+            played(c, cursor, ink, 4);
             Point first = projected[0], end = projected[projected.length-1];
-            dot(c,first,6,edge); dot(c,first,4,ink);
-            paint.setColor(edge);
-            c.drawRoundRect(end.x-6*d,end.y-6*d,end.x+6*d,end.y+6*d,2*d,2*d,paint);
-            paint.setColor(line);
-            c.drawRoundRect(end.x-4*d,end.y-4*d,end.x+4*d,end.y+4*d,d,d,paint);
+            if (Math.hypot((double) first.x - end.x, (double) first.y - end.y) < 20 * d) {
+                marker(c, first.x * .5f + end.x * .5f, first.y * .5f + end.y * .5f, cursor, true, true);
+            } else {
+                marker(c, first.x, first.y, cursor, true, false);
+                marker(c, end.x, end.y, cursor, false, true);
+            }
             pointer.draw(c, cursor, projected, index, progress);
         }
     }

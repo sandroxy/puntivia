@@ -129,9 +129,8 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
         canvas.addView(frame,new FrameLayout.LayoutParams(-1,-1));
         FrameLayout area = new FrameLayout(u.context);
         frame.addView(area,new LinearLayout.LayoutParams(wide ? 0 : -1,wide ? -1 : 0,1));
-        area.addOnLayoutChangeListener((v,left,top,right,bottom,ol,ot,or,ob) ->
-                surface.viewport(new Rect(left,top,right,bottom)));
-        area.addView(back(),floating(Gravity.TOP|Gravity.LEFT,12));
+        View close = back();
+        area.addView(close,floating(Gravity.TOP|Gravity.LEFT,12));
         LinearLayout title = u.column();
         title.setGravity(Gravity.CENTER);
         title.setBackground(u.shape(u.dock,22,false));
@@ -140,13 +139,22 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
         FrameLayout.LayoutParams titleFrame = new FrameLayout.LayoutParams(-2,u.dp(44),Gravity.TOP|Gravity.CENTER_HORIZONTAL);
         titleFrame.topMargin = u.dp(14);
         area.addView(title,titleFrame);
-        area.addView(icon("trackFull",pv_track_full,R.drawable.pv_track_full,false,() -> {
+        View full = icon("trackFull",pv_track_full,R.drawable.pv_track_full,false,() -> {
             setFollow(false); surface.overview();
-        }),floating(Gravity.TOP|Gravity.RIGHT,12));
+        });
+        area.addView(full,floating(Gravity.TOP|Gravity.RIGHT,12));
         follow = icon("trackFollow",pv_track_follow,R.drawable.pv_track_follow,false,() -> setFollow(!following));
         FrameLayout.LayoutParams button = floating(Gravity.BOTTOM|Gravity.RIGHT,12);
         button.bottomMargin = u.dp(60);
         area.addView(follow,button);
+        area.addOnLayoutChangeListener((v,left,top,right,bottom,ol,ot,or,ob) -> {
+            Rect control = new Rect();
+            follow.getHitRect(control);
+            control.offset(left, top);
+            int toolbar = Math.max(close.getBottom(), Math.max(title.getBottom(), full.getBottom()));
+            surface.viewport(new InspectorTrackFraming(new Rect(left,top,right,bottom), top + toolbar,
+                    control, wide, v.getResources().getDisplayMetrics().density));
+        });
         mapError = label(14,u.bad,true);
         mapError.setBackground(u.shape(u.pane,12,false));
         mapError.setPadding(u.dp(12),u.dp(8),u.dp(12),u.dp(8));

@@ -10,7 +10,9 @@ import PuntiviaMap
     private var savedCamera: BMKMapStatus?
     private var annotations = [BMKAnnotation]()
     private var overlays = [BMKOverlay]()
-    private var viewport = CGRect.zero
+    private var framing: InspectorTrackFraming?
+    private enum OverviewCheck { case verifyCamera, avoidFollow }
+    private var overviewCheck: OverviewCheck?
     private var anchor = CGPoint.zero
     private let track: InspectorTrack
     private let trace = Trace()
@@ -91,10 +93,39 @@ import PuntiviaMap
         checksLeft -= 1
         // A constrained viewport may not honor the requested anchor. Yield to the
         // native projection in that case, then listen for the next render completion.
-        if checksLeft > 0, abs(p.x-camera.targetScreenPt.x) > 1 || abs(p.y-camera.targetScreenPt.y) > 1 { return }
+        let aligned = abs(p.x - camera.targetScreenPt.x) <= 1 && abs(p.y - camera.targetScreenPt.y) <= 1
+        if !aligned && checksLeft > 0 {
+            // A just-borrowed map can still be finishing its previous appearance.
+            // Spread the remaining checks across that transition only for a stale projection.
+            if checksLeft == 5, overviewCheck == .verifyCamera, !bounds.contains(p) {
+                projectionCheck?.preferredFramesPerSecond = 10
+            }
+            return
+        }
         stopChecking()
+        if let check = overviewCheck, let framing {
+            do {
+                // A fast handoff can leave the renderer on the live map's projection.
+                // Resubmit the SDK's own camera once if its target still projects offscreen.
+                if check == .verifyCamera && !aligned && !bounds.contains(p) {
+                    overviewCheck = .avoidFollow
+                    try map.setCameraStatus(camera)
+                    refreshProjection()
+                    return
+                }
+                guard try trace.project(self, on: map) else { return }
+                overviewCheck = nil
+                if !track.singlePlace, let frame = framing.adjustment(trace.projected, stops: track.stops) {
+                    try fit(frame, on: map)
+                    refreshProjection()
+                    return
+                }
+            } catch { overviewCheck = nil; failure?(error); return }
+        } else {
+            trace.reproject()
+        }
         trace.isHidden = false
-        trace.reproject()
+        trace.setNeedsDisplay()
     }
     private func stopChecking() {
         projectionCheck?.invalidate()
@@ -104,6 +135,7 @@ import PuntiviaMap
     func ready() { fitIfNeeded() }
     func cameraChanged() { trace.reproject() }
     func cameraGesture() {
+        overviewCheck = nil
         if following { following = false; gesture?() }
     }
 
@@ -138,9 +170,10 @@ import PuntiviaMap
         home.endTrackReview(self,on: map)
     }
 
-    func viewableArea(_ area: CGRect) {
-        guard area != viewport else { return }
-        viewport = area
+    func viewableArea(_ layout: InspectorTrackFraming) {
+        guard layout != framing else { return }
+        framing = layout
+        overviewCheck = nil
         fitted = false
         setNeedsLayout()
     }
@@ -167,19 +200,22 @@ import PuntiviaMap
         fitted = false
         fitIfNeeded()
     }
+    private func fit(_ frame: CGRect, on map: PuntiviaMap) throws {
+        try map.fit(points, edgePadding: .init(top: frame.minY, left: frame.minX,
+            bottom: max(0, bounds.maxY - frame.maxY), right: max(0, bounds.maxX - frame.maxX)))
+    }
     private func fitIfNeeded() {
-        guard !fitted, let map, map.isReady, !viewport.isEmpty, !map.view.bounds.isEmpty,
+        guard !fitted, let map, map.isReady, let framing, !framing.available.isEmpty, !map.view.bounds.isEmpty,
               let first = points.first else { return }
         fitted = true
         do {
             if savedCamera == nil { savedCamera = try map.cameraStatus() }
-            let side = min(32,viewport.width/6), top = min(84,viewport.height/3)
-            let bottom = min(56,viewport.height/4)
+            let viewport = framing.area
             let wide = bounds.maxX-viewport.maxX > 120
             map.positionControls(above: max(0,bounds.maxY-viewport.maxY+8))
             try map.setLogoPosition(wide ? BMKLogoPositionLeftBottom : BMKLogoPositionRightBottom)
             try map.setScale(visible: true,position: CGPoint(x: viewport.minX+16,y: max(0,viewport.maxY-(wide ? 53 : 28))))
-            anchor = CGPoint(x: viewport.midX,y: viewport.midY+(top-bottom)/2)
+            anchor = CGPoint(x: framing.available.midX, y: framing.available.midY)
             let status = try map.cameraStatus()
             // The live camera or follow mode may have an off-center target. Fit from the full surface.
             let center = CGPoint(x: bounds.midX,y: bounds.midY)
@@ -192,13 +228,14 @@ import PuntiviaMap
             if track.singlePlace || following {
                 try map.moveCamera(to: following ? current ?? first : first, zoom: 19,anchor: anchor)
             } else {
-                try map.fit(points,edgePadding: .init(top: viewport.minY+top,left: viewport.minX+side,
-                    bottom: max(0,bounds.maxY-viewport.maxY)+bottom,right: max(0,bounds.maxX-viewport.maxX)+side))
+                try fit(framing.available, on: map)
             }
+            overviewCheck = following ? nil : .verifyCamera
             refreshProjection()
         } catch { failure?(error) }
     }
     func follow(_ value: Bool) {
+        overviewCheck = nil
         following = value
         guard value, let map, map.isReady, let current else { return }
         do { try map.moveCamera(to: current,anchor: anchor) } catch { failure?(error) }
@@ -217,7 +254,7 @@ import PuntiviaMap
             trace.index = i
             trace.estimated = estimate
             trace.setNeedsDisplay()
-            if following, map.isReady, let p = try map.screenPosition(of: target),
+            if following, let viewport = framing?.area, map.isReady, let p = try map.screenPosition(of: target),
                abs(p.x-anchor.x) > viewport.width/5 || abs(p.y-anchor.y) > viewport.height/5 {
                 try map.moveCamera(to: target,anchor: anchor)
             }
@@ -230,10 +267,12 @@ import PuntiviaMap
         private let edge = UIColor.themed(0xf9fff9,0x102632)
         private let line = UIColor.themed(0x628197,0x698d9f)
         private let ink = UIColor.themed(0x00606e,0xa2edf0)
-        private var projected = [CGPoint]()
+        private(set) var projected = [CGPoint]()
         private let whole = UIBezierPath(), past = UIBezierPath()
         private var through = -1, dirty = true
         private let pointer = InspectorTrackCursor()
+        private let endInk = UIColor.themed(0x3d607a,0xaccce1)
+        private let span = UIBezierPath()
         var progress: Int64 = 0
         var index = 0, estimated = false
 
@@ -242,35 +281,79 @@ import PuntiviaMap
             isOpaque = false
             backgroundColor = .clear
             isUserInteractionEnabled = false
-            for path in [whole,past] { path.lineJoinStyle = .round; path.lineCapStyle = .round }
+            for path in [whole,past,span] { path.lineJoinStyle = .round; path.lineCapStyle = .round }
         }
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
         func reproject() { dirty = true; setNeedsDisplay() }
+        private func append(_ path: UIBezierPath, _ i: Int, _ stops: [InspectorTrack.Stop]) {
+            if i == 0 || stops[i].section != stops[i-1].section { path.move(to: projected[i]) }
+            else if projected[i] != projected[i-1] { path.addLine(to: projected[i]) }
+        }
+        func project(_ host: InspectorTrackMap, on map: PuntiviaMap) throws -> Bool {
+            dirty = true
+            projected.removeAll(keepingCapacity: true)
+            whole.removeAllPoints()
+            for (i, point) in host.points.enumerated() {
+                if let range = host.track.repeated(at: i, between: false), range.lowerBound < i {
+                    projected.append(projected[range.lowerBound])
+                } else {
+                    guard let p = try map.screenPosition(of: point) else { return false }
+                    projected.append(p)
+                }
+                append(whole, i, host.track.stops)
+            }
+            dirty = false
+            through = -1
+            return true
+        }
+        // Endpoints are passive. When their footprints overlap, one rounded
+        // frame encloses the start ring. Only the cursor reports a precise position.
+        private func endpoints(_ context: CGContext, first: CGPoint, last: CGPoint, cursor: CGPoint) {
+            func marker(at point: CGPoint, start: Bool, end: Bool) {
+                let distance = hypot(point.x - cursor.x, point.y - cursor.y)
+                guard distance > 12 else { return }
+                context.saveGState()
+                context.translateBy(x: point.x, y: point.y)
+                if distance < 26 {
+                    context.setAlpha((distance - 12) / 14)
+                    context.beginTransparencyLayer(in: CGRect(x: -10, y: -10, width: 20, height: 20), auxiliaryInfo: nil)
+                }
+                func fill(_ r: CGFloat, _ color: UIColor, radius: CGFloat = 0) {
+                    let box = CGRect(x: -r, y: -r, width: 2 * r, height: 2 * r)
+                    context.setFillColor(color.cgColor)
+                    if radius > 0 {
+                        context.addPath(CGPath(roundedRect: box, cornerWidth: radius, cornerHeight: radius, transform: nil))
+                        context.fillPath()
+                    } else { context.fillEllipse(in: box) }
+                }
+                if end {
+                    let size: CGFloat = start ? 9 : 8
+                    fill(size, edge, radius: 4.5)
+                    fill(size - 1.6, endInk, radius: 3)
+                    fill(start ? 5.2 : 2.1, edge)
+                } else {
+                    fill(8, edge)
+                    fill(6.4, ink)
+                    fill(4.3, edge)
+                }
+                if start { fill(end ? 2.7 : 1.9, ink) }
+                if distance < 26 { context.endTransparencyLayer() }
+                context.restoreGState()
+            }
+            if hypot(first.x - last.x, first.y - last.y) < 20 {
+                marker(at: CGPoint(x: (first.x + last.x) / 2, y: (first.y + last.y) / 2), start: true, end: true)
+            } else {
+                marker(at: first, start: true, end: false)
+                marker(at: last, start: false, end: true)
+            }
+        }
+
         override func draw(_ rect: CGRect) {
             guard let host, let map = host.map, map.isReady, let current = host.current else { return }
-            let stops = host.track.stops
-            func append(_ path: UIBezierPath, _ i: Int) {
-                if i == 0 || stops[i].section != stops[i-1].section { path.move(to: projected[i]) }
-                else if projected[i] != projected[i-1] { path.addLine(to: projected[i]) }
-            }
             let cursor: CGPoint
             do {
-                if dirty {
-                    projected.removeAll(keepingCapacity: true)
-                    whole.removeAllPoints()
-                    for (i,point) in host.points.enumerated() {
-                        if let range = host.track.repeated(at: i,between: false), range.lowerBound < i {
-                            projected.append(projected[range.lowerBound])
-                        } else {
-                            guard let p = try map.screenPosition(of: point) else { return }
-                            projected.append(p)
-                        }
-                        append(whole,i)
-                    }
-                    dirty = false
-                    through = -1
-                }
+                if dirty, try !project(host, on: map) { return }
                 if estimated {
                     guard let p = try map.screenPosition(of: current) else { return }
                     cursor = p
@@ -279,36 +362,41 @@ import PuntiviaMap
                 DispatchQueue.main.async { [weak host] in host?.failure?(error) }
                 return
             }
-            func mark(_ p: CGPoint, _ r: CGFloat, _ color: UIColor, square: Bool = false) {
-                color.setFill()
-                let box = CGRect(x: p.x-r,y: p.y-r,width: r*2,height: r*2)
-                let shape = square ? UIBezierPath(roundedRect: box,cornerRadius: 1.5) : UIBezierPath(ovalIn: box)
-                shape.fill()
-            }
+            guard let context = UIGraphicsGetCurrentContext() else { return }
             if host.track.singlePlace {
+                func mark(_ p: CGPoint, _ r: CGFloat, _ color: UIColor) {
+                    context.setFillColor(color.cgColor)
+                    context.fillEllipse(in: CGRect(x: p.x-r, y: p.y-r, width: 2*r, height: 2*r))
+                }
                 mark(cursor,20,ink.withAlphaComponent(0.2))
                 mark(cursor,12,ink); mark(cursor,10,edge); mark(cursor,6,ink)
                 return
             }
             if through < 0 || index < through { past.removeAllPoints(); through = -1 }
-            while through < index { through += 1; append(past,through) }
+            while through < index { through += 1; append(past, through, host.track.stops) }
             edge.setStroke(); whole.lineWidth = 6; whole.stroke()
             line.setStroke(); whole.lineWidth = 3.1; whole.stroke()
-            ink.setStroke(); past.lineWidth = 4; past.stroke()
             if estimated {
-                let span = UIBezierPath()
-                span.move(to: projected[index]); span.addLine(to: cursor)
-                span.lineWidth = 4; span.lineCapStyle = .round; span.stroke()
+                span.removeAllPoints()
+                span.move(to: projected[index])
+                span.addLine(to: cursor)
             }
+            // A thin casing separates crossings. Stroke both pieces before filling
+            // either so there is no light seam at the last measured point.
+            func played(_ color: UIColor, width: CGFloat) {
+                color.setStroke()
+                past.lineWidth = width
+                past.stroke()
+                if estimated { span.lineWidth = width; span.stroke() }
+            }
+            played(edge, width: 6)
+            played(ink, width: 4)
             guard let first = projected.first, let end = projected.last else { return }
-            mark(first,6,edge); mark(first,4,ink)
-            mark(end,6,edge,square: true); mark(end,4,line,square: true)
-            if let context = UIGraphicsGetCurrentContext() {
-                let pose = InspectorTrackCursor.Pose.resolve(host.track, projected: projected,
-                                                             index: index, progressMs: progress)
-                pointer.draw(context, at: cursor, pose: pose, ink: ink, edge: edge,
-                             dark: traitCollection.userInterfaceStyle == .dark)
-            }
+            endpoints(context, first: first, last: end, cursor: cursor)
+            let pose = InspectorTrackCursor.Pose.resolve(host.track, projected: projected,
+                                                         index: index, progressMs: progress)
+            pointer.draw(context, at: cursor, pose: pose, ink: ink, edge: edge,
+                         dark: traitCollection.userInterfaceStyle == .dark)
         }
     }
 }

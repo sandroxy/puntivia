@@ -19,6 +19,32 @@ final class InspectorTrackCursorTests: XCTestCase {
         return try reader.finish()
     }
 
+    private var framing: InspectorTrackFraming {
+        InspectorTrackFraming(area: CGRect(x: 0, y: 0, width: 390, height: 500), controlsBottom: 60,
+                              follow: CGRect(x: 330, y: 392, width: 48, height: 48), landscape: false)
+    }
+
+    func testOverviewProtectsTheCursorAlongAnEdgeButNotAcrossAGap() throws {
+        let stops = try track().stops
+        // Both samples clear the button. Only a cursor between them would hit it.
+        let crossing = [CGPoint(x: 270, y: 430), CGPoint(x: 355, y: 344)]
+        XCTAssertEqual(framing.adjustment(crossing, stops: Array(stops.prefix(2))),
+                       CGRect(x: 32, y: 86, width: 270, height: 358))
+        XCTAssertNil(framing.adjustment(crossing, stops: Array(stops[5...6])))
+        // An empty corner of the bounding box needs no additional inset.
+        let clear = [CGPoint(x: 32, y: 444), CGPoint(x: 358, y: 86)]
+        XCTAssertNil(framing.adjustment(clear, stops: Array(stops.prefix(2))))
+    }
+
+    func testOverviewKeepsTheLongAxisWhenTheCursorWouldOverlapFollow() throws {
+        let stops = Array(try track().stops.prefix(2))
+        XCTAssertEqual(framing.available, CGRect(x: 32, y: 86, width: 326, height: 358))
+        let wide = [CGPoint(x: 32, y: 416), CGPoint(x: 354, y: 416)]
+        let tall = [CGPoint(x: 354, y: 86), CGPoint(x: 354, y: 416)]
+        XCTAssertEqual(framing.adjustment(wide, stops: stops), CGRect(x: 32, y: 86, width: 326, height: 278))
+        XCTAssertEqual(framing.adjustment(tall, stops: stops), CGRect(x: 32, y: 86, width: 270, height: 358))
+    }
+
     func testTurnsUseRecordedOrderAndStayWithinOneSection() throws {
         let data = try track()
         func pose(_ i: Int, _ time: Int64) -> InspectorTrackCursor.Pose {

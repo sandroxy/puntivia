@@ -4,6 +4,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Point;
+import android.graphics.Rect;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -37,6 +38,33 @@ public final class InspectorTrackCursorTest {
                     fields, Collections.emptyMap(), Collections.emptyMap()));
         }
         return reader.finish();
+    }
+
+    private InspectorTrackFraming framing() {
+        return new InspectorTrackFraming(new Rect(0, 0, 390, 500), 60, new Rect(330, 392, 378, 440), false, 1);
+    }
+
+    @Test public void overviewProtectsTheCursorAlongAnEdgeButNotAcrossAGap() {
+        InspectorTrackFraming frame = framing();
+        InspectorTrack data = track();
+        // Both samples clear the button. Only a cursor between them would hit it.
+        Point[] crossing = {new Point(270, 430), new Point(355, 344)};
+        assertEquals(new Rect(32, 86, 302, 444), frame.adjustment(crossing, data.stops.subList(0, 2)));
+        assertNull(frame.adjustment(crossing, data.stops.subList(5, 7)));
+        // An empty corner of the bounding box needs no additional inset.
+        Point[] clear = {new Point(32, 444), new Point(358, 86)};
+        assertNull(frame.adjustment(clear, data.stops.subList(0, 2)));
+    }
+
+    @Test public void overviewKeepsTheLongAxisWhenTheCursorWouldOverlapFollow() {
+        InspectorTrackFraming frame = framing();
+        InspectorTrack data = track();
+        assertEquals(new Rect(32, 86, 358, 444), frame.available);
+        Point[] wide = {new Point(32, 416), new Point(354, 416)};
+        Point[] tall = {new Point(354, 86), new Point(354, 416)};
+        assertEquals(new Rect(32, 86, 358, 364), frame.adjustment(wide, data.stops.subList(0, 2)));
+        assertEquals(new Rect(32, 86, 302, 444), frame.adjustment(tall, data.stops.subList(0, 2)));
+        assertEquals(new Rect(32, 86, 358, 444), frame.available);
     }
 
     @Test public void turnsUseRecordedOrderAndStayWithinOneSection() {
