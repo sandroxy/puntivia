@@ -8,6 +8,9 @@ import UIKit
     private var origin: Int64 = 0
     private var down: CGFloat = 0
     private var overview = false
+    private static let railInset: CGFloat = 10
+    private static let scaleGap: CGFloat = 24
+    private let needleLight = NeedleLight()
     var seek: ((Int64) -> Void)?
     var time: Int64 = 0 { didSet { setNeedsDisplay() } }
     private var scale: CGFloat { bounds.width / min(90000, max(4000, CGFloat(duration) * 1.25)) }
@@ -20,6 +23,10 @@ import UIKit
         backgroundColor = .clear
         isOpaque = false
         contentMode = .redraw
+        needleLight.isUserInteractionEnabled = false
+        needleLight.isOpaque = false
+        needleLight.alpha = 0
+        addSubview(needleLight)
         isAccessibilityElement = true
         accessibilityLabel = title
         accessibilityIdentifier = "puntivia.trackSeek"
@@ -27,6 +34,20 @@ import UIKit
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let foot = bounds.height - Self.railInset - Self.scaleGap
+        needleLight.frame = CGRect(x: bounds.midX - 16, y: foot - 35, width: 32, height: 48)
+    }
+
+    private func illuminateNeedle(_ active: Bool) {
+        guard !overview else { return }
+        let duration = UIAccessibility.isReduceMotionEnabled ? 0 : (active ? 0.10 : 0.16)
+        UIView.animate(withDuration: duration, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]) {
+            self.needleLight.alpha = active ? 1 : 0
+        }
+    }
 
     static func elapsed(_ ms: Int64) -> String {
         let s = ms / 1000
@@ -44,8 +65,9 @@ import UIKit
     override func beginTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
         let p = touch.location(in: self)
         down = p.x
-        overview = p.y >= bounds.height - 24
+        overview = p.y >= bounds.height - Self.scaleGap
         origin = time
+        illuminateNeedle(true)
         update(p.x)
         return true
     }
@@ -55,8 +77,12 @@ import UIKit
     }
     override func endTracking(_ touch: UITouch?, with event: UIEvent?) {
         if let touch { update(touch.location(in: self).x) }
+        illuminateNeedle(false)
     }
-    override func cancelTracking(with event: UIEvent?) { seek?(origin) }
+    override func cancelTracking(with event: UIEvent?) {
+        seek?(origin)
+        illuminateNeedle(false)
+    }
     private func update(_ x: CGFloat) {
         guard bounds.width > 6 else { return }
         let value = overview ? (x-3)*CGFloat(duration)/(bounds.width-6) : CGFloat(origin)+(down-x)/scale
@@ -65,8 +91,9 @@ import UIKit
 
     override func draw(_ rect: CGRect) {
         guard let ctx = UIGraphicsGetCurrentContext(), bounds.width > 6 else { return }
-        let width = bounds.width, mid = bounds.midX, rail = bounds.height-10, foot = rail-24
-        let etch = UIColor.pvEtch, unit = scale
+        let width = bounds.width, mid = bounds.midX, rail = bounds.height - Self.railInset
+        let foot = rail - Self.scaleGap, etch = UIColor.pvEtch, unit = scale
+        let dark = traitCollection.userInterfaceStyle == .dark
         let center = CGPoint(x: mid, y: rail/2)
         if let light = CGGradient(colorsSpace: nil, colors: [etch.withAlphaComponent(0.20).cgColor,
             etch.withAlphaComponent(0).cgColor] as CFArray, locations: nil) {
@@ -130,6 +157,7 @@ import UIKit
         ctx.setLineCap(.round)
         line(3,rail,width-3,rail,2.4,.pvLine)
         line(3,rail,now,rail,2.4,etch)
+        InspectorTrackTail.draw(from: 3, to: now, at: rail, dark: dark)
         ctx.setLineCap(.butt)
         for cut in cuts {
             let slot = 3+(width-6)*CGFloat(cut)/CGFloat(duration)
@@ -140,12 +168,45 @@ import UIKit
             line(x-4,foot+10,x,foot+2,1.4,.pvInk)
             line(x,foot+10,x+4,foot+2,1.4,.pvInk)
         }
-        dot(now,rail,5,.pvOnFaceFill)
-        dot(now,rail,3.5,etch)
-        line(mid,foot-24,mid,foot+11,2,etch)
-        ctx.setFillColor(etch.cgColor)
-        ctx.addLines(between: [CGPoint(x:mid-4,y:foot-27),CGPoint(x:mid,y:foot-21),CGPoint(x:mid+4,y:foot-27)])
+        dot(now,rail,1.48,InspectorTrackTail.headColor(played: now - 3, dark: dark))
+        Self.drawNeedle(in: ctx, x: mid, foot: foot, color: etch)
+    }
+
+    private static func drawNeedle(in ctx: CGContext, x: CGFloat, foot: CGFloat, color: UIColor) {
+        ctx.setStrokeColor(color.cgColor)
+        ctx.setFillColor(color.cgColor)
+        ctx.setLineWidth(2)
+        ctx.move(to: CGPoint(x: x, y: foot - 24))
+        ctx.addLine(to: CGPoint(x: x, y: foot + 11))
+        ctx.strokePath()
+        ctx.addLines(between: [CGPoint(x: x - 4, y: foot - 27), CGPoint(x: x, y: foot - 21),
+                               CGPoint(x: x + 4, y: foot - 27)])
         ctx.closePath()
         ctx.fillPath()
+    }
+
+    // Only the fixed readout brightens. Core Animation fades it independently of time and map updates.
+    private final class NeedleLight: UIView {
+        override func draw(_ rect: CGRect) {
+            guard let ctx = UIGraphicsGetCurrentContext() else { return }
+            let dark = traitCollection.userInterfaceStyle == .dark
+            let hue = dark ? UIColor(red: 1, green: 232/255, blue: 186/255, alpha: 1)
+                           : UIColor(red: 225/255, green: 144/255, blue: 48/255, alpha: 1)
+            let strength: CGFloat = dark ? 0.40 : 0.36
+            let colors = [hue.withAlphaComponent(strength), hue.withAlphaComponent(strength*0.38),
+                          hue.withAlphaComponent(0)]
+            if let halo = CGGradient(colorsSpace: nil, colors: colors.map { $0.cgColor } as CFArray,
+                                     locations: [0, 0.38, 1]) {
+                ctx.saveGState()
+                ctx.translateBy(x: bounds.midX, y: bounds.midY)
+                ctx.scaleBy(x: bounds.midX, y: bounds.midY)
+                ctx.drawRadialGradient(halo, startCenter: .zero, startRadius: 0,
+                                       endCenter: .zero, endRadius: 1, options: [])
+                ctx.restoreGState()
+            }
+            let color = dark ? UIColor(red: 1, green: 250/255, blue: 231/255, alpha: 1)
+                             : UIColor(red: 177/255, green: 95/255, blue: 16/255, alpha: 1)
+            InspectorTrackRuler.drawNeedle(in: ctx, x: bounds.midX, foot: bounds.midY + 11, color: color)
+        }
     }
 }

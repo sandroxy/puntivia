@@ -1,9 +1,11 @@
 package com.sandrox.puntivia.inspector;
 
+import android.animation.ValueAnimator;
 import android.graphics.*;
 import android.os.Bundle;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.animation.DecelerateInterpolator;
 import android.view.accessibility.*;
 import android.widget.SeekBar;
 
@@ -27,6 +29,24 @@ final class InspectorTrackRuler extends View {
     private float down;
     private boolean overview;
     private Shader glow;
+    private final InspectorTrackTail tail;
+    private final Paint needleLight = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final ValueAnimator illumination = new ValueAnimator();
+    private float brightness;
+
+    private void illuminateNeedle(boolean active) {
+        if (overview) return;
+        illumination.cancel();
+        illumination.setFloatValues(brightness, active ? 1 : 0);
+        illumination.setDuration(active ? 100 : 160);
+        illumination.start();
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        illumination.cancel();
+        brightness = 0;
+        super.onDetachedFromWindow();
+    }
 
     InspectorTrackRuler(InspectorViews u, InspectorTrack track, LongConsumer seek) {
         super(u.context);
@@ -39,6 +59,15 @@ final class InspectorTrackRuler extends View {
         for (InspectorTrack.Stop stop : track.stops)
             if (stop.section != section) cuts[section++] = stop.progressMs;
         d = getResources().getDisplayMetrics().density;
+        tail = new InspectorTrackTail(d, u.dark);
+        int hue = u.dark ? 0xffe8ba : 0xe19030;
+        needleLight.setShader(new RadialGradient(0, 0, 1, new int[]{0xff000000 | hue, 0x61000000 | hue, hue},
+                new float[]{0, .38f, 1}, Shader.TileMode.CLAMP));
+        illumination.setInterpolator(new DecelerateInterpolator());
+        illumination.addUpdateListener(frame -> {
+            brightness = (float)frame.getAnimatedValue();
+            invalidate();
+        });
         ink.setTypeface(Typeface.create("monospace", Typeface.NORMAL));
         ink.setTextAlign(Paint.Align.CENTER);
         setContentDescription(u.s(pv_track_seek));
@@ -135,6 +164,7 @@ final class InspectorTrackRuler extends View {
         ink.setStrokeWidth(2.4f*d);
         ink.setColor(u.outline); c.drawLine(edge,rail,w-edge,rail,ink);
         ink.setColor(etch); c.drawLine(edge,rail,now,rail,ink);
+        tail.draw(c,edge,now,rail);
         ink.setStrokeCap(Paint.Cap.BUTT);
         for (long cut : cuts) {
             float x = edge + (w-2*edge)*(float)(cut/(double)duration);
@@ -146,13 +176,28 @@ final class InspectorTrackRuler extends View {
             c.drawLine(x-4*d,foot+10*d,x,foot+2*d,ink);
             c.drawLine(x,foot+10*d,x+4*d,foot+2*d,ink);
         }
-        ink.setColor(u.onFaceFill); c.drawCircle(now,rail,5*d,ink);
-        ink.setColor(etch); c.drawCircle(now,rail,3.5f*d,ink);
-        stroke(c,mid,foot-24*d,foot+11*d,2*d,etch);
+        tail.drawHead(c,edge,now,rail);
         needle.rewind();
-        needle.moveTo(mid-4*d,foot-27*d); needle.lineTo(mid,foot-21*d);
-        needle.lineTo(mid+4*d,foot-27*d); needle.close();
-        c.drawPath(needle,ink);
+        needle.moveTo(mid-4*d,foot-27*d);
+        needle.lineTo(mid,foot-21*d);
+        needle.lineTo(mid+4*d,foot-27*d);
+        needle.close();
+        drawNeedle(c,mid,foot,etch);
+        if (brightness > 0) {
+            needleLight.setAlpha(Math.round(brightness*(u.dark ? 102 : 92)));
+            c.save();
+            c.translate(mid,foot-11*d);
+            c.scale(16*d,24*d);
+            c.drawRect(-1,-1,1,1,needleLight);
+            c.restore();
+            int hue = u.dark ? 0xfffae7 : 0xb15f10;
+            drawNeedle(c,mid,foot,(Math.round(255*brightness) << 24) | hue);
+        }
+    }
+
+    private void drawNeedle(Canvas canvas, float mid, float foot, int color) {
+        stroke(canvas,mid,foot-24*d,foot+11*d,2*d,color);
+        canvas.drawPath(needle,ink);
     }
 
     @Override public boolean onTouchEvent(MotionEvent event) {
@@ -161,13 +206,17 @@ final class InspectorTrackRuler extends View {
                 down = event.getX();
                 origin = ms;
                 overview = event.getY() >= getHeight()-24*d;
+                illuminateNeedle(true);
                 getParent().requestDisallowInterceptTouchEvent(true);
                 break;
             case MotionEvent.ACTION_CANCEL:
+                illuminateNeedle(false);
                 seek.accept(origin);
                 return true;
-            case MotionEvent.ACTION_MOVE:
             case MotionEvent.ACTION_UP:
+                illuminateNeedle(false);
+                break;
+            case MotionEvent.ACTION_MOVE:
                 break;
             default: return true;
         }
