@@ -1501,7 +1501,7 @@
 "track_play" = "Play";
 "track_pause" = "Pause";
 "track_seek" = "Playback position";
-"track_interpolated" = "Interpolated";
+"track_interpolated" = "Estimated";
 "track_observed" = "Recorded";
 "track_stats" = "%ld of %ld records in playback · segments %ld";
 "track_note" = "Only records available when you opened this view are included. Length adds straight lines between fixes and may include drift. Gaps are excluded from both length and playback time.";

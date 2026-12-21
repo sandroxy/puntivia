@@ -330,7 +330,7 @@ import PuntiviaLocation
         if previous.isEnabled != (i > 0 || estimated) { previous.isEnabled = i > 0 || estimated }
         if nextPoint.isEnabled != (i < track.measured-1) { nextPoint.isEnabled = i < track.measured-1 }
         ruler?.time = at
-        surface?.display(point,index: i,interpolated: estimated)
+        surface?.display(point, index: i, interpolated: estimated, progressMs: progress)
     }
     private func kind(_ data: InspectorTrack) -> String {
         let between = data.repeated(at: index,between: true) != nil

@@ -203,7 +203,8 @@ import PuntiviaMap
         guard value, let map, map.isReady, let current else { return }
         do { try map.moveCamera(to: current,anchor: anchor) } catch { failure?(error) }
     }
-    func display(_ point: GeoPoint, index: Int, interpolated: Bool) {
+
+    func display(_ point: GeoPoint, index: Int, interpolated: Bool, progressMs: Int64) {
         guard let map else { return }
         do {
             let group = track.repeated(at: index,between: interpolated)
@@ -212,6 +213,7 @@ import PuntiviaMap
             let estimate = interpolated && group == nil
             let target = estimate ? try InspectorHistoryRecord.mapCoordinate(point, in: runtime) : points[i]
             current = target
+            trace.progress = progressMs
             trace.index = i
             trace.estimated = estimate
             trace.setNeedsDisplay()
@@ -231,6 +233,8 @@ import PuntiviaMap
         private var projected = [CGPoint]()
         private let whole = UIBezierPath(), past = UIBezierPath()
         private var through = -1, dirty = true
+        private let pointer = InspectorTrackCursor()
+        var progress: Int64 = 0
         var index = 0, estimated = false
 
         init() {
@@ -299,14 +303,12 @@ import PuntiviaMap
             guard let first = projected.first, let end = projected.last else { return }
             mark(first,6,edge); mark(first,4,ink)
             mark(end,6,edge,square: true); mark(end,4,line,square: true)
-            mark(cursor,18,ink.withAlphaComponent(0.2)); mark(cursor,11,ink); mark(cursor,9,edge)
-            if estimated, let context = UIGraphicsGetCurrentContext() {
-                context.saveGState()
-                context.translateBy(x: cursor.x,y: cursor.y)
-                context.rotate(by: .pi/4)
-                mark(.zero,4,ink,square: true)
-                context.restoreGState()
-            } else { mark(cursor,6,ink) }
+            if let context = UIGraphicsGetCurrentContext() {
+                let pose = InspectorTrackCursor.Pose.resolve(host.track, projected: projected,
+                                                             index: index, progressMs: progress)
+                pointer.draw(context, at: cursor, pose: pose, ink: ink, edge: edge,
+                             dark: traitCollection.userInterfaceStyle == .dark)
+            }
         }
     }
 }

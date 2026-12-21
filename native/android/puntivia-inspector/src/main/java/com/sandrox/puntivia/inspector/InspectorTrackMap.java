@@ -150,7 +150,7 @@ final class InspectorTrackMap extends FrameLayout {
         }
     }
 
-    void display(GeoPoint point, int index, boolean interpolated) {
+    void display(GeoPoint point, int index, boolean interpolated, long progressMs) {
         if (map == null) return;
         try {
             InspectorTrack.Repeat group = track.repeatedAt(index,interpolated);
@@ -160,6 +160,7 @@ final class InspectorTrackMap extends FrameLayout {
                 interpolated = false;
             }
             current = interpolated ? InspectorMapContext.historyCoordinate(point,host.runtime) : points.get(index);
+            trace.progress = progressMs;
             trace.index = index;
             trace.estimated = interpolated;
             trace.invalidate();
@@ -179,6 +180,8 @@ final class InspectorTrackMap extends FrameLayout {
         final float d;
         final int edge, line, ink;
         boolean dirty = true, estimated;
+        private final InspectorTrackCursor pointer;
+        long progress;
         int index, through = -1;
 
         Trace() {
@@ -187,6 +190,7 @@ final class InspectorTrackMap extends FrameLayout {
             edge = host.ui.dark ? 0xff102632 : 0xfff9fff9;
             line = host.ui.dark ? 0xff698d9f : 0xff628197;
             ink = host.ui.dark ? 0xffa2edf0 : 0xff00606e;
+            pointer = new InspectorTrackCursor(track, d, ink, edge, host.ui.dark);
             paint.setStrokeCap(Paint.Cap.ROUND);
             paint.setStrokeJoin(Paint.Join.ROUND);
         }
@@ -246,14 +250,7 @@ final class InspectorTrackMap extends FrameLayout {
             c.drawRoundRect(end.x-6*d,end.y-6*d,end.x+6*d,end.y+6*d,2*d,2*d,paint);
             paint.setColor(line);
             c.drawRoundRect(end.x-4*d,end.y-4*d,end.x+4*d,end.y+4*d,d,d,paint);
-            dot(c,cursor,18,(ink & 0xffffff) | 0x33000000);
-            dot(c,cursor,11,ink); dot(c,cursor,9,edge);
-            if (estimated) {
-                paint.setColor(ink);
-                c.save(); c.rotate(45,cursor.x,cursor.y);
-                c.drawRect(cursor.x-4*d,cursor.y-4*d,cursor.x+4*d,cursor.y+4*d,paint);
-                c.restore();
-            } else dot(c,cursor,6,ink);
+            pointer.draw(c, cursor, projected, index, progress);
         }
     }
 }

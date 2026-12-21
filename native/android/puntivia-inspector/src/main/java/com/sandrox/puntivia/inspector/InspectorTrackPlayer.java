@@ -272,7 +272,7 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
         previous.setEnabled(i > 0 || estimated);
         next.setEnabled(i < track.measured-1);
         ruler.display(at);
-        surface.display(point,index,estimated);
+        surface.display(point, index, estimated, at);
     }
 
     private String readingKind() {

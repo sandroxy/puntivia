@@ -205,7 +205,7 @@
     <string name="pv_track_play">Play</string>
     <string name="pv_track_pause">Pause</string>
     <string name="pv_track_seek">Playback position</string>
-    <string name="pv_track_interpolated">Interpolated</string>
+    <string name="pv_track_interpolated">Estimated</string>
     <string name="pv_track_observed">Recorded</string>
     <string name="pv_track_stats">%1$d of %2$d records in playback · segments %3$d</string>
     <string name="pv_track_note">Only records available when you opened this view are included. Length adds straight lines between fixes and may include drift. Gaps are excluded from both length and playback time.</string>

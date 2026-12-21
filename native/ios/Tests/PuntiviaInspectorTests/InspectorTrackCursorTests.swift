@@ -1,0 +1,64 @@
+import XCTest
+import UIKit
+@testable import PuntiviaInspector
+
+final class InspectorTrackCursorTests: XCTestCase {
+    private let path = [CGPoint(x: 0, y: 0), CGPoint(x: 100, y: 0), CGPoint(x: 100, y: -100),
+                        CGPoint(x: 100, y: -100), CGPoint(x: 200, y: -100), CGPoint(x: 100, y: -100),
+                        CGPoint(x: 300, y: 20), CGPoint(x: 300, y: 120)]
+
+    private func track() throws -> InspectorTrack {
+        var reader = try InspectorTrack.Reader(capacity: path.count)
+        for (i, point) in path.enumerated() {
+            let fields = ["session": "a", "attempt": i < 6 ? "1" : "2", "sequence": String(i + 1),
+                          "coordinateSystem": "wgs84", "sampledAtMs": String(i * 1000),
+                          "latitude": String(-Double(point.y) / 100000), "longitude": String(Double(point.x) / 100000)]
+            try reader.accept(.init(id: "f\(i)", receivedAtMs: Int64(i * 1000), outcome: "fixAccepted",
+                                    fields: fields, arguments: [:], actual: [:]))
+        }
+        return try reader.finish()
+    }
+
+    func testTurnsUseRecordedOrderAndStayWithinOneSection() throws {
+        let data = try track()
+        func pose(_ i: Int, _ time: Int64) -> InspectorTrackCursor.Pose {
+            .resolve(data, projected: path, index: i, progressMs: time)
+        }
+        XCTAssertEqual(pose(0, 920).angle, .pi / 4, accuracy: 0.001)
+        XCTAssertEqual(pose(1, 1920).reach, 0.5, accuracy: 0.001)
+        XCTAssertEqual(pose(2, 2500).reach, 0)
+        XCTAssertEqual(pose(3, 3080).reach, 0.5, accuracy: 0.001)
+        XCTAssertEqual(pose(4, 4000).reach, 0)
+        // The last sample and the next section's first sample share a playback time.
+        XCTAssertEqual(pose(5, 5000).angle, -.pi / 2, accuracy: 0.001)
+        XCTAssertEqual(abs(pose(6, 5000).angle), .pi, accuracy: 0.001)
+        XCTAssertEqual(pose(0, 920).angle, .pi / 4, accuracy: 0.001)
+        let small = path.map { CGPoint(x: $0.x / 100, y: $0.y / 100) }
+        XCTAssertEqual(InspectorTrackCursor.Pose.resolve(data, projected: small, index: 0, progressMs: 500).reach, 0)
+    }
+
+    @MainActor func testCenterStaysRoundAtSamplesBetweenFixesAndDuringReversal() throws {
+        let data = try track()
+        let cursor = InspectorTrackCursor()
+        let canvas = try XCTUnwrap(CGContext(data: nil, width: 200, height: 200, bitsPerComponent: 8,
+                                             bytesPerRow: 800, space: CGColorSpaceCreateDeviceRGB(),
+                                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        canvas.scaleBy(x: 4, y: 4)
+        for dark in [false, true] {
+            let ink: UIColor = dark ? .white : .black
+            let edge: UIColor = dark ? .black : .white
+            for ms: Int64 in [0, 500, 920, 1000, 2500, 4000, 4500, 5000, 6000] {
+                let pose = InspectorTrackCursor.Pose.resolve(data, projected: path, index: data.lastStop(at: ms),
+                                                             progressMs: ms)
+                canvas.clear(CGRect(x: 0, y: 0, width: 50, height: 50))
+                cursor.draw(canvas, at: CGPoint(x: 25, y: 25), pose: pose, ink: ink, edge: edge, dark: dark)
+                let bytes = try XCTUnwrap(canvas.data).assumingMemoryBound(to: UInt8.self)
+                // Sample both sides of the diagonal boundary to catch a diamond or square.
+                func red(_ offset: Int) -> UInt8 { bytes[offset * (canvas.bytesPerRow + 4)] }
+                XCTAssertEqual(red(100), dark ? 255 : 0)
+                XCTAssertEqual(red(112), dark ? 255 : 0)
+                XCTAssertEqual(red(115), dark ? 0 : 255)
+            }
+        }
+    }
+}

@@ -1501,8 +1501,8 @@
 "track_play" = "播放";
 "track_pause" = "暂停";
 "track_seek" = "回放进度";
-"track_interpolated" = "插值";
-"track_observed" = "实测点";
+"track_interpolated" = "估算位置";
+"track_observed" = "采样点";
 "track_stats" = "%ld / %ld 条记录可回放 · %ld 段";
 "track_note" = "仅回看打开时仍保留的记录。长度按相邻点间的直线距离估算，可能包含定位漂移。分段之间不连线，中断时间不计入回放。";
 "history_request_samples" = "关联定位记录";

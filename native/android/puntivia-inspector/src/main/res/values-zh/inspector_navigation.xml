@@ -205,8 +205,8 @@
     <string name="pv_track_play">播放</string>
     <string name="pv_track_pause">暂停</string>
     <string name="pv_track_seek">回放进度</string>
-    <string name="pv_track_interpolated">插值</string>
-    <string name="pv_track_observed">实测点</string>
+    <string name="pv_track_interpolated">估算位置</string>
+    <string name="pv_track_observed">采样点</string>
     <string name="pv_track_stats">%1$d / %2$d 条记录可回放 · %3$d 段</string>
     <string name="pv_track_note">仅回看打开时仍保留的记录。长度按相邻点间的直线距离估算，可能包含定位漂移。分段之间不连线，中断时间不计入回放。</string>
 </resources>
