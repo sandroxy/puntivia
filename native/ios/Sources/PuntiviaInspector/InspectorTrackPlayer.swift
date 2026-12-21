@@ -82,7 +82,7 @@ import PuntiviaLocation
     private let heading = UILabel(), mapError = UILabel()
     private let stamp = UILabel(), length = UILabel(), clock = UILabel(), distance = UILabel()
     private let readout: InspectorTrackReadout
-    private lazy var back = action("Back","back","chevron.left") { $0.dismiss(animated: true) }
+    private lazy var back = action("Back","back","chevron.down") { $0.dismiss(animated: true) }
     private lazy var full = action("Full","track_full","viewfinder") { $0.follow(false); $0.surface?.overview() }
     private lazy var target: InspectorActionButton = {
         let button = action("Follow","track_follow","location") { $0.follow(!$0.following) }

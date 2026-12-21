@@ -90,7 +90,7 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
     }
 
     private ImageView back() {
-        return icon("trackBack",pv_back,R.drawable.pv_back,false,this::dismiss);
+        return icon("trackBack",pv_back,R.drawable.pv_down,false,this::dismiss);
     }
     private TextView label(int size, int color, boolean bold) {
         TextView v = u.text(size,color,bold);
@@ -109,7 +109,9 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
         image.setContentDescription(u.s(label));
         image.setScaleType(ImageView.ScaleType.FIT_CENTER);
         // A single-place track changes emphasis, never the playback silhouette or glyph size.
-        int inset = u.dp(playback ? (PLAYBACK_SIZE-26)/2 : (CONTROL_SIZE-22)/2);
+        // The chevron spans 11 of 24 viewport units. A 30 dp box gives it a 16 dp width including the stroke.
+        int glyph = resource == R.drawable.pv_down ? 30 : 22;
+        int inset = u.dp(playback ? (PLAYBACK_SIZE-26)/2 : (CONTROL_SIZE-glyph)/2);
         image.setPadding(inset,inset,inset,inset);
         InspectorActionButton.style(image,u,playback && !track.singlePlace,false,CONTROL_RADIUS,
                 InspectorActionButton.Elevation.ON_FACE);
