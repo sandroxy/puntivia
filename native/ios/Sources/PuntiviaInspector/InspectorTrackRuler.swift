@@ -49,14 +49,19 @@ import UIKit
         }
     }
 
-    static func elapsed(_ ms: Int64) -> String {
+    // The entire playback shares one precision, including its zero and last frame.
+    static func elapsed(_ ms: Int64, duration: Int64) -> String {
+        duration < 1000 ? String(format: "00:00.%03lld", ms) : scaleTime(ms)
+    }
+
+    private static func scaleTime(_ ms: Int64) -> String {
         let s = ms / 1000
         return s >= 3600 ? String(format: "%lld:%02lld:%02lld", s/3600, s/60%60, s%60)
             : String(format: "%02lld:%02lld", s/60, s%60)
     }
 
     override var accessibilityValue: String? {
-        get { Self.elapsed(time) + " / " + Self.elapsed(duration) }
+        get { Self.elapsed(time, duration: duration) + " / " + Self.elapsed(duration, duration: duration) }
         set { super.accessibilityValue = newValue }
     }
     override func accessibilityIncrement() { seek?(time + min(duration-time, 1000)) }
@@ -124,7 +129,7 @@ import UIKit
             let height: CGFloat = main ? 24 : ms%(major/2) == 0 ? 16 : 9
             line(x,foot-height,x,foot,main ? 1.25 : 0.65,color)
             if main, x > 0, x < width {
-                let text = major < 1000 ? String(format: "%.1fs", Double(ms)/1000) : Self.elapsed(ms)
+                let text = major < 1000 ? String(format: "%.1fs", Double(ms)/1000) : Self.scaleTime(ms)
                 let attributes: [NSAttributedString.Key:Any] = [.font: UIFont.monospacedSystemFont(ofSize: 10, weight: .regular), .foregroundColor: color]
                 let size = text.size(withAttributes: attributes)
                 if x >= size.width/2 && width-x >= size.width/2 {

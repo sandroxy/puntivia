@@ -81,7 +81,7 @@ import PuntiviaLocation
     private let face = InspectorOpticalSurface(.face, radius: 23)
     private let heading = UILabel(), mapError = UILabel()
     private let stamp = UILabel(), length = UILabel(), clock = UILabel(), distance = UILabel()
-    private let elapsed = UILabel(), section = UILabel(), total = UILabel()
+    private let readout: InspectorTrackReadout
     private lazy var back = action("Back","back","chevron.left") { $0.dismiss(animated: true) }
     private lazy var full = action("Full","track_full","viewfinder") { $0.follow(false); $0.surface?.overview() }
     private lazy var target: InspectorActionButton = {
@@ -98,6 +98,7 @@ import PuntiviaLocation
     init(owner: PuntiviaInspectorController, track: InspectorTrack, playback: TrackPlayback, distance: Double) {
         self.track = track
         player = playback
+        readout = InspectorTrackReadout(duration: playback.durationMs, t: owner.copy)
         meters = distance
         runtime = owner.runtime
         home = owner.mapScreen
@@ -205,7 +206,7 @@ import PuntiviaLocation
         let ruler = InspectorTrackRuler(track: track,duration: player.durationMs,title: t("track_seek"))
         self.ruler = ruler
         ruler.seek = { [weak self] in self?.seek($0) }
-        for label in [stamp,length,clock,distance,elapsed,section,total] {
+        for label in [stamp,length,clock,distance] {
             label.textColor = .pvSub
             label.font = InspectorStyle.text(12,.medium)
             label.minimumScaleFactor = 0.65
@@ -214,8 +215,10 @@ import PuntiviaLocation
         }
         for button in [info,previous,play,nextPoint,rate] { panel.addSubview(button) }
         panel.addSubview(ruler)
-        for label in [length,distance,total] { label.textAlignment = .right }
-        for label in [stamp,section] { label.textColor = .pvEtch; label.font = InspectorStyle.text(12,.semibold) }
+        panel.addSubview(readout)
+        for label in [length,distance] { label.textAlignment = .right }
+        stamp.textColor = .pvEtch
+        stamp.font = InspectorStyle.text(12,.semibold)
         clock.font = .monospacedDigitSystemFont(ofSize: 29,weight: .medium)
         clock.textColor = .pvInk
         clock.accessibilityIdentifier = "puntivia.trackClock"
@@ -223,9 +226,6 @@ import PuntiviaLocation
         distance.textColor = .pvInk
         length.text = t("track_length")
         distance.text = t.distance(meters)
-        section.textAlignment = .center
-        section.accessibilityIdentifier = "puntivia.trackSection"
-        total.text = InspectorTrackRuler.elapsed(player.durationMs)
         rate.titleLabel?.numberOfLines = 1
         rate.titleLabel?.adjustsFontSizeToFitWidth = true
         updateSpeed()
@@ -271,9 +271,7 @@ import PuntiviaLocation
         clock.frame = CGRect(x:16,y:top+33,width:w*0.72,height:48)
         distance.frame = CGRect(x:16+w*0.72,y:top+33,width:w*0.28,height:48)
         ruler.frame = CGRect(x:16,y:top+81,width:w,height:88)
-        elapsed.frame = CGRect(x:16,y:top+169,width:w*0.27,height:20)
-        total.frame = CGRect(x:16+w*0.73,y:top+169,width:w*0.27,height:20)
-        section.frame = CGRect(x:16+w*0.27,y:top+169,width:w*0.46,height:20)
+        readout.frame = CGRect(x:16,y:top+169,width:w,height:20)
         let gap = (w-252)/4
         var x: CGFloat = 16
         for button in [info,previous,play,nextPoint,rate] {
@@ -306,6 +304,7 @@ import PuntiviaLocation
         render(track.lastStop(at: frame.progressMs),frame.coordinate,frame.progressMs,frame.sampledAtMs,frame.interpolated)
     }
     private func render(_ i: Int, _ point: GeoPoint, _ progress: Int64, _ ms: Int64, _ interpolated: Bool) {
+        let firstFrame = position == nil
         let oldTime = time, oldEstimate = estimated, oldSection = track.stops[index].section
         let oldGroup = track.repeated(at: index,between: estimated)
         let group = track.repeated(at: i,between: interpolated)
@@ -324,14 +323,10 @@ import PuntiviaLocation
             let title = group == nil ? kind(track) : t(track.receiptTimeline ? "track_received" : "track_sampled")
             stamp.text = lastDate + "   ·   " + title
         }
-        if section.text == nil || oldSection != track.stops[i].section || oldGroup != group {
-            let ordinal = track.stops[i].section+1
-            if let group {
-                let count = String(format: t("track_count"),group.count)
-                section.text = t("track_same") + " · " + (track.sections == 1 ? count : "\(ordinal)/\(track.sections)")
-            } else { section.text = String(format: t("track_section"),ordinal,track.sections) }
+        if firstFrame || oldSection != track.stops[i].section || oldGroup != group {
+            readout.showSection(track.stops[i].section+1, of: track.sections, repeated: group?.count)
         }
-        elapsed.text = InspectorTrackRuler.elapsed(progress)
+        readout.display(progress)
         if previous.isEnabled != (i > 0 || estimated) { previous.isEnabled = i > 0 || estimated }
         if nextPoint.isEnabled != (i < track.measured-1) { nextPoint.isEnabled = i < track.measured-1 }
         ruler?.time = at
@@ -371,7 +366,7 @@ import PuntiviaLocation
                 ? history.readingTime(first,precise: true) + " – " + history.readingTime(last,precise: true)
                 : history.date(first,precise: true) + " – " + history.date(last,precise: true)
         } else { interval = nil }
-        let span = t("track_elapsed") + "  " + InspectorTrackRuler.elapsed(player.durationMs)
+        let span = t("track_elapsed") + "  " + readout.durationText
         let sheet = InspectorSheet(t: t,title: t("track_details"), close: { [weak self] in self?.dismiss(animated: true) }) {
             VStack(alignment: .leading,spacing: 8) {
                 HStack {

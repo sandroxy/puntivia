@@ -184,6 +184,7 @@
     <string name="pv_track_untimed">Playback needs two consecutive fixes in one segment. Open linked observations to inspect individual fixes.</string>
     <string name="pv_track_sampled">Sampled</string>
     <string name="pv_track_same">Same coordinates</string>
+    <string name="pv_track_same_short">Same point</string>
     <string name="pv_track_between">Between fixes</string>
     <string name="pv_track_same_observations">%1$d fixes at these coordinates</string>
     <string name="pv_track_same_note">The fixes on either side of this time reported the same coordinates. No fix was recorded at this instant.</string>

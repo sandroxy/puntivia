@@ -144,6 +144,8 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         if #available(iOS 18.0, *) { setTabBarHidden(true, animated: false) } else { tabBar.isHidden = true }
         dock.translatesAutoresizingMaskIntoConstraints = false
         dock.accessibilityIdentifier = "puntivia.dock"
+        // Map labels and scrolling text pass directly behind the global tab captions.
+        dock.control.materialStyle = .regular
         dock.commit = { [weak self] index in self?.selectTab(index) }
         readingFade.name = "puntivia.readingFade"
         readingEdge.layer.addSublayer(readingFade)

@@ -25,7 +25,8 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
     private final InspectorHistoryText history;
     private final FrameLayout canvas;
     private final LinearLayout frame;
-    private TextView clock, stamp, segment, elapsed, rate, distance, mapError;
+    private TextView clock, stamp, rate, distance, mapError;
+    private InspectorTrackReadout readout;
     private ImageView play, previous, next, follow;
     private InspectorTrackMap surface;
     private InspectorTrackRuler ruler;
@@ -190,18 +191,8 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
         controls.addView(line);
         ruler = new InspectorTrackRuler(u,track,this::seek);
         controls.addView(ruler,new LinearLayout.LayoutParams(-1,u.dp(88)));
-        line = u.row();
-        elapsed = label(12,u.sub,false);
-        elapsed.setGravity(Gravity.LEFT);
-        segment = label(12,etch,true);
-        segment.setTag("puntivia.trackSection");
-        TextView total = label(12,u.sub,false);
-        total.setGravity(Gravity.RIGHT);
-        total.setText(InspectorTrackRuler.elapsed(track.playback.durationMs));
-        line.addView(elapsed,new LinearLayout.LayoutParams(0,-2,1));
-        line.addView(segment);
-        line.addView(total,new LinearLayout.LayoutParams(0,-2,1));
-        controls.addView(line);
+        readout = new InspectorTrackReadout(u, track.playback.durationMs);
+        controls.addView(readout,new LinearLayout.LayoutParams(-1,-2));
         line = u.row();
         line.setGravity(Gravity.CENTER_VERTICAL);
         line.setPadding(0,u.dp(16),0,0);
@@ -257,7 +248,6 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
         InspectorTrack.Repeat group = track.repeatedAt(i,interpolated);
         boolean newSection = point == null || track.stops.get(index).section != track.stops.get(i).section
                 || group != track.repeatedAt(index,estimated);
-        boolean newSecond = point == null || at/1000 != progress/1000;
         index = i;
         point = position;
         at = progress;
@@ -275,15 +265,8 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
             reading = kind;
             stamp.setText(day+"   ·   "+kind);
         }
-        if (newSection) {
-            String section = u.s(pv_track_section,stop.section+1,track.sections);
-            if (group != null) {
-                String count = u.s(pv_track_count,group.last-group.first+1);
-                section = u.s(pv_track_same)+" · "+(track.sections == 1 ? count : (stop.section+1)+"/"+track.sections);
-            }
-            segment.setText(section);
-        }
-        if (newSecond) elapsed.setText(InspectorTrackRuler.elapsed(at));
+        if (newSection) readout.showSection(stop.section+1, track.sections, group == null ? 0 : group.last-group.first+1);
+        readout.display(at);
         previous.setEnabled(i > 0 || estimated);
         next.setEnabled(i < track.measured-1);
         ruler.display(at);
@@ -330,7 +313,7 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
         gap.setMargins(0,u.dp(14),0,u.dp(6));
         sheet.content.addView(rule,gap);
         line(sheet,u.s(pv_track_stats,track.measured,track.retained,track.sections),15,u.ink,true);
-        line(sheet,u.s(pv_track_elapsed)+"  "+InspectorTrackRuler.elapsed(track.playback.durationMs),14,u.ink,false);
+        line(sheet,u.s(pv_track_elapsed)+"  "+readout.durationText,14,u.ink,false);
         if (track.receiptTimeline) line(sheet,u.s(pv_track_receipt_note),14,etch,false);
         line(sheet,u.s(track.singlePlace ? pv_track_same_track : pv_track_note),14,u.sub,false);
         details = sheet.dialog;

@@ -1480,6 +1480,7 @@
 "track_untimed" = "回看至少需要同一段内两个连续的实测点。可在关联定位记录中查看单个点。";
 "track_sampled" = "采样时间";
 "track_same" = "坐标未变";
+"track_same_short" = "同坐标";
 "track_between" = "两次观测之间";
 "track_same_observations" = "%ld 次观测坐标相同";
 "track_same_note" = "这个时刻位于两次相同坐标的观测之间，没有独立的定位回包。";

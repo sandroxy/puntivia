@@ -88,6 +88,12 @@ final class InspectorEntryTests: XCTestCase {
         let dock = try XCTUnwrap(inspector.view.subviews.first { $0.accessibilityIdentifier == "puntivia.dock" } as? InspectorDock)
         XCTAssertEqual(dock.subviews.count, 1)
         XCTAssertTrue(dock.subviews.first === dock.control)
+        XCTAssertEqual(dock.control.materialStyle, .regular)
+        let choices = InspectorDock()
+        choices.configure(names: ["Walk", "Bike"], identifiers: ["walk", "bike"], selected: 0,
+                          palette: inspector.display.palette)
+        XCTAssertEqual(choices.control.materialStyle, .clear)
+        choices.control.close()
         for width in [CGFloat(320), 390] {
             inspector.view.frame = CGRect(x: 0, y: 0, width: width, height: 844)
             inspector.view.setNeedsLayout()

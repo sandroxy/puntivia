@@ -81,7 +81,12 @@ final class InspectorTrackRuler extends View {
         invalidate();
     }
 
-    static String elapsed(long value) {
+    // The entire playback shares one precision, including its zero and last frame.
+    static String elapsed(long value, long duration) {
+        return duration < 1000 ? String.format(Locale.ROOT,"00:00.%03d",value) : scaleTime(value);
+    }
+
+    private static String scaleTime(long value) {
         long seconds = value / 1000;
         return seconds >= 3600
                 ? String.format(Locale.ROOT, "%d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60)
@@ -126,7 +131,7 @@ final class InspectorTrackRuler extends View {
             int a = (int)((main ? 242 : 133)*dim);
             stroke(c,x,foot-(main ? 24 : time%(major/2)==0 ? 16 : 9)*d,foot,Math.max(1,d*(main ? 1.25f : .65f)),col | a<<24);
             if (main && x > 0 && x < w) {
-                String text = major < 1000 ? String.format(Locale.ROOT,"%.1fs",time/1000.) : elapsed(time);
+                String text = major < 1000 ? String.format(Locale.ROOT,"%.1fs",time/1000.) : scaleTime(time);
                 if (ink.measureText(text)/2 <= Math.min(x,w-x)) c.drawText(text,x,foot-30*d,ink);
             }
             if (right-time < sub) break;

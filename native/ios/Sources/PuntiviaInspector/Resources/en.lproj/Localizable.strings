@@ -1480,6 +1480,7 @@
 "track_untimed" = "Playback needs two consecutive fixes in one segment. Open linked observations to inspect individual fixes.";
 "track_sampled" = "Sampled";
 "track_same" = "Same coordinates";
+"track_same_short" = "Same point";
 "track_between" = "Between fixes";
 "track_same_observations" = "%ld fixes at these coordinates";
 "track_same_note" = "The fixes on either side of this time reported the same coordinates. No fix was recorded at this instant.";

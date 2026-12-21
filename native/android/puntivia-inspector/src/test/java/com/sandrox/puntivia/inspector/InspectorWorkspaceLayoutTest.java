@@ -64,6 +64,72 @@ public final class InspectorWorkspaceLayoutTest {
         assertNull(InspectorAddressLines.region("Yorkshire", null, "York", null, null));
         assertNull(InspectorAddressLines.region("西藏中路18号", null, null, null, null));
     }
+    @Test public void trackReadoutKeepsRecordingPrecisionWhilePlayingAndSeeking() {
+        try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
+            InspectorViews ui = lifecycle.get().ui;
+            int[] durations = {1, 837, 999, 1000, 1999, 3661000};
+            String[] values = {"00:00.001", "00:00.837", "00:00.999", "00:01", "00:01", "1:01:01"};
+            for (int i = 0; i < durations.length; i++) {
+                int duration = durations[i];
+                var row = new InspectorTrackReadout(ui, duration);
+                String start = duration < 1000 ? "00:00.000" : "00:00";
+                row.display(0);
+                assertEquals(start, row.elapsed.getText().toString());
+                assertEquals(values[i], row.total.getText().toString());
+                if (duration > 326) {
+                    row.display(326);
+                    assertEquals(duration < 1000 ? "00:00.326" : "00:00", row.elapsed.getText().toString());
+                }
+                row.display(duration);
+                assertEquals(values[i], row.elapsed.getText().toString());
+                row.display(0);
+                assertEquals(start, row.elapsed.getText().toString());
+            }
+        }
+    }
+
+    @Test public void narrowTrackReadoutFitsLargeTypeWithoutMovingTheClocks() {
+        try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
+            Host host = lifecycle.get();
+            for (var locale : new java.util.Locale[]{java.util.Locale.ENGLISH, java.util.Locale.SIMPLIFIED_CHINESE}) {
+                var config = new android.content.res.Configuration();
+                config.setLocale(locale);
+                config.fontScale = 1.3f;
+                InspectorViews ui = new InspectorViews(host.createConfigurationContext(config), host.ui.accent);
+                var row = new InspectorTrackReadout(ui, 837);
+                row.display(326);
+                for (int width : new int[]{248, 268, 308, 362}) {
+                    int side = 0, height = 0;
+                    for (int[] state : new int[][]{{1,1,20}, {12,40,3}, {12,40,0}}) {
+                        row.showSection(state[0], state[1], state[2]);
+                        row.measure(View.MeasureSpec.makeMeasureSpec(ui.dp(width), View.MeasureSpec.EXACTLY),
+                                View.MeasureSpec.UNSPECIFIED);
+                        row.layout(0, 0, ui.dp(width), row.getMeasuredHeight());
+                        if (state[2] == 20) {
+                            side = row.elapsed.getWidth();
+                            height = row.getHeight();
+                            if (locale.equals(java.util.Locale.ENGLISH) && width == 268) {
+                                assertEquals("Same coordinates · 20 fixes", row.section.getContentDescription());
+                                assertNotEquals(row.section.getContentDescription(), row.section.getText().toString());
+                            }
+                        }
+                        assertEquals(side, row.elapsed.getWidth());
+                        assertEquals(side, row.total.getWidth());
+                        assertEquals(locale + " " + width + " " + row.section.getText(), height, row.getHeight());
+                        assertEquals("00:00.326", row.elapsed.getText().toString());
+                        assertEquals("00:00.837", row.total.getText().toString());
+                        assertEquals(ui.dp(width), row.total.getRight());
+                        for (TextView label : new TextView[]{row.elapsed, row.section, row.total}) {
+                            assertEquals(1, label.getLineCount());
+                            int space = label.getWidth() - label.getPaddingLeft() - label.getPaddingRight();
+                            assertTrue(label.getText().toString(), label.getLayout().getLineWidth(0) <= space + 1);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     @Test public void duplicateAddressKeepsTheCoordinateSystemAndDetailsActionIntact() {
         try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
             Host host = lifecycle.get();
