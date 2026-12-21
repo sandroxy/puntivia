@@ -35,11 +35,8 @@ import UIKit
             try clear(); clustering = true; try focus(); try renderGrid()
         case "map_heat_toggle":
             try clear()
-            let heat = BMKHeatMap()
-            heat.mData = path.map { coordinate in
-                let node = BMKHeatMapNode(); node.pt = coordinate; node.intensity = 1; return node
-            }
-            try map.setHeatmap(heat); try focus()
+            try showHeat()
+            try focus()
             message = t("map_data_points") + " · \(points.count)"
         case "map_run_trace": try showTrace()
         case "map_hide_render": try clear(); message = ""
@@ -47,6 +44,17 @@ import UIKit
         }
         if operation != "map_hide_render" { activeOperation = operation }
         state.objectWillChange.send()
+    }
+    private func showHeat() throws {
+        let heat = BMKHeatMap()
+        heat.mData = path.map { coordinate in
+            let node = BMKHeatMapNode(); node.pt = coordinate; node.intensity = 1; return node
+        }
+        try map.setHeatmap(heat)
+    }
+    func reviewing(_ active: Bool) throws {
+        guard activeOperation == "map_heat_toggle" else { return }
+        if active { try map.setHeatmap(nil) } else { try showHeat() }
     }
     private func focus() throws {
         if let center = points["p5"] { state.focusExample(center, zoom: 16) }

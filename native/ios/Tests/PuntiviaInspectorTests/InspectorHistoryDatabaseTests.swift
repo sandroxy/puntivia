@@ -34,13 +34,64 @@ final class InspectorHistoryDatabaseTests: XCTestCase {
         XCTAssertNil(InspectorHistoryFilter(range: .all, from: 100).refreshed(at: now).from)
     }
 
+    func testReviewKeepsRepeatedFixesAtTheirOriginalTimes() throws {
+        var reader = try InspectorTrack.Reader(capacity: 10)
+        let longitude = ["0","0","0","0.001","0.001","0","0","0","0","0.000000001"]
+        let time = [0,30,60,70,130,140,200,220,225,235]
+        for n in time.indices {
+            let fields = ["session":"a","attempt": n < 7 ? "1" : "2","sequence":String(n+1),
+                          "latitude":"0","longitude":longitude[n],"coordinateSystem":"wgs84",
+                          "sampledAtMs":String(time[n]*1000)]
+            try reader.accept(record("f" + String(n),time: Int64(n),fields: fields))
+        }
+        let track = try reader.finish()
+        let playback = try XCTUnwrap(track.playback)
+        XCTAssertFalse(track.singlePlace)
+        XCTAssertEqual(track.measured,10)
+        XCTAssertEqual(playback.durationMs,215000)
+        XCTAssertEqual(track.repeated(at: 0,between: false),0...2)
+        XCTAssertEqual(track.repeated(at: 2,between: false),0...2)
+        XCTAssertNil(track.repeated(at: 2,between: true))
+        XCTAssertEqual(try playback.frame(at: 59000).coordinate.longitude,0)
+        XCTAssertEqual(try playback.frame(at: 65000).coordinate.longitude,0.0005,accuracy: 1e-9)
+        XCTAssertEqual(track.repeated(at: 3,between: true),3...4)
+        XCTAssertEqual(track.repeated(at: 5,between: false),5...6)
+        XCTAssertEqual(track.repeated(at: 7,between: false),7...8)
+        XCTAssertNil(track.repeated(at: 9,between: false))
+        XCTAssertGreaterThan(try XCTUnwrap(track.distanceMeters),200)
+    }
+
+    func testReviewSeparatesReceiptTimesFromSamplingTimes() throws {
+        var reader = try InspectorTrack.Reader(capacity: 8)
+        for n in 1...6 {
+            var fields = ["session":"a", "attempt":"1", "sequence":String(n),
+                          "coordinateSystem":"wgs84", "latitude":"0", "longitude":"0"]
+            if n == 3 || n >= 5 { fields["sampledAtMs"] = String(n*10) }
+            try reader.accept(record("r" + String(n), time: Int64(n*200), outcome: "fixAccepted", fields: fields))
+            if n == 2 {
+                let received = try reader.finish()
+                XCTAssertTrue(received.receiptTimeline)
+                XCTAssertTrue(received.singlePlace)
+                XCTAssertEqual(received.measured,2)
+                XCTAssertEqual(received.distanceMeters,0)
+                XCTAssertEqual(received.playback?.durationMs, 200)
+            }
+        }
+        let timed = try reader.finish()
+        XCTAssertFalse(timed.receiptTimeline)
+        XCTAssertEqual(timed.retained, 6)
+        XCTAssertEqual(timed.measured, 2)
+        XCTAssertEqual(timed.stops.first?.timeMs, 50)
+        XCTAssertEqual(timed.playback?.durationMs, 10)
+    }
+
     func testPlaybackUsesRetainedRequestOrderAcrossPagesAndCutsMissingEdges() throws {
         let db = try InspectorHistoryDatabase(url: nil)
         var rows = [InspectorHistoryRecord]()
         for i in 0..<60 {
             let fields = ["session":"a", "attempt":i < 5 ? "1" : "2", "sequence":String(i < 8 ? i + 1 : i + 2),
                           "requestIDs":"a:request:1", "sampledAtMs":String(i * 1000), "coordinateSystem":"wgs84",
-                          "latitude":"0", "longitude":"0", "floor":i < 10 ? "1" : "2"]
+                          "latitude":"0", "longitude":"0", "accuracyMeters":"0", "source":"system", "floor":i < 10 ? "1" : "2"]
             rows.append(record("row" + String(i), time: 100, outcome: i == 2 ? "coordinateRejected" : "fixAccepted", fields: fields))
         }
         try db.append(rows, now: 100)
@@ -50,6 +101,15 @@ final class InspectorHistoryDatabaseTests: XCTestCase {
         XCTAssertEqual(track.sections, 5)
         XCTAssertEqual(track.playback?.durationMs, 54000)
         XCTAssertEqual(try track.playback?.frame(at: 1000).sampledAtMs, 3000)
+        XCTAssertEqual(track.stops[1].timeMs, 1000)
+        XCTAssertEqual(track.stops[1].progressMs, track.stops[2].progressMs)
+        XCTAssertEqual(track.stops[1].section, 0)
+        XCTAssertEqual(track.stops[2].section, 1)
+        XCTAssertEqual(track.lastStop(at: 999), 0)
+        XCTAssertEqual(track.lastStop(at: 1000), 2)
+        XCTAssertEqual(track.stops.last?.progressMs, track.playback?.durationMs)
+        XCTAssertEqual(track.stops.first?.accuracy, 0)
+        XCTAssertEqual(track.stops.first?.source, "system")
         XCTAssertEqual(track.distanceMeters, 0)
         XCTAssertNil(try db.track(request: "b:request:1", now: 101).playback)
         XCTAssertNil(try db.track(request: "a:request:1", now: 700000000).playback)

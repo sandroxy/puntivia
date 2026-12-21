@@ -31,7 +31,7 @@ final class InspectorMapExamples {
         seed();clear();
         switch(operation){
             case "cluster": clustering=true;focus();updateGrid();break;
-            case "heat":map.rendering.heatmap(new HeatMap.Builder().data(coordinates()).build());focus();status(host.ui.s(pv_map_data_points)+" · "+points.size());break;
+            case "heat":showHeat();focus();status(host.ui.s(pv_map_data_points)+" · "+points.size());break;
             case "trace":showTrace();break;
             default:throw new IllegalArgumentException("Unknown rendering sample");
         }
@@ -58,17 +58,29 @@ final class InspectorMapExamples {
         }
         status(host.ui.s(pv_map_data_points) + " · " + points.size() + "\n" + host.ui.s(pv_map_groups_count) + " · " + clusters.size());
     }
+    private void showHeat() { map.rendering.heatmap(new HeatMap.Builder().data(coordinates()).build()); }
+    void reviewing(boolean active) {
+        if ("heat".equals(activeOperation)) {
+            if (active) map.rendering.heatmap(null); else showHeat();
+        } else if ("trace".equals(activeOperation)) {
+            if (active) { generation++; map.rendering.removeTrace("reference"); }
+            else drawTrace(false);
+        }
+    }
     private void showTrace() {
+        drawTrace(true);
+        focus(); status(host.ui.s(pv_map_trace) + " · " + points.size());
+    }
+    private void drawTrace(boolean animate) {
         int attempt = generation;
         map.rendering.trace("reference", new TraceOptions().points(coordinates()).color(host.ui.accent).width(host.ui.dp(4))
-                .animate(true).animationTime(2200), new TraceAnimationListener() {
+                .animate(animate).animationTime(2200), new TraceAnimationListener() {
             public void onTraceAnimationUpdate(float progress) {}
             public void onTraceUpdatePosition(LatLng point) {}
             public void onTraceAnimationFinish() {
                 host.runOnUiThread(() -> { if (active && generation == attempt) status(host.ui.s(pv_map_finish_trace)); });
             }
         });
-        focus(); status(host.ui.s(pv_map_trace) + " · " + points.size());
     }
     void clear() {
         generation++; clustering = false; gridZoom = -1; activeOperation=null;

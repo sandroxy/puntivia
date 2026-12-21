@@ -57,13 +57,18 @@ final class InspectorMapContext {
         catch (NumberFormatException e) { throw new LocationProblem("invalidCoordinate", "history", "Invalid recorded coordinate"); }
     }
     static InspectorMapContext history(InspectorHistoryDatabase.Record record, PuntiviaLocation runtime) {
-        GeoPoint original = coordinate(record), display = original;
+        GeoPoint original = coordinate(record);
+        return new InspectorMapContext(Kind.HISTORY, historyCoordinate(original, runtime), original,
+                null, null, null, null, null, record);
+    }
+    static GeoPoint historyCoordinate(GeoPoint original, PuntiviaLocation runtime) {
+        GeoPoint display = original;
         try { runtime.requireSupportedPoint(original); }
         catch (LocationProblem error) {
             if (!"coordinateSystemMismatch".equals(error.code) || original.coordinateSystem == runtime.coordinateSystem || !runtime.operations.covers(original)) throw error;
             display = CoordinateTransforms.convert(original, runtime.coordinateSystem, CoordinateTransforms.Region.DOMESTIC);
             runtime.requireSupportedPoint(display);
         }
-        return new InspectorMapContext(Kind.HISTORY, display, original, null, null, null, null, null, record);
+        return display;
     }
 }

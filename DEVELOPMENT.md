@@ -112,6 +112,16 @@ The [integration repository](https://github.com/sandroxy/integrated-plugins) pro
 
 A simulator tests subscription ownership, deadlines, missing credentials and locally available coverage checks. A device run adds actual satellite/network fixes, authentication and renderer behavior. Navigation, geofencing, track matching, clustering and framework adapters have separate capability boundaries in the [architecture](doc/architecture.md).
 
+### Inspector visual parity
+
+For each new or changed control, identify its role on each affected screen. Specify which properties stay fixed and which express a state change. When a shared component changes, review its other uses as well. A change in the importance of an action may change its colors. Preserve its shape, touch area, icon size and alignment unless the interaction explicitly calls for a geometry change.
+
+Compare Android and iOS in the same scene with equivalent data. Include data that changes the presentation even when the operation stays available, such as a track with movement and one with identical coordinates. Exercise both appearances and the applicable states, including initial display, press, selection, disabled, cancellation and return. Check what the user sees during the transition and after release. Verify that the icon, label, feedback and selected state all describe the actual behavior.
+
+Check both rendered controls side by side, including corner shape, spacing, fill, contrast, glyph weight, shadows and clipping. Inspect the touch area separately. Use automated checks for stable properties and reproduce any discovered drift with a regression case. Component reuse or a passing interaction test alone cannot establish visual parity.
+
+Record the scenarios and results per platform. Explain intentional differences in terms of platform capabilities, conventions or the task. Fix unexplained differences before marking the affected states as verified. Report missing samples, device gaps and pending checks explicitly. The integration repository maintains the [device scenarios](https://github.com/sandroxy/integrated-plugins/blob/master/verification/puntivia/README.md).
+
 ## Configure a provider
 
 ```java

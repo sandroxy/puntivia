@@ -95,6 +95,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
 
     PuntiviaLocation runtime;
     InspectorViews ui;
+    InspectorTrackPlayer trackPlayer;
     InspectorFormat fmt;
     InspectorTools tools;
     private InspectorTools[] sections;
@@ -125,6 +126,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     private int selectedTab;
     private Runnable unregisterPageBack;
     private PuntiviaMap map;
+    private InspectorTrackMap reviewMap;
+    private boolean deferredMapReady;
     PuntiviaMap currentMap() { return map; }
     void mapPreferencesDidChange() { if (map == null) { failedMap = false; mapError = null; } }
     private final java.util.Set<InspectorMapLab> mapWorkspaces = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
@@ -262,6 +265,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     private InspectorGlassOwner glassOwner;
     InspectorNotification notification;
     private void bindDisplay() {
+        if (trackPlayer != null) trackPlayer.dismiss();
         if (notification != null) notification.dismiss();
         InspectorViews previous = ui;
         if (previous != null && map != null)
@@ -420,6 +424,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (trackPlayer != null) trackPlayer.foreground(true);
         getWindow().getDecorView().getViewTreeObserver().addOnPreDrawListener(markerLayout);
         glassOwner.foreground(true);
         if (!mapPage && tools != null) tools.maps.resume();
@@ -428,6 +433,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
     @Override
     protected void onPause() {
+        if (trackPlayer != null) trackPlayer.foreground(false);
         getWindow().getDecorView().getViewTreeObserver().removeOnPreDrawListener(markerLayout);
         glassOwner.foreground(false);
         if (notification != null) notification.dismiss();
@@ -463,6 +469,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
     @Override
     protected void onDestroy() {
+        if (trackPlayer != null) trackPlayer.dismiss();
         releasePageBack();
         ui.closeSurfaces();
         glassOwner.close();
@@ -661,6 +668,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         failedMap = false;
     }
     private void closeMap() {
+        deferredMapReady = false;
+        reviewMap = null;
         if (starMap != null) starMap.disconnect();
         for (InspectorMapLab workspace : new java.util.ArrayList<>(mapWorkspaces)) workspace.surfaceClosed();
         drawing = null; workspaceFocus = null; workspaceFocusScheduled = false;
@@ -790,40 +799,82 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         });
         ui.mapPage.invalidate();
     }
+    // History borrows the existing surface without selecting the live tab or resuming its watch.
+    PuntiviaMap beginTrackReview(InspectorTrackMap review) {
+        if (reviewMap != null || mapPage || !runtime.hasConsent())
+            throw new LocationProblem("mapUnavailable","map","The main map is unavailable");
+        ensureMap(false);
+        if (map == null) throw mapError != null ? mapError
+                : new LocationProblem("mapUnavailable","map","The main map is unavailable");
+        reviewMap = review;
+        if (starMap != null) starMap.disconnect();
+        for (InspectorMapLab workspace : mapWorkspaces) workspace.reviewing(true);
+        ui.mapSlot.removeView(map.view());
+        return map;
+    }
+    void reviewRestoreFailed(LocationProblem problem) {
+        mapError = problem;
+        notification.show(ui.root,InspectorNotification.Kind.ERROR,fmt.problem(problem));
+    }
+    void endTrackReview(InspectorTrackMap review, PuntiviaMap borrowed) {
+        if (reviewMap != review) return;
+        reviewMap = null;
+        if (map != borrowed || !runtime.hasConsent() || isFinishing() || isDestroyed()) return;
+        ui.mapSlot.addView(map.view(),0,new FrameLayout.LayoutParams(-1,-1));
+        footerHeight = -1;
+        positionMapControls();
+        if (ready() && fix != null) map.setLocationFix(fix,false);
+        for (InspectorMapLab workspace : mapWorkspaces) workspace.reviewing(false);
+        if (deferredMapReady) mainMapReady();
+        else if (starMap != null) starMap.connect(map);
+    }
+    private void mainMapReady() {
+        deferredMapReady = false;
+        scheduleFocus();
+        updateCompass();
+        for (InspectorMapLab workspace : new java.util.ArrayList<>(mapWorkspaces)) workspace.onReady();
+        refreshDrawing();
+        applyWorkspaceFocus();
+        if (starMap == null) starMap = new InspectorStarMap(this,sections[0].maps);
+        starMap.connect(map);
+        updateArea();
+    }
+
     private void ensureMap() { ensureMap(true); }
     private void ensureMap(boolean appear) {
         if (map == null && !failedMap) {
             try {
                 map = new PuntiviaMap(this, runtime, new PuntiviaMap.Listener() {
                     public void onTap(GeoPoint p) {
+                        if (reviewMap != null) return;
                         if (drawing != null) {drawing.cursorMoved();stageWorkspace(p,map.zoomLevel());} else select(p);
                     }
                     public void onPlace(PuntiviaMap.BasemapPlace place) {
+                        if (reviewMap != null) return;
                         if (drawing != null) {drawing.cursorMoved();stageWorkspace(place.coordinate,map.zoomLevel());} else select(place.coordinate, place);
                     }
                     public void onError(LocationProblem problem) {
+                        if (reviewMap != null) { reviewMap.onError(problem); return; }
                         mapError = problem;
                         render();
                     }
                     public void onReady() {
-                        scheduleFocus();
-                        updateCompass();
-                        for (InspectorMapLab workspace : new java.util.ArrayList<>(mapWorkspaces)) workspace.onReady();
-                        refreshDrawing(); applyWorkspaceFocus();
-                        if(starMap==null)starMap=new InspectorStarMap(PuntiviaInspectorActivity.this,sections[0].maps);
-                        starMap.connect(map);
-                        updateArea();
+                        if (reviewMap != null) { deferredMapReady = true; reviewMap.onReady(); }
+                        else mainMapReady();
                     }
                     public void onObject(String id) {
+                        if (reviewMap != null) return;
                         if (drawing != null) { drawing.onObject(id); return; }
                         for (InspectorMapLab workspace : new java.util.ArrayList<>(mapWorkspaces)) {
                             if (workspace.drawings.onObject(id)) return;
                         }
                     }
                     public void onLongPress(GeoPoint p) {
+                        if (reviewMap != null) return;
                         if (drawing != null) {drawing.cursorMoved();stageWorkspace(p,map.zoomLevel());} else select(p);
                     }
                     public void onCameraGesture() {
+                        if (reviewMap != null) { reviewMap.onCameraGesture(); return; }
                         cancelCameraFocus();
                         if(drawing!=null)drawing.cursorMoved();
                     }
@@ -833,6 +884,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                 map.events.setListener(new MapEvents.Listener() {
                     @Override public void onCamera(MapEvents.Phase phase, MapStatus status, Integer reason) {
                         if (phase == MapEvents.Phase.START) return;
+                        if (reviewMap != null) { reviewMap.onCameraChanged(); return; }
                         if (drawing != null && drawing.inserting()) ui.insertionGuide.postInvalidateOnAnimation();
                         updateCompass(status, phase == MapEvents.Phase.FINISH);
                         if (!mapWorkspaces.isEmpty())
@@ -1219,7 +1271,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         }
     }
     private void positionMapControls() {
-        if (map == null || ui.mapPage.getHeight() <= 0) return;
+        if (reviewMap != null || map == null || ui.mapPage.getHeight() <= 0) return;
         int bottom = ui.mapFooterBottom();
         if (footerHeight == ui.mapPage.getHeight() && footerBottom == bottom) return;
         footerHeight = ui.mapPage.getHeight(); footerBottom = bottom;
@@ -1245,6 +1297,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
 
     private void render() {
+        if (reviewMap != null) return;
         syncRange();
         if (!readingIdentity.equals(context.readingIdentity())) {
             readingIdentity = context.readingIdentity();

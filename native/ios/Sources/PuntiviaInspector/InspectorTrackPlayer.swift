@@ -2,108 +2,455 @@ import SwiftUI
 import PuntiviaLocation
 
 @MainActor struct InspectorTrackReview: View {
-    typealias UI = InspectorToolComponents
     unowned let screen: InspectorToolsScreen
     let request: String
-    @State private var expanded = false
-    @State private var result: Result<InspectorTrack,Error>?
-    @State private var revision = 0
-    private var t: InspectorText { screen.t }
+
+    @State private var token: UUID?
+    @State private var hint: String?
+    @State private var loading = false
 
     var body: some View {
-        DisclosureGroup(t("track_review"), isExpanded: $expanded) {
-            if expanded && screen.owner.runtime.hasConsent {
-                switch result {
-                case .success(let track):
-                    if let playback = track.playback, let distance = track.distanceMeters {
-                        InspectorTrackPlayer(t: t, track: track, player: playback, distance: distance)
-                    } else { Text(t("track_unavailable")) }
-                case .failure(let error):
-                    Text(t("history_storage_failed") + " · " + ((error as? LocationProblem).map(t.problem) ?? String(describing: error)))
-                        .foregroundColor(UI.color(.pvBad))
-                case nil: Text(t("history_loading"))
-                }
-            }
+        Button(action: open) {
+            InspectorToolComponents.row(screen.t("track_review"),hint: hint,
+                                        status: loading ? screen.t("history_loading") : nil,icon: "chevron")
         }
-        .font(UI.font(15, .medium)).padding(16).toolPanel().padding(.top, 12)
+        .buttonStyle(InspectorRowStyle()).toolPanel().padding(.top,12)
         .accessibilityIdentifier("puntivia.trackReview")
-        .onChange(of: expanded) { open in
-            revision += 1
-            result = nil
-            guard open else { return }
-            let token = revision
-            screen.owner.history.track(request: request) { value in
-                if token == revision { result = value }
+        .accessibilityValue(Text(hint ?? ""))
+        .onDisappear { token = nil; loading = false }
+    }
+
+    private func open() {
+        guard token == nil, screen.owner.runtime.hasConsent else { return }
+        let id = UUID()
+        token = id
+        hint = nil
+        DispatchQueue.main.asyncAfter(deadline: .now()+0.18) { if token == id { loading = true } }
+        screen.owner.history.track(request: request) { [weak screen] result in
+            guard token == id else { return }
+            token = nil
+            loading = false
+            guard let screen, screen.owner.runtime.hasConsent, screen.presentedViewController == nil,
+                  screen.viewIfLoaded?.window?.isKeyWindow == true else { return }
+            switch result {
+            case .success(let data):
+                guard let playback = data.playback, let distance = data.distanceMeters else {
+                    hint = screen.t(data.retained == 0 ? "track_empty" : "track_untimed")
+                    return
+                }
+                let player = InspectorTrackPlayer(owner: screen.owner, track: data, playback: playback, distance: distance)
+                player.modalPresentationStyle = .fullScreen
+                player.overrideUserInterfaceStyle = screen.owner.display.appearance
+                player.view.tintColor = screen.owner.display.accent
+                screen.present(player, animated: true)
+            case .failure(let error):
+                let reason = (error as? LocationProblem).map(screen.t.problem) ?? error.localizedDescription
+                hint = screen.t("history_storage_failed") + " · " + reason
             }
         }
     }
 }
 
-/// Playback owns only the expanded view's clock. It never starts a watch or writes a location.
-@MainActor struct InspectorTrackPlayer: View {
-    typealias UI = InspectorToolComponents
-    let t: InspectorText
-    let track: InspectorTrack
-    let player: TrackPlayback
-    let distance: Double
-    @Environment(\.scenePhase) private var scene
-    @State private var progress: Int64 = 0
-    @State private var speed = 1
-    @State private var playing = false
-    @State private var error: String?
-    @State private var frame: TrackPlayback.Frame?
+/// The clock is scoped to the presentation. No live location subscription is required.
+@MainActor private final class InspectorTrackPlayer: UIViewController {
+    private let player: TrackPlayback
+    private let meters: Double
+    private let runtime: PuntiviaLocation
+    private let home: InspectorMapScreen
+    private let t: InspectorText
+    private let history: InspectorHistoryText
+    private var withdrawal: Subscription?
+    private let track: InspectorTrack
+    private var surface: InspectorTrackMap?
+    private var ruler: InspectorTrackRuler?
+    private var timer: Timer?
+    private var speed = 1, index = 0
+    private var at: Int64 = 0, time: Int64 = 0, origin: Int64 = 0
+    private var started: TimeInterval = 0
+    private var estimated = false, following = false
+    private var position: GeoPoint?
+    private var lastDate = ""
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(String(format: t("track_stats"), track.measured, track.retained, track.sections))
-                .font(UI.font(13)).foregroundColor(UI.color(.pvSub))
-            Text(t.distance(distance)).font(UI.font(25, .semibold))
-            Text(String(format: "%.2f / %.2f s", Double(progress)/1000, Double(player.durationMs)/1000))
-                .font(UI.font(15, .medium))
-            if let frame {
-                Text(t.point(frame.coordinate) + "\n" + InspectorHistoryText(t: t).date(frame.sampledAtMs, precise: true)
-                     + " · " + t(frame.interpolated ? "track_interpolated" : "track_observed"))
-                    .font(UI.font(13)).foregroundColor(UI.color(.pvSub)).fixedSize(horizontal: false, vertical: true)
-            }
-            if let error { Text(error).foregroundColor(UI.color(.pvBad)) }
-            Slider(value: Binding(get: { Double(progress) / Double(player.durationMs) }, set: { fraction in
-                playing = false
-                let ms = Int64(exactly: (fraction * Double(player.durationMs)).rounded()) ?? player.durationMs
-                show { try player.frame(at: min(player.durationMs, ms)) }
-            })).accessibilityLabel(t("track_seek")).accessibilityIdentifier("puntivia.trackSeek")
-            HStack {
-                Button(t(playing ? "track_pause" : "track_play")) {
-                    if progress == player.durationMs { progress = 0 }
-                    playing.toggle()
-                }.frame(maxWidth: .infinity, minHeight: 48).accessibilityIdentifier("puntivia.trackPlay")
-                Button("\(speed)×") { speed = speed == 4 ? 1 : speed * 2 }
-                    .frame(maxWidth: .infinity, minHeight: 48).accessibilityIdentifier("puntivia.trackRate")
-            }
-            Text(t("track_note")).font(UI.font(12)).foregroundColor(UI.color(.pvSub))
-        }
-        .monospacedDigit().padding(.top, 12).accessibilityIdentifier("puntivia.trackPlayer")
-        .onAppear { show { try player.frame(at: progress) } }
-        .onDisappear { playing = false }
-        .onChange(of: scene) { if $0 != .active { playing = false } }
-        .task(id: playing ? speed : 0) {
-            let start = ProcessInfo.processInfo.systemUptime, origin = progress, rate = Double(speed)
-            while playing && !Task.isCancelled {
-                let elapsed = Int64((ProcessInfo.processInfo.systemUptime - start) * 1000)
-                show { try player.advance(fromMs: origin, elapsedMs: elapsed, rate: rate) }
-                if progress == player.durationMs { playing = false; return }
-                do { try await Task.sleep(nanoseconds: 50_000_000) } catch { return }
-            }
+    private final class Controls: UIView {
+        override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+            let hit = super.hitTest(point,with: event)
+            return hit === self ? nil : hit
         }
     }
-    private func show(_ value: () throws -> TrackPlayback.Frame) {
+    private let canvas = Controls(), panel = UIScrollView()
+    private let face = InspectorOpticalSurface(.face, radius: 23)
+    private let heading = UILabel(), mapError = UILabel()
+    private let stamp = UILabel(), length = UILabel(), clock = UILabel(), distance = UILabel()
+    private let elapsed = UILabel(), section = UILabel(), total = UILabel()
+    private lazy var back = action("Back","back","chevron.left") { $0.dismiss(animated: true) }
+    private lazy var full = action("Full","track_full","viewfinder") { $0.follow(false); $0.surface?.overview() }
+    private lazy var target: InspectorActionButton = {
+        let button = action("Follow","track_follow","location") { $0.follow(!$0.following) }
+        button.setImage(UIImage(systemName: "location.fill"),for: .selected)
+        return button
+    }()
+    private lazy var info = action("Details","track_details","info.circle") { $0.details() }
+    private lazy var previous = action("Previous","track_previous","backward.end.fill") { $0.sample($0.estimated ? $0.index : $0.index-1) }
+    private lazy var nextPoint = action("Next","track_next","forward.end.fill") { $0.sample($0.index+1) }
+    private lazy var play = action("Play","track_play","play.fill",playback: true) { $0.toggle() }
+    private lazy var rate = action("Rate","track_rate",nil) { $0.changeSpeed() }
+
+    init(owner: PuntiviaInspectorController, track: InspectorTrack, playback: TrackPlayback, distance: Double) {
+        self.track = track
+        player = playback
+        meters = distance
+        runtime = owner.runtime
+        home = owner.mapScreen
+        t = owner.copy
+        history = InspectorHistoryText(t: owner.copy)
+        super.init(nibName: nil, bundle: nil)
+    }
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    private func action(_ name: String, _ key: String, _ symbol: String?, playback: Bool = false,
+                        _ handler: @escaping (InspectorTrackPlayer) -> Void) -> InspectorActionButton {
+        let button = InspectorActionButton(primary: playback && !track.singlePlace, onFace: true)
+        button.contentEdgeInsets = .zero
+        // The same radius gives the 60-point player a rounded square and 48-point controls a circle.
+        button.layer.cornerRadius = 24
+        button.accessibilityIdentifier = "puntivia.track" + name
+        button.accessibilityLabel = t(key)
+        button.setPreferredSymbolConfiguration(.init(pointSize: playback ? 23 : 18,weight: .medium), forImageIn: .normal)
+        if let symbol { button.setImage(UIImage(systemName: symbol),for: .normal) }
+        button.addAction(UIAction { [weak self] _ in if let self { handler(self) } },for: .touchUpInside)
+        return button
+    }
+
+    override var preferredStatusBarStyle: UIStatusBarStyle {
+        traitCollection.userInterfaceStyle == .dark ? .lightContent : .darkContent
+    }
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.accessibilityIdentifier = "puntivia.trackPlayer"
+        view.backgroundColor = .pvCanvas
+        view.addSubview(canvas)
+        canvas.addSubview(back)
+        NotificationCenter.default.addObserver(self,selector: #selector(suspend),
+            name: UIApplication.willResignActiveNotification,object: nil)
+        NotificationCenter.default.addObserver(self,selector: #selector(resume),
+            name: UIApplication.didBecomeActiveNotification,object: nil)
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        guard withdrawal == nil else { resume(); return }
         do {
-            let next = try value()
-            frame = next
-            progress = next.progressMs
-            error = nil
-        } catch {
-            playing = false
-            self.error = (error as? LocationProblem).map(t.problem) ?? error.localizedDescription
+            withdrawal = try runtime.onConsentWithdrawn { [weak self] in
+                self?.close()
+                self?.presentingViewController?.dismiss(animated: false)
+            }
+        } catch { dismiss(animated: true); return }
+        configure()
+    }
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        suspend()
+    }
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        if isBeingDismissed || presentingViewController == nil { close() }
+    }
+    @objc private func suspend() { pause(); surface?.disappear() }
+    @objc private func resume() {
+        if viewIfLoaded?.window != nil && runtime.hasConsent { surface?.appear() }
+    }
+    private func close() {
+        pause()
+        withdrawal?.close()
+        withdrawal = nil
+        surface?.close()
+        surface = nil
+        NotificationCenter.default.removeObserver(self)
+    }
+    private func reason(_ error: Error) -> String {
+        (error as? LocationProblem).map(t.problem) ?? error.localizedDescription
+    }
+
+    private func configure() {
+        let surface = InspectorTrackMap(home: home,runtime: runtime,track: track)
+        self.surface = surface
+        surface.gesture = { [weak self] in self?.follow(false) }
+        surface.failure = { [weak self] error in
+            guard let self else { return }
+            self.mapError.text = self.t("track_map_error") + " · " + self.reason(error)
+            self.mapError.isHidden = false
+            self.view.setNeedsLayout()
         }
+        view.insertSubview(surface, at: 0)
+        for item in [heading,full,target,mapError] { canvas.addSubview(item) }
+        heading.text = t("track_review")
+        heading.font = InspectorStyle.display(18,chinese: t.usesChineseLabels)
+        heading.textColor = .pvInk
+        heading.backgroundColor = .pvGlassSolid
+        heading.textAlignment = .center
+        heading.layer.cornerRadius = 22
+        heading.clipsToBounds = true
+        heading.adjustsFontSizeToFitWidth = true
+        heading.minimumScaleFactor = 0.6
+        mapError.backgroundColor = .pvPane
+        mapError.textColor = .pvBad
+        mapError.textAlignment = .center
+        mapError.numberOfLines = 0
+        mapError.font = InspectorStyle.text(14,.medium)
+        mapError.isHidden = true
+        view.addSubview(face)
+        view.addSubview(panel)
+        panel.contentInsetAdjustmentBehavior = .never
+        panel.delaysContentTouches = false
+        let ruler = InspectorTrackRuler(track: track,duration: player.durationMs,title: t("track_seek"))
+        self.ruler = ruler
+        ruler.seek = { [weak self] in self?.seek($0) }
+        for label in [stamp,length,clock,distance,elapsed,section,total] {
+            label.textColor = .pvSub
+            label.font = InspectorStyle.text(12,.medium)
+            label.minimumScaleFactor = 0.65
+            label.adjustsFontSizeToFitWidth = true
+            panel.addSubview(label)
+        }
+        for button in [info,previous,play,nextPoint,rate] { panel.addSubview(button) }
+        panel.addSubview(ruler)
+        for label in [length,distance,total] { label.textAlignment = .right }
+        for label in [stamp,section] { label.textColor = .pvEtch; label.font = InspectorStyle.text(12,.semibold) }
+        clock.font = .monospacedDigitSystemFont(ofSize: 29,weight: .medium)
+        clock.textColor = .pvInk
+        clock.accessibilityIdentifier = "puntivia.trackClock"
+        distance.font = InspectorStyle.numericSerif(20)
+        distance.textColor = .pvInk
+        length.text = t("track_length")
+        distance.text = t.distance(meters)
+        section.textAlignment = .center
+        section.accessibilityIdentifier = "puntivia.trackSection"
+        total.text = InspectorTrackRuler.elapsed(player.durationMs)
+        rate.titleLabel?.numberOfLines = 1
+        rate.titleLabel?.adjustsFontSizeToFitWidth = true
+        updateSpeed()
+        // Attach the shared renderer at its final size, with the visible area already known.
+        view.setNeedsLayout()
+        view.layoutIfNeeded()
+        surface.open()
+        sample(0)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let safe = view.safeAreaLayoutGuide.layoutFrame
+        guard safe.width > 0, safe.height > 0 else { return }
+        back.frame = CGRect(x:12,y:12,width:48,height:48)
+        guard let surface, let ruler else {
+            canvas.frame = safe
+            return
+        }
+        let wide = safe.width > safe.height && safe.width >= 550
+        let panelWidth = wide ? min(395,max(300,safe.width/2)) : safe.width-20
+        let panelHeight = min(282,safe.height-16)
+        let base = CGRect(x: wide ? safe.maxX-panelWidth-10 : safe.minX+10,
+                          y: wide ? safe.minY+8 : safe.maxY-panelHeight-8,
+                          width: panelWidth,height: wide ? safe.height-16 : panelHeight)
+        face.frame = base
+        panel.frame = base
+        panel.contentSize = CGSize(width: panelWidth,height: 282)
+        canvas.frame = CGRect(x: safe.minX,y: safe.minY,width: wide ? base.minX-safe.minX-10 : safe.width,
+                              height: wide ? safe.height : base.minY-safe.minY)
+        surface.frame = view.bounds
+        surface.viewableArea(canvas.frame)
+        let width = canvas.bounds.width
+        let titleWidth = min(max(0,width-138),heading.intrinsicContentSize.width+36)
+        heading.frame = CGRect(x:(width-titleWidth)/2,y:14,width:titleWidth,height:44)
+        full.frame = CGRect(x:width-60,y:12,width:48,height:48)
+        target.frame = CGRect(x:width-60,y:canvas.bounds.maxY-108,width:48,height:48)
+        mapError.frame = canvas.bounds.insetBy(dx: 18,dy: max(0,(canvas.bounds.height-100)/2))
+        let w = panelWidth-32, top = max(0,(base.height-282)/2)
+        let right = min(w*0.35,max(76,length.intrinsicContentSize.width))
+        stamp.frame = CGRect(x:16,y:top+13,width:w-right-4,height:20)
+        length.frame = CGRect(x:16+w-right,y:top+13,width:right,height:20)
+        clock.frame = CGRect(x:16,y:top+33,width:w*0.72,height:48)
+        distance.frame = CGRect(x:16+w*0.72,y:top+33,width:w*0.28,height:48)
+        ruler.frame = CGRect(x:16,y:top+81,width:w,height:88)
+        elapsed.frame = CGRect(x:16,y:top+169,width:w*0.27,height:20)
+        total.frame = CGRect(x:16+w*0.73,y:top+169,width:w*0.27,height:20)
+        section.frame = CGRect(x:16+w*0.27,y:top+169,width:w*0.46,height:20)
+        let gap = (w-252)/4
+        var x: CGFloat = 16
+        for button in [info,previous,play,nextPoint,rate] {
+            let size: CGFloat = button === play ? 60 : 48
+            button.bounds.size = CGSize(width:size,height:size)
+            button.center = CGPoint(x:x+size/2,y:top+236)
+            x += size+gap
+        }
+    }
+
+    private func follow(_ value: Bool) {
+        following = value
+        surface?.follow(value)
+        target.isSelected = value
+        target.primary = value
+        target.accessibilityTraits = value ? [.button,.selected] : .button
+    }
+
+    private func sample(_ i: Int) {
+        guard track.stops.indices.contains(i) else { return }
+        pause()
+        let stop = track.stops[i]
+        render(i,stop.coordinate,stop.progressMs,stop.timeMs,false)
+    }
+    private func seek(_ ms: Int64) {
+        pause()
+        do { display(try player.frame(at: ms)) } catch { report(error) }
+    }
+    private func display(_ frame: TrackPlayback.Frame) {
+        render(track.lastStop(at: frame.progressMs),frame.coordinate,frame.progressMs,frame.sampledAtMs,frame.interpolated)
+    }
+    private func render(_ i: Int, _ point: GeoPoint, _ progress: Int64, _ ms: Int64, _ interpolated: Bool) {
+        let oldTime = time, oldEstimate = estimated, oldSection = track.stops[index].section
+        let oldGroup = track.repeated(at: index,between: estimated)
+        let group = track.repeated(at: i,between: interpolated)
+        index = i
+        position = point
+        at = progress
+        time = ms
+        estimated = interpolated
+        let value = history.readingTime(ms,precise: true)
+        let face = NSMutableAttributedString(string: value)
+        face.addAttributes([.font: UIFont.monospacedDigitSystemFont(ofSize: 18,weight: .medium),
+                            .foregroundColor: UIColor.pvEtch],range: NSRange(location: 8,length: face.length-8))
+        clock.attributedText = face
+        if lastDate.isEmpty || oldTime/1000 != ms/1000 { lastDate = history.date(ms) }
+        if oldTime/1000 != ms/1000 || oldEstimate != estimated || oldGroup != group || stamp.text == nil {
+            let title = group == nil ? kind(track) : t(track.receiptTimeline ? "track_received" : "track_sampled")
+            stamp.text = lastDate + "   ·   " + title
+        }
+        if section.text == nil || oldSection != track.stops[i].section || oldGroup != group {
+            let ordinal = track.stops[i].section+1
+            if let group {
+                let count = String(format: t("track_count"),group.count)
+                section.text = t("track_same") + " · " + (track.sections == 1 ? count : "\(ordinal)/\(track.sections)")
+            } else { section.text = String(format: t("track_section"),ordinal,track.sections) }
+        }
+        elapsed.text = InspectorTrackRuler.elapsed(progress)
+        if previous.isEnabled != (i > 0 || estimated) { previous.isEnabled = i > 0 || estimated }
+        if nextPoint.isEnabled != (i < track.measured-1) { nextPoint.isEnabled = i < track.measured-1 }
+        ruler?.time = at
+        surface?.display(point,index: i,interpolated: estimated)
+    }
+    private func kind(_ data: InspectorTrack) -> String {
+        let between = data.repeated(at: index,between: true) != nil
+        let key = estimated ? (between ? "track_between" : "track_interpolated") : "track_observed"
+        return (data.receiptTimeline ? t("track_received") + " · " : "") + t(key)
+    }
+    private func report(_ error: Error) {
+        pause()
+        let alert = UIAlertController(title: t("track_review"),message: reason(error),preferredStyle: .alert)
+        alert.addAction(.init(title: t("close"),style: .default))
+        present(alert,animated: true)
+    }
+    private func details() {
+        pause()
+        guard let position else { return }
+        let t = self.t
+        let sample = track.stops[index]
+        let group = track.repeated(at: index,between: estimated)
+        let source = estimated ? t(group == nil ? "track_interpolation_note" : "track_same_note")
+            : history.source(sample.source) + (sample.accuracy.map { " · ± " + t.distance($0) } ?? "")
+        let title = history.date(time, precise: true)
+        let mode = kind(track)
+        let system = position.coordinateSystem.displayName
+        let longitude = String(format: "%.8f°",locale: Locale(identifier: "en_US_POSIX"),position.longitude)
+        let latitude = String(format: "%.8f°",locale: Locale(identifier: "en_US_POSIX"),position.latitude)
+        let stats = String(format: t("track_stats"),track.measured,track.retained,track.sections)
+        let receiptTimeline = track.receiptTimeline
+        let note = t(track.singlePlace ? "track_same_track" : "track_note")
+        let interval: String?
+        if let group {
+            let first = track.stops[group.lowerBound].timeMs, last = track.stops[group.upperBound].timeMs
+            interval = history.date(first) == history.date(last)
+                ? history.readingTime(first,precise: true) + " – " + history.readingTime(last,precise: true)
+                : history.date(first,precise: true) + " – " + history.date(last,precise: true)
+        } else { interval = nil }
+        let span = t("track_elapsed") + "  " + InspectorTrackRuler.elapsed(player.durationMs)
+        let sheet = InspectorSheet(t: t,title: t("track_details"), close: { [weak self] in self?.dismiss(animated: true) }) {
+            VStack(alignment: .leading,spacing: 8) {
+                HStack {
+                    Text(mode)
+                    Spacer()
+                    Text(system)
+                }.font(InspectorToolComponents.font(13,.semibold)).foregroundColor(Color(UIColor.pvEtch))
+                Text(title).font(InspectorToolComponents.font(14,.medium)).foregroundColor(Color(UIColor.pvSub))
+                VStack(alignment: .leading, spacing: 4) {
+                    Self.coordinate(t, t("longitude"),longitude)
+                    Self.coordinate(t, t("latitude"),latitude)
+                }.padding(.vertical,4)
+                Text(source).foregroundColor(Color(UIColor.pvSub))
+                if let interval, let group {
+                    Text(String(format: t("track_same_observations"),group.count))
+                        .fontWeight(.semibold).foregroundColor(Color(UIColor.pvEtch))
+                    Text(interval).foregroundColor(Color(UIColor.pvSub))
+                }
+                Divider().padding(.vertical,6)
+                Text(stats).font(.system(size: 15,weight: .semibold))
+                Text(span)
+                if receiptTimeline { Text(t("track_receipt_note")).foregroundColor(Color(UIColor.pvEtch)) }
+                Text(note).foregroundColor(Color(UIColor.pvSub))
+            }.frame(maxWidth: .infinity,alignment: .leading).font(InspectorToolComponents.font(14)).monospacedDigit()
+        }
+        let host = UIHostingController(rootView: sheet)
+        host.overrideUserInterfaceStyle = overrideUserInterfaceStyle
+        host.sheetPresentationController?.detents = [.medium(),.large()]
+        host.sheetPresentationController?.prefersGrabberVisible = true
+        host.sheetPresentationController?.preferredCornerRadius = 28
+        present(host,animated: true)
+    }
+
+    private static func coordinate(_ t: InspectorText, _ label: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline,spacing: 10) {
+            Text(label).font(InspectorToolComponents.font(13)).foregroundColor(Color(UIColor.pvSub))
+                .frame(width: t.usesChineseLabels ? 38 : 88,alignment: .leading)
+            Text(value).font(.system(size: 19,weight: .medium,design: .monospaced))
+                .lineLimit(1).minimumScaleFactor(0.7)
+        }
+    }
+
+    private func updateSpeed() {
+        rate.setTitle("\(speed)×",for: .normal)
+        rate.accessibilityValue = "\(speed)×"
+    }
+    private func changeSpeed() {
+        if timer != nil { tick() }
+        speed = speed == 4 ? 1 : speed * 2
+        updateSpeed()
+        origin = at
+        started = ProcessInfo.processInfo.systemUptime
+    }
+    private func toggle() {
+        if timer != nil { tick(); pause(); return }
+        if at == player.durationMs { sample(0) }
+        origin = at
+        started = ProcessInfo.processInfo.systemUptime
+        play.setImage(UIImage(systemName: "pause.fill"),for: .normal)
+        play.accessibilityLabel = t("track_pause")
+        let timer = Timer(timeInterval: 1/30, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }
+        self.timer = timer
+        RunLoop.main.add(timer,forMode: .common)
+    }
+    private func pause() {
+        guard let timer else { return }
+        timer.invalidate()
+        self.timer = nil
+        play.setImage(UIImage(systemName: "play.fill"),for: .normal)
+        play.accessibilityLabel = t("track_play")
+    }
+    private func tick() {
+        guard runtime.hasConsent else { pause(); return }
+        let delta = Int64((ProcessInfo.processInfo.systemUptime-started)*1000)
+        do {
+            display(try player.advance(fromMs: origin,elapsedMs: delta,rate: Double(speed)))
+            if at == player.durationMs { pause() }
+        } catch { report(error) }
     }
 }

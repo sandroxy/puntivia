@@ -411,6 +411,9 @@ final class InspectorMapLab {
         });
     }
 
+    void reviewing(boolean active) {
+        if (examples != null) examples.reviewing(active);
+    }
     void surfaceClosed() { if (examples != null) examples.close(); examples = null; if (map != null) routeRenderer.clear(map); map = null; drawings.surfaceClosed(); }
     void onReady() {
         if (map == null) { map = host.toolSurface(this); drawings.renderAll(map);

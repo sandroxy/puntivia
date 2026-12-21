@@ -40,6 +40,8 @@ import SwiftUI
     }
     private let deviceAddress = InspectorAddress(), pickedAddress = InspectorAddress()
     private(set) var map: PuntiviaMap?
+    private weak var reviewMap: InspectorTrackMap?
+    private var deferredMapReady = false
     private var timer: Timer?
     private let workspaces = NSHashTable<InspectorMapLab>.weakObjects()
     private weak var drawing: InspectorMapLab?
@@ -394,7 +396,7 @@ import SwiftUI
         selected.isActive = true
     }
     private func positionMapControls() {
-        guard let map else { return }
+        guard reviewMap == nil, let map else { return }
         // Reserve one line of native attribution between the card and the stationary dock.
         let dockTop = max(23, view.safeAreaInsets.bottom + 8) + InspectorDock.barHeight
         let bottom = dockTop + 11
@@ -487,6 +489,8 @@ import SwiftUI
         map?.clearLocation()
     }
     func closeMap() {
+        reviewMap = nil
+        deferredMapReady = false
         starMap.close()
         workspaces.allObjects.forEach { $0.surfaceClosed() }
         drawing = nil; workspaceFocus = nil
@@ -509,6 +513,52 @@ import SwiftUI
         mapError = nil
         mapFailed = false
         if isViewLoaded { render() }
+    }
+    // Reuse the renderer, without selecting the live tab, starting a watch or changing its task.
+    func beginTrackReview(_ review: InspectorTrackMap) throws -> PuntiviaMap {
+        guard reviewMap == nil, !owner.mapIsVisible, owner.runtime.hasConsent else {
+            throw LocationProblem("mapUnavailable",stage: "map")
+        }
+        loadViewIfNeeded()
+        ensureMap(appear: false)
+        guard let map else { throw mapError ?? LocationProblem("mapUnavailable",stage: "map") }
+        for workspace in workspaces.allObjects { try workspace.examples?.reviewing(true) }
+        reviewMap = review
+        starMap.close()
+        return map
+    }
+    func endTrackReview(_ review: InspectorTrackMap, on borrowed: PuntiviaMap) {
+        guard reviewMap === review else { return }
+        reviewMap = nil
+        guard let map, map === borrowed, owner.runtime.hasConsent else { return }
+        map.view.frame = slot.bounds
+        slot.addSubview(map.view)
+        map.setDarkAppearance(darkMap)
+        footerHeight = -1
+        positionMapControls()
+        do {
+            if owner.ready, let fix { try map.setLocationFix(fix,center: false) }
+            for workspace in workspaces.allObjects { try workspace.examples?.reviewing(false) }
+        } catch { restoreError(error) }
+        if deferredMapReady { mainMapReady() }
+        else if map.isReady { starMap.connect(map) }
+    }
+    func restoreError(_ error: Error) {
+        if let problem = error as? LocationProblem { mapError = problem }
+        showNotification((error as? LocationProblem).map(t.problem) ?? error.localizedDescription,kind: .error)
+    }
+    private func mainMapReady() {
+        deferredMapReady = false
+        scheduleFocus()
+        workspaces.allObjects.forEach { $0.mapReady() }
+        refreshWorkspace()
+        applyWorkspaceFocus()
+        guard let map else { return }
+        do {
+            _ = try owner.mapTools(for: .mapLab).drawingSurface()
+            starMap.connect(map)
+            updateArea()
+        } catch { showNotification(t("star_map_failed") + " · " + error.localizedDescription, kind: .error) }
     }
     func toolSurface(for workspace: InspectorMapLab) throws -> PuntiviaMap {
         loadViewIfNeeded()
@@ -677,6 +727,10 @@ import SwiftUI
         workspaceFocus = nil
         do { try action(map) } catch let error as LocationProblem { mapError = error; render() } catch {}
     }
+    private var darkMap: Bool {
+        let appearance = owner.display.appearance
+        return (appearance == .unspecified ? owner.traitCollection.userInterfaceStyle : appearance) == .dark
+    }
     private func ensureMap(appear: Bool = true) {
         if map == nil && !mapFailed {
             do {
@@ -684,6 +738,7 @@ import SwiftUI
                     runtime: owner.runtime, initialCenter: try owner.mapPreferences.startupCenter(in: owner.runtime),
                     initialZoom: owner.mapPreferences.zoom, onTap: { [weak self] in self?.pick($0) },
                     onError: { [weak self] in
+                        if let review = self?.reviewMap { review.failure?($0); return }
                         self?.mapError = $0
                         self?.render()
                     })
@@ -698,34 +753,31 @@ import SwiftUI
                     self.updateDeviceOverlay(newAnchor: newAnchor)
                 }
                 surface.onCameraChanged = { [weak self] in
+                    if let review = self?.reviewMap { review.cameraChanged(); return }
                     if self?.drawing?.insertion != nil { self?.updateInsertionGuide() }
                     self?.updateCompass(); self?.workspaces.allObjects.forEach { $0.cameraChanged() }
                     self?.starMap.update()
                 }
                 surface.onObject = { [weak self] id in
-                    guard let self else { return }
+                    guard let self, self.reviewMap == nil else { return }
                     if let drawing = self.drawing { drawing.objectSelected(id) }
                     else if let object = self.owner.drawings.objects.first(where: { $0.id == id }) { self.showDrawing(object, focus: false) }
                 }
                 surface.onCameraGesture = { [weak self] in
+                    if let review = self?.reviewMap { review.cameraGesture(); return }
                     self?.cancelCameraFocus()
                     self?.drawing?.cursorMoved()
                 }
                 surface.onPlace = { [weak self] place in self?.pick(place.coordinate, place: place) }
                 surface.onLongPress = { [weak self] in self?.pick($0) }
                 surface.onReady = { [weak self] in
-                    self?.scheduleFocus()
-                    self?.workspaces.allObjects.forEach { $0.mapReady() }; self?.refreshWorkspace(); self?.applyWorkspaceFocus()
-                    guard let self, let map = self.map else { return }
-                    do {
-                        _ = try self.owner.mapTools(for: .mapLab).drawingSurface()
-                        self.starMap.connect(map)
-                        self.updateArea()
-                    } catch { self.showNotification(self.t("star_map_failed") + " · " + error.localizedDescription, kind: .error) }
+                    guard let self else { return }
+                    if let reviewMap { deferredMapReady = true; reviewMap.ready() }
+                    else { mainMapReady() }
                 }
                 try owner.mapPreferences.apply(to: surface)
                 surface.setLabelLanguage(t.usesChineseLabels ? .chinese : .english)
-                surface.setDarkAppearance(traitCollection.userInterfaceStyle == .dark)
+                surface.setDarkAppearance(darkMap)
                 map = surface
                 surface.view.frame = slot.bounds
                 surface.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -736,7 +788,7 @@ import SwiftUI
                 mapFailed = true
             } catch { mapFailed = true }
         }
-        if appear, let map, !appeared {
+        if appear, reviewMap == nil, let map, !appeared {
             appeared = true
             map.appear()
             scheduleFocus()
@@ -747,8 +799,8 @@ import SwiftUI
         super.traitCollectionDidChange(previous)
         if traitCollection.hasDifferentColorAppearance(comparedTo: previous) {
             drawingPanel.layer.borderColor = UIColor.pvLine.resolvedColor(with: traitCollection).cgColor
-            map?.setDarkAppearance(traitCollection.userInterfaceStyle == .dark)
-            if let map, map.isReady {
+            if reviewMap == nil { map?.setDarkAppearance(darkMap) }
+            if reviewMap == nil, let map, map.isReady {
                 updateArea()
                 owner.mapTools(for: .mapLab).perform {
                     try owner.drawings.render(on: map, excluding: drawing?.objectID)
@@ -758,6 +810,7 @@ import SwiftUI
     }
 
     private func pick(_ point: GeoPoint, place: BasemapPlace? = nil, context supplied: InspectorMapContext? = nil) {
+        guard reviewMap == nil else { return }
         if let drawing { drawing.cursorMoved(); focusWorkspace(point); return }
         guard let map else { return }
         do {
@@ -1097,7 +1150,7 @@ import SwiftUI
     func updateDisplay() {
         guard isViewLoaded else { return }
         map?.setLabelLanguage(t.usesChineseLabels ? .chinese : .english)
-        map?.setDarkAppearance(traitCollection.userInterfaceStyle == .dark)
+        if reviewMap == nil { map?.setDarkAppearance(darkMap) }
         north.accessibilityLabel = t("north_reset")
         actions.labels(t)
         north.setNeedsUpdateConfiguration()
@@ -1122,7 +1175,7 @@ import SwiftUI
     }
 
     private func render() {
-        guard isViewLoaded else { return }
+        guard reviewMap == nil, isViewLoaded else { return }
         if readingIdentity != context.readingIdentity {
             readingIdentity = context.readingIdentity
             sheet.scroll.setContentOffset(.zero, animated: false)

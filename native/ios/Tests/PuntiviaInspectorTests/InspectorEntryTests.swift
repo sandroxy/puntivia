@@ -49,6 +49,37 @@ final class InspectorEntryTests: XCTestCase {
         }
     }
 
+    @MainActor func testActionEmphasisRestoresItsFaceAndKeepsTheHitArea() throws {
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let button = InspectorActionButton(primary: false, onFace: true)
+            button.overrideUserInterfaceStyle = style
+            button.tintColor = UIColor.pvAccent
+            button.frame = CGRect(x: 0, y: 0, width: 48, height: 48)
+            button.layer.cornerRadius = 24
+            button.setImage(UIImage(systemName: "location"), for: .normal)
+            button.setImage(UIImage(systemName: "location.fill"), for: .selected)
+            let traits = button.traitCollection
+            let accent = try XCTUnwrap(button.tintColor).resolvedColor(with: traits)
+            let bounds = button.bounds
+            for active in [true, false] {
+                button.isSelected = active
+                button.primary = active
+                let fill = active ? accent : UIColor.pvOnFaceFill
+                let ink = active ? accent.pvForeground : UIColor.pvInk
+                // An emphasis change must be visible before a subsequent press or layout pass.
+                XCTAssertEqual(button.backgroundColor?.resolvedColor(with: traits), fill.resolvedColor(with: traits))
+                XCTAssertEqual(button.imageView?.tintColor.resolvedColor(with: traits), ink.resolvedColor(with: traits))
+                button.isHighlighted = true
+                button.isHighlighted = false
+                button.layoutIfNeeded()
+                XCTAssertEqual(button.backgroundColor?.resolvedColor(with: traits), fill.resolvedColor(with: traits))
+                XCTAssertEqual(button.layer.cornerRadius, 24)
+                XCTAssertEqual(button.bounds, bounds)
+                XCTAssertTrue(button.transform.isIdentity)
+            }
+        }
+    }
+
     @MainActor func testDockMaterialAndHitRegionsAtNarrowAndRegularWidths() throws {
         let runtime = try PuntiviaLocation.configure()
         let inspector = PuntiviaInspectorController(runtime: runtime, locale: Locale(identifier: "en"))

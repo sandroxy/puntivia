@@ -43,13 +43,16 @@ extension InspectorHistoryRecord {
     /// Conversion uses local algorithms within domestic coverage. The stored record stays unchanged.
     @MainActor func mapCoordinate(in runtime: PuntiviaLocation) throws -> (original: GeoPoint, display: GeoPoint) {
         let original = try coordinate()
-        do { try runtime.requireSupportedPoint(original); return (original, original) }
+        return (original, try Self.mapCoordinate(original, in: runtime))
+    }
+    @MainActor static func mapCoordinate(_ original: GeoPoint, in runtime: PuntiviaLocation) throws -> GeoPoint {
+        do { try runtime.requireSupportedPoint(original); return original }
         catch let error as LocationProblem {
             guard error.code == "coordinateSystemMismatch", original.coordinateSystem != runtime.coordinateSystem,
                   try runtime.operations.covers(original) else { throw error }
             let display = try CoordinateTransforms.convert(original, to: runtime.coordinateSystem, region: .domestic)
             try runtime.requireSupportedPoint(display)
-            return (original, display)
+            return display
         }
     }
 }

@@ -2,7 +2,10 @@ import UIKit
 
 /// Shared action states keep the accent unchanged and feedback inside one explicit shape.
 @MainActor final class InspectorActionButton: UIButton {
-  private let primary: Bool
+  /// Emphasis may change independently of the control's size, shape and hit area.
+  var primary: Bool {
+    didSet { if primary != oldValue { updateColors() } }
+  }
   private let elevated: Bool, iconOnly: Bool, onFace: Bool, destructive: Bool
   init(primary: Bool = true, compact: Bool = false, elevated: Bool = true, iconOnly: Bool = false, onFace: Bool = false, destructive: Bool = false) {
     self.primary = primary

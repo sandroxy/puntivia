@@ -66,22 +66,34 @@ final class InspectorHistoryDetail {
         layout.gap(layout.page,12);layout.row(layout.panel(),"historyRequestSamples",s(pv_history_request_samples),"",R.drawable.pv_chevron,()->tools.openRequestHistory(r));
         if ("watch".equals(f.get("profile"))) {
             layout.gap(layout.page,12);
-            LinearLayout group = layout.panel();
-            InspectorToolLayout.Row row = layout.row(group,"trackReview",s(pv_track_review),"",R.drawable.pv_down,() -> {});
-            LinearLayout slot = layout.u.column();
-            group.addView(slot);
-            row.view.setOnClickListener(v -> {
-                boolean open = slot.getChildCount() == 0;
-                row.icon.setImageResource(open ? R.drawable.pv_up : R.drawable.pv_down);
-                if (open) {
-                    LinearLayout body = layout.u.column();
-                    slot.addView(body);
-                    InspectorTrackPlayer.load(body,host,layout,r.id);
-                } else slot.removeAllViews();
-            });
+            InspectorToolLayout.Row row = layout.row(layout.panel(),"trackReview",s(pv_track_review),"",R.drawable.pv_chevron,null);
+            layout.tap(row.view,"trackReview",() -> review(row,r.id));
         }
         layout.section(pv_history_events);events(layout.page,new HashSet<>(Arrays.asList(f.getOrDefault("attemptKeys","").split("\n"))));
     }
+    private void review(InspectorToolLayout.Row row, String request) {
+        if (!row.view.isClickable() || !host.runtime.hasConsent() || host.trackPlayer != null) return;
+        row.view.setClickable(false);
+        row.hint("");
+        Runnable loading = () -> row.status(s(pv_history_loading));
+        row.view.postDelayed(loading,180);
+        host.history.track(request,(track,error) -> {
+            row.view.removeCallbacks(loading);
+            row.view.setClickable(true);
+            row.status("");
+            if (!row.view.isAttachedToWindow() || !host.runtime.hasConsent()) return;
+            if (error != null) {
+                row.hint.setTag("puntivia.trackReadError");
+                row.hint(s(pv_history_storage_failed)+" · "+InspectorHistory.describe(error));
+            } else if (track.playback == null) {
+                row.hint.setTag("puntivia.trackUnavailable");
+                row.hint(track.retained == 0 ? s(pv_track_empty) : s(pv_track_untimed));
+            } else if (row.view.hasWindowFocus() && host.trackPlayer == null && !host.isFinishing()) {
+                InspectorTrackPlayer.open(host,track);
+            }
+        });
+    }
+
     private String time(String value){return value==null?s(pv_history_not_recorded):text.date(Long.parseLong(value),true);}
     private void note(String message){TextView v=layout.text(message,12,layout.u.sub,false);v.setPadding(0,layout.u.dp(8),0,layout.u.dp(8));layout.page.addView(v);}
     private void fact(LinearLayout parent,int label,String value){layout.row(parent,"historyFact."+label,s(label),"",0,null).value(value);}

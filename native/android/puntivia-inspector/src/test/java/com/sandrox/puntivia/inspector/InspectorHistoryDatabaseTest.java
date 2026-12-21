@@ -34,6 +34,59 @@ public final class InspectorHistoryDatabaseTest {
         }
     }
 
+    @Test public void reviewKeepsRepeatedFixesAtTheirOriginalTimes() {
+        InspectorTrack.Reader reader = new InspectorTrack.Reader(10);
+        String[] longitude = {"0","0","0","0.001","0.001","0","0","0","0","0.000000001"};
+        int[] time = {0,30,60,70,130,140,200,220,225,235};
+        for (int n=0;n<time.length;n++) {
+            Map<String,String> f = new HashMap<>();
+            f.put("attempt",n<7 ? "1" : "2"); f.put("session","a"); f.put("sequence",String.valueOf(n+1));
+            f.put("latitude","0"); f.put("longitude",longitude[n]); f.put("coordinateSystem","wgs84");
+            f.put("sampledAtMs",String.valueOf(time[n]*1000));
+            reader.accept(record("f"+n,n,"fixAccepted",f));
+        }
+        InspectorTrack track = reader.finish();
+        assertFalse(track.singlePlace);
+        assertEquals(10,track.measured);
+        assertEquals(215000,track.playback.durationMs);
+        assertEquals(2,track.repeatedAt(0,false).last);
+        assertEquals(0,track.repeatedAt(2,false).first);
+        assertNull(track.repeatedAt(2,true));
+        assertEquals(0,track.playback.frameAt(59000).coordinate.longitude,0);
+        assertEquals(0.0005,track.playback.frameAt(65000).coordinate.longitude,1e-9);
+        assertEquals(3,track.repeatedAt(3,true).first);
+        assertEquals(6,track.repeatedAt(5,false).last);
+        assertEquals(7,track.repeatedAt(7,false).first);
+        assertEquals(8,track.repeatedAt(7,false).last);
+        assertNull(track.repeatedAt(9,false));
+        assertTrue(track.distanceMeters > 200);
+    }
+
+    @Test public void reviewSeparatesReceiptTimesFromSamplingTimes() {
+        InspectorTrack.Reader reader = new InspectorTrack.Reader(8);
+        for (int n=1;n<=6;n++) {
+            Map<String,String> f = new HashMap<>();
+            f.put("attempt","1"); f.put("session","a"); f.put("sequence",String.valueOf(n));
+            f.put("latitude","0"); f.put("longitude","0"); f.put("coordinateSystem","wgs84");
+            if (n==3 || n>=5) f.put("sampledAtMs",String.valueOf(n*10));
+            reader.accept(record("r"+n,n*200,"fixAccepted",f));
+            if (n==2) {
+                InspectorTrack received = reader.finish();
+                assertTrue(received.receiptTimeline);
+                assertTrue(received.singlePlace);
+                assertEquals(2,received.measured);
+                assertEquals(0,received.distanceMeters,0);
+                assertEquals(200,received.playback.durationMs);
+            }
+        }
+        InspectorTrack timed = reader.finish();
+        assertFalse(timed.receiptTimeline);
+        assertEquals(6,timed.retained);
+        assertEquals(2,timed.measured);
+        assertEquals(50,timed.stops.get(0).timeMs);
+        assertEquals(10,timed.playback.durationMs);
+    }
+
     @Test public void playbackUsesRetainedRequestOrderAcrossPagesAndCutsMissingEdges() throws Exception {
         try (InspectorHistoryDatabase database = new InspectorHistoryDatabase(null)) {
             List<InspectorHistoryDatabase.Record> rows = new ArrayList<>();
@@ -47,6 +100,8 @@ public final class InspectorHistoryDatabaseTest {
                 f.put("coordinateSystem","wgs84");
                 f.put("latitude","0");
                 f.put("longitude","0");
+                f.put("accuracyMeters","0");
+                f.put("source","GNSS");
                 f.put("floor",i < 10 ? "1" : "2");
                 rows.add(record("row"+i,100,i == 2 ? "coordinateRejected" : "fixAccepted",f));
             }
@@ -57,6 +112,15 @@ public final class InspectorHistoryDatabaseTest {
             assertEquals(5,result.sections);
             assertEquals(54000,result.playback.durationMs);
             assertEquals(3000,result.playback.frameAt(1000).sampledAtMs);
+            assertEquals(1000,result.stops.get(1).timeMs);
+            assertEquals(result.stops.get(1).progressMs,result.stops.get(2).progressMs);
+            assertEquals(0,result.stops.get(1).section);
+            assertEquals(1,result.stops.get(2).section);
+            assertEquals(0,result.lastStop(999));
+            assertEquals(2,result.lastStop(1000));
+            assertEquals(result.playback.durationMs,result.stops.get(result.measured - 1).progressMs);
+            assertEquals(Double.valueOf(0),result.stops.get(0).accuracy);
+            assertEquals("GNSS",result.stops.get(0).source);
             assertEquals(Double.valueOf(0),result.distanceMeters);
             assertNull(database.track("b:request:1",101).playback);
             assertNull(database.track("a:request:1",700000000).playback);

@@ -1,132 +1,427 @@
 package com.sandrox.puntivia.inspector;
 
+import android.app.AlertDialog;
+import android.app.Dialog;
+import android.graphics.*;
+import android.os.Build;
 import android.os.SystemClock;
-import android.view.Gravity;
-import android.view.View;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
+import android.view.*;
 import android.widget.*;
 import com.sandrox.puntivia.location.*;
-import java.util.Locale;
+
+import static android.view.ViewGroup.LayoutParams.*;
 import static com.sandrox.puntivia.inspector.R.string.*;
 
-/** Playback owns only the expanded view's clock. No map, watch or device location is involved. */
-final class InspectorTrackPlayer extends LinearLayout implements Runnable {
+/** The presentation owns its clock and borrows the shared map only while visible. */
+final class InspectorTrackPlayer extends Dialog implements Runnable {
+    private static final int CONTROL_SIZE = 48, PLAYBACK_SIZE = 60;
+    private static final int CONTROL_RADIUS = CONTROL_SIZE / 2;
     private final PuntiviaInspectorActivity host;
-    private final InspectorToolLayout layout;
-    private final TextView readout, position, play, rate;
-    private final SeekBar slider;
-    private final TrackPlayback player;
-    private int speed = 1;
-    private long at, origin, started;
-    private boolean playing;
+    private final InspectorViews u;
+    private final InspectorHistoryText history;
+    private final FrameLayout canvas;
+    private final LinearLayout frame;
+    private TextView clock, stamp, segment, elapsed, rate, distance, mapError;
+    private ImageView play, previous, next, follow;
+    private InspectorTrackMap surface;
+    private InspectorTrackRuler ruler;
+    private InspectorTrack track;
+    private Subscription withdrawal;
+    private Dialog details;
+    private int speed = 1, index;
+    private long at, timeMs, origin, started;
+    private boolean playing, estimated, following;
+    private GeoPoint point;
+    private String day, reading;
 
-    static void load(LinearLayout parent, PuntiviaInspectorActivity host, InspectorToolLayout layout, String id) {
-        parent.setPadding(layout.u.dp(16),0,layout.u.dp(16),layout.u.dp(14));
-        parent.addView(layout.text(layout.u.s(pv_history_loading),13,layout.u.sub,false));
-        host.history.track(id,(track,error) -> {
-            parent.removeAllViews();
-            if (!host.runtime.hasConsent() || !parent.isAttachedToWindow()) return;
-            if (error != null) {
-                parent.addView(layout.text(layout.u.s(pv_history_storage_failed) + " · " + InspectorHistory.describe(error),13,layout.u.bad,false));
-            } else if (track.playback == null) {
-                parent.addView(layout.text(layout.u.s(pv_track_unavailable),14,layout.u.sub,false));
-            } else {
-                parent.addView(new InspectorTrackPlayer(host, layout, track),new LayoutParams(-1,-2));
-            }
-        });
+    static void open(PuntiviaInspectorActivity host, InspectorTrack track) {
+        InspectorTrackPlayer dialog = new InspectorTrackPlayer(host);
+        host.trackPlayer = dialog;
+        dialog.show();
+        dialog.withdrawal = host.runtime.onConsentWithdrawn(dialog::dismiss);
+        dialog.present(track);
     }
 
-    private InspectorTrackPlayer(PuntiviaInspectorActivity host, InspectorToolLayout layout, InspectorTrack track) {
-        super(layout.u.context);
-        this.layout = layout;
+    private InspectorTrackPlayer(PuntiviaInspectorActivity host) {
+        super(host,android.R.style.Theme_Material_NoActionBar);
         this.host = host;
-        player = track.playback;
-        setOrientation(VERTICAL);
-        setTag("puntivia.trackPlayer");
-        InspectorViews u = layout.u;
-        addView(layout.text(u.context.getString(pv_track_stats,track.measured,track.retained,track.sections),13,u.sub,false));
-        addView(layout.text(host.fmt.distance(track.distanceMeters),25,u.ink,true));
-        readout = layout.text("",15,u.ink,true);
-        position = layout.text("",13,u.sub,false);
-        readout.setFontFeatureSettings("tnum");
-        position.setFontFeatureSettings("tnum");
-        addView(readout); addView(position);
-        slider = new SeekBar(getContext());
-        slider.setTag("puntivia.trackSeek");
-        slider.setContentDescription(u.s(pv_track_seek));
-        slider.setMax(10000);
-        slider.setProgressTintList(android.content.res.ColorStateList.valueOf(u.accent));
-        slider.setThumbTintList(android.content.res.ColorStateList.valueOf(u.accent));
-        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            public void onStartTrackingTouch(SeekBar bar) { stop(); }
-            public void onStopTrackingTouch(SeekBar bar) {}
-            public void onProgressChanged(SeekBar bar,int value,boolean fromUser) {
-                if (!fromUser) return;
-                stop();
-                try {
-                    render(player.frameAt(value == bar.getMax() ? player.durationMs :
-                            Math.round(player.durationMs * (double)value / bar.getMax())));
-                } catch (LocationProblem problem) { failed(problem); }
+        u = host.ui;
+        history = new InspectorHistoryText(host);
+        canvas = new FrameLayout(u.context);
+        canvas.setBackgroundColor(u.canvas);
+        canvas.setTag("puntivia.trackPlayer");
+        frame = u.row();
+        setContentView(canvas);
+        Window window = getWindow();
+        window.setLayout(MATCH_PARENT,MATCH_PARENT);
+        window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(u.canvas));
+        window.setStatusBarColor(Color.TRANSPARENT);
+        // Older navigation bars always draw light controls, even on a light basemap.
+        window.setNavigationBarColor(Build.VERSION.SDK_INT < 26 && !u.dark ? 0x66000000 : Color.TRANSPARENT);
+        if (Build.VERSION.SDK_INT >= 29) window.setNavigationBarContrastEnforced(false);
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(false);
+            int flags = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            window.getInsetsController().setSystemBarsAppearance(u.dark ? 0 : flags,flags);
+            canvas.setOnApplyWindowInsetsListener((view,insets) -> {
+                Insets safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                frame.setPadding(safe.left,safe.top,safe.right,safe.bottom);
+                return WindowInsets.CONSUMED;
+            });
+        } else {
+            int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+            if (!u.dark) {
+                flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                if (Build.VERSION.SDK_INT >= 26) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
             }
-        });
-        addView(slider,new LayoutParams(-1,u.dp(44)));
-        LinearLayout row = u.row();
-        play = action(row,"trackPlay");
-        rate = action(row,"trackRate");
+            window.getDecorView().setSystemUiVisibility(flags);
+            canvas.setOnApplyWindowInsetsListener((view,insets) -> {
+                frame.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),
+                        insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
+                return insets.consumeSystemWindowInsets();
+            });
+        }
+    }
+
+    private ImageView back() {
+        return icon("trackBack",pv_back,R.drawable.pv_back,false,this::dismiss);
+    }
+    private TextView label(int size, int color, boolean bold) {
+        TextView v = u.text(size,color,bold);
+        v.setGravity(Gravity.CENTER);
+        return v;
+    }
+    private FrameLayout.LayoutParams floating(int gravity, int margin) {
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(u.dp(CONTROL_SIZE),u.dp(CONTROL_SIZE),gravity);
+        int m = u.dp(margin);
+        p.setMargins(m,m,m,m);
+        return p;
+    }
+    private ImageView icon(String id, int label, int resource, boolean playback, Runnable action) {
+        ImageView image = new ImageView(u.context);
+        image.setImageResource(resource);
+        image.setContentDescription(u.s(label));
+        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        // A single-place track changes emphasis, never the playback silhouette or glyph size.
+        int inset = u.dp(playback ? (PLAYBACK_SIZE-26)/2 : (CONTROL_SIZE-22)/2);
+        image.setPadding(inset,inset,inset,inset);
+        InspectorActionButton.style(image,u,playback && !track.singlePlace,false,CONTROL_RADIUS,
+                InspectorActionButton.Elevation.ON_FACE);
+        u.markAction(image,id);
+        image.setOnClickListener(v -> action.run());
+        return image;
+    }
+
+    private void present(InspectorTrack data) {
+        track = data;
+        surface = new InspectorTrackMap(host,track,() -> setFollow(false),this::showMapError);
+        canvas.addView(surface,new FrameLayout.LayoutParams(-1,-1));
+        boolean wide = host.getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        frame.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        canvas.addView(frame,new FrameLayout.LayoutParams(-1,-1));
+        FrameLayout area = new FrameLayout(u.context);
+        frame.addView(area,new LinearLayout.LayoutParams(wide ? 0 : -1,wide ? -1 : 0,1));
+        area.addOnLayoutChangeListener((v,left,top,right,bottom,ol,ot,or,ob) ->
+                surface.viewport(new Rect(left,top,right,bottom)));
+        area.addView(back(),floating(Gravity.TOP|Gravity.LEFT,12));
+        LinearLayout title = u.column();
+        title.setGravity(Gravity.CENTER);
+        title.setBackground(u.shape(u.dock,22,false));
+        title.setPadding(u.dp(18),u.dp(5),u.dp(18),u.dp(5));
+        title.addView(InspectorOptics.title(u,u.s(pv_track_review),18));
+        FrameLayout.LayoutParams titleFrame = new FrameLayout.LayoutParams(-2,u.dp(44),Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+        titleFrame.topMargin = u.dp(14);
+        area.addView(title,titleFrame);
+        area.addView(icon("trackFull",pv_track_full,R.drawable.pv_track_full,false,() -> {
+            setFollow(false); surface.overview();
+        }),floating(Gravity.TOP|Gravity.RIGHT,12));
+        follow = icon("trackFollow",pv_track_follow,R.drawable.pv_track_follow,false,() -> setFollow(!following));
+        FrameLayout.LayoutParams button = floating(Gravity.BOTTOM|Gravity.RIGHT,12);
+        button.bottomMargin = u.dp(60);
+        area.addView(follow,button);
+        mapError = label(14,u.bad,true);
+        mapError.setBackground(u.shape(u.pane,12,false));
+        mapError.setPadding(u.dp(12),u.dp(8),u.dp(12),u.dp(8));
+        mapError.setVisibility(View.GONE);
+        area.addView(mapError,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));
+
+        ScrollView panel = new ScrollView(u.context);
+        panel.setFillViewport(true);
+        panel.setBackground(InspectorOptics.material(u,InspectorOptics.Material.FACE,23));
+        int width = Math.min(u.dp(395),Math.max(u.dp(300),host.getResources().getDisplayMetrics().widthPixels/2));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(wide ? width : -1,wide ? -1 : -2);
+        lp.setMargins(u.dp(10),wide ? u.dp(8) : 0,u.dp(10),u.dp(8));
+        frame.addView(panel,lp);
+        LinearLayout controls = u.column();
+        controls.setGravity(Gravity.CENTER_VERTICAL);
+        controls.setPadding(u.dp(16),u.dp(15),u.dp(16),u.dp(16));
+        panel.addView(controls,new FrameLayout.LayoutParams(-1,-2));
+
+        int etch = InspectorOptics.etch(u);
+        LinearLayout line = u.row();
+        stamp = label(12,etch,true); stamp.setGravity(Gravity.LEFT);
+        line.addView(stamp,new LinearLayout.LayoutParams(0,-2,1));
+        TextView length = label(12,u.sub,true); length.setText(u.s(pv_track_length));
+        line.addView(length);
+        controls.addView(line);
+        line = u.row();
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        clock = label(29,u.ink,true);
+        clock.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        clock.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);
+        clock.setTag("puntivia.trackClock");
+        distance = label(19,u.ink,false);
+        distance.setTypeface(u.numericSerif);
+        distance.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+        distance.setText(host.fmt.distance(track.distanceMeters));
+        if (Build.VERSION.SDK_INT >= 26) {
+            clock.setAutoSizeTextTypeUniformWithConfiguration(16,29,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+            distance.setAutoSizeTextTypeUniformWithConfiguration(12,20,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        }
+        clock.setMaxLines(1);
+        distance.setMaxLines(1);
+        line.addView(clock,new LinearLayout.LayoutParams(0,u.dp(48),.72f));
+        line.addView(distance,new LinearLayout.LayoutParams(0,u.dp(48),.28f));
+        controls.addView(line);
+        ruler = new InspectorTrackRuler(u,track,this::seek);
+        controls.addView(ruler,new LinearLayout.LayoutParams(-1,u.dp(88)));
+        line = u.row();
+        elapsed = label(12,u.sub,false);
+        elapsed.setGravity(Gravity.LEFT);
+        segment = label(12,etch,true);
+        segment.setTag("puntivia.trackSection");
+        TextView total = label(12,u.sub,false);
+        total.setGravity(Gravity.RIGHT);
+        total.setText(InspectorTrackRuler.elapsed(track.playback.durationMs));
+        line.addView(elapsed,new LinearLayout.LayoutParams(0,-2,1));
+        line.addView(segment);
+        line.addView(total,new LinearLayout.LayoutParams(0,-2,1));
+        controls.addView(line);
+        line = u.row();
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setPadding(0,u.dp(16),0,0);
+        line.addView(icon("trackDetails",pv_track_details,R.drawable.pv_notice_info,false,this::details),u.square(CONTROL_SIZE));
+        previous = icon("trackPrevious",pv_track_previous,R.drawable.pv_track_previous,false,() -> sample(estimated ? index : index-1));
+        next = icon("trackNext",pv_track_next,R.drawable.pv_track_next,false,() -> sample(index+1));
+        play = icon("trackPlay",pv_track_play,R.drawable.pv_track_play,true,this::toggle);
+        rate = label(16,u.ink,true);
+        rate.setTag("puntivia.trackRate");
         rate.setText("1×");
-        play.setText(u.s(pv_track_play));
-        play.setOnClickListener(v -> { if (playing) stop(); else start(); });
-        rate.setOnClickListener(v -> {
-            boolean resume = playing;
-            stop();
-            speed = speed == 4 ? 1 : speed * 2;
-            rate.setText(speed + "×");
-            if (resume) start();
-        });
-        addView(row);
-        addView(layout.text(u.s(pv_track_note),12,u.sub,false));
-        render(player.frameAt(0));
+        rate.setContentDescription(u.s(pv_track_rate)+" · 1×");
+        InspectorActionButton.style(rate,u,false,false,CONTROL_RADIUS,InspectorActionButton.Elevation.ON_FACE);
+        rate.setOnClickListener(v -> changeSpeed());
+        for (View control : new View[]{previous,play,next,rate}) {
+            line.addView(new Space(u.context),new LinearLayout.LayoutParams(0,1,1));
+            line.addView(control,u.square(control==play ? PLAYBACK_SIZE : CONTROL_SIZE));
+        }
+        controls.addView(line);
+        surface.open();
+        sample(0);
     }
 
-    private TextView action(LinearLayout row,String key) {
-        TextView label = layout.text("",15,layout.u.accent,true);
-        label.setGravity(Gravity.CENTER);
-        label.setTag("puntivia." + key);
-        label.setMinHeight(layout.u.dp(48));
-        row.addView(label,new LayoutParams(0,-2,1));
-        return label;
+    private void showMapError(LocationProblem error) {
+        mapError.setText(u.s(pv_track_map_error)+" · "+host.fmt.problem(error));
+        mapError.setVisibility(View.VISIBLE);
     }
 
-    private void start() {
-        if (at >= player.durationMs) at = 0;
-        playing = true;
-        play.setText(layout.u.s(pv_track_pause));
-        origin = at;
+    private void setFollow(boolean value) {
+        following = value;
+        surface.follow(value);
+        follow.setSelected(value);
+        follow.setImageResource(value ? R.drawable.pv_track_follow_active : R.drawable.pv_track_follow);
+        InspectorActionButton.style(follow,u,value,false,CONTROL_RADIUS,InspectorActionButton.Elevation.ON_FACE);
+    }
+
+    private void sample(int i) {
+        pause();
+        InspectorTrack.Stop target = track.stops.get(i);
+        render(i,target.coordinate,target.progressMs,target.timeMs,false);
+    }
+
+    private void seek(long value) {
+        pause();
+        try { display(track.playback.frameAt(value)); }
+        catch (LocationProblem problem) { report(problem); }
+    }
+
+    private void display(TrackPlayback.Frame frame) {
+        render(track.lastStop(frame.progressMs),frame.coordinate,frame.progressMs,frame.sampledAtMs,frame.interpolated);
+    }
+
+    private void render(int i, GeoPoint position, long progress, long time, boolean interpolated) {
+        InspectorTrack.Repeat group = track.repeatedAt(i,interpolated);
+        boolean newSection = point == null || track.stops.get(index).section != track.stops.get(i).section
+                || group != track.repeatedAt(index,estimated);
+        boolean newSecond = point == null || at/1000 != progress/1000;
+        index = i;
+        point = position;
+        at = progress;
+        timeMs = time;
+        estimated = interpolated;
+        InspectorTrack.Stop stop = track.stops.get(i);
+        SpannableString face = new SpannableString(history.readingTime(time,true));
+        face.setSpan(new RelativeSizeSpan(.63f),8,face.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        face.setSpan(new ForegroundColorSpan(InspectorOptics.etch(u)),8,face.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        clock.setText(face);
+        String date = history.date(time,false);
+        String kind = group == null ? readingKind() : u.s(track.receiptTimeline ? pv_track_received : pv_track_sampled);
+        if (!date.equals(day) || !kind.equals(reading)) {
+            day = date;
+            reading = kind;
+            stamp.setText(day+"   ·   "+kind);
+        }
+        if (newSection) {
+            String section = u.s(pv_track_section,stop.section+1,track.sections);
+            if (group != null) {
+                String count = u.s(pv_track_count,group.last-group.first+1);
+                section = u.s(pv_track_same)+" · "+(track.sections == 1 ? count : (stop.section+1)+"/"+track.sections);
+            }
+            segment.setText(section);
+        }
+        if (newSecond) elapsed.setText(InspectorTrackRuler.elapsed(at));
+        previous.setEnabled(i > 0 || estimated);
+        next.setEnabled(i < track.measured-1);
+        ruler.display(at);
+        surface.display(point,index,estimated);
+    }
+
+    private String readingKind() {
+        String kind = u.s(!estimated ? pv_track_observed
+                : track.repeatedAt(index,true) == null ? pv_track_interpolated : pv_track_between);
+        return track.receiptTimeline ? u.s(pv_track_received)+" · "+kind : kind;
+    }
+
+    private void details() {
+        pause();
+        InspectorTrack.Stop sample = track.stops.get(index);
+        InspectorTrack.Repeat group = track.repeatedAt(index,estimated);
+        String source = estimated ? u.s(group == null ? pv_track_interpolation_note : pv_track_same_note)
+            : history.source(sample.source) + (sample.accuracy == null ? "" : " · ± " + host.fmt.distance(sample.accuracy));
+        InspectorSheet sheet = new InspectorSheet(u,u.s(pv_track_details));
+        int etch = InspectorOptics.etch(u);
+        LinearLayout heading = u.row();
+        TextView kind = u.text(13,etch,true);
+        kind.setText(readingKind());
+        heading.addView(kind,new LinearLayout.LayoutParams(0,-2,1));
+        TextView system = u.text(13,etch,true);
+        system.setText(InspectorCoordinateText.systemName(point.coordinateSystem));
+        heading.addView(system);
+        sheet.content.addView(heading,new LinearLayout.LayoutParams(-1,-2));
+        line(sheet,history.date(timeMs,true),14,u.sub,false);
+        coordinate(sheet,pv_longitude,point.longitude);
+        coordinate(sheet,pv_latitude,point.latitude);
+        line(sheet,source,14,u.sub,false);
+        if (group != null) {
+            long start = track.stops.get(group.first).timeMs, end = track.stops.get(group.last).timeMs;
+            boolean sameDay = history.date(start,false).equals(history.date(end,false));
+            String interval = sameDay ? history.readingTime(start,true)+" – "+history.readingTime(end,true)
+                    : history.date(start,true)+" – "+history.date(end,true);
+            line(sheet,u.s(pv_track_same_observations,group.last-group.first+1),14,etch,true);
+            line(sheet,interval,14,u.sub,false);
+        }
+        View rule = new View(u.context);
+        rule.setBackgroundColor(u.outline);
+        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(-1,1);
+        gap.setMargins(0,u.dp(14),0,u.dp(6));
+        sheet.content.addView(rule,gap);
+        line(sheet,u.s(pv_track_stats,track.measured,track.retained,track.sections),15,u.ink,true);
+        line(sheet,u.s(pv_track_elapsed)+"  "+InspectorTrackRuler.elapsed(track.playback.durationMs),14,u.ink,false);
+        if (track.receiptTimeline) line(sheet,u.s(pv_track_receipt_note),14,etch,false);
+        line(sheet,u.s(track.singlePlace ? pv_track_same_track : pv_track_note),14,u.sub,false);
+        details = sheet.dialog;
+        sheet.onDismiss(() -> { if (details == sheet.dialog) details = null; });
+        sheet.show();
+    }
+
+    private void coordinate(InspectorSheet sheet, int label, double degrees) {
+        LinearLayout pair = u.row();
+        pair.setPadding(0,u.dp(5),0,0);
+        TextView name = u.text(13,u.sub,false);
+        name.setText(label);
+        pair.addView(name,new LinearLayout.LayoutParams(u.dp(InspectorOptics.chinese(u) ? 48 : 98),-2));
+        TextView value = u.text(19,u.ink,false);
+        value.setTypeface(Typeface.MONOSPACE);
+        value.setSingleLine();
+        if (Build.VERSION.SDK_INT >= 26)
+            value.setAutoSizeTextTypeUniformWithConfiguration(12,19,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        value.setText(String.format(java.util.Locale.ROOT,"%.8f°",degrees));
+        pair.addView(value,new LinearLayout.LayoutParams(0,u.dp(29),1));
+        sheet.content.addView(pair,new LinearLayout.LayoutParams(-1,-2));
+    }
+
+    private void line(InspectorSheet sheet, String value, int size, int color, boolean strong) {
+        TextView label = u.text(size,color,strong);
+        label.setPadding(0,u.dp(8),0,0);
+        label.setLineSpacing(u.dp(3),1);
+        label.setText(value);
+        sheet.content.addView(label,new LinearLayout.LayoutParams(-1,-2));
+    }
+
+    private void report(LocationProblem error) {
+        pause();
+        details = new AlertDialog.Builder(host,u.dark ? AlertDialog.THEME_DEVICE_DEFAULT_DARK : AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
+                .setTitle(u.s(pv_track_review)).setMessage(host.fmt.problem(error)).setPositiveButton(u.s(pv_close),null).show();
+    }
+
+    private void changeSpeed() {
+        if (playing) tick();
+        speed = speed==4 ? 1 : speed*2;
+        rate.setText(speed+"×");
+        rate.setContentDescription(u.s(pv_track_rate)+" · "+rate.getText());
+        if (playing) { started = SystemClock.elapsedRealtime(); origin = at; }
+    }
+
+    private void toggle() {
+        if (playing) { tick(); pause(); return; }
+        if (at == track.playback.durationMs) sample(0);
         started = SystemClock.elapsedRealtime();
-        run();
+        origin = at;
+        playing = true;
+        play.setImageResource(R.drawable.pv_track_pause);
+        play.setContentDescription(u.s(pv_track_pause));
+        canvas.postOnAnimation(this);
     }
-    private void stop() {
+
+    private void pause() {
+        if (!playing) return;
+        canvas.removeCallbacks(this);
         playing = false;
-        removeCallbacks(this);
-        play.setText(layout.u.s(pv_track_play));
+        play.setImageResource(R.drawable.pv_track_play);
+        play.setContentDescription(u.s(pv_track_play));
     }
-    @Override protected void onDetachedFromWindow() { stop(); super.onDetachedFromWindow(); }
+
+    private void tick() {
+        try {
+            display(track.playback.advance(origin,SystemClock.elapsedRealtime()-started,speed));
+            if (at == track.playback.durationMs) pause();
+        } catch (LocationProblem error) { report(error); }
+    }
+
     @Override public void run() {
-        if (!playing || !isShown() || !hasWindowFocus() || !host.runtime.hasConsent()) { stop(); return; }
-        try { render(player.advance(origin,SystemClock.elapsedRealtime() - started,speed)); }
-        catch (LocationProblem problem) { failed(problem); return; }
-        if (at < player.durationMs) postDelayed(this,50);
-        else stop();
+        if (!playing || !canvas.hasWindowFocus() || !host.runtime.hasConsent()) { pause(); return; }
+        tick();
+        if (playing) canvas.postOnAnimationDelayed(this,20);
     }
-    private void failed(LocationProblem problem) {
-        stop();
-        position.setText(problem.code + " · " + problem.getMessage());
-        slider.setProgress((int)Math.round((double)at / player.durationMs * slider.getMax()));
+
+    void foreground(boolean visible) {
+        if (!visible) pause();
+        if (surface != null) {
+            if (visible) surface.resume();
+            else surface.pause();
+        }
     }
-    private void render(TrackPlayback.Frame frame) {
-        at = frame.progressMs;
-        readout.setText(String.format(Locale.ROOT,"%.2f / %.2f s",at / 1000.0,player.durationMs / 1000.0));
-        position.setText(host.fmt.point(frame.coordinate) + "\n" + new InspectorHistoryText(host).date(frame.sampledAtMs,true)
-            + " · " + layout.u.s(frame.interpolated ? pv_track_interpolated : pv_track_observed));
-        slider.setProgress((int)Math.round((double)at / player.durationMs * slider.getMax()));
+
+    @Override protected void onStop() {
+        pause();
+        if (details != null) details.dismiss();
+        if (withdrawal != null) withdrawal.close();
+        if (surface != null) surface.close();
+        if (host.trackPlayer == this) host.trackPlayer = null;
+        super.onStop();
     }
 }
