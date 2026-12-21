@@ -19,13 +19,13 @@ final class InspectorTrack {
         final int section;
         final Double accuracy;
         final String source;
-        Stop(TrackAnalysis.Sample sample, long progress, int section, String source) {
-            coordinate = sample.coordinate;
-            timeMs = sample.sampledAtMs;
+        Stop(GeoPoint point, long time, long progress, int section, Fix fix) {
+            coordinate = point;
+            timeMs = time;
             progressMs = progress;
             this.section = section;
-            accuracy = sample.accuracyMeters;
-            this.source = source;
+            accuracy = fix.accuracy;
+            source = fix.source;
         }
     }
     final List<Stop> stops;
@@ -57,7 +57,7 @@ final class InspectorTrack {
         return lo - 1;
     }
 
-    private InspectorTrack(TrackAnalysis analysis, int retained, List<String> sources, boolean receiptTimeline) {
+    private InspectorTrack(TrackAnalysis analysis, int retained, List<Fix> fixes, List<Integer> heads, boolean receiptTimeline) {
         this.receiptTimeline = receiptTimeline;
         this.retained = retained;
         distanceMeters = analysis.distanceMeters;
@@ -71,7 +71,12 @@ final class InspectorTrack {
             for (int index : group) {
                 TrackAnalysis.Sample sample = analysis.samples.get(index);
                 if (previous != null) elapsed += sample.sampledAtMs - previous;
-                measuredStops.add(new Stop(sample, elapsed, count, sources.get(index)));
+                // Several observations can share one instant without adding a zero-duration edge.
+                int limit = index + 1 < heads.size() ? heads.get(index + 1) : fixes.size();
+                for (int k = heads.get(index); k < limit; k++) {
+                    Fix fix = fixes.get(k);
+                    measuredStops.add(new Stop(sample.coordinate, sample.sampledAtMs, elapsed, count, fix));
+                }
                 previous = sample.sampledAtMs;
             }
             count++;
@@ -93,58 +98,99 @@ final class InspectorTrack {
         singlePlace = one;
     }
 
+    // Buffer only playback fields. The last retained fix can change the clock for the entire request.
+    private static final class Fix {
+        final GeoPoint point;
+        final Long sampled;
+        final long received;
+        final String source, building, floor;
+        final Double accuracy;
+        final boolean continues;
+
+        Fix(Map<String,String> f, long received, boolean continues) {
+            CoordinateSystem system = null;
+            for (CoordinateSystem value : CoordinateSystem.values())
+                if (value.identifier.equals(f.get("coordinateSystem"))) system = value;
+            if (system == null) throw new LocationProblem("invalidSample","track","Unknown coordinate system");
+            point = new GeoPoint(Double.parseDouble(f.get("latitude")), Double.parseDouble(f.get("longitude")), system);
+            sampled = f.containsKey("sampledAtMs") ? Long.valueOf(f.get("sampledAtMs")) : null;
+            if (sampled != null && sampled < 0) throw new LocationProblem("invalidSample","track","Invalid sampling time");
+            this.received = received;
+            this.continues = continues;
+            source = f.get("source");
+            building = f.get("buildingID");
+            floor = f.get("floor");
+            accuracy = f.containsKey("accuracyMeters") ? Double.valueOf(f.get("accuracyMeters")) : null;
+        }
+    }
+
     static final class Reader {
         private final int capacity;
-        private TrackRecorder recorder;
-        private boolean receiptTimeline = true;
-        private final List<String> sources = new ArrayList<>();
+        private final List<Fix> fixes = new ArrayList<>();
+        private boolean receiptTimeline;
         private int retained, sequence;
-        private String session, attempt, building, floor;
-        private long lastTime;
+        private String session, attempt;
+        private boolean connected;
 
         Reader(int capacity) {
+            if (capacity <= 0) throw new LocationProblem("invalidCapacity","track","Invalid track capacity");
             this.capacity = capacity;
-            recorder = new TrackRecorder(new TrackAnalysis.Policy(null,null,null),capacity);
         }
 
         void accept(InspectorHistoryDatabase.Record row) {
             retained++;
             Map<String,String> f = row.fields;
-            if (!"fixAccepted".equals(row.outcome) || !f.containsKey("session") || !f.containsKey("attempt")
-                    || !f.containsKey("sequence") || (!receiptTimeline && !f.containsKey("sampledAtMs")) || !f.containsKey("latitude")
-                    || !f.containsKey("longitude") || !f.containsKey("coordinateSystem")) {
-                session = null;
+            if (!f.containsKey("session") || !f.containsKey("attempt") || !f.containsKey("sequence")) {
+                connected = false;
                 return;
             }
             int next = Integer.parseInt(f.get("sequence"));
-            // Never splice receipt times into a provider timeline, even for a missing prefix.
-            if (receiptTimeline && f.containsKey("sampledAtMs")) {
-                receiptTimeline = false;
-                if (!sources.isEmpty()) {
-                    recorder = new TrackRecorder(new TrackAnalysis.Policy(null,null,null),capacity);
-                    sources.clear();
-                    session = null;
-                }
-            }
-            long time = receiptTimeline ? row.receivedAtMs : Long.parseLong(f.get("sampledAtMs"));
-            boolean continuous = f.get("session").equals(session) && f.get("attempt").equals(attempt)
-                && next == (long)sequence + 1 && time > lastTime
-                && Objects.equals(building, f.get("buildingID")) && Objects.equals(floor, f.get("floor"));
-            CoordinateSystem system = null;
-            for (CoordinateSystem value : CoordinateSystem.values())
-                if (value.identifier.equals(f.get("coordinateSystem"))) system = value;
-            if (system == null) throw new LocationProblem("invalidSample","track","Unknown coordinate system");
-            GeoPoint point = new GeoPoint(Double.parseDouble(f.get("latitude")),Double.parseDouble(f.get("longitude")),system);
-            Double accuracy = f.get("accuracyMeters") == null ? null : Double.valueOf(f.get("accuracyMeters"));
-            recorder.append(new TrackAnalysis.Sample(point, time, accuracy, !continuous));
-            sources.add(f.get("source"));
-            sequence = next;
-            lastTime = time;
+            connected &= f.get("session").equals(session) && f.get("attempt").equals(attempt)
+                    && next == (long) sequence + 1;
             session = f.get("session");
             attempt = f.get("attempt");
-            building = f.get("buildingID");
-            floor = f.get("floor");
+            sequence = next;
+            // These callbacks account for a sequence number but never replace a live fix.
+            switch (row.outcome) {
+                case "networkCacheReplay": case "sampleTimeRepeated": case "sampleOutOfOrder": return;
+                case "fixAccepted": break;
+                default: connected = false; return;
+            }
+            if (!f.containsKey("latitude") || !f.containsKey("longitude") || !f.containsKey("coordinateSystem")) {
+                connected = false;
+                return;
+            }
+            if (fixes.size() >= capacity) throw new LocationProblem("capacityReached","track","Track capacity reached");
+            Fix fix = new Fix(f, row.receivedAtMs, connected);
+            fixes.add(fix);
+            if (fix.sampled == null) receiptTimeline = true;
+            connected = true;
         }
-        InspectorTrack finish() { return new InspectorTrack(recorder.finish(), retained, sources, receiptTimeline); }
+
+        InspectorTrack finish() {
+            TrackRecorder recorder = new TrackRecorder(new TrackAnalysis.Policy(null,null,null), capacity);
+            List<Integer> heads = new ArrayList<>();
+            Fix previous = null;
+            long last = -1;
+            Long knownSample = null;
+            for (int i = 0; i < fixes.size(); i++) {
+                Fix fix = fixes.get(i);
+                long time = receiptTimeline ? fix.received : fix.sampled;
+                boolean joins = previous != null && fix.continues && Objects.equals(previous.building, fix.building)
+                        && Objects.equals(previous.floor, fix.floor);
+                boolean coincident = joins && time == last && same(fix.point, previous.point);
+                // A receipt timeline must not conceal a known reversal of provider time.
+                if (joins && knownSample != null && fix.sampled != null
+                        && (fix.sampled < knownSample || (!coincident && fix.sampled.equals(knownSample)))) joins = false;
+                if (!joins || time < last || (time == last && !coincident)) knownSample = null;
+                if (fix.sampled != null) knownSample = fix.sampled;
+                previous = fix;
+                if (joins && coincident) continue;
+                recorder.append(new TrackAnalysis.Sample(fix.point, time, fix.accuracy, !joins || time <= last));
+                heads.add(i);
+                last = time;
+            }
+            return new InspectorTrack(recorder.finish(), retained, fixes, heads, receiptTimeline || fixes.isEmpty());
+        }
     }
 }

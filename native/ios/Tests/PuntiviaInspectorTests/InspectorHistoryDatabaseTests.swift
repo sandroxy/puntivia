@@ -61,6 +61,52 @@ final class InspectorHistoryDatabaseTests: XCTestCase {
         XCTAssertGreaterThan(try XCTUnwrap(track.distanceMeters),200)
     }
 
+    private func observation(_ seq: Int, _ received: Int64, _ options: [String:String] = [:]) -> InspectorHistoryRecord {
+        var fields = ["session":"a", "attempt":"1", "sequence":String(seq),
+                      "latitude":"0", "longitude":"0", "coordinateSystem":"wgs84"]
+        fields.merge(options) { _, value in value }
+        let outcome = fields.removeValue(forKey: "outcome") ?? "fixAccepted"
+        return record("fix" + String(seq), time: received, outcome: outcome, fields: fields)
+    }
+
+    private func review(_ rows: InspectorHistoryRecord...) throws -> InspectorTrack {
+        var reader = try InspectorTrack.Reader(capacity: rows.count)
+        for row in rows { try reader.accept(row) }
+        return try reader.finish()
+    }
+
+    func testReviewAccountsForReplayCallbacksWithoutBreakingOrChangingTheClock() throws {
+        let track = try review(observation(1,1000,["sampledAtMs":"100"]),
+                               observation(2,1001,["outcome":"sampleOutOfOrder"]),
+                               observation(3,1002,["outcome":"networkCacheReplay"]),
+                               observation(4,1003,["outcome":"sampleTimeRepeated"]),
+                               observation(5,3200,["sampledAtMs":"1600","longitude":"0.02","source":"GNSS"]))
+        XCTAssertFalse(track.receiptTimeline)
+        XCTAssertEqual(track.retained,5)
+        XCTAssertEqual(track.measured,2)
+        XCTAssertEqual(track.playback?.durationMs,1500)
+        XCTAssertEqual(try track.playback?.frame(at: 750).interpolated,true)
+        XCTAssertNil(try review(observation(1,0),observation(3,1,["outcome":"sampleTimeRepeated"]),
+                                observation(4,2)).playback)
+    }
+
+    func testReviewSharesOneInstantOnlyForCoincidentObservations() throws {
+        let track = try review(observation(1,0,["sampledAtMs":"50"]),
+                               observation(2,500,["source":"GNSS"]),observation(3,500,["source":"NETWORK"]),
+                               observation(4,60000,["longitude":"0.02"]))
+        XCTAssertTrue(track.receiptTimeline)
+        XCTAssertEqual(track.measured,4)
+        XCTAssertEqual(track.playback?.durationMs,60000)
+        XCTAssertEqual(track.lastStop(at: 500),2)
+        XCTAssertEqual(track.stops[1].source,"GNSS")
+        XCTAssertEqual(track.stops[2].source,"NETWORK")
+        XCTAssertNil(try review(observation(1,500),observation(2,500,["longitude":"0.005"])).playback)
+        let reversed = try review(observation(1,0,["sampledAtMs":"300"]),observation(2,100),
+                                  observation(3,200,["sampledAtMs":"100"]),observation(4,300))
+        XCTAssertEqual(reversed.sections,2)
+        XCTAssertEqual(reversed.playback?.durationMs,200)
+    }
+
     func testReviewSeparatesReceiptTimesFromSamplingTimes() throws {
         var reader = try InspectorTrack.Reader(capacity: 8)
         for n in 1...6 {
@@ -78,11 +124,11 @@ final class InspectorHistoryDatabaseTests: XCTestCase {
             }
         }
         let timed = try reader.finish()
-        XCTAssertFalse(timed.receiptTimeline)
+        XCTAssertTrue(timed.receiptTimeline)
         XCTAssertEqual(timed.retained, 6)
-        XCTAssertEqual(timed.measured, 2)
-        XCTAssertEqual(timed.stops.first?.timeMs, 50)
-        XCTAssertEqual(timed.playback?.durationMs, 10)
+        XCTAssertEqual(timed.measured, 6)
+        XCTAssertEqual(timed.stops.first?.timeMs, 200)
+        XCTAssertEqual(timed.playback?.durationMs, 1000)
     }
 
     func testPlaybackUsesRetainedRequestOrderAcrossPagesAndCutsMissingEdges() throws {

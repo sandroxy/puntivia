@@ -62,6 +62,53 @@ public final class InspectorHistoryDatabaseTest {
         assertTrue(track.distanceMeters > 200);
     }
 
+    private InspectorHistoryDatabase.Record observation(int seq, long received, String... options) {
+        Map<String,String> f = new HashMap<>();
+        f.put("session","a"); f.put("attempt","1"); f.put("sequence",String.valueOf(seq));
+        f.put("latitude","0"); f.put("longitude","0"); f.put("coordinateSystem","wgs84");
+        for (int i = 0; i < options.length; i += 2) f.put(options[i],options[i + 1]);
+        String outcome = f.remove("outcome");
+        return record("fix" + seq, received, outcome == null ? "fixAccepted" : outcome, f);
+    }
+
+    private InspectorTrack review(InspectorHistoryDatabase.Record... rows) {
+        InspectorTrack.Reader reader = new InspectorTrack.Reader(rows.length);
+        for (InspectorHistoryDatabase.Record row : rows) reader.accept(row);
+        return reader.finish();
+    }
+
+    @Test public void reviewAccountsForReplayCallbacksWithoutBreakingOrChangingTheClock() {
+        InspectorTrack track = review(observation(1, 1000, "sampledAtMs","100"),
+                observation(2, 1001, "outcome","sampleOutOfOrder"),
+                observation(3, 1002, "outcome","networkCacheReplay"),
+                observation(4, 1003, "outcome","sampleTimeRepeated"),
+                observation(5, 3200, "sampledAtMs","1600","longitude","0.02","source","GNSS"));
+        assertFalse(track.receiptTimeline);
+        assertEquals(5,track.retained);
+        assertEquals(2,track.measured);
+        assertEquals(1500,track.playback.durationMs);
+        assertTrue(track.playback.frameAt(750).interpolated);
+        assertNull(review(observation(1,0), observation(3,1,"outcome","sampleTimeRepeated"),
+                observation(4,2)).playback);
+    }
+
+    @Test public void reviewSharesOneInstantOnlyForCoincidentObservations() {
+        InspectorTrack track = review(observation(1,0,"sampledAtMs","50"),
+                observation(2,500,"source","GNSS"), observation(3,500,"source","NETWORK"),
+                observation(4,60000,"longitude","0.02"));
+        assertTrue(track.receiptTimeline);
+        assertEquals(4,track.measured);
+        assertEquals(60000,track.playback.durationMs);
+        assertEquals(2,track.lastStop(500));
+        assertEquals("GNSS",track.stops.get(1).source);
+        assertEquals("NETWORK",track.stops.get(2).source);
+        assertNull(review(observation(1,500),observation(2,500,"longitude","0.005")).playback);
+        InspectorTrack reversed = review(observation(1,0,"sampledAtMs","300"),
+                observation(2,100),observation(3,200,"sampledAtMs","100"),observation(4,300));
+        assertEquals(2,reversed.sections);
+        assertEquals(200,reversed.playback.durationMs);
+    }
+
     @Test public void reviewSeparatesReceiptTimesFromSamplingTimes() {
         InspectorTrack.Reader reader = new InspectorTrack.Reader(8);
         for (int n=1;n<=6;n++) {
@@ -80,11 +127,11 @@ public final class InspectorHistoryDatabaseTest {
             }
         }
         InspectorTrack timed = reader.finish();
-        assertFalse(timed.receiptTimeline);
+        assertTrue(timed.receiptTimeline);
         assertEquals(6,timed.retained);
-        assertEquals(2,timed.measured);
-        assertEquals(50,timed.stops.get(0).timeMs);
-        assertEquals(10,timed.playback.durationMs);
+        assertEquals(6,timed.measured);
+        assertEquals(200,timed.stops.get(0).timeMs);
+        assertEquals(1000,timed.playback.durationMs);
     }
 
     @Test public void playbackUsesRetainedRequestOrderAcrossPagesAndCutsMissingEdges() throws Exception {

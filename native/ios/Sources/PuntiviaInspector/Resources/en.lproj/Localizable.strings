@@ -1475,7 +1475,7 @@
 "history_fixes" = "Fixes";
 "history_delivered_count" = "Delivered fixes";
 "track_received" = "Received";
-"track_receipt_note" = "No sampling times were recorded. Playback follows receipt times. Intervals between deliveries may differ from travel times.";
+"track_receipt_note" = "Sampling times are missing for some or all fixes. Playback uses receipt times throughout. Delivery intervals can differ from travel times.";
 "track_empty" = "No observations are available for this request.";
 "track_untimed" = "Playback needs two consecutive fixes in one segment. Open linked observations to inspect individual fixes.";
 "track_sampled" = "Sampled";

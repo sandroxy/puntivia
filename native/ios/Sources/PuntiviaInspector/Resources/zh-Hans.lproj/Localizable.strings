@@ -1475,7 +1475,7 @@
 "history_fixes" = "交付";
 "history_delivered_count" = "交付结果";
 "track_received" = "接收时间";
-"track_receipt_note" = "本次未记录采样时间，按接收时间回看。接收间隔不代表移动用时。";
+"track_receipt_note" = "采样时间不完整，本次全程按接收时间回看。接收间隔不代表实际移动用时。";
 "track_empty" = "这次请求下没有可查看的定位记录。";
 "track_untimed" = "回看至少需要同一段内两个连续的实测点。可在关联定位记录中查看单个点。";
 "track_sampled" = "采样时间";

@@ -179,7 +179,7 @@
     <string name="pv_history_event_background">Background location mode is missing</string>
     <string name="pv_history_event_timeout_invalid">Location timeout is invalid</string>
     <string name="pv_track_received">Received</string>
-    <string name="pv_track_receipt_note">No sampling times were recorded. Playback follows receipt times. Intervals between deliveries may differ from travel times.</string>
+    <string name="pv_track_receipt_note">Sampling times are missing for some or all fixes. Playback uses receipt times throughout. Delivery intervals can differ from travel times.</string>
     <string name="pv_track_empty">No observations are available for this request.</string>
     <string name="pv_track_untimed">Playback needs two consecutive fixes in one segment. Open linked observations to inspect individual fixes.</string>
     <string name="pv_track_sampled">Sampled</string>
