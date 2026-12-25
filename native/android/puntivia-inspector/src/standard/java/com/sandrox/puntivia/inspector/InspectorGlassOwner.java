@@ -17,6 +17,7 @@ final class InspectorGlassOwner implements AutoCloseable {
         return dock;
     }
     InspectorDock tasks(InspectorViews ui, int count) { return new NativeStrip(ui, true); }
+    InspectorDock mapChoices(InspectorViews ui, int count, Window owner, View map) { return tasks(ui,count); }
     FrameLayout mapSurface(InspectorViews ui) { return new FrameLayout(ui.context); }
     void bindMapSurfaces(InspectorViews ui) {}
     void releaseMapSurfaces() {}

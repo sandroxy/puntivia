@@ -241,6 +241,12 @@ import PuntiviaMap
         do { try map.moveCamera(to: current,anchor: anchor) } catch { failure?(error) }
     }
 
+    func compare(_ filter: InspectorTrackProfile.Filter?, pair: InspectorTrackProfile.Pair?) {
+        trace.filter = filter
+        trace.pair = pair
+        trace.setNeedsDisplay()
+    }
+
     var playbackRate = 0 {
         didSet {
             if playbackRate == 0 && trace.visibility != 1 {
@@ -329,7 +335,59 @@ import PuntiviaMap
             if i == 0 || stops[i].section != stops[i-1].section { path.move(to: projected[i]) }
             else if projected[i] != projected[i-1] { path.addLine(to: projected[i]) }
         }
+        var filter: InspectorTrackProfile.Filter? {
+            didSet { if oldValue != filter { refreshMatches = true } }
+        }
+        var pair: InspectorTrackProfile.Pair?
+        private var refreshMatches = true
+        private let matches = UIBezierPath()
+
+        // Paths are projected once per camera/filter change. Moving the needle only paints one edge.
+        private func comparison(_ context: CGContext, profile: InspectorTrackProfile,
+                                filter: InspectorTrackProfile.Filter) {
+            func stroke(_ path: UIBezierPath, _ color: UIColor, _ width: CGFloat) {
+                color.setStroke()
+                path.lineWidth = width
+                path.stroke()
+            }
+            func dot(_ p: CGPoint, _ radius: CGFloat, _ color: UIColor) {
+                context.setFillColor(color.cgColor)
+                context.fillEllipse(in: CGRect(x: p.x-radius,y: p.y-radius,width: 2*radius,height: 2*radius))
+            }
+            stroke(whole,edge,4)
+            stroke(whole,line.withAlphaComponent(0.6),2)
+            if !gaps.isEmpty { stroke(gaps,line.withAlphaComponent(0.6),1.5) }
+            if filter != .all {
+                if refreshMatches {
+                    matches.removeAllPoints()
+                    matches.lineCapStyle = .round
+                    for p in profile.series(filter).pairs {
+                        let a = projected[p.end-1], b = projected[p.end]
+                        if a == b { continue }
+                        matches.move(to: a)
+                        matches.addLine(to: b)
+                    }
+                    refreshMatches = false
+                }
+                stroke(matches,InspectorTrackPlot.tint(for:filter).withAlphaComponent(0.6),2.6)
+            }
+            guard let pair else { return }
+            let a = projected[pair.end-1], b = projected[pair.end]
+            let color = InspectorTrackPlot.tint(for:pair.comparison)
+            span.removeAllPoints()
+            span.move(to: a)
+            span.addLine(to: b)
+            stroke(span,edge,7)
+            stroke(span,color,4)
+            if hypot(a.x-b.x,a.y-b.y) > 19 {
+                dot(a,8,edge); dot(a,6.5,color); dot(a,4,edge)
+            }
+            dot(b,18,color.withAlphaComponent(0.2))
+            dot(b,10,edge); dot(b,7,color); dot(b,3,edge)
+        }
+
         func project(_ host: InspectorTrackMap, on map: PuntiviaMap) throws -> Bool {
+            refreshMatches = true
             dirty = true
             projected.removeAll(keepingCapacity: true)
             whole.removeAllPoints()
@@ -397,6 +455,10 @@ import PuntiviaMap
             let cursor: CGPoint
             do {
                 if dirty, try !project(host, on: map) { return }
+                if let filter, let context = UIGraphicsGetCurrentContext() {
+                    comparison(context,profile: host.track.profile,filter: filter)
+                    return
+                }
                 if estimated {
                     guard let p = try map.screenPosition(of: current) else { return }
                     cursor = p

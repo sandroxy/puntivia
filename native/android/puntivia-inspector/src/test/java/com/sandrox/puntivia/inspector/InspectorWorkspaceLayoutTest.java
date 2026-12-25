@@ -88,6 +88,72 @@ public final class InspectorWorkspaceLayoutTest {
         }
     }
 
+    @Test public void trackUnknownSourceHasItsOwnToneInBothAppearances() {
+        try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
+            Host host = lifecycle.get();
+            for (int mode : new int[]{android.content.res.Configuration.UI_MODE_NIGHT_NO,
+                    android.content.res.Configuration.UI_MODE_NIGHT_YES}) {
+                var config = new android.content.res.Configuration();
+                config.uiMode = mode;
+                InspectorViews ui = new InspectorViews(host.createConfigurationContext(config),host.ui.accent);
+                int unknown = InspectorTrackPlot.tint(ui,null);
+                assertNotEquals(unknown,InspectorTrackPlot.tint(ui,InspectorTrackProfile.Filter.CHANGED));
+                assertNotEquals(unknown,InspectorTrackPlot.tint(ui,InspectorTrackProfile.Filter.SAME));
+            }
+        }
+    }
+
+    @Test public void narrowTrackAnalysisFitsEveryDigitAndUsesOneLegendSize() {
+        try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
+            Host host = lifecycle.get();
+            InspectorTrack.Reader reader = new InspectorTrack.Reader(250);
+            for (int n=1;n<=246;n++) {
+                var fields = new java.util.HashMap<String,String>();
+                fields.put("session","session");
+                fields.put("attempt","1");
+                fields.put("sequence",String.valueOf(n));
+                fields.put("coordinateSystem","wgs84");
+                fields.put("latitude","0");
+                fields.put("longitude",n==122 ? "0.00734" : "0");
+                fields.put("source",n==122 ? "WIFI" : "NETWORK");
+                fields.put("nativeCode","161");
+                reader.accept(new InspectorHistoryDatabase.Record("f"+n,n*700L,"fixAccepted",
+                        fields,Collections.emptyMap(),Collections.emptyMap()));
+            }
+            InspectorTrack data = reader.finish();
+            for (var locale : new java.util.Locale[]{java.util.Locale.ENGLISH,java.util.Locale.SIMPLIFIED_CHINESE}) {
+                var config = new android.content.res.Configuration();
+                config.setLocale(locale);
+                config.fontScale = 1.3f;
+                InspectorViews ui = new InspectorViews(host.createConfigurationContext(config),host.ui.accent);
+                var panel = new InspectorTrackAnalysis(ui,data,new InspectorHistoryText(host),(filter,pair,seek) -> {},() -> {});
+                panel.enter(122);
+                for (int width : new int[]{248,268,308,338,362}) {
+                    panel.measure(View.MeasureSpec.makeMeasureSpec(ui.dp(width+32),View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.UNSPECIFIED);
+                    panel.layout(0,0,panel.getMeasuredWidth(),panel.getMeasuredHeight());
+                    TextView first = panel.findViewWithTag("puntivia.trackFilter0");
+                    for (String id : new String[]{"Filter0","Filter1","Filter2","PairInfo","Peak","PairLabels"}) {
+                        TextView item = panel.findViewWithTag("puntivia.track"+id);
+                        if (id.startsWith("Filter")) assertEquals(first.getTextSize(),item.getTextSize(),0);
+                        String title = item.getText().toString();
+                        assertTrue(title,item.getTextSize()>=ui.dp(9));
+                        assertTrue(title,item.getLayout().getLineCount()<=item.getMaxLines());
+                        assertTrue(title,item.getLayout().getHeight()<=item.getHeight()+1);
+                        if (id.equals("PairLabels")) {
+                            assertTrue(title,title.contains(ui.s(R.string.pv_track_network_unspecified)));
+                            assertTrue(title,title.contains("Wi-Fi"));
+                        }
+                        for (String line : title.split("\n")) {
+                            assertTrue(title,item.getPaint().measureText(line) <= item.getWidth()
+                                    -item.getPaddingLeft()-item.getPaddingRight()+1);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     @Test public void narrowTrackReadoutFitsLargeTypeWithoutMovingTheClocks() {
         try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
             Host host = lifecycle.get();

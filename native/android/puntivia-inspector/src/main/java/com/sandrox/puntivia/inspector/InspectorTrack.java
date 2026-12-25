@@ -18,10 +18,10 @@ final class InspectorTrack {
     static final class Stop {
         final GeoPoint coordinate;
         final long timeMs, progressMs;
-        final int section;
+        final int section, report;
         final boolean gapBefore;
         final Double accuracy;
-        final String source;
+        final String source, nativeCode;
         Stop(GeoPoint point, long time, long progress, int section, Fix fix, boolean gapBefore) {
             this.gapBefore = gapBefore;
             coordinate = point;
@@ -30,6 +30,8 @@ final class InspectorTrack {
             this.section = section;
             accuracy = fix.accuracy;
             source = fix.source;
+            nativeCode = fix.nativeCode;
+            report = fix.report;
         }
     }
     final List<Stop> stops;
@@ -44,6 +46,7 @@ final class InspectorTrack {
     }
     private final Repeat[] repeats;
     final boolean singlePlace;
+    final InspectorTrackProfile profile;
 
     private static boolean same(GeoPoint a, GeoPoint b) {
         return a.coordinateSystem == b.coordinateSystem && a.latitude == b.latitude && a.longitude == b.longitude;
@@ -121,6 +124,7 @@ final class InspectorTrack {
             a = b;
         }
         singlePlace = one;
+        profile = new InspectorTrackProfile(stops);
     }
 
     // Buffer only playback fields. The last retained fix can change the clock for the entire request.
@@ -128,11 +132,13 @@ final class InspectorTrack {
         final GeoPoint point;
         final Long sampled;
         final long received;
-        final String source, building, floor;
+        final int report;
+        final String source, nativeCode, building, floor;
         final Double accuracy;
         final Link link;
 
-        Fix(Map<String,String> f, long received, Link link) {
+        Fix(Map<String,String> f, long received, Link link, int report) {
+            this.report = report;
             CoordinateSystem system = null;
             for (CoordinateSystem value : CoordinateSystem.values())
                 if (value.identifier.equals(f.get("coordinateSystem"))) system = value;
@@ -143,6 +149,7 @@ final class InspectorTrack {
             this.received = received;
             this.link = link;
             source = f.get("source");
+            nativeCode = f.get("nativeCode");
             building = f.get("buildingID");
             floor = f.get("floor");
             accuracy = f.containsKey("accuracyMeters") ? Double.valueOf(f.get("accuracyMeters")) : null;
@@ -195,7 +202,7 @@ final class InspectorTrack {
             if (!f.containsKey("latitude") || !f.containsKey("longitude")) { markGap(); return; }
             if (!f.containsKey("coordinateSystem")) { pending = Link.SEPARATE; return; }
             if (fixes.size() >= capacity) throw new LocationProblem("capacityReached","track","Track capacity reached");
-            Fix fix = new Fix(f, row.receivedAtMs, pending);
+            Fix fix = new Fix(f, row.receivedAtMs, pending, retained);
             fixes.add(fix);
             if (fix.sampled == null) receiptTimeline = true;
             pending = Link.CONTINUOUS;

@@ -27,6 +27,9 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
     private final LinearLayout frame;
     private TextView clock, stamp, rate, distance, mapError;
     private InspectorTrackReadout readout;
+    private InspectorDock modes;
+    private InspectorTrackAnalysis analysis;
+    private LinearLayout controls;
     private ImageView play, previous, next, follow;
     private InspectorTrackMap surface;
     private InspectorTrackRuler ruler;
@@ -131,14 +134,24 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
         frame.addView(area,new LinearLayout.LayoutParams(wide ? 0 : -1,wide ? -1 : 0,1));
         View close = back();
         area.addView(close,floating(Gravity.TOP|Gravity.LEFT,12));
-        LinearLayout title = u.column();
-        title.setGravity(Gravity.CENTER);
-        title.setBackground(u.shape(u.dock,22,false));
-        title.setPadding(u.dp(18),u.dp(5),u.dp(18),u.dp(5));
-        title.addView(InspectorOptics.title(u,u.s(pv_track_review),18));
-        FrameLayout.LayoutParams titleFrame = new FrameLayout.LayoutParams(-2,u.dp(44),Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+        modes = u.glassOwner == null ? new InspectorDock(u) : u.glassOwner.mapChoices(u,2,getWindow(),surface);
+        modes.setTag("puntivia.trackModes");
+        for (int mode = 0;mode<2;mode++) {
+            boolean show = mode==1;
+            TextView tab = label(13,u.dockText,true);
+            tab.setText(show ? pv_track_analysis : pv_track_replay);
+            tab.setMaxLines(1);
+            if (Build.VERSION.SDK_INT>=26)
+                tab.setAutoSizeTextTypeUniformWithConfiguration(u.dp(10),Math.max(u.dp(13),Math.round(tab.getTextSize())),
+                        1,android.util.TypedValue.COMPLEX_UNIT_PX);
+            u.markAction(tab,show ? "trackAnalysis" : "trackReplay");
+            tab.setOnClickListener(v -> showAnalysis(show));
+            modes.addView(tab,new LinearLayout.LayoutParams(0,-1,1));
+        }
+        selectMode(0);
+        FrameLayout.LayoutParams titleFrame = new FrameLayout.LayoutParams(u.dp(202),u.dp(44),Gravity.TOP|Gravity.CENTER_HORIZONTAL);
         titleFrame.topMargin = u.dp(14);
-        area.addView(title,titleFrame);
+        area.addView(modes,titleFrame);
         View full = icon("trackFull",pv_track_full,R.drawable.pv_track_full,false,() -> {
             setFollow(false); surface.overview();
         });
@@ -151,7 +164,12 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
             Rect control = new Rect();
             follow.getHitRect(control);
             control.offset(left, top);
-            int toolbar = Math.max(close.getBottom(), Math.max(title.getBottom(), full.getBottom()));
+            int available = Math.min(u.dp(202),Math.max(0,v.getWidth()-u.dp(138)));
+            if (titleFrame.width != available) {
+                titleFrame.width = available;
+                modes.setLayoutParams(titleFrame);
+            }
+            int toolbar = Math.max(close.getBottom(), Math.max(modes.getBottom(), full.getBottom()));
             surface.viewport(new InspectorTrackFraming(new Rect(left,top,right,bottom), top + toolbar,
                     control, wide, v.getResources().getDisplayMetrics().density));
         });
@@ -168,10 +186,19 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(wide ? width : -1,wide ? -1 : -2);
         lp.setMargins(u.dp(10),wide ? u.dp(8) : 0,u.dp(10),u.dp(8));
         frame.addView(panel,lp);
-        LinearLayout controls = u.column();
+        FrameLayout content = new FrameLayout(u.context);
+        panel.addView(content,new FrameLayout.LayoutParams(-1,-2));
+        controls = u.column();
         controls.setGravity(Gravity.CENTER_VERTICAL);
         controls.setPadding(u.dp(16),u.dp(15),u.dp(16),u.dp(16));
-        panel.addView(controls,new FrameLayout.LayoutParams(-1,-2));
+        // Both faces contribute to measurement so changing modes preserves the borrowed camera.
+        content.addView(controls,new FrameLayout.LayoutParams(-1,-1));
+        analysis = new InspectorTrackAnalysis(u,track,history,(filter,pair,seek) -> {
+            if (seek && pair != null) sample(pair.end);
+            surface.compare(filter,pair);
+        },this::comparisonDetails);
+        content.addView(analysis,new FrameLayout.LayoutParams(-1,-1));
+        analysis.setVisibility(View.INVISIBLE);
 
         int etch = InspectorOptics.etch(u);
         LinearLayout line = u.row();
@@ -223,6 +250,32 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
         controls.addView(line);
         surface.open();
         sample(0);
+    }
+
+    private void selectMode(int index) {
+        for (int i=0;i<modes.getChildCount();i++) {
+            TextView tab = (TextView)modes.getChildAt(i);
+            tab.setSelected(i==index);
+            tab.setTextColor(i==index ? u.palette.selectedInk : u.dockText);
+        }
+        modes.select(index);
+    }
+
+    private void showAnalysis(boolean show) {
+        if ((analysis.getVisibility() == View.VISIBLE)==show) return;
+        pause();
+        selectMode(show ? 1 : 0);
+        controls.setVisibility(show ? View.INVISIBLE : View.VISIBLE);
+        analysis.setVisibility(show ? View.VISIBLE : View.INVISIBLE);
+        if (show) analysis.enter(estimated ? index+1 : index);
+        else surface.compare(null,null);
+    }
+
+    private void comparisonDetails() {
+        InspectorSheet sheet = new InspectorSheet(u,u.s(pv_track_pair_info));
+        analysis.readings(text -> line(sheet,text,15,InspectorOptics.etch(u),true),
+                text -> line(sheet,text,14,u.ink,false),text -> line(sheet,text,14,u.sub,false));
+        presentSheet(sheet);
     }
 
     private void showMapError(LocationProblem error) {
@@ -327,6 +380,10 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
         if (track.receiptTimeline) line(sheet,u.s(pv_track_receipt_note),14,etch,false);
         line(sheet,u.s(track.singlePlace ? pv_track_same_track : pv_track_note),14,u.sub,false);
         if (track.hasGaps) line(sheet,u.s(pv_track_gap_note),14,u.sub,false);
+        presentSheet(sheet);
+    }
+
+    private void presentSheet(InspectorSheet sheet) {
         details = sheet.dialog;
         sheet.onDismiss(() -> { if (details == sheet.dialog) details = null; });
         sheet.show();
@@ -416,6 +473,7 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
         pause();
         if (details != null) details.dismiss();
         if (withdrawal != null) withdrawal.close();
+        if (modes != null) modes.close();
         if (surface != null) surface.close();
         if (host.trackPlayer == this) host.trackPlayer = null;
         super.onStop();

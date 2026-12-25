@@ -179,6 +179,13 @@ final class InspectorTrackMap extends FrameLayout {
         }
     }
 
+    void compare(InspectorTrackProfile.Filter filter, InspectorTrackProfile.Pair pair) {
+        if (trace.filter != filter) trace.refreshMatches = true;
+        trace.filter = filter;
+        trace.pair = pair;
+        trace.invalidate();
+    }
+
     private int playbackRate;
     void setPlaybackRate(int rate) {
         boolean motion = android.os.Build.VERSION.SDK_INT >= 26
@@ -326,7 +333,47 @@ final class InspectorTrackMap extends FrameLayout {
             if (estimated) c.drawLine(last.x, last.y, cursor.x, cursor.y, paint);
         }
 
+        private InspectorTrackProfile.Filter filter;
+        private InspectorTrackProfile.Pair pair;
+        private final Path matches = new Path(), focus = new Path();
+        private boolean refreshMatches = true;
+
+        // Paths are projected once per camera/filter change. Moving the needle only paints one edge.
+        private void comparison(Canvas c) {
+            stroke(c,whole,edge,4);
+            stroke(c,whole,(line & 0xffffff) | 0x99000000,2);
+            if (!gaps.isEmpty()) stroke(c,gaps,(line & 0xffffff) | 0x99000000,1.5f);
+            if (filter != InspectorTrackProfile.Filter.ALL) {
+                if (refreshMatches) {
+                    matches.rewind();
+                    for (InspectorTrackProfile.Pair p : track.profile.series(filter).pairs) {
+                        Point a = projected[p.end-1], b = projected[p.end];
+                        if (a.equals(b)) continue;
+                        matches.moveTo(a.x,a.y);
+                        matches.lineTo(b.x,b.y);
+                    }
+                    refreshMatches = false;
+                }
+                int tone = InspectorTrackPlot.tint(host.ui,filter);
+                stroke(c,matches,(tone & 0xffffff) | 0x98000000,2.6f);
+            }
+            if (pair == null) return;
+            Point a = projected[pair.end-1], b = projected[pair.end];
+            int color = InspectorTrackPlot.tint(host.ui,pair.comparison);
+            focus.rewind();
+            focus.moveTo(a.x,a.y);
+            focus.lineTo(b.x,b.y);
+            stroke(c,focus,edge,7);
+            stroke(c,focus,color,4);
+            if (Math.hypot((double)a.x-b.x,(double)a.y-b.y) > 19*d) {
+                dot(c,a,8,edge); dot(c,a,6.5f,color); dot(c,a,4,edge);
+            }
+            dot(c,b,18,(color & 0xffffff) | 0x34000000);
+            dot(c,b,10,edge); dot(c,b,7,color); dot(c,b,3,edge);
+        }
+
         private boolean project() {
+            refreshMatches = true;
             dirty = true;
             whole.rewind();
             gaps.rewind();
@@ -353,6 +400,7 @@ final class InspectorTrackMap extends FrameLayout {
                     if (active) InspectorTrackMap.this.post(checkProjection);
                     return;
                 }
+                if (filter != null) { comparison(c); return; }
                 cursor = estimated ? map.screenPosition(current) : projected[index];
                 if (cursor == null) return;
             } catch (LocationProblem error) { post(() -> failure.accept(error)); return; }

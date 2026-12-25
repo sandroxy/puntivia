@@ -31,11 +31,15 @@ final class InspectorGlassOwner implements AutoCloseable {
     }
 
     InspectorDock create(InspectorViews ui) {
-        return new OpticalDock(ui, session, window, ui.tab.length, false);
+        return new OpticalDock(ui, session, window, ui.tab.length, false, ui.scene, true);
     }
 
     InspectorDock tasks(InspectorViews ui, int count) {
-        return new OpticalDock(ui, session, window, count, true);
+        return new OpticalDock(ui, session, window, count, true, ui.paper, false);
+    }
+
+    InspectorDock mapChoices(InspectorViews ui, int count, Window owner, View map) {
+        return new OpticalDock(ui, session, owner, count, true, map, true);
     }
 
     FrameLayout mapSurface(InspectorViews ui) {
@@ -64,11 +68,12 @@ final class InspectorGlassOwner implements AutoCloseable {
     private static final class OpticalDock extends InspectorDock {
         private final GlassSelection material;
         private boolean closed;
-        OpticalDock(InspectorViews ui, GlassSession session, Window window, int count, boolean inline) {
+        OpticalDock(InspectorViews ui, GlassSession session, Window window, int count, boolean inline,
+                    View background, boolean texture) {
             super(ui);
             // The scene excludes this dock. Fluvetro checks the map texture's window,
             // protection, hardware layer and first buffer again before each recording.
-            ViewBackdrop backdrop = new ViewBackdrop(inline ? ui.paper : ui.scene, window, ui.canvas, !inline);
+            ViewBackdrop backdrop = new ViewBackdrop(background, window, ui.canvas, texture);
             material = new GlassSelection(this, session, backdrop,
                     new GlassAppearance(ui.dark, ui.dockText, ui.palette.selectedInk),
                     count, inline, this::drawLabel);

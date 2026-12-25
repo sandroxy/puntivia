@@ -1,0 +1,240 @@
+package com.sandrox.puntivia.inspector;
+
+import android.animation.ValueAnimator;
+import android.graphics.*;
+import android.os.Bundle;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
+import java.util.function.IntConsumer;
+
+import static com.sandrox.puntivia.inspector.InspectorTrackProfile.*;
+import static com.sandrox.puntivia.inspector.R.string.*;
+
+/** A common time and distance scale for the three source comparisons. */
+final class InspectorTrackPlot extends View {
+    private final InspectorTrack track;
+    private final InspectorViews u;
+    private final IntConsumer choose;
+    private final float d;
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final long duration;
+    private final String start, end;
+    private Series series;
+    private Filter filter = Filter.ALL;
+    private int selection = -1, width;
+    private float span, base, light;
+    private int[] bins, contextBins, cuts;
+    private String elapsed;
+    private final ValueAnimator fade = ValueAnimator.ofFloat(1,0);
+
+    InspectorTrackPlot(InspectorViews u, InspectorTrack track, IntConsumer choose) {
+        super(u.context);
+        this.u = u;
+        this.track = track;
+        this.choose = choose;
+        d = getResources().getDisplayMetrics().density;
+        duration = track.playback.durationMs;
+        series = track.profile.all;
+        start = InspectorTrackRuler.elapsed(0,duration);
+        end = InspectorTrackRuler.elapsed(duration,duration);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        paint.setTextSize(11*d);
+        paint.setFontFeatureSettings("tnum");
+        setTag("puntivia.trackPlot");
+        setFocusable(true);
+        fade.setDuration(200);
+        fade.addUpdateListener(a -> { light = (float)a.getAnimatedValue(); invalidate(); });
+    }
+
+    void display(Filter filter, int index, String reading) {
+        if (this.filter != filter) {
+            this.filter = filter;
+            series = track.profile.series(filter);
+            if (contextBins != null) bins = filter == Filter.ALL ? contextBins : series.columns(width,duration);
+        }
+        selection = index;
+        setEnabled(index >= 0);
+        elapsed = index < 0 ? "" : InspectorTrackRuler.elapsed(series.pairs.get(index).progressMs,duration);
+        setContentDescription(u.s(pv_track_pair_seek)+" · "+reading);
+        invalidate();
+    }
+
+    @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+        span = Math.max(1,w/d-16);
+        width = Math.round(span);
+        contextBins = track.profile.all.columns(width,duration);
+        bins = filter == Filter.ALL ? contextBins : series.columns(width,duration);
+        base = h/d-29;
+        cuts = new int[width+1];
+        for (int i : track.cuts) {
+            InspectorTrack.Stop s = track.stops.get(i);
+            int x = (int)Math.round((double)s.progressMs/duration*width);
+            cuts[x] = Math.max(cuts[x],s.gapBefore ? 1 : 2);
+        }
+    }
+
+    @Override public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
+        super.onInitializeAccessibilityNodeInfo(info);
+        info.setClassName(android.widget.SeekBar.class.getName());
+        if (!isEnabled()) return;
+        info.setScrollable(true);
+        if (selection > 0) info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD);
+        if (selection+1 < series.pairs.size()) info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD);
+    }
+
+    @Override public boolean performAccessibilityAction(int action, Bundle args) {
+        if (isEnabled() && action == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD && selection > 0) {
+            choose.accept(selection-1);
+            return true;
+        }
+        if (isEnabled() && action == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD && selection+1 < series.pairs.size()) {
+            choose.accept(selection+1);
+            return true;
+        }
+        return super.performAccessibilityAction(action,args);
+    }
+
+    private void pick(MotionEvent event) {
+        int x = Math.max(0,Math.min(width,Math.round(event.getX()/d-8)));
+        // Above the baseline a near miss on a thin stem should not land on a zero next to it.
+        float y = event.getY()/d;
+        if (base-y>7) {
+            for (int r=0; r<=6; r++) {
+                if (x>=r && hits(x-r,y)) { choose.accept(bins[x-r]); return; }
+                if (x+r<=width && hits(x+r,y)) { choose.accept(bins[x+r]); return; }
+            }
+        }
+        for (int r=0; r<=Math.max(x,width-x); r++) {
+            if (x>=r && bins[x-r]>=0) { choose.accept(bins[x-r]); return; }
+            if (x+r<=width && bins[x+r]>=0) { choose.accept(bins[x+r]); return; }
+        }
+    }
+
+    private boolean hits(int x,float y) {
+        return bins[x]>=0 && level(series.pairs.get(bins[x]))<=y+6;
+    }
+
+    @Override public boolean onTouchEvent(MotionEvent event) {
+        if (!isEnabled()) return false;
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                getParent().requestDisallowInterceptTouchEvent(true);
+                fade.cancel();
+                light = 1;
+                pick(event);
+                invalidate();
+                break;
+            case MotionEvent.ACTION_MOVE: pick(event); break;
+            case MotionEvent.ACTION_UP:
+                pick(event);
+                performClick();
+                fade.start();
+                break;
+            case MotionEvent.ACTION_CANCEL: fade.start(); break;
+        }
+        return true;
+    }
+
+    @Override public boolean performClick() { super.performClick(); return true; }
+
+    @Override protected void onDetachedFromWindow() {
+        fade.cancel();
+        light = 0;
+        super.onDetachedFromWindow();
+    }
+
+    private static int alpha(int rgb, int value) { return (rgb & 0xffffff) | (value<<24); }
+    // The map and plot share the same key. Missing labels cannot imply agreement.
+    static int tint(InspectorViews u, Filter filter) {
+        if (filter == null) return u.sub;
+        if (filter == Filter.CHANGED) return u.dark ? 0xffffc086 : 0xff994215;
+        if (filter == Filter.SAME) return u.dark ? 0xffa2edf0 : 0xff00606e;
+        return InspectorOptics.etch(u);
+    }
+    private float level(Pair p) {
+        double maximum = track.profile.all.maximum();
+        return base-(maximum > 0 ? (float)(p.meters/maximum)*(base-9) : 0);
+    }
+    private void line(Canvas c,float x,float y,float x2,float y2,float weight,int color) {
+        paint.setColor(color);
+        paint.setStrokeWidth(weight*d);
+        c.drawLine(x*d,y*d,x2*d,y2*d,paint);
+    }
+    private void dot(Canvas c,float x,float y,float radius,int color) {
+        paint.setColor(color);
+        c.drawCircle(x*d,y*d,radius*d,paint);
+    }
+    private void stamp(Canvas c,String text,float anchor,int color) {
+        paint.setColor(color);
+        c.drawText(text,(getWidth()-paint.measureText(text))*anchor,getHeight()-paint.descent(),paint);
+    }
+    private void plot(Canvas c,int[] bins,Series values,boolean muted) {
+        for (int offset=0;offset<bins.length;offset++) {
+            if (bins[offset]<0) continue;
+            Pair p = values.pairs.get(bins[offset]);
+            float x = 8+offset, y = level(p);
+            int tone = muted ? alpha(u.sub,43) : tint(u,p.comparison);
+            if (p.meters>0) {
+                if (muted) { line(c,x,base,x,y,1,tone); continue; }
+                line(c,x,base,x,y,1.25f,alpha(tone,209));
+                line(c,x,y+(base-y)*.6f,x,y,1.6f,tone);
+                line(c,x,base,x,y,4,alpha(tone,20));
+                dot(c,x,y,3.7f,alpha(tone,33));
+                dot(c,x,y,1.85f,tone);
+            } else dot(c,x,base,muted ? 0.7f : 1.25f,tone);
+        }
+    }
+    @Override protected void onDraw(Canvas c) {
+        if (bins==null) return;
+        boolean flat = track.profile.all.maximum()==0;
+        for (int n=1;!flat && n<=3;n++) {
+            float y = base-(base-9)*n/3;
+            for (float x=8;x<8+span;x+=5) line(c,x,y,x+1,y,0.6f,alpha(u.sub,61));
+        }
+        line(c,8,base,8+span,base,0.8f,alpha(u.sub,115));
+        for (int n=0;n<=60;n++) {
+            float x=8+span*n/60;
+            line(c,x,base+3,x,base+(n%10==0 ? 10 : n%5==0 ? 7 : 5),0.7f,alpha(u.sub,n%10==0 ? 199 : 107));
+        }
+        for (int n=0;n<cuts.length;n++) {
+            if (cuts[n]==0) continue;
+            float x=n+8;
+            if (cuts[n]==1) {
+                line(c,x-2,base-5,x-2,base-11,1.4f,u.ink);
+                line(c,x+2,base-5,x+2,base-11,1.4f,u.ink);
+            } else {
+                line(c,x-3,base-5,x,base-11,1.4f,u.ink);
+                line(c,x+1,base-5,x+4,base-11,1.4f,u.ink);
+            }
+        }
+        if (flat && selection>=0) {
+            String description = u.s(pv_track_all_equal);
+            paint.setColor(u.sub);
+            paint.setTextSize(13*d);
+            c.drawText(description,(getWidth()-paint.measureText(description))/2,
+                    (base*d-paint.ascent()-paint.descent())/2,paint);
+            paint.setTextSize(11*d);
+        }
+        if (filter!=Filter.ALL) plot(c,contextBins,track.profile.all,true);
+        plot(c,bins,series,false);
+        stamp(c,start,0,u.sub);
+        stamp(c,end,1,u.sub);
+        if (selection<0) return;
+        Pair p = series.pairs.get(selection);
+        float x = 8+span*p.progressMs/duration, y = level(p);
+        int tone = tint(u,p.comparison);
+        if (light>0) {
+            for (int n=28;n>0;n--) line(c,x,0,x,base+8,2*n,alpha(tone,Math.round(2*light)));
+        }
+        line(c,x,flat ? base-14 : 4,x,base+9,1,alpha(tone,190));
+        line(c,x,base,x,y,2.3f,tone);
+        for (int r=14;r>5;r--) dot(c,x,y,r,alpha(tone,(15-r)*3));
+        dot(c,x,y,5.2f,tone);
+        dot(c,x,y,3.1f,u.pane);
+        dot(c,x,y,1.5f,tone);
+        line(c,x-3,base+10,x+3,base+10,2,tone);
+        stamp(c,elapsed,0.5f,tone);
+    }
+}

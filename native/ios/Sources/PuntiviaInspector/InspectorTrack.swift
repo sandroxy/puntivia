@@ -13,7 +13,7 @@ struct InspectorTrack {
     struct Stop {
         let coordinate: GeoPoint
         let timeMs, progressMs: Int64
-        let section: Int
+        let section, report: Int
         let gapBefore: Bool
         let source: String?
         let accuracy: Double?
@@ -26,13 +26,14 @@ struct InspectorTrack {
     /// Presentation only. Identical reports do not prove that the device stayed still.
     private let repeats: [ClosedRange<Int>?]
     let singlePlace: Bool
+    let profile: InspectorTrackProfile
 
     private static func same(_ a: GeoPoint, _ b: GeoPoint) -> Bool {
         a.coordinateSystem == b.coordinateSystem && a.latitude == b.latitude && a.longitude == b.longitude
     }
 
     private init(playback: TrackPlayback?, receiptTimeline: Bool, retained: Int, sections: Int,
-                 distanceMeters: Double?, stops: [Stop]) {
+                 distanceMeters: Double?, stops: [Stop]) throws {
         self.playback = playback
         self.receiptTimeline = receiptTimeline
         self.retained = retained
@@ -57,6 +58,7 @@ struct InspectorTrack {
         }
         repeats = groups
         singlePlace = one
+        profile = try InspectorTrackProfile(stops)
     }
 
     func repeated(at index: Int, between: Bool) -> ClosedRange<Int>? {
@@ -81,6 +83,7 @@ struct InspectorTrack {
     private struct Fix {
         let coordinate: GeoPoint
         let sampled: Int64?
+        let report: Int
         let received: Int64
         let source, building, floor: String?
         let accuracy: Double?
@@ -134,7 +137,7 @@ struct InspectorTrack {
                 return ms
             }
             let coordinate = try GeoPoint(latitude: latitude, longitude: longitude, coordinateSystem: system)
-            fixes.append(Fix(coordinate: coordinate, sampled: sampled, received: row.receivedAtMs,
+            fixes.append(Fix(coordinate: coordinate, sampled: sampled, report: retained, received: row.receivedAtMs,
                              source: f["source"], building: f["buildingID"], floor: f["floor"],
                              accuracy: f["accuracyMeters"].flatMap(Double.init), link: pending))
             if sampled == nil { receiptTimeline = true }
@@ -204,13 +207,13 @@ struct InspectorTrack {
                         // A non-playable singleton between segments rules out a direct connector.
                         let gap = previousIndex == index - 1 && k == heads[index] && gaps.contains(index)
                         stops.append(Stop(coordinate: sample.coordinate, timeMs: time, progressMs: elapsed,
-                                          section: section, gapBefore: gap, source: fix.source, accuracy: fix.accuracy))
+                                          section: section, report: fix.report, gapBefore: gap, source: fix.source, accuracy: fix.accuracy))
                     }
                     previousIndex = index
                     previousTime = time
                 }
             }
-            return InspectorTrack(playback: analysis.durationMs == nil ? nil : try TrackPlayback(analysis),
+            return try InspectorTrack(playback: analysis.durationMs == nil ? nil : try TrackPlayback(analysis),
                                   receiptTimeline: receiptTimeline || fixes.isEmpty, retained: retained,
                                   sections: segments.count, distanceMeters: analysis.distanceMeters, stops: stops)
         }

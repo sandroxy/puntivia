@@ -79,7 +79,9 @@ import PuntiviaLocation
     }
     private let canvas = Controls(), panel = UIScrollView()
     private let face = InspectorOpticalSurface(.face, radius: 23)
-    private let heading = UILabel(), mapError = UILabel()
+    private let heading = InspectorDock(), mapError = UILabel()
+    private let palette: InspectorPalette
+    private lazy var analysis = InspectorTrackAnalysis(track:track,duration:player.durationMs,t:t)
     private let stamp = UILabel(), length = UILabel(), clock = UILabel(), distance = UILabel()
     private let readout: InspectorTrackReadout
     private lazy var back = action("Back","back","chevron.down") { $0.dismiss(animated: true) }
@@ -103,6 +105,7 @@ import PuntiviaLocation
         runtime = owner.runtime
         home = owner.mapScreen
         t = owner.copy
+        palette = owner.display.palette
         history = InspectorHistoryText(t: owner.copy)
         super.init(nibName: nil, bundle: nil)
     }
@@ -184,15 +187,8 @@ import PuntiviaLocation
         }
         view.insertSubview(surface, at: 0)
         for item in [heading,full,target,mapError] { canvas.addSubview(item) }
-        heading.text = t("track_review")
-        heading.font = InspectorStyle.display(18,chinese: t.usesChineseLabels)
-        heading.textColor = .pvInk
-        heading.backgroundColor = .pvGlassSolid
-        heading.textAlignment = .center
-        heading.layer.cornerRadius = 22
-        heading.clipsToBounds = true
-        heading.adjustsFontSizeToFitWidth = true
-        heading.minimumScaleFactor = 0.6
+        configureMode(0)
+        heading.commit = { [weak self] in self?.showAnalysis($0 == 1) }
         mapError.backgroundColor = .pvPane
         mapError.textColor = .pvBad
         mapError.textAlignment = .center
@@ -216,6 +212,14 @@ import PuntiviaLocation
         for button in [info,previous,play,nextPoint,rate] { panel.addSubview(button) }
         panel.addSubview(ruler)
         panel.addSubview(readout)
+        analysis.isHidden = true
+        analysis.change = { [weak self] filter, pair, seek in
+            guard let self else { return }
+            if seek, let pair { self.sample(pair.end) }
+            self.surface?.compare(filter,pair:pair)
+        }
+        analysis.inspect = { [weak self] in self?.comparisonDetails() }
+        panel.addSubview(analysis)
         for label in [length,distance] { label.textAlignment = .right }
         stamp.textColor = .pvEtch
         stamp.font = InspectorStyle.text(12,.semibold)
@@ -258,7 +262,7 @@ import PuntiviaLocation
                               height: wide ? safe.height : base.minY-safe.minY)
         surface.frame = view.bounds
         let width = canvas.bounds.width
-        let titleWidth = min(max(0,width-138),heading.intrinsicContentSize.width+36)
+        let titleWidth = min(max(0,width-138),202)
         heading.frame = CGRect(x:(width-titleWidth)/2,y:14,width:titleWidth,height:44)
         full.frame = CGRect(x:width-60,y:12,width:48,height:48)
         target.frame = CGRect(x:width-60,y:canvas.bounds.maxY-108,width:48,height:48)
@@ -267,6 +271,7 @@ import PuntiviaLocation
             follow: target.frame.offsetBy(dx: canvas.frame.minX, dy: canvas.frame.minY), landscape: wide))
         mapError.frame = canvas.bounds.insetBy(dx: 18,dy: max(0,(canvas.bounds.height-100)/2))
         let w = panelWidth-32, top = max(0,(base.height-282)/2)
+        analysis.frame = CGRect(x:16,y:top+14,width:w,height:254)
         let right = min(w*0.35,max(76,length.intrinsicContentSize.width))
         stamp.frame = CGRect(x:16,y:top+13,width:w-right-4,height:20)
         length.frame = CGRect(x:16+w-right,y:top+13,width:right,height:20)
@@ -282,6 +287,24 @@ import PuntiviaLocation
             button.center = CGPoint(x:x+size/2,y:top+236)
             x += size+gap
         }
+    }
+
+    private func configureMode(_ index: Int) {
+        heading.configure(names:[t("track_replay"),t("track_analysis")],
+                          identifiers:["puntivia.trackReplay","puntivia.trackAnalysis"],
+                          selected:index,palette:palette)
+    }
+
+    private func showAnalysis(_ show: Bool) {
+        guard let ruler, analysis.isHidden == show else { return }
+        pause()
+        configureMode(show ? 1 : 0)
+        for item in [stamp,length,clock,distance,info,previous,play,nextPoint,rate,ruler,readout] as [UIView] {
+            item.isHidden = show
+        }
+        analysis.isHidden = !show
+        if show { analysis.enter(at: estimated ? index+1 : index) }
+        else { surface?.compare(nil,pair:nil) }
     }
 
     private func follow(_ value: Bool) {
@@ -345,6 +368,24 @@ import PuntiviaLocation
         alert.addAction(.init(title: t("close"),style: .default))
         present(alert,animated: true)
     }
+    private func comparisonDetails() {
+        let t = self.t, rows = analysis.readings
+        let sheet = InspectorSheet(t:t,title:t("track_pair_info"),close:{ [weak self] in self?.dismiss(animated:true) }) {
+            VStack(alignment:.leading,spacing:10) {
+                ForEach(rows.indices,id:\.self) { i in
+                    let row = rows[i]
+                    if row.kind == .heading {
+                        Text(row.text).font(InspectorToolComponents.font(15,.semibold))
+                            .foregroundColor(Color(UIColor.pvEtch)).padding(.top,4)
+                    } else {
+                        Text(row.text).foregroundColor(Color(row.kind == .note ? UIColor.pvSub : UIColor.pvInk))
+                    }
+                }
+            }.frame(maxWidth:.infinity,alignment:.leading).font(InspectorToolComponents.font(14)).monospacedDigit()
+        }
+        presentSheet(sheet)
+    }
+
     private func details() {
         pause()
         guard let position else { return }
@@ -396,6 +437,10 @@ import PuntiviaLocation
                 if hasGaps { Text(t("track_gap_note")).foregroundColor(Color(UIColor.pvSub)) }
             }.frame(maxWidth: .infinity,alignment: .leading).font(InspectorToolComponents.font(14)).monospacedDigit()
         }
+        presentSheet(sheet)
+    }
+
+    private func presentSheet<Content: View>(_ sheet: Content) {
         let host = UIHostingController(rootView: sheet)
         host.overrideUserInterfaceStyle = overrideUserInterfaceStyle
         host.sheetPresentationController?.detents = [.medium(),.large()]
