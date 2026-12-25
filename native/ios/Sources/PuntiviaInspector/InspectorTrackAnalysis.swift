@@ -266,7 +266,7 @@ import UIKit
     }
 
     struct Reading {
-        enum Kind { case heading, value, note }
+        enum Kind { case heading, value, note, trace }
         let kind: Kind
         let text: String
         init(_ kind: Kind,_ text: String) { self.kind = kind; self.text = text }
@@ -296,6 +296,7 @@ import UIKit
                 rows.append(Reading(.note,t("track_network_same_note")))
             }
         }
+        rows.append(Reading(.trace,t("track_inspect_reports")))
         rows.append(Reading(.heading,t("track_pair_total")+"   "+grouped(Self.distance(total))))
         rows.append(Reading(.value,String(format:t("track_stats"),track.measured,track.retained,track.sections)))
         func count(_ n: Int) -> String { n == 1 ? t("track_pair_one") : String(format:t("track_pair_count"),n) }

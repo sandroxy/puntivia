@@ -8,6 +8,8 @@ import PuntiviaLocation
     @State private var token: UUID?
     @State private var hint: String?
     @State private var loading = false
+    @State private var unplayable: InspectorTrack?
+    @State private var inspecting = false
 
     var body: some View {
         Button(action: open) {
@@ -18,6 +20,18 @@ import PuntiviaLocation
         .accessibilityIdentifier("puntivia.trackReview")
         .accessibilityValue(Text(hint ?? ""))
         .onDisappear { token = nil; loading = false }
+        if let track = unplayable {
+            Button { inspecting = screen.owner.runtime.hasConsent } label: {
+                Text(screen.t("track_inspect_reports")).font(InspectorToolComponents.font(15,.semibold))
+                    .frame(maxWidth:.infinity,minHeight:48)
+                    .modifier(InspectorButtonSurface(elevation:.navigation))
+            }.buttonStyle(InspectorPressStyle()).padding(.top,8)
+                .accessibilityIdentifier("puntivia.trackReports")
+                .sheet(isPresented:$inspecting) {
+                    InspectorReportSheet(track:track,pair:nil,readings:[],journal:screen.owner.history,
+                        t:screen.t,close:{ inspecting = false },reveal:nil)
+                }
+        }
     }
 
     private func open() {
@@ -25,6 +39,7 @@ import PuntiviaLocation
         let id = UUID()
         token = id
         hint = nil
+        unplayable = nil
         DispatchQueue.main.asyncAfter(deadline: .now()+0.18) { if token == id { loading = true } }
         screen.owner.history.track(request: request) { [weak screen] result in
             guard token == id else { return }
@@ -35,6 +50,7 @@ import PuntiviaLocation
             switch result {
             case .success(let data):
                 guard let playback = data.playback, let distance = data.distanceMeters else {
+                    if data.retained > 0 { unplayable = data }
                     hint = screen.t(data.retained == 0 ? "track_empty" : "track_untimed")
                     return
                 }
@@ -58,6 +74,7 @@ import PuntiviaLocation
     private let runtime: PuntiviaLocation
     private let home: InspectorMapScreen
     private let t: InspectorText
+    private let journal: InspectorHistory
     private let history: InspectorHistoryText
     private var withdrawal: Subscription?
     private let track: InspectorTrack
@@ -106,6 +123,7 @@ import PuntiviaLocation
         home = owner.mapScreen
         t = owner.copy
         palette = owner.display.palette
+        journal = owner.history
         history = InspectorHistoryText(t: owner.copy)
         super.init(nibName: nil, bundle: nil)
     }
@@ -369,21 +387,15 @@ import PuntiviaLocation
         present(alert,animated: true)
     }
     private func comparisonDetails() {
-        let t = self.t, rows = analysis.readings
-        let sheet = InspectorSheet(t:t,title:t("track_pair_info"),close:{ [weak self] in self?.dismiss(animated:true) }) {
-            VStack(alignment:.leading,spacing:10) {
-                ForEach(rows.indices,id:\.self) { i in
-                    let row = rows[i]
-                    if row.kind == .heading {
-                        Text(row.text).font(InspectorToolComponents.font(15,.semibold))
-                            .foregroundColor(Color(UIColor.pvEtch)).padding(.top,4)
-                    } else {
-                        Text(row.text).foregroundColor(Color(row.kind == .note ? UIColor.pvSub : UIColor.pvInk))
-                    }
+        let sheet = InspectorReportSheet(track:track, pair:analysis.pair, readings:analysis.readings,
+            journal:journal, t:t, close:{ [weak self] in self?.dismiss(animated:true) },
+            reveal:{ [weak self] index in
+                self?.dismiss(animated:true) { [weak self] in
+                    self?.showAnalysis(false)
+                    self?.sample(index)
                 }
-            }.frame(maxWidth:.infinity,alignment:.leading).font(InspectorToolComponents.font(14)).monospacedDigit()
-        }
-        presentSheet(sheet)
+            })
+        presentSheet(sheet,reading:true)
     }
 
     private func details() {
@@ -440,10 +452,27 @@ import PuntiviaLocation
         presentSheet(sheet)
     }
 
-    private func presentSheet<Content: View>(_ sheet: Content) {
-        let host = UIHostingController(rootView: sheet)
+    private func presentSheet<Content: View>(_ sheet: Content,reading: Bool = false) {
+        // UIKit owns this presentation. Use the same content measurement as a SwiftUI sheet.
+        let host = UIHostingController(rootView:sheet.onPreferenceChange(InspectorSheetSize.self) { [weak self] sizes in
+            guard #available(iOS 16.0,*), reading, sizes["content"] != nil, sizes["header"] != nil,
+                  let presented = self?.presentedViewController, let panel = presented.sheetPresentationController,
+                  !presented.isBeingDismissed else { return }
+            let height = ceil(InspectorSheetSize.naturalHeight(sizes))
+            guard abs(height-presented.preferredContentSize.height) > 1 else { return }
+            presented.preferredContentSize.height = height
+            panel.animateChanges { panel.invalidateDetents() }
+        })
         host.overrideUserInterfaceStyle = overrideUserInterfaceStyle
-        host.sheetPresentationController?.detents = [.medium(),.large()]
+        if #available(iOS 16.0,*), reading {
+            host.sheetPresentationController?.detents = [.custom { [weak host] context in
+                let limit = context.maximumDetentValue * 0.78
+                let measured = host?.preferredContentSize.height ?? 0
+                return measured > 0 ? min(limit,max(180,measured)) : limit
+            },.large()]
+        } else {
+            host.sheetPresentationController?.detents = [.medium(),.large()]
+        }
         host.sheetPresentationController?.prefersGrabberVisible = true
         host.sheetPresentationController?.preferredCornerRadius = 28
         present(host,animated: true)

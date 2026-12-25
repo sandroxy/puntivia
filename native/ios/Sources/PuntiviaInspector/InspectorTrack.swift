@@ -7,6 +7,7 @@ struct InspectorTrack {
     let receiptTimeline: Bool
     private enum Link { case continuous, gap, separate }
     let retained, measured, sections: Int
+    let reports: InspectorTrackReports
     let distanceMeters: Double?
 
     /// Adjacent sections share a playback time. Keep both observations addressable by index.
@@ -32,11 +33,12 @@ struct InspectorTrack {
         a.coordinateSystem == b.coordinateSystem && a.latitude == b.latitude && a.longitude == b.longitude
     }
 
-    private init(playback: TrackPlayback?, receiptTimeline: Bool, retained: Int, sections: Int,
+    private init(playback: TrackPlayback?, receiptTimeline: Bool, entries: [InspectorTrackReports.Entry], sections: Int,
                  distanceMeters: Double?, stops: [Stop]) throws {
         self.playback = playback
         self.receiptTimeline = receiptTimeline
-        self.retained = retained
+        retained = entries.count
+        reports = InspectorTrackReports(entries:entries,stops:stops)
         self.sections = sections
         self.distanceMeters = distanceMeters
         self.stops = stops
@@ -79,7 +81,7 @@ struct InspectorTrack {
         return lo - 1
     }
 
-    // Buffer only playback fields. The last retained fix can change the clock for the entire request.
+    // Keep playback inputs separate from reports that never become stops. The last retained fix can change the clock for the entire request.
     private struct Fix {
         let coordinate: GeoPoint
         let sampled: Int64?
@@ -94,7 +96,8 @@ struct InspectorTrack {
         private let capacity: Int
         private var fixes = [Fix]()
         private var receiptTimeline = false
-        private var retained = 0, sequence = 0
+        private var entries = [InspectorTrackReports.Entry]()
+        private var sequence = 0
         private var session, attempt: String?
         private var pending = Link.separate
 
@@ -108,7 +111,7 @@ struct InspectorTrack {
         }
 
         mutating func accept(_ row: InspectorHistoryRecord) throws {
-            retained += 1
+            entries.append(.init(row))
             let f = row.fields
             guard let owner = f["session"], let run = f["attempt"], let index = f["sequence"] else {
                 pending = .separate
@@ -137,7 +140,7 @@ struct InspectorTrack {
                 return ms
             }
             let coordinate = try GeoPoint(latitude: latitude, longitude: longitude, coordinateSystem: system)
-            fixes.append(Fix(coordinate: coordinate, sampled: sampled, report: retained, received: row.receivedAtMs,
+            fixes.append(Fix(coordinate: coordinate, sampled: sampled, report: entries.count, received: row.receivedAtMs,
                              source: f["source"], building: f["buildingID"], floor: f["floor"],
                              accuracy: f["accuracyMeters"].flatMap(Double.init), link: pending))
             if sampled == nil { receiptTimeline = true }
@@ -214,7 +217,7 @@ struct InspectorTrack {
                 }
             }
             return try InspectorTrack(playback: analysis.durationMs == nil ? nil : try TrackPlayback(analysis),
-                                  receiptTimeline: receiptTimeline || fixes.isEmpty, retained: retained,
+                                  receiptTimeline: receiptTimeline || fixes.isEmpty, entries: entries,
                                   sections: segments.count, distanceMeters: analysis.distanceMeters, stops: stops)
         }
     }

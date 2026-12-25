@@ -298,6 +298,18 @@ final class InspectorHistoryDatabase {
         sqlite3_finalize(query)
         for id in remove { try bound("DELETE FROM \(table) WHERE id=?",[id]) }
     }
+    // Resolve only this immutable observation. A list offset can change during playback.
+    func observation(id: String, now: Int64) throws -> InspectorHistoryRecord? {
+        let query = try statement("SELECT payload FROM observations WHERE id=? AND received>=?")
+        defer { sqlite3_finalize(query) }
+        sqlite3_bind_text(query, 1, id, -1, transient)
+        sqlite3_bind_int64(query, 2, now - limits.ageMs)
+        let code = sqlite3_step(query)
+        if code == SQLITE_DONE { return nil }
+        guard code == SQLITE_ROW else { throw failure(code) }
+        return try JSONDecoder().decode(InspectorHistoryRecord.self, from: Data(String(cString: sqlite3_column_text(query,0)).utf8))
+    }
+
     func track(request: String, now: Int64) throws -> InspectorTrack {
         let query = try statement("""
             SELECT o.payload FROM observations o JOIN observation_requests r ON r.observation=o.id

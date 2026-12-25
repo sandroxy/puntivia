@@ -253,6 +253,14 @@ final class InspectorHistoryDatabase implements AutoCloseable {
         }
         for(String id:remove)database.delete(table,"id=?",new String[]{id});
     }
+    // Resolve only this immutable observation. A list offset can change during playback.
+    Record observation(String id, long now) throws JSONException {
+        try (Cursor rows = database.rawQuery("SELECT payload FROM observations WHERE id=? AND received>=?",
+                new String[]{id,Long.toString(now-ageMs)})) {
+            return rows.moveToFirst() ? Record.parse(rows.getString(0)) : null;
+        }
+    }
+
     InspectorTrack track(String request, long now) throws JSONException {
         InspectorTrack.Reader reader = new InspectorTrack.Reader(maxCount);
         try (Cursor rows = database.rawQuery("SELECT o.payload FROM observations o JOIN observation_requests r"

@@ -72,6 +72,14 @@ private final class InspectorHistoryWorker: @unchecked Sendable {
             DispatchQueue.main.async { guard let self, !self.closed else { return }; completion(result) }
         }
     }
+    func observation(id: String, completion: @escaping (Result<InspectorHistoryRecord?,Error>) -> Void) {
+        guard !closed else { return }
+        let worker = worker
+        worker.queue.async { [weak self] in
+            let result = Result { try worker.open().observation(id:id,now:Self.now()) }
+            DispatchQueue.main.async { guard let self, !self.closed else { return }; completion(result) }
+        }
+    }
     func track(request: String, completion: @escaping (Result<InspectorTrack,Error>) -> Void) {
         guard !closed else { return }
         let worker = worker

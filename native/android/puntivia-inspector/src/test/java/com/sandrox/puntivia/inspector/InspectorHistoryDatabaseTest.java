@@ -288,6 +288,23 @@ public final class InspectorHistoryDatabaseTest {
             assertEquals(Collections.singletonList("rejected"), ids(database.read("discarded", 50, 101)));
         }
     }
+    @Test public void originalReportLookupUsesIdentityAndHonorsRetention() throws Exception {
+        try (InspectorHistoryDatabase db = new InspectorHistoryDatabase(null,2,4096,100)) {
+            db.append(record("older",50,"sampleOutOfOrder",Collections.singletonMap("sampledAtMs","0")),50);
+            db.append(record("other",51),51);
+            InspectorHistoryDatabase.Record row = db.observation("older",150);
+            assertEquals("sampleOutOfOrder",row.outcome);
+            assertEquals("0",row.fields.get("sampledAtMs"));
+            assertEquals("readback",row.actual.get("fixture"));
+            assertNull(db.observation("older",151));
+            assertNull(db.observation("not-saved",151));
+            db.append(record("new",151),151);
+            assertNull(db.observation("older",151));
+            assertEquals("other",db.observation("other",151).id);
+            db.clear();
+            assertNull(db.observation("other",151));
+        }
+    }
     @Test public void countAgeDeduplicationAndPagingStayBounded() throws Exception {
         try (InspectorHistoryDatabase database = new InspectorHistoryDatabase(null, 3, 4096, 100)) {
             for (int i = 1; i <= 5; i++) database.append(record("" + i, i * 10), 50);

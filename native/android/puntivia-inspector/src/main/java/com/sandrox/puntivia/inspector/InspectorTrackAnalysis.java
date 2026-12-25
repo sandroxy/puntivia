@@ -152,7 +152,7 @@ final class InspectorTrackAnalysis extends LinearLayout {
     }
 
     private Series series() { return track.profile.series(filter); }
-    private Pair pair() { return selection < 0 ? null : series().pairs.get(selection); }
+    Pair pair() { return selection < 0 ? null : series().pairs.get(selection); }
 
     void enter(int index) {
         anchor = index;
@@ -360,7 +360,7 @@ final class InspectorTrackAnalysis extends LinearLayout {
         return u.s(title)+"   "+count(pairs)+"   ·   "+grouped(distance(meters))+"   ·   "+share;
     }
 
-    void readings(Consumer<String> heading,Consumer<String> value,Consumer<String> note) {
+    void readings(Consumer<String> heading,Consumer<String> value,Consumer<String> note,Runnable trace) {
         InspectorTrackProfile profile = track.profile;
         Pair p = pair();
         if (p != null) {
@@ -373,6 +373,7 @@ final class InspectorTrackAnalysis extends LinearLayout {
             int description = explanation(p,a);
             if (description != 0) note.accept(u.s(description));
         }
+        trace.run();
         heading.accept(u.s(pv_track_pair_total)+"   "+grouped(distance(profile.all.meters)));
         value.accept(u.s(pv_track_stats,track.measured,track.retained,track.sections));
         for (Filter f : new Filter[]{Filter.CHANGED,Filter.SAME}) {

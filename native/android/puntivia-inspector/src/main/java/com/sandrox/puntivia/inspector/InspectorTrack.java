@@ -13,6 +13,7 @@ final class InspectorTrack {
     final boolean receiptTimeline;
     private enum Link { CONTINUOUS, GAP, SEPARATE }
     final int retained, measured, sections;
+    final InspectorTrackReports reports;
     final Double distanceMeters;
     /** The last sample of one section and the first of the next can share a playback time. */
     static final class Stop {
@@ -72,10 +73,10 @@ final class InspectorTrack {
         return lo - 1;
     }
 
-    private InspectorTrack(TrackAnalysis analysis, int retained, List<Fix> fixes, List<Integer> heads,
+    private InspectorTrack(TrackAnalysis analysis, List<InspectorTrackReports.Entry> entries, List<Fix> fixes, List<Integer> heads,
                            Set<Integer> gaps, boolean receiptTimeline) {
         this.receiptTimeline = receiptTimeline;
-        this.retained = retained;
+        retained = entries.size();
         distanceMeters = analysis.distanceMeters;
         playback = analysis.durationMs == null ? null : new TrackPlayback(analysis);
         List<Stop> measuredStops = new ArrayList<>();
@@ -104,6 +105,7 @@ final class InspectorTrack {
         sections = count;
         stops = java.util.Collections.unmodifiableList(measuredStops);
         measured = stops.size();
+        reports = new InspectorTrackReports(entries,stops);
         cuts = new int[Math.max(0, sections - 1)];
         boolean anyGap = false;
         for (int i = 1; i < measured; i++) {
@@ -127,7 +129,7 @@ final class InspectorTrack {
         profile = new InspectorTrackProfile(stops);
     }
 
-    // Buffer only playback fields. The last retained fix can change the clock for the entire request.
+    // Keep playback inputs separate from reports that never become stops. The last retained fix can change the clock for the entire request.
     private static final class Fix {
         final GeoPoint point;
         final Long sampled;
@@ -160,7 +162,8 @@ final class InspectorTrack {
         private final int capacity;
         private final List<Fix> fixes = new ArrayList<>();
         private boolean receiptTimeline;
-        private int retained, sequence;
+        private final List<InspectorTrackReports.Entry> entries = new ArrayList<>();
+        private int sequence;
         private String session, attempt;
         private Link pending = Link.SEPARATE;
 
@@ -176,7 +179,7 @@ final class InspectorTrack {
         }
 
         void accept(InspectorHistoryDatabase.Record row, boolean recovered) {
-            retained++;
+            entries.add(new InspectorTrackReports.Entry(row));
             Map<String,String> f = row.fields;
             if (!f.containsKey("session") || !f.containsKey("attempt") || !f.containsKey("sequence")) {
                 pending = Link.SEPARATE;
@@ -202,7 +205,7 @@ final class InspectorTrack {
             if (!f.containsKey("latitude") || !f.containsKey("longitude")) { markGap(); return; }
             if (!f.containsKey("coordinateSystem")) { pending = Link.SEPARATE; return; }
             if (fixes.size() >= capacity) throw new LocationProblem("capacityReached","track","Track capacity reached");
-            Fix fix = new Fix(f, row.receivedAtMs, pending, retained);
+            Fix fix = new Fix(f, row.receivedAtMs, pending, entries.size());
             fixes.add(fix);
             if (fix.sampled == null) receiptTimeline = true;
             pending = Link.CONTINUOUS;
@@ -251,7 +254,7 @@ final class InspectorTrack {
                 heads.add(i);
                 last = time;
             }
-            return new InspectorTrack(recorder.finish(), retained, fixes, heads, gaps, receiptTimeline || fixes.isEmpty());
+            return new InspectorTrack(recorder.finish(), entries, fixes, heads, gaps, receiptTimeline || fixes.isEmpty());
         }
     }
 }

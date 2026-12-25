@@ -252,6 +252,23 @@ final class InspectorHistoryDatabaseTests: XCTestCase {
         XCTAssertEqual(page.records[0].actual["fixture"], "readback")
         XCTAssertEqual(page.records[0].arguments["fixture"], "requested")
     }
+    func testOriginalReportLookupUsesIdentityAndHonorsRetention() throws {
+        let db = try InspectorHistoryDatabase(url:nil,limits:.init(count:2,bytes:4096,ageMs:100))
+        try db.append(record("older",time:50,outcome:"sampleOutOfOrder",fields:["sampledAtMs":"0"]),now:50)
+        try db.append(record("other",time:51),now:51)
+        let row = try XCTUnwrap(db.observation(id:"older",now:150))
+        XCTAssertEqual(row.outcome,"sampleOutOfOrder")
+        XCTAssertEqual(row.fields["sampledAtMs"],"0")
+        XCTAssertEqual(row.actual["fixture"],"readback")
+        XCTAssertNil(try db.observation(id:"older",now:151))
+        XCTAssertNil(try db.observation(id:"not-saved",now:151))
+        try db.append(record("new",time:151),now:151)
+        XCTAssertNil(try db.observation(id:"older",now:151))
+        XCTAssertEqual(try db.observation(id:"other",now:151)?.id,"other")
+        try db.clear()
+        XCTAssertNil(try db.observation(id:"other",now:151))
+    }
+
     func testCountAgeDeduplicationAndPagination() throws {
         let database = try InspectorHistoryDatabase(url: nil, limits: .init(count: 3, bytes: 4096, ageMs: 100))
         for index in 1...5 { try database.append(record(String(index), time: Int64(index * 10)), now: 50) }

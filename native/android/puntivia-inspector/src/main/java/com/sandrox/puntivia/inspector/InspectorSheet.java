@@ -35,6 +35,8 @@ final class InspectorSheet {
     private boolean closing;
     private final LinearLayout header;
     private final TextView titleView;
+    private Runnable readingBack;
+    private boolean tallReading;
     private final InspectorNotification notification;
 
     InspectorSheet(InspectorViews ui, String title) {
@@ -47,7 +49,10 @@ final class InspectorSheet {
                 boolean handled = super.dispatchTouchEvent(event);
                 keyboard.after(event); return handled;
             }
-            @Override public void cancel() { requestDismiss(); }
+            @Override public void cancel() {
+                if (readingBack != null) readingBack.run();
+                else requestDismiss();
+            }
         };
         FrameLayout backdrop = new FrameLayout(ui.context) {
             @Override protected void onMeasure(int width, int height) {
@@ -145,6 +150,27 @@ final class InspectorSheet {
         dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
     }
 
+    void readingTitle(String title, Runnable back, boolean tall) {
+        tallReading = tall;
+        readingBack = back;
+        titleView.setText(title);
+        if (header.getChildAt(0) != titleView) header.removeViewAt(0);
+        if (back != null) {
+            android.widget.ImageView button = ui.icon(R.drawable.pv_back,ui.ink);
+            button.setContentDescription(ui.s(R.string.pv_back));
+            button.setTag("puntivia.sheetBack");
+            button.setOnClickListener(v -> back.run());
+            InspectorActionButton.cardIcon(button,ui);
+            LinearLayout.LayoutParams size = ui.square(48);
+            size.leftMargin = -ui.dp(10);
+            size.rightMargin = ui.dp(4);
+            header.addView(button,0,size);
+        }
+        scroll.scrollTo(0,0);
+    }
+
+    int readingOffset() { return scroll.getScrollY(); }
+    void restoreReading(int offset) { scroll.post(() -> scroll.scrollTo(0,offset)); }
     void onDismiss(Runnable action) { dismissed = action; }
     void notify(InspectorNotification.Kind kind, String message) {
         notification.show(header, kind, message);
@@ -212,7 +238,7 @@ final class InspectorSheet {
             int natural = Math.max(ui.dp(180), getMeasuredHeight());
             int maximum = Math.max(ui.dp(180), availableHeight - topInset - ui.dp(12));
             expandedHeight = Math.min(natural, maximum);
-            compactHeight = Math.min(expandedHeight, Math.max(ui.dp(180), Math.round(maximum * .6f)));
+            compactHeight = Math.min(expandedHeight, Math.max(ui.dp(180), Math.round(maximum * (tallReading ? .78f : .6f))));
             int target = heightOverride >= 0 ? Math.min(expandedHeight, heightOverride) : expanded ? expandedHeight : compactHeight;
             super.onMeasure(width, MeasureSpec.makeMeasureSpec(target, MeasureSpec.EXACTLY));
         }

@@ -67,11 +67,14 @@ final class InspectorHistoryDetail {
         if ("watch".equals(f.get("profile"))) {
             layout.gap(layout.page,12);
             InspectorToolLayout.Row row = layout.row(layout.panel(),"trackReview",s(pv_track_review),"",R.drawable.pv_chevron,null);
-            layout.tap(row.view,"trackReview",() -> review(row,r.id));
+            LinearLayout reports = layout.u.column();
+            layout.page.addView(reports);
+            layout.tap(row.view,"trackReview",() -> review(row,r.id,reports));
         }
         layout.section(pv_history_events);events(layout.page,new HashSet<>(Arrays.asList(f.getOrDefault("attemptKeys","").split("\n"))));
     }
-    private void review(InspectorToolLayout.Row row, String request) {
+    private void review(InspectorToolLayout.Row row, String request, LinearLayout reports) {
+        reports.removeAllViews();
         if (!row.view.isClickable() || !host.runtime.hasConsent() || host.trackPlayer != null) return;
         row.view.setClickable(false);
         row.hint("");
@@ -88,6 +91,18 @@ final class InspectorHistoryDetail {
             } else if (track.playback == null) {
                 row.hint.setTag("puntivia.trackUnavailable");
                 row.hint(track.retained == 0 ? s(pv_track_empty) : s(pv_track_untimed));
+                if (track.retained > 0) {
+                    layout.gap(reports,8);
+                    TextView open = layout.u.button(pv_track_inspect_reports,"trackReports",() -> {
+                        if (!host.runtime.hasConsent()) return;
+                        InspectorSheet sheet = new InspectorSheet(layout.u,s(pv_track_reports));
+                        new InspectorReportSheet(host,track,sheet,null).timeline();
+                        Subscription withdrawal = host.runtime.onConsentWithdrawn(sheet.dialog::dismiss);
+                        sheet.onDismiss(withdrawal::close);
+                        sheet.show();
+                    });
+                    reports.addView(open,new LinearLayout.LayoutParams(-1,-2));
+                }
             } else if (row.view.hasWindowFocus() && host.trackPlayer == null && !host.isFinishing()) {
                 InspectorTrackPlayer.open(host,track);
             }

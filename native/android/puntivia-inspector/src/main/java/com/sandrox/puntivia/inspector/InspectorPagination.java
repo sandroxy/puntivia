@@ -8,7 +8,10 @@ import static com.sandrox.puntivia.inspector.R.string.*;
 /** Shared page control. Invalid or dismissed input never moves the reader. */
 final class InspectorPagination extends LinearLayout {
     InspectorPagination(InspectorToolLayout layout,int page,int pages,boolean loading,String id,IntConsumer jump){
-        super(layout.u.context);InspectorViews ui=layout.u;setGravity(Gravity.CENTER_VERTICAL);
+        this(layout.u,page,pages,loading,id,jump);
+    }
+    InspectorPagination(InspectorViews ui,int page,int pages,boolean loading,String id,IntConsumer jump){
+        super(ui.context);setGravity(Gravity.CENTER_VERTICAL);
         TextView previous=ui.button(pv_history_previous,id+"Previous",()->jump.accept(page-1));
         TextView next=ui.button(pv_history_next,id+"Next",()->jump.accept(page+1));
         for(TextView b:new TextView[]{previous,next}){
@@ -23,7 +26,7 @@ final class InspectorPagination extends LinearLayout {
         TextView position=ui.text(13,ui.accent,true);position.setText((page+1)+" / "+Math.max(1,pages));position.setFontFeatureSettings("tnum");position.setGravity(Gravity.CENTER);position.setMinHeight(ui.dp(48));
         android.graphics.drawable.Drawable down=ui.context.getDrawable(R.drawable.pv_down).mutate();down.setTint(ui.accent);down.setBounds(0,0,ui.dp(11),ui.dp(11));
         position.setCompoundDrawables(null,null,down,null);position.setCompoundDrawablePadding(ui.dp(6));position.setPadding(ui.dp(16),0,ui.dp(16),0);
-        position.setContentDescription(ui.s(pv_pagination_jump));layout.tap(position,id+"PageRange",()->{
+        position.setContentDescription(ui.s(pv_pagination_jump));InspectorToolLayout.tap(ui,position,id+"PageRange",()->{
             InspectorSheet sheet=new InspectorSheet(ui,ui.s(pv_pagination_jump));
             InspectorInputField input=new InspectorInputField(ui,ui.s(pv_pagination_page),String.format(ui.s(pv_pagination_hint),pages));
             input.edit.setTag("puntivia."+id+"JumpInput");input.edit.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);input.edit.setText(Integer.toString(page+1));sheet.content.addView(input);

@@ -273,8 +273,12 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
 
     private void comparisonDetails() {
         InspectorSheet sheet = new InspectorSheet(u,u.s(pv_track_pair_info));
-        analysis.readings(text -> line(sheet,text,15,InspectorOptics.etch(u),true),
-                text -> line(sheet,text,14,u.ink,false),text -> line(sheet,text,14,u.sub,false));
+        InspectorReportSheet reports = new InspectorReportSheet(host,track,sheet,position -> {
+            sheet.dialog.dismiss();
+            showAnalysis(false);
+            sample(position);
+        });
+        reports.comparison(analysis);
         presentSheet(sheet);
     }
 

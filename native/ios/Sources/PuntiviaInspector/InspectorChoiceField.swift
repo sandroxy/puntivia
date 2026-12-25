@@ -7,8 +7,11 @@ extension EnvironmentValues {
         set { self[InspectorSheetContentKey.self] = newValue }
     }
 }
-private struct InspectorSheetSize: PreferenceKey {
+struct InspectorSheetSize: PreferenceKey {
     static let defaultValue: [String: CGFloat] = [:]
+    static func naturalHeight(_ sizes: Value) -> CGFloat {
+        (sizes["header"] ?? 64) + (sizes["content"] ?? 160) + 8
+    }
     static func reduce(value: inout [String: CGFloat], nextValue: () -> [String: CGFloat]) {
         value.merge(nextValue(), uniquingKeysWith: { _, next in next })
     }
@@ -210,12 +213,14 @@ private struct InspectorSheetSize: PreferenceKey {
     var notification: InspectorNotification? = nil
     // A new section starts at its own first row, even if the parent list was scrolled.
     var readingSection: Int? = nil
+    var readingBack: (() -> Void)? = nil
+    var tallReading = false
     @ViewBuilder let content: () -> Content
     @Environment(\.inspectorAccent) private var accent
     @Environment(\.inspectorSheetScheme) private var sheetScheme
     @State private var sizes: [String: CGFloat] = [:]
-    private var naturalHeight: CGFloat { (sizes["header"] ?? 64) + (sizes["content"] ?? 160) + 8 }
-    private var compactLimit: CGFloat { UIScreen.main.bounds.height * 0.6 }
+    private var naturalHeight: CGFloat { InspectorSheetSize.naturalHeight(sizes) }
+    private var compactLimit: CGFloat { UIScreen.main.bounds.height * (tallReading ? 0.78 : 0.6) }
     private var height: CGFloat { max(180, min(naturalHeight, compactLimit)) }
     var body: some View {
         if #available(iOS 16.4, *) {
@@ -229,6 +234,13 @@ private struct InspectorSheetSize: PreferenceKey {
     private var panel: some View {
         VStack(spacing: 8) {
             HStack(spacing: 12) {
+                if let readingBack {
+                    Button(action:readingBack) {
+                        Image(systemName:"chevron.left").font(.system(size:17,weight:.medium))
+                            .frame(width:48,height:48).contentShape(Circle())
+                    }.buttonStyle(InspectorPressStyle()).padding(.leading,-10).padding(.trailing,-8)
+                        .accessibilityLabel(t("back")).accessibilityIdentifier("puntivia.sheetBack")
+                }
                 if confirm != nil { sheetAction(t("cancel"), id: "sheetCancel", primary: false, action: close) }
                 Text(title).font(Font(InspectorStyle.display(confirm == nil ? 23 : 19, chinese: t.usesChineseLabels))).accessibilityAddTraits(.isHeader)
                     .frame(maxWidth: .infinity, alignment: confirm == nil ? .leading : .center)

@@ -1,0 +1,134 @@
+package com.sandrox.puntivia.inspector;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
+import java.util.function.LongFunction;
+import java.util.regex.Pattern;
+
+/** The report order is fixed at open. Only a playable observation has a stop index. */
+final class InspectorTrackReports {
+    static final int PAGE_SIZE = 24;
+    static final class Entry {
+        private static final Pattern NETWORK_CLOCK = Pattern.compile("[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}");
+        final String id, source, outcome, category, code, networkTime, attempt, session;
+        final long received;
+        final Long sampled;
+        final Double accuracy;
+
+        Entry(InspectorHistoryDatabase.Record row) {
+            id = row.id;
+            category = row.category();
+            outcome = row.outcome;
+            received = row.receivedAtMs;
+            source = row.fields.get("source");
+            code = row.fields.get("nativeCode");
+            networkTime = row.fields.get("provider.networkTime");
+            session = row.fields.get("session");
+            attempt = row.fields.get("attempt");
+            sampled = timestamp(row.fields.get("sampledAtMs"));
+            accuracy = radius(row.fields.get("accuracyMeters"));
+        }
+
+        // A malformed optional field on a rejected callback must not block the track.
+        private static Long timestamp(String raw) {
+            if (raw == null) return null;
+            try {
+                long ms = Long.parseLong(raw);
+                return ms >= 0 ? ms : null;
+            } catch (NumberFormatException invalid) { return null; }
+        }
+
+        private static Double radius(String raw) {
+            if (raw == null) return null;
+            try {
+                double value = Double.parseDouble(raw);
+                return Double.isFinite(value) && value >= 0 ? value : null;
+            } catch (NumberFormatException invalid) { return null; }
+        }
+
+        String networkDay() {
+            return networkTime!=null && NETWORK_CLOCK.matcher(networkTime).matches() ? networkTime.substring(0,10) : null;
+        }
+
+        boolean groupsWith(Entry next) {
+            return category.equals("discarded") && session != null && session.equals(next.session)
+                    && attempt != null && attempt.equals(next.attempt) && outcome.equals(next.outcome)
+                    && Objects.equals(source,next.source) && Objects.equals(code,next.code);
+        }
+    }
+
+    /** Inclusive, one-based report numbers, not the SDK sequence or the visible stop index. */
+    static final class Span {
+        final int first, last;
+        Span(int first, int last) { this.first = first; this.last = last; }
+        int count() { return last-first+1; }
+        Span page(int index) {
+            int start = first+index*PAGE_SIZE;
+            return new Span(start,Math.min(start+PAGE_SIZE-1,last));
+        }
+        List<Span> rows(InspectorTrackReports reports) {
+            List<Span> rows = new ArrayList<>();
+            for (int i=first;i<=last;) {
+                int end=i;
+                Entry start=reports.at(i);
+                while (end<last && start.groupsWith(reports.at(end+1))) end++;
+                if (end-i<2) end=i;
+                rows.add(new Span(i,end));
+                i=end+1;
+            }
+            return rows;
+        }
+    }
+
+    static final class Interval {
+        final Long sampled;
+        final long received;
+        Interval(Entry first,Entry last) {
+            sampled = first.sampled == null || last.sampled == null ? null : last.sampled - first.sampled;
+            received = last.received - first.received;
+        }
+    }
+
+    static final class Counts {
+        int accepted, discarded, failed;
+    }
+    final Span all;
+    private final List<Entry> entries;
+    private final int[] stops;
+
+    InspectorTrackReports(List<Entry> values,List<InspectorTrack.Stop> points) {
+        entries = new ArrayList<>(values);
+        all = new Span(1,values.size());
+        stops = new int[values.size()];
+        Arrays.fill(stops,-1);
+        for (int i=0;i<points.size();i++) stops[points.get(i).report-1] = i;
+    }
+
+    Entry at(int report) { return entries.get(report-1); }
+    int stop(int report) { return stops[report-1]; }
+    // Compare printed dates only. The provider network clock still has no assumed time zone.
+    boolean spansDays(Span span,LongFunction<String> day) {
+        String first = day.apply(at(span.first).received);
+        for (int n=span.first;n<=span.last;n++) {
+            Entry row = at(n);
+            if (!day.apply(row.received).equals(first)) return true;
+            String sampledDay = row.sampled==null ? row.networkDay() : day.apply(row.sampled);
+            if (sampledDay!=null && !sampledDay.equals(first)) return true;
+        }
+        return false;
+    }
+
+    Counts counts(Span span) {
+        Counts counts = new Counts();
+        for (int i=span.first;i<=span.last;i++) {
+            switch (at(i).category) {
+                case "accepted": counts.accepted++; break;
+                case "discarded": counts.discarded++; break;
+                default: counts.failed++;
+            }
+        }
+        return counts;
+    }
+}

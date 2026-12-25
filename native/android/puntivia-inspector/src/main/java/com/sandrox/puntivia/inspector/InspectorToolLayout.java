@@ -76,13 +76,16 @@ final class InspectorToolLayout {
     void flexible(LinearLayout row, View v) {
         row.addView(v, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
     }
-    private void bindTap(View view, String id, Runnable action) {
+    private static void bindTap(View view, String id, Runnable action) {
         view.setTag("puntivia." + id);
         view.setFocusable(true);
         view.setClickable(true);
         view.setOnClickListener(v -> action.run());
     }
     void tap(View view, String id, Runnable action) {
+        tap(u,view,id,action);
+    }
+    static void tap(InspectorViews u, View view, String id, Runnable action) {
         bindTap(view, id, action);
         view.setForeground(new android.graphics.drawable.RippleDrawable(
                 android.content.res.ColorStateList.valueOf(u.dark ? 0x28ffffff : 0x14000000),
