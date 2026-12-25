@@ -168,6 +168,7 @@ struct InspectorSheetSize: PreferenceKey {
     var swatches: [Color] = []
     var enabled: [Bool] = []
     var navigationIndices: Set<Int> = []
+    var readings: [String] = []
     let choose: (Int) -> Void
     @Environment(\.inspectorAccent) private var accent
     @Environment(\.colorScheme) private var scheme
@@ -187,6 +188,10 @@ struct InspectorSheetSize: PreferenceKey {
                             }
                         }
                         Spacer(minLength: 8)
+                        if readings.indices.contains(item) {
+                            Text(readings[item]).font(UI.font(14,.medium)).monospacedDigit()
+                                .foregroundColor(UI.color(.pvInk)).multilineTextAlignment(.trailing)
+                        }
                         Image(systemName: navigationIndices.contains(item) ? "chevron.right" : "checkmark")
                             .font(.system(size: navigationIndices.contains(item) ? 12 : 16, weight: .semibold))
                             .foregroundColor(navigationIndices.contains(item) ? UI.color(.pvSub) : (scheme == .dark ? UI.color(.pvInk) : accent))

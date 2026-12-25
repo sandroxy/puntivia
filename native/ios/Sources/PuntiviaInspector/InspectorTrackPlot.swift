@@ -1,8 +1,8 @@
 import UIKit
 
-/// A common time and distance scale for the three source comparisons.
+/// Both metrics share replay time. Their vertical scales always start at zero.
 @MainActor final class InspectorTrackPlot: UIControl {
-    private typealias Profile = InspectorTrackProfile
+    typealias Profile = InspectorTrackProfile
     private let track: InspectorTrack
     private let duration: Int64
     private var series: Profile.Series
@@ -12,6 +12,10 @@ import UIKit
     private var cuts = [Int: Bool]()
     private let touchLight = CAGradientLayer()
     private let identical: String
+    private let t: InspectorText
+    private var accuracy = false
+    private var count: Int { accuracy ? track.stops.count : series.pairs.count }
+    static let radiusInk = UIColor.themed(0x235f85,0x92d7f0)
     private let inset: CGFloat = 8
     private var span: CGFloat { max(1,bounds.width-2*inset) }
     private var baseline: CGFloat { bounds.height-29 }
@@ -21,6 +25,7 @@ import UIKit
 
     init(track: InspectorTrack, duration: Int64, t: InspectorText) {
         self.track = track
+        self.t = t
         identical = t("track_all_equal")
         self.duration = duration
         series = track.profile.all
@@ -40,9 +45,13 @@ import UIKit
     }
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
-    func display(_ filter: InspectorTrackProfile.Filter, index: Int?) {
-        if self.filter != filter {
+    func display(_ focus: Profile.Focus) {
+        let index = focus.selection
+        let filter = focus.filter
+        if self.filter != filter || accuracy != (focus.metric == .accuracy) {
             self.filter = filter
+            accuracy = focus.metric == .accuracy
+            accessibilityLabel = t(accuracy ? "track_accuracy_seek" : "track_pair_seek")
             series = track.profile.series(filter)
             bins.removeAll()
             setNeedsLayout()
@@ -66,7 +75,8 @@ import UIKit
             }
         }
         if width+1 != bins.count {
-            bins = filter == .all ? contextBins : series.columns(width,duration: duration)
+            bins = accuracy ? Profile.Accuracy.columns(track.stops,width:width,duration:duration)
+                : filter == .all ? contextBins : series.columns(width,duration:duration)
         }
     }
 
@@ -81,7 +91,7 @@ import UIKit
     }
 
     override func accessibilityIncrement() {
-        if let selection, selection+1 < series.pairs.count { choose?(selection+1) }
+        if let selection, selection+1 < count { choose?(selection+1) }
     }
     override func accessibilityDecrement() {
         if let selection, selection > 0 { choose?(selection-1) }
@@ -92,7 +102,7 @@ import UIKit
         let point = touch.location(in:self)
         let x = min(last,max(0,Int((point.x-inset).rounded())))
         // Above the baseline a near miss on a thin stem should not land on a zero next to it.
-        if baseline-point.y > 7 {
+        if !accuracy && baseline-point.y > 7 {
             for radius in 0...min(6,last) {
                 for offset in [x-radius,x+radius] where bins.indices.contains(offset) {
                     guard let k = bins[offset] else { continue }
@@ -136,6 +146,82 @@ import UIKit
         touchLight.add(fade,forKey:"fade")
     }
 
+    private func drawAccuracy(_ c: CGContext, base: CGFloat) {
+        let profile = track.profile.accuracy
+        let half = (base-12)/2, mid = base/2
+        let ink = Self.radiusInk, quiet = UIColor.pvSub
+        func line(_ x: CGFloat,_ y: CGFloat,_ end: CGFloat,_ width: CGFloat,_ color: UIColor) {
+            c.setStrokeColor(color.cgColor)
+            c.setLineWidth(width)
+            c.move(to:CGPoint(x:x,y:y))
+            c.addLine(to:CGPoint(x:x,y:end))
+            c.strokePath()
+        }
+        func dot(_ x: CGFloat,_ y: CGFloat,_ r: CGFloat,_ color: UIColor, hollow: Bool = false) {
+            let rect = CGRect(x:x-r,y:y-r,width:2*r,height:2*r)
+            if hollow {
+                c.setStrokeColor(color.cgColor)
+                c.setLineWidth(1)
+                c.strokeEllipse(in:rect)
+            } else {
+                c.setFillColor(color.cgColor)
+                c.fillEllipse(in:rect)
+            }
+        }
+        func extent(_ meters: Double) -> CGFloat {
+            guard let max = profile.maximum, max > 0 else { return 0 }
+            return half * CGFloat(meters/max)
+        }
+        c.setStrokeColor(ink.withAlphaComponent(0.36).cgColor)
+        c.setLineWidth(0.8)
+        c.move(to:CGPoint(x:inset,y:mid))
+        c.addLine(to:CGPoint(x:inset+span,y:mid))
+        c.strokePath()
+        if profile.count == 0 {
+            let note = NSAttributedString(string:t("track_accuracy_absent"),attributes:[
+                .font:UIFont.systemFont(ofSize:12,weight:.medium),.foregroundColor:quiet])
+            note.draw(at:CGPoint(x:(bounds.width-note.size().width)/2,y:5))
+        }
+        let body = ink.withAlphaComponent(0.37), tip = ink.withAlphaComponent(0.7)
+        let inner = ink.withAlphaComponent(0.115), core = ink.withAlphaComponent(0.10)
+        for (offset,k) in bins.enumerated() {
+            guard let k else { continue }
+            let x = inset+CGFloat(offset)
+            guard let value = track.stops[k].accuracy else {
+                dot(x,mid,1.65,quiet,hollow:true)
+                continue
+            }
+            let h = extent(value)
+            if value == 0 { dot(x,mid,1.5,tip); continue }
+            line(x,mid-h,mid+h,0.85,body)
+            line(x,mid-h*0.64,mid+h*0.64,1.4,inner)
+            line(x,mid-h*0.24,mid+h*0.24,2,core)
+            let cap = min(1.2,h*0.2)
+            line(x,mid-h+cap,mid-h,1.2,tip)
+            line(x,mid+h-cap,mid+h,1.2,tip)
+        }
+        guard let selection else { return }
+        let fix = track.stops[selection], x = inset+span*CGFloat(fix.progressMs)/CGFloat(duration)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        touchLight.frame = CGRect(x:x-28,y:0,width:56,height:base+8)
+        touchLight.colors = [ink.withAlphaComponent(0).cgColor,ink.withAlphaComponent(0.2).cgColor,ink.withAlphaComponent(0).cgColor]
+        CATransaction.commit()
+        line(x,2,base+9,1,ink.withAlphaComponent(0.60))
+        if let value = fix.accuracy, value > 0 {
+            let h = extent(value)
+            c.saveGState()
+            c.setShadow(offset:.zero,blur:7,color:ink.withAlphaComponent(0.75).cgColor)
+            line(x,mid-h,mid+h,2.7,ink)
+            for y in [mid-h,mid+h] { dot(x,y,2.8,ink) }
+            c.restoreGState()
+        }
+        dot(x,mid,5.1,ink)
+        dot(x,mid,3.2,.pvPane)
+        if fix.accuracy != nil { dot(x,mid,1.65,ink) }
+        line(x,base+8,base+10,3,ink)
+    }
+
     override func draw(_ rect: CGRect) {
         guard let c = UIGraphicsGetCurrentContext() else { return }
         let base = baseline, top: CGFloat = 9, height = base-top
@@ -153,7 +239,7 @@ import UIKit
         }
         c.setLineCap(.round)
         c.setLineDash(phase:0,lengths:[1,4])
-        for n in 1...3 where track.profile.all.maximum > 0 {
+        for n in 1...3 where !accuracy && track.profile.all.maximum > 0 {
             let y = base-height*CGFloat(n)/3
             line(inset,y,inset+span,y,0.6,rule)
         }
@@ -164,6 +250,7 @@ import UIKit
             line(x,base+3,x,base+(n%10 == 0 ? 10 : n%5 == 0 ? 7 : 5),0.7,
                  secondary.withAlphaComponent(n%10 == 0 ? 0.78 : 0.42))
         }
+        if accuracy { drawAccuracy(c,base:base) }
         for (offset,gap) in cuts {
             let x = inset+CGFloat(offset)
             if gap {
@@ -189,14 +276,16 @@ import UIKit
                 } else { dot(x,base,muted ? 0.7 : 1.25,tone) }
             }
         }
-        if track.profile.all.maximum == 0 && selection != nil {
+        if !accuracy && track.profile.all.maximum == 0 && selection != nil {
             let text = NSAttributedString(string:identical,attributes:[
                 .font:UIFont.systemFont(ofSize:13,weight:.medium),.foregroundColor:secondary])
             let size = text.size()
             text.draw(at:CGPoint(x:(bounds.width-size.width)/2,y:(base-size.height)/2))
         }
-        if filter != .all { plot(contextBins,track.profile.all,muted:true) }
-        plot(bins,series,muted:false)
+        if !accuracy {
+            if filter != .all { plot(contextBins,track.profile.all,muted:true) }
+            plot(bins,series,muted:false)
+        }
         func stamp(_ text: String, at anchor: CGFloat, ink: UIColor) {
             let label = NSAttributedString(string:text,attributes:[
                 .font:UIFont.monospacedDigitSystemFont(ofSize:11,weight:.medium),.foregroundColor:ink])
@@ -206,6 +295,10 @@ import UIKit
         stamp(InspectorTrackRuler.elapsed(0,duration:duration),at:0,ink:secondary)
         stamp(InspectorTrackRuler.elapsed(duration,duration:duration),at:1,ink:secondary)
         guard let selection else { return }
+        if accuracy {
+            stamp(InspectorTrackRuler.elapsed(track.stops[selection].progressMs,duration:duration),at:0.5,ink:Self.radiusInk)
+            return
+        }
         let p = series.pairs[selection], x = inset+span*CGFloat(p.progressMs)/CGFloat(duration)
         let y = level(p), tone = Self.tint(for:p.comparison)
         CATransaction.begin()

@@ -193,10 +193,10 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
         controls.setPadding(u.dp(16),u.dp(15),u.dp(16),u.dp(16));
         // Both faces contribute to measurement so changing modes preserves the borrowed camera.
         content.addView(controls,new FrameLayout.LayoutParams(-1,-1));
-        analysis = new InspectorTrackAnalysis(u,track,history,(filter,pair,seek) -> {
-            if (seek && pair != null) sample(pair.end);
-            surface.compare(filter,pair);
-        },this::comparisonDetails);
+        analysis = new InspectorTrackAnalysis(u,track,history,(focus,seek) -> {
+            if (seek) sample(focus.point());
+            surface.compare(focus);
+        },this::comparisonDetails,this::chooseMetric);
         content.addView(analysis,new FrameLayout.LayoutParams(-1,-1));
         analysis.setVisibility(View.INVISIBLE);
 
@@ -268,7 +268,23 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
         controls.setVisibility(show ? View.INVISIBLE : View.VISIBLE);
         analysis.setVisibility(show ? View.VISIBLE : View.INVISIBLE);
         if (show) analysis.enter(estimated ? index+1 : index);
-        else surface.compare(null,null);
+        else surface.compare(null);
+    }
+
+    private void chooseMetric() {
+        InspectorSheet sheet = new InspectorSheet(u,u.s(pv_track_metrics));
+        InspectorChoiceOptions choices = new InspectorChoiceOptions(new InspectorToolLayout(u,u.toolPages[1]),
+                new String[]{u.s(pv_track_pair),u.s(pv_track_accuracy_info)},
+                new String[]{"trackSpacingMetric","trackAccuracyMetric"},
+                new String[]{analysis.pairHint(),analysis.pointName()},
+                analysis.isAccuracy() ? 1 : 0,index -> {
+                    sheet.dialog.dismiss();
+                    analysis.showMetric(index == 1 ? InspectorTrackProfile.Metric.ACCURACY : InspectorTrackProfile.Metric.SPACING);
+                });
+        choices.reading(0,analysis.spacingReading());
+        choices.reading(1,analysis.accuracyReading());
+        sheet.content.addView(choices);
+        presentSheet(sheet);
     }
 
     private void comparisonDetails() {

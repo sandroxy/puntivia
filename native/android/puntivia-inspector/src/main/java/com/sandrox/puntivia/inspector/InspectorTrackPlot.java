@@ -11,7 +11,7 @@ import java.util.function.IntConsumer;
 import static com.sandrox.puntivia.inspector.InspectorTrackProfile.*;
 import static com.sandrox.puntivia.inspector.R.string.*;
 
-/** A common time and distance scale for the three source comparisons. */
+/** Both metrics share replay time. Their vertical scales always start at zero. */
 final class InspectorTrackPlot extends View {
     private final InspectorTrack track;
     private final InspectorViews u;
@@ -23,6 +23,13 @@ final class InspectorTrackPlot extends View {
     private Series series;
     private Filter filter = Filter.ALL;
     private int selection = -1, width;
+    private boolean accuracy;
+    private int count() { return accuracy ? track.measured : series.pairs.size(); }
+    static int radiusInk(InspectorViews u) { return u.dark ? 0xff92d7f0 : 0xff235f85; }
+    private void prepareBins() {
+        bins = accuracy ? Accuracy.columns(track.stops,width,duration)
+                : filter == Filter.ALL ? contextBins : series.columns(width,duration);
+    }
     private float span, base, light;
     private int[] bins, contextBins, cuts;
     private String elapsed;
@@ -48,16 +55,18 @@ final class InspectorTrackPlot extends View {
         fade.addUpdateListener(a -> { light = (float)a.getAnimatedValue(); invalidate(); });
     }
 
-    void display(Filter filter, int index, String reading) {
-        if (this.filter != filter) {
-            this.filter = filter;
-            series = track.profile.series(filter);
-            if (contextBins != null) bins = filter == Filter.ALL ? contextBins : series.columns(width,duration);
+    void display(Focus focus, String reading) {
+        if (filter != focus.filter() || accuracy != (focus.metric == Metric.ACCURACY)) {
+            filter = focus.filter();
+            accuracy = focus.metric == Metric.ACCURACY;
+            series = focus.series();
+            if (contextBins != null) prepareBins();
         }
-        selection = index;
-        setEnabled(index >= 0);
-        elapsed = index < 0 ? "" : InspectorTrackRuler.elapsed(series.pairs.get(index).progressMs,duration);
-        setContentDescription(u.s(pv_track_pair_seek)+" · "+reading);
+        selection = focus.selection();
+        setEnabled(selection >= 0);
+        elapsed = selection < 0 ? "" : InspectorTrackRuler.elapsed(
+                accuracy ? track.stops.get(selection).progressMs : series.pairs.get(selection).progressMs,duration);
+        setContentDescription(u.s(accuracy ? pv_track_accuracy_seek : pv_track_pair_seek)+" · "+reading);
         invalidate();
     }
 
@@ -65,7 +74,7 @@ final class InspectorTrackPlot extends View {
         span = Math.max(1,w/d-16);
         width = Math.round(span);
         contextBins = track.profile.all.columns(width,duration);
-        bins = filter == Filter.ALL ? contextBins : series.columns(width,duration);
+        prepareBins();
         base = h/d-29;
         cuts = new int[width+1];
         for (int i : track.cuts) {
@@ -81,7 +90,7 @@ final class InspectorTrackPlot extends View {
         if (!isEnabled()) return;
         info.setScrollable(true);
         if (selection > 0) info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD);
-        if (selection+1 < series.pairs.size()) info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD);
+        if (selection+1 < count()) info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD);
     }
 
     @Override public boolean performAccessibilityAction(int action, Bundle args) {
@@ -89,7 +98,7 @@ final class InspectorTrackPlot extends View {
             choose.accept(selection-1);
             return true;
         }
-        if (isEnabled() && action == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD && selection+1 < series.pairs.size()) {
+        if (isEnabled() && action == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD && selection+1 < count()) {
             choose.accept(selection+1);
             return true;
         }
@@ -100,7 +109,7 @@ final class InspectorTrackPlot extends View {
         int x = Math.max(0,Math.min(width,Math.round(event.getX()/d-8)));
         // Above the baseline a near miss on a thin stem should not land on a zero next to it.
         float y = event.getY()/d;
-        if (base-y>7) {
+        if (!accuracy && base-y>7) {
             for (int r=0; r<=6; r++) {
                 if (x>=r && hits(x-r,y)) { choose.accept(bins[x-r]); return; }
                 if (x+r<=width && hits(x+r,y)) { choose.accept(bins[x+r]); return; }
@@ -186,9 +195,61 @@ final class InspectorTrackPlot extends View {
             } else dot(c,x,base,muted ? 0.7f : 1.25f,tone);
         }
     }
+    private void drawAccuracy(Canvas c) {
+        Accuracy profile = track.profile.accuracy;
+        int ink = radiusInk(u);
+        float half = (base-12)/2, mid = base/2;
+        line(c,8,mid,8+span,mid,.8f,alpha(ink,92));
+        if (profile.count == 0) {
+            String note = u.s(pv_track_accuracy_absent);
+            paint.setTextSize(12*d);
+            paint.setColor(u.sub);
+            c.drawText(note,(getWidth()-paint.measureText(note))/2,5*d-paint.ascent(),paint);
+            paint.setTextSize(11*d);
+        }
+        for (int k=0;k<bins.length;k++) {
+            if (bins[k]<0) continue;
+            Double value = track.stops.get(bins[k]).accuracy;
+            float x = k+8;
+            if (value == null) {
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(d);
+                dot(c,x,mid,1.65f,u.sub);
+                paint.setStyle(Paint.Style.FILL);
+                continue;
+            }
+            if (value == 0) { dot(c,x,mid,1.5f,alpha(ink,207)); continue; }
+            float h = half*(float)(value/profile.maximum);
+            line(c,x,mid-h,x,mid+h,.85f,alpha(ink,94));
+            line(c,x,mid-h*.64f,x,mid+h*.64f,1.4f,alpha(ink,29));
+            line(c,x,mid-h*.24f,x,mid+h*.24f,2,alpha(ink,26));
+            float cap = Math.min(1.2f,h*.2f);
+            line(c,x,mid-h+cap,x,mid-h,1.2f,alpha(ink,178));
+            line(c,x,mid+h-cap,x,mid+h,1.2f,alpha(ink,178));
+        }
+        if (selection < 0) return;
+        InspectorTrack.Stop fix = track.stops.get(selection);
+        float x = 8+span*fix.progressMs/duration;
+        if (light>0) {
+            for (int n=28;n>0;n--) line(c,x,0,x,base+8,2*n,alpha(ink,Math.round(2*light)));
+        }
+        line(c,x,2,x,base+9,1,alpha(ink,153));
+        if (fix.accuracy != null && fix.accuracy>0) {
+            float h = half*(float)(fix.accuracy/profile.maximum);
+            for (int r=9;r>2;r--) line(c,x,mid-h,x,mid+h,2*r,alpha(ink,(10-r)*3));
+            line(c,x,mid-h,x,mid+h,2.7f,ink);
+            dot(c,x,mid-h,2.8f,ink);
+            dot(c,x,mid+h,2.8f,ink);
+        }
+        dot(c,x,mid,5.1f,ink);
+        dot(c,x,mid,3.2f,u.pane);
+        if (fix.accuracy != null) dot(c,x,mid,1.65f,ink);
+        line(c,x,base+8,x,base+10,3,ink);
+    }
+
     @Override protected void onDraw(Canvas c) {
         if (bins==null) return;
-        boolean flat = track.profile.all.maximum()==0;
+        boolean flat = accuracy || track.profile.all.maximum()==0;
         for (int n=1;!flat && n<=3;n++) {
             float y = base-(base-9)*n/3;
             for (float x=8;x<8+span;x+=5) line(c,x,y,x+1,y,0.6f,alpha(u.sub,61));
@@ -198,6 +259,7 @@ final class InspectorTrackPlot extends View {
             float x=8+span*n/60;
             line(c,x,base+3,x,base+(n%10==0 ? 10 : n%5==0 ? 7 : 5),0.7f,alpha(u.sub,n%10==0 ? 199 : 107));
         }
+        if (accuracy) drawAccuracy(c);
         for (int n=0;n<cuts.length;n++) {
             if (cuts[n]==0) continue;
             float x=n+8;
@@ -209,7 +271,7 @@ final class InspectorTrackPlot extends View {
                 line(c,x+1,base-5,x+4,base-11,1.4f,u.ink);
             }
         }
-        if (flat && selection>=0) {
+        if (!accuracy && flat && selection>=0) {
             String description = u.s(pv_track_all_equal);
             paint.setColor(u.sub);
             paint.setTextSize(13*d);
@@ -217,11 +279,14 @@ final class InspectorTrackPlot extends View {
                     (base*d-paint.ascent()-paint.descent())/2,paint);
             paint.setTextSize(11*d);
         }
-        if (filter!=Filter.ALL) plot(c,contextBins,track.profile.all,true);
-        plot(c,bins,series,false);
+        if (!accuracy) {
+            if (filter!=Filter.ALL) plot(c,contextBins,track.profile.all,true);
+            plot(c,bins,series,false);
+        }
         stamp(c,start,0,u.sub);
         stamp(c,end,1,u.sub);
         if (selection<0) return;
+        if (accuracy) { stamp(c,elapsed,.5f,radiusInk(u)); return; }
         Pair p = series.pairs.get(selection);
         float x = 8+span*p.progressMs/duration, y = level(p);
         int tone = tint(u,p.comparison);

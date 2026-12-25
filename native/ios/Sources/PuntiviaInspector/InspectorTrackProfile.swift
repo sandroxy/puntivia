@@ -64,6 +64,81 @@ struct InspectorTrackProfile {
         }
     }
 
+    enum Metric { case spacing, accuracy }
+
+    /// Keep both identities across a metric change. A section's first fix owns its outgoing pair.
+    struct Focus {
+        let track: InspectorTrack
+        var metric: Metric = .spacing
+        private(set) var filter: Filter = .all
+        private(set) var point = 0
+        private(set) var pairIndex: Int?
+        var series: Series { track.profile.series(filter) }
+        var pair: Pair? { pairIndex.map { series.pairs[$0] } }
+        var selection: Int? { metric == .accuracy ? point : pairIndex }
+        var count: Int { metric == .accuracy ? track.stops.count : series.pairs.count }
+
+        init(track: InspectorTrack) { self.track = track }
+
+        mutating func compare(_ group: Filter, at anchor: Int) {
+            metric = .spacing
+            filter = group
+            pairIndex = series.near(anchor,stops:track.stops)
+            point = pair?.end ?? anchor
+        }
+
+        mutating func select(_ index: Int) {
+            if metric == .spacing {
+                pairIndex = index
+                point = series.pairs[index].end
+            } else {
+                point = index
+                // A previous source filter must never redirect a new point to a distant edge.
+                let all = track.profile.all
+                let incoming = all.near(point,stops:track.stops)
+                if filter != .all, let incoming, all.pairs[incoming].comparison != filter { filter = .all }
+                pairIndex = filter == .all ? incoming : series.near(point,stops:track.stops)
+            }
+        }
+    }
+
+    /// One value per replay stop, including coincident fixes. Missing radii are not zero.
+    struct Accuracy {
+        let count: Int
+        let largest: Int?
+        let minimum, median, maximum: Double?
+
+        init(_ stops: [InspectorTrack.Stop]) {
+            let values = stops.compactMap(\.accuracy).sorted()
+            let n = values.count
+            count = n
+            minimum = values.first
+            maximum = values.last
+            if let max = values.last {
+                largest = stops.firstIndex { $0.accuracy == max }
+                let low = values[(n-1)/2]
+                median = low + (values[n/2]-low)/2
+            } else {
+                largest = nil
+                median = nil
+            }
+        }
+
+        // A column can be empty, occupied only by missing fixes, or show the widest radius.
+        static func columns(_ stops: [InspectorTrack.Stop], width: Int, duration: Int64) -> [Int?] {
+            var result = [Int?](repeating:nil,count:width+1)
+            for (index, stop) in stops.enumerated() {
+                let x = Int((Double(stop.progressMs)/Double(duration)*Double(width)).rounded())
+                if let previous = result[x] {
+                    guard let radius = stop.accuracy, radius > (stops[previous].accuracy ?? -1) else { continue }
+                }
+                result[x] = index
+            }
+            return result
+        }
+    }
+
+    let accuracy: Accuracy
     let all, changed, same: Series
 
     init(_ stops: [InspectorTrack.Stop]) throws {
@@ -71,6 +146,7 @@ struct InspectorTrackProfile {
         for i in stops.indices.dropFirst() where stops[i-1].section == stops[i].section {
             edges.append(try Pair(end: i,from: stops[i-1],to: stops[i]))
         }
+        accuracy = Accuracy(stops)
         all = Series(edges)
         changed = Series(edges.filter { $0.comparison == .changed })
         same = Series(edges.filter { $0.comparison == .same })

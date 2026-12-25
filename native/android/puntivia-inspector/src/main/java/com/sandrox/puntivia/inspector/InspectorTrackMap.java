@@ -179,10 +179,14 @@ final class InspectorTrackMap extends FrameLayout {
         }
     }
 
-    void compare(InspectorTrackProfile.Filter filter, InspectorTrackProfile.Pair pair) {
+    void compare(InspectorTrackProfile.Focus focus) {
+        boolean accuracy = focus != null && focus.metric == InspectorTrackProfile.Metric.ACCURACY;
+        InspectorTrackProfile.Filter filter = focus == null ? null :
+                accuracy ? InspectorTrackProfile.Filter.ALL : focus.filter();
         if (trace.filter != filter) trace.refreshMatches = true;
         trace.filter = filter;
-        trace.pair = pair;
+        trace.pair = focus == null || accuracy ? null : focus.pair();
+        trace.observation = accuracy ? focus.point() : -1;
         trace.invalidate();
     }
 
@@ -338,6 +342,62 @@ final class InspectorTrackMap extends FrameLayout {
         private final Path matches = new Path(), focus = new Path();
         private boolean refreshMatches = true;
 
+        private int observation = -1, projectedRadius = -1;
+        private final Path radius = new Path();
+
+        // Use the same geographic projection and frame as the fix, including when the camera tilts.
+        // Only the selected radius is projected. There is no extra SDK marker or hit target.
+        private void drawAccuracy(Canvas c) {
+            Point center = projected[observation];
+            if (projectedRadius != observation) {
+                radius.rewind();
+                Double meters = track.stops.get(observation).accuracy;
+                if (meters != null && meters > 0) {
+                    GeoPoint point = points.get(observation);
+                    if (map.cameraStatus().overlook == 0) {
+                        // Measure a north-south diameter, not two rounded screen pixels at the rim.
+                        // A wider probe keeps sub-metre readings meaningful at high zoom.
+                        double probe = Math.max(100,meters);
+                        List<GeoPoint> bounds = InspectorGeometryValidation.circleBounds(point,probe);
+                        Point north = map.screenPosition(bounds.get(0)), south = map.screenPosition(bounds.get(2));
+                        if (north != null && south != null) {
+                            double diameter = Math.hypot((double)north.x-south.x,(double)north.y-south.y);
+                            radius.addCircle(center.x,center.y,(float)(diameter*0.5*(meters/probe)),Path.Direction.CW);
+                        }
+                    } else {
+                        // Perspective changes the shape. Project just this boundary and smooth
+                        // pixel quantization at joins instead of expanding a screen-space circle.
+                        List<GeoPoint> rim = InspectorGeometryValidation.circlePoints(point,meters,32);
+                        Point first = map.screenPosition(rim.get(0));
+                        Point last = map.screenPosition(rim.get(rim.size()-1));
+                        if (first != null && last != null) {
+                            radius.moveTo((first.x+(float)last.x)/2,(first.y+(float)last.y)/2);
+                            Point prev = first;
+                            for (int k=1;k<=rim.size();k++) {
+                                Point next = k==rim.size() ? first : map.screenPosition(rim.get(k));
+                                if (next == null) { radius.rewind(); break; }
+                                radius.quadTo(prev.x,prev.y,(prev.x+(float)next.x)/2,(prev.y+(float)next.y)/2);
+                                prev = next;
+                            }
+                            if (!radius.isEmpty()) radius.close();
+                        }
+                    }
+                }
+                projectedRadius = observation;
+            }
+            if (!radius.isEmpty()) {
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(host.ui.dark ? 0x0ea1d5f2 : 0x0e6699bd);
+                c.drawPath(radius,paint);
+                stroke(c,radius,host.ui.dark ? 0xad92d7f0 : 0xad235f85,1);
+            }
+            int tone = InspectorTrackPlot.radiusInk(host.ui);
+            // A fixed halo could be mistaken for a second radius at street scale.
+            dot(c,center,8,edge);
+            dot(c,center,6,tone);
+            dot(c,center,2.5f,edge);
+        }
+
         // Paths are projected once per camera/filter change. Moving the needle only paints one edge.
         private void comparison(Canvas c) {
             stroke(c,whole,edge,4);
@@ -357,6 +417,7 @@ final class InspectorTrackMap extends FrameLayout {
                 int tone = InspectorTrackPlot.tint(host.ui,filter);
                 stroke(c,matches,(tone & 0xffffff) | 0x98000000,2.6f);
             }
+            if (observation >= 0) { drawAccuracy(c); return; }
             if (pair == null) return;
             Point a = projected[pair.end-1], b = projected[pair.end];
             int color = InspectorTrackPlot.tint(host.ui,pair.comparison);
@@ -373,6 +434,7 @@ final class InspectorTrackMap extends FrameLayout {
         }
 
         private boolean project() {
+            projectedRadius = -1;
             refreshMatches = true;
             dirty = true;
             whole.rewind();

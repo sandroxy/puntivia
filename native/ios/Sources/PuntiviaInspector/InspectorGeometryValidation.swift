@@ -5,9 +5,13 @@ import PuntiviaLocation
 enum InspectorGeometryValidation {
     /// Cardinal points bound a metric circle for camera fitting and viewport restoration.
     static func circleBounds(_ center: GeoPoint, radius: Double) -> [GeoPoint] {
+        circlePoints(center,radius:radius,count:4)
+    }
+
+    static func circlePoints(_ center: GeoPoint, radius: Double, count: Int) -> [GeoPoint] {
         let distance = radius / 6_371_008.8, lat = center.latitude * .pi / 180, lon = center.longitude * .pi / 180
-        return [0.0, 90, 180, 270].map { bearing in
-            let angle = bearing * .pi / 180
+        return (0..<count).map { i in
+            let angle = Double(i) * 2 * .pi / Double(count)
             let y = asin(max(-1, min(1, sin(lat) * cos(distance) + cos(lat) * sin(distance) * cos(angle))))
             let x = lon + atan2(sin(angle) * sin(distance) * cos(lat), cos(distance) - sin(lat) * sin(y))
             let longitude = (x * 180 / .pi + 540).truncatingRemainder(dividingBy: 360) - 180

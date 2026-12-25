@@ -231,11 +231,12 @@ import PuntiviaLocation
         panel.addSubview(ruler)
         panel.addSubview(readout)
         analysis.isHidden = true
-        analysis.change = { [weak self] filter, pair, seek in
+        analysis.change = { [weak self] focus, seek in
             guard let self else { return }
-            if seek, let pair { self.sample(pair.end) }
-            self.surface?.compare(filter,pair:pair)
+            if seek { self.sample(focus.point) }
+            self.surface?.compare(focus)
         }
+        analysis.chooseMetric = { [weak self] in self?.chooseMetric() }
         analysis.inspect = { [weak self] in self?.comparisonDetails() }
         panel.addSubview(analysis)
         for label in [length,distance] { label.textAlignment = .right }
@@ -322,7 +323,7 @@ import PuntiviaLocation
         }
         analysis.isHidden = !show
         if show { analysis.enter(at: estimated ? index+1 : index) }
-        else { surface?.compare(nil,pair:nil) }
+        else { surface?.compare(nil) }
     }
 
     private func follow(_ value: Bool) {
@@ -386,8 +387,23 @@ import PuntiviaLocation
         alert.addAction(.init(title: t("close"),style: .default))
         present(alert,animated: true)
     }
+    private func chooseMetric() {
+        let names = [t("track_pair"),t("track_accuracy_info")]
+        let hints = [analysis.pairHint,analysis.pointName]
+        let values = [analysis.spacingReading,analysis.accuracyReading]
+        let selected = analysis.isAccuracy ? 1 : 0
+        let sheet = InspectorSheet(t:t,title:t("track_metrics"),close:{ [weak self] in self?.dismiss(animated:true) }) {
+            InspectorChoiceOptions(names:names,ids:["trackSpacingMetric","trackAccuracyMetric"],
+                index:selected,hints:hints,readings:values) { [weak self] index in
+                self?.dismiss(animated:true)
+                self?.analysis.show(index == 1 ? .accuracy : .spacing)
+            }
+        }
+        presentSheet(sheet,reading:true)
+    }
+
     private func comparisonDetails() {
-        let sheet = InspectorReportSheet(track:track, pair:analysis.pair, readings:analysis.readings,
+        let sheet = InspectorReportSheet(track:track, pair:analysis.pair, point:analysis.isAccuracy ? analysis.point : nil, readings:analysis.readings,
             journal:journal, t:t, close:{ [weak self] in self?.dismiss(animated:true) },
             reveal:{ [weak self] index in
                 self?.dismiss(animated:true) { [weak self] in

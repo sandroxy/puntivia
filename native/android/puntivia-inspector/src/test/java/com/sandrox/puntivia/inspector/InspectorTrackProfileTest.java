@@ -17,7 +17,12 @@ public final class InspectorTrackProfileTest {
     }
 
     private void add(long time, int x, String source, String outcome, String nativeCode) {
+        add(time,x,source,outcome,nativeCode,null);
+    }
+
+    private void add(long time,int x,String source,String outcome,String nativeCode,Double accuracy) {
         Map<String,String> fields = new HashMap<>();
+        if (accuracy != null) fields.put("accuracyMeters",accuracy.toString());
         if (nativeCode != null) fields.put("nativeCode",nativeCode);
         fields.put("session","session");
         fields.put("attempt","1");
@@ -28,6 +33,55 @@ public final class InspectorTrackProfileTest {
         if (source != null) fields.put("source",source);
         reader.accept(new InspectorHistoryDatabase.Record("f"+sequence,time,outcome,
                 fields,Collections.emptyMap(),Collections.emptyMap()));
+    }
+
+    @Test public void accuracyPreservesFixIdentityAndBoundariesWhenChangingMetrics() {
+        add(0,0,"NETWORK","fixAccepted",null,0.0);
+        add(10,90,"WIFI","fixAccepted",null,6.0);
+        add(10,90,"WIFI","sampleOutOfOrder",null,99.0);
+        add(10,90,"WIFI","fixAccepted",null,12.0);
+        add(20,90,"WIFI","fixAccepted");
+        add(30,0,"GNSS","providerUnavailable");
+        add(40,50,"GNSS","fixAccepted",null,20.0);
+        add(50,51,"GNSS","fixAccepted");
+        InspectorTrack track = reader.finish();
+        InspectorTrackProfile.Accuracy stats = track.profile.accuracy;
+        assertEquals(4,stats.count);
+        assertEquals(0,stats.minimum,0);
+        assertEquals(9,stats.median,0);
+        assertEquals(20,stats.maximum,0);
+        assertEquals(4,stats.largest);
+        int[] bins = InspectorTrackProfile.Accuracy.columns(track.stops,30,30);
+        assertEquals(0,bins[0]);
+        assertEquals(2,bins[10]);
+        assertEquals(4,bins[20]);
+        assertEquals(5,bins[30]);
+        InspectorTrackProfile.Focus f = new InspectorTrackProfile.Focus(track);
+        f.compare(InspectorTrackProfile.Filter.CHANGED,1);
+        f.metric = InspectorTrackProfile.Metric.ACCURACY;
+        assertEquals(1,f.selection());
+        f.select(2);
+        assertEquals(4,track.stops.get(f.point()).report);
+        assertEquals(InspectorTrackProfile.Filter.ALL,f.filter());
+        assertEquals(2,f.pair().end);
+        f.select(3);
+        assertNull(track.stops.get(f.point()).accuracy);
+        assertEquals(3,f.pair().end);
+        f.select(4);
+        f.metric = InspectorTrackProfile.Metric.SPACING;
+        assertEquals(5,f.pair().end);
+        f.metric = InspectorTrackProfile.Metric.ACCURACY;
+        assertEquals(4,f.selection());
+    }
+
+    @Test public void absenceIsNotAZeroRadius() {
+        add(0,0,"SYSTEM","fixAccepted");
+        add(20,0,"SYSTEM","fixAccepted");
+        InspectorTrackProfile.Accuracy stats = reader.finish().profile.accuracy;
+        assertEquals(0,stats.count);
+        assertNull(stats.median);
+        assertNull(stats.maximum);
+        assertEquals(-1,stats.largest);
     }
 
     @Test public void comparesLabelsOnlyAcrossOriginalPlayableEdges() {

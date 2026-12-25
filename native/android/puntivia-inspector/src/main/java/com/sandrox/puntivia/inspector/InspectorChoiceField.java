@@ -93,6 +93,14 @@ final class InspectorChoiceOptions extends LinearLayout {
         }
         select(selected);
     }
+    void reading(int index, String value) {
+        InspectorToolLayout.Row row = rows.get(index);
+        row.value(value);
+        row.value.setTextColor(layout.u.ink);
+        row.value.setTextSize(14);
+        row.value.setPadding(layout.u.dp(10),0,layout.u.dp(10),0);
+        row.value.setFontFeatureSettings("tnum");
+    }
     private void select(int selected) {
         for (int i = 0; i < rows.size(); i++) {
             InspectorToolLayout.Row row = rows.get(i);

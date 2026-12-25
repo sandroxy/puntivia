@@ -241,9 +241,11 @@ import PuntiviaMap
         do { try map.moveCamera(to: current,anchor: anchor) } catch { failure?(error) }
     }
 
-    func compare(_ filter: InspectorTrackProfile.Filter?, pair: InspectorTrackProfile.Pair?) {
-        trace.filter = filter
-        trace.pair = pair
+    func compare(_ focus: InspectorTrackProfile.Focus?) {
+        let accuracy = focus?.metric == .accuracy
+        trace.filter = accuracy ? .all : focus?.filter
+        trace.pair = accuracy ? nil : focus?.pair
+        trace.observation = accuracy ? focus?.point : nil
         trace.setNeedsDisplay()
     }
 
@@ -342,9 +344,57 @@ import PuntiviaMap
         private var refreshMatches = true
         private let matches = UIBezierPath()
 
+        var observation: Int?
+        private var projectedRadius: Int?
+        private let radius = UIBezierPath()
+
+        // Build only the selected circle on the same projection as the fix. The SDK map
+        // stays free of extra annotations and hit targets, even when the camera tilts.
+        private func drawRadius(_ index: Int, host: InspectorTrackMap, map: PuntiviaMap) throws {
+            if projectedRadius != index {
+                radius.removeAllPoints()
+                if let meters = host.track.stops[index].accuracy, meters > 0 {
+                    let point = host.points[index]
+                    if try map.cameraStatus().fOverlooking == 0 {
+                        // Measure a north-south diameter on this projection. The probe
+                        // length affects only measurement precision, never the displayed metres.
+                        let probe = max(100,meters)
+                        let bounds = InspectorGeometryValidation.circleBounds(point,radius:probe)
+                        if let north = try map.screenPosition(of:bounds[0]),
+                           let south = try map.screenPosition(of:bounds[2]) {
+                            let r = hypot(north.x-south.x,north.y-south.y) * 0.5 * CGFloat(meters/probe)
+                            let center = projected[index]
+                            radius.append(UIBezierPath(ovalIn:CGRect(x:center.x-r,y:center.y-r,width:2*r,height:2*r)))
+                        }
+                    } else {
+                        let vertices = InspectorGeometryValidation.circlePoints(point,radius:meters,count:32)
+                        let rim = try vertices.compactMap { try map.screenPosition(of:$0) }
+                        if rim.count == vertices.count, let last = rim.last {
+                            func middle(_ a: CGPoint,_ b: CGPoint) -> CGPoint {
+                                CGPoint(x:(a.x+b.x)/2,y:(a.y+b.y)/2)
+                            }
+                            radius.move(to:middle(last,rim[0]))
+                            for (i,p) in rim.enumerated() {
+                                radius.addQuadCurve(to:middle(p,rim[(i+1)%rim.count]),controlPoint:p)
+                            }
+                            radius.close()
+                        }
+                    }
+                }
+                projectedRadius = index
+            }
+            guard !radius.isEmpty else { return }
+            UIColor.themed(0x6699bd,0xa1d5f2).withAlphaComponent(0.055).setFill()
+            radius.fill()
+            InspectorTrackPlot.radiusInk.withAlphaComponent(0.68).setStroke()
+            radius.lineWidth = 1
+            radius.lineJoinStyle = .round
+            radius.stroke()
+        }
+
         // Paths are projected once per camera/filter change. Moving the needle only paints one edge.
         private func comparison(_ context: CGContext, profile: InspectorTrackProfile,
-                                filter: InspectorTrackProfile.Filter) {
+                                filter: InspectorTrackProfile.Filter, host: InspectorTrackMap, map: PuntiviaMap) throws {
             func stroke(_ path: UIBezierPath, _ color: UIColor, _ width: CGFloat) {
                 color.setStroke()
                 path.lineWidth = width
@@ -371,6 +421,15 @@ import PuntiviaMap
                 }
                 stroke(matches,InspectorTrackPlot.tint(for:filter).withAlphaComponent(0.6),2.6)
             }
+            if let observation {
+                try drawRadius(observation,host:host,map:map)
+                let center = projected[observation], ink = InspectorTrackPlot.radiusInk
+                // A fixed halo could be mistaken for a second radius at street scale.
+                dot(center,8,edge)
+                dot(center,6,ink)
+                dot(center,2.5,edge)
+                return
+            }
             guard let pair else { return }
             let a = projected[pair.end-1], b = projected[pair.end]
             let color = InspectorTrackPlot.tint(for:pair.comparison)
@@ -387,6 +446,7 @@ import PuntiviaMap
         }
 
         func project(_ host: InspectorTrackMap, on map: PuntiviaMap) throws -> Bool {
+            projectedRadius = nil
             refreshMatches = true
             dirty = true
             projected.removeAll(keepingCapacity: true)
@@ -456,7 +516,7 @@ import PuntiviaMap
             do {
                 if dirty, try !project(host, on: map) { return }
                 if let filter, let context = UIGraphicsGetCurrentContext() {
-                    comparison(context,profile: host.track.profile,filter: filter)
+                    try comparison(context,profile:host.track.profile,filter:filter,host:host,map:map)
                     return
                 }
                 if estimated {

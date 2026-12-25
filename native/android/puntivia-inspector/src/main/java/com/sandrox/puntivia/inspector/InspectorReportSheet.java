@@ -45,9 +45,12 @@ final class InspectorReportSheet {
 
     void comparison(InspectorTrackAnalysis analysis) {
         sheet.content.removeAllViews();
-        sheet.readingTitle(u.s(pv_track_pair_info),null,false);
+        sheet.readingTitle(u.s(analysis.isAccuracy() ? pv_track_accuracy_info : pv_track_pair_info),null,false);
         InspectorTrackProfile.Pair pair = analysis.pair();
-        if (pair != null) focus = new Span(track.stops.get(pair.end-1).report,track.stops.get(pair.end).report);
+        if (analysis.isAccuracy()) {
+            int point = track.stops.get(analysis.point()).report;
+            focus = new Span(point,point);
+        } else if (pair != null) focus = new Span(track.stops.get(pair.end-1).report,track.stops.get(pair.end).report);
         analysis.readings(text -> line(text,15,etch,true),text -> line(text,14,u.ink,false),
                 text -> line(text,14,u.sub,false),() -> {
             int count = scope().count();
@@ -92,7 +95,7 @@ final class InspectorReportSheet {
                 entire = !entire;
                 turn(entire ? (focus.first-1)/PAGE_SIZE : 0);
             });
-            change.setText(entire ? u.s(pv_track_report_pair) : u.s(pv_track_report_all)+" · "+reports.all.count());
+            change.setText(entire ? u.s(focus.count()==1 ? pv_track_point_selected : pv_track_report_pair) : u.s(pv_track_report_all)+" · "+reports.all.count());
             change.setMaxWidth(u.context.getResources().getDisplayMetrics().widthPixels/2);
             change.setTextSize(13);
             change.setMinHeight(u.dp(44));
@@ -102,7 +105,7 @@ final class InspectorReportSheet {
         sheet.content.addView(top);
         LinearLayout stats = u.row();
         stats.setGravity(Gravity.TOP);
-        if (focus != null && !entire) {
+        if (focus != null && !entire && focus.count()>1) {
             Interval delta = new Interval(reports.at(focus.first),reports.at(focus.last));
             stat(stats,pv_track_sample_delta,delta.sampled == null ? null : interval(delta.sampled));
             stat(stats,pv_track_receipt_delta,interval(delta.received));

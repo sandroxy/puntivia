@@ -111,6 +111,83 @@ final class InspectorTrackProfile {
         double meters;
     }
 
+    enum Metric { SPACING, ACCURACY }
+
+    /** Keep both identities across a metric change. A section's first fix owns its outgoing pair. */
+    static final class Focus {
+        final InspectorTrack track;
+        Metric metric = Metric.SPACING;
+        private Filter filter = Filter.ALL;
+        private int point, pairIndex = -1;
+        Focus(InspectorTrack track) { this.track = track; }
+        Filter filter() { return filter; }
+        int point() { return point; }
+        Series series() { return track.profile.series(filter); }
+        Pair pair() { return pairIndex < 0 ? null : series().pairs.get(pairIndex); }
+        int selection() { return metric == Metric.ACCURACY ? point : pairIndex; }
+        int count() { return metric == Metric.ACCURACY ? track.measured : series().pairs.size(); }
+
+        void compare(Filter group,int anchor) {
+            metric = Metric.SPACING;
+            filter = group;
+            pairIndex = series().near(anchor,track.stops);
+            point = pairIndex < 0 ? anchor : pair().end;
+        }
+
+        void select(int index) {
+            if (metric == Metric.SPACING) {
+                pairIndex = index;
+                point = pair().end;
+            } else {
+                point = index;
+                // A previous source filter must never redirect a new point to a distant edge.
+                Series all = track.profile.all;
+                int incoming = all.near(point,track.stops);
+                if (filter != Filter.ALL && incoming >= 0 && all.pairs.get(incoming).comparison != filter)
+                    filter = Filter.ALL;
+                pairIndex = filter == Filter.ALL ? incoming : series().near(point,track.stops);
+            }
+        }
+    }
+
+    /** One value per replay stop, including coincident fixes. Missing radii are not zero. */
+    static final class Accuracy {
+        final int count, largest;
+        final Double minimum, median, maximum;
+
+        Accuracy(List<InspectorTrack.Stop> stops) {
+            double[] values = new double[stops.size()];
+            int n = 0, peak = -1;
+            for (int k=0;k<stops.size();k++) {
+                Double radius = stops.get(k).accuracy;
+                if (radius == null) continue;
+                values[n++] = radius;
+                if (peak < 0 || radius > stops.get(peak).accuracy) peak = k;
+            }
+            count = n;
+            largest = peak;
+            java.util.Arrays.sort(values,0,n);
+            minimum = n == 0 ? null : values[0];
+            maximum = n == 0 ? null : values[n-1];
+            median = n == 0 ? null : values[(n-1)/2] + (values[n/2]-values[(n-1)/2])/2;
+        }
+
+        // A column can be empty, occupied only by missing fixes, or show the widest radius.
+        static int[] columns(List<InspectorTrack.Stop> stops,int width,long duration) {
+            int[] result = new int[width+1];
+            java.util.Arrays.fill(result,-1);
+            for (int i=0;i<stops.size();i++) {
+                InspectorTrack.Stop stop = stops.get(i);
+                int x = (int)Math.round((double)stop.progressMs/duration*width);
+                int previous = result[x];
+                if (previous < 0 || (stop.accuracy != null && (stops.get(previous).accuracy == null
+                        || stop.accuracy > stops.get(previous).accuracy))) result[x] = i;
+            }
+            return result;
+        }
+    }
+
+    final Accuracy accuracy;
     final Series all, changed, same;
     private final EnumMap<Change,Total> changes = new EnumMap<>(Change.class);
     Total total(Change kind) { return changes.get(kind); }
@@ -130,6 +207,7 @@ final class InspectorTrackProfile {
             }
             if (p.comparison == Filter.SAME) stable.add(p);
         }
+        accuracy = new Accuracy(stops);
         all = new Series(edges);
         changed = new Series(switches);
         same = new Series(stable);

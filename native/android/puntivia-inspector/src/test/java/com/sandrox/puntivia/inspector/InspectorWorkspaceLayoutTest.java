@@ -103,6 +103,32 @@ public final class InspectorWorkspaceLayoutTest {
         }
     }
 
+    @Test public void metricPickerPreservesReasonForEmptySourceFilter() {
+        try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
+            Host host = lifecycle.get();
+            InspectorTrack.Reader reader = new InspectorTrack.Reader(2);
+            for (int n=1;n<=2;n++) {
+                var fields = new java.util.HashMap<String,String>();
+                fields.put("session","session");
+                fields.put("attempt","1");
+                fields.put("sequence",String.valueOf(n));
+                fields.put("coordinateSystem","wgs84");
+                fields.put("latitude","0");
+                fields.put("longitude","0");
+                fields.put("source","WIFI");
+                reader.accept(new InspectorHistoryDatabase.Record("f"+n,n*700L,"fixAccepted",
+                        fields,Collections.emptyMap(),Collections.emptyMap()));
+            }
+            var panel = new InspectorTrackAnalysis(host.ui,reader.finish(),new InspectorHistoryText(host),
+                    (focus,seek) -> {},() -> {},() -> {});
+            panel.enter(0);
+            panel.findViewWithTag("puntivia.trackFilter1").performClick();
+            assertEquals(host.ui.s(R.string.pv_track_no_changes),panel.pairHint());
+            panel.showMetric(InspectorTrackProfile.Metric.ACCURACY);
+            assertEquals(host.ui.s(R.string.pv_track_no_changes),panel.pairHint());
+        }
+    }
+
     @Test public void narrowTrackAnalysisFitsEveryDigitAndUsesOneLegendSize() {
         try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
             Host host = lifecycle.get();
@@ -117,6 +143,7 @@ public final class InspectorWorkspaceLayoutTest {
                 fields.put("longitude",n==122 ? "0.00734" : "0");
                 fields.put("source",n==122 ? "WIFI" : "NETWORK");
                 fields.put("nativeCode","161");
+                if (n != 123) fields.put("accuracyMeters",n==124 ? "25" : "100");
                 reader.accept(new InspectorHistoryDatabase.Record("f"+n,n*700L,"fixAccepted",
                         fields,Collections.emptyMap(),Collections.emptyMap()));
             }
@@ -126,7 +153,9 @@ public final class InspectorWorkspaceLayoutTest {
                 config.setLocale(locale);
                 config.fontScale = 1.3f;
                 InspectorViews ui = new InspectorViews(host.createConfigurationContext(config),host.ui.accent);
-                var panel = new InspectorTrackAnalysis(ui,data,new InspectorHistoryText(host),(filter,pair,seek) -> {},() -> {});
+                var seeks = new java.util.ArrayList<Integer>();
+                var panel = new InspectorTrackAnalysis(ui,data,new InspectorHistoryText(host),
+                        (focus,seek) -> { if (seek) seeks.add(focus.point()); },() -> {},() -> {});
                 panel.enter(122);
                 for (int width : new int[]{248,268,308,338,362}) {
                     panel.measure(View.MeasureSpec.makeMeasureSpec(ui.dp(width+32),View.MeasureSpec.EXACTLY),
@@ -149,7 +178,33 @@ public final class InspectorWorkspaceLayoutTest {
                                     -item.getPaddingLeft()-item.getPaddingRight()+1);
                         }
                     }
+                    int height = panel.getHeight();
+                    panel.showMetric(InspectorTrackProfile.Metric.ACCURACY);
+                    panel.measure(View.MeasureSpec.makeMeasureSpec(ui.dp(width+32),View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.UNSPECIFIED);
+                    panel.layout(0,0,panel.getMeasuredWidth(),panel.getMeasuredHeight());
+                    assertEquals(height,panel.getHeight());
+                    assertTrue(panel.findViewWithTag("puntivia.trackMetric").getHeight()>=ui.dp(44));
+                    assertEquals(ui.s(R.string.pv_track_report_missing),panel.accuracyReading());
+                    assertEquals(122,panel.point());
+                    for (String id : new String[]{"PairInfo","Peak"}) {
+                        TextView action = panel.findViewWithTag("puntivia.track"+id);
+                        String text = action.getText().toString();
+                        assertTrue(text,action.getTextSize()>=ui.dp(9));
+                        for (String line : text.split("\n")) {
+                            assertTrue(text,action.getPaint().measureText(line) <= action.getWidth()
+                                    -action.getPaddingLeft()-action.getPaddingRight()+1);
+                        }
+                    }
+                    panel.showMetric(InspectorTrackProfile.Metric.SPACING);
+                    assertEquals(122,panel.pair().end);
                 }
+                assertTrue(seeks.isEmpty());
+                panel.showMetric(InspectorTrackProfile.Metric.ACCURACY);
+                panel.findViewWithTag("puntivia.trackPairNext").performClick();
+                assertEquals("25.0 m",panel.accuracyReading());
+                panel.findViewWithTag("puntivia.trackPeak").performClick();
+                assertEquals(java.util.Arrays.asList(123,0),seeks);
             }
         }
     }

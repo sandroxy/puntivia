@@ -4,12 +4,63 @@ import UIKit
 
 final class InspectorTrackProfileTests: XCTestCase {
     private func add(_ reader: inout InspectorTrack.Reader, _ n: Int, _ time: Int64, _ x: Int,
-                     _ source: String?, _ outcome: String = "fixAccepted") throws {
+                     _ source: String?, _ outcome: String = "fixAccepted", accuracy: Double? = nil) throws {
         var fields = ["session": "session", "attempt": "1", "sequence": String(n),
                       "coordinateSystem": "wgs84", "latitude": "0", "longitude": String(Double(x)/100000)]
         fields["source"] = source
+        fields["accuracyMeters"] = accuracy.map(String.init(describing:))
         try reader.accept(.init(id: "f\(n)", receivedAtMs: time, outcome: outcome,
                                 fields: fields, arguments: [:], actual: [:]))
+    }
+
+    func testAccuracyPreservesFixIdentityAndBoundariesWhenChangingMetrics() throws {
+        var reader = try InspectorTrack.Reader(capacity: 8)
+        try add(&reader,1,0,0,"network",accuracy:0)
+        try add(&reader,2,10,90,"wifi",accuracy:6)
+        try add(&reader,3,10,90,"wifi","sampleOutOfOrder",accuracy:99)
+        try add(&reader,4,10,90,"wifi",accuracy:12)
+        try add(&reader,5,20,90,"wifi")
+        try add(&reader,6,30,0,"gnss","providerUnavailable")
+        try add(&reader,7,40,50,"gnss",accuracy:20)
+        try add(&reader,8,50,51,"gnss")
+        let track = try reader.finish(), stats = track.profile.accuracy
+        XCTAssertEqual(stats.count,4)
+        XCTAssertEqual(stats.minimum,0)
+        XCTAssertEqual(stats.median,9)
+        XCTAssertEqual(stats.maximum,20)
+        XCTAssertEqual(stats.largest,4)
+        let bins = InspectorTrackProfile.Accuracy.columns(track.stops,width:30,duration:30)
+        XCTAssertEqual(bins[0],0)
+        XCTAssertEqual(bins[10],2)
+        XCTAssertEqual(bins[20],4)
+        XCTAssertEqual(bins[30],5)
+        var focus = InspectorTrackProfile.Focus(track:track)
+        focus.compare(.changed,at:1)
+        focus.metric = .accuracy
+        XCTAssertEqual(focus.selection,1)
+        focus.select(2)
+        XCTAssertEqual(track.stops[focus.point].report,4)
+        XCTAssertEqual(focus.filter,.all)
+        XCTAssertEqual(focus.pair?.end,2)
+        focus.select(3)
+        XCTAssertNil(track.stops[focus.point].accuracy)
+        XCTAssertEqual(focus.pair?.end,3)
+        focus.select(4)
+        focus.metric = .spacing
+        XCTAssertEqual(focus.pair?.end,5)
+        focus.metric = .accuracy
+        XCTAssertEqual(focus.selection,4)
+    }
+
+    func testAbsenceIsNotAZeroRadius() throws {
+        var reader = try InspectorTrack.Reader(capacity: 2)
+        try add(&reader,1,0,0,"system")
+        try add(&reader,2,20,0,"system")
+        let stats = try reader.finish().profile.accuracy
+        XCTAssertEqual(stats.count,0)
+        XCTAssertNil(stats.median)
+        XCTAssertNil(stats.maximum)
+        XCTAssertNil(stats.largest)
     }
 
     func testComparesLabelsOnlyAcrossOriginalPlayableEdges() throws {
@@ -63,6 +114,12 @@ final class InspectorTrackProfileTests: XCTestCase {
         XCTAssertEqual(track.profile.same.pairs.count,1)
         XCTAssertTrue(view.readings.contains { $0.text == t("track_system_note") })
         XCTAssertFalse(view.readings.contains { $0.text == t("track_change_breakdown") })
+        let legend = try XCTUnwrap(view.subviews.compactMap { $0 as? UIStackView }.first)
+        let changed = try XCTUnwrap(legend.arrangedSubviews[1] as? UIButton)
+        changed.sendActions(for:.touchUpInside)
+        XCTAssertEqual(view.pairHint,t("track_no_changes"))
+        view.show(.accuracy)
+        XCTAssertEqual(view.pairHint,t("track_no_changes"))
     }
 
     @MainActor func testNarrowActionsKeepAllDigitsAndTheLegendUsesOneSize() throws {
@@ -119,6 +176,54 @@ final class InspectorTrackProfileTests: XCTestCase {
                     }
                 }
             }
+        }
+    }
+
+    @MainActor func testAccuracyControlsKeepDigitsAndViewportAcrossMetricChanges() throws {
+        var reader = try InspectorTrack.Reader(capacity:250)
+        for n in 1...246 {
+            try add(&reader,n,Int64(n)*700,0,"system",accuracy:n == 123 ? nil : n == 124 ? 25 : 100)
+        }
+        let track = try reader.finish(), duration = try XCTUnwrap(track.playback).durationMs
+        for language in ["en","zh-Hans"] {
+            let t = InspectorText(locale:Locale(identifier:language))
+            let view = InspectorTrackAnalysis(track:track,duration:duration,t:t)
+            var seeks = [Int]()
+            view.change = { focus,seek in if seek { seeks.append(focus.point) } }
+            view.enter(at:122)
+            let plot = try XCTUnwrap(view.subviews.first { $0.accessibilityIdentifier == "puntivia.trackPlot" })
+            let toggle = try XCTUnwrap(view.subviews.first { $0.accessibilityIdentifier == "puntivia.trackMetric" })
+            let step = try XCTUnwrap(view.subviews.first { $0.accessibilityIdentifier == "puntivia.trackPairNext" } as? UIButton)
+            let peak = try XCTUnwrap(view.subviews.first { $0.accessibilityIdentifier == "puntivia.trackPeak" } as? UIButton)
+            for width in [CGFloat(248),268,308,338,362] {
+                view.frame = CGRect(x:0,y:0,width:width,height:254)
+                view.layoutIfNeeded()
+                let original = plot.frame
+                view.show(.accuracy)
+                view.layoutIfNeeded()
+                XCTAssertEqual(view.accuracyReading,t("track_report_missing"))
+                XCTAssertEqual(view.point,122)
+                XCTAssertEqual(original,plot.frame)
+                XCTAssertGreaterThanOrEqual(toggle.bounds.height,44)
+                for button in view.subviews.compactMap({$0 as? UIButton}) where
+                    ["puntivia.trackPairInfo","puntivia.trackPeak"].contains(button.accessibilityIdentifier ?? "") {
+                    button.layoutIfNeeded()
+                    let label = try XCTUnwrap(button.titleLabel)
+                    XCTAssertGreaterThanOrEqual(label.font.pointSize,9)
+                    for line in (button.currentTitle ?? "").components(separatedBy:"\n") {
+                        XCTAssertLessThanOrEqual((line as NSString).size(withAttributes:[.font:label.font as Any]).width,label.bounds.width+1,line)
+                    }
+                }
+                view.show(.spacing)
+                XCTAssertEqual(view.pair?.end,122)
+            }
+            XCTAssertTrue(seeks.isEmpty)
+            view.show(.accuracy)
+            step.sendActions(for:.touchUpInside)
+            XCTAssertEqual(view.accuracyReading,"25.0 m")
+            peak.sendActions(for:.touchUpInside)
+            XCTAssertEqual(seeks,[123,0])
+            XCTAssertEqual(view.point,0)
         }
     }
 
