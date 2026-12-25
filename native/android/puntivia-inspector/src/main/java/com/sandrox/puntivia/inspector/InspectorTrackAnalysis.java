@@ -15,6 +15,7 @@ import android.widget.TextView;
 import android.widget.Space;
 import android.widget.ImageView;
 import java.util.Locale;
+import com.sandrox.puntivia.inspector.InspectorTrackIntervals.Clock;
 import java.util.function.Consumer;
 import static com.sandrox.puntivia.inspector.InspectorTrackProfile.*;
 import static com.sandrox.puntivia.inspector.R.string.*;
@@ -26,7 +27,10 @@ final class InspectorTrackAnalysis extends LinearLayout {
     private final InspectorViews u;
     private final InspectorHistoryText history;
     private final InspectorTrackPlot plot;
-    private final TextView spacing, number, interval, labels, peak, summary;
+    private final InspectorTrackMetricTitle metricTitle;
+    private final TextView number, interval, labels, peak, summary;
+    private final LinearLayout clocks;
+    private final TextView between;
     private final ImageView previous, next;
     private final LinearLayout legend;
     private final TextPaint measure = new TextPaint();
@@ -41,7 +45,7 @@ final class InspectorTrackAnalysis extends LinearLayout {
     private boolean atReading;
 
     InspectorTrackAnalysis(InspectorViews u, InspectorTrack track, InspectorHistoryText history,
-                           Listener change, Runnable inspect, Runnable chooseMetric) {
+                           Listener change, Consumer<Boolean> inspect, Runnable chooseMetric) {
         super(u.context);
         this.u = u;
         this.track = track;
@@ -51,7 +55,7 @@ final class InspectorTrackAnalysis extends LinearLayout {
         setOrientation(VERTICAL);
         setGravity(Gravity.CENTER_VERTICAL);
         setPadding(u.dp(16),u.dp(14),u.dp(16),u.dp(14));
-        spacing = label(12,InspectorOptics.etch(u),Gravity.LEFT);
+        metricTitle = new InspectorTrackMetricTitle(u,track.measured);
         number = label(30,u.ink,Gravity.LEFT);
         number.setTag("puntivia.trackPairDistance");
         number.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
@@ -64,8 +68,8 @@ final class InspectorTrackAnalysis extends LinearLayout {
         top.setBaselineAligned(false);
         metricButton = u.column();
         u.markAction(metricButton,"trackMetric");
-        metricButton.addView(spacing,new LayoutParams(-1,u.dp(19)));
-        metricButton.addView(number,new LayoutParams(-1,u.dp(39)));
+        metricButton.addView(metricTitle,new LayoutParams(-1,u.dp(22)));
+        metricButton.addView(number,new LayoutParams(-1,u.dp(36)));
         metricButton.setOnClickListener(view -> chooseMetric.run());
         metricButton.setForeground(new android.graphics.drawable.RippleDrawable(
                 android.content.res.ColorStateList.valueOf(u.dark ? 0x28ffffff : 0x16000000),
@@ -113,12 +117,25 @@ final class InspectorTrackAnalysis extends LinearLayout {
         distribution.addView(new Space(u.context),new LayoutParams(u.dp(6),1));
         distribution.addView(range,new LayoutParams(0,-1,.52f));
         addView(distribution,new LayoutParams(tabs));
+        clocks = u.row();
+        clocks.setBaselineAligned(false);
+        clocks.setVisibility(GONE);
+        for (Clock clock : Clock.values()) {
+            TextView tab = clockButton(clock == Clock.SAMPLED ? "SampleClock" : "ReceiptClock",.28f);
+            tab.setText(u.s(clock.caption()));
+            tab.setContentDescription(u.s(clock.title()));
+            tab.setOnClickListener(v -> showClock(clock));
+        }
+        between = clockButton("Between",.44f);
+        between.setTextColor(InspectorOptics.etch(u));
+        between.setOnClickListener(v -> inspect.accept(true));
+        addView(clocks,new LayoutParams(tabs));
         LinearLayout actions = u.row();
         actions.setBaselineAligned(false);
         previous = step(false);
         next = step(true);
-        summary = control("PairInfo",pv_track_pair_info,inspect);
-        peak = control("Peak",pv_track_pair_jump,() -> select(isAccuracy() ? track.profile.accuracy.largest : focus.series().peak));
+        summary = control("PairInfo",pv_track_pair_info,() -> inspect.accept(false));
+        peak = control("Peak",pv_track_pair_jump,() -> select(isTiming() ? readings().longest : isAccuracy() ? track.profile.accuracy.largest : focus.series().peak));
         actions.addView(previous,u.square(48));
         actions.addView(summary,slot(.57f));
         actions.addView(peak,slot(.43f));
@@ -127,6 +144,17 @@ final class InspectorTrackAnalysis extends LinearLayout {
         LayoutParams footer = new LayoutParams(-1,u.dp(48));
         footer.topMargin = u.dp(7);
         addView(actions,footer);
+    }
+
+    private TextView clockButton(String id,float weight) {
+        TextView tab = label(13,u.ink,Gravity.CENTER);
+        tab.setPadding(u.dp(3),0,u.dp(3),0);
+        u.markAction(tab,"track"+id);
+        tab.setForeground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(u.dark ? 0x28ffffff : 0x16000000),
+                null,u.shape(android.graphics.Color.WHITE,16,false)));
+        clocks.addView(tab,new LayoutParams(0,-1,weight));
+        return tab;
     }
 
     private LayoutParams slot(float weight) {
@@ -171,9 +199,29 @@ final class InspectorTrackAnalysis extends LinearLayout {
 
     boolean isAccuracy() { return focus.metric == Metric.ACCURACY; }
     int point() { return focus.point(); }
-    Pair pair() { return focus.pair(); }
+    Pair pair() { return focus.displayedPair(); }
+    Metric metric() { return focus.metric; }
+    boolean isTiming() { return focus.metric == Metric.INTERVALS; }
+    int detailsTitle() { return isTiming() ? pv_track_intervals : isAccuracy() ? pv_track_accuracy_info : pv_track_pair_info; }
+    private InspectorTrackIntervals.Readings readings() { return track.profile.intervals.get(focus.clock); }
+    private String duration(Long ms) { return ms == null ? u.s(pv_track_report_missing) : InspectorReportSheet.interval(ms); }
+    private Long value(Clock clock) {
+        int index = focus.intervalIndex();
+        return index < 0 ? null : track.profile.intervals.get(clock).values[index];
+    }
+    String intervalReading() { return duration(value(focus.clock)); }
+    String intervalHint() {
+        Pair pair = focus.intervalPair();
+        return u.s(focus.clock.title())+(pair == null ? "" : "  ·  "+pairName(pair));
+    }
+    private void showClock(Clock clock) {
+        if (focus.clock == clock) return;
+        focus.clock = clock;
+        presentMetric();
+    }
     void enter(int index) {
         focus.compare(Filter.ALL,index);
+        focus.clock = track.receiptTimeline ? Clock.RECEIVED : Clock.SAMPLED;
         atReading = false;
         configure();
         refresh(false);
@@ -189,6 +237,10 @@ final class InspectorTrackAnalysis extends LinearLayout {
     void showMetric(Metric metric) {
         if (metric == focus.metric) return;
         focus.metric = metric;
+        presentMetric();
+    }
+
+    private void presentMetric() {
         atReading = false;
         if (Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled()) {
             for (View view : new View[]{plot,number,labels}) {
@@ -203,11 +255,21 @@ final class InspectorTrackAnalysis extends LinearLayout {
 
     private void configure() {
         boolean accuracy = isAccuracy();
-        legend.setVisibility(accuracy ? GONE : VISIBLE);
+        legend.setVisibility(focus.metric == Metric.SPACING ? VISIBLE : GONE);
+        clocks.setVisibility(isTiming() ? VISIBLE : GONE);
+        if (isTiming()) {
+            for (Clock clock : Clock.values()) {
+                TextView tab = (TextView)clocks.getChildAt(clock.ordinal());
+                boolean available = clock == Clock.RECEIVED || track.profile.intervals.sampled.count > 0;
+                tab.setEnabled(available);
+                tab.setSelected(clock == focus.clock);
+                tab.setTextColor(!available ? (u.sub & 0xffffff) | 0x82000000 : clock == focus.clock ? InspectorTrackPlot.intervalInk(u) : u.sub);
+            }
+        }
         distribution.setVisibility(accuracy ? VISIBLE : GONE);
         previous.setContentDescription(u.s(accuracy ? pv_track_previous : pv_track_pair_older));
         next.setContentDescription(u.s(accuracy ? pv_track_next : pv_track_pair_newer));
-        number.setTag(accuracy ? "puntivia.trackAccuracy" : "puntivia.trackPairDistance");
+        number.setTag(isTiming() ? "puntivia.trackInterval" : accuracy ? "puntivia.trackAccuracy" : "puntivia.trackPairDistance");
         Filter filter = focus.filter();
         int ink = InspectorTrackPlot.tint(u,filter);
         for (int i=0;i<legend.getChildCount();i++) {
@@ -249,15 +311,27 @@ final class InspectorTrackAnalysis extends LinearLayout {
     }
 
     private void updateActions() {
-        double total = track.profile.all.meters;
-        Filter filter = focus.filter();
-        Accuracy stats = track.profile.accuracy;
-        String caption = u.s(isAccuracy() ? pv_track_median : filter==Filter.ALL ? pv_track_pair_total : pv_track_coverage);
-        String reading = isAccuracy() ? (stats.median == null ? "—" : distance(stats.median))
-                : filter==Filter.ALL ? distance(total) : total==0 ? "—" : percent(focus.series().meters/total);
-        double maximum = isAccuracy() ? (stats.maximum == null ? 0 : stats.maximum) : focus.series().maximum();
-        String value = isAccuracy() && stats.maximum!=null || maximum>0 ? distance(maximum) : "";
-        String peakLabel = u.s(isAccuracy() ? pv_track_largest : pv_track_pair_peak);
+        String caption, reading, peakLabel, value;
+        boolean canJump;
+        if (isTiming()) {
+            InspectorTrackIntervals.Readings data = readings();
+            caption = u.s(pv_track_median);
+            reading = data.medianMs == null ? "—" : duration(data.medianMs);
+            peakLabel = u.s(pv_track_longest);
+            canJump = data.maximum() != null && data.maximum() > 0;
+            value = data.maximum() == null ? "" : duration(data.maximum());
+        } else {
+            double total = track.profile.all.meters;
+            Filter filter = focus.filter();
+            Accuracy stats = track.profile.accuracy;
+            caption = u.s(isAccuracy() ? pv_track_median : filter==Filter.ALL ? pv_track_pair_total : pv_track_coverage);
+            reading = isAccuracy() ? (stats.median == null ? "—" : distance(stats.median))
+                    : filter==Filter.ALL ? distance(total) : total==0 ? "—" : percent(focus.series().meters/total);
+            double maximum = isAccuracy() ? (stats.maximum == null ? 0 : stats.maximum) : focus.series().maximum();
+            canJump = maximum > 0;
+            value = isAccuracy() && stats.maximum != null || canJump ? distance(maximum) : "";
+            peakLabel = u.s(isAccuracy() ? pv_track_largest : pv_track_pair_peak);
+        }
         String[][] words = {{caption,reading+" ↗"},value.isEmpty() ? new String[]{peakLabel} : new String[]{peakLabel,value}};
         float inner = legendWidth-u.dp(120);
         if (inner<=0) return;
@@ -265,6 +339,11 @@ final class InspectorTrackAnalysis extends LinearLayout {
         measure.set(summary.getPaint());
         measure.setTextSize(u.dp(13));
         boolean stacked = actionSize(words,room,false)<u.dp(1)*0.7f+u.dp(10);
+        // Very long intervals stay exact in the readout and details. Keep the actions legible.
+        if (isTiming() && stacked && actionSize(words,room,true)<u.dp(9)) {
+            words = new String[][]{{caption+" ↗"},{peakLabel}};
+            stacked = false;
+        }
         float size = actionSize(words,room,stacked);
         TextView[] buttons = {summary,peak};
         for (int i=0;i<buttons.length;i++) {
@@ -272,9 +351,9 @@ final class InspectorTrackAnalysis extends LinearLayout {
             buttons[i].setTextSize(TypedValue.COMPLEX_UNIT_PX,size);
             buttons[i].setText(android.text.TextUtils.join(stacked ? "\n" : " ",words[i]));
         }
-        summary.setContentDescription(u.s(isAccuracy() ? pv_track_accuracy_info : pv_track_pair_info)+", "+caption+" "+reading);
-        peak.setEnabled(maximum>0);
-        peak.setContentDescription(u.s(isAccuracy() ? pv_track_accuracy_jump : pv_track_pair_jump)+(maximum>0 ? ", "+value : ""));
+        summary.setContentDescription(u.s(detailsTitle())+", "+caption+" "+reading);
+        peak.setEnabled(canJump);
+        peak.setContentDescription(u.s(isTiming() ? pv_track_longest_jump : isAccuracy() ? pv_track_accuracy_jump : pv_track_pair_jump)+(!value.isEmpty() ? ", "+value : ""));
     }
 
     private float actionSize(String[][] words,float[] room,boolean stacked) {
@@ -288,14 +367,15 @@ final class InspectorTrackAnalysis extends LinearLayout {
 
     @Override protected void dispatchDraw(android.graphics.Canvas canvas) {
         super.dispatchDraw(canvas);
-        View strip = isAccuracy() ? distribution : legend;
+        LinearLayout strip = isTiming() ? clocks : isAccuracy() ? distribution : legend;
         float y = strip.getBottom()-u.dp(1);
         rule.setColor(u.outline);
         rule.setStrokeWidth(u.dp(1));
         canvas.drawLine(strip.getLeft(),y,strip.getRight(),y,rule);
         if (isAccuracy()) return;
-        float x = legend.getLeft()+legend.getWidth()*(focus.filter().ordinal()+.5f)/3;
-        rule.setColor(InspectorTrackPlot.tint(u,focus.filter()));
+        View item = strip.getChildAt(isTiming() ? focus.clock.ordinal() : focus.filter().ordinal());
+        float x = strip.getLeft()+item.getLeft()+item.getWidth()*.5f;
+        rule.setColor(isTiming() ? InspectorTrackPlot.intervalInk(u) : InspectorTrackPlot.tint(u,focus.filter()));
         rule.setStrokeWidth(u.dp(2));
         canvas.drawLine(x-u.dp(20),y,x+u.dp(20),y,rule);
     }
@@ -329,7 +409,7 @@ final class InspectorTrackAnalysis extends LinearLayout {
         labels.setContentDescription(line);
     }
 
-    String spacingReading() { return pair() == null ? "—" : distance(pair().meters); }
+    String spacingReading() { return focus.pair() == null ? "—" : distance(focus.pair().meters); }
     String accuracyReading() {
         Double radius = track.stops.get(point()).accuracy;
         return radius == null ? u.s(pv_track_report_missing) : distance(radius);
@@ -337,7 +417,7 @@ final class InspectorTrackAnalysis extends LinearLayout {
     String pointName() { return u.s(pv_track_report_point,point()+1); }
     private String pairName(Pair pair) { return pair.end+" → "+(pair.end+1); }
     String pairHint() {
-        Pair pair = pair();
+        Pair pair = focus.pair();
         if (pair != null) return u.s(pv_track_report_pair)+"  ·  "+pairName(pair);
         if (track.profile.same.pairs.isEmpty() && track.profile.changed.pairs.isEmpty()) return u.s(pv_track_no_labels);
         return u.s(focus.filter()==Filter.CHANGED ? pv_track_no_changes : pv_track_no_same);
@@ -359,9 +439,24 @@ final class InspectorTrackAnalysis extends LinearLayout {
         Pair p = pair();
         String text;
         boolean missing = false;
-        if (isAccuracy()) {
+        String title;
+        String reference;
+        if (isTiming() && p != null) {
+            title = u.s(focus.clock.title());
+            reference = pairName(p);
+            text = intervalReading();
+            missing = value(focus.clock) == null;
+            interval.setText(u.s(focus.clock.other().title()));
+            firstSource = duration(value(focus.clock.other()));
+            secondSource = null;
+            int n = track.stops.get(p.end).report-track.stops.get(p.end-1).report-1;
+            String link = n > 0 ? u.s(pv_track_intermediate_reports,n) : u.s(pv_track_endpoints);
+            between.setText(link+"  ›");
+            between.setContentDescription(u.s(pv_track_trace_span)+", "+link);
+        } else if (isAccuracy()) {
             InspectorTrack.Stop stop = track.stops.get(point());
-            spacing.setText(u.s(pv_track_accuracy)+"  ⌄  ·  "+pointName());
+            title = u.s(pv_track_accuracy);
+            reference = pointName();
             interval.setText(u.s(track.receiptTimeline ? pv_track_received : pv_track_sampled)
                     +"  "+history.readingTime(stop.timeMs,true));
             text = accuracyReading();
@@ -370,14 +465,16 @@ final class InspectorTrackAnalysis extends LinearLayout {
             secondSource = null;
         } else if (p != null) {
             InspectorTrack.Stop a=track.stops.get(p.end-1), b=track.stops.get(p.end);
-            spacing.setText(u.s(pv_track_pair)+"  ⌄  ·  "+pairName(p));
+            title = u.s(pv_track_pair);
+            reference = pairName(p);
             interval.setText(u.s(track.receiptTimeline ? pv_track_receipt_delta : pv_track_sample_delta)
                     +"  "+String.format(Locale.ROOT,"%d.%03d s",(b.timeMs-a.timeMs)/1000,(b.timeMs-a.timeMs)%1000));
             text = spacingReading();
             firstSource = sourceName(a.source);
             secondSource = p.comparison == Filter.SAME ? null : sourceName(b.source);
         } else {
-            spacing.setText(u.s(pv_track_pair)+"  ⌄");
+            title = u.s(pv_track_pair);
+            reference = "";
             interval.setText("");
             text = "—";
             firstSource = pairHint();
@@ -391,9 +488,11 @@ final class InspectorTrackAnalysis extends LinearLayout {
             face.setSpan(new ForegroundColorSpan(u.sub),offset,text.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         number.setText(face);
-        metricButton.setContentDescription(u.s(pv_track_metrics)+", "+spacing.getText()+", "+text);
+        metricTitle.show(title,reference,isTiming() ? u.s(focus.clock.caption()) : null);
+        metricButton.setContentDescription(u.s(pv_track_metrics)+", "+title+", "+reference+", "+text);
         layOutSources();
-        plot.display(focus,spacing.getText()+" · "+text+" · "+labels.getContentDescription());
+        String other = isTiming() ? interval.getText()+" "+firstSource : labels.getContentDescription().toString();
+        plot.display(focus,reference+" · "+text+" · "+other);
         change.display(focus,seek);
     }
 
@@ -448,6 +547,26 @@ final class InspectorTrackAnalysis extends LinearLayout {
 
     void readings(Consumer<String> heading,Consumer<String> value,Consumer<String> note,Runnable trace) {
         InspectorTrackProfile profile = track.profile;
+        if (isTiming()) {
+            Pair p = pair();
+            int a = track.stops.get(p.end-1).report, b = track.stops.get(p.end).report;
+            heading.accept(u.s(pv_track_report_pair)+"   ·   "+pairName(p)+"   ·   "+grouped(distance(p.meters)));
+            value.accept(u.s(pv_track_sample_delta)+"   "+grouped(duration(value(Clock.SAMPLED))));
+            value.accept(u.s(pv_track_receipt_delta)+"   "+grouped(duration(value(Clock.RECEIVED))));
+            note.accept(u.s(pv_track_report_range,a,b));
+            trace.run();
+            InspectorTrackIntervals.Readings stats = readings();
+            heading.accept(u.s(focus.clock.title())+"   ·   "+u.s(pv_track_interval_stats));
+            value.accept(u.s(pv_track_included)+"   "+stats.count+" / "+stats.values.length);
+            value.accept(u.s(pv_track_median)+"   "+grouped(duration(stats.medianMs)));
+            value.accept(u.s(pv_track_longest)+"   "+grouped(duration(stats.maximum())));
+            if (stats.reversed > 0) value.accept(u.s(pv_track_clock_reversed)+"   "+count(stats.reversed));
+            if (profile.intervals.sampled.count == 0) note.accept(u.s(pv_track_no_samples));
+            note.accept(u.s(track.receiptTimeline ? pv_track_receipt_axis : pv_track_sample_axis));
+            note.accept(u.s(pv_track_clock_key));
+            note.accept(u.s(pv_track_interval_note));
+            return;
+        }
         if (isAccuracy()) {
             InspectorTrack.Stop stop = track.stops.get(point());
             heading.accept(pointName()+"   ·   "+grouped(accuracyReading()));

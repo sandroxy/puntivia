@@ -20,6 +20,11 @@ final class InspectorTrackFraming {
         radius = Math.max(follow.width(), follow.height()) / 2 + Math.round(28 * density);
     }
 
+    static boolean aligned(Point projection, Point anchor) {
+        return projection != null && anchor != null && Math.abs((long)projection.x-anchor.x) <= 1
+                && Math.abs((long)projection.y-anchor.y) <= 1;
+    }
+
     /** Test each continuous edge. A cursor can cross the control between two unobstructed samples. */
     Rect adjustment(Point[] points, List<InspectorTrack.Stop> stops) {
         if (points.length == 0) return null;

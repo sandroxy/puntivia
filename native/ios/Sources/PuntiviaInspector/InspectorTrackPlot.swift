@@ -1,6 +1,6 @@
 import UIKit
 
-/// Both metrics share replay time. Their vertical scales always start at zero.
+/// All metrics share replay time. Their vertical scales always start at zero.
 @MainActor final class InspectorTrackPlot: UIControl {
     typealias Profile = InspectorTrackProfile
     private let track: InspectorTrack
@@ -14,6 +14,9 @@ import UIKit
     private let identical: String
     private let t: InspectorText
     private var accuracy = false
+    private var clock: InspectorTrackIntervals.Clock?
+    static let intervalInk = UIColor.themed(0x8a4816,0xffd698)
+    private static let intervalTick = UIColor.themed(0x775331,0xe1cba5)
     private var count: Int { accuracy ? track.stops.count : series.pairs.count }
     static let radiusInk = UIColor.themed(0x235f85,0x92d7f0)
     private let inset: CGFloat = 8
@@ -48,11 +51,13 @@ import UIKit
     func display(_ focus: Profile.Focus) {
         let index = focus.selection
         let filter = focus.filter
-        if self.filter != filter || accuracy != (focus.metric == .accuracy) {
+        let next = focus.metric == .intervals ? focus.clock : nil
+        if clock != next || self.filter != filter || accuracy != (focus.metric == .accuracy) {
+            clock = next
             self.filter = filter
             accuracy = focus.metric == .accuracy
-            accessibilityLabel = t(accuracy ? "track_accuracy_seek" : "track_pair_seek")
-            series = track.profile.series(filter)
+            accessibilityLabel = t(clock?.title ?? (accuracy ? "track_accuracy_seek" : "track_pair_seek"))
+            series = clock == nil ? track.profile.series(filter) : track.profile.all
             bins.removeAll()
             setNeedsLayout()
         }
@@ -75,8 +80,12 @@ import UIKit
             }
         }
         if width+1 != bins.count {
-            bins = accuracy ? Profile.Accuracy.columns(track.stops,width:width,duration:duration)
-                : filter == .all ? contextBins : series.columns(width,duration:duration)
+            if let clock {
+                bins = track.profile.intervals[clock].columns(series.pairs,width:width,duration:duration)
+            } else {
+                bins = accuracy ? Profile.Accuracy.columns(track.stops,width:width,duration:duration)
+                    : filter == .all ? contextBins : series.columns(width,duration:duration)
+            }
         }
     }
 
@@ -102,7 +111,7 @@ import UIKit
         let point = touch.location(in:self)
         let x = min(last,max(0,Int((point.x-inset).rounded())))
         // Above the baseline a near miss on a thin stem should not land on a zero next to it.
-        if !accuracy && baseline-point.y > 7 {
+        if clock == nil && !accuracy && baseline-point.y > 7 {
             for radius in 0...min(6,last) {
                 for offset in [x-radius,x+radius] where bins.indices.contains(offset) {
                     guard let k = bins[offset] else { continue }
@@ -110,8 +119,11 @@ import UIKit
                 }
             }
         }
+        // A direct tap can hit either half of a tick. Between ticks the interval
+        // belongs to its right endpoint, even when the previous mark is closer.
         for radius in 0...max(x,last-x) {
-            let a = x >= radius ? bins[x-radius] : nil, b = x+radius <= last ? bins[x+radius] : nil
+            let a = x >= radius && (clock == nil || radius <= 3) ? bins[x-radius] : nil
+            let b = x+radius <= last ? bins[x+radius] : nil
             if let k = a ?? b { choose?(k); return }
         }
     }
@@ -222,6 +234,80 @@ import UIKit
         line(x,base+8,base+10,3,ink)
     }
 
+    // The highlighted span always uses playback progress. Switching clocks only moves the ticks vertically.
+    private func drawIntervals(_ c: CGContext, base: CGFloat, clock: InspectorTrackIntervals.Clock) {
+        let profile = track.profile.intervals
+        let values = profile[clock].values
+        let height = base-14, floor = base-5
+        let ink = Self.intervalInk, quiet = Self.intervalTick
+        let half = min(3.15,max(0.25,span/(CGFloat(values.count)*3)))
+        func level(_ value: Int64) -> CGFloat { floor-height*CGFloat(max(0,value))/CGFloat(profile.ceilingMs) }
+        func line(_ a: CGFloat,_ y: CGFloat,_ b: CGFloat,_ z: CGFloat,_ width: CGFloat,_ color: UIColor) {
+            c.setStrokeColor(color.cgColor)
+            c.setLineWidth(width)
+            c.move(to:CGPoint(x:a,y:y))
+            c.addLine(to:CGPoint(x:b,y:z))
+            c.strokePath()
+        }
+        let soft = quiet.withAlphaComponent(0.095), mark = quiet.withAlphaComponent(0.78)
+        for (offset,index) in bins.enumerated() {
+            guard let index, index != selection else { continue }
+            let x = inset+CGFloat(offset)
+            guard let ms = values[index] else {
+                c.setStrokeColor(UIColor.pvSub.cgColor)
+                c.setLineWidth(1)
+                c.strokeEllipse(in:CGRect(x:x-1.5,y:floor-1.5,width:3,height:3))
+                continue
+            }
+            if ms < 0 {
+                line(x-1.5,floor-2,x+1.5,floor+1,1.3,.pvSub)
+            } else {
+                let y = level(ms)
+                line(x-half,y,x+half,y,3.5,soft)
+                line(x-half,y,x+half,y,1.55,mark)
+            }
+        }
+        guard let selection else { return }
+        let pair = series.pairs[selection]
+        let x = inset+span*CGFloat(pair.progressMs)/CGFloat(duration)
+        let from = inset+span*CGFloat(track.stops[pair.end-1].progressMs)/CGFloat(duration)
+        let y = level(values[selection] ?? 0)
+        let dark = traitCollection.userInterfaceStyle == .dark
+        if x-from >= 2 {
+            let colors = [ink.withAlphaComponent(0).cgColor,ink.withAlphaComponent(dark ? 0.235 : 0.19).cgColor]
+            if let shade = CGGradient(colorsSpace:nil,colors:colors as CFArray,locations:nil) {
+                c.saveGState()
+                c.clip(to:CGRect(x:from,y:0,width:x-from,height:base))
+                c.drawLinearGradient(shade,start:.zero,end:CGPoint(x:0,y:base),options:[])
+                c.restoreGState()
+            }
+            line(from,base-8,from,base+1,1.4,ink)
+            line(from,base,x,base,1.45,ink)
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        touchLight.frame = CGRect(x:x-23,y:0,width:46,height:base+8)
+        touchLight.colors = [ink.withAlphaComponent(0).cgColor,ink.withAlphaComponent(0.18).cgColor,ink.withAlphaComponent(0).cgColor]
+        CATransaction.commit()
+        line(x,3,x,base+8,1,ink.withAlphaComponent(0.58))
+        line(x,y,x,base,1.6,ink.withAlphaComponent(0.79))
+        line(x,base+7,x,base+10,3,ink)
+        if let ms = values[selection] {
+            if ms < 0 { line(x-3,y-3,x+3,y+3,2,ink); return }
+            c.saveGState()
+            c.setShadow(offset:.zero,blur:7,color:ink.withAlphaComponent(0.82).cgColor)
+            line(x-5,y,x+5,y,3.4,ink)
+            c.restoreGState()
+            line(x-3,y,x+3,y,1.15,UIColor.themed(0xffdfac,0xfff9e9))
+        } else {
+            c.setFillColor(UIColor.pvPane.cgColor)
+            c.fillEllipse(in:CGRect(x:x-3,y:y-3,width:6,height:6))
+            c.setStrokeColor(ink.cgColor)
+            c.setLineWidth(1.6)
+            c.strokeEllipse(in:CGRect(x:x-2.8,y:y-2.8,width:5.6,height:5.6))
+        }
+    }
+
     override func draw(_ rect: CGRect) {
         guard let c = UIGraphicsGetCurrentContext() else { return }
         let base = baseline, top: CGFloat = 9, height = base-top
@@ -239,7 +325,7 @@ import UIKit
         }
         c.setLineCap(.round)
         c.setLineDash(phase:0,lengths:[1,4])
-        for n in 1...3 where !accuracy && track.profile.all.maximum > 0 {
+        for n in 1...3 where clock == nil && !accuracy && track.profile.all.maximum > 0 {
             let y = base-height*CGFloat(n)/3
             line(inset,y,inset+span,y,0.6,rule)
         }
@@ -250,7 +336,8 @@ import UIKit
             line(x,base+3,x,base+(n%10 == 0 ? 10 : n%5 == 0 ? 7 : 5),0.7,
                  secondary.withAlphaComponent(n%10 == 0 ? 0.78 : 0.42))
         }
-        if accuracy { drawAccuracy(c,base:base) }
+        if let clock { drawIntervals(c,base:base,clock:clock) }
+        else if accuracy { drawAccuracy(c,base:base) }
         for (offset,gap) in cuts {
             let x = inset+CGFloat(offset)
             if gap {
@@ -276,13 +363,13 @@ import UIKit
                 } else { dot(x,base,muted ? 0.7 : 1.25,tone) }
             }
         }
-        if !accuracy && track.profile.all.maximum == 0 && selection != nil {
+        if clock == nil && !accuracy && track.profile.all.maximum == 0 && selection != nil {
             let text = NSAttributedString(string:identical,attributes:[
                 .font:UIFont.systemFont(ofSize:13,weight:.medium),.foregroundColor:secondary])
             let size = text.size()
             text.draw(at:CGPoint(x:(bounds.width-size.width)/2,y:(base-size.height)/2))
         }
-        if !accuracy {
+        if clock == nil && !accuracy {
             if filter != .all { plot(contextBins,track.profile.all,muted:true) }
             plot(bins,series,muted:false)
         }
@@ -300,6 +387,10 @@ import UIKit
             return
         }
         let p = series.pairs[selection], x = inset+span*CGFloat(p.progressMs)/CGFloat(duration)
+        if clock != nil {
+            stamp(InspectorTrackRuler.elapsed(p.progressMs,duration:duration),at:0.5,ink:Self.intervalInk)
+            return
+        }
         let y = level(p), tone = Self.tint(for:p.comparison)
         CATransaction.begin()
         CATransaction.setDisableActions(true)

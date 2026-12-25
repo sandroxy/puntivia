@@ -179,6 +179,39 @@ final class InspectorTrackProfileTests: XCTestCase {
         }
     }
 
+    @MainActor func testNarrowTitleKeepsTheArrowAndPointNumbersSeparate() throws {
+        for language in ["en","zh-Hans"] {
+            let t = InspectorText(locale:Locale(identifier:language))
+            let row = InspectorTrackMetricTitle(count:10000,t:t)
+            row.frame = CGRect(x:0,y:0,width:117,height:22)
+            let arrow = try XCTUnwrap(row.subviews.compactMap { $0 as? UIImageView }.first)
+            let labels = row.subviews.compactMap { $0 as? UILabel }
+            let pairs = ["1 → 2","9999 → 10000"]
+            let singles = [1,10000].map { String(format:t("track_report_point"),$0) }
+            let cases: [(String,String?,[String])] = [
+                ("track_receipt_delta","track_receipt_clock",pairs),("track_sample_delta","track_sample_clock",pairs),
+                ("track_pair",nil,pairs),("track_accuracy",nil,singles)
+            ]
+            for (key,compact,references) in cases {
+                var leading: CGFloat?
+                for pair in references {
+                    row.show(t(key),pair,compact:compact.map { t($0) })
+                    row.layoutIfNeeded()
+                    let numbers = try XCTUnwrap(labels.last)
+                    XCTAssertEqual(numbers.text?.replacingOccurrences(of:" ",with:""),pair.replacingOccurrences(of:" ",with:""))
+                    if let leading { XCTAssertEqual(numbers.frame.minX,leading) }
+                    leading = numbers.frame.minX
+                    XCTAssertLessThan(arrow.frame.maxX,numbers.frame.minX)
+                    XCTAssertEqual(arrow.frame.midY,numbers.frame.midY)
+                    for label in labels {
+                        XCTAssertGreaterThanOrEqual(label.font.pointSize,9)
+                        XCTAssertLessThanOrEqual(label.intrinsicContentSize.width,label.frame.width+1,label.text ?? "")
+                    }
+                }
+            }
+        }
+    }
+
     @MainActor func testAccuracyControlsKeepDigitsAndViewportAcrossMetricChanges() throws {
         var reader = try InspectorTrack.Reader(capacity:250)
         for n in 1...246 {
@@ -213,6 +246,19 @@ final class InspectorTrackProfileTests: XCTestCase {
                     for line in (button.currentTitle ?? "").components(separatedBy:"\n") {
                         XCTAssertLessThanOrEqual((line as NSString).size(withAttributes:[.font:label.font as Any]).width,label.bounds.width+1,line)
                     }
+                }
+                view.show(.intervals)
+                view.layoutIfNeeded()
+                XCTAssertEqual(original,plot.frame)
+                XCTAssertEqual(view.pair?.end,122)
+                XCTAssertEqual(view.intervalReading,"0.700 s")
+                let bar = view.subviews.flatMap { $0.subviews }.compactMap { $0 as? UIButton }
+                for key in ["SampleClock","ReceiptClock","Between"] {
+                    let item = try XCTUnwrap(bar.first { $0.accessibilityIdentifier == "puntivia.track"+key })
+                    XCTAssertGreaterThanOrEqual(item.frame.height,44)
+                    XCTAssertEqual(item.isEnabled,key != "SampleClock")
+                    XCTAssertEqual(item.accessibilityTraits.contains(.selected),key == "ReceiptClock")
+                    XCTAssertTrue(item.superview?.bounds.contains(item.frame) == true)
                 }
                 view.show(.spacing)
                 XCTAssertEqual(view.pair?.end,122)

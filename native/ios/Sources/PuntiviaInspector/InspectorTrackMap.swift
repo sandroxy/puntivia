@@ -243,8 +243,8 @@ import PuntiviaMap
 
     func compare(_ focus: InspectorTrackProfile.Focus?) {
         let accuracy = focus?.metric == .accuracy
-        trace.filter = accuracy ? .all : focus?.filter
-        trace.pair = accuracy ? nil : focus?.pair
+        trace.filter = focus.map { $0.metric == .spacing ? $0.filter : .all }
+        trace.pair = accuracy ? nil : focus?.displayedPair
         trace.observation = accuracy ? focus?.point : nil
         trace.setNeedsDisplay()
     }

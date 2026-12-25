@@ -7,7 +7,11 @@ import UIKit
     private let t: InspectorText
     private let history: InspectorHistoryText
     private let plot: InspectorTrackPlot
-    private let spacing = UILabel(), number = UILabel(), interval = UILabel(), labels = UILabel()
+    private let number = UILabel(), interval = UILabel(), labels = UILabel()
+    private let metricTitle: InspectorTrackMetricTitle
+    private let clockBar = UIView(), between = UIButton(type:.system)
+    private let clockButtons = InspectorTrackIntervals.Clock.allCases.map { _ in UIButton(type:.system) }
+    typealias Clock = InspectorTrackIntervals.Clock
     private let legend = UIStackView()
     private var titles = [String]()
     private let sourceFont = InspectorStyle.text(15,.semibold)
@@ -27,20 +31,26 @@ import UIKit
     private let metricButton = UIButton(type:.system)
     private let recorded = UILabel(), range = UILabel()
     var isAccuracy: Bool { focus.metric == .accuracy }
-    var pair: Profile.Pair? { focus.pair }
+    var pair: Profile.Pair? { focus.displayedPair }
+    var metric: Profile.Metric { focus.metric }
+    var isTiming: Bool { metric == .intervals }
+    var detailsTitle: String { isTiming ? "track_intervals" : isAccuracy ? "track_accuracy_info" : "track_pair_info" }
+    private var timing: InspectorTrackIntervals.Readings { track.profile.intervals[focus.clock] }
     var point: Int { focus.point }
     var change: ((Profile.Focus, Bool) -> Void)?
     var chooseMetric: (() -> Void)?
-    var inspect: (() -> Void)?
+    var inspect: ((Bool) -> Void)?
 
     init(track: InspectorTrack, duration: Int64, t: InspectorText) {
         self.track = track
         focus = Profile.Focus(track:track)
+        metricTitle = InspectorTrackMetricTitle(count:track.stops.count,t:t)
         self.t = t
         history = InspectorHistoryText(t:t)
         plot = InspectorTrackPlot(track:track,duration:duration,t:t)
         super.init(frame: .zero)
-        for label in [spacing,number,interval,labels] {
+        addSubview(metricTitle)
+        for label in [number,interval,labels] {
             label.textColor = .pvInk
             label.adjustsFontSizeToFitWidth = true
             label.minimumScaleFactor = 0.60
@@ -55,8 +65,6 @@ import UIKit
         metricButton.addAction(UIAction { [weak self] _ in self?.metricPressed(true) },for:.touchDragEnter)
         addSubview(metricButton)
         number.isAccessibilityElement = false
-        spacing.isAccessibilityElement = false
-        spacing.textColor = .pvEtch
         number.accessibilityIdentifier = "puntivia.trackPairDistance"
         interval.textColor = .pvSub
         interval.textAlignment = .right
@@ -95,6 +103,24 @@ import UIKit
             tab.addAction(UIAction { [weak self] _ in self?.compare(f) },for:.touchUpInside)
             legend.addArrangedSubview(tab)
         }
+        clockBar.isHidden = true
+        insertSubview(clockBar,belowSubview:rule)
+        for button in clockButtons + [between] {
+            button.titleLabel?.font = InspectorStyle.text(13,.semibold)
+            button.titleLabel?.adjustsFontSizeToFitWidth = true
+            button.titleLabel?.minimumScaleFactor = 0.65
+            button.contentEdgeInsets = UIEdgeInsets(top:0,left:3,bottom:0,right:3)
+            clockBar.addSubview(button)
+        }
+        for (clock,button) in zip(Clock.allCases,clockButtons) {
+            button.accessibilityIdentifier = clock == .sampled ? "puntivia.trackSampleClock" : "puntivia.trackReceiptClock"
+            button.accessibilityLabel = t(clock.title)
+            button.setTitle(t(clock.caption),for:.normal)
+            button.addAction(UIAction { [weak self] _ in self?.showClock(clock) },for:.touchUpInside)
+        }
+        between.accessibilityIdentifier = "puntivia.trackBetween"
+        between.setTitleColor(.pvEtch,for:.normal)
+        between.addAction(UIAction { [weak self] _ in self?.inspect?(true) },for:.touchUpInside)
         func button(_ view: InspectorActionButton, _ id: String, _ key: String, _ symbol: String?,
                     _ callback: @escaping (InspectorTrackAnalysis) -> Void) {
             view.accessibilityIdentifier = "puntivia.track"+id
@@ -109,8 +135,8 @@ import UIKit
         }
         button(previous,"PairPrevious","track_pair_older","backward.end.fill") { $0.step(-1) }
         button(nextPair,"PairNext","track_pair_newer","forward.end.fill") { $0.step(1) }
-        button(peak,"Peak","track_pair_jump",nil) { if let p = $0.isAccuracy ? $0.track.profile.accuracy.largest : $0.series.peak { $0.select(p) } }
-        button(summary,"PairInfo","track_pair_info",nil) { $0.inspect?() }
+        button(peak,"Peak","track_pair_jump",nil) { if let p = $0.isTiming ? $0.timing.longest : $0.isAccuracy ? $0.track.profile.accuracy.largest : $0.series.peak { $0.select(p) } }
+        button(summary,"PairInfo","track_pair_info",nil) { $0.inspect?(false) }
         for button in [summary,peak] {
             button.titleLabel?.font = InspectorStyle.text(13,.semibold)
             button.titleLabel?.adjustsFontForContentSizeCategory = false
@@ -128,14 +154,19 @@ import UIKit
         metricButton.frame = CGRect(x:0,y:0,width:left,height:58)
         recorded.frame = CGRect(x:0,y:155,width:left,height:44)
         range.frame = CGRect(x:left+6,y:155,width:w-left-6,height:44)
-        spacing.frame = CGRect(x:0,y:0,width:left,height:19)
+        metricTitle.frame = CGRect(x:0,y:0,width:left,height:22)
         interval.frame = CGRect(x:left+4,y:0,width:w-left-4,height:19)
-        number.frame = CGRect(x:0,y:19,width:left,height:39)
+        number.frame = CGRect(x:0,y:22,width:left,height:36)
         labels.frame = CGRect(x:left+4,y:19,width:w-left-4,height:39)
         plot.frame = CGRect(x:0,y:60,width:w,height:92)
         legend.frame = CGRect(x:0,y:155,width:w,height:44)
         rule.frame = CGRect(x:0,y:198,width:w,height:0.7)
-        underline.frame = CGRect(x:(CGFloat(filter.rawValue)+0.5)*w/3-20,y:197,width:40,height:2)
+        clockBar.frame = legend.frame
+        let slot = floor(w*0.28)
+        for (n,tab) in clockButtons.enumerated() { tab.frame = CGRect(x:CGFloat(n)*slot,y:0,width:slot,height:44) }
+        between.frame = CGRect(x:2*slot,y:0,width:max(0,w-2*slot),height:44)
+        let center = isTiming ? slot*(focus.clock == .sampled ? 0.5 : 1.5) : (CGFloat(filter.rawValue)+0.5)*w/3
+        underline.frame = CGRect(x:center-20,y:197,width:40,height:2)
         if w > 0, w != legendWidth {
             legendWidth = w
             layOutLegend(width:w)
@@ -150,12 +181,13 @@ import UIKit
     }
 
     private func metricPressed(_ pressed: Bool) {
-        spacing.alpha = pressed ? 0.6 : 1
-        number.alpha = spacing.alpha
+        metricTitle.alpha = pressed ? 0.6 : 1
+        number.alpha = metricTitle.alpha
     }
 
     func enter(at index: Int) {
         focus.compare(.all,at:index)
+        focus.clock = track.receiptTimeline ? .received : .sampled
         atReading = false
         configure()
         refresh(seek:false)
@@ -171,6 +203,16 @@ import UIKit
     func show(_ metric: Profile.Metric) {
         guard metric != focus.metric else { return }
         focus.metric = metric
+        presentMetric()
+    }
+
+    private func showClock(_ clock: Clock) {
+        guard focus.clock != clock else { return }
+        focus.clock = clock
+        presentMetric()
+    }
+
+    private func presentMetric() {
         atReading = false
         if !UIAccessibility.isReduceMotionEnabled {
             for item in [plot,number,labels] {
@@ -188,20 +230,30 @@ import UIKit
         let accuracy = isAccuracy
         recorded.isHidden = !accuracy
         range.isHidden = !accuracy
-        legend.isHidden = accuracy
+        legend.isHidden = metric != .spacing
+        clockBar.isHidden = !isTiming
+        if isTiming {
+            for (clock,button) in zip(Clock.allCases,clockButtons) {
+                let active = clock == focus.clock
+                button.isEnabled = clock == .received || track.profile.intervals.sampled.count > 0
+                button.accessibilityTraits = active ? [.selected,.button] : .button
+                button.setTitleColor(active ? InspectorTrackPlot.intervalInk : .pvSub,for:.normal)
+                button.setTitleColor(.pvSub.withAlphaComponent(0.5),for:.disabled)
+            }
+        }
         underline.isHidden = accuracy
         previous.accessibilityLabel = t(accuracy ? "track_previous" : "track_pair_older")
         nextPair.accessibilityLabel = t(accuracy ? "track_next" : "track_pair_newer")
-        peak.accessibilityLabel = t(accuracy ? "track_accuracy_jump" : "track_pair_jump")
-        summary.accessibilityLabel = t(accuracy ? "track_accuracy_info" : "track_pair_info")
-        number.accessibilityIdentifier = accuracy ? "puntivia.trackAccuracy" : "puntivia.trackPairDistance"
+        peak.accessibilityLabel = t(isTiming ? "track_longest_jump" : accuracy ? "track_accuracy_jump" : "track_pair_jump")
+        summary.accessibilityLabel = t(detailsTitle)
+        number.accessibilityIdentifier = isTiming ? "puntivia.trackInterval" : accuracy ? "puntivia.trackAccuracy" : "puntivia.trackPairDistance"
         let tint = InspectorTrackPlot.tint(for:filter)
         for (i,item) in legend.arrangedSubviews.enumerated() {
             let active = i == filter.rawValue
             (item as? UIButton)?.setTitleColor(active ? tint : .pvSub,for:.normal)
             item.accessibilityTraits = active ? [.selected,.button] : .button
         }
-        underline.backgroundColor = tint
+        underline.backgroundColor = isTiming ? InspectorTrackPlot.intervalInk : tint
         setNeedsLayout()
         updateActions()
     }
@@ -237,15 +289,26 @@ import UIKit
     private func updateActions() {
         let total = track.profile.all.meters
         guard bounds.width > 120 else { return }
-        let caption = t(isAccuracy ? "track_median" : filter == .all ? "track_pair_total" : "track_coverage")
-        let reading = isAccuracy ? track.profile.accuracy.median.map(Self.distance) ?? "—"
-            : filter == .all ? Self.distance(total) : total == 0 ? "—" : Self.percent(series.meters/total)
-        let maximum = isAccuracy ? track.profile.accuracy.maximum : series.maximum > 0 ? series.maximum : nil
-        let value = maximum.map(Self.distance) ?? ""
-        let peakLabel = t(isAccuracy ? "track_largest" : "track_pair_peak")
+        let caption: String, reading: String, value: String, peakLabel: String
+        let canJump: Bool
+        if isTiming {
+            caption = t("track_median")
+            reading = timing.medianMs.map(InspectorReportSheet.interval) ?? "—"
+            peakLabel = t("track_longest")
+            value = timing.maximum.map(InspectorReportSheet.interval) ?? ""
+            canJump = (timing.maximum ?? 0) > 0
+        } else {
+            caption = t(isAccuracy ? "track_median" : filter == .all ? "track_pair_total" : "track_coverage")
+            reading = isAccuracy ? track.profile.accuracy.median.map(Self.distance) ?? "—"
+                : filter == .all ? Self.distance(total) : total == 0 ? "—" : Self.percent(series.meters/total)
+            let maximum = isAccuracy ? track.profile.accuracy.maximum : series.maximum > 0 ? series.maximum : nil
+            value = maximum.map(Self.distance) ?? ""
+            peakLabel = t(isAccuracy ? "track_largest" : "track_pair_peak")
+            canJump = (maximum ?? 0) > 0
+        }
         let inner = bounds.width - 120, jump = floor(inner*0.43)
         let room = [inner-jump-10,jump-10]
-        let words = [[caption,reading+" ↗"],value.isEmpty ? [peakLabel] : [peakLabel,value]]
+        var words = [[caption,reading+" ↗"],value.isEmpty ? [peakLabel] : [peakLabel,value]]
         // UIKit may truncate a button in the middle before auto-shrinking its title.
         // Fit the two actions as one row and only wrap between the caption and its reading.
         let font = InspectorStyle.text(13,.semibold)
@@ -259,7 +322,12 @@ import UIKit
             }
             return min(13,font.pointSize*scale)
         }
-        let stacked = size(false) < 10.7
+        var stacked = size(false) < 10.7
+        // Very long intervals stay exact in the readout and details. Keep the actions legible.
+        if isTiming && stacked && size(true) < 9 {
+            words = [[caption+" ↗"],[peakLabel]]
+            stacked = false
+        }
         let sharedFont = font.withSize(max(1,size(stacked)))
         for (i,button) in [summary,peak].enumerated() {
             button.titleLabel?.numberOfLines = stacked ? 2 : 1
@@ -267,7 +335,7 @@ import UIKit
             button.setTitle(words[i].joined(separator:stacked ? "\n" : " "),for:.normal)
         }
         summary.accessibilityValue = caption+" "+reading
-        peak.isEnabled = (maximum ?? 0) > 0
+        peak.isEnabled = canJump
         peak.accessibilityValue = value
     }
 
@@ -298,12 +366,20 @@ import UIKit
         labels.accessibilityLabel = line
     }
 
-    var spacingReading: String { pair.map { Self.distance($0.meters) } ?? "—" }
+    private func duration(_ ms:Int64?) -> String { ms.map(InspectorReportSheet.interval) ?? t("track_report_missing") }
+    private func value(_ clock:Clock) -> Int64? {
+        focus.intervalIndex.flatMap { track.profile.intervals[clock].values[$0] }
+    }
+    var intervalReading: String { duration(value(focus.clock)) }
+    var intervalHint: String {
+        t(focus.clock.title)+(focus.intervalPair.map { "  ·  \($0.end) → \($0.end+1)" } ?? "")
+    }
+    var spacingReading: String { focus.pair.map { Self.distance($0.meters) } ?? "—" }
     var accuracyReading: String { track.stops[point].accuracy.map(Self.distance) ?? t("track_report_missing") }
     var pointName: String { String(format:t("track_report_point"),point+1) }
-    private var pairName: String { pair.map { "\($0.end) → \($0.end+1)" } ?? "" }
+    private var pairName: String { focus.pair.map { "\($0.end) → \($0.end+1)" } ?? "" }
     var pairHint: String {
-        if pair != nil { return t("track_report_pair")+"  ·  "+pairName }
+        if focus.pair != nil { return t("track_report_pair")+"  ·  "+pairName }
         if track.profile.same.pairs.isEmpty && track.profile.changed.pairs.isEmpty { return t("track_no_labels") }
         return t(filter == .changed ? "track_no_changes" : "track_no_same")
     }
@@ -323,26 +399,35 @@ import UIKit
         if seek { atReading = true }
         plot.display(focus)
         let text: String
-        if isAccuracy {
+        if isTiming, let p = pair {
+            metricTitle.show(t(focus.clock.title),"\(p.end) → \(p.end+1)",compact:t(focus.clock.caption))
+            interval.text = t(focus.clock.other.title)
+            text = intervalReading
+            sourceNames = [duration(value(focus.clock.other))]
+            let n = track.stops[p.end].report-track.stops[p.end-1].report-1
+            let link = n > 0 ? String(format:t("track_intermediate_reports"),n) : t("track_endpoints")
+            between.setTitle(link+"  ›",for:.normal)
+            between.accessibilityLabel = t("track_trace_span")+", "+link
+        } else if isAccuracy {
             let stop = track.stops[point]
-            spacing.text = t("track_accuracy")+"  ⌄  ·  "+pointName
+            metricTitle.show(t("track_accuracy"),pointName)
             interval.text = t(track.receiptTimeline ? "track_received" : "track_sampled")+"  "+history.readingTime(stop.timeMs,precise:true)
             text = accuracyReading
             sourceNames = [sourceName(stop.source)]
         } else if let p = pair {
             let a = track.stops[p.end-1], b = track.stops[p.end]
-            spacing.text = t("track_pair")+"  ⌄  ·  "+pairName
+            metricTitle.show(t("track_pair"),pairName)
             interval.text = t(track.receiptTimeline ? "track_receipt_delta" : "track_sample_delta")+"  "+Self.delta(b.timeMs-a.timeMs)
             text = spacingReading
             let from = sourceName(a.source), to = sourceName(b.source)
             sourceNames = p.comparison == .same ? [to] : [from,to]
         } else {
-            spacing.text = t("track_pair")+"  ⌄"
+            metricTitle.show(t("track_pair"),"")
             interval.text = nil
             text = "—"
             sourceNames = [pairHint]
         }
-        let missing = isAccuracy && track.stops[point].accuracy == nil
+        let missing = isTiming ? value(focus.clock) == nil : isAccuracy && track.stops[point].accuracy == nil
         number.font = .monospacedDigitSystemFont(ofSize:missing ? 18 : 30,weight:.medium)
         let value = NSMutableAttributedString(string:text)
         if !missing, let space = text.lastIndex(of:" ") {
@@ -352,7 +437,10 @@ import UIKit
         number.attributedText = value
         plot.accessibilityValue = !isAccuracy && pair == nil ? pairHint
             : (isAccuracy ? pointName : pairName)+" · "+text+" · "+sourceNames.joined(separator:" → ")
-        metricButton.accessibilityValue = t(isAccuracy ? "track_accuracy_info" : "track_pair")+" · "+text
+        if isTiming {
+            plot.accessibilityValue = intervalHint+" · "+text+" · "+t(focus.clock.other.title)+" "+sourceNames[0]
+        }
+        metricButton.accessibilityValue = t(isTiming ? focus.clock.title : isAccuracy ? "track_accuracy_info" : "track_pair")+" · "+text
         change?(focus,seek)
     }
 
@@ -369,6 +457,25 @@ import UIKit
             value.replacingOccurrences(of:" ",with:"\u{00a0}")
         }
         var rows = [Reading]()
+        if isTiming, let p = pair {
+            let a = track.stops[p.end-1].report, b = track.stops[p.end].report
+            rows.append(Reading(.heading,t("track_report_pair")+"   ·   \(p.end) → \(p.end+1)   ·   "+grouped(Self.distance(p.meters))))
+            for clock in Clock.allCases {
+                rows.append(Reading(.value,t(clock.title)+"   "+grouped(duration(value(clock)))))
+            }
+            rows.append(Reading(.note,String(format:t("track_report_range"),a,b)))
+            rows.append(Reading(.trace,t("track_inspect_reports")))
+            rows.append(Reading(.heading,t(focus.clock.title)+"   ·   "+t("track_interval_stats")))
+            rows.append(Reading(.value,t("track_included")+"   \(timing.count) / \(timing.values.count)"))
+            rows.append(Reading(.value,t("track_median")+"   "+grouped(duration(timing.medianMs))))
+            rows.append(Reading(.value,t("track_longest")+"   "+grouped(duration(timing.maximum))))
+            if timing.reversed > 0 { rows.append(Reading(.value,t("track_clock_reversed")+"   "+count(timing.reversed))) }
+            if profile.intervals.sampled.count == 0 { rows.append(Reading(.note,t("track_no_samples"))) }
+            rows.append(Reading(.note,t(track.receiptTimeline ? "track_receipt_axis" : "track_sample_axis")))
+            rows.append(Reading(.note,t("track_clock_key")))
+            rows.append(Reading(.note,t("track_interval_note")))
+            return rows
+        }
         if isAccuracy {
             let stop = track.stops[point]
             rows.append(Reading(.heading,pointName+"   ·   "+grouped(accuracyReading)))

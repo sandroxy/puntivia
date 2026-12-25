@@ -60,7 +60,7 @@ struct InspectorTrack {
         }
         repeats = groups
         singlePlace = one
-        profile = try InspectorTrackProfile(stops)
+        profile = try InspectorTrackProfile(stops,reports:reports)
     }
 
     func repeated(at index: Int, between: Bool) -> ClosedRange<Int>? {

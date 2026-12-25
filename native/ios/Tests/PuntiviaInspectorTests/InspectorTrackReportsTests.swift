@@ -11,6 +11,61 @@ final class InspectorTrackReportsTests: XCTestCase {
         try reader.accept(.init(id:"row\(n)",receivedAtMs:received,outcome:outcome,fields:fields,arguments:[:],actual:[:]))
     }
 
+    func testIntervalClocksUseTheSamePlayableEndpointsAcrossDiscardedReports() throws {
+        var reader = try InspectorTrack.Reader(capacity:8)
+        try append(&reader,1,"fixAccepted","1","network","1000",1100)
+        try append(&reader,2,"sampleTimeRepeated","1","network","1000",1900)
+        try append(&reader,3,"fixAccepted","1","network","3000",3042)
+        try append(&reader,4,"fixAccepted","1","wifi",nil,4100)
+        try append(&reader,5,"fixAccepted","1","wifi","5000",5299)
+        try append(&reader,6,"providerUnavailable","1","wifi",nil,7900)
+        try append(&reader,7,"fixAccepted","1","wifi","9000",9100)
+        try append(&reader,8,"fixAccepted","1","wifi","10001",10100)
+        let track = try reader.finish(), data = track.profile.intervals
+        XCTAssertTrue(track.receiptTimeline)
+        XCTAssertEqual(data.sampled.values,[2000,nil,nil,1001])
+        XCTAssertEqual(data.received.values,[1942,1058,1199,1000])
+        XCTAssertEqual(data.sampled.medianMs,1501)
+        XCTAssertEqual(data.received.medianMs,1129)
+        XCTAssertEqual(data.sampled.count,2)
+        XCTAssertEqual(data.ceilingMs,2000)
+        var focus = InspectorTrackProfile.Focus(track:track)
+        focus.compare(.changed,at:0)
+        XCTAssertEqual(focus.pair?.end,2)
+        focus.metric = .intervals
+        XCTAssertEqual(focus.selection,1)
+        XCTAssertEqual(focus.clock,.received)
+        focus.clock = .sampled
+        XCTAssertEqual(focus.displayedPair?.end,2)
+        focus.select(try XCTUnwrap(data.sampled.longest))
+        XCTAssertEqual(focus.filter,.all)
+        XCTAssertEqual(focus.point,1)
+        XCTAssertEqual(track.stops[focus.point].report,3)
+        focus.select(3)
+        XCTAssertEqual(focus.point,5)
+    }
+
+    func testIntervalBinsKeepZeroAndIgnoreReversalsForScaleAndStatistics() throws {
+        var reader = try InspectorTrack.Reader(capacity:5)
+        try append(&reader,1,"fixAccepted","1","network","100",500)
+        try append(&reader,2,"fixAccepted","1","network","100",500)
+        try append(&reader,3,"fixAccepted","1","network","110",480)
+        try append(&reader,4,"fixAccepted","1","network","120",505)
+        try append(&reader,5,"fixAccepted","1","network","130",530)
+        let track = try reader.finish(), data = track.profile.intervals
+        XCTAssertFalse(track.receiptTimeline)
+        XCTAssertEqual(data.received.values,[0,-20,25,25])
+        XCTAssertEqual(data.received.reversed,1)
+        XCTAssertEqual(data.received.count,3)
+        XCTAssertEqual(data.received.medianMs,25)
+        XCTAssertEqual(data.received.longest,2)
+        XCTAssertEqual(data.ceilingMs,25)
+        XCTAssertEqual(data.received.columns(track.profile.all.pairs,width:1,duration:30),[0,2])
+        let empty = InspectorTrackIntervals.Readings([nil,-1])
+        XCTAssertNil(empty.medianMs)
+        XCTAssertNil(empty.maximum)
+    }
+
     func testPlayablePointsAndAdoptionAreIndependent() throws {
         var reader = try InspectorTrack.Reader(capacity:10)
         try append(&reader,1,"fixAccepted","1","system",nil,1)

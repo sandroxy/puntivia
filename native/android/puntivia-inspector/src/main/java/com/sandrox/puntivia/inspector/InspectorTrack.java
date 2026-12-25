@@ -126,7 +126,7 @@ final class InspectorTrack {
             a = b;
         }
         singlePlace = one;
-        profile = new InspectorTrackProfile(stops);
+        profile = new InspectorTrackProfile(stops,reports);
     }
 
     // Keep playback inputs separate from reports that never become stops. The last retained fix can change the clock for the entire request.

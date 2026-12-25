@@ -11,7 +11,7 @@ import java.util.function.IntConsumer;
 import static com.sandrox.puntivia.inspector.InspectorTrackProfile.*;
 import static com.sandrox.puntivia.inspector.R.string.*;
 
-/** Both metrics share replay time. Their vertical scales always start at zero. */
+/** All metrics share replay time. Their vertical scales always start at zero. */
 final class InspectorTrackPlot extends View {
     private final InspectorTrack track;
     private final InspectorViews u;
@@ -24,10 +24,15 @@ final class InspectorTrackPlot extends View {
     private Filter filter = Filter.ALL;
     private int selection = -1, width;
     private boolean accuracy;
+    private InspectorTrackIntervals.Clock clock;
+    private final Matrix lightMatrix = new Matrix();
+    private final LinearGradient bracketLight;
+    static int intervalInk(InspectorViews u) { return u.dark ? 0xffffd698 : 0xff8a4816; }
     private int count() { return accuracy ? track.measured : series.pairs.size(); }
     static int radiusInk(InspectorViews u) { return u.dark ? 0xff92d7f0 : 0xff235f85; }
     private void prepareBins() {
-        bins = accuracy ? Accuracy.columns(track.stops,width,duration)
+        bins = clock != null ? track.profile.intervals.get(clock).columns(series.pairs,width,duration)
+                : accuracy ? Accuracy.columns(track.stops,width,duration)
                 : filter == Filter.ALL ? contextBins : series.columns(width,duration);
     }
     private float span, base, light;
@@ -38,6 +43,8 @@ final class InspectorTrackPlot extends View {
     InspectorTrackPlot(InspectorViews u, InspectorTrack track, IntConsumer choose) {
         super(u.context);
         this.u = u;
+        int gold = intervalInk(u);
+        bracketLight = new LinearGradient(0,0,0,1,alpha(gold,0),alpha(gold,u.dark ? 60 : 49),Shader.TileMode.CLAMP);
         this.track = track;
         this.choose = choose;
         d = getResources().getDisplayMetrics().density;
@@ -56,17 +63,19 @@ final class InspectorTrackPlot extends View {
     }
 
     void display(Focus focus, String reading) {
-        if (filter != focus.filter() || accuracy != (focus.metric == Metric.ACCURACY)) {
+        InspectorTrackIntervals.Clock next = focus.metric == Metric.INTERVALS ? focus.clock : null;
+        if (clock != next || filter != focus.filter() || accuracy != (focus.metric == Metric.ACCURACY)) {
+            clock = next;
             filter = focus.filter();
             accuracy = focus.metric == Metric.ACCURACY;
-            series = focus.series();
+            series = clock == null ? focus.series() : track.profile.all;
             if (contextBins != null) prepareBins();
         }
         selection = focus.selection();
         setEnabled(selection >= 0);
         elapsed = selection < 0 ? "" : InspectorTrackRuler.elapsed(
                 accuracy ? track.stops.get(selection).progressMs : series.pairs.get(selection).progressMs,duration);
-        setContentDescription(u.s(accuracy ? pv_track_accuracy_seek : pv_track_pair_seek)+" · "+reading);
+        setContentDescription(u.s(clock != null ? clock.title() : accuracy ? pv_track_accuracy_seek : pv_track_pair_seek)+" · "+reading);
         invalidate();
     }
 
@@ -109,14 +118,15 @@ final class InspectorTrackPlot extends View {
         int x = Math.max(0,Math.min(width,Math.round(event.getX()/d-8)));
         // Above the baseline a near miss on a thin stem should not land on a zero next to it.
         float y = event.getY()/d;
-        if (!accuracy && base-y>7) {
+        if (clock == null && !accuracy && base-y>7) {
             for (int r=0; r<=6; r++) {
                 if (x>=r && hits(x-r,y)) { choose.accept(bins[x-r]); return; }
                 if (x+r<=width && hits(x+r,y)) { choose.accept(bins[x+r]); return; }
             }
         }
+        // Keep the entire tick tappable, then use the right endpoint of the touched interval.
         for (int r=0; r<=Math.max(x,width-x); r++) {
-            if (x>=r && bins[x-r]>=0) { choose.accept(bins[x-r]); return; }
+            if ((clock == null || r <= 3) && x>=r && bins[x-r]>=0) { choose.accept(bins[x-r]); return; }
             if (x+r<=width && bins[x+r]>=0) { choose.accept(bins[x+r]); return; }
         }
     }
@@ -247,9 +257,69 @@ final class InspectorTrackPlot extends View {
         line(c,x,base+8,x,base+10,3,ink);
     }
 
+    // A stroke lives at the later observation. Only the selected pair occupies the span
+    // between observations, always in replay time, never in the other clock's coordinates.
+    private void drawIntervals(Canvas c) {
+        InspectorTrackIntervals profile = track.profile.intervals;
+        Long[] values = profile.get(clock).values;
+        float height = base-14, floor = base-5;
+        int ink = intervalInk(u), quiet = u.dark ? 0xffe1cba5 : 0xff775331;
+        float half = Math.min(3.15f,Math.max(.25f,span/(values.length*3f)));
+        for (int k=0;k<bins.length;k++) {
+            int index = bins[k];
+            if (index < 0 || index == selection) continue;
+            Long ms = values[index];
+            float x = k+8;
+            if (ms == null) {
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(d);
+                dot(c,x,floor,1.5f,u.sub);
+                paint.setStyle(Paint.Style.FILL);
+            } else if (ms < 0) {
+                line(c,x-1.5f,floor-2,x+1.5f,floor+1,1.3f,u.sub);
+            } else {
+                float y = floor-height*((float)ms/profile.ceilingMs);
+                line(c,x-half,y,x+half,y,3.5f,alpha(quiet,24));
+                line(c,x-half,y,x+half,y,1.55f,alpha(quiet,199));
+            }
+        }
+        if (selection < 0) return;
+        Pair pair = series.pairs.get(selection);
+        float x = 8+span*pair.progressMs/duration;
+        float from = 8+span*track.stops.get(pair.end-1).progressMs/duration;
+        Long ms = values[selection];
+        float y = ms == null || ms < 0 ? floor : floor-height*((float)ms/profile.ceilingMs);
+        if (x-from >= 2) {
+            lightMatrix.setScale(1,base*d);
+            bracketLight.setLocalMatrix(lightMatrix);
+            paint.setShader(bracketLight);
+            paint.setAlpha(255);
+            c.drawRect(from*d,0,x*d,base*d,paint);
+            paint.setShader(null);
+            line(c,from,base-8,from,base+1,1.4f,ink);
+            line(c,from,base,x,base,1.45f,ink);
+        }
+        if (light>0) {
+            for (int n=23;n>0;n--) line(c,x,0,x,base+8,2*n,alpha(ink,Math.round(2*light)));
+        }
+        line(c,x,3,x,base+8,1,alpha(ink,149));
+        line(c,x,y,x,base,1.6f,alpha(ink,201));
+        line(c,x,base+7,x,base+10,3,ink);
+        if (ms == null) {
+            dot(c,x,y,3.6f,ink);
+            dot(c,x,y,2,u.pane);
+        } else if (ms < 0) {
+            line(c,x-3,y-3,x+3,y+3,2,ink);
+        } else {
+            for (int n=14;n>2;n--) line(c,x-4,y,x+4,y,n,alpha(ink,(15-n)*3));
+            line(c,x-5,y,x+5,y,3.4f,ink);
+            line(c,x-3,y,x+3,y,1.15f,u.dark ? 0xfffff9e9 : 0xffffdfac);
+        }
+    }
+
     @Override protected void onDraw(Canvas c) {
         if (bins==null) return;
-        boolean flat = accuracy || track.profile.all.maximum()==0;
+        boolean flat = clock != null || accuracy || track.profile.all.maximum()==0;
         for (int n=1;!flat && n<=3;n++) {
             float y = base-(base-9)*n/3;
             for (float x=8;x<8+span;x+=5) line(c,x,y,x+1,y,0.6f,alpha(u.sub,61));
@@ -259,7 +329,8 @@ final class InspectorTrackPlot extends View {
             float x=8+span*n/60;
             line(c,x,base+3,x,base+(n%10==0 ? 10 : n%5==0 ? 7 : 5),0.7f,alpha(u.sub,n%10==0 ? 199 : 107));
         }
-        if (accuracy) drawAccuracy(c);
+        if (clock != null) drawIntervals(c);
+        else if (accuracy) drawAccuracy(c);
         for (int n=0;n<cuts.length;n++) {
             if (cuts[n]==0) continue;
             float x=n+8;
@@ -271,7 +342,7 @@ final class InspectorTrackPlot extends View {
                 line(c,x+1,base-5,x+4,base-11,1.4f,u.ink);
             }
         }
-        if (!accuracy && flat && selection>=0) {
+        if (clock == null && !accuracy && flat && selection>=0) {
             String description = u.s(pv_track_all_equal);
             paint.setColor(u.sub);
             paint.setTextSize(13*d);
@@ -279,13 +350,14 @@ final class InspectorTrackPlot extends View {
                     (base*d-paint.ascent()-paint.descent())/2,paint);
             paint.setTextSize(11*d);
         }
-        if (!accuracy) {
+        if (clock == null && !accuracy) {
             if (filter!=Filter.ALL) plot(c,contextBins,track.profile.all,true);
             plot(c,bins,series,false);
         }
         stamp(c,start,0,u.sub);
         stamp(c,end,1,u.sub);
         if (selection<0) return;
+        if (clock != null) { stamp(c,elapsed,.5f,intervalInk(u)); return; }
         if (accuracy) { stamp(c,elapsed,.5f,radiusInk(u)); return; }
         Pair p = series.pairs.get(selection);
         float x = 8+span*p.progressMs/duration, y = level(p);

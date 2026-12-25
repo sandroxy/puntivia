@@ -237,7 +237,7 @@ import PuntiviaLocation
             self.surface?.compare(focus)
         }
         analysis.chooseMetric = { [weak self] in self?.chooseMetric() }
-        analysis.inspect = { [weak self] in self?.comparisonDetails() }
+        analysis.inspect = { [weak self] direct in self?.comparisonDetails(direct:direct) }
         panel.addSubview(analysis)
         for label in [length,distance] { label.textAlignment = .right }
         stamp.textColor = .pvEtch
@@ -388,22 +388,23 @@ import PuntiviaLocation
         present(alert,animated: true)
     }
     private func chooseMetric() {
-        let names = [t("track_pair"),t("track_accuracy_info")]
-        let hints = [analysis.pairHint,analysis.pointName]
-        let values = [analysis.spacingReading,analysis.accuracyReading]
-        let selected = analysis.isAccuracy ? 1 : 0
+        let names = [t("track_pair"),t("track_accuracy_info"),t("track_intervals")]
+        let hints = [analysis.pairHint,analysis.pointName,analysis.intervalHint]
+        let values = [analysis.spacingReading,analysis.accuracyReading,analysis.intervalReading]
+        let selected = analysis.metric.rawValue
         let sheet = InspectorSheet(t:t,title:t("track_metrics"),close:{ [weak self] in self?.dismiss(animated:true) }) {
-            InspectorChoiceOptions(names:names,ids:["trackSpacingMetric","trackAccuracyMetric"],
+            InspectorChoiceOptions(names:names,ids:["trackSpacingMetric","trackAccuracyMetric","trackIntervalMetric"],
                 index:selected,hints:hints,readings:values) { [weak self] index in
                 self?.dismiss(animated:true)
-                self?.analysis.show(index == 1 ? .accuracy : .spacing)
+                if let metric = InspectorTrackProfile.Metric(rawValue:index) { self?.analysis.show(metric) }
             }
         }
         presentSheet(sheet,reading:true)
     }
 
-    private func comparisonDetails() {
-        let sheet = InspectorReportSheet(track:track, pair:analysis.pair, point:analysis.isAccuracy ? analysis.point : nil, readings:analysis.readings,
+    private func comparisonDetails(direct:Bool) {
+        let sheet = InspectorReportSheet(track:track, pair:analysis.pair, point:analysis.isAccuracy ? analysis.point : nil,
+            comparisonTitle:analysis.detailsTitle,readings:direct ? [] : analysis.readings,
             journal:journal, t:t, close:{ [weak self] in self?.dismiss(animated:true) },
             reveal:{ [weak self] index in
                 self?.dismiss(animated:true) { [weak self] in

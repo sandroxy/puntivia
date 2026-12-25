@@ -6,6 +6,7 @@ import SwiftUI
     let track: InspectorTrack
     let pair: InspectorTrackProfile.Pair?
     var point: Int? = nil
+    var comparisonTitle = "track_pair_info"
     let readings: [InspectorTrackAnalysis.Reading]
     let journal: InspectorHistory
     let t: InspectorText
@@ -35,7 +36,7 @@ import SwiftUI
     private var browsing: Bool { tracing || readings.isEmpty }
     private var title: String {
         if let current { return t("track_report_field")+"  #\(current)" }
-        return t(browsing ? "track_reports" : point == nil ? "track_pair_info" : "track_accuracy_info")
+        return t(browsing ? "track_reports" : comparisonTitle)
     }
 
     private var section: Int {

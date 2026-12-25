@@ -73,6 +73,15 @@ public final class InspectorTrackCursorTest {
         assertTrue(box.left >= -40 && box.left <= 0 && box.right >= 200 && box.right <= 240);
     }
 
+    @Test public void borrowedCameraMustProjectItsOwnAnchorBeforeCachingTheRoute() {
+        Point anchor = new Point(540,855);
+        assertFalse(InspectorTrackFraming.aligned(null,anchor));
+        assertFalse(InspectorTrackFraming.aligned(new Point(2680952,5619019),anchor));
+        assertFalse(InspectorTrackFraming.aligned(new Point(540,858),anchor));
+        assertTrue(InspectorTrackFraming.aligned(new Point(539,856),anchor));
+        assertTrue(InspectorTrackFraming.aligned(new Point(540,855),anchor));
+    }
+
     private InspectorTrackFraming framing() {
         return new InspectorTrackFraming(new Rect(0, 0, 390, 500), 60, new Rect(330, 392, 378, 440), false, 1);
     }

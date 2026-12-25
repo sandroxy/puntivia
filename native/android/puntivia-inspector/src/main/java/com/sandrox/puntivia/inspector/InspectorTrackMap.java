@@ -3,6 +3,9 @@ package com.sandrox.puntivia.inspector;
 import android.graphics.*;
 import android.view.View;
 import com.baidu.mapapi.map.MapStatus;
+import com.baidu.mapapi.map.MapView;
+import com.baidu.mapapi.map.Projection;
+import com.baidu.mapapi.map.TextureMapView;
 import com.baidu.mapapi.map.Overlay;
 import com.baidu.mapapi.map.LogoPosition;
 import android.widget.FrameLayout;
@@ -69,11 +72,12 @@ final class InspectorTrackMap extends FrameLayout {
         if (map != null && !active) {
             active = true;
             map.onResume();
-            if (checkOverview) trace.reproject();
+            if (fitted) trace.awaitCamera();
         }
     }
     void pause() {
         removeCallbacks(checkProjection);
+        trace.stopChecking();
         if (map != null && active) { active = false; map.onPause(); }
     }
     void close() {
@@ -102,6 +106,7 @@ final class InspectorTrackMap extends FrameLayout {
     void onCameraChanged() { trace.reproject(); }
     void onCameraGesture() {
         checkOverview = false;
+        trace.stopChecking();
         if (following) { following = false; gesture.run(); }
     }
 
@@ -139,7 +144,7 @@ final class InspectorTrackMap extends FrameLayout {
             Rect adjusted = framing.adjustment(trace.projected, track.stops);
             if (adjusted != null) {
                 fit(adjusted);
-                trace.reproject();
+                trace.awaitCamera();
             } else trace.invalidate();
         } catch (LocationProblem problem) { failure.accept(problem); }
     }
@@ -166,7 +171,7 @@ final class InspectorTrackMap extends FrameLayout {
                 fit(framing.available);
                 checkOverview = true;
             }
-            trace.reproject();
+            trace.awaitCamera();
         } catch (LocationProblem problem) { failure.accept(problem); }
     }
 
@@ -174,7 +179,10 @@ final class InspectorTrackMap extends FrameLayout {
         checkOverview = false;
         following = enabled;
         if (enabled && map != null && map.isReady()) {
-            try { map.moveCamera(current,null,anchor,false); }
+            try {
+                map.moveCamera(current,null,anchor,false);
+                trace.awaitCamera();
+            }
             catch (LocationProblem problem) { failure.accept(problem); }
         }
     }
@@ -182,10 +190,10 @@ final class InspectorTrackMap extends FrameLayout {
     void compare(InspectorTrackProfile.Focus focus) {
         boolean accuracy = focus != null && focus.metric == InspectorTrackProfile.Metric.ACCURACY;
         InspectorTrackProfile.Filter filter = focus == null ? null :
-                accuracy ? InspectorTrackProfile.Filter.ALL : focus.filter();
+                focus.metric == InspectorTrackProfile.Metric.SPACING ? focus.filter() : InspectorTrackProfile.Filter.ALL;
         if (trace.filter != filter) trace.refreshMatches = true;
         trace.filter = filter;
-        trace.pair = focus == null || accuracy ? null : focus.pair();
+        trace.pair = focus == null || accuracy ? null : focus.displayedPair();
         trace.observation = accuracy ? focus.point() : -1;
         trace.invalidate();
     }
@@ -280,6 +288,49 @@ final class InspectorTrackMap extends FrameLayout {
         }
 
         void reproject() { dirty = true; postInvalidateOnAnimation(); }
+
+        // After borrowing the map, setMapStatus can finish before its projection changes.
+        // Validate one SDK anchor, never all observations, while waiting for that transform.
+        private final Runnable verify = this::verifyCamera;
+        private int checksLeft;
+
+        void awaitCamera() {
+            stopChecking();
+            dirty = true;
+            checksLeft = 9;
+            postOnAnimation(verify);
+        }
+
+        void stopChecking() {
+            removeCallbacks(verify);
+            checksLeft = 0;
+        }
+
+        private void verifyCamera() {
+            if (!active || !fitted || map == null || !map.isReady()) {
+                stopChecking();
+                return;
+            }
+            try {
+                MapStatus camera = map.cameraStatus();
+                View view = map.view();
+                Projection projection = (view instanceof TextureMapView
+                        ? ((TextureMapView)view).getMap() : ((MapView)view).getMap()).getProjection();
+                Point target = projection == null || camera.target == null ? null
+                        : projection.toScreenLocation(camera.target);
+                // At a constrained zoom the provider can round or clamp the requested anchor.
+                // Back off only for a stale transform, then accept the native viewport.
+                if (--checksLeft > 0 && !InspectorTrackFraming.aligned(target,camera.targetScreen)) {
+                    postOnAnimationDelayed(verify,checksLeft >= 6 ? 0 : 40L << (5-checksLeft));
+                    return;
+                }
+                checksLeft = 0;
+                reproject();
+            } catch (LocationProblem error) {
+                stopChecking();
+                failure.accept(error);
+            }
+        }
 
         private void append(Path path, int i) {
             Point p = projected[i];
@@ -453,7 +504,7 @@ final class InspectorTrackMap extends FrameLayout {
         }
 
         @Override protected void onDraw(Canvas c) {
-            if (map == null || !map.isReady()) return;
+            if (!active || !fitted || checksLeft > 0 || map == null || !map.isReady()) return;
             Point cursor;
             try {
                 if (dirty && !project()) return;

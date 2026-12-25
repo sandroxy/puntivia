@@ -27,6 +27,61 @@ public final class InspectorTrackReportsTest {
                 fields,Collections.emptyMap(),Collections.emptyMap()));
     }
 
+    @Test public void intervalClocksUseTheSamePlayableEndpointsAcrossDiscardedReports() {
+        append(1,"fixAccepted","1","NETWORK","1000",1100);
+        append(2,"sampleTimeRepeated","1","NETWORK","1000",1900);
+        append(3,"fixAccepted","1","NETWORK","3000",3042);
+        append(4,"fixAccepted","1","WIFI",null,4100);
+        append(5,"fixAccepted","1","WIFI","5000",5299);
+        append(6,"providerUnavailable","1","WIFI",null,7900);
+        append(7,"fixAccepted","1","WIFI","9000",9100);
+        append(8,"fixAccepted","1","WIFI","10001",10100);
+        InspectorTrack track = reader.finish();
+        InspectorTrackIntervals data = track.profile.intervals;
+        assertTrue(track.receiptTimeline);
+        assertArrayEquals(new Long[]{2000L,null,null,1001L},data.sampled.values);
+        assertArrayEquals(new Long[]{1942L,1058L,1199L,1000L},data.received.values);
+        assertEquals(Long.valueOf(1501),data.sampled.medianMs);
+        assertEquals(Long.valueOf(1129),data.received.medianMs);
+        assertEquals(2,data.sampled.count);
+        assertEquals(2000,data.ceilingMs);
+        InspectorTrackProfile.Focus focus = new InspectorTrackProfile.Focus(track);
+        focus.compare(InspectorTrackProfile.Filter.CHANGED,0);
+        assertEquals(2,focus.pair().end);
+        focus.metric = InspectorTrackProfile.Metric.INTERVALS;
+        assertEquals(1,focus.selection());
+        assertEquals(InspectorTrackIntervals.Clock.RECEIVED,focus.clock);
+        focus.clock = InspectorTrackIntervals.Clock.SAMPLED;
+        assertEquals(2,focus.displayedPair().end);
+        focus.select(data.sampled.longest);
+        assertEquals(InspectorTrackProfile.Filter.ALL,focus.filter());
+        assertEquals(1,focus.point());
+        assertEquals(3,track.stops.get(focus.point()).report);
+        focus.select(3);
+        assertEquals(5,focus.point());
+    }
+
+    @Test public void intervalBinsKeepZeroAndIgnoreReversalsForScaleAndStatistics() {
+        append(1,"fixAccepted","1","NETWORK","100",500);
+        append(2,"fixAccepted","1","NETWORK","100",500);
+        append(3,"fixAccepted","1","NETWORK","110",480);
+        append(4,"fixAccepted","1","NETWORK","120",505);
+        append(5,"fixAccepted","1","NETWORK","130",530);
+        InspectorTrack track = reader.finish();
+        InspectorTrackIntervals data = track.profile.intervals;
+        assertFalse(track.receiptTimeline);
+        assertArrayEquals(new Long[]{0L,-20L,25L,25L},data.received.values);
+        assertEquals(1,data.received.reversed);
+        assertEquals(3,data.received.count);
+        assertEquals(Long.valueOf(25),data.received.medianMs);
+        assertEquals(2,data.received.longest);
+        assertEquals(25,data.ceilingMs);
+        assertArrayEquals(new int[]{0,2},data.received.columns(track.profile.all.pairs,1,30));
+        InspectorTrackIntervals.Readings empty = new InspectorTrackIntervals.Readings(new Long[]{null,-1L});
+        assertNull(empty.medianMs);
+        assertNull(empty.maximum());
+    }
+
     @Test public void playablePointsAndAdoptionAreIndependent() {
         append(1,"fixAccepted","1","NETWORK",null,1);
         append(2,"fixAccepted","2","NETWORK",null,2);

@@ -43,14 +43,23 @@ final class InspectorReportSheet {
         etch = InspectorOptics.etch(u);
     }
 
+    private Span pairSpan(InspectorTrackProfile.Pair pair) {
+        return new Span(track.stops.get(pair.end-1).report,track.stops.get(pair.end).report);
+    }
+
+    void pairTimeline(InspectorTrackProfile.Pair pair) {
+        focus = pairSpan(pair);
+        timeline();
+    }
+
     void comparison(InspectorTrackAnalysis analysis) {
         sheet.content.removeAllViews();
-        sheet.readingTitle(u.s(analysis.isAccuracy() ? pv_track_accuracy_info : pv_track_pair_info),null,false);
+        sheet.readingTitle(u.s(analysis.detailsTitle()),null,false);
         InspectorTrackProfile.Pair pair = analysis.pair();
         if (analysis.isAccuracy()) {
             int point = track.stops.get(analysis.point()).report;
             focus = new Span(point,point);
-        } else if (pair != null) focus = new Span(track.stops.get(pair.end-1).report,track.stops.get(pair.end).report);
+        } else if (pair != null) focus = pairSpan(pair);
         analysis.readings(text -> line(text,15,etch,true),text -> line(text,14,u.ink,false),
                 text -> line(text,14,u.sub,false),() -> {
             int count = scope().count();

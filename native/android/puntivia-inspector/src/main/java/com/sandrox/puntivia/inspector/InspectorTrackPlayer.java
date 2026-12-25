@@ -274,27 +274,29 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
     private void chooseMetric() {
         InspectorSheet sheet = new InspectorSheet(u,u.s(pv_track_metrics));
         InspectorChoiceOptions choices = new InspectorChoiceOptions(new InspectorToolLayout(u,u.toolPages[1]),
-                new String[]{u.s(pv_track_pair),u.s(pv_track_accuracy_info)},
-                new String[]{"trackSpacingMetric","trackAccuracyMetric"},
-                new String[]{analysis.pairHint(),analysis.pointName()},
-                analysis.isAccuracy() ? 1 : 0,index -> {
+                new String[]{u.s(pv_track_pair),u.s(pv_track_accuracy_info),u.s(pv_track_intervals)},
+                new String[]{"trackSpacingMetric","trackAccuracyMetric","trackIntervalMetric"},
+                new String[]{analysis.pairHint(),analysis.pointName(),analysis.intervalHint()},
+                analysis.metric().ordinal(),index -> {
                     sheet.dialog.dismiss();
-                    analysis.showMetric(index == 1 ? InspectorTrackProfile.Metric.ACCURACY : InspectorTrackProfile.Metric.SPACING);
+                    analysis.showMetric(InspectorTrackProfile.Metric.values()[index]);
                 });
         choices.reading(0,analysis.spacingReading());
         choices.reading(1,analysis.accuracyReading());
+        choices.reading(2,analysis.intervalReading());
         sheet.content.addView(choices);
         presentSheet(sheet);
     }
 
-    private void comparisonDetails() {
-        InspectorSheet sheet = new InspectorSheet(u,u.s(pv_track_pair_info));
+    private void comparisonDetails(boolean direct) {
+        InspectorSheet sheet = new InspectorSheet(u,u.s(analysis.detailsTitle()));
         InspectorReportSheet reports = new InspectorReportSheet(host,track,sheet,position -> {
             sheet.dialog.dismiss();
             showAnalysis(false);
             sample(position);
         });
-        reports.comparison(analysis);
+        if (direct) reports.pairTimeline(analysis.pair());
+        else reports.comparison(analysis);
         presentSheet(sheet);
     }
 

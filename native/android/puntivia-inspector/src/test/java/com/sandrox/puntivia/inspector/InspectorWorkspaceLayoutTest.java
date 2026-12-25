@@ -120,12 +120,50 @@ public final class InspectorWorkspaceLayoutTest {
                         fields,Collections.emptyMap(),Collections.emptyMap()));
             }
             var panel = new InspectorTrackAnalysis(host.ui,reader.finish(),new InspectorHistoryText(host),
-                    (focus,seek) -> {},() -> {},() -> {});
+                    (focus,seek) -> {},trace -> {},() -> {});
             panel.enter(0);
             panel.findViewWithTag("puntivia.trackFilter1").performClick();
             assertEquals(host.ui.s(R.string.pv_track_no_changes),panel.pairHint());
             panel.showMetric(InspectorTrackProfile.Metric.ACCURACY);
             assertEquals(host.ui.s(R.string.pv_track_no_changes),panel.pairHint());
+        }
+    }
+
+    @Test public void narrowTrackTitlesKeepTheArrowAndPointNumbersSeparate() {
+        try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
+            Host host = lifecycle.get();
+            for (var locale : new java.util.Locale[]{java.util.Locale.ENGLISH,java.util.Locale.SIMPLIFIED_CHINESE}) {
+                var config = new android.content.res.Configuration();
+                config.setLocale(locale);
+                config.fontScale = 1.5f;
+                InspectorViews ui = new InspectorViews(host.createConfigurationContext(config),host.ui.accent);
+                var row = new InspectorTrackMetricTitle(ui,10000);
+                for (int key : new int[]{R.string.pv_track_receipt_delta,R.string.pv_track_sample_delta,
+                        R.string.pv_track_pair,R.string.pv_track_accuracy}) {
+                    String compact = key == R.string.pv_track_receipt_delta ? ui.s(R.string.pv_track_receipt_clock)
+                            : key == R.string.pv_track_sample_delta ? ui.s(R.string.pv_track_sample_clock) : null;
+                    String[] references = key == R.string.pv_track_accuracy
+                            ? new String[]{ui.s(R.string.pv_track_report_point,1),ui.s(R.string.pv_track_report_point,10000)}
+                            : new String[]{"1 → 2","9999 → 10000"};
+                    int firstWidth = -1;
+                    for (String pair : references) {
+                        row.show(ui.s(key),pair,compact);
+                        row.measure(View.MeasureSpec.makeMeasureSpec(ui.dp(117),View.MeasureSpec.EXACTLY),
+                                View.MeasureSpec.makeMeasureSpec(ui.dp(22),View.MeasureSpec.EXACTLY));
+                        row.layout(0,0,row.getMeasuredWidth(),row.getMeasuredHeight());
+                        TextView title = (TextView)row.getChildAt(0), numbers = (TextView)row.getChildAt(1);
+                        assertNotNull(title.getCompoundDrawables()[2]);
+                        if (firstWidth > 0) assertEquals(firstWidth,title.getWidth());
+                        firstWidth = title.getWidth();
+                        assertEquals(pair.replace(" ",""),numbers.getText().toString().replace(" ",""));
+                        for (TextView item : new TextView[]{title,numbers}) {
+                            assertTrue(item.getTextSize()>=ui.dp(9));
+                            assertTrue(ui.s(key)+" "+item.getText(),item.getPaint().measureText(item.getText().toString())
+                                    <= item.getWidth()-item.getCompoundPaddingLeft()-item.getCompoundPaddingRight()+1);
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -155,7 +193,7 @@ public final class InspectorWorkspaceLayoutTest {
                 InspectorViews ui = new InspectorViews(host.createConfigurationContext(config),host.ui.accent);
                 var seeks = new java.util.ArrayList<Integer>();
                 var panel = new InspectorTrackAnalysis(ui,data,new InspectorHistoryText(host),
-                        (focus,seek) -> { if (seek) seeks.add(focus.point()); },() -> {},() -> {});
+                        (focus,seek) -> { if (seek) seeks.add(focus.point()); },trace -> {},() -> {});
                 panel.enter(122);
                 for (int width : new int[]{248,268,308,338,362}) {
                     panel.measure(View.MeasureSpec.makeMeasureSpec(ui.dp(width+32),View.MeasureSpec.EXACTLY),
@@ -194,6 +232,24 @@ public final class InspectorWorkspaceLayoutTest {
                         for (String line : text.split("\n")) {
                             assertTrue(text,action.getPaint().measureText(line) <= action.getWidth()
                                     -action.getPaddingLeft()-action.getPaddingRight()+1);
+                        }
+                    }
+                    panel.showMetric(InspectorTrackProfile.Metric.INTERVALS);
+                    panel.measure(View.MeasureSpec.makeMeasureSpec(ui.dp(width+32),View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.UNSPECIFIED);
+                    panel.layout(0,0,panel.getMeasuredWidth(),panel.getMeasuredHeight());
+                    assertEquals(height,panel.getHeight());
+                    assertEquals("0.700 s",panel.intervalReading());
+                    assertFalse(panel.findViewWithTag("puntivia.trackSampleClock").isEnabled());
+                    assertTrue(panel.findViewWithTag("puntivia.trackReceiptClock").isSelected());
+                    assertEquals(122,panel.pair().end);
+                    for (String id : new String[]{"PairInfo","Peak","Between","SampleClock","ReceiptClock"}) {
+                        TextView item = panel.findViewWithTag("puntivia.track"+id);
+                        assertTrue(id,item.getHeight()>=ui.dp(44));
+                        assertTrue(id,item.getTextSize()>=ui.dp(9));
+                        for (String line : item.getText().toString().split("\n")) {
+                            assertTrue(line,item.getPaint().measureText(line) <= item.getWidth()
+                                    -item.getCompoundPaddingLeft()-item.getCompoundPaddingRight()+1);
                         }
                     }
                     panel.showMetric(InspectorTrackProfile.Metric.SPACING);
