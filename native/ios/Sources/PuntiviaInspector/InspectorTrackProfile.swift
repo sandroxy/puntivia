@@ -64,7 +64,7 @@ struct InspectorTrackProfile {
         }
     }
 
-    enum Metric: Int { case spacing, accuracy, intervals }
+    enum Metric: Int { case spacing, accuracy, intervals, speed }
 
     /// Keep both identities across a metric change. A section's first fix owns its outgoing pair.
     struct Focus {
@@ -76,18 +76,21 @@ struct InspectorTrackProfile {
         var series: Series { track.profile.series(filter) }
         var pair: Pair? { pairIndex.map { series.pairs[$0] } }
         var clock: InspectorTrackIntervals.Clock
+        var speed: InspectorTrackSpeeds.Mode
+        var singlePoint: Bool { metric == .accuracy || (metric == .speed && speed == .reported) }
         // Time comparisons always cover the original pairs, even when the distance filter is empty.
         var intervalIndex: Int? {
             if filter == .all { return pairIndex }
             return track.profile.all.near(pair?.end ?? point,stops:track.stops)
         }
         var intervalPair: Pair? { intervalIndex.map { track.profile.all.pairs[$0] } }
-        var displayedPair: Pair? { metric == .intervals ? intervalPair : pair }
+        var displayedPair: Pair? { metric == .intervals || metric == .speed ? intervalPair : pair }
         var selection: Int? {
             switch metric {
             case .accuracy: return point
             case .spacing: return pairIndex
             case .intervals: return intervalIndex
+            case .speed: return singlePoint ? point : intervalIndex
             }
         }
         var count: Int {
@@ -95,11 +98,14 @@ struct InspectorTrackProfile {
             case .accuracy: return track.stops.count
             case .spacing: return series.pairs.count
             case .intervals: return track.profile.all.pairs.count
+            case .speed: return track.profile.speeds[speed].values.count
             }
         }
 
         init(track: InspectorTrack) {
             self.track = track
+            let speeds = track.profile.speeds
+            speed = speeds.reported.count == 0 && speeds.between.count > 0 ? .between : .reported
             clock = track.receiptTimeline ? .received : .sampled
         }
 
@@ -115,7 +121,7 @@ struct InspectorTrackProfile {
                 pairIndex = index
                 point = series.pairs[index].end
             } else {
-                point = metric == .intervals ? track.profile.all.pairs[index].end : index
+                point = singlePoint ? index : track.profile.all.pairs[index].end
                 // A previous source filter must never redirect a new point to a distant edge.
                 let all = track.profile.all
                 let incoming = all.near(point,stops:track.stops)
@@ -161,6 +167,7 @@ struct InspectorTrackProfile {
         }
     }
 
+    let speeds: InspectorTrackSpeeds
     let intervals: InspectorTrackIntervals
     let accuracy: Accuracy
     let all, changed, same: Series
@@ -171,6 +178,7 @@ struct InspectorTrackProfile {
             edges.append(try Pair(end: i,from: stops[i-1],to: stops[i]))
         }
         intervals = InspectorTrackIntervals(pairs:edges,stops:stops,reports:reports)
+        speeds = InspectorTrackSpeeds(pairs:edges,stops:stops,reports:reports,intervals:intervals)
         accuracy = Accuracy(stops)
         all = Series(edges)
         changed = Series(edges.filter { $0.comparison == .changed })

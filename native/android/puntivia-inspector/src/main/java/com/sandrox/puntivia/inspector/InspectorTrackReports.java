@@ -15,7 +15,7 @@ final class InspectorTrackReports {
         final String id, source, outcome, category, code, networkTime, attempt, session;
         final long received;
         final Long sampled;
-        final Double accuracy;
+        final Double accuracy, speedMetersPerSecond;
 
         Entry(InspectorHistoryDatabase.Record row) {
             id = row.id;
@@ -28,7 +28,8 @@ final class InspectorTrackReports {
             session = row.fields.get("session");
             attempt = row.fields.get("attempt");
             sampled = timestamp(row.fields.get("sampledAtMs"));
-            accuracy = radius(row.fields.get("accuracyMeters"));
+            accuracy = nonnegative(row.fields.get("accuracyMeters"));
+            speedMetersPerSecond = nonnegative(row.fields.get("speedMetersPerSecond"));
         }
 
         // A malformed optional field on a rejected callback must not block the track.
@@ -40,7 +41,7 @@ final class InspectorTrackReports {
             } catch (NumberFormatException invalid) { return null; }
         }
 
-        private static Double radius(String raw) {
+        private static Double nonnegative(String raw) {
             if (raw == null) return null;
             try {
                 double value = Double.parseDouble(raw);

@@ -15,6 +15,7 @@ import android.widget.TextView;
 import android.widget.Space;
 import android.widget.ImageView;
 import java.util.Locale;
+import com.sandrox.puntivia.inspector.InspectorTrackSpeeds.Mode;
 import com.sandrox.puntivia.inspector.InspectorTrackIntervals.Clock;
 import java.util.function.Consumer;
 import static com.sandrox.puntivia.inspector.InspectorTrackProfile.*;
@@ -29,7 +30,7 @@ final class InspectorTrackAnalysis extends LinearLayout {
     private final InspectorTrackPlot plot;
     private final InspectorTrackMetricTitle metricTitle;
     private final TextView number, interval, labels, peak, summary;
-    private final LinearLayout clocks;
+    private final LinearLayout comparisonBar;
     private final TextView between;
     private final ImageView previous, next;
     private final LinearLayout legend;
@@ -117,25 +118,25 @@ final class InspectorTrackAnalysis extends LinearLayout {
         distribution.addView(new Space(u.context),new LayoutParams(u.dp(6),1));
         distribution.addView(range,new LayoutParams(0,-1,.52f));
         addView(distribution,new LayoutParams(tabs));
-        clocks = u.row();
-        clocks.setBaselineAligned(false);
-        clocks.setVisibility(GONE);
-        for (Clock clock : Clock.values()) {
-            TextView tab = clockButton(clock == Clock.SAMPLED ? "SampleClock" : "ReceiptClock",.28f);
-            tab.setText(u.s(clock.caption()));
-            tab.setContentDescription(u.s(clock.title()));
-            tab.setOnClickListener(v -> showClock(clock));
+        comparisonBar = u.row();
+        comparisonBar.setBaselineAligned(false);
+        comparisonBar.setVisibility(GONE);
+        for (int n=0;n<2;n++) {
+            int index = n;
+            TextView tab = comparisonButton(.28f);
+            tab.setOnClickListener(v -> chooseTab(index));
         }
-        between = clockButton("Between",.44f);
+        between = comparisonButton(.44f);
+        u.markAction(between,"trackBetween");
         between.setTextColor(InspectorOptics.etch(u));
         between.setOnClickListener(v -> inspect.accept(true));
-        addView(clocks,new LayoutParams(tabs));
+        addView(comparisonBar,new LayoutParams(tabs));
         LinearLayout actions = u.row();
         actions.setBaselineAligned(false);
         previous = step(false);
         next = step(true);
         summary = control("PairInfo",pv_track_pair_info,() -> inspect.accept(false));
-        peak = control("Peak",pv_track_pair_jump,() -> select(isTiming() ? readings().longest : isAccuracy() ? track.profile.accuracy.largest : focus.series().peak));
+        peak = control("Peak",pv_track_pair_jump,() -> select(peakIndex()));
         actions.addView(previous,u.square(48));
         actions.addView(summary,slot(.57f));
         actions.addView(peak,slot(.43f));
@@ -146,14 +147,13 @@ final class InspectorTrackAnalysis extends LinearLayout {
         addView(actions,footer);
     }
 
-    private TextView clockButton(String id,float weight) {
+    private TextView comparisonButton(float weight) {
         TextView tab = label(13,u.ink,Gravity.CENTER);
         tab.setPadding(u.dp(3),0,u.dp(3),0);
-        u.markAction(tab,"track"+id);
         tab.setForeground(new android.graphics.drawable.RippleDrawable(
                 android.content.res.ColorStateList.valueOf(u.dark ? 0x28ffffff : 0x16000000),
                 null,u.shape(android.graphics.Color.WHITE,16,false)));
-        clocks.addView(tab,new LayoutParams(0,-1,weight));
+        comparisonBar.addView(tab,new LayoutParams(0,-1,weight));
         return tab;
     }
 
@@ -201,8 +201,17 @@ final class InspectorTrackAnalysis extends LinearLayout {
     int point() { return focus.point(); }
     Pair pair() { return focus.displayedPair(); }
     Metric metric() { return focus.metric; }
+    boolean singlePoint() { return focus.singlePoint(); }
+    private boolean isSpeed() { return focus.metric == Metric.SPEED; }
+    private InspectorTrackSpeeds.Readings speedData() { return track.profile.speeds.get(focus.speed); }
+    private int peakIndex() {
+        if (isSpeed()) return speedData().peak;
+        return isTiming() ? readings().longest : isAccuracy() ? track.profile.accuracy.largest : focus.series().peak;
+    }
+    private int activeTab() { return isSpeed() ? focus.speed.ordinal() : focus.clock.ordinal(); }
+    private int tabInk() { return isSpeed() ? InspectorTrackSpeedPlot.ink(u,focus.speed) : InspectorTrackPlot.intervalInk(u); }
     boolean isTiming() { return focus.metric == Metric.INTERVALS; }
-    int detailsTitle() { return isTiming() ? pv_track_intervals : isAccuracy() ? pv_track_accuracy_info : pv_track_pair_info; }
+    int detailsTitle() { return isSpeed() ? pv_track_speeds : isTiming() ? pv_track_intervals : isAccuracy() ? pv_track_accuracy_info : pv_track_pair_info; }
     private InspectorTrackIntervals.Readings readings() { return track.profile.intervals.get(focus.clock); }
     private String duration(Long ms) { return ms == null ? u.s(pv_track_report_missing) : InspectorReportSheet.interval(ms); }
     private Long value(Clock clock) {
@@ -214,10 +223,11 @@ final class InspectorTrackAnalysis extends LinearLayout {
         Pair pair = focus.intervalPair();
         return u.s(focus.clock.title())+(pair == null ? "" : "  ·  "+pairName(pair));
     }
-    private void showClock(Clock clock) {
-        if (focus.clock == clock) return;
-        focus.clock = clock;
-        presentMetric();
+    private void chooseTab(int index) {
+        if (index == activeTab()) return;
+        if (isSpeed()) focus.speed = Mode.values()[index];
+        else focus.clock = Clock.values()[index];
+        presentMetric(isSpeed());
     }
     void enter(int index) {
         focus.compare(Filter.ALL,index);
@@ -237,13 +247,14 @@ final class InspectorTrackAnalysis extends LinearLayout {
     void showMetric(Metric metric) {
         if (metric == focus.metric) return;
         focus.metric = metric;
-        presentMetric();
+        presentMetric(false);
     }
 
-    private void presentMetric() {
+    private void presentMetric(boolean morph) {
         atReading = false;
         if (Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled()) {
             for (View view : new View[]{plot,number,labels}) {
+                if (view == plot && morph) continue;
                 view.animate().cancel();
                 view.setAlpha(0.4f);
                 view.animate().alpha(1).setDuration(180).start();
@@ -256,20 +267,29 @@ final class InspectorTrackAnalysis extends LinearLayout {
     private void configure() {
         boolean accuracy = isAccuracy();
         legend.setVisibility(focus.metric == Metric.SPACING ? VISIBLE : GONE);
-        clocks.setVisibility(isTiming() ? VISIBLE : GONE);
-        if (isTiming()) {
-            for (Clock clock : Clock.values()) {
-                TextView tab = (TextView)clocks.getChildAt(clock.ordinal());
-                boolean available = clock == Clock.RECEIVED || track.profile.intervals.sampled.count > 0;
+        comparisonBar.setVisibility(isTiming() || isSpeed() ? VISIBLE : GONE);
+        if (isTiming() || isSpeed()) {
+            for (int n=0;n<2;n++) {
+                Clock clock = Clock.values()[n];
+                Mode speed = Mode.values()[n];
+                TextView tab = (TextView)comparisonBar.getChildAt(n);
+                boolean available = isSpeed() || clock == Clock.RECEIVED || track.profile.intervals.sampled.count > 0;
+                String id = isSpeed() ? (n == 0 ? "ReportedSpeed" : "BetweenSpeed") : (n == 0 ? "SampleClock" : "ReceiptClock");
+                u.markAction(tab,"track"+id);
+                tab.setContentDescription(u.s(isSpeed() ? speed.title() : clock.title()));
+                tab.setText(u.s(isSpeed() ? speed.caption() : clock.caption()));
                 tab.setEnabled(available);
-                tab.setSelected(clock == focus.clock);
-                tab.setTextColor(!available ? (u.sub & 0xffffff) | 0x82000000 : clock == focus.clock ? InspectorTrackPlot.intervalInk(u) : u.sub);
+                tab.setSelected(n == activeTab());
+                tab.setTextColor(!available ? (u.sub & 0xffffff) | 0x82000000 : n == activeTab() ? tabInk() : u.sub);
+                ((LayoutParams)tab.getLayoutParams()).weight = isSpeed() ? .32f : .28f;
             }
+            ((LayoutParams)between.getLayoutParams()).weight = isSpeed() ? .36f : .44f;
+            comparisonBar.requestLayout();
         }
         distribution.setVisibility(accuracy ? VISIBLE : GONE);
-        previous.setContentDescription(u.s(accuracy ? pv_track_previous : pv_track_pair_older));
-        next.setContentDescription(u.s(accuracy ? pv_track_next : pv_track_pair_newer));
-        number.setTag(isTiming() ? "puntivia.trackInterval" : accuracy ? "puntivia.trackAccuracy" : "puntivia.trackPairDistance");
+        previous.setContentDescription(u.s(singlePoint() ? pv_track_previous : pv_track_pair_older));
+        next.setContentDescription(u.s(singlePoint() ? pv_track_next : pv_track_pair_newer));
+        number.setTag(isSpeed() ? "puntivia.trackSpeed" : isTiming() ? "puntivia.trackInterval" : accuracy ? "puntivia.trackAccuracy" : "puntivia.trackPairDistance");
         Filter filter = focus.filter();
         int ink = InspectorTrackPlot.tint(u,filter);
         for (int i=0;i<legend.getChildCount();i++) {
@@ -313,7 +333,15 @@ final class InspectorTrackAnalysis extends LinearLayout {
     private void updateActions() {
         String caption, reading, peakLabel, value;
         boolean canJump;
-        if (isTiming()) {
+        if (isSpeed()) {
+            InspectorTrackSpeeds.Readings data = speedData();
+            caption = u.s(singlePoint() ? pv_track_median : pv_track_speed_average);
+            Double summary = singlePoint() ? data.median : track.profile.speeds.average();
+            reading = summary == null ? "—" : InspectorTrackSpeeds.format(summary);
+            peakLabel = u.s(pv_track_pair_peak);
+            canJump = data.maximum() != null && data.maximum() > 0;
+            value = data.maximum() == null ? "" : InspectorTrackSpeeds.format(data.maximum());
+        } else if (isTiming()) {
             InspectorTrackIntervals.Readings data = readings();
             caption = u.s(pv_track_median);
             reading = data.medianMs == null ? "—" : duration(data.medianMs);
@@ -339,8 +367,8 @@ final class InspectorTrackAnalysis extends LinearLayout {
         measure.set(summary.getPaint());
         measure.setTextSize(u.dp(13));
         boolean stacked = actionSize(words,room,false)<u.dp(1)*0.7f+u.dp(10);
-        // Very long intervals stay exact in the readout and details. Keep the actions legible.
-        if (isTiming() && stacked && actionSize(words,room,true)<u.dp(9)) {
+        // Keep long readings in the header and details when they would crowd the actions.
+        if ((isTiming() || isSpeed()) && stacked && actionSize(words,room,true)<u.dp(9)) {
             words = new String[][]{{caption+" ↗"},{peakLabel}};
             stacked = false;
         }
@@ -353,7 +381,7 @@ final class InspectorTrackAnalysis extends LinearLayout {
         }
         summary.setContentDescription(u.s(detailsTitle())+", "+caption+" "+reading);
         peak.setEnabled(canJump);
-        peak.setContentDescription(u.s(isTiming() ? pv_track_longest_jump : isAccuracy() ? pv_track_accuracy_jump : pv_track_pair_jump)+(!value.isEmpty() ? ", "+value : ""));
+        peak.setContentDescription(u.s(isSpeed() ? pv_track_speed_peak_jump : isTiming() ? pv_track_longest_jump : isAccuracy() ? pv_track_accuracy_jump : pv_track_pair_jump)+(!value.isEmpty() ? ", "+value : ""));
     }
 
     private float actionSize(String[][] words,float[] room,boolean stacked) {
@@ -367,15 +395,15 @@ final class InspectorTrackAnalysis extends LinearLayout {
 
     @Override protected void dispatchDraw(android.graphics.Canvas canvas) {
         super.dispatchDraw(canvas);
-        LinearLayout strip = isTiming() ? clocks : isAccuracy() ? distribution : legend;
+        LinearLayout strip = isTiming() || isSpeed() ? comparisonBar : isAccuracy() ? distribution : legend;
         float y = strip.getBottom()-u.dp(1);
         rule.setColor(u.outline);
         rule.setStrokeWidth(u.dp(1));
         canvas.drawLine(strip.getLeft(),y,strip.getRight(),y,rule);
         if (isAccuracy()) return;
-        View item = strip.getChildAt(isTiming() ? focus.clock.ordinal() : focus.filter().ordinal());
+        View item = strip.getChildAt(isTiming() || isSpeed() ? activeTab() : focus.filter().ordinal());
         float x = strip.getLeft()+item.getLeft()+item.getWidth()*.5f;
-        rule.setColor(isTiming() ? InspectorTrackPlot.intervalInk(u) : InspectorTrackPlot.tint(u,focus.filter()));
+        rule.setColor(isTiming() || isSpeed() ? tabInk() : InspectorTrackPlot.tint(u,focus.filter()));
         rule.setStrokeWidth(u.dp(2));
         canvas.drawLine(x-u.dp(20),y,x+u.dp(20),y,rule);
     }
@@ -431,6 +459,21 @@ final class InspectorTrackAnalysis extends LinearLayout {
         return left+" – "+right;
     }
 
+    private Double speedValue(Mode mode) {
+        int index = mode == Mode.REPORTED ? point() : focus.intervalIndex();
+        return index < 0 ? null : track.profile.speeds.get(mode).values[index];
+    }
+    private String speedString(Mode mode) {
+        Double value = speedValue(mode);
+        return value == null ? u.s(mode == Mode.REPORTED ? pv_track_report_missing : pv_track_speed_missing) : InspectorTrackSpeeds.format(value);
+    }
+    private String speedReference(Mode mode) {
+        if (mode == Mode.REPORTED) return pointName();
+        return focus.intervalPair() == null ? "—" : pairName(focus.intervalPair());
+    }
+    String speedReading() { return speedString(focus.speed); }
+    String speedHint() { return u.s(focus.speed.title())+"  ·  "+speedReference(focus.speed); }
+
     private void refresh(boolean seek) {
         int selection = focus.selection();
         previous.setEnabled(selection>0);
@@ -441,7 +484,19 @@ final class InspectorTrackAnalysis extends LinearLayout {
         boolean missing = false;
         String title;
         String reference;
-        if (isTiming() && p != null) {
+        if (isSpeed()) {
+            Mode mode = focus.speed, other = mode.other();
+            title = u.s(mode.title());
+            reference = speedReference(mode);
+            text = speedReading();
+            missing = speedValue(mode) == null;
+            interval.setText(u.s(other.title())+"  ·  "+speedReference(other));
+            firstSource = speedString(other);
+            secondSource = null;
+            String link = u.s(singlePoint() ? pv_track_speed_trace_point : pv_track_speed_trace_pair);
+            between.setText(link+"  ›");
+            between.setContentDescription(singlePoint() ? link : u.s(pv_track_trace_span));
+        } else if (isTiming() && p != null) {
             title = u.s(focus.clock.title());
             reference = pairName(p);
             text = intervalReading();
@@ -488,10 +543,10 @@ final class InspectorTrackAnalysis extends LinearLayout {
             face.setSpan(new ForegroundColorSpan(u.sub),offset,text.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         number.setText(face);
-        metricTitle.show(title,reference,isTiming() ? u.s(focus.clock.caption()) : null);
+        metricTitle.show(title,reference,isSpeed() ? u.s(focus.speed.caption()) : isTiming() ? u.s(focus.clock.caption()) : null);
         metricButton.setContentDescription(u.s(pv_track_metrics)+", "+title+", "+reference+", "+text);
         layOutSources();
-        String other = isTiming() ? interval.getText()+" "+firstSource : labels.getContentDescription().toString();
+        String other = isTiming() || isSpeed() ? interval.getText()+" "+firstSource : labels.getContentDescription().toString();
         plot.display(focus,reference+" · "+text+" · "+other);
         change.display(focus,seek);
     }
@@ -547,6 +602,47 @@ final class InspectorTrackAnalysis extends LinearLayout {
 
     void readings(Consumer<String> heading,Consumer<String> value,Consumer<String> note,Runnable trace) {
         InspectorTrackProfile profile = track.profile;
+        if (isSpeed()) {
+            Pair p = pair();
+            InspectorTrack.Stop a = track.stops.get(p.end-1), b = track.stops.get(p.end);
+            InspectorTrackSpeeds.Readings data = speedData();
+            heading.accept(speedHint()+"   ·   "+grouped(speedReading()));
+            if (singlePoint()) {
+                InspectorTrack.Stop stop = track.stops.get(point());
+                value.accept(sourceName(stop.source)+"   ·   "+u.s(pv_track_report_field)+" #"+stop.report);
+                note.accept(u.s(track.receiptTimeline ? pv_track_received : pv_track_sampled)+"   "+history.date(stop.timeMs,true));
+            } else {
+                value.accept(u.s(pv_track_speed_distance)+"   "+grouped(distance(p.meters)));
+                Long ms = value(Clock.SAMPLED);
+                value.accept(u.s(pv_track_sample_delta)+"   "+grouped(duration(ms)));
+                if (ms == null) note.accept(u.s(pv_track_speed_reason_missing));
+                else if (ms <= 0) note.accept(u.s(ms == 0 ? pv_track_speed_reason_zero : pv_track_speed_reason_reversed));
+                for (InspectorTrack.Stop stop : new InspectorTrack.Stop[]{a,b}) {
+                    String accuracy = stop.accuracy == null ? "" : "   ± "+grouped(distance(stop.accuracy));
+                    value.accept("#"+stop.report+"   "+sourceName(stop.source)+accuracy);
+                }
+            }
+            Mode other = focus.speed.other();
+            value.accept(u.s(other.title())+"  ·  "+speedReference(other)+"   "+grouped(speedString(other)));
+            trace.run();
+            heading.accept(u.s(singlePoint() ? pv_track_speed_reported_summary : pv_track_speed_between_summary));
+            value.accept(u.s(pv_track_included)+"   "+data.count+" / "+data.values.length);
+            value.accept(u.s(pv_track_speed_zero_count)+"   "+data.zeros);
+            value.accept(u.s(singlePoint() ? pv_track_speed_absent_count : pv_track_speed_uncalculated_count)+"   "+(data.values.length-data.count));
+            if (singlePoint()) {
+                value.accept(u.s(pv_track_median)+"   "+(data.median == null ? "—" : grouped(InspectorTrackSpeeds.format(data.median))));
+            } else if (profile.speeds.average() != null) {
+                value.accept(u.s(pv_track_speed_total)+"   "+grouped(distance(profile.speeds.meters))+"   ·   "
+                        +grouped(String.format(Locale.ROOT,"%.3f s",profile.speeds.seconds)));
+                value.accept(u.s(pv_track_speed_average)+"   "+grouped(InspectorTrackSpeeds.format(profile.speeds.average())));
+            }
+            value.accept(u.s(pv_track_pair_peak)+"   "+(data.maximum() == null ? "—" : grouped(InspectorTrackSpeeds.format(data.maximum()))));
+            note.accept(u.s(singlePoint() ? pv_track_speed_reported_note : pv_track_speed_between_note));
+            if (!singlePoint()) note.accept(u.s(pv_track_speed_average_note));
+            if (track.receiptTimeline) note.accept(u.s(pv_track_speed_receipt_note));
+            note.accept(u.s(pv_track_speed_scale_note));
+            return;
+        }
         if (isTiming()) {
             Pair p = pair();
             int a = track.stops.get(p.end-1).report, b = track.stops.get(p.end).report;

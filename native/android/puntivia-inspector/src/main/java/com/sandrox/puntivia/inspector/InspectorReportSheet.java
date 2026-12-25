@@ -47,19 +47,22 @@ final class InspectorReportSheet {
         return new Span(track.stops.get(pair.end-1).report,track.stops.get(pair.end).report);
     }
 
-    void pairTimeline(InspectorTrackProfile.Pair pair) {
-        focus = pairSpan(pair);
+    private void selectScope(InspectorTrackAnalysis analysis) {
+        if (analysis.singlePoint()) {
+            int point = track.stops.get(analysis.point()).report;
+            focus = new Span(point,point);
+        } else if (analysis.pair() != null) focus = pairSpan(analysis.pair());
+    }
+
+    void focusTimeline(InspectorTrackAnalysis analysis) {
+        selectScope(analysis);
         timeline();
     }
 
     void comparison(InspectorTrackAnalysis analysis) {
         sheet.content.removeAllViews();
         sheet.readingTitle(u.s(analysis.detailsTitle()),null,false);
-        InspectorTrackProfile.Pair pair = analysis.pair();
-        if (analysis.isAccuracy()) {
-            int point = track.stops.get(analysis.point()).report;
-            focus = new Span(point,point);
-        } else if (pair != null) focus = pairSpan(pair);
+        selectScope(analysis);
         analysis.readings(text -> line(text,15,etch,true),text -> line(text,14,u.ink,false),
                 text -> line(text,14,u.sub,false),() -> {
             int count = scope().count();

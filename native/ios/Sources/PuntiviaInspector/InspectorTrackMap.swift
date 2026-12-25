@@ -242,10 +242,11 @@ import PuntiviaMap
     }
 
     func compare(_ focus: InspectorTrackProfile.Focus?) {
-        let accuracy = focus?.metric == .accuracy
+        let single = focus?.singlePoint == true
+        trace.showAccuracy = focus?.metric == .accuracy
         trace.filter = focus.map { $0.metric == .spacing ? $0.filter : .all }
-        trace.pair = accuracy ? nil : focus?.displayedPair
-        trace.observation = accuracy ? focus?.point : nil
+        trace.pair = single ? nil : focus?.displayedPair
+        trace.observation = single ? focus?.point : nil
         trace.setNeedsDisplay()
     }
 
@@ -344,6 +345,7 @@ import PuntiviaMap
         private var refreshMatches = true
         private let matches = UIBezierPath()
 
+        var showAccuracy = false
         var observation: Int?
         private var projectedRadius: Int?
         private let radius = UIBezierPath()
@@ -422,8 +424,9 @@ import PuntiviaMap
                 stroke(matches,InspectorTrackPlot.tint(for:filter).withAlphaComponent(0.6),2.6)
             }
             if let observation {
-                try drawRadius(observation,host:host,map:map)
-                let center = projected[observation], ink = InspectorTrackPlot.radiusInk
+                if showAccuracy { try drawRadius(observation,host:host,map:map) }
+                let center = projected[observation]
+                let ink = showAccuracy ? InspectorTrackPlot.radiusInk : InspectorTrackSpeedPlot.ink(.reported)
                 // A fixed halo could be mistaken for a second radius at street scale.
                 dot(center,8,edge)
                 dot(center,6,ink)

@@ -260,6 +260,19 @@ final class InspectorTrackProfileTests: XCTestCase {
                     XCTAssertEqual(item.accessibilityTraits.contains(.selected),key == "ReceiptClock")
                     XCTAssertTrue(item.superview?.bounds.contains(item.frame) == true)
                 }
+                view.show(.speed)
+                for key in ["ReportedSpeed","BetweenSpeed"] {
+                    let button = try XCTUnwrap(bar.first { $0.accessibilityIdentifier == "puntivia.track"+key })
+                    button.sendActions(for:.touchUpInside)
+                    view.layoutIfNeeded()
+                    XCTAssertTrue(button.accessibilityTraits.contains(.selected))
+                    XCTAssertGreaterThanOrEqual(button.frame.height,44)
+                    XCTAssertTrue(button.superview?.bounds.contains(button.frame) == true)
+                    XCTAssertEqual(view.point,122)
+                    XCTAssertEqual(original,plot.frame)
+                    XCTAssertEqual(view.speedReading,t(key == "ReportedSpeed" ? "track_report_missing" : "track_speed_missing"))
+                    XCTAssertFalse(peak.isEnabled)
+                }
                 view.show(.spacing)
                 XCTAssertEqual(view.pair?.end,122)
             }

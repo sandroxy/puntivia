@@ -274,9 +274,9 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
     private void chooseMetric() {
         InspectorSheet sheet = new InspectorSheet(u,u.s(pv_track_metrics));
         InspectorChoiceOptions choices = new InspectorChoiceOptions(new InspectorToolLayout(u,u.toolPages[1]),
-                new String[]{u.s(pv_track_pair),u.s(pv_track_accuracy_info),u.s(pv_track_intervals)},
-                new String[]{"trackSpacingMetric","trackAccuracyMetric","trackIntervalMetric"},
-                new String[]{analysis.pairHint(),analysis.pointName(),analysis.intervalHint()},
+                new String[]{u.s(pv_track_pair),u.s(pv_track_accuracy_info),u.s(pv_track_intervals),u.s(pv_track_speeds)},
+                new String[]{"trackSpacingMetric","trackAccuracyMetric","trackIntervalMetric","trackSpeedMetric"},
+                new String[]{analysis.pairHint(),analysis.pointName(),analysis.intervalHint(),analysis.speedHint()},
                 analysis.metric().ordinal(),index -> {
                     sheet.dialog.dismiss();
                     analysis.showMetric(InspectorTrackProfile.Metric.values()[index]);
@@ -284,6 +284,7 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
         choices.reading(0,analysis.spacingReading());
         choices.reading(1,analysis.accuracyReading());
         choices.reading(2,analysis.intervalReading());
+        choices.reading(3,analysis.speedReading());
         sheet.content.addView(choices);
         presentSheet(sheet);
     }
@@ -295,7 +296,7 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
             showAnalysis(false);
             sample(position);
         });
-        if (direct) reports.pairTimeline(analysis.pair());
+        if (direct) reports.focusTimeline(analysis);
         else reports.comparison(analysis);
         presentSheet(sheet);
     }

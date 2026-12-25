@@ -7,7 +7,7 @@ struct InspectorTrackReports {
         let id, category, outcome: String
         let received: Int64
         let sampled: Int64?
-        let accuracy: Double?
+        let accuracy, speedMetersPerSecond: Double?
         let source, code, attempt, session: String?
 
         init(_ record: InspectorHistoryRecord) {
@@ -21,6 +21,7 @@ struct InspectorTrackReports {
             attempt = f["attempt"]
             session = f["session"]
             sampled = f["sampledAtMs"].flatMap(Int64.init).flatMap { $0 >= 0 ? $0 : nil }
+            speedMetersPerSecond = f["speedMetersPerSecond"].flatMap(Double.init).flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
             accuracy = f["accuracyMeters"].flatMap(Double.init).flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
         }
 

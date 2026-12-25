@@ -13,11 +13,13 @@ import UIKit
     private let touchLight = CAGradientLayer()
     private let identical: String
     private let t: InspectorText
+    private lazy var speeds = InspectorTrackSpeedPlot(track,duration:duration,t:t,view:self)
+    private var spacing: Bool { speeds.mode == nil && clock == nil && !accuracy }
     private var accuracy = false
     private var clock: InspectorTrackIntervals.Clock?
     static let intervalInk = UIColor.themed(0x8a4816,0xffd698)
     private static let intervalTick = UIColor.themed(0x775331,0xe1cba5)
-    private var count: Int { accuracy ? track.stops.count : series.pairs.count }
+    private var count: Int { accuracy || speeds.mode == .reported ? track.stops.count : series.pairs.count }
     static let radiusInk = UIColor.themed(0x235f85,0x92d7f0)
     private let inset: CGFloat = 8
     private var span: CGFloat { max(1,bounds.width-2*inset) }
@@ -52,12 +54,14 @@ import UIKit
         let index = focus.selection
         let filter = focus.filter
         let next = focus.metric == .intervals ? focus.clock : nil
-        if clock != next || self.filter != filter || accuracy != (focus.metric == .accuracy) {
+        let previous = speeds.mode
+        speeds.display(focus)
+        if previous != speeds.mode || clock != next || self.filter != filter || accuracy != (focus.metric == .accuracy) {
             clock = next
             self.filter = filter
             accuracy = focus.metric == .accuracy
-            accessibilityLabel = t(clock?.title ?? (accuracy ? "track_accuracy_seek" : "track_pair_seek"))
-            series = clock == nil ? track.profile.series(filter) : track.profile.all
+            accessibilityLabel = t(speeds.mode?.title ?? clock?.title ?? (accuracy ? "track_accuracy_seek" : "track_pair_seek"))
+            series = spacing ? track.profile.series(filter) : track.profile.all
             bins.removeAll()
             setNeedsLayout()
         }
@@ -80,7 +84,9 @@ import UIKit
             }
         }
         if width+1 != bins.count {
-            if let clock {
+            if speeds.mode != nil {
+                bins = speeds.columns(width)
+            } else if let clock {
                 bins = track.profile.intervals[clock].columns(series.pairs,width:width,duration:duration)
             } else {
                 bins = accuracy ? Profile.Accuracy.columns(track.stops,width:width,duration:duration)
@@ -111,7 +117,7 @@ import UIKit
         let point = touch.location(in:self)
         let x = min(last,max(0,Int((point.x-inset).rounded())))
         // Above the baseline a near miss on a thin stem should not land on a zero next to it.
-        if clock == nil && !accuracy && baseline-point.y > 7 {
+        if spacing && baseline-point.y > 7 {
             for radius in 0...min(6,last) {
                 for offset in [x-radius,x+radius] where bins.indices.contains(offset) {
                     guard let k = bins[offset] else { continue }
@@ -121,8 +127,9 @@ import UIKit
         }
         // A direct tap can hit either half of a tick. Between ticks the interval
         // belongs to its right endpoint, even when the previous mark is closer.
+        let backwardReach = speeds.mode == .between ? 0 : (clock == nil ? last : 3)
         for radius in 0...max(x,last-x) {
-            let a = x >= radius && (clock == nil || radius <= 3) ? bins[x-radius] : nil
+            let a = x >= radius && radius <= backwardReach ? bins[x-radius] : nil
             let b = x+radius <= last ? bins[x+radius] : nil
             if let k = a ?? b { choose?(k); return }
         }
@@ -131,6 +138,11 @@ import UIKit
     private func level(_ pair: Profile.Pair) -> CGFloat {
         let maximum = track.profile.all.maximum
         return maximum > 0 ? baseline-CGFloat(pair.meters/maximum)*(baseline-9) : baseline
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil { speeds.stop() }
     }
 
     override func beginTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
@@ -325,7 +337,7 @@ import UIKit
         }
         c.setLineCap(.round)
         c.setLineDash(phase:0,lengths:[1,4])
-        for n in 1...3 where clock == nil && !accuracy && track.profile.all.maximum > 0 {
+        for n in 1...3 where spacing && track.profile.all.maximum > 0 {
             let y = base-height*CGFloat(n)/3
             line(inset,y,inset+span,y,0.6,rule)
         }
@@ -336,7 +348,8 @@ import UIKit
             line(x,base+3,x,base+(n%10 == 0 ? 10 : n%5 == 0 ? 7 : 5),0.7,
                  secondary.withAlphaComponent(n%10 == 0 ? 0.78 : 0.42))
         }
-        if let clock { drawIntervals(c,base:base,clock:clock) }
+        if speeds.mode != nil { speeds.draw(c,span:span,base:base,inset:inset,touch:touchLight) }
+        else if let clock { drawIntervals(c,base:base,clock:clock) }
         else if accuracy { drawAccuracy(c,base:base) }
         for (offset,gap) in cuts {
             let x = inset+CGFloat(offset)
@@ -363,13 +376,13 @@ import UIKit
                 } else { dot(x,base,muted ? 0.7 : 1.25,tone) }
             }
         }
-        if clock == nil && !accuracy && track.profile.all.maximum == 0 && selection != nil {
+        if spacing && track.profile.all.maximum == 0 && selection != nil {
             let text = NSAttributedString(string:identical,attributes:[
                 .font:UIFont.systemFont(ofSize:13,weight:.medium),.foregroundColor:secondary])
             let size = text.size()
             text.draw(at:CGPoint(x:(bounds.width-size.width)/2,y:(base-size.height)/2))
         }
-        if clock == nil && !accuracy {
+        if spacing {
             if filter != .all { plot(contextBins,track.profile.all,muted:true) }
             plot(bins,series,muted:false)
         }
@@ -382,6 +395,11 @@ import UIKit
         stamp(InspectorTrackRuler.elapsed(0,duration:duration),at:0,ink:secondary)
         stamp(InspectorTrackRuler.elapsed(duration,duration:duration),at:1,ink:secondary)
         guard let selection else { return }
+        if let mode = speeds.mode {
+            let ms = mode == .reported ? track.stops[selection].progressMs : series.pairs[selection].progressMs
+            stamp(InspectorTrackRuler.elapsed(ms,duration:duration),at:0.5,ink:InspectorTrackSpeedPlot.ink(mode))
+            return
+        }
         if accuracy {
             stamp(InspectorTrackRuler.elapsed(track.stops[selection].progressMs,duration:duration),at:0.5,ink:Self.radiusInk)
             return

@@ -111,7 +111,7 @@ final class InspectorTrackProfile {
         double meters;
     }
 
-    enum Metric { SPACING, ACCURACY, INTERVALS }
+    enum Metric { SPACING, ACCURACY, INTERVALS, SPEED }
 
     /** Keep both identities across a metric change. A section's first fix owns its outgoing pair. */
     static final class Focus {
@@ -119,9 +119,16 @@ final class InspectorTrackProfile {
         Metric metric = Metric.SPACING;
         private Filter filter = Filter.ALL;
         private int point, pairIndex = -1;
+        InspectorTrackSpeeds.Mode speed;
+        boolean singlePoint() {
+            return metric == Metric.ACCURACY || metric == Metric.SPEED && speed == InspectorTrackSpeeds.Mode.REPORTED;
+        }
         InspectorTrackIntervals.Clock clock;
         Focus(InspectorTrack track) {
             this.track = track;
+            InspectorTrackSpeeds speeds = track.profile.speeds;
+            speed = speeds.reported.count == 0 && speeds.between.count > 0
+                    ? InspectorTrackSpeeds.Mode.BETWEEN : InspectorTrackSpeeds.Mode.REPORTED;
             clock = track.receiptTimeline ? InspectorTrackIntervals.Clock.RECEIVED : InspectorTrackIntervals.Clock.SAMPLED;
         }
         Filter filter() { return filter; }
@@ -137,14 +144,14 @@ final class InspectorTrackProfile {
             int index = intervalIndex();
             return index < 0 ? null : track.profile.all.pairs.get(index);
         }
-        Pair displayedPair() { return metric == Metric.INTERVALS ? intervalPair() : pair(); }
+        Pair displayedPair() { return metric == Metric.INTERVALS || metric == Metric.SPEED ? intervalPair() : pair(); }
         int selection() {
-            if (metric == Metric.INTERVALS) return intervalIndex();
-            return metric == Metric.ACCURACY ? point : pairIndex;
+            if (singlePoint()) return point;
+            return metric == Metric.SPACING ? pairIndex : intervalIndex();
         }
         int count() {
-            if (metric == Metric.INTERVALS) return track.profile.all.pairs.size();
-            return metric == Metric.ACCURACY ? track.measured : series().pairs.size();
+            if (singlePoint()) return track.measured;
+            return metric == Metric.SPACING ? series().pairs.size() : track.profile.all.pairs.size();
         }
 
         void compare(Filter group,int anchor) {
@@ -159,7 +166,7 @@ final class InspectorTrackProfile {
                 pairIndex = index;
                 point = pair().end;
             } else {
-                point = metric == Metric.INTERVALS ? track.profile.all.pairs.get(index).end : index;
+                point = singlePoint() ? index : track.profile.all.pairs.get(index).end;
                 // A previous source filter must never redirect a new point to a distant edge.
                 Series all = track.profile.all;
                 int incoming = all.near(point,track.stops);
@@ -207,6 +214,7 @@ final class InspectorTrackProfile {
         }
     }
 
+    final InspectorTrackSpeeds speeds;
     final InspectorTrackIntervals intervals;
     final Accuracy accuracy;
     final Series all, changed, same;
@@ -231,6 +239,7 @@ final class InspectorTrackProfile {
         accuracy = new Accuracy(stops);
         all = new Series(edges);
         intervals = new InspectorTrackIntervals(edges,stops,reports);
+        speeds = new InspectorTrackSpeeds(edges,stops,reports,intervals);
         changed = new Series(switches);
         same = new Series(stable);
     }

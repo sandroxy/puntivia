@@ -388,12 +388,12 @@ import PuntiviaLocation
         present(alert,animated: true)
     }
     private func chooseMetric() {
-        let names = [t("track_pair"),t("track_accuracy_info"),t("track_intervals")]
-        let hints = [analysis.pairHint,analysis.pointName,analysis.intervalHint]
-        let values = [analysis.spacingReading,analysis.accuracyReading,analysis.intervalReading]
+        let names = [t("track_pair"),t("track_accuracy_info"),t("track_intervals"),t("track_speeds")]
+        let hints = [analysis.pairHint,analysis.pointName,analysis.intervalHint,analysis.speedHint]
+        let values = [analysis.spacingReading,analysis.accuracyReading,analysis.intervalReading,analysis.speedReading]
         let selected = analysis.metric.rawValue
         let sheet = InspectorSheet(t:t,title:t("track_metrics"),close:{ [weak self] in self?.dismiss(animated:true) }) {
-            InspectorChoiceOptions(names:names,ids:["trackSpacingMetric","trackAccuracyMetric","trackIntervalMetric"],
+            InspectorChoiceOptions(names:names,ids:["trackSpacingMetric","trackAccuracyMetric","trackIntervalMetric","trackSpeedMetric"],
                 index:selected,hints:hints,readings:values) { [weak self] index in
                 self?.dismiss(animated:true)
                 if let metric = InspectorTrackProfile.Metric(rawValue:index) { self?.analysis.show(metric) }
@@ -403,7 +403,7 @@ import PuntiviaLocation
     }
 
     private func comparisonDetails(direct:Bool) {
-        let sheet = InspectorReportSheet(track:track, pair:analysis.pair, point:analysis.isAccuracy ? analysis.point : nil,
+        let sheet = InspectorReportSheet(track:track, pair:analysis.pair, point:analysis.singlePoint ? analysis.point : nil,
             comparisonTitle:analysis.detailsTitle,readings:direct ? [] : analysis.readings,
             journal:journal, t:t, close:{ [weak self] in self?.dismiss(animated:true) },
             reveal:{ [weak self] index in

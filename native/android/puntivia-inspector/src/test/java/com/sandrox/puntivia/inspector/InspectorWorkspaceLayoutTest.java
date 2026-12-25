@@ -252,6 +252,28 @@ public final class InspectorWorkspaceLayoutTest {
                                     -item.getCompoundPaddingLeft()-item.getCompoundPaddingRight()+1);
                         }
                     }
+                    panel.showMetric(InspectorTrackProfile.Metric.SPEED);
+                    for (String id : new String[]{"ReportedSpeed","BetweenSpeed"}) {
+                        TextView button = panel.findViewWithTag("puntivia.track"+id);
+                        button.performClick();
+                        panel.measure(View.MeasureSpec.makeMeasureSpec(ui.dp(width+32),View.MeasureSpec.EXACTLY),
+                                View.MeasureSpec.UNSPECIFIED);
+                        panel.layout(0,0,panel.getMeasuredWidth(),panel.getMeasuredHeight());
+                        assertTrue(button.isSelected());
+                        assertTrue(button.getHeight()>=ui.dp(44));
+                        assertEquals(height,panel.getHeight());
+                        assertEquals(122,panel.point());
+                        assertFalse(panel.findViewWithTag("puntivia.trackPeak").isEnabled());
+                        assertEquals(ui.s(id.equals("ReportedSpeed") ? R.string.pv_track_report_missing
+                                : R.string.pv_track_speed_missing),panel.speedReading());
+                        for (String tag : new String[]{"Between","ReportedSpeed","BetweenSpeed","Peak","PairInfo"}) {
+                            TextView item = panel.findViewWithTag("puntivia.track"+tag);
+                            for (String line : item.getText().toString().split("\n")) {
+                                assertTrue(line,item.getPaint().measureText(line) <= item.getWidth()
+                                        -item.getCompoundPaddingLeft()-item.getCompoundPaddingRight()+1);
+                            }
+                        }
+                    }
                     panel.showMetric(InspectorTrackProfile.Metric.SPACING);
                     assertEquals(122,panel.pair().end);
                 }

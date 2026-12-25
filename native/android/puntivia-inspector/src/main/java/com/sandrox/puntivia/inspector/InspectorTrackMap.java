@@ -188,13 +188,14 @@ final class InspectorTrackMap extends FrameLayout {
     }
 
     void compare(InspectorTrackProfile.Focus focus) {
-        boolean accuracy = focus != null && focus.metric == InspectorTrackProfile.Metric.ACCURACY;
+        boolean single = focus != null && focus.singlePoint();
+        trace.showAccuracy = focus != null && focus.metric == InspectorTrackProfile.Metric.ACCURACY;
         InspectorTrackProfile.Filter filter = focus == null ? null :
                 focus.metric == InspectorTrackProfile.Metric.SPACING ? focus.filter() : InspectorTrackProfile.Filter.ALL;
         if (trace.filter != filter) trace.refreshMatches = true;
         trace.filter = filter;
-        trace.pair = focus == null || accuracy ? null : focus.displayedPair();
-        trace.observation = accuracy ? focus.point() : -1;
+        trace.pair = focus == null || single ? null : focus.displayedPair();
+        trace.observation = single ? focus.point() : -1;
         trace.invalidate();
     }
 
@@ -393,6 +394,7 @@ final class InspectorTrackMap extends FrameLayout {
         private final Path matches = new Path(), focus = new Path();
         private boolean refreshMatches = true;
 
+        private boolean showAccuracy;
         private int observation = -1, projectedRadius = -1;
         private final Path radius = new Path();
 
@@ -468,7 +470,16 @@ final class InspectorTrackMap extends FrameLayout {
                 int tone = InspectorTrackPlot.tint(host.ui,filter);
                 stroke(c,matches,(tone & 0xffffff) | 0x98000000,2.6f);
             }
-            if (observation >= 0) { drawAccuracy(c); return; }
+            if (observation >= 0) {
+                if (showAccuracy) drawAccuracy(c);
+                else {
+                    Point center = projected[observation];
+                    dot(c,center,8,edge);
+                    dot(c,center,6,InspectorTrackSpeedPlot.ink(host.ui,InspectorTrackSpeeds.Mode.REPORTED));
+                    dot(c,center,2.5f,edge);
+                }
+                return;
+            }
             if (pair == null) return;
             Point a = projected[pair.end-1], b = projected[pair.end];
             int color = InspectorTrackPlot.tint(host.ui,pair.comparison);
