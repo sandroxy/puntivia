@@ -1,6 +1,6 @@
 import UIKit
 
-/// All metrics share replay time. Their vertical scales always start at zero.
+/// All metrics share replay time. Quantitative scales start at zero.
 @MainActor final class InspectorTrackPlot: UIControl {
     typealias Profile = InspectorTrackProfile
     private let track: InspectorTrack
@@ -14,12 +14,13 @@ import UIKit
     private let identical: String
     private let t: InspectorText
     private lazy var speeds = InspectorTrackSpeedPlot(track,duration:duration,t:t,view:self)
-    private var spacing: Bool { speeds.mode == nil && clock == nil && !accuracy }
+    private lazy var sources = InspectorTrackSourcePlot(track,duration:duration,t:t,view:self)
+    private var previousIndex: Int?, nextIndex: Int?
+    private var spacing: Bool { !sources.active && speeds.mode == nil && clock == nil && !accuracy }
     private var accuracy = false
     private var clock: InspectorTrackIntervals.Clock?
     static let intervalInk = UIColor.themed(0x8a4816,0xffd698)
     private static let intervalTick = UIColor.themed(0x775331,0xe1cba5)
-    private var count: Int { accuracy || speeds.mode == .reported ? track.stops.count : series.pairs.count }
     static let radiusInk = UIColor.themed(0x235f85,0x92d7f0)
     private let inset: CGFloat = 8
     private var span: CGFloat { max(1,bounds.width-2*inset) }
@@ -55,12 +56,16 @@ import UIKit
         let filter = focus.filter
         let next = focus.metric == .intervals ? focus.clock : nil
         let previous = speeds.mode
+        let showingSources = sources.active
+        previousIndex = focus.adjacent(-1)
+        nextIndex = focus.adjacent(1)
+        sources.display(focus)
         speeds.display(focus)
-        if previous != speeds.mode || clock != next || self.filter != filter || accuracy != (focus.metric == .accuracy) {
+        if showingSources != sources.active || previous != speeds.mode || clock != next || self.filter != filter || accuracy != (focus.metric == .accuracy) {
             clock = next
             self.filter = filter
             accuracy = focus.metric == .accuracy
-            accessibilityLabel = t(speeds.mode?.title ?? clock?.title ?? (accuracy ? "track_accuracy_seek" : "track_pair_seek"))
+            accessibilityLabel = t(sources.active ? "track_sources" : speeds.mode?.title ?? clock?.title ?? (accuracy ? "track_accuracy_seek" : "track_pair_seek"))
             series = spacing ? track.profile.series(filter) : track.profile.all
             bins.removeAll()
             setNeedsLayout()
@@ -83,6 +88,7 @@ import UIKit
                 cuts[x] = (cuts[x] ?? true) && stop.gapBefore
             }
         }
+        if sources.active { sources.prepare(span-sources.leading); return }
         if width+1 != bins.count {
             if speeds.mode != nil {
                 bins = speeds.columns(width)
@@ -106,15 +112,21 @@ import UIKit
     }
 
     override func accessibilityIncrement() {
-        if let selection, selection+1 < count { choose?(selection+1) }
+        if let nextIndex { choose?(nextIndex) }
     }
     override func accessibilityDecrement() {
-        if let selection, selection > 0 { choose?(selection-1) }
+        if let previousIndex { choose?(previousIndex) }
     }
 
     private func pick(_ touch: UITouch) {
-        guard let last = bins.indices.last else { return }
         let point = touch.location(in:self)
+        if sources.active {
+            let x = point.x-inset-sources.leading
+            guard x >= -inset else { return }
+            choose?(sources.pick(x,y:point.y,span:span-sources.leading))
+            return
+        }
+        guard let last = bins.indices.last else { return }
         let x = min(last,max(0,Int((point.x-inset).rounded())))
         // Above the baseline a near miss on a thin stem should not land on a zero next to it.
         if spacing && baseline-point.y > 7 {
@@ -142,7 +154,7 @@ import UIKit
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window == nil { speeds.stop() }
+        if window == nil { speeds.stop(); sources.stop() }
     }
 
     override func beginTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
@@ -342,17 +354,19 @@ import UIKit
             line(inset,y,inset+span,y,0.6,rule)
         }
         c.setLineDash(phase:0,lengths:[])
-        line(inset,base,inset+span,base,0.8,secondary.withAlphaComponent(0.45))
+        let start = inset+sources.leading, range = span-sources.leading
+        line(start,base,inset+span,base,0.8,secondary.withAlphaComponent(0.45))
         for n in 0...60 {
-            let x = inset+span*CGFloat(n)/60
+            let x = start+range*CGFloat(n)/60
             line(x,base+3,x,base+(n%10 == 0 ? 10 : n%5 == 0 ? 7 : 5),0.7,
                  secondary.withAlphaComponent(n%10 == 0 ? 0.78 : 0.42))
         }
-        if speeds.mode != nil { speeds.draw(c,span:span,base:base,inset:inset,touch:touchLight) }
+        if sources.active { sources.draw(c,span:range,base:base,inset:start,touch:touchLight) }
+        else if speeds.mode != nil { speeds.draw(c,span:span,base:base,inset:inset,touch:touchLight) }
         else if let clock { drawIntervals(c,base:base,clock:clock) }
         else if accuracy { drawAccuracy(c,base:base) }
         for (offset,gap) in cuts {
-            let x = inset+CGFloat(offset)
+            let x = sources.active ? start+range*CGFloat(offset)/max(1,span.rounded()) : inset+CGFloat(offset)
             if gap {
                 line(x-2,base-5,x-2,base-11,1.4,.pvInk)
                 line(x+2,base-5,x+2,base-11,1.4,.pvInk)
@@ -390,11 +404,16 @@ import UIKit
             let label = NSAttributedString(string:text,attributes:[
                 .font:UIFont.monospacedDigitSystemFont(ofSize:11,weight:.medium),.foregroundColor:ink])
             let size = label.size()
-            label.draw(at:CGPoint(x:(bounds.width-size.width)*anchor,y:bounds.height-size.height))
+            let left = range >= 186 ? sources.leading : 0
+            label.draw(at:CGPoint(x:left+(bounds.width-left-size.width)*anchor,y:bounds.height-size.height))
         }
         stamp(InspectorTrackRuler.elapsed(0,duration:duration),at:0,ink:secondary)
         stamp(InspectorTrackRuler.elapsed(duration,duration:duration),at:1,ink:secondary)
         guard let selection else { return }
+        if sources.active {
+            stamp(InspectorTrackRuler.elapsed(track.stops[selection].progressMs,duration:duration),at:0.5,ink:sources.ink)
+            return
+        }
         if let mode = speeds.mode {
             let ms = mode == .reported ? track.stops[selection].progressMs : series.pairs[selection].progressMs
             stamp(InspectorTrackRuler.elapsed(ms,duration:duration),at:0.5,ink:InspectorTrackSpeedPlot.ink(mode))

@@ -11,7 +11,7 @@ import java.util.function.IntConsumer;
 import static com.sandrox.puntivia.inspector.InspectorTrackProfile.*;
 import static com.sandrox.puntivia.inspector.R.string.*;
 
-/** All metrics share replay time. Their vertical scales always start at zero. */
+/** All metrics share replay time. Quantitative scales start at zero. */
 final class InspectorTrackPlot extends View {
     private final InspectorTrack track;
     private final InspectorViews u;
@@ -24,15 +24,17 @@ final class InspectorTrackPlot extends View {
     private Filter filter = Filter.ALL;
     private int selection = -1, width;
     private final InspectorTrackSpeedPlot speeds;
-    private boolean spacing() { return speeds.mode() == null && clock == null && !accuracy; }
+    private final InspectorTrackSourcePlot sources;
+    private int previousIndex = -1, nextIndex = -1;
+    private boolean spacing() { return !sources.active() && speeds.mode() == null && clock == null && !accuracy; }
     private boolean accuracy;
     private InspectorTrackIntervals.Clock clock;
     private final Matrix lightMatrix = new Matrix();
     private final LinearGradient bracketLight;
     static int intervalInk(InspectorViews u) { return u.dark ? 0xffffd698 : 0xff8a4816; }
-    private int count() { return accuracy || speeds.mode() == InspectorTrackSpeeds.Mode.REPORTED ? track.measured : series.pairs.size(); }
     static int radiusInk(InspectorViews u) { return u.dark ? 0xff92d7f0 : 0xff235f85; }
     private void prepareBins() {
+        if (sources.active()) { sources.prepare(span-sources.leading()); bins = contextBins; return; }
         bins = speeds.mode() != null ? speeds.columns(width)
                 : clock != null ? track.profile.intervals.get(clock).columns(series.pairs,width,duration)
                 : accuracy ? Accuracy.columns(track.stops,width,duration)
@@ -48,6 +50,7 @@ final class InspectorTrackPlot extends View {
         this.u = u;
         int gold = intervalInk(u);
         bracketLight = new LinearGradient(0,0,0,1,alpha(gold,0),alpha(gold,u.dark ? 60 : 49),Shader.TileMode.CLAMP);
+        sources = new InspectorTrackSourcePlot(track,u,this);
         speeds = new InspectorTrackSpeedPlot(track,u,this);
         this.track = track;
         this.choose = choose;
@@ -69,8 +72,12 @@ final class InspectorTrackPlot extends View {
     void display(Focus focus, String reading) {
         InspectorTrackIntervals.Clock next = focus.metric == Metric.INTERVALS ? focus.clock : null;
         InspectorTrackSpeeds.Mode previous = speeds.mode();
+        boolean showingSources = sources.active();
+        previousIndex = focus.adjacent(-1);
+        nextIndex = focus.adjacent(1);
+        sources.display(focus);
         speeds.display(focus);
-        if (previous != speeds.mode() || clock != next || filter != focus.filter() || accuracy != (focus.metric == Metric.ACCURACY)) {
+        if (showingSources != sources.active() || previous != speeds.mode() || clock != next || filter != focus.filter() || accuracy != (focus.metric == Metric.ACCURACY)) {
             clock = next;
             filter = focus.filter();
             accuracy = focus.metric == Metric.ACCURACY;
@@ -81,7 +88,7 @@ final class InspectorTrackPlot extends View {
         setEnabled(selection >= 0);
         elapsed = selection < 0 ? "" : InspectorTrackRuler.elapsed(
                 focus.singlePoint() ? track.stops.get(selection).progressMs : series.pairs.get(selection).progressMs,duration);
-        setContentDescription(u.s(speeds.mode() != null ? speeds.mode().title() : clock != null ? clock.title() : accuracy ? pv_track_accuracy_seek : pv_track_pair_seek)+" · "+reading);
+        setContentDescription(u.s(sources.active() ? pv_track_sources : speeds.mode() != null ? speeds.mode().title() : clock != null ? clock.title() : accuracy ? pv_track_accuracy_seek : pv_track_pair_seek)+" · "+reading);
         invalidate();
     }
 
@@ -104,23 +111,27 @@ final class InspectorTrackPlot extends View {
         info.setClassName(android.widget.SeekBar.class.getName());
         if (!isEnabled()) return;
         info.setScrollable(true);
-        if (selection > 0) info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD);
-        if (selection+1 < count()) info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD);
+        if (previousIndex >= 0) info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD);
+        if (nextIndex >= 0) info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD);
     }
 
     @Override public boolean performAccessibilityAction(int action, Bundle args) {
-        if (isEnabled() && action == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD && selection > 0) {
-            choose.accept(selection-1);
+        if (isEnabled() && action == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD && previousIndex >= 0) {
+            choose.accept(previousIndex);
             return true;
         }
-        if (isEnabled() && action == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD && selection+1 < count()) {
-            choose.accept(selection+1);
+        if (isEnabled() && action == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD && nextIndex >= 0) {
+            choose.accept(nextIndex);
             return true;
         }
         return super.performAccessibilityAction(action,args);
     }
 
     private void pick(MotionEvent event) {
+        if (sources.active()) {
+            if (event.getX()/d >= sources.leading()) choose.accept(sources.pick(event.getX()/d,event.getY()/d));
+            return;
+        }
         int x = Math.max(0,Math.min(width,Math.round(event.getX()/d-8)));
         // Above the baseline a near miss on a thin stem should not land on a zero next to it.
         float y = event.getY()/d;
@@ -166,6 +177,7 @@ final class InspectorTrackPlot extends View {
     @Override public boolean performClick() { super.performClick(); return true; }
 
     @Override protected void onDetachedFromWindow() {
+        sources.stop();
         speeds.stop();
         fade.cancel();
         light = 0;
@@ -195,7 +207,8 @@ final class InspectorTrackPlot extends View {
     }
     private void stamp(Canvas c,String text,float anchor,int color) {
         paint.setColor(color);
-        c.drawText(text,(getWidth()-paint.measureText(text))*anchor,getHeight()-paint.descent(),paint);
+        float left = span-sources.leading() >= 186 ? sources.leading()*d : 0;
+        c.drawText(text,left+(getWidth()-left-paint.measureText(text))*anchor,getHeight()-paint.descent(),paint);
     }
     private void plot(Canvas c,int[] bins,Series values,boolean muted) {
         for (int offset=0;offset<bins.length;offset++) {
@@ -332,17 +345,19 @@ final class InspectorTrackPlot extends View {
             float y = base-(base-9)*n/3;
             for (float x=8;x<8+span;x+=5) line(c,x,y,x+1,y,0.6f,alpha(u.sub,61));
         }
-        line(c,8,base,8+span,base,0.8f,alpha(u.sub,115));
+        float left = 8+sources.leading(), spanX = span-sources.leading();
+        line(c,left,base,8+span,base,0.8f,alpha(u.sub,115));
         for (int n=0;n<=60;n++) {
-            float x=8+span*n/60;
+            float x=left+spanX*n/60;
             line(c,x,base+3,x,base+(n%10==0 ? 10 : n%5==0 ? 7 : 5),0.7f,alpha(u.sub,n%10==0 ? 199 : 107));
         }
-        if (speeds.mode() != null) speeds.draw(c,span,base,d,light);
+        if (sources.active()) sources.draw(c,base,d,light);
+        else if (speeds.mode() != null) speeds.draw(c,span,base,d,light);
         else if (clock != null) drawIntervals(c);
         else if (accuracy) drawAccuracy(c);
         for (int n=0;n<cuts.length;n++) {
             if (cuts[n]==0) continue;
-            float x=n+8;
+            float x = sources.active() ? left+spanX*n/width : n+8;
             if (cuts[n]==1) {
                 line(c,x-2,base-5,x-2,base-11,1.4f,u.ink);
                 line(c,x+2,base-5,x+2,base-11,1.4f,u.ink);
@@ -366,6 +381,7 @@ final class InspectorTrackPlot extends View {
         stamp(c,start,0,u.sub);
         stamp(c,end,1,u.sub);
         if (selection<0) return;
+        if (sources.active()) { stamp(c,elapsed,.5f,sources.ink()); return; }
         if (speeds.mode() != null) { stamp(c,elapsed,.5f,InspectorTrackSpeedPlot.ink(u,speeds.mode())); return; }
         if (clock != null) { stamp(c,elapsed,.5f,intervalInk(u)); return; }
         if (accuracy) { stamp(c,elapsed,.5f,radiusInk(u)); return; }

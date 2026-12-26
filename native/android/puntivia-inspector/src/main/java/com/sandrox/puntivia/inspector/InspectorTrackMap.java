@@ -10,6 +10,7 @@ import com.baidu.mapapi.map.Overlay;
 import com.baidu.mapapi.map.LogoPosition;
 import android.widget.FrameLayout;
 import com.sandrox.puntivia.location.*;
+import com.sandrox.puntivia.location.LocationDetails.Source;
 import com.sandrox.puntivia.map.PuntiviaMap;
 
 import java.util.ArrayList;
@@ -189,6 +190,8 @@ final class InspectorTrackMap extends FrameLayout {
 
     void compare(InspectorTrackProfile.Focus focus) {
         boolean single = focus != null && focus.singlePoint();
+        trace.showSources = focus != null && focus.metric == InspectorTrackProfile.Metric.SOURCES;
+        trace.isolated = focus != null && focus.isolated;
         trace.showAccuracy = focus != null && focus.metric == InspectorTrackProfile.Metric.ACCURACY;
         InspectorTrackProfile.Filter filter = focus == null ? null :
                 focus.metric == InspectorTrackProfile.Metric.SPACING ? focus.filter() : InspectorTrackProfile.Filter.ALL;
@@ -394,6 +397,42 @@ final class InspectorTrackMap extends FrameLayout {
         private final Path matches = new Path(), focus = new Path();
         private boolean refreshMatches = true;
 
+        private boolean showSources, isolated;
+        private Path[] sourceDots;
+
+        // Reuse the map projection. Overlapping fixes in a row share a single fill.
+        private int drawSources(Canvas c) {
+            InspectorTrackSources data = track.profile.sources;
+            if (sourceDots == null) {
+                sourceDots = new Path[data.groups.size()];
+                java.util.HashSet<Point> seen = new java.util.HashSet<>();
+                for (int i=0;i<sourceDots.length;i++) {
+                    Path path = sourceDots[i] = new Path();
+                    seen.clear();
+                    for (int k : data.groups.get(i).points) {
+                        Point p = projected[k];
+                        if (seen.add(p)) path.addCircle(p.x,p.y,2.65f*d,Path.Direction.CW);
+                    }
+                }
+            }
+            int row = data.row(observation);
+            for (int offset=1;offset<=sourceDots.length;offset++) {
+                int r = (row+offset)%sourceDots.length;
+                Path dots = sourceDots[r];
+                Source label = data.groups.get(r).label;
+                boolean muted = isolated && r != row;
+                if (!muted) stroke(c,dots,edge,2);
+                int color = muted ? (host.ui.sub & 0xffffff) | 0x47000000 : InspectorTrackSourcePlot.ink(host.ui,label);
+                if (label == Source.UNKNOWN) stroke(c,dots,color,1.2f);
+                else {
+                    paint.setStyle(Paint.Style.FILL);
+                    paint.setColor(color);
+                    c.drawPath(dots,paint);
+                }
+            }
+            return InspectorTrackSourcePlot.ink(host.ui,data.groups.get(row).label);
+        }
+
         private boolean showAccuracy;
         private int observation = -1, projectedRadius = -1;
         private final Path radius = new Path();
@@ -453,9 +492,10 @@ final class InspectorTrackMap extends FrameLayout {
 
         // Paths are projected once per camera/filter change. Moving the needle only paints one edge.
         private void comparison(Canvas c) {
-            stroke(c,whole,edge,4);
-            stroke(c,whole,(line & 0xffffff) | 0x99000000,2);
-            if (!gaps.isEmpty()) stroke(c,gaps,(line & 0xffffff) | 0x99000000,1.5f);
+            int background = (line & 0xffffff) | (showSources ? 0x52000000 : 0x99000000);
+            stroke(c,whole,showSources ? (edge & 0xffffff) | 0x99000000 : edge,showSources ? 3 : 4);
+            stroke(c,whole,background,showSources ? 1.5f : 2);
+            if (!gaps.isEmpty()) stroke(c,gaps,background,1.5f);
             if (filter != InspectorTrackProfile.Filter.ALL) {
                 if (refreshMatches) {
                     matches.rewind();
@@ -474,8 +514,9 @@ final class InspectorTrackMap extends FrameLayout {
                 if (showAccuracy) drawAccuracy(c);
                 else {
                     Point center = projected[observation];
+                    int tone = showSources ? drawSources(c) : InspectorTrackSpeedPlot.ink(host.ui,InspectorTrackSpeeds.Mode.REPORTED);
                     dot(c,center,8,edge);
-                    dot(c,center,6,InspectorTrackSpeedPlot.ink(host.ui,InspectorTrackSpeeds.Mode.REPORTED));
+                    dot(c,center,6,tone);
                     dot(c,center,2.5f,edge);
                 }
                 return;
@@ -496,6 +537,7 @@ final class InspectorTrackMap extends FrameLayout {
         }
 
         private boolean project() {
+            sourceDots = null;
             projectedRadius = -1;
             refreshMatches = true;
             dirty = true;

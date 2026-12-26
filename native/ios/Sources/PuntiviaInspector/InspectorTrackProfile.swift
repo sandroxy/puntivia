@@ -15,10 +15,7 @@ struct InspectorTrackProfile {
             self.end = end
             progressMs = b.progressMs
             meters = try a.coordinate.distance(to: b.coordinate)
-            func label(_ raw: String?) -> LocationDetails.Source {
-                raw.flatMap { LocationDetails.Source(rawValue: $0.lowercased()) } ?? .unknown
-            }
-            let left = label(a.source), right = label(b.source)
+            let left = InspectorTrackSources.label(a.source), right = InspectorTrackSources.label(b.source)
             comparison = left == .unknown || right == .unknown ? nil : left == right ? .same : .changed
         }
     }
@@ -64,12 +61,23 @@ struct InspectorTrackProfile {
         }
     }
 
-    enum Metric: Int { case spacing, accuracy, intervals, speed }
+    enum Metric: Int { case spacing, accuracy, intervals, speed, sources }
 
     /// Keep both identities across a metric change. A section's first fix owns its outgoing pair.
     struct Focus {
         let track: InspectorTrack
-        var metric: Metric = .spacing
+        var metric: Metric = .spacing {
+            didSet { if metric != .sources { isolated = false } }
+        }
+        var isolated = false
+        var source: InspectorTrackSources.Group { track.profile.sources.group(at:point) }
+        func adjacent(_ step: Int) -> Int? {
+            guard let selection else { return nil }
+            if metric == .sources && isolated {
+                return track.profile.sources.adjacent(to:point,step:step)
+            }
+            return (0..<count).contains(selection+step) ? selection+step : nil
+        }
         private(set) var filter: Filter = .all
         private(set) var point = 0
         private(set) var pairIndex: Int?
@@ -77,7 +85,7 @@ struct InspectorTrackProfile {
         var pair: Pair? { pairIndex.map { series.pairs[$0] } }
         var clock: InspectorTrackIntervals.Clock
         var speed: InspectorTrackSpeeds.Mode
-        var singlePoint: Bool { metric == .accuracy || (metric == .speed && speed == .reported) }
+        var singlePoint: Bool { metric == .sources || metric == .accuracy || (metric == .speed && speed == .reported) }
         // Time comparisons always cover the original pairs, even when the distance filter is empty.
         var intervalIndex: Int? {
             if filter == .all { return pairIndex }
@@ -87,7 +95,7 @@ struct InspectorTrackProfile {
         var displayedPair: Pair? { metric == .intervals || metric == .speed ? intervalPair : pair }
         var selection: Int? {
             switch metric {
-            case .accuracy: return point
+            case .accuracy, .sources: return point
             case .spacing: return pairIndex
             case .intervals: return intervalIndex
             case .speed: return singlePoint ? point : intervalIndex
@@ -95,7 +103,7 @@ struct InspectorTrackProfile {
         }
         var count: Int {
             switch metric {
-            case .accuracy: return track.stops.count
+            case .accuracy, .sources: return track.stops.count
             case .spacing: return series.pairs.count
             case .intervals: return track.profile.all.pairs.count
             case .speed: return track.profile.speeds[speed].values.count
@@ -114,6 +122,14 @@ struct InspectorTrackProfile {
             filter = group
             pairIndex = series.near(anchor,stops:track.stops)
             point = pair?.end ?? anchor
+        }
+
+        /// Viewing the outgoing edge at a section start must not change the inspected fix.
+        mutating func showSpacing(endingAt index: Int? = nil) {
+            metric = .spacing
+            filter = .all
+            if let index { point = index }
+            pairIndex = series.near(point,stops:track.stops)
         }
 
         mutating func select(_ index: Int) {
@@ -167,6 +183,7 @@ struct InspectorTrackProfile {
         }
     }
 
+    let sources: InspectorTrackSources
     let speeds: InspectorTrackSpeeds
     let intervals: InspectorTrackIntervals
     let accuracy: Accuracy
@@ -179,6 +196,7 @@ struct InspectorTrackProfile {
         }
         intervals = InspectorTrackIntervals(pairs:edges,stops:stops,reports:reports)
         speeds = InspectorTrackSpeeds(pairs:edges,stops:stops,reports:reports,intervals:intervals)
+        sources = InspectorTrackSources(stops:stops,edges:edges)
         accuracy = Accuracy(stops)
         all = Series(edges)
         changed = Series(edges.filter { $0.comparison == .changed })

@@ -388,12 +388,12 @@ import PuntiviaLocation
         present(alert,animated: true)
     }
     private func chooseMetric() {
-        let names = [t("track_pair"),t("track_accuracy_info"),t("track_intervals"),t("track_speeds")]
-        let hints = [analysis.pairHint,analysis.pointName,analysis.intervalHint,analysis.speedHint]
-        let values = [analysis.spacingReading,analysis.accuracyReading,analysis.intervalReading,analysis.speedReading]
+        let names = [t("track_pair"),t("track_accuracy_info"),t("track_intervals"),t("track_speeds"),t("track_sources")]
+        let hints = [analysis.pairHint,analysis.pointName,analysis.intervalHint,analysis.speedHint,analysis.pointName]
+        let values = [analysis.spacingReading,analysis.accuracyReading,analysis.intervalReading,analysis.speedReading,analysis.sourceReading]
         let selected = analysis.metric.rawValue
         let sheet = InspectorSheet(t:t,title:t("track_metrics"),close:{ [weak self] in self?.dismiss(animated:true) }) {
-            InspectorChoiceOptions(names:names,ids:["trackSpacingMetric","trackAccuracyMetric","trackIntervalMetric","trackSpeedMetric"],
+            InspectorChoiceOptions(names:names,ids:["trackSpacingMetric","trackAccuracyMetric","trackIntervalMetric","trackSpeedMetric","trackSourceMetric"],
                 index:selected,hints:hints,readings:values) { [weak self] index in
                 self?.dismiss(animated:true)
                 if let metric = InspectorTrackProfile.Metric(rawValue:index) { self?.analysis.show(metric) }
@@ -403,6 +403,21 @@ import PuntiviaLocation
     }
 
     private func comparisonDetails(direct:Bool) {
+        if analysis.metric == .sources && !direct {
+            let t = self.t, track = self.track, point = analysis.point
+            let sheet = InspectorSheet(t:t,title:t("track_source_summary"),close:{ [weak self] in self?.dismiss(animated:true) },tallReading:true) {
+                InspectorTrackSourceSheet(track:track,point:point,t:t,
+                    isolate:{ [weak self] group in
+                        self?.dismiss(animated:true)
+                        self?.analysis.isolate(group)
+                    }, inspect:{ [weak self] end in
+                        self?.dismiss(animated:true)
+                        self?.analysis.showSpacing(endingAt:end)
+                    })
+            }
+            presentSheet(sheet,reading:true)
+            return
+        }
         let sheet = InspectorReportSheet(track:track, pair:analysis.pair, point:analysis.singlePoint ? analysis.point : nil,
             comparisonTitle:analysis.detailsTitle,readings:direct ? [] : analysis.readings,
             journal:journal, t:t, close:{ [weak self] in self?.dismiss(animated:true) },

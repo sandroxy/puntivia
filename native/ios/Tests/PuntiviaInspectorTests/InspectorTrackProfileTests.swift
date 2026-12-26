@@ -273,6 +273,24 @@ final class InspectorTrackProfileTests: XCTestCase {
                     XCTAssertEqual(view.speedReading,t(key == "ReportedSpeed" ? "track_report_missing" : "track_speed_missing"))
                     XCTAssertFalse(peak.isEnabled)
                 }
+                view.show(.sources)
+                view.layoutIfNeeded()
+                XCTAssertEqual(view.point,122)
+                XCTAssertEqual(original,plot.frame)
+                XCTAssertTrue(peak.isEnabled)
+                XCTAssertEqual(view.sourceReading,t("track_source_ios"))
+                let stats = try XCTUnwrap(view.subviews.first { $0.accessibilityIdentifier == "puntivia.trackPairInfo" } as? UIButton)
+                for button in [stats,peak] {
+                    button.layoutIfNeeded()
+                    let label = try XCTUnwrap(button.titleLabel)
+                    XCTAssertEqual(label.numberOfLines,1)
+                    XCTAssertGreaterThanOrEqual(label.font.pointSize,9)
+                    let text = try XCTUnwrap(button.currentTitle) as NSString
+                    XCTAssertLessThanOrEqual(text.size(withAttributes:[.font:label.font as Any]).width,button.bounds.width-8)
+                }
+                XCTAssertFalse(bar.contains { $0.accessibilityIdentifier == "puntivia.trackOnlySource" && !$0.isHidden })
+                peak.sendActions(for:.touchUpInside)
+                XCTAssertEqual(view.metric,.spacing)
                 view.show(.spacing)
                 XCTAssertEqual(view.pair?.end,122)
             }

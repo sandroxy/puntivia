@@ -6,7 +6,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
-import java.util.Locale;
+
+import static com.sandrox.puntivia.inspector.InspectorTrackSources.label;
 
 /** Edges in playback order. Select existing edges, never join the survivors of a filter. */
 final class InspectorTrackProfile {
@@ -49,19 +50,13 @@ final class InspectorTrackProfile {
                         ? Change.NETWORK_DETAIL : Change.NETWORK_SUBTYPE;
             return Change.LABEL_ONLY;
         }
-
-        private static Source label(String raw) {
-            if (raw == null) return Source.UNKNOWN;
-            try { return Source.valueOf(raw.toUpperCase(Locale.ROOT)); }
-            catch (IllegalArgumentException unknownLabel) { return Source.UNKNOWN; }
-        }
     }
 
     static final class Series {
         final List<Pair> pairs;
         final double meters;
         final int peak, zeros;
-        private Series(List<Pair> values) {
+        Series(List<Pair> values) {
             pairs = Collections.unmodifiableList(values);
             double sum = 0;
             int maximum = -1, repeated = 0;
@@ -111,7 +106,7 @@ final class InspectorTrackProfile {
         double meters;
     }
 
-    enum Metric { SPACING, ACCURACY, INTERVALS, SPEED }
+    enum Metric { SPACING, ACCURACY, INTERVALS, SPEED, SOURCES }
 
     /** Keep both identities across a metric change. A section's first fix owns its outgoing pair. */
     static final class Focus {
@@ -120,8 +115,17 @@ final class InspectorTrackProfile {
         private Filter filter = Filter.ALL;
         private int point, pairIndex = -1;
         InspectorTrackSpeeds.Mode speed;
+        boolean isolated;
+        InspectorTrackSources.Group source() { return track.profile.sources.group(point); }
+        int adjacent(int step) {
+            int index = selection();
+            if (index < 0) return -1;
+            if (metric == Metric.SOURCES && isolated) return track.profile.sources.adjacent(point,step);
+            int next = index+step;
+            return next >= 0 && next < count() ? next : -1;
+        }
         boolean singlePoint() {
-            return metric == Metric.ACCURACY || metric == Metric.SPEED && speed == InspectorTrackSpeeds.Mode.REPORTED;
+            return metric == Metric.SOURCES || metric == Metric.ACCURACY || metric == Metric.SPEED && speed == InspectorTrackSpeeds.Mode.REPORTED;
         }
         InspectorTrackIntervals.Clock clock;
         Focus(InspectorTrack track) {
@@ -156,9 +160,19 @@ final class InspectorTrackProfile {
 
         void compare(Filter group,int anchor) {
             metric = Metric.SPACING;
+            isolated = false;
             filter = group;
             pairIndex = series().near(anchor,track.stops);
             point = pairIndex < 0 ? anchor : pair().end;
+        }
+
+        // Viewing the outgoing edge at a section start must not change the inspected fix.
+        void showSpacing(int end) {
+            metric = Metric.SPACING;
+            isolated = false;
+            filter = Filter.ALL;
+            if (end >= 0) point = end;
+            pairIndex = series().near(point,track.stops);
         }
 
         void select(int index) {
@@ -214,6 +228,7 @@ final class InspectorTrackProfile {
         }
     }
 
+    final InspectorTrackSources sources;
     final InspectorTrackSpeeds speeds;
     final InspectorTrackIntervals intervals;
     final Accuracy accuracy;
@@ -236,6 +251,7 @@ final class InspectorTrackProfile {
             }
             if (p.comparison == Filter.SAME) stable.add(p);
         }
+        sources = new InspectorTrackSources(stops,edges);
         accuracy = new Accuracy(stops);
         all = new Series(edges);
         intervals = new InspectorTrackIntervals(edges,stops,reports);

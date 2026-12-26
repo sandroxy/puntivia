@@ -274,7 +274,31 @@ public final class InspectorWorkspaceLayoutTest {
                             }
                         }
                     }
-                    panel.showMetric(InspectorTrackProfile.Metric.SPACING);
+                    panel.showMetric(InspectorTrackProfile.Metric.SOURCES);
+                    panel.measure(View.MeasureSpec.makeMeasureSpec(ui.dp(width+32),View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.UNSPECIFIED);
+                    panel.layout(0,0,panel.getMeasuredWidth(),panel.getMeasuredHeight());
+                    assertEquals(height,panel.getHeight());
+                    assertEquals(122,panel.point());
+                    assertEquals(ui.s(R.string.pv_track_network_unspecified),panel.sourceReading());
+                    for (String tag : new String[]{"Between","AllSources","OnlySource","Peak","PairInfo"}) {
+                        TextView item = panel.findViewWithTag("puntivia.track"+tag);
+                        assertTrue(item.getHeight()>=ui.dp(44));
+                        assertTrue(item.getTextSize()>=ui.dp(9));
+                        for (String line : item.getText().toString().split("\n")) {
+                            assertTrue(line,item.getPaint().measureText(line) <= item.getWidth()
+                                    -item.getCompoundPaddingLeft()-item.getCompoundPaddingRight()+1);
+                        }
+                    }
+                    for (String id : new String[]{"PairInfo","Peak"}) {
+                        TextView item = panel.findViewWithTag("puntivia.track"+id);
+                        assertEquals(1,item.getMaxLines());
+                        assertEquals(1,item.getLayout().getLineCount());
+                    }
+                    panel.findViewWithTag("puntivia.trackOnlySource").performClick();
+                    assertTrue(panel.findViewWithTag("puntivia.trackOnlySource").isSelected());
+                    panel.findViewWithTag("puntivia.trackPeak").performClick();
+                    assertEquals(InspectorTrackProfile.Metric.SPACING,panel.metric());
                     assertEquals(122,panel.pair().end);
                 }
                 assertTrue(seeks.isEmpty());

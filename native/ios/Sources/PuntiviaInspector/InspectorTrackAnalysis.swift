@@ -35,16 +35,22 @@ import UIKit
     var metric: Profile.Metric { focus.metric }
     var singlePoint: Bool { focus.singlePoint }
     private typealias Speed = InspectorTrackSpeeds.Mode
+    private var sources: Bool { metric == .sources }
+    private var hasChoice: Bool { track.profile.sources.groups.count > 1 }
+    private var hasTabs: Bool { isSpeed || isTiming || sources }
+    private let singleLabel = UILabel()
+    var sourceReading: String { InspectorTrackSourcePlot.name(focus.source.label,t) }
+    private var sourceTint: UIColor { InspectorTrackSourcePlot.ink(focus.source.label) }
     private var isSpeed: Bool { metric == .speed }
     private var speedData: InspectorTrackSpeeds.Readings { track.profile.speeds[focus.speed] }
     private var peakIndex: Int? {
         if isSpeed { return speedData.peak }
         return isTiming ? timing.longest : isAccuracy ? track.profile.accuracy.largest : series.peak
     }
-    private var activeTab: Int { isSpeed ? focus.speed.rawValue : (focus.clock == .sampled ? 0 : 1) }
-    private var tabInk: UIColor { isSpeed ? InspectorTrackSpeedPlot.ink(focus.speed) : InspectorTrackPlot.intervalInk }
+    private var activeTab: Int { sources ? (focus.isolated ? 1 : 0) : isSpeed ? focus.speed.rawValue : (focus.clock == .sampled ? 0 : 1) }
+    private var tabInk: UIColor { sources ? (focus.isolated ? sourceTint : .pvEtch) : isSpeed ? InspectorTrackSpeedPlot.ink(focus.speed) : InspectorTrackPlot.intervalInk }
     var isTiming: Bool { metric == .intervals }
-    var detailsTitle: String { isSpeed ? "track_speeds" : isTiming ? "track_intervals" : isAccuracy ? "track_accuracy_info" : "track_pair_info" }
+    var detailsTitle: String { sources ? "track_source_summary" : isSpeed ? "track_speeds" : isTiming ? "track_intervals" : isAccuracy ? "track_accuracy_info" : "track_pair_info" }
     private var timing: InspectorTrackIntervals.Readings { track.profile.intervals[focus.clock] }
     var point: Int { focus.point }
     var change: ((Profile.Focus, Bool) -> Void)?
@@ -115,6 +121,11 @@ import UIKit
         }
         comparisonBar.isHidden = true
         insertSubview(comparisonBar,belowSubview:rule)
+        singleLabel.text = t("track_source_single")
+        singleLabel.font = InspectorStyle.text(13,.medium)
+        singleLabel.textColor = .pvSub
+        singleLabel.adjustsFontSizeToFitWidth = true
+        comparisonBar.addSubview(singleLabel)
         for button in comparisonButtons + [between] {
             button.titleLabel?.font = InspectorStyle.text(13,.semibold)
             button.titleLabel?.adjustsFontSizeToFitWidth = true
@@ -142,7 +153,10 @@ import UIKit
         }
         button(previous,"PairPrevious","track_pair_older","backward.end.fill") { $0.step(-1) }
         button(nextPair,"PairNext","track_pair_newer","forward.end.fill") { $0.step(1) }
-        button(peak,"Peak","track_pair_jump",nil) { if let p = $0.peakIndex { $0.select(p) } }
+        button(peak,"Peak","track_pair_jump",nil) { owner in
+            if owner.sources { owner.showSpacing() }
+            else if let p = owner.peakIndex { owner.select(p) }
+        }
         button(summary,"PairInfo","track_pair_info",nil) { $0.inspect?(false) }
         for button in [summary,peak] {
             button.titleLabel?.font = InspectorStyle.text(13,.semibold)
@@ -169,10 +183,11 @@ import UIKit
         legend.frame = CGRect(x:0,y:155,width:w,height:44)
         rule.frame = CGRect(x:0,y:198,width:w,height:0.7)
         comparisonBar.frame = legend.frame
-        let slot = floor(w*(isSpeed ? 0.32 : 0.28))
+        let slot = floor(w*(isSpeed || sources ? 0.32 : 0.28))
+        singleLabel.frame = CGRect(x:0,y:0,width:2*slot-6,height:44)
         for (n,tab) in comparisonButtons.enumerated() { tab.frame = CGRect(x:CGFloat(n)*slot,y:0,width:slot,height:44) }
         between.frame = CGRect(x:2*slot,y:0,width:max(0,w-2*slot),height:44)
-        let center = isTiming || isSpeed ? slot*(CGFloat(activeTab)+0.5) : (CGFloat(filter.rawValue)+0.5)*w/3
+        let center = hasTabs ? slot*(CGFloat(activeTab)+0.5) : (CGFloat(filter.rawValue)+0.5)*w/3
         underline.frame = CGRect(x:center-20,y:197,width:40,height:2)
         if w > 0, w != legendWidth {
             legendWidth = w
@@ -213,8 +228,30 @@ import UIKit
         presentMetric()
     }
 
+    func isolate(_ group: InspectorTrackSources.Group) {
+        let target = group.nearest(to:point)
+        let seek = target != point
+        if seek { focus.select(target) }
+        focus.isolated = true
+        configure()
+        refresh(seek:seek)
+    }
+
+    func showSpacing(endingAt index: Int? = nil) {
+        focus.showSpacing(endingAt:index)
+        atReading = false
+        configure()
+        refresh(seek:index != nil)
+    }
+
     private func chooseTab(_ index: Int) {
         guard index != activeTab else { return }
+        if sources {
+            focus.isolated = index == 1
+            configure()
+            refresh(seek:false)
+            return
+        }
         if isSpeed { focus.speed = Speed.allCases[index] }
         else { focus.clock = Clock.allCases[index] }
         presentMetric(morph:isSpeed)
@@ -239,10 +276,22 @@ import UIKit
         recorded.isHidden = !accuracy
         range.isHidden = !accuracy
         legend.isHidden = metric != .spacing
-        comparisonBar.isHidden = !isTiming && !isSpeed
-        if isTiming || isSpeed {
+        comparisonBar.isHidden = !hasTabs
+        singleLabel.isHidden = !sources || hasChoice
+        if hasTabs {
             for (n,button) in comparisonButtons.enumerated() {
                 let clock = Clock.allCases[n], speed = Speed.allCases[n], active = n == activeTab
+                button.isHidden = !singleLabel.isHidden
+                if sources {
+                    button.accessibilityIdentifier = n == 0 ? "puntivia.trackAllSources" : "puntivia.trackOnlySource"
+                    let key = n == 0 ? "track_source_all" : "track_source_only"
+                    button.setTitle(t(key),for:.normal)
+                    button.accessibilityLabel = n == 0 ? t(key) : t("track_source_switch")
+                    button.isEnabled = true
+                    button.accessibilityTraits = active ? [.selected,.button] : .button
+                    button.setTitleColor(active ? tabInk : .pvSub,for:.normal)
+                    continue
+                }
                 let id = isSpeed ? (n == 0 ? "ReportedSpeed" : "BetweenSpeed") : (n == 0 ? "SampleClock" : "ReceiptClock")
                 button.accessibilityIdentifier = "puntivia.track"+id
                 button.accessibilityLabel = t(isSpeed ? speed.title : clock.title)
@@ -253,19 +302,19 @@ import UIKit
                 button.setTitleColor(.pvSub.withAlphaComponent(0.5),for:.disabled)
             }
         }
-        underline.isHidden = accuracy
+        underline.isHidden = accuracy || !singleLabel.isHidden
         previous.accessibilityLabel = t(singlePoint ? "track_previous" : "track_pair_older")
         nextPair.accessibilityLabel = t(singlePoint ? "track_next" : "track_pair_newer")
-        peak.accessibilityLabel = t(isSpeed ? "track_speed_peak_jump" : isTiming ? "track_longest_jump" : accuracy ? "track_accuracy_jump" : "track_pair_jump")
+        peak.accessibilityLabel = t(sources ? "track_pair" : isSpeed ? "track_speed_peak_jump" : isTiming ? "track_longest_jump" : accuracy ? "track_accuracy_jump" : "track_pair_jump")
         summary.accessibilityLabel = t(detailsTitle)
-        number.accessibilityIdentifier = isSpeed ? "puntivia.trackSpeed" : isTiming ? "puntivia.trackInterval" : accuracy ? "puntivia.trackAccuracy" : "puntivia.trackPairDistance"
+        number.accessibilityIdentifier = sources ? "puntivia.trackSource" : isSpeed ? "puntivia.trackSpeed" : isTiming ? "puntivia.trackInterval" : accuracy ? "puntivia.trackAccuracy" : "puntivia.trackPairDistance"
         let tint = InspectorTrackPlot.tint(for:filter)
         for (i,item) in legend.arrangedSubviews.enumerated() {
             let active = i == filter.rawValue
             (item as? UIButton)?.setTitleColor(active ? tint : .pvSub,for:.normal)
             item.accessibilityTraits = active ? [.selected,.button] : .button
         }
-        underline.backgroundColor = isTiming || isSpeed ? tabInk : tint
+        underline.backgroundColor = hasTabs ? tabInk : tint
         setNeedsLayout()
         updateActions()
     }
@@ -303,7 +352,13 @@ import UIKit
         guard bounds.width > 120 else { return }
         let caption: String, reading: String, value: String, peakLabel: String
         let canJump: Bool
-        if isSpeed {
+        if sources {
+            caption = t("track_source_summary")
+            reading = ""
+            value = ""
+            peakLabel = t("track_pair")
+            canJump = true
+        } else if isSpeed {
             caption = t(singlePoint ? "track_median" : "track_speed_average")
             let summary = singlePoint ? speedData.median : track.profile.speeds.average
             reading = summary.map(InspectorTrackSpeeds.format) ?? "—"
@@ -327,7 +382,7 @@ import UIKit
         }
         let inner = bounds.width - 120, jump = floor(inner*0.43)
         let room = [inner-jump-10,jump-10]
-        var words = [[caption,reading+" ↗"],value.isEmpty ? [peakLabel] : [peakLabel,value]]
+        var words = [sources ? [caption+" ↗"] : [caption,reading+" ↗"],value.isEmpty ? [peakLabel] : [peakLabel,value]]
         // UIKit may truncate a button in the middle before auto-shrinking its title.
         // Fit the two actions as one row and only wrap between the caption and its reading.
         let font = InspectorStyle.text(13,.semibold)
@@ -341,13 +396,22 @@ import UIKit
             }
             return min(13,font.pointSize*scale)
         }
-        var stacked = size(false) < 10.7
+        // The source actions have no second reading. Keep the arrow with the title.
+        if sources && size(false) < 11 {
+            words[0] = [t("track_source_summary_short")+" ↗"]
+        }
+        var stacked = !sources && size(false) < 10.7
         // Keep long readings in the header and details when they would crowd the actions.
         if (isTiming || isSpeed) && stacked && size(true) < 9 {
             words = [[caption+" ↗"],[peakLabel]]
             stacked = false
         }
-        let sharedFont = font.withSize(max(1,size(stacked)))
+        var sharedFont = font.withSize(max(1,size(stacked)))
+        if sources {
+            for (i,lines) in words.enumerated() {
+                sharedFont = fittingFont(sharedFont,lines:lines,width:room[i],limit:13)
+            }
+        }
         for (i,button) in [summary,peak].enumerated() {
             button.titleLabel?.numberOfLines = stacked ? 2 : 1
             button.titleLabel?.font = sharedFont
@@ -359,7 +423,7 @@ import UIKit
     }
 
     private func step(_ offset: Int) {
-        if let selection = focus.selection { select(selection+offset) }
+        if let next = focus.adjacent(offset) { select(next) }
     }
 
     private func select(_ value: Int) {
@@ -426,13 +490,21 @@ import UIKit
     var speedHint: String { t(focus.speed.title)+"  ·  "+speedReference(focus.speed) }
 
     private func refresh(seek: Bool) {
-        let selection = focus.selection
-        previous.isEnabled = (selection ?? 0) > 0
-        nextPair.isEnabled = selection.map { $0+1 < focus.count } ?? false
+        previous.isEnabled = focus.adjacent(-1) != nil
+        nextPair.isEnabled = focus.adjacent(1) != nil
         if seek { atReading = true }
         plot.display(focus)
         let text: String
-        if isSpeed {
+        if sources {
+            metricTitle.show(t("track_sources"),pointName,compact:t("track_source"))
+            let n = focus.source.points.count
+            interval.text = t(track.receiptTimeline ? "track_received" : "track_sampled")+"  "+history.readingTime(track.stops[point].timeMs,precise:true)
+            text = sourceReading
+            sourceNames = ["\(n) / \(track.measured)  ·  "+Self.percent(Double(n)/Double(track.measured))]
+            let link = t("track_speed_trace_point")
+            between.setTitle(link+"  ›",for:.normal)
+            between.accessibilityLabel = link
+        } else if isSpeed {
             let mode = focus.speed, other = mode.other
             metricTitle.show(t(mode.title),speedReference(mode),compact:t(mode.caption))
             interval.text = t(other.title)+"  ·  "+speedReference(other)
@@ -470,9 +542,12 @@ import UIKit
             sourceNames = [pairHint]
         }
         let missing = isSpeed ? speedValue(focus.speed) == nil : isTiming ? value(focus.clock) == nil : isAccuracy && track.stops[point].accuracy == nil
-        number.font = .monospacedDigitSystemFont(ofSize:missing ? 18 : 30,weight:.medium)
+        number.textColor = sources ? sourceTint : .pvInk
+        number.minimumScaleFactor = sources ? 0.36 : 0.6
+        number.font = sources ? .systemFont(ofSize:27,weight:.semibold)
+            : .monospacedDigitSystemFont(ofSize:missing ? 18 : 30,weight:.medium)
         let value = NSMutableAttributedString(string:text)
-        if !missing, let space = text.lastIndex(of:" ") {
+        if !sources, !missing, let space = text.lastIndex(of:" ") {
             value.addAttributes([.font:InspectorStyle.numericSerif(18),.foregroundColor:UIColor.pvSub],
                                 range:NSRange(space...,in:text))
         }
@@ -485,7 +560,10 @@ import UIKit
         if isSpeed {
             plot.accessibilityValue = speedHint+" · "+text+" · "+(interval.text ?? "")+" · "+sourceNames[0]
         }
-        let name = isSpeed ? speedHint : t(isTiming ? focus.clock.title : isAccuracy ? "track_accuracy_info" : "track_pair")
+        if sources {
+            plot.accessibilityValue = pointName+" · "+text+" · "+t("track_source_distribution")+" "+sourceNames[0]
+        }
+        let name = sources ? t("track_sources")+" · "+pointName : isSpeed ? speedHint : t(isTiming ? focus.clock.title : isAccuracy ? "track_accuracy_info" : "track_pair")
         metricButton.accessibilityValue = name+" · "+text
         change?(focus,seek)
     }

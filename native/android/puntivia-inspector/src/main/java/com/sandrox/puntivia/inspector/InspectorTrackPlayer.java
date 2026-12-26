@@ -274,9 +274,9 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
     private void chooseMetric() {
         InspectorSheet sheet = new InspectorSheet(u,u.s(pv_track_metrics));
         InspectorChoiceOptions choices = new InspectorChoiceOptions(new InspectorToolLayout(u,u.toolPages[1]),
-                new String[]{u.s(pv_track_pair),u.s(pv_track_accuracy_info),u.s(pv_track_intervals),u.s(pv_track_speeds)},
-                new String[]{"trackSpacingMetric","trackAccuracyMetric","trackIntervalMetric","trackSpeedMetric"},
-                new String[]{analysis.pairHint(),analysis.pointName(),analysis.intervalHint(),analysis.speedHint()},
+                new String[]{u.s(pv_track_pair),u.s(pv_track_accuracy_info),u.s(pv_track_intervals),u.s(pv_track_speeds),u.s(pv_track_sources)},
+                new String[]{"trackSpacingMetric","trackAccuracyMetric","trackIntervalMetric","trackSpeedMetric","trackSourceMetric"},
+                new String[]{analysis.pairHint(),analysis.pointName(),analysis.intervalHint(),analysis.speedHint(),analysis.pointName()},
                 analysis.metric().ordinal(),index -> {
                     sheet.dialog.dismiss();
                     analysis.showMetric(InspectorTrackProfile.Metric.values()[index]);
@@ -285,12 +285,18 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
         choices.reading(1,analysis.accuracyReading());
         choices.reading(2,analysis.intervalReading());
         choices.reading(3,analysis.speedReading());
+        choices.reading(4,analysis.sourceReading());
         sheet.content.addView(choices);
         presentSheet(sheet);
     }
 
     private void comparisonDetails(boolean direct) {
         InspectorSheet sheet = new InspectorSheet(u,u.s(analysis.detailsTitle()));
+        if (!direct && analysis.metric() == InspectorTrackProfile.Metric.SOURCES) {
+            new InspectorTrackSourceSheet(host,track,sheet,analysis).show();
+            presentSheet(sheet);
+            return;
+        }
         InspectorReportSheet reports = new InspectorReportSheet(host,track,sheet,position -> {
             sheet.dialog.dismiss();
             showAnalysis(false);

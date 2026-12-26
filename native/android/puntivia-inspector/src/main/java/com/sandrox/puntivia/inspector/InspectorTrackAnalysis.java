@@ -31,6 +31,7 @@ final class InspectorTrackAnalysis extends LinearLayout {
     private final InspectorTrackMetricTitle metricTitle;
     private final TextView number, interval, labels, peak, summary;
     private final LinearLayout comparisonBar;
+    private final TextView singleLabel;
     private final TextView between;
     private final ImageView previous, next;
     private final LinearLayout legend;
@@ -126,6 +127,9 @@ final class InspectorTrackAnalysis extends LinearLayout {
             TextView tab = comparisonButton(.28f);
             tab.setOnClickListener(v -> chooseTab(index));
         }
+        singleLabel = label(13,u.sub,Gravity.LEFT);
+        singleLabel.setText(pv_track_source_single);
+        comparisonBar.addView(singleLabel,new LayoutParams(0,-1,.64f));
         between = comparisonButton(.44f);
         u.markAction(between,"trackBetween");
         between.setTextColor(InspectorOptics.etch(u));
@@ -136,7 +140,9 @@ final class InspectorTrackAnalysis extends LinearLayout {
         previous = step(false);
         next = step(true);
         summary = control("PairInfo",pv_track_pair_info,() -> inspect.accept(false));
-        peak = control("Peak",pv_track_pair_jump,() -> select(peakIndex()));
+        peak = control("Peak",pv_track_pair_jump,() -> {
+            if (sources()) showSpacing(-1); else select(peakIndex());
+        });
         actions.addView(previous,u.square(48));
         actions.addView(summary,slot(.57f));
         actions.addView(peak,slot(.43f));
@@ -193,7 +199,7 @@ final class InspectorTrackAnalysis extends LinearLayout {
         image.setPadding(u.dp(13),u.dp(13),u.dp(13),u.dp(13));
         u.markAction(image,forward ? "trackPairNext" : "trackPairPrevious");
         InspectorActionButton.style(image,u,false,false,24,InspectorActionButton.Elevation.ON_FACE);
-        image.setOnClickListener(v -> select(focus.selection()+(forward ? 1 : -1)));
+        image.setOnClickListener(v -> select(focus.adjacent(forward ? 1 : -1)));
         return image;
     }
 
@@ -202,16 +208,20 @@ final class InspectorTrackAnalysis extends LinearLayout {
     Pair pair() { return focus.displayedPair(); }
     Metric metric() { return focus.metric; }
     boolean singlePoint() { return focus.singlePoint(); }
+    private boolean sources() { return focus.metric == Metric.SOURCES; }
+    private boolean hasTabs() { return sources() || isTiming() || isSpeed(); }
+    String sourceReading() { return InspectorTrackSourcePlot.name(u,focus.source().label); }
+    private int sourceTint() { return InspectorTrackSourcePlot.ink(u,focus.source().label); }
     private boolean isSpeed() { return focus.metric == Metric.SPEED; }
     private InspectorTrackSpeeds.Readings speedData() { return track.profile.speeds.get(focus.speed); }
     private int peakIndex() {
         if (isSpeed()) return speedData().peak;
         return isTiming() ? readings().longest : isAccuracy() ? track.profile.accuracy.largest : focus.series().peak;
     }
-    private int activeTab() { return isSpeed() ? focus.speed.ordinal() : focus.clock.ordinal(); }
-    private int tabInk() { return isSpeed() ? InspectorTrackSpeedPlot.ink(u,focus.speed) : InspectorTrackPlot.intervalInk(u); }
+    private int activeTab() { return sources() ? (focus.isolated ? 1 : 0) : isSpeed() ? focus.speed.ordinal() : focus.clock.ordinal(); }
+    private int tabInk() { return sources() ? (focus.isolated ? sourceTint() : InspectorOptics.etch(u)) : isSpeed() ? InspectorTrackSpeedPlot.ink(u,focus.speed) : InspectorTrackPlot.intervalInk(u); }
     boolean isTiming() { return focus.metric == Metric.INTERVALS; }
-    int detailsTitle() { return isSpeed() ? pv_track_speeds : isTiming() ? pv_track_intervals : isAccuracy() ? pv_track_accuracy_info : pv_track_pair_info; }
+    int detailsTitle() { return sources() ? pv_track_source_summary : isSpeed() ? pv_track_speeds : isTiming() ? pv_track_intervals : isAccuracy() ? pv_track_accuracy_info : pv_track_pair_info; }
     private InspectorTrackIntervals.Readings readings() { return track.profile.intervals.get(focus.clock); }
     private String duration(Long ms) { return ms == null ? u.s(pv_track_report_missing) : InspectorReportSheet.interval(ms); }
     private Long value(Clock clock) {
@@ -223,8 +233,31 @@ final class InspectorTrackAnalysis extends LinearLayout {
         Pair pair = focus.intervalPair();
         return u.s(focus.clock.title())+(pair == null ? "" : "  ·  "+pairName(pair));
     }
+
+    void isolate(InspectorTrackSources.Group group) {
+        int target = group.nearest(point());
+        boolean seek = target != point();
+        if (seek) focus.select(target);
+        focus.isolated = true;
+        configure();
+        refresh(seek);
+    }
+
+    void showSpacing(int end) {
+        focus.showSpacing(end);
+        atReading = false;
+        configure();
+        refresh(end >= 0);
+    }
+
     private void chooseTab(int index) {
         if (index == activeTab()) return;
+        if (sources()) {
+            focus.isolated = index == 1;
+            configure();
+            refresh(false);
+            return;
+        }
         if (isSpeed()) focus.speed = Mode.values()[index];
         else focus.clock = Clock.values()[index];
         presentMetric(isSpeed());
@@ -246,6 +279,7 @@ final class InspectorTrackAnalysis extends LinearLayout {
 
     void showMetric(Metric metric) {
         if (metric == focus.metric) return;
+        focus.isolated = false;
         focus.metric = metric;
         presentMetric(false);
     }
@@ -267,12 +301,25 @@ final class InspectorTrackAnalysis extends LinearLayout {
     private void configure() {
         boolean accuracy = isAccuracy();
         legend.setVisibility(focus.metric == Metric.SPACING ? VISIBLE : GONE);
-        comparisonBar.setVisibility(isTiming() || isSpeed() ? VISIBLE : GONE);
-        if (isTiming() || isSpeed()) {
+        comparisonBar.setVisibility(hasTabs() ? VISIBLE : GONE);
+        boolean single = sources() && track.profile.sources.groups.size() == 1;
+        singleLabel.setVisibility(single ? VISIBLE : GONE);
+        if (hasTabs()) {
             for (int n=0;n<2;n++) {
                 Clock clock = Clock.values()[n];
                 Mode speed = Mode.values()[n];
                 TextView tab = (TextView)comparisonBar.getChildAt(n);
+                tab.setVisibility(single ? GONE : VISIBLE);
+                if (sources()) {
+                    u.markAction(tab,n == 0 ? "trackAllSources" : "trackOnlySource");
+                    tab.setContentDescription(u.s(n == 0 ? pv_track_source_all : pv_track_source_switch));
+                    tab.setText(n == 0 ? pv_track_source_all : pv_track_source_only);
+                    tab.setEnabled(true);
+                    tab.setSelected(n == activeTab());
+                    tab.setTextColor(n == activeTab() ? tabInk() : u.sub);
+                    ((LayoutParams)tab.getLayoutParams()).weight = .32f;
+                    continue;
+                }
                 boolean available = isSpeed() || clock == Clock.RECEIVED || track.profile.intervals.sampled.count > 0;
                 String id = isSpeed() ? (n == 0 ? "ReportedSpeed" : "BetweenSpeed") : (n == 0 ? "SampleClock" : "ReceiptClock");
                 u.markAction(tab,"track"+id);
@@ -283,13 +330,13 @@ final class InspectorTrackAnalysis extends LinearLayout {
                 tab.setTextColor(!available ? (u.sub & 0xffffff) | 0x82000000 : n == activeTab() ? tabInk() : u.sub);
                 ((LayoutParams)tab.getLayoutParams()).weight = isSpeed() ? .32f : .28f;
             }
-            ((LayoutParams)between.getLayoutParams()).weight = isSpeed() ? .36f : .44f;
+            ((LayoutParams)between.getLayoutParams()).weight = isSpeed() || sources() ? .36f : .44f;
             comparisonBar.requestLayout();
         }
         distribution.setVisibility(accuracy ? VISIBLE : GONE);
         previous.setContentDescription(u.s(singlePoint() ? pv_track_previous : pv_track_pair_older));
         next.setContentDescription(u.s(singlePoint() ? pv_track_next : pv_track_pair_newer));
-        number.setTag(isSpeed() ? "puntivia.trackSpeed" : isTiming() ? "puntivia.trackInterval" : accuracy ? "puntivia.trackAccuracy" : "puntivia.trackPairDistance");
+        number.setTag(sources() ? "puntivia.trackSource" : isSpeed() ? "puntivia.trackSpeed" : isTiming() ? "puntivia.trackInterval" : accuracy ? "puntivia.trackAccuracy" : "puntivia.trackPairDistance");
         Filter filter = focus.filter();
         int ink = InspectorTrackPlot.tint(u,filter);
         for (int i=0;i<legend.getChildCount();i++) {
@@ -307,6 +354,7 @@ final class InspectorTrackAnalysis extends LinearLayout {
         int width = MeasureSpec.getSize(widthSpec)-getPaddingLeft()-getPaddingRight();
         if (width > 0 && width != legendWidth) {
             legendWidth = width;
+            if (sources()) setSourceTitle(sourceReading());
             float slot = width/3f-u.dp(8);
             measure.set(((TextView)legend.getChildAt(0)).getPaint());
             measure.setTextSize(legendSize);
@@ -333,7 +381,12 @@ final class InspectorTrackAnalysis extends LinearLayout {
     private void updateActions() {
         String caption, reading, peakLabel, value;
         boolean canJump;
-        if (isSpeed()) {
+        if (sources()) {
+            caption = u.s(pv_track_source_summary);
+            peakLabel = u.s(pv_track_pair);
+            reading = value = "";
+            canJump = true;
+        } else if (isSpeed()) {
             InspectorTrackSpeeds.Readings data = speedData();
             caption = u.s(singlePoint() ? pv_track_median : pv_track_speed_average);
             Double summary = singlePoint() ? data.median : track.profile.speeds.average();
@@ -360,13 +413,16 @@ final class InspectorTrackAnalysis extends LinearLayout {
             value = isAccuracy() && stats.maximum != null || canJump ? distance(maximum) : "";
             peakLabel = u.s(isAccuracy() ? pv_track_largest : pv_track_pair_peak);
         }
-        String[][] words = {{caption,reading+" ↗"},value.isEmpty() ? new String[]{peakLabel} : new String[]{peakLabel,value}};
+        String[][] words = {sources() ? new String[]{caption+" ↗"} : new String[]{caption,reading+" ↗"},value.isEmpty() ? new String[]{peakLabel} : new String[]{peakLabel,value}};
         float inner = legendWidth-u.dp(120);
         if (inner<=0) return;
         float[] room = {inner*.57f-u.dp(10),inner*.43f-u.dp(10)};
         measure.set(summary.getPaint());
         measure.setTextSize(u.dp(13));
-        boolean stacked = actionSize(words,room,false)<u.dp(1)*0.7f+u.dp(10);
+        // The source actions have no second reading. Keep the arrow with the title.
+        if (sources() && actionSize(words,room,false)<u.dp(11))
+            words[0] = new String[]{u.s(pv_track_source_summary_short)+" ↗"};
+        boolean stacked = !sources() && actionSize(words,room,false)<u.dp(1)*0.7f+u.dp(10);
         // Keep long readings in the header and details when they would crowd the actions.
         if ((isTiming() || isSpeed()) && stacked && actionSize(words,room,true)<u.dp(9)) {
             words = new String[][]{{caption+" ↗"},{peakLabel}};
@@ -379,9 +435,9 @@ final class InspectorTrackAnalysis extends LinearLayout {
             buttons[i].setTextSize(TypedValue.COMPLEX_UNIT_PX,size);
             buttons[i].setText(android.text.TextUtils.join(stacked ? "\n" : " ",words[i]));
         }
-        summary.setContentDescription(u.s(detailsTitle())+", "+caption+" "+reading);
+        summary.setContentDescription(sources() ? caption : u.s(detailsTitle())+", "+caption+" "+reading);
         peak.setEnabled(canJump);
-        peak.setContentDescription(u.s(isSpeed() ? pv_track_speed_peak_jump : isTiming() ? pv_track_longest_jump : isAccuracy() ? pv_track_accuracy_jump : pv_track_pair_jump)+(!value.isEmpty() ? ", "+value : ""));
+        peak.setContentDescription(u.s(sources() ? pv_track_pair : isSpeed() ? pv_track_speed_peak_jump : isTiming() ? pv_track_longest_jump : isAccuracy() ? pv_track_accuracy_jump : pv_track_pair_jump)+(!value.isEmpty() ? ", "+value : ""));
     }
 
     private float actionSize(String[][] words,float[] room,boolean stacked) {
@@ -395,15 +451,15 @@ final class InspectorTrackAnalysis extends LinearLayout {
 
     @Override protected void dispatchDraw(android.graphics.Canvas canvas) {
         super.dispatchDraw(canvas);
-        LinearLayout strip = isTiming() || isSpeed() ? comparisonBar : isAccuracy() ? distribution : legend;
+        LinearLayout strip = hasTabs() ? comparisonBar : isAccuracy() ? distribution : legend;
         float y = strip.getBottom()-u.dp(1);
         rule.setColor(u.outline);
         rule.setStrokeWidth(u.dp(1));
         canvas.drawLine(strip.getLeft(),y,strip.getRight(),y,rule);
-        if (isAccuracy()) return;
-        View item = strip.getChildAt(isTiming() || isSpeed() ? activeTab() : focus.filter().ordinal());
+        if (isAccuracy() || singleLabel.getVisibility() == VISIBLE) return;
+        View item = strip.getChildAt(hasTabs() ? activeTab() : focus.filter().ordinal());
         float x = strip.getLeft()+item.getLeft()+item.getWidth()*.5f;
-        rule.setColor(isTiming() || isSpeed() ? tabInk() : InspectorTrackPlot.tint(u,focus.filter()));
+        rule.setColor(hasTabs() ? tabInk() : InspectorTrackPlot.tint(u,focus.filter()));
         rule.setStrokeWidth(u.dp(2));
         canvas.drawLine(x-u.dp(20),y,x+u.dp(20),y,rule);
     }
@@ -474,17 +530,37 @@ final class InspectorTrackAnalysis extends LinearLayout {
     String speedReading() { return speedString(focus.speed); }
     String speedHint() { return u.s(focus.speed.title())+"  ·  "+speedReference(focus.speed); }
 
+    private void setSourceTitle(String text) {
+        measure.set(number.getPaint());
+        measure.setTextSize(u.dp(27));
+        float room = legendWidth > 0 ? (legendWidth-u.dp(4))*.48f : u.dp(118);
+        float size = u.dp(27)*Math.min(1,room/Math.max(1,measure.measureText(text)));
+        SpannableString face = new SpannableString(text);
+        face.setSpan(new android.text.style.AbsoluteSizeSpan((int)size),0,text.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        number.setText(face);
+    }
+
     private void refresh(boolean seek) {
-        int selection = focus.selection();
-        previous.setEnabled(selection>0);
-        next.setEnabled(selection>=0 && selection+1<focus.count());
+        previous.setEnabled(focus.adjacent(-1)>=0);
+        next.setEnabled(focus.adjacent(1)>=0);
         if (seek) atReading = true;
         Pair p = pair();
         String text;
         boolean missing = false;
         String title;
         String reference;
-        if (isSpeed()) {
+        if (sources()) {
+            title = u.s(pv_track_sources);
+            reference = pointName();
+            text = sourceReading();
+            int n = focus.source().points.size();
+            String code = track.stops.get(point()).nativeCode;
+            interval.setText(InspectorTrackSourceSheet.type(u,code));
+            firstSource = n+" / "+track.measured+"  ·  "+percent((double)n/track.measured);
+            secondSource = null;
+            between.setText(u.s(pv_track_speed_trace_point)+"  ›");
+            between.setContentDescription(u.s(pv_track_speed_trace_point));
+        } else if (isSpeed()) {
             Mode mode = focus.speed, other = mode.other();
             title = u.s(mode.title());
             reference = speedReference(mode);
@@ -538,28 +614,29 @@ final class InspectorTrackAnalysis extends LinearLayout {
         SpannableString face = new SpannableString(text);
         int offset = text.lastIndexOf(' ');
         if (missing) face.setSpan(new RelativeSizeSpan(.6f),0,text.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        else if (offset>=0) {
+        else if (!sources() && offset>=0) {
             face.setSpan(new RelativeSizeSpan(.6f),offset,text.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             face.setSpan(new ForegroundColorSpan(u.sub),offset,text.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
-        number.setText(face);
-        metricTitle.show(title,reference,isSpeed() ? u.s(focus.speed.caption()) : isTiming() ? u.s(focus.clock.caption()) : null);
+        number.setTextColor(sources() ? sourceTint() : u.ink);
+        if (sources()) setSourceTitle(text); else number.setText(face);
+        metricTitle.show(title,reference,sources() ? u.s(pv_track_source) : isSpeed() ? u.s(focus.speed.caption()) : isTiming() ? u.s(focus.clock.caption()) : null);
         metricButton.setContentDescription(u.s(pv_track_metrics)+", "+title+", "+reference+", "+text);
         layOutSources();
-        String other = isTiming() || isSpeed() ? interval.getText()+" "+firstSource : labels.getContentDescription().toString();
+        String other = hasTabs() ? interval.getText()+" "+firstSource : labels.getContentDescription().toString();
         plot.display(focus,reference+" · "+text+" · "+other);
         change.display(focus,seek);
     }
 
     private String count(int n) { return n==1 ? u.s(pv_track_pair_one) : u.s(pv_track_pair_count,n); }
 
-    private static String distance(double m) {
+    static String distance(double m) {
         if (m==0) return "0 m";
         if (m<.1) return "<0.1 m";
         return m>=1000 ? String.format(Locale.ROOT,"%.2f km",m/1000) : String.format(Locale.ROOT,"%.1f m",m);
     }
 
-    private static String percent(double fraction) {
+    static String percent(double fraction) {
         if (fraction>0 && fraction<.0005) return "<0.1%";
         if (fraction<1 && fraction>=.9995) return ">99.9%";
         return String.format(Locale.ROOT,"%.1f%%",fraction*100);

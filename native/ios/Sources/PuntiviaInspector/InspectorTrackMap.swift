@@ -243,6 +243,8 @@ import PuntiviaMap
 
     func compare(_ focus: InspectorTrackProfile.Focus?) {
         let single = focus?.singlePoint == true
+        trace.showSources = focus?.metric == .sources
+        trace.isolated = focus?.isolated == true
         trace.showAccuracy = focus?.metric == .accuracy
         trace.filter = focus.map { $0.metric == .spacing ? $0.filter : .all }
         trace.pair = single ? nil : focus?.displayedPair
@@ -347,6 +349,46 @@ import PuntiviaMap
 
         var showAccuracy = false
         var observation: Int?
+        var showSources = false, isolated = false
+        private var sourceDots = [UIBezierPath]()
+
+        // Reuse the map projection. Overlapping fixes in a row share a single fill.
+        private func drawSources(_ index: Int, _ data: InspectorTrackSources) -> UIColor {
+            if sourceDots.isEmpty {
+                sourceDots = data.groups.map { group in
+                    let path = UIBezierPath()
+                    var seen = Set<NSValue>()
+                    for k in group.points {
+                        let p = projected[k]
+                        guard seen.insert(NSValue(cgPoint:CGPoint(x:p.x.rounded(),y:p.y.rounded()))).inserted else { continue }
+                        path.move(to:CGPoint(x:p.x+2.65,y:p.y))
+                        path.addArc(withCenter:p,radius:2.65,startAngle:0,endAngle:2 * .pi,clockwise:true)
+                        path.close()
+                    }
+                    return path
+                }
+            }
+            let row = data.row(at:index)
+            for offset in 1...sourceDots.count {
+                let r = (row+offset)%sourceDots.count
+                let dots = sourceDots[r], label = data.groups[r].label
+                let tone = InspectorTrackSourcePlot.ink(label)
+                let muted = isolated && r != row
+                if !muted {
+                    edge.setStroke()
+                    dots.lineWidth = 2
+                    dots.stroke()
+                }
+                let color = muted ? UIColor.pvSub.withAlphaComponent(0.28) : tone
+                if label == .unknown {
+                    color.setStroke()
+                    dots.lineWidth = 1.2
+                    dots.stroke()
+                } else { color.setFill(); dots.fill() }
+            }
+            return InspectorTrackSourcePlot.ink(data.groups[row].label)
+        }
+
         private var projectedRadius: Int?
         private let radius = UIBezierPath()
 
@@ -406,9 +448,10 @@ import PuntiviaMap
                 context.setFillColor(color.cgColor)
                 context.fillEllipse(in: CGRect(x: p.x-radius,y: p.y-radius,width: 2*radius,height: 2*radius))
             }
-            stroke(whole,edge,4)
-            stroke(whole,line.withAlphaComponent(0.6),2)
-            if !gaps.isEmpty { stroke(gaps,line.withAlphaComponent(0.6),1.5) }
+            let background = line.withAlphaComponent(showSources ? 0.32 : 0.6)
+            stroke(whole,showSources ? edge.withAlphaComponent(0.6) : edge,showSources ? 3 : 4)
+            stroke(whole,background,showSources ? 1.5 : 2)
+            if !gaps.isEmpty { stroke(gaps,background,1.5) }
             if filter != .all {
                 if refreshMatches {
                     matches.removeAllPoints()
@@ -426,7 +469,7 @@ import PuntiviaMap
             if let observation {
                 if showAccuracy { try drawRadius(observation,host:host,map:map) }
                 let center = projected[observation]
-                let ink = showAccuracy ? InspectorTrackPlot.radiusInk : InspectorTrackSpeedPlot.ink(.reported)
+                let ink = showSources ? drawSources(observation,profile.sources) : showAccuracy ? InspectorTrackPlot.radiusInk : InspectorTrackSpeedPlot.ink(.reported)
                 // A fixed halo could be mistaken for a second radius at street scale.
                 dot(center,8,edge)
                 dot(center,6,ink)
@@ -449,6 +492,7 @@ import PuntiviaMap
         }
 
         func project(_ host: InspectorTrackMap, on map: PuntiviaMap) throws -> Bool {
+            sourceDots.removeAll(keepingCapacity:true)
             projectedRadius = nil
             refreshMatches = true
             dirty = true
