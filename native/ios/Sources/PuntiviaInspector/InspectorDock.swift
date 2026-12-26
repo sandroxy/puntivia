@@ -7,6 +7,7 @@ import UIKit
     static let barHeight: CGFloat = 64
     let control = GlassControl(frame: .zero)
     private var appliedStyle: UIUserInterfaceStyle?
+    private var fittedWidth: CGFloat?
     private var reconfigure: (() -> Void)?
     var commit: ((Int) -> Void)?
     private static let log = Logger(subsystem: "PuntiviaInspector", category: "Selection")
@@ -26,10 +27,10 @@ import UIKit
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
     func configure(names: [String], identifiers: [String], selected: Int, palette: InspectorPalette,
-                   icons: [UIImage?] = [], title: String? = nil) {
+                   icons: [UIImage?] = [], title: String? = nil, singleRow: Bool = false) {
         reconfigure = { [weak self] in
             self?.configure(names: names, identifiers: identifiers, selected: selected, palette: palette,
-                            icons: icons, title: title)
+                            icons: icons, title: title, singleRow: singleRow)
         }
         let inline = icons.isEmpty
         let labels = names.indices.map { GlassLabel(names[$0], icon: inline ? nil : icons[$0]) }
@@ -40,7 +41,8 @@ import UIKit
                                    color: palette.dockText.resolvedColor(with: traits),
                                    selectedColor: palette.selectedInk.resolvedColor(with: traits),
                                    fallbackColor: palette.dock.resolvedColor(with: traits))
-        options.textSize = inline ? 13 : 12
+        fittedWidth = inline && singleRow ? bounds.width : nil
+        options.textSize = inline ? singleRow ? inlineSize(names) : 13 : 12
         options.dragReleasePolicy = inline ? .inside : .preview
         do { try control.apply(options) }
         catch { preconditionFailure("Invalid Inspector selection: \(error)") }
@@ -56,6 +58,26 @@ import UIKit
         }
     }
 
+    // A fixed-height map toolbar cannot expand into a vertical column. Match the
+    // native selection's insets and reserve the same width and type size for each title.
+    private func inlineSize(_ names: [String]) -> CGFloat {
+        guard bounds.width > 0, !names.isEmpty else { return 13 }
+        let room = (bounds.width-8)/CGFloat(names.count)-12
+        for size in stride(from: CGFloat(13), through: 7, by: -0.25) {
+            let font = UIFontMetrics.default.scaledFont(for: .systemFont(ofSize:size,weight:.medium),
+                                                        compatibleWith:control.traitCollection)
+            if names.allSatisfy({ ceil(($0 as NSString).size(withAttributes:[.font:font]).width) <= room }) {
+                return size
+            }
+        }
+        return 7
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if let fittedWidth, fittedWidth != bounds.width { reconfigure?() }
+    }
+
     // The controller can apply its override before the dock has inherited the new traits.
     // Fluvetro resolves explicit colors and overrides the style of its own glass surfaces.
     private func synchronizeAppearance() {
@@ -65,6 +87,9 @@ import UIKit
 
     override func traitCollectionDidChange(_ previous: UITraitCollection?) {
         super.traitCollectionDidChange(previous)
+        if fittedWidth != nil, previous?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory {
+            reconfigure?()
+        }
         synchronizeAppearance()
     }
 

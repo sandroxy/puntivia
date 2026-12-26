@@ -41,7 +41,7 @@ final class InspectorTrackAnalysis extends LinearLayout {
     private String firstSource = "", secondSource;
     private int legendWidth = -1;
     private final Listener change;
-    private final Focus focus;
+    private Focus focus;
     private final LinearLayout metricButton, distribution;
     private final TextView recorded, range;
     private boolean atReading;
@@ -262,6 +262,15 @@ final class InspectorTrackAnalysis extends LinearLayout {
         else focus.clock = Clock.values()[index];
         presentMetric(isSpeed());
     }
+    Focus selection() { return focus; }
+    void restore(Focus selection,boolean visible) {
+        focus=selection;
+        if (visible) {
+            configure();
+            refresh(false);
+        }
+    }
+
     void resumeAt(int index) {
         if (point()!=index) {
             Metric metric=focus.metric;

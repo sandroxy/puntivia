@@ -378,7 +378,7 @@
     <string name="pv_map_groups_count">聚合组</string>
     <string name="pv_map_area_m2">面积（平方米）</string>
     <string name="pv_map_contains">包含测试点</string>
-    <string name="pv_map_finish_trace">轨迹回放结束</string>
+    <string name="pv_map_finish_trace">动态轨迹演示结束</string>
     <string name="pv_map_run_trace">回放参考轨迹</string>
     <string name="pv_map_heat_toggle">显示参考热力图</string>
     <string name="pv_input_enter">输入%1$s</string>
@@ -667,7 +667,7 @@
     <string name="pv_samples_hint">体验尚未融入常用场景的能力</string>
     <string name="pv_sample_cluster">点聚合</string>
     <string name="pv_sample_heat">热力图</string>
-    <string name="pv_sample_trace">轨迹回放</string>
+    <string name="pv_sample_trace">SDK 动态轨迹</string>
     <string name="pv_sample_projection">坐标投影</string>
     <string name="pv_sample_favorites">SDK 收藏</string>
     <string name="pv_sample_query">专项查询</string>
@@ -760,7 +760,7 @@
     <string name="pv_samples_search">搜索样例名称或用途</string>
     <string name="pv_sample_cluster_hint">缩放地图，观察邻近点的聚合与展开</string>
     <string name="pv_sample_heat_hint">用样例点展示分布密度</string>
-    <string name="pv_sample_trace_hint">播放合成轨迹，观察轨迹动画</string>
+    <string name="pv_sample_trace_hint">沿示例路径演示地图动画，不使用定位历史</string>
     <string name="pv_sample_projection_hint">经纬度转为 BD-09MC 米制坐标</string>
     <string name="pv_sample_hotspot_hint">识别当前 Wi-Fi 是否为移动热点</string>
     <string name="pv_sample_stored_position_hint">读取 SDK 最近保存的位置与采样时间</string>

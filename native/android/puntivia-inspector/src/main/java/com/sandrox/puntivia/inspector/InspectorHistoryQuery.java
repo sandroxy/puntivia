@@ -18,6 +18,26 @@ final class InspectorHistoryQuery {
         this.source=source;this.task=task;taskTitle=title;this.request=request;this.requests=requests;persistent=source.persistent;
     }
     InspectorHistoryFilter scope(){return new InspectorHistoryFilter(category,sourceFilter,outcome,task,request,from,until,ceiling,requests,range);}
+    /** Detached reader position. Never retain the database, a subscription or the old activity. */
+    static final class Position {
+        private final InspectorHistoryFilter filter;
+        private final InspectorHistoryDatabase.Page page;
+        private final int offset;
+        private final String error;
+        Position(InspectorHistoryQuery query) {
+            filter=query.scope();
+            page=query.page;
+            offset=query.offset;
+            error=query.error;
+        }
+        void restore(InspectorHistoryQuery query) {
+            // Discard the new reader's initial unfiltered load. Its next poll checks for newer records.
+            query.revision++;
+            query.polling=false;
+            query.accept(filter,page,offset);
+            query.error=error;
+        }
+    }
     int filteredCount(){return category==null?page.total():page.counts.getOrDefault(category,0);}
     int pageCount(){return Math.max(1,(filteredCount()+49)/50);}
     void filter(String value){apply(new InspectorHistoryFilter(value,sourceFilter,outcome,task,request,from,until,null,requests,range));}

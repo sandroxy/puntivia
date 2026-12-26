@@ -40,16 +40,47 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
     private Dialog details;
     private int speed = 1, index;
     private long at, timeMs, origin, started;
-    private boolean playing, estimated, following;
+    private boolean playing, estimated, following, compact;
     private GeoPoint point;
     private String day, reading;
 
+    static final class Session {
+        final InspectorTools.RequestPath origin;
+        final InspectorTrackProfile.Focus focus;
+        final InspectorTrackComparison.Selection processing;
+        final InspectorTrackMap.Camera camera;
+        final int mode, index, speed;
+        final long progress;
+        final boolean estimated, following;
+
+        Session(InspectorTrackPlayer player) {
+            origin=new InspectorTools.RequestPath(player.host.tools);
+            focus=player.analysis.selection();
+            processing=player.comparison==null ? null : new InspectorTrackComparison.Selection(player.comparison);
+            camera=player.surface.camera();
+            mode=player.mode;
+            index=player.index;
+            speed=player.speed;
+            progress=player.at;
+            estimated=player.estimated;
+            following=player.following;
+        }
+        void restore(PuntiviaInspectorActivity host) {
+            origin.restore(host.tools);
+            open(host,focus.track,this);
+        }
+    }
+
     static void open(PuntiviaInspectorActivity host, InspectorTrack track) {
+        open(host,track,null);
+    }
+
+    private static void open(PuntiviaInspectorActivity host, InspectorTrack track, Session session) {
         InspectorTrackPlayer dialog = new InspectorTrackPlayer(host);
         host.trackPlayer = dialog;
         dialog.show();
         dialog.withdrawal = host.runtime.onConsentWithdrawn(dialog::dismiss);
-        dialog.present(track);
+        dialog.present(track,session);
     }
 
     private InspectorTrackPlayer(PuntiviaInspectorActivity host) {
@@ -125,11 +156,14 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
         return image;
     }
 
-    private void present(InspectorTrack data) {
+    private void present(InspectorTrack data, Session session) {
         track = data;
         surface = new InspectorTrackMap(host,track,() -> setFollow(false),this::showMapError);
         canvas.addView(surface,new FrameLayout.LayoutParams(-1,-1));
-        boolean wide = host.getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        android.content.res.Configuration config = host.getResources().getConfiguration();
+        boolean wide = config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                && config.screenWidthDp >= 550;
+        compact = wide && config.screenHeightDp < 352;
         frame.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         canvas.addView(frame,new FrameLayout.LayoutParams(-1,-1));
         FrameLayout area = new FrameLayout(u.context);
@@ -145,13 +179,26 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
             TextView tab = label(13,u.dockText,true);
             tab.setText(labels[i]);
             tab.setMaxLines(1);
-            if (Build.VERSION.SDK_INT>=26)
-                tab.setAutoSizeTextTypeUniformWithConfiguration(u.dp(10),Math.max(u.dp(13),Math.round(tab.getTextSize())),
-                        1,android.util.TypedValue.COMPLEX_UNIT_PX);
+            tab.setPadding(u.dp(5),0,u.dp(5),0);
             u.markAction(tab,ids[i]);
             tab.setOnClickListener(v -> showMode(destination));
             modes.addView(tab,new LinearLayout.LayoutParams(0,-1,1));
         }
+        final float preferred = Math.min(u.dp(16),((TextView)modes.getChildAt(0)).getTextSize());
+        modes.addOnLayoutChangeListener((v,l,t,r,b,oldL,oldT,oldR,oldB) -> {
+            if (r-l==oldR-oldL || r<=l) return;
+            float size = preferred;
+            android.text.TextPaint measure = new android.text.TextPaint();
+            for (int i=0;i<modes.getChildCount();i++) {
+                TextView item = (TextView)modes.getChildAt(i);
+                measure.set(item.getPaint());
+                measure.setTextSize(preferred);
+                int room=item.getWidth()-item.getPaddingLeft()-item.getPaddingRight();
+                size=Math.min(size,preferred*(room-1)/Math.max(1,measure.measureText(item.getText().toString())));
+            }
+            for (int i=0;i<modes.getChildCount();i++)
+                ((TextView)modes.getChildAt(i)).setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,Math.max(u.dp(10),size));
+        });
         selectMode(0);
         FrameLayout.LayoutParams titleFrame = new FrameLayout.LayoutParams(u.dp(248),u.dp(44),Gravity.TOP|Gravity.CENTER_HORIZONTAL);
         titleFrame.topMargin = u.dp(14);
@@ -186,28 +233,34 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
         ScrollView panel = new ScrollView(u.context);
         panel.setFillViewport(true);
         panel.setBackground(InspectorOptics.material(u,InspectorOptics.Material.FACE,23));
-        int width = Math.min(u.dp(395),Math.max(u.dp(300),host.getResources().getDisplayMetrics().widthPixels/2));
+        int width = Math.min(u.dp(395),Math.max(u.dp(300),u.dp(config.screenWidthDp)/2));
+        int margin = u.dp(compact ? 4 : 8);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(wide ? width : -1,wide ? -1 : -2);
-        lp.setMargins(u.dp(10),wide ? u.dp(8) : 0,u.dp(10),u.dp(8));
+        lp.setMargins(u.dp(10),wide ? margin : 0,u.dp(10),margin);
         frame.addView(panel,lp);
         FrameLayout content = new FrameLayout(u.context);
         panel.addView(content,new FrameLayout.LayoutParams(-1,-2));
         controls = u.column();
         controls.setGravity(Gravity.CENTER_VERTICAL);
-        controls.setPadding(u.dp(16),u.dp(15),u.dp(16),u.dp(16));
+        controls.setPadding(u.dp(16),u.dp(compact ? 4 : 15),u.dp(16),u.dp(compact ? 4 : 16));
         // Both faces contribute to measurement so changing modes preserves the borrowed camera.
         content.addView(controls,new FrameLayout.LayoutParams(-1,-1));
         analysis = new InspectorTrackAnalysis(u,track,history,(focus,seek) -> {
             if (seek) sample(focus.point());
             surface.compare(focus);
         },this::comparisonDetails,this::chooseMetric);
+        if (compact) analysis.setPadding(u.dp(16),u.dp(4),u.dp(16),u.dp(4));
         content.addView(analysis,new FrameLayout.LayoutParams(-1,-1));
         analysis.setVisibility(View.INVISIBLE);
 
         int etch = InspectorOptics.etch(u);
         LinearLayout line = u.row();
         stamp = label(12,etch,true); stamp.setGravity(Gravity.LEFT);
-        line.addView(stamp,new LinearLayout.LayoutParams(0,-2,1));
+        stamp.setMaxLines(1);
+        stamp.setPadding(0,0,u.dp(6),0);
+        if (Build.VERSION.SDK_INT>=26) stamp.setAutoSizeTextTypeUniformWithConfiguration(
+                u.dp(9),Math.round(stamp.getTextSize()),1,android.util.TypedValue.COMPLEX_UNIT_PX);
+        line.addView(stamp,new LinearLayout.LayoutParams(0,u.dp(20),1));
         TextView length = label(12,u.sub,true); length.setText(u.s(pv_track_length));
         line.addView(length);
         controls.addView(line);
@@ -236,7 +289,7 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
         controls.addView(readout,new LinearLayout.LayoutParams(-1,-2));
         line = u.row();
         line.setGravity(Gravity.CENTER_VERTICAL);
-        line.setPadding(0,u.dp(16),0,0);
+        line.setPadding(0,u.dp(compact ? 6 : 16),0,0);
         line.addView(icon("trackDetails",pv_track_details,R.drawable.pv_notice_info,false,this::details),u.square(CONTROL_SIZE));
         previous = icon("trackPrevious",pv_track_previous,R.drawable.pv_track_previous,false,() -> sample(estimated ? index : index-1));
         next = icon("trackNext",pv_track_next,R.drawable.pv_track_next,false,() -> sample(index+1));
@@ -252,8 +305,16 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
             line.addView(control,u.square(control==play ? PLAYBACK_SIZE : CONTROL_SIZE));
         }
         controls.addView(line);
-        surface.open();
-        sample(0);
+        surface.open(session==null ? null : session.camera);
+        if (session==null) {
+            sample(0);
+            return;
+        }
+        // Never advance through a gap or collapse equal timestamps while restoring a paused reading.
+        if (session.estimated) seek(session.progress); else sample(session.index);
+        setSpeed(session.speed);
+        if (session.following) setFollow(true);
+        showMode(session.mode,session);
     }
 
     private void selectMode(int index) {
@@ -267,14 +328,20 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
 
     private void showMode(int destination) {
         if (mode==destination) return;
+        showMode(destination,null);
+    }
+
+    private void showMode(int destination, Session session) {
         pause();
-        if (destination==2 && comparison==null) {
+        InspectorTrackComparison.Selection saved=session==null ? null : session.processing;
+        if ((destination==2 || saved!=null) && comparison==null) {
             try {
-                comparison=new InspectorTrackComparison(u,new InspectorTrackProcessing(track),history,
+                comparison=new InspectorTrackComparison(u,saved==null ? new InspectorTrackProcessing(track) : saved.data,history,
                         (data,layer,point,seek) -> {
                             if (seek) sample(point);
                             surface.processing(data,layer,point);
                         },this::editRules,this::decision);
+                if (compact) comparison.setPadding(u.dp(16),u.dp(4),u.dp(16),u.dp(4));
                 comparison.chooseMethod=this::chooseMethod;
                 comparison.input=this::editTolerance;
                 comparison.failure=this::report;
@@ -296,6 +363,11 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
         analysis.setVisibility(mode==1 ? View.VISIBLE : View.INVISIBLE);
         if (comparison!=null && mode!=2) comparison.suspend();
         if (comparison!=null) comparison.setVisibility(mode==2 ? View.VISIBLE : View.INVISIBLE);
+        if (session!=null) {
+            analysis.restore(session.focus,mode==1);
+            if (saved!=null) comparison.restore(saved,mode==2);
+            return;
+        }
         int anchor=estimated ? index+1 : index;
         // Keep the inspected point independent of the paused replay clock.
         if (mode==2) comparison.enter(prior==1 ? analysis.point() : anchor);
@@ -547,7 +619,10 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
 
     private void changeSpeed() {
         if (playing) tick();
-        speed = speed==4 ? 1 : speed*2;
+        setSpeed(speed==4 ? 1 : speed*2);
+    }
+    private void setSpeed(int value) {
+        speed=value;
         rate.setText(speed+"×");
         rate.setContentDescription(u.s(pv_track_rate)+" · "+rate.getText());
         if (playing) { started = SystemClock.elapsedRealtime(); origin = at; surface.setPlaybackRate(speed); }

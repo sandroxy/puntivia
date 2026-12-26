@@ -379,7 +379,7 @@
     <string name="pv_map_groups_count">Clusters</string>
     <string name="pv_map_area_m2">Area (m²)</string>
     <string name="pv_map_contains">Contains point</string>
-    <string name="pv_map_finish_trace">Trace finished</string>
+    <string name="pv_map_finish_trace">Track animation finished</string>
     <string name="pv_map_run_trace">Play reference trajectory</string>
     <string name="pv_map_heat_toggle">Show reference heatmap</string>
     <string name="pv_input_enter">Enter %1$s</string>
@@ -668,7 +668,7 @@
     <string name="pv_samples_hint">Explore capabilities beyond everyday workflows</string>
     <string name="pv_sample_cluster">Point clustering</string>
     <string name="pv_sample_heat">Heatmap</string>
-    <string name="pv_sample_trace">Trace playback</string>
+    <string name="pv_sample_trace">SDK track animation</string>
     <string name="pv_sample_projection">Coordinate projection</string>
     <string name="pv_sample_favorites">SDK favorites</string>
     <string name="pv_sample_query">Specialized queries</string>
@@ -761,7 +761,7 @@
     <string name="pv_samples_search">Search sample names or purposes</string>
     <string name="pv_sample_cluster_hint">Zoom the map to group and separate nearby points</string>
     <string name="pv_sample_heat_hint">Visualize the density of sample points</string>
-    <string name="pv_sample_trace_hint">Play a generated path to inspect its animation</string>
+    <string name="pv_sample_trace_hint">Animate a sample path without using location history</string>
     <string name="pv_sample_projection_hint">Project a location into BD-09MC metre coordinates</string>
     <string name="pv_sample_hotspot_hint">Identify whether the current Wi-Fi is a mobile hotspot</string>
     <string name="pv_sample_stored_position_hint">Read the last position and sample time held by the SDK</string>

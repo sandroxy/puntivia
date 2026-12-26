@@ -1,8 +1,37 @@
 import XCTest
 import UIKit
+import PuntiviaLocation
 @testable import PuntiviaInspector
 
 final class InspectorTrackReadoutTests: XCTestCase {
+    @MainActor func testReviewModesShareOneRowAtNarrowWidths() throws {
+        let inspector = PuntiviaInspectorController(runtime: try PuntiviaLocation.configure(), locale: Locale(identifier: "en"))
+        defer { inspector.disconnect() }
+        let choices = InspectorDock()
+        defer { choices.control.close() }
+        let ids = ["trackReplay","trackAnalysis","trackProcess"]
+        for locale in ["en","zh-Hans"] {
+            let t = InspectorText(locale: Locale(identifier: locale))
+            let labels = [t("track_replay"),t("track_analysis"),t("track_process")]
+            for category in [UIContentSizeCategory.large,.accessibilityExtraExtraExtraLarge] {
+                if #available(iOS 17.0, *) { choices.traitOverrides.preferredContentSizeCategory = category }
+                for width: CGFloat in [162,182,237,248] {
+                    choices.frame = CGRect(x:0,y:0,width:width,height:44)
+                    choices.configure(names:labels, identifiers:ids, selected:1, palette:inspector.display.palette, singleRow:true)
+                    choices.layoutIfNeeded()
+                    choices.control.layoutIfNeeded()
+                    let buttons = choices.control.subviews.compactMap { $0 as? UIButton }
+                    XCTAssertEqual(buttons.count,3)
+                    for button in buttons {
+                        XCTAssertEqual(button.frame.midY,22,accuracy:1,"\(locale) \(category) \(width)")
+                        let label = try XCTUnwrap(button.titleLabel)
+                        XCTAssertLessThanOrEqual(ceil(label.intrinsicContentSize.width)+12,button.bounds.width+0.1)
+                    }
+                }
+            }
+        }
+    }
+
     @MainActor func testBothEndsShareRecordingPrecisionWhilePlayingAndSeeking() {
         let t = InspectorText(locale: Locale(identifier: "en"))
         for (duration, text) in [(Int64(1), "00:00.001"), (837, "00:00.837"), (999, "00:00.999"),

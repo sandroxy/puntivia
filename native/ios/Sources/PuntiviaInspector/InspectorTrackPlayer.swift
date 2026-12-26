@@ -315,7 +315,7 @@ import PuntiviaLocation
     private func configureMode(_ index: Int) {
         heading.configure(names:[t("track_replay"),t("track_analysis"),t("track_process")],
                           identifiers:["puntivia.trackReplay","puntivia.trackAnalysis","puntivia.trackProcess"],
-                          selected:index,palette:palette)
+                          selected:index,palette:palette,singleRow:true)
     }
 
     private func showMode(_ destination: Int) {

@@ -777,7 +777,17 @@ public final class InspectorWorkspaceLayoutTest {
                 assertTrue(panel.findViewWithTag("puntivia.trackLayer1").isSelected());
                 panel.adjust(.5);
                 panel.adjust(10);
+                var selection=new InspectorTrackComparison.Selection(panel);
+                assertEquals(10,selection.requested,0);
                 panel.switchMethod(0);
+                var restored=new InspectorTrackComparison(ui,selection.data,new InspectorHistoryText(host),
+                        (data,layer,i,seek)->fail("Restoring line tuning must not seek or draw the rule layer"),()->{},()->{});
+                restored.drawLine=(line,layer,i,seek)->{ assertEquals(123,i); assertFalse(seek); };
+                restored.restore(selection,true);
+                assertEquals(1,restored.methodIndex());
+                assertTrue(restored.findViewWithTag("puntivia.trackTolerance").getContentDescription().toString().contains("10 m"));
+                assertEquals(123,restored.point());
+                restored.close();
                 assertNull(panel.line());
                 assertEquals(123,panel.point());
                 assertEquals(Collections.singletonList(123),seeks);

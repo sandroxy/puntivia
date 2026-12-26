@@ -90,6 +90,8 @@ Settings → Reference → Capability samples groups map rendering, coordinate o
 
 Open **History → Requests**, select a continuous location request and choose **Track review**. Review reads a snapshot of the retained observations across all pages. It reuses the main map and hides live markers, the selected place and other overlays. The overview leaves room for the map controls and adjusts the framing if the path would pass under the follow button. You can follow the cursor or pan to stop following. Closing the review stops playback and restores the original camera and selection. Review never starts a location request or writes to history.
 
+Rotating the screen preserves the playback position, selection and applied processing settings. Playback pauses when the app goes into the background or Android recreates the activity after a configuration change. Tap Play to resume. This state lasts only for the open review in the current process. **SDK track animation** in the Settings samples demonstrates a generated path without reading location history.
+
 A ring marks the start of the playable track and a rounded square marks the end. The markers combine when they are too close to distinguish on screen and fade as the cursor approaches. Solid lines distinguish the portion already played from the rest of the track.
 
 Two short dashes on the time scale mark a gap in the recording. When both sides can be played and there is room on the map, a thin dashed line connects the two positions. The route between them is unknown. The cursor never travels along a dashed line. Step through the fixes to inspect each side separately. A double slash marks a complete break with no connecting line on the map.

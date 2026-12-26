@@ -21,6 +21,8 @@ import PuntiviaMap
     private var current: GeoPoint?
     private var fitted = false
     private var following = false
+    private var manual = false
+    private var reframing: (center: GeoPoint, camera: BMKMapStatus)?
     private var active = false
     private var projectionCheck: CADisplayLink?
     private var checksLeft = 0
@@ -135,6 +137,8 @@ import PuntiviaMap
     func ready() { fitIfNeeded() }
     func cameraChanged() { trace.reproject() }
     func cameraGesture() {
+        manual = true
+        reframing = nil
         overviewCheck = nil
         if following { following = false; gesture?() }
     }
@@ -170,8 +174,19 @@ import PuntiviaMap
         home.endTrackReview(self,on: map)
     }
 
+    // Read the old projection before the SDK surface changes size. A manual view and
+    // a follow view move to the new visible center without resetting the user's zoom.
+    private func rememberCamera() {
+        guard fitted, manual || following, let map, map.isReady else { return }
+        do {
+            let center = following ? current : try map.coordinate(at: anchor)
+            if let center { reframing = (center, try map.cameraStatus()) }
+        } catch { failure?(error) }
+    }
+
     func viewableArea(_ layout: InspectorTrackFraming) {
         guard layout != framing else { return }
+        rememberCamera()
         framing = layout
         overviewCheck = nil
         fitted = false
@@ -181,6 +196,7 @@ import PuntiviaMap
         super.layoutSubviews()
         guard let map, !bounds.isEmpty else { return }
         if trace.frame != bounds {
+            rememberCamera()
             map.view.frame = bounds
             trace.frame = bounds
             fitted = false
@@ -196,6 +212,8 @@ import PuntiviaMap
         }
     }
     func overview() {
+        manual = false
+        reframing = nil
         following = false
         fitted = false
         fitIfNeeded()
@@ -216,6 +234,14 @@ import PuntiviaMap
             try map.setLogoPosition(wide ? BMKLogoPositionLeftBottom : BMKLogoPositionRightBottom)
             try map.setScale(visible: true,position: CGPoint(x: viewport.minX+16,y: max(0,viewport.maxY-(wide ? 53 : 28))))
             anchor = CGPoint(x: framing.available.midX, y: framing.available.midY)
+            if let (center, status) = reframing {
+                reframing = nil
+                status.targetScreenPt = anchor
+                status.targetGeoPt = .init(latitude: center.latitude, longitude: center.longitude)
+                try map.setCameraStatus(status)
+                refreshProjection()
+                return
+            }
             let status = try map.cameraStatus()
             // The live camera or follow mode may have an off-center target. Fit from the full surface.
             let center = CGPoint(x: bounds.midX,y: bounds.midY)
@@ -237,6 +263,7 @@ import PuntiviaMap
     func follow(_ value: Bool) {
         overviewCheck = nil
         following = value
+        if value { manual = false }
         guard value, let map, map.isReady, let current else { return }
         do { try map.moveCamera(to: current,anchor: anchor) } catch { failure?(error) }
     }

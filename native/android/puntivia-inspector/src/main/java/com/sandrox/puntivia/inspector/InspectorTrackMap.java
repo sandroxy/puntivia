@@ -8,6 +8,7 @@ import com.baidu.mapapi.map.Projection;
 import com.baidu.mapapi.map.TextureMapView;
 import com.baidu.mapapi.map.Overlay;
 import com.baidu.mapapi.map.LogoPosition;
+import com.baidu.mapapi.model.LatLng;
 import android.widget.FrameLayout;
 import com.sandrox.puntivia.location.*;
 import com.sandrox.puntivia.location.LocationDetails.Source;
@@ -45,7 +46,37 @@ final class InspectorTrackMap extends FrameLayout {
         setTag("puntivia.trackMap");
     }
 
-    void open() {
+    private boolean manual;
+    private Camera pending;
+    static final class Camera {
+        final MapStatus home, view;
+        final LatLng center;
+        Camera(MapStatus home,MapStatus view,LatLng center) {
+            this.home=home;
+            this.view=view;
+            this.center=center;
+        }
+    }
+
+    Camera camera() {
+        if (pending!=null) return pending;
+        if (map!=null && map.isReady() && fitted && (manual || following)) {
+            try {
+                MapStatus view=map.cameraStatus();
+                if (!following && anchor.equals(view.targetScreen) && view.target!=null)
+                    return new Camera(savedCamera,view,view.target);
+                GeoPoint center=following ? current : map.coordinateAt(anchor);
+                return new Camera(savedCamera,view,new LatLng(center.latitude,center.longitude));
+            } catch (LocationProblem problem) { failure.accept(problem); }
+        }
+        return new Camera(savedCamera,null,null);
+    }
+
+    void open(Camera prior) {
+        if (prior!=null) {
+            savedCamera=prior.home;
+            if (prior.view!=null) pending=prior;
+        }
         try {
             for (int i=0;i<track.measured;i++) {
                 InspectorTrack.Repeat group = track.repeatedAt(i,false);
@@ -54,7 +85,7 @@ final class InspectorTrackMap extends FrameLayout {
             }
             current = points.get(0);
             map = host.beginTrackReview(this);
-            if (map.isReady()) savedCamera = map.cameraStatus();
+            if (map.isReady() && savedCamera==null) savedCamera = map.cameraStatus();
             map.clearLocation();
             for (String id : map.objects.identifiers()) {
                 Overlay item = map.objects.providerObject(id);
@@ -104,8 +135,13 @@ final class InspectorTrackMap extends FrameLayout {
         if (map != null && savedCamera == null) savedCamera = map.cameraStatus();
         fitIfNeeded();
     }
-    void onCameraChanged() { trace.reproject(); }
+    void onCameraChanged(boolean finished) {
+        trace.reproject();
+        if (finished && manual && active) trace.checkGestureEnd();
+    }
     void onCameraGesture() {
+        manual = true;
+        pending = null;
         checkOverview = false;
         trace.stopChecking();
         if (following) { following = false; gesture.run(); }
@@ -127,6 +163,8 @@ final class InspectorTrackMap extends FrameLayout {
     }
 
     void overview() {
+        manual = false;
+        pending = null;
         following = false;
         fitted = false;
         fitIfNeeded();
@@ -164,6 +202,16 @@ final class InspectorTrackMap extends FrameLayout {
             map.layers.scalePosition(new Point(viewport.left+host.ui.dp(16),
                     Math.max(0,viewport.bottom-host.ui.dp(landscape ? 53 : 28))));
             anchor.set(framing.available.centerX(), framing.available.centerY());
+            if (pending!=null) {
+                Camera previous=pending;
+                pending=null;
+                manual=!following;
+                map.cameraStatus(new MapStatus.Builder(previous.view)
+                        .target(previous.center)
+                        .targetScreen(new Point(anchor)).build(),0);
+                trace.awaitCamera();
+                return;
+            }
             MapStatus camera = map.cameraStatus();
             if (camera.rotate != 0 || camera.overlook != 0)
                 map.cameraStatus(new MapStatus.Builder(camera).rotate(0).overlook(0).build(),0);
@@ -179,7 +227,8 @@ final class InspectorTrackMap extends FrameLayout {
     void follow(boolean enabled) {
         checkOverview = false;
         following = enabled;
-        if (enabled && map != null && map.isReady()) {
+        if (enabled) manual=false;
+        if (enabled && fitted && map != null && map.isReady()) {
             try {
                 map.moveCamera(current,null,anchor,false);
                 trace.awaitCamera();
@@ -313,10 +362,26 @@ final class InspectorTrackMap extends FrameLayout {
 
         void reproject() { dirty = true; postInvalidateOnAnimation(); }
 
-        // After borrowing the map, setMapStatus can finish before its projection changes.
-        // Validate one SDK anchor, never all observations, while waiting for that transform.
-        private final Runnable verify = this::verifyCamera;
         private int checksLeft;
+
+        // A gesture finish can precede the last SDK transform. Verify one cached
+        // observation after settling, without hiding the trace or polling idle maps.
+        private final Runnable settled = () -> {
+            if (!active || !manual || dirty || !fitted || checksLeft!=0 || map==null || !map.isReady()) return;
+            try {
+                Point now=map.screenPosition(points.get(index));
+                if (now!=null && !now.equals(projected[index])) reproject();
+            } catch (LocationProblem problem) { failure.accept(problem); }
+        };
+        void checkGestureEnd() {
+            removeCallbacks(settled);
+            postOnAnimation(settled);
+            // The render thread may still be applying the inertial pan on the next frame.
+            postOnAnimationDelayed(settled,300);
+        }
+
+        // Validate a single anchor while a newly borrowed map applies its camera.
+        private final Runnable verify = this::verifyCamera;
 
         void awaitCamera() {
             stopChecking();
@@ -327,6 +392,7 @@ final class InspectorTrackMap extends FrameLayout {
 
         void stopChecking() {
             removeCallbacks(verify);
+            removeCallbacks(settled);
             checksLeft = 0;
         }
 

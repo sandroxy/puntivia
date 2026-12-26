@@ -372,7 +372,7 @@
 "map_groups_count" = "Clusters";
 "map_area_m2" = "Area (m²)";
 "map_contains" = "Contains point";
-"map_finish_trace" = "Trace finished";
+"map_finish_trace" = "Track animation finished";
 "map_run_trace" = "Play reference trajectory";
 "map_heat_toggle" = "Show reference heatmap";
 
@@ -1202,7 +1202,7 @@
 "samples_hint" = "Explore capabilities beyond everyday workflows";
 "sample_cluster" = "Point clustering";
 "sample_heat" = "Heatmap";
-"sample_trace" = "Trace playback";
+"sample_trace" = "SDK track animation";
 "sample_projection" = "Coordinate projection";
 "sample_favorites" = "SDK favorites";
 "sample_query" = "Specialized queries";
@@ -1362,7 +1362,7 @@
 
 "sample_heat_hint" = "Visualize the density of sample points";
 
-"sample_trace_hint" = "Play a generated path to inspect its animation";
+"sample_trace_hint" = "Animate a sample path without using location history";
 
 "sample_projection_hint" = "Project a location into BD-09MC metre coordinates";
 

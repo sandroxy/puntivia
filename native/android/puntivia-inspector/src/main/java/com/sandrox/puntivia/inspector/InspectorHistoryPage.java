@@ -16,7 +16,8 @@ final class InspectorHistoryPage {
     private Reader current;
     private InspectorViews renderedUI;
     private boolean renderedConsent;
-    private InspectorHistoryDatabase.Record selected,selectedRequest;
+    private InspectorHistoryDatabase.Record selected;
+    InspectorHistoryDatabase.Record selectedRequest;
     InspectorHistoryPage(PuntiviaInspectorActivity host,InspectorTools tools,InspectorToolLayout layout){
         this.host=host;this.tools=tools;this.layout=layout;text=new InspectorHistoryText(host);detail=new InspectorHistoryDetail(host,tools,layout);
     }

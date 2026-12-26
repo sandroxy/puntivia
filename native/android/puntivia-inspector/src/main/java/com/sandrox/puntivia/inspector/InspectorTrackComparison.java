@@ -194,6 +194,41 @@ final class InspectorTrackComparison extends LinearLayout {
         return button;
     }
 
+    /** Only immutable inputs and results cross a configuration change, never the running worker. */
+    static final class Selection {
+        final InspectorTrackProcessing data;
+        final InspectorTrackLine line;
+        final Layer layer, savedLayer;
+        final int point;
+        final boolean tuning, finish;
+        final double requested;
+        Selection(InspectorTrackComparison view) {
+            data=view.data;
+            line=view.line;
+            layer=view.layer;
+            savedLayer=view.savedLayer;
+            point=view.point;
+            tuning=view.tuning;
+            finish=view.finishRequested;
+            requested=view.requested;
+        }
+    }
+
+    void restore(Selection selection,boolean visible) {
+        point=selection.point;
+        line=selection.line;
+        layer=selection.layer;
+        savedLayer=selection.savedLayer;
+        tuning=selection.tuning;
+        if (line!=null) engine=new InspectorTrackLine.Engine(line.source,data.track);
+        if (!visible) return;
+        update();
+        if (line!=null && tuning && selection.requested!=line.tolerance) {
+            adjust(selection.requested);
+            finishRequested=selection.finish;
+        }
+    }
+
     InspectorTrackProcessing data() { return data; }
     int point() { return point; }
     void enter(int i) { point=i; update(); }

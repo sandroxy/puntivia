@@ -394,6 +394,32 @@ final class InspectorTools {
         update();
     }
     boolean atRoot() { return path.isEmpty(); }
+    static final class RequestPath {
+        private final InspectorHistoryDatabase.Record request;
+        private final Deque<Page> path;
+        private final EnumMap<Page,InspectorToolSurface.ReadingPosition> positions;
+        private final InspectorHistoryQuery.Position history, requests;
+        RequestPath(InspectorTools tools) {
+            tools.rememberScroll();
+            request=tools.historyPage.selectedRequest;
+            path=new ArrayDeque<>(tools.path);
+            positions=new EnumMap<>(tools.positions);
+            history=new InspectorHistoryQuery.Position(tools.host.history.all);
+            requests=new InspectorHistoryQuery.Position(tools.host.history.requests());
+        }
+        void restore(InspectorTools tools) {
+            history.restore(tools.host.history.all);
+            requests.restore(tools.host.history.requests());
+            tools.historyPage.selectedRequest=request;
+            tools.path.clear();
+            tools.path.addAll(path);
+            tools.positions.clear();
+            tools.positions.putAll(positions);
+            tools.page=Page.HISTORY_REQUEST;
+            tools.navigate(tools.page,false);
+        }
+    }
+
     void rememberScroll() {
         positions.put(page, layout.surface.position());
         pendingInputs = new HashMap<>();

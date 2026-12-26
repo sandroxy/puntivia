@@ -260,6 +260,24 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         for (InspectorTools section : sections) section.open(section.page);
         ui.select(selectedTab, selectedTab == 0 && !mapPage);
         accessChanges = runtime.observeAccess(stateNow -> refresh());
+        Object retained=getLastNonConfigurationInstance();
+        if (retained instanceof RetainedReview) {
+            RetainedReview review=(RetainedReview)retained;
+            InspectorTrackPlayer.Session session=review.session;
+            review.session=null;
+            if (session!=null && !mapPage && runtime.hasConsent()) session.restore(this);
+        }
+    }
+
+    // Configuration changes only. Request snapshots must never enter a saved-state bundle.
+    private static final class RetainedReview {
+        InspectorTrackPlayer.Session session;
+        RetainedReview(InspectorTrackPlayer player) { session=new InspectorTrackPlayer.Session(player); }
+    }
+    @Override public Object onRetainNonConfigurationInstance() {
+        if (trackPlayer!=null && trackPlayer.isShowing() && runtime.hasConsent())
+            return new RetainedReview(trackPlayer);
+        return super.onRetainNonConfigurationInstance();
     }
 
     private InspectorGlassOwner glassOwner;
@@ -884,7 +902,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                 map.events.setListener(new MapEvents.Listener() {
                     @Override public void onCamera(MapEvents.Phase phase, MapStatus status, Integer reason) {
                         if (phase == MapEvents.Phase.START) return;
-                        if (reviewMap != null) { reviewMap.onCameraChanged(); return; }
+                        if (reviewMap != null) { reviewMap.onCameraChanged(phase==MapEvents.Phase.FINISH); return; }
                         if (drawing != null && drawing.inserting()) ui.insertionGuide.postInvalidateOnAnimation();
                         updateCompass(status, phase == MapEvents.Phase.FINISH);
                         if (!mapWorkspaces.isEmpty())
