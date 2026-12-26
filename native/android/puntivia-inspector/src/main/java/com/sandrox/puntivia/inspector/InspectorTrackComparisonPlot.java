@@ -21,6 +21,7 @@ final class InspectorTrackComparisonPlot extends View {
     private final IntConsumer choose;
     private InspectorTrackProcessing data;
     private int point;
+    final InspectorLinePlot vertices;
     private boolean dirty=true,tracking;
     private float width,a,b;
 
@@ -32,6 +33,7 @@ final class InspectorTrackComparisonPlot extends View {
         teal=InspectorTrackPlot.tint(u,Filter.SAME);
         warm=InspectorTrackPlot.tint(u,Filter.CHANGED);
         canvas=u.canvas;
+        vertices=new InspectorLinePlot(blue,teal,canvas);
         d=getResources().getDisplayMetrics().density;
         paint.setStrokeCap(Paint.Cap.ROUND);
         setFocusable(true);
@@ -148,6 +150,7 @@ final class InspectorTrackComparisonPlot extends View {
         if (solid) { paint.setColor(color); c.drawCircle(p,y,2,paint); }
     }
     @Override protected void onDraw(Canvas c) {
+        if (vertices.draw(this,c,width,d,point)) return;
         if (dirty) build();
         float p=x(point);
         int ink=data.effects[point]==Effect.KEPT ? teal : warm;

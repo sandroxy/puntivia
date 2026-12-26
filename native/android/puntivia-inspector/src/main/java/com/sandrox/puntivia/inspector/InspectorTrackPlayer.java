@@ -275,6 +275,13 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
                             if (seek) sample(point);
                             surface.processing(data,layer,point);
                         },this::editRules,this::decision);
+                comparison.chooseMethod=this::chooseMethod;
+                comparison.input=this::editTolerance;
+                comparison.failure=this::report;
+                comparison.drawLine=(line,layer,point,seek)->{
+                    if (seek) sample(point);
+                    surface.simplify(line,layer,point);
+                };
             } catch (LocationProblem problem) {
                 selectMode(mode);
                 report(problem);
@@ -287,6 +294,7 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
         selectMode(mode);
         controls.setVisibility(mode==0 ? View.VISIBLE : View.INVISIBLE);
         analysis.setVisibility(mode==1 ? View.VISIBLE : View.INVISIBLE);
+        if (comparison!=null && mode!=2) comparison.suspend();
         if (comparison!=null) comparison.setVisibility(mode==2 ? View.VISIBLE : View.INVISIBLE);
         int anchor=estimated ? index+1 : index;
         // Keep the inspected point independent of the paused replay clock.
@@ -297,6 +305,50 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
         } else surface.compare(null);
     }
 
+    private void chooseMethod() {
+        InspectorSheet sheet=new InspectorSheet(u,u.s(pv_track_method));
+        InspectorTrackProcessing data=comparison.data();
+        String prefix=u.s(pv_track_line)+" · ";
+        String[] names=data.rules.count()>0 ?
+                new String[]{u.s(pv_track_rule_view),prefix+u.s(pv_track_line_raw),prefix+u.s(pv_track_line_result)} :
+                new String[]{u.s(pv_track_rule_view),prefix+u.s(pv_track_line_raw)};
+        InspectorChoiceOptions choices=new InspectorChoiceOptions(new InspectorToolLayout(u,u.toolPages[1]),names,
+                new String[]{"trackRuleView","trackLineRaw","trackLineResult"},
+                new String[]{u.s(pv_track_rule_hint),u.s(pv_track_line_hint),u.s(data.meters==null ? pv_track_line_none : pv_track_line_post_hint)},
+                comparison.methodIndex(),index->{
+                    sheet.dialog.dismiss();
+                    comparison.switchMethod(index);
+                });
+        if (names.length>2 && data.meters==null) {
+            View option=choices.findViewWithTag("puntivia.trackLineResult");
+            option.setEnabled(false);
+            option.setAlpha(.55f);
+        }
+        sheet.content.addView(choices);
+        presentSheet(sheet);
+    }
+
+    private void editTolerance(double value) {
+        InspectorSheet sheet=new InspectorSheet(u,u.s(pv_track_line_exact));
+        InspectorInputField field=new InspectorInputField(u,u.s(pv_track_line_tolerance),"0")
+                .number(true,false,"m").helper(u.s(pv_track_line_explanation))
+                .validation(text->!text.trim().isEmpty() && InspectorTrackProcessing.Rule.ACCURACY.accepts(text) ?
+                        null : u.s(pv_track_line_invalid));
+        field.edit.setTag("puntivia.trackToleranceValue");
+        field.edit.setText(InspectorLineTolerance.decimal(value));
+        field.setPadding(0,0,0,u.dp(16));
+        sheet.content.addView(field,new LinearLayout.LayoutParams(-1,-2));
+        TextView save=u.button(pv_apply,"trackApplyTolerance",()->{
+            if (!field.validate()) return;
+            double meters=Double.parseDouble(field.edit.getText().toString().trim());
+            sheet.dialog.dismiss();
+            comparison.adjust(meters);
+        });
+        InspectorActionButton.style(save,u,true,false,10,InspectorActionButton.Elevation.ON_FACE);
+        sheet.content.addView(save,new LinearLayout.LayoutParams(-1,u.dp(48)));
+        presentSheet(sheet);
+    }
+
     private void editRules() {
         InspectorSheet sheet=new InspectorSheet(u,u.s(pv_track_rules));
         sheet.readingTitle(u.s(pv_track_rules),null,true);
@@ -305,8 +357,10 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
     }
 
     private void decision() {
-        InspectorSheet sheet=new InspectorSheet(u,u.s(pv_track_processing_info));
-        reportSheet(sheet).processing(new InspectorTrackRules(host,comparison.data()),comparison.point());
+        InspectorTrackLine line=comparison.line();
+        InspectorSheet sheet=new InspectorSheet(u,u.s(line==null ? pv_track_processing_info : pv_track_line_inspect));
+        if (line!=null) reportSheet(sheet).vertices(line,comparison.data(),comparison.point());
+        else reportSheet(sheet).processing(new InspectorTrackRules(host,comparison.data()),comparison.point());
         presentSheet(sheet);
     }
 
@@ -546,6 +600,7 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
         if (details != null) details.dismiss();
         if (withdrawal != null) withdrawal.close();
         if (modes != null) modes.close();
+        if (comparison!=null) comparison.close();
         if (surface != null) surface.close();
         if (host.trackPlayer == this) host.trackPlayer = null;
         super.onStop();

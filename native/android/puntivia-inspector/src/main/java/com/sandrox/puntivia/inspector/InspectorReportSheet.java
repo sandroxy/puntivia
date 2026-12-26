@@ -29,7 +29,8 @@ final class InspectorReportSheet {
     private final int etch;
     private Runnable back;
     private Span focus;
-    private boolean entire, processing;
+    private boolean entire;
+    private int focusTitle=pv_track_report_pair;
     private int page;
 
     InspectorReportSheet(PuntiviaInspectorActivity host,InspectorTrack track,InspectorSheet sheet,IntConsumer reveal) {
@@ -71,9 +72,36 @@ final class InspectorReportSheet {
         sheet.content.removeAllViews();
         sheet.readingTitle(u.s(pv_track_processing_info),null,true);
         focus=rules.scope(point);
-        processing=true;
+        focusTitle=pv_track_processing_info;
         rules.readings(point,text -> line(text,15,etch,true),text -> line(text,14,u.ink,false),
                 text -> line(text,14,u.sub,false),() -> traceButton(() -> processing(rules,point)));
+    }
+
+    void vertices(InspectorTrackLine geometry,InspectorTrackProcessing data,int i) {
+        sheet.content.removeAllViews();
+        focusTitle=pv_track_line_inspect;
+        sheet.readingTitle(u.s(focusTitle),null,true);
+        InspectorTrackLine.Span span=geometry.spans[i];
+        focus=new Span(track.stops.get(span==null ? i : span.start).report,track.stops.get(span==null ? i : span.end).report);
+        int state=geometry.source.rank[i]<0 ? pv_track_line_outside : !geometry.kept[i] ? pv_track_line_skipped :
+                span==null ? pv_track_line_isolated : pv_track_line_kept;
+        line(u.s(pv_track_report_point,i+1)+"   ·   "+u.s(state),15,etch,true);
+        line(u.s(track.receiptTimeline ? pv_track_received : pv_track_sampled)+"    "+
+                history.date(track.stops.get(i).timeMs,true),14,u.ink,false);
+        if (span!=null) line(u.s(pv_track_line_span)+"    "+(span.start+1)+" → "+(span.end+1)+"    ·    "+
+                u.s(pv_track_line_omitted,span.skipped),14,u.ink,false);
+        line(u.s(pv_track_line_guide),14,u.sub,false);
+        traceButton(()->vertices(geometry,data,i));
+        line(u.s(pv_track_line_base)+"   ·   "+u.s(geometry.source.processed ? pv_track_line_result : pv_track_line_raw),15,etch,true);
+        line(u.s(pv_track_line_tolerance)+"    "+InspectorLineTolerance.decimal(geometry.tolerance)+" m",14,u.ink,false);
+        line(u.s(pv_track_line_count)+"    "+geometry.source.count+" → "+geometry.count,14,u.ink,false);
+        line(u.s(pv_track_segments)+"    "+geometry.source.sections,14,u.ink,false);
+        line(u.s(pv_track_singles)+"    "+(geometry.groups.size()-geometry.source.sections),14,u.ink,false);
+        line(u.s(pv_track_line_raw)+"    "+InspectorTrackAnalysis.distance(data.track.distanceMeters)+"    ·    "+
+                interval(track.playback.durationMs),14,u.ink,false);
+        if (track.receiptTimeline) line(u.s(pv_track_line_receipts),14,u.sub,false);
+        line(u.s(pv_track_line_order),14,u.sub,false);
+        line(u.s(pv_track_line_repeat),14,u.sub,false);
     }
 
     private void traceButton(Runnable restore) {
@@ -118,7 +146,7 @@ final class InspectorReportSheet {
                 entire = !entire;
                 turn(entire ? (focus.first-1)/PAGE_SIZE : 0);
             });
-            change.setText(entire ? u.s(focus.count()==1 ? pv_track_point_selected : processing ? pv_track_processing_info : pv_track_report_pair) : u.s(pv_track_report_all)+" · "+reports.all.count());
+            change.setText(entire ? u.s(focus.count()==1 ? pv_track_point_selected : focusTitle) : u.s(pv_track_report_all)+" · "+reports.all.count());
             change.setMaxWidth(u.context.getResources().getDisplayMetrics().widthPixels/2);
             change.setTextSize(13);
             change.setMinHeight(u.dp(44));

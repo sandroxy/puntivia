@@ -9,7 +9,22 @@ import UIKit
     private(set) var data: Data
     private(set) var point = 0
     private(set) var mode: Data.Layer = .overlay
-    private let before = UILabel(), after = UILabel(), original = UILabel(), result = UILabel()
+    private let method = UIButton(type:.system)
+    private let caption: InspectorTrackMetricTitle
+    private let tolerance: InspectorLineTolerance
+    private let reset = InspectorActionButton(primary:false,onFace:true)
+    private let exact = InspectorActionButton(primary:false,onFace:true)
+    private let done = InspectorActionButton(primary:false,onFace:true)
+    private var tuning = false, finishRequested = false
+    private var calculation: Task<Void,Never>?
+    private var engine: InspectorTrackLine.Engine?
+    private var savedLayer: Data.Layer = .overlay
+    private(set) var line: InspectorTrackLine?
+    var chooseMethod: (() -> Void)?
+    var input: ((Double) -> Void)?
+    var failure: ((Error) -> Void)?
+    var drawLine: ((InspectorTrackLine,Data.Layer,Int,Bool) -> Void)?
+    private let after = UILabel(), original = UILabel(), result = UILabel()
     private let arrow = UIImageView(image:UIImage(systemName:"arrow.right",withConfiguration:UIImage.SymbolConfiguration(pointSize:16,weight:.medium)))
     private let plot: Plot
     private let evidence = UIButton(type:.system)
@@ -29,6 +44,8 @@ import UIKit
         self.data = data
         self.t = t
         history = InspectorHistoryText(t:t)
+        caption = InspectorTrackMetricTitle(count:data.track.measured,t:t)
+        tolerance = InspectorLineTolerance(t)
         plot = Plot(data,t:t)
         super.init(frame:.zero)
         func label(_ view: UILabel,_ size: CGFloat, _ ink: UIColor, _ align: NSTextAlignment) {
@@ -38,8 +55,12 @@ import UIKit
             view.textColor = ink
             view.textAlignment = align
         }
-        for item in [before,after,original,result,arrow,plot,evidence,rule,underline] { addSubview(item) }
-        label(before,12,Plot.blue,.left)
+        for item in [method,after,original,result,arrow,plot,evidence,rule,underline,tolerance] { addSubview(item) }
+        caption.fixedReference = true
+        method.addSubview(caption)
+        method.accessibilityIdentifier = "puntivia.trackMethod"
+        method.addAction(UIAction { [weak self] _ in self?.chooseMethod?() },for:.touchUpInside)
+        tolerance.adjust = { [weak self] in self?.adjust($0) }
         label(after,12,Plot.result,.right)
         label(original,26,.pvInk,.left)
         label(result,26,Plot.result,.right)
@@ -90,9 +111,22 @@ import UIKit
         }
         button(previous,"ProcessPrevious","track_previous","backward.end.fill") { $0.select($0.point-1) }
         button(nextPoint,"ProcessNext","track_next","forward.end.fill") { $0.select($0.point+1) }
-        button(rules,"Rules","track_rules",nil) { $0.configure?() }
+        button(reset,"LineReset","track_line_zero",nil) { $0.adjust(0) }
+        button(exact,"LineExact","track_line_exact",nil) { $0.input?($0.tolerance.value) }
+        button(done,"LineDone","track_line_done",nil) { panel in
+            if panel.calculation == nil { panel.tune(false) }
+            else { panel.finishRequested = true }
+        }
+        for (button,key) in [(reset,"track_line_zero"),(exact,"track_line_exact"),(done,"track_line_done")] {
+            button.setTitle(t(key),for:.normal)
+        }
+        button(rules,"Rules","track_rules",nil) { panel in
+            if panel.line != nil { panel.tune(true) } else { panel.configure?() }
+        }
         button(jump,"Change","track_next_change",nil) { panel in
-            if let i = panel.data.nextChange(after:panel.point) { panel.select(i) }
+            if let line = panel.line {
+                if let i = line.nextChange(after:panel.point) { panel.select(i) }
+            } else if let i = panel.data.nextChange(after:panel.point) { panel.select(i) }
         }
     }
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -100,10 +134,15 @@ import UIKit
     override func layoutSubviews() {
         super.layoutSubviews()
         let w = bounds.width, half = max(0,w/2-14)
-        before.frame = CGRect(x:0,y:0,width:half,height:17)
+        method.frame = CGRect(x:0,y:0,width:half+10,height:48)
+        caption.frame = CGRect(x:0,y:0,width:half+10,height:21)
+        tolerance.frame = CGRect(x:0,y:114,width:w,height:88)
+        for (i,button) in [reset,exact,done].enumerated() {
+            button.frame = CGRect(x:(w+8)*CGFloat(i)/3,y:206,width:(w-16)/3,height:48)
+        }
         after.frame = CGRect(x:w-half,y:0,width:half,height:17)
-        original.frame = CGRect(x:0,y:17,width:half,height:31)
-        result.frame = CGRect(x:w-half,y:17,width:half,height:31)
+        original.frame = CGRect(x:0,y:20,width:half,height:29)
+        result.frame = CGRect(x:w-half,y:20,width:half,height:29)
         arrow.frame = CGRect(x:half,y:14,width:28,height:26)
         plot.frame = CGRect(x:0,y:48,width:w,height:66)
         evidence.frame = CGRect(x:0,y:114,width:w,height:44)
@@ -120,7 +159,9 @@ import UIKit
         jump.frame = CGRect(x:w-56-slot,y:206,width:slot,height:48)
         nextPoint.frame = CGRect(x:w-48,y:206,width:48,height:48)
         // Fit both actions together. Only break between the label and its count.
-        let captions = [[t("track_rules"),String(data.rules.count)],[t("track_changes"),String(data.changes.count)]]
+        let captions = line.map { [[t("track_line_limit"),InspectorLineTolerance.caption($0.tolerance)],
+            [t("track_changes"),String($0.shortcuts.count)]] }
+            ?? [[t("track_rules"),String(data.rules.count)],[t("track_changes"),String(data.changes.count)]]
         func fits(_ font: UIFont,_ lines: [String]) -> Bool {
             lines.allSatisfy { ($0 as NSString).size(withAttributes:[.font:font]).width <= slot-11 }
         }
@@ -154,9 +195,106 @@ import UIKit
         }
     }
 
+    var methodIndex: Int { line.map { $0.source.processed ? 2 : 1 } ?? 0 }
+
+    func switchMethod(_ index: Int) {
+        guard index != methodIndex else { return }
+        suspend()
+        if line == nil { savedLayer = mode }
+        engine = nil
+        line = nil
+        if index != 0 {
+            let source = InspectorLineSource(data,processed:index == 2)
+            line = InspectorTrackLine(source)
+            engine = .init(source,coordinates:data.track.stops.map(\.coordinate))
+            mode = .overlay
+            tuning = source.adjustable
+        } else { mode = savedLayer; tuning = false }
+        update()
+    }
+
+    private func cancelPending() {
+        finishRequested = false
+        calculation?.cancel()
+        calculation = nil
+    }
+
+    func suspend() {
+        cancelPending()
+        if let line {
+            tolerance.display(line.tolerance,pending:false)
+            reset.isEnabled = line.tolerance > 0
+        }
+    }
+
+    private func tune(_ open: Bool) {
+        if open && !tuning && mode == .original { show(.overlay) }
+        tuning = open
+        for item in [evidence,rule,underline,previous,rules,jump,nextPoint]+tabs { item.isHidden = open }
+        for item in [tolerance,reset,exact,done] { item.isHidden = !open }
+        rules.isEnabled = line?.source.adjustable ?? true
+        if let line {
+            tolerance.display(line.tolerance,pending:false)
+            reset.isEnabled = line.tolerance > 0
+        }
+    }
+
+    func adjust(_ value: Double) {
+        guard value.isFinite, value >= 0, let engine, let line, value != tolerance.value else { return }
+        cancelPending()
+        guard value != line.tolerance else { suspend(); return }
+        tolerance.display(value,pending:true)
+        reset.isEnabled = value > 0
+        calculation = Task { [weak self] in
+            do {
+                let result = try await engine.render(value)
+                guard !Task.isCancelled, let self else { return }
+                let same = result.matches(self.line)
+                self.line = result
+                self.calculation = nil
+                if self.finishRequested {
+                    self.tuning = false
+                    self.finishRequested = false
+                    self.update()
+                } else if same {
+                    self.tolerance.display(value,pending:false)
+                    self.rules.accessibilityValue = InspectorLineTolerance.decimal(value)+" m"
+                    self.setNeedsLayout()
+                } else { self.update() }
+            } catch {
+                guard !Task.isCancelled, let self else { return }
+                self.suspend()
+                self.update()
+                self.failure?(error)
+            }
+        }
+    }
+
     private func update() {
         let track = data.track
-        before.text = String(format:t("track_before_count"),track.measured)
+        let title = t(line == nil ? "track_rule_view" : "track_line")
+        let context = line.map { t($0.source.processed ? "track_line_result_short" : "track_line_raw_short") }
+            ?? String(format:t("track_rule_total"),track.measured)
+        caption.show(title,context,compact:t(line == nil ? "track_rule_short" : "track_line_short"))
+        method.accessibilityLabel = t("track_method")+" · "+title+" · "+context
+        rules.accessibilityIdentifier = line == nil ? "puntivia.trackRules" : "puntivia.trackAdjust"
+        rules.accessibilityLabel = t(line == nil ? "track_rules" : "track_line_tolerance")
+        for (i,tab) in tabs.enumerated() {
+            let labels = line == nil ? ["track_before","track_overlay","track_after"] : ["track_line_full","track_overlay","track_line_reduced"]
+            tab.setTitle(t(labels[i]),for:.normal)
+        }
+        tune(tuning && line != nil)
+        if let line {
+            let count = line.source.count
+            after.text = count > 0 ? t("track_line_less")+"  "+InspectorTrackAnalysis.percent(Double(count-line.count)/Double(count)) : t("track_no_survivors")
+            original.text = String(count)
+            result.text = String(line.count)
+            result.font = .monospacedDigitSystemFont(ofSize:26,weight:.medium)
+            rules.accessibilityValue = InspectorLineTolerance.decimal(line.tolerance)+" m"
+            jump.accessibilityValue = String(line.shortcuts.count)
+            show(mode)
+            return
+        }
         after.text = String(format:t("track_after_count"),data.retained)
         original.text = InspectorTrackAnalysis.distance(data.originalMeters)
         result.text = data.meters.map(InspectorTrackAnalysis.distance) ?? t(data.retained == 0 ? "track_no_survivors" : "track_no_links")
@@ -192,12 +330,26 @@ import UIKit
         number.text = String(format:t("track_report_point"),point+1)
         reason.text = t(effect == .kept && data.unchecked(point) ? "track_no_time_test" : effect.key)
         reason.textColor = effect == .kept ? .pvInk : Plot.change
+        if let line {
+            let span = line.spans[point]
+            let skipped = span.map(line.skipped) ?? 0
+            if let span { number.text = "\(span.lowerBound+1) → \(span.upperBound+1)" }
+            reason.text = skipped > 0 ? String(format:t("track_line_omitted"),skipped) :
+                t(line.source.rank[point] < 0 ? "track_line_outside" : span == nil ? "track_line_isolated" : "track_line_kept")
+            reason.textColor = skipped > 0 ? Plot.result : .pvInk
+            jump.isEnabled = !line.shortcuts.isEmpty && !(line.shortcuts.count == 1 && line.shortcuts.first == span?.upperBound)
+            if skipped > 0, !line.kept[point] {
+                number.text = String(format:t("track_report_point"),point+1)
+            }
+        }
         reading.text = history.readingTime(stop.timeMs,precise:true)
         let spoken = [number.text!,reason.text!,reading.text!].joined(separator:" · ")
-        evidence.accessibilityLabel = t("track_processing_info")
+        evidence.accessibilityLabel = t(line == nil ? "track_processing_info" : "track_line_inspect")
+        plot.accessibilityLabel = t(line == nil ? "track_comparison_plot" : "track_line_plot")
         evidence.accessibilityValue = spoken
         plot.accessibilityValue = spoken
+        plot.vertices.display(line)
         plot.display(data,point:point)
-        change?(data,mode,point,seek)
+        if let line { drawLine?(line,mode,point,seek) } else { change?(data,mode,point,seek) }
     }
 }

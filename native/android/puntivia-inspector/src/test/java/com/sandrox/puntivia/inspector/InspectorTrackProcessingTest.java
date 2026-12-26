@@ -148,4 +148,65 @@ public final class InspectorTrackProcessingTest {
         assertEquals(2,result.nearest(2));
         assertThrows(LocationProblem.class,()->new InspectorTrackProcessing(read("0 1000")));
     }
+
+    @Test public void lineRespectsReceiptOnlySectionsAndCoincidentIndices() {
+        InspectorTrack track=read("0 -","0 -",".0001 -","gap",".0001 -",".0002 -",".0003 -");
+        var data=new InspectorTrackProcessing(track);
+        var source=new InspectorTrackLine.Source(data,false);
+        var engine=new InspectorTrackLine.Engine(source,track);
+        assertEquals(0,data.timedEdges);
+        var line=engine.render(1);
+        assertEquals(4,line.count);
+        assertArrayEquals(new int[]{0,2},line.groups.get(0));
+        assertArrayEquals(new int[]{3,5},line.groups.get(1));
+        assertEquals(1,line.spans[1].skipped);
+        assertEquals(5,line.nextChange(1));
+        assertEquals(2,line.nextChange(5));
+        assertEquals(6,engine.render(0).count);
+        assertEquals(track.measured,source.count);
+    }
+
+    @Test public void lineUsesFinalRuleLinksAndNeverRecountsRuleExclusions() {
+        InspectorTrack track=read("0 0 1",".002 1000 1",".00001 2000 1",".00002 3000 1",".00003 4000 60",
+                ".00004 5000 2",".00005 6000 2",".00006 12000 2");
+        var data=new InspectorTrackProcessing(track,new Rules("3","20","5"));
+        var source=new InspectorTrackLine.Source(data,true);
+        assertArrayEquals(new int[]{0,2,3},source.groups.get(0));
+        assertEquals(6,source.count);
+        assertEquals(2,source.sections);
+        assertEquals(1,source.groups.size()-source.sections);
+        var line=new InspectorTrackLine.Engine(source,track).render(5);
+        assertEquals(5,line.count);
+        assertEquals(1,line.spans[2].skipped);
+        assertNull(line.spans[1]);
+        assertNull(line.spans[4]);
+        assertTrue(line.kept[7]);
+        assertNull(line.spans[7]);
+        assertEquals(2,data.sections);
+        assertEquals(8,new InspectorTrackLine.Source(data,false).count);
+    }
+
+    @Test public void denseLoopsKeepOrderWhenToleranceReverses() {
+        var reader=new InspectorTrack.Reader(1000);
+        for (int i=0;i<1000;i++) {
+            double t=(i%100)/100.0*Math.PI*2;
+            Map<String,String> f=new HashMap<>();
+            f.put("session","watch"); f.put("attempt","1"); f.put("sequence",String.valueOf(i+1));
+            f.put("coordinateSystem","wgs84"); f.put("latitude",Double.toString(35+Math.sin(t)*.001));
+            f.put("longitude",Double.toString(110+Math.sin(2*t)*.001));
+            reader.accept(new InspectorHistoryDatabase.Record("r"+i,1000+i*10L,"fixAccepted",
+                    f,Collections.emptyMap(),Collections.emptyMap()));
+        }
+        var track=reader.finish();
+        var source=new InspectorTrackLine.Source(new InspectorTrackProcessing(track),false);
+        var engine=new InspectorTrackLine.Engine(source,track);
+        var tight=engine.render(.5);
+        var loose=engine.render(8);
+        assertArrayEquals(tight.groups.get(0),engine.render(.5).groups.get(0));
+        assertTrue(loose.count<tight.count && loose.count>40);
+        for (int i : loose.groups.get(0)) assertTrue(tight.kept[i]);
+        assertEquals(0,loose.groups.get(0)[0]);
+        assertEquals(999,loose.groups.get(0)[loose.count-1]);
+        assertArrayEquals(source.groups.get(0),engine.render(0).groups.get(0));
+    }
 }

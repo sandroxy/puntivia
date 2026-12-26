@@ -11,6 +11,7 @@ import UIKit
     var choose: ((Int) -> Void)?
     private let upper = UIBezierPath(), lower = UIBezierPath(), accent = UIBezierPath()
     private let first = UIBezierPath(), last = UIBezierPath(), cuts = UIBezierPath(), holes = UIBezierPath()
+    let vertices = InspectorLinePlot()
     private var cached = CGSize.zero
     private let inset: CGFloat = 9
     private var width: CGFloat { max(1,bounds.width-2*inset) }
@@ -108,6 +109,7 @@ import UIKit
 
     override func draw(_ rect: CGRect) {
         guard let c = UIGraphicsGetCurrentContext(), width > 1 else { return }
+        if vertices.draw(self,context:c,width:width,point:point) { return }
         if cached != bounds.size { build() }
         let blue = Self.blue, teal = Self.result, warm = Self.change
         let ink = data.effects[point] == .kept ? teal : warm

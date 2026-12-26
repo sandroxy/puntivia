@@ -108,42 +108,8 @@ public struct TrackAnalysis: Sendable {
         if toleranceMeters == 0 { return segments }
         return try segments.map { group -> [Int] in
             guard group.count > 2 else { return group }
-            let last = group.count - 1
-            var keep = [Bool](repeating: false, count: group.count)
-            keep[0] = true
-            keep[last] = true
-            var ranges = [(0, last)]
-            while let (left, right) = ranges.popLast() {
-                guard let split = try splitIndex(group, left: left, right: right, tolerance: toleranceMeters)
-                else { continue }
-                keep[split] = true
-                if left+1 < split { ranges.append((left, split)) }
-                if split+1 < right { ranges.append((split, right)) }
-            }
-            return group.indices.compactMap { keep[$0] ? group[$0] : nil }
+            let line = try TrackSimplifier(group.map { samples[$0].coordinate })
+            return try line.indices(toleranceMeters,cancellable:false).map { group[$0] }
         }
-    }
-
-    private func splitIndex(_ group: [Int], left: Int, right: Int, tolerance: Double) throws -> Int? {
-        let arc: GreatCircleArc
-        do {
-            arc = try GreatCircleArc(samples[group[left]].coordinate, samples[group[right]].coordinate)
-        } catch let problem as LocationProblem where problem.code == "ambiguousArc" {
-            // Opposite ends have no unique shortcut. Retain a real intermediate observation.
-            return left + (right - left) / 2
-        }
-        var furthest = 0.0, largest = tolerance, split: Int?
-        for k in (left+1)..<right {
-            let sample = samples[group[k]].coordinate
-            let station = arc.along(GreatCircleArc.Vector(sample))
-            // A replacement line must pass the observations in order, even on the same street.
-            if station.isFinite { furthest = max(furthest, station) }
-            let error = try sample.distance(to: arc.point(furthest))
-            if error > largest {
-                split = k
-                largest = error
-            }
-        }
-        return split
     }
 }

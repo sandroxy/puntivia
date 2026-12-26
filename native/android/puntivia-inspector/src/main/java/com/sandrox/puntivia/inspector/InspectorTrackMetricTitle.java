@@ -15,6 +15,7 @@ final class InspectorTrackMetricTitle extends LinearLayout {
     private final InspectorViews u;
     private final int inset;
 
+    boolean fixedReference;
     private final String widestPair, widestPoint;
     private String title = "", points = "", shortTitle;
 
@@ -65,7 +66,7 @@ final class InspectorTrackMetricTitle extends LinearLayout {
     @Override protected void onMeasure(int widthSpec,int heightSpec) {
         // Measure at fixed sizes so font hinting on the previous frame cannot move the chevron.
         int available = MeasureSpec.getSize(widthSpec)-inset;
-        String ids = points.contains("→") ? widestPair : (points.isEmpty() ? "" : widestPoint);
+        String ids = fixedReference ? points : points.contains("→") ? widestPair : (points.isEmpty() ? "" : widestPoint);
         float target = u.dp(21)/2f;
         String label = shortTitle != null && !fits(title,ids,target,available) ? shortTitle : title;
         boolean tight = !fits(label,ids,target,available);

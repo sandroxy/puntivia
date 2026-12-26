@@ -185,6 +185,7 @@ import PuntiviaLocation
     }
     private func close() {
         pause()
+        comparison?.suspend()
         withdrawal?.close()
         withdrawal = nil
         surface?.close()
@@ -329,6 +330,13 @@ import PuntiviaLocation
                     if seek { self?.sample(point) }
                     self?.surface?.processing(result,layer:layer,point:point)
                 }
+                instrument.chooseMethod = { [weak self] in self?.chooseMethod() }
+                instrument.input = { [weak self] in self?.editTolerance($0) }
+                instrument.failure = { [weak self] in self?.report($0) }
+                instrument.drawLine = { [weak self] line,layer,point,seek in
+                    if seek { self?.sample(point) }
+                    self?.surface?.simplify(line,layer:layer,point:point)
+                }
                 instrument.configure = { [weak self] in self?.editRules() }
                 instrument.inspect = { [weak self] in self?.decision() }
                 panel.addSubview(instrument)
@@ -342,6 +350,7 @@ import PuntiviaLocation
             item.isHidden = mode != 0
         }
         analysis.isHidden = mode != 1
+        if mode != 2 { comparison?.suspend() }
         comparison?.isHidden = mode != 2
         let anchor = estimated ? index+1 : index
         // Inspecting a pair can highlight a different point from the paused clock.
@@ -351,6 +360,36 @@ import PuntiviaLocation
             if prior == 2, let comparison { analysis.resume(at:comparison.point) }
             else { analysis.enter(at:anchor) }
         } else { surface?.compare(nil) }
+    }
+
+    private func chooseMethod() {
+        guard let comparison else { return }
+        let data = comparison.data, selected = comparison.methodIndex
+        var names = [t("track_rule_view"),t("track_line")+" · "+t("track_line_raw")]
+        var hints = [t("track_rule_hint"),t("track_line_hint")]
+        if data.rules.count > 0 {
+            names.append(t("track_line")+" · "+t("track_line_result"))
+            hints.append(t(data.meters == nil ? "track_line_none" : "track_line_post_hint"))
+        }
+        let sheet = InspectorSheet(t:t,title:t("track_method"),close:{ [weak self] in self?.dismiss(animated:true) }) {
+            InspectorChoiceOptions(names:names,ids:["trackRuleView","trackLineRaw","trackLineResult"],
+                index:selected,hints:hints,enabled:[true,true,data.meters != nil]) { [weak self] index in
+                self?.dismiss(animated:true)
+                comparison.switchMethod(index)
+            }
+        }
+        presentSheet(sheet,reading:true)
+    }
+
+    private func editTolerance(_ meters: Double) {
+        let t = self.t
+        let sheet = InspectorSheet(t:t,title:t("track_line_exact"),close:{ [weak self] in self?.dismiss(animated:true) }) {
+            InspectorToleranceInput(t:t,text:InspectorLineTolerance.decimal(meters)) { [weak self] value in
+                self?.dismiss(animated:true)
+                self?.comparison?.adjust(value)
+            }
+        }
+        presentSheet(sheet,reading:true)
     }
 
     private func editRules() {
@@ -368,8 +407,11 @@ import PuntiviaLocation
     private func decision() {
         guard let comparison else { return }
         let point = comparison.point, data = comparison.data
-        let sheet = InspectorReportSheet(track:track,pair:nil,evidence:data.scope(at:point),
-            comparisonTitle:"track_processing_info",readings:data.readings(at:point,t:t),journal:journal,t:t,
+        let line = comparison.line
+        let scope = line?.scope(point,track:track) ?? data.scope(at:point)
+        let rows = line?.readings(point,data:data,t:t) ?? data.readings(at:point,t:t)
+        let sheet = InspectorReportSheet(track:track,pair:nil,evidence:scope,
+            comparisonTitle:line == nil ? "track_processing_info" : "track_line_inspect",readings:rows,journal:journal,t:t,
             close:{ [weak self] in self?.dismiss(animated:true) },reveal:{ [weak self] in self?.reveal($0) })
         presentSheet(sheet,reading:true)
     }

@@ -7,6 +7,7 @@ import UIKit
     private let arrow = UIImageView(image:UIImage(systemName:"chevron.down",
         withConfiguration:UIImage.SymbolConfiguration(pointSize:9,weight:.bold)))
 
+    var fixedReference = false
     private let widestPair, widestPoint: String
     private var title = "", points = "", shortTitle: String?
 
@@ -43,7 +44,7 @@ import UIKit
         super.layoutSubviews()
         guard bounds.width > 32 else { return }
         // Reserve the widest pair so the title stays put while scrubbing across digit boundaries.
-        let ids = points.contains("→") ? widestPair : (points.isEmpty ? "" : widestPoint)
+        let ids = fixedReference ? points : points.contains("→") ? widestPair : (points.isEmpty ? "" : widestPoint)
         let room = bounds.width - 32
         func fits(_ text: String, _ numbers: String, at size: CGFloat) -> Bool {
             let a = (text as NSString).size(withAttributes:[.font:UIFont.systemFont(ofSize:size,weight:.semibold)])

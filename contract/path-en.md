@@ -57,6 +57,10 @@ let display = try track.simplified(toleranceMeters: toleranceMeters)
 3. `distanceMeters` and `durationMs` include only edges within segments, including stationary time. Both are absent without a timed edge. Analysis performs no road matching, stop inference or gap filling.
 4. `simplified` returns display indices for each segment using an order-aware spherical Douglas–Peucker algorithm. Endpoints are retained. Progress along each proposed shortcut must be nondecreasing, so a return along the same line survives when it exceeds the tolerance. Antipodal endpoints cause a split at a measured intermediate sample. Zero tolerance disables reduction. Source samples, decisions and totals are unchanged. Resolve times and events against the original indices.
 
+For an ordered coordinate sequence or interactive changes to tolerance, reuse one `TrackSimplifier` per continuous segment. Call `new TrackSimplifier(points).indices(toleranceMeters)` on Android or `try TrackSimplifier(points).indices(toleranceMeters: meters)` on iOS. Supply ordered `GeoPoint` values in one coordinate system. No timestamps are required. Empty input produces an empty list and a single point yields index 0. Indices are zero-based and local to this segment. The caller owns segment boundaries and the mapping back to original records.
+
+Use each instance serially off the UI thread. Completed splits are reusable and storage grows linearly with the vertex count. An interrupted Android query throws `CancellationException`. Swift task cancellation throws `CancellationError`. Cancellation never returns a partial result. The instance can serve a subsequent query.
+
 Gap and speed limits must be positive. Accuracy and tolerance may be zero. Floating-point inputs must be finite. Errors include `invalidSample`, `invalidPolicy`, `invalidTolerance` and `durationOverflow`.
 
 ## Incremental recording and playback

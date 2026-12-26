@@ -78,4 +78,16 @@ final class TrackAnalysisTests: XCTestCase {
         let trace = try TrackAnalysis([fix(0, 0), fix(1, 90), fix(2, 180)])
         XCTAssertEqual(try trace.simplified(toleranceMeters: 10), [[0,1,2]])
     }
+
+    func testGeometryOnlyQueriesAreReversibleAndKeepIndices() throws {
+        let points = try [0.0,0.0006,0.0004,0.0004,0.001].map { try fix(nil,$0).coordinate }
+        let line = try TrackSimplifier(points)
+        XCTAssertEqual(try line.indices(toleranceMeters:25),[0,4])
+        XCTAssertEqual(try line.indices(toleranceMeters:2),[0,1,2,4])
+        XCTAssertEqual(try line.indices(toleranceMeters:25),[0,4])
+        XCTAssertEqual(try line.indices(toleranceMeters:0),[0,1,2,3,4])
+        XCTAssertThrowsError(try line.indices(toleranceMeters:-1))
+        XCTAssertThrowsError(try TrackSimplifier([points[0],GeoPoint(latitude:0,longitude:1,coordinateSystem:.gcj02)]))
+        XCTAssertTrue(try TrackSimplifier([]).indices(toleranceMeters:2).isEmpty)
+    }
 }

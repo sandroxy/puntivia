@@ -44,6 +44,24 @@ final class GreatCircleArc {
                 Math.toDegrees(Math.atan2(y, x)), from.coordinateSystem);
     }
 
+    // Squared chord length orders distances on a sphere without converting the foot
+    // of each perpendicular back to latitude and longitude.
+    double squaredChord(Vector sample, double metres, Vector end) {
+        double x,y,z;
+        if (metres<=0) {
+            x=start.x; y=start.y; z=start.z;
+        } else if (metres>=length) {
+            x=end.x; y=end.y; z=end.z;
+        } else {
+            double a=Math.cos(metres/RADIUS), b=Math.sin(metres/RADIUS);
+            x=a*start.x+b*forward.x;
+            y=a*start.y+b*forward.y;
+            z=a*start.z+b*forward.z;
+        }
+        x-=sample.x; y-=sample.y; z-=sample.z;
+        return x*x+y*y+z*z;
+    }
+
     // At the pole of this great circle every station is equally close.
     double along(Vector target) {
         if (length == 0) return 0;

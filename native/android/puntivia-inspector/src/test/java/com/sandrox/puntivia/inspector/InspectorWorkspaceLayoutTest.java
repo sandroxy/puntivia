@@ -758,6 +758,30 @@ public final class InspectorWorkspaceLayoutTest {
                 assertTrue(panel.findViewWithTag("puntivia.trackLayer1").isSelected());
                 assertEquals(123,panel.point());
                 assertEquals(Collections.singletonList(123),seeks);
+                panel.drawLine=(line,layer,i,seek)->{ if (seek) seeks.add(i); };
+                panel.switchMethod(1);
+                assertEquals(246,panel.line().count);
+                for (int width : new int[]{248,268,308,338,362}) {
+                    panel.measure(View.MeasureSpec.makeMeasureSpec(ui.dp(width+32),View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.UNSPECIFIED);
+                    panel.layout(0,0,panel.getMeasuredWidth(),panel.getMeasuredHeight());
+                    for (String id : new String[]{"Method","LineReset","LineExact","LineDone","Tolerance"}) {
+                        View control=panel.findViewWithTag("puntivia.track"+id);
+                        assertTrue(id,control.getHeight()>=ui.dp(44));
+                        assertTrue(id,control.getLeft()>=0 && control.getRight()<=panel.getWidth());
+                    }
+                }
+                panel.findViewWithTag("puntivia.trackLineDone").performClick();
+                panel.findViewWithTag("puntivia.trackLayer0").performClick();
+                panel.findViewWithTag("puntivia.trackAdjust").performClick();
+                assertTrue(panel.findViewWithTag("puntivia.trackLayer1").isSelected());
+                panel.adjust(.5);
+                panel.adjust(10);
+                panel.switchMethod(0);
+                assertNull(panel.line());
+                assertEquals(123,panel.point());
+                assertEquals(Collections.singletonList(123),seeks);
+                panel.close();
             }
         }
     }

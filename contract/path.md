@@ -58,6 +58,10 @@ let display = try track.simplified(toleranceMeters: toleranceMeters)
 3. `distanceMeters` 和 `durationMs` 只累计段内有效连线，包含静止时间。没有可测连线时两者为空。没有道路匹配、停留推断或缺口补偿。
 4. `simplified` 按段用考虑采样顺序的球面 Douglas–Peucker 算法返回绘制下标，保留首尾。候选直连线上的投影进度只能前进，因此同一路段上超出容差的折返也会保留。首尾互为对跖点时保留实际中间样本再分段。容差为零时完全保留。结果仅适合画线，原样本、决策和里程不变。需要时间或事件时读取原下标对应的数据。
 
+只有连续坐标或需要反复调节容差时，可按段创建并复用一个 `TrackSimplifier`。Android 调用 `new TrackSimplifier(points).indices(toleranceMeters)`，iOS 调用 `try TrackSimplifier(points).indices(toleranceMeters: meters)`。输入为同一坐标系、按原顺序排列的 `GeoPoint`，无需时间戳。空数组返回空下标，单点返回下标 0。该接口仅处理一条连续线，返回相对于这条线的零起始下标。宿主负责传入分段，并把局部下标映射回原记录。
+
+在后台串行使用同一实例。算法复用已计算的分割位置，使用的额外空间随顶点数线性增长。Android 查询可通过中断取消并抛出 `CancellationException`，Swift 查询响应任务取消并抛出 `CancellationError`。取消时不返回部分结果，后续查询仍可复用该实例。
+
 间隔和速度必须为正，精度与容差允许为零，浮点参数必须有限。无效样本、参数与累计时长溢出分别报 `invalidSample`、`invalidPolicy` 或 `invalidTolerance`、`durationOverflow`。
 
 ## 增量记录与时间回放

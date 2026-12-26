@@ -191,4 +191,110 @@ final class InspectorTrackProcessingTests: XCTestCase {
             XCTAssertEqual(seeks,[123])
         }
     }
+
+    func testLineRespectsReceiptOnlySectionsAndCoincidentIndices() async throws {
+        let track = try read("0 -","0 -",".0001 -","gap",".0001 -",".0002 -",".0003 -")
+        let data = try Result(track)
+        let source = InspectorLineSource(data,processed:false)
+        let engine = InspectorTrackLine.Engine(source,coordinates:track.stops.map(\.coordinate))
+        XCTAssertEqual(data.timedEdges,0)
+        let line = try await engine.render(1)
+        XCTAssertEqual(line.groups,[[0,2],[3,5]])
+        XCTAssertEqual(line.skipped(try XCTUnwrap(line.spans[1])),1)
+        XCTAssertEqual(line.nextChange(after:1),5)
+        XCTAssertEqual(line.nextChange(after:5),2)
+        let full = try await engine.render(0)
+        XCTAssertEqual(full.count,6)
+        XCTAssertEqual(source.count,track.measured)
+    }
+
+    func testLineUsesFinalRuleLinksAndNeverRecountsRuleExclusions() async throws {
+        let track = try read("0 0 1",".002 1000 1",".00001 2000 1",".00002 3000 1",".00003 4000 60",
+                             ".00004 5000 2",".00005 6000 2",".00006 12000 2")
+        let data = try Result(track,rules:.init(gap:"3",accuracy:"20",speed:"5"))
+        let source = InspectorLineSource(data,processed:true)
+        XCTAssertEqual(source.groups,[[0,2,3],[5,6],[7]])
+        XCTAssertEqual(source.count,6)
+        XCTAssertEqual(source.sections,2)
+        XCTAssertEqual(source.groups.count-source.sections,1)
+        let line = try await InspectorTrackLine.Engine(source,coordinates:track.stops.map(\.coordinate)).render(5)
+        XCTAssertEqual(line.groups,[[0,3],[5,6],[7]])
+        XCTAssertEqual(line.skipped(try XCTUnwrap(line.spans[2])),1)
+        XCTAssertNil(line.spans[1])
+        XCTAssertNil(line.spans[4])
+        XCTAssertTrue(line.kept[7])
+        XCTAssertNil(line.spans[7])
+        XCTAssertEqual(data.sections,2)
+        XCTAssertEqual(InspectorLineSource(data,processed:false).count,8)
+    }
+
+    @MainActor func testToleranceChangesKeepSelectionAndRespectFinishDuringCalculation() async throws {
+        let data = try Result(read("0 0","old",".0003 100",".0003 200",".0002 300",".0004 400"))
+        let panel = InspectorTrackComparison(data,t:InspectorText(locale:Locale(identifier:"en")))
+        var seeks = [Int]()
+        panel.drawLine = { _,_,i,seek in if seek { seeks.append(i) } }
+        panel.enter(at:2)
+        panel.switchMethod(1)
+        func button(_ id: String) throws -> UIButton {
+            try XCTUnwrap(panel.subviews.first { $0.accessibilityIdentifier == "puntivia.track"+id } as? UIButton)
+        }
+        panel.adjust(0.5)
+        panel.adjust(100)
+        try button("LineDone").sendActions(for:.touchUpInside)
+        for _ in 0..<100 where panel.line?.tolerance != 100 { try await Task.sleep(nanoseconds:2_000_000) }
+        let shape = try XCTUnwrap(panel.line)
+        XCTAssertEqual(shape.groups,[[0,4]])
+        XCTAssertEqual(shape.scope(2,track:data.track),1...6)
+        XCTAssertFalse(try button("Adjust").isHidden)
+        XCTAssertEqual(panel.point,2)
+        XCTAssertTrue(seeks.isEmpty)
+        try button("Layer0").sendActions(for:.touchUpInside)
+        try button("Adjust").sendActions(for:.touchUpInside)
+        XCTAssertEqual(panel.mode,.overlay)
+        for width: CGFloat in [248,268,308,338,362] {
+            panel.frame = CGRect(x:0,y:0,width:width,height:254)
+            panel.layoutIfNeeded()
+            for id in ["Method","LineReset","LineExact","LineDone"] {
+                let control = try button(id)
+                XCTAssertTrue(panel.bounds.contains(control.frame))
+                XCTAssertGreaterThanOrEqual(control.bounds.height,44)
+            }
+        }
+        panel.adjust(0)
+        panel.switchMethod(0)
+        await Task.yield()
+        XCTAssertNil(panel.line)
+        XCTAssertEqual(panel.mode,.overlay)
+        XCTAssertTrue(seeks.isEmpty)
+        XCTAssertEqual(InspectorLineTolerance.decimal(5.25),"5.25")
+        for n in [0,0.1,1e-9,1e-180,2e33,Double.greatestFiniteMagnitude] {
+            XCTAssertEqual(Double(InspectorLineTolerance.decimal(n)),n)
+        }
+    }
+
+    func testDenseLoopsAndRepeatedSamplesPreserveOriginalReportSpans() async throws {
+        var reader = try InspectorTrack.Reader(capacity:1000)
+        for i in 0..<1000 {
+            let t = Double(i%100)/100*Double.pi*2
+            let f = ["session":"watch","attempt":"1","sequence":String(i+1),"coordinateSystem":"wgs84",
+                     "latitude":String(35+sin(t)*0.001),"longitude":String(110+sin(2*t)*0.001)]
+            try reader.accept(.init(id:String(i),receivedAtMs:Int64(1000+i*10),outcome:"fixAccepted",
+                                    fields:f,arguments:[:],actual:[:]))
+        }
+        let track = try reader.finish(), data = try Result(track)
+        let source = InspectorLineSource(data,processed:false)
+        let engine = InspectorTrackLine.Engine(source,coordinates:track.stops.map(\.coordinate))
+        let tight = try await engine.render(0.5)
+        let loose = try await engine.render(8)
+        let repeatTight = try await engine.render(0.5)
+        XCTAssertEqual(tight.groups,repeatTight.groups)
+        XCTAssertLessThan(loose.count,tight.count)
+        XCTAssertGreaterThan(loose.count,40)
+        XCTAssertTrue(Set(loose.groups[0]).isSubset(of:Set(tight.groups[0])))
+        XCTAssertEqual(loose.groups[0].first,0)
+        XCTAssertEqual(loose.groups[0].last,999)
+        let complete = try await engine.render(0)
+        XCTAssertEqual(complete.count,1000)
+        XCTAssertEqual(complete.groups,source.groups)
+    }
 }

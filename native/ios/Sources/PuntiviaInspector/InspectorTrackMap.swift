@@ -241,7 +241,15 @@ import PuntiviaMap
         do { try map.moveCamera(to: current,anchor: anchor) } catch { failure?(error) }
     }
 
+    func simplify(_ line: InspectorTrackLine,layer: InspectorTrackProcessing.Layer,point: Int) {
+        trace.processing = nil
+        if trace.vertices == nil { trace.vertices = InspectorLineMap() }
+        trace.vertices?.display(line,layer:layer,point:point)
+        trace.setNeedsDisplay()
+    }
+
     func processing(_ data: InspectorTrackProcessing, layer: InspectorTrackProcessing.Layer, point: Int) {
+        trace.vertices = nil
         if trace.processing?.data !== data { trace.processing = InspectorTrackComparisonMap(data) }
         trace.processing?.layer = layer
         trace.processing?.point = point
@@ -250,6 +258,7 @@ import PuntiviaMap
 
     func compare(_ focus: InspectorTrackProfile.Focus?) {
         trace.processing = nil
+        trace.vertices = nil
         let single = focus?.singlePoint == true
         trace.showSources = focus?.metric == .sources
         trace.isolated = focus?.isolated == true
@@ -325,6 +334,7 @@ import PuntiviaMap
         private let line = UIColor.themed(0x628197,0x698d9f)
         private let ink = UIColor.themed(0x00606e,0xa2edf0)
         private(set) var projected = [CGPoint]()
+        var vertices: InspectorLineMap?
         var processing: InspectorTrackComparisonMap?
         private let whole = UIBezierPath(), past = UIBezierPath(), gaps = UIBezierPath()
         private var through = -1, dirty = true
@@ -503,6 +513,7 @@ import PuntiviaMap
         func project(_ host: InspectorTrackMap, on map: PuntiviaMap) throws -> Bool {
             sourceDots.removeAll(keepingCapacity:true)
             processing?.invalidate()
+            vertices?.invalidate()
             projectedRadius = nil
             refreshMatches = true
             dirty = true
@@ -572,6 +583,10 @@ import PuntiviaMap
             let cursor: CGPoint
             do {
                 if dirty, try !project(host, on: map) { return }
+                if let vertices {
+                    vertices.draw(self,points:projected,gaps:gaps,edge:edge)
+                    return
+                }
                 if let processing {
                     processing.draw(projected,original:whole,gaps:gaps,edge:edge)
                     return

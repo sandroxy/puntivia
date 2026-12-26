@@ -87,4 +87,17 @@ public final class TrackAnalysisTest {
         TrackAnalysis trace = new TrackAnalysis(asList(fix(0,0),fix(1,90),fix(2,180)));
         assertEquals(asList(asList(0,1,2)), trace.simplified(10));
     }
+
+    @Test public void geometryOnlyQueriesAreReversibleAndKeepIndices() {
+        TrackSimplifier line = new TrackSimplifier(asList(fix(0,0).coordinate,fix(0,.0006).coordinate,
+                fix(0,.0004).coordinate,fix(0,.0004).coordinate,fix(0,.001).coordinate));
+        assertEquals(asList(0,4),line.indices(25));
+        assertEquals(asList(0,1,2,4),line.indices(2));
+        assertEquals(asList(0,4),line.indices(25));
+        assertEquals(asList(0,1,2,3,4),line.indices(0));
+        assertThrows(LocationProblem.class,()->line.indices(-1));
+        assertThrows(LocationProblem.class,()->new TrackSimplifier(asList(fix(0,0).coordinate,
+                new GeoPoint(0,1,CoordinateSystem.GCJ02))));
+        assertTrue(new TrackSimplifier(new ArrayList<>()).indices(2).isEmpty());
+    }
 }

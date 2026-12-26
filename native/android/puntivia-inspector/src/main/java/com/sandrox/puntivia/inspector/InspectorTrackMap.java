@@ -188,7 +188,15 @@ final class InspectorTrackMap extends FrameLayout {
         }
     }
 
+    void simplify(InspectorTrackLine line,InspectorTrackProcessing.Layer layer,int point) {
+        trace.processing=null;
+        if (trace.vertices==null) trace.vertices=new InspectorLineMap(host.ui,trace.d,trace.edge);
+        trace.vertices.display(line,layer,point);
+        trace.invalidate();
+    }
+
     void processing(InspectorTrackProcessing data, InspectorTrackProcessing.Layer layer, int point) {
+        trace.vertices=null;
         if (trace.processing==null || trace.processing.data!=data)
             trace.processing=new InspectorTrackComparisonMap(data,host.ui,trace.d,trace.edge);
         trace.processing.layer=layer;
@@ -198,6 +206,7 @@ final class InspectorTrackMap extends FrameLayout {
 
     void compare(InspectorTrackProfile.Focus focus) {
         trace.processing=null;
+        trace.vertices=null;
         boolean single = focus != null && focus.singlePoint();
         trace.showSources = focus != null && focus.metric == InspectorTrackProfile.Metric.SOURCES;
         trace.isolated = focus != null && focus.isolated;
@@ -278,6 +287,7 @@ final class InspectorTrackMap extends FrameLayout {
     /** Cache projected section paths until the camera moves. A tick adds only the active edge. */
     private final class Trace extends View {
         final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        InspectorLineMap vertices;
         InspectorTrackComparisonMap processing;
         final Path whole = new Path(), past = new Path(), gaps = new Path();
         final Point[] projected = new Point[track.measured];
@@ -548,6 +558,7 @@ final class InspectorTrackMap extends FrameLayout {
 
         private boolean project() {
             if (processing!=null) processing.invalidate();
+            if (vertices!=null) vertices.invalidate();
             sourceDots = null;
             projectedRadius = -1;
             refreshMatches = true;
@@ -577,6 +588,7 @@ final class InspectorTrackMap extends FrameLayout {
                     if (active) InspectorTrackMap.this.post(checkProjection);
                     return;
                 }
+                if (vertices!=null) { vertices.draw(this,c,projected,gaps); return; }
                 if (processing!=null) { processing.draw(c,projected,whole,gaps); return; }
                 if (filter != null) { comparison(c); return; }
                 cursor = estimated ? map.screenPosition(current) : projected[index];
