@@ -93,6 +93,7 @@ final class InspectorTrackPlot extends View {
     }
 
     @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+        InspectorTrackRuler.protectScrub(this,w,h);
         span = Math.max(1,w/d-16);
         width = Math.round(span);
         contextBins = track.profile.all.columns(width,duration);

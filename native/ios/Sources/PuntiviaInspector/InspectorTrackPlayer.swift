@@ -98,6 +98,8 @@ import PuntiviaLocation
     private let face = InspectorOpticalSurface(.face, radius: 23)
     private let heading = InspectorDock(), mapError = UILabel()
     private let palette: InspectorPalette
+    private var comparison: InspectorTrackComparison?
+    private var mode = 0
     private lazy var analysis = InspectorTrackAnalysis(track:track,duration:player.durationMs,t:t)
     private let stamp = UILabel(), length = UILabel(), clock = UILabel(), distance = UILabel()
     private let readout: InspectorTrackReadout
@@ -206,7 +208,7 @@ import PuntiviaLocation
         view.insertSubview(surface, at: 0)
         for item in [heading,full,target,mapError] { canvas.addSubview(item) }
         configureMode(0)
-        heading.commit = { [weak self] in self?.showAnalysis($0 == 1) }
+        heading.commit = { [weak self] in self?.showMode($0) }
         mapError.backgroundColor = .pvPane
         mapError.textColor = .pvBad
         mapError.textAlignment = .center
@@ -281,7 +283,7 @@ import PuntiviaLocation
                               height: wide ? safe.height : base.minY-safe.minY)
         surface.frame = view.bounds
         let width = canvas.bounds.width
-        let titleWidth = min(max(0,width-138),202)
+        let titleWidth = min(max(0,width-138),248)
         heading.frame = CGRect(x:(width-titleWidth)/2,y:14,width:titleWidth,height:44)
         full.frame = CGRect(x:width-60,y:12,width:48,height:48)
         target.frame = CGRect(x:width-60,y:canvas.bounds.maxY-108,width:48,height:48)
@@ -291,6 +293,7 @@ import PuntiviaLocation
         mapError.frame = canvas.bounds.insetBy(dx: 18,dy: max(0,(canvas.bounds.height-100)/2))
         let w = panelWidth-32, top = max(0,(base.height-282)/2)
         analysis.frame = CGRect(x:16,y:top+14,width:w,height:254)
+        comparison?.frame = analysis.frame
         let right = min(w*0.35,max(76,length.intrinsicContentSize.width))
         stamp.frame = CGRect(x:16,y:top+13,width:w-right-4,height:20)
         length.frame = CGRect(x:16+w-right,y:top+13,width:right,height:20)
@@ -309,21 +312,73 @@ import PuntiviaLocation
     }
 
     private func configureMode(_ index: Int) {
-        heading.configure(names:[t("track_replay"),t("track_analysis")],
-                          identifiers:["puntivia.trackReplay","puntivia.trackAnalysis"],
+        heading.configure(names:[t("track_replay"),t("track_analysis"),t("track_process")],
+                          identifiers:["puntivia.trackReplay","puntivia.trackAnalysis","puntivia.trackProcess"],
                           selected:index,palette:palette)
     }
 
-    private func showAnalysis(_ show: Bool) {
-        guard let ruler, analysis.isHidden == show else { return }
+    private func showMode(_ destination: Int) {
+        guard let ruler, destination != mode else { return }
         pause()
-        configureMode(show ? 1 : 0)
-        for item in [stamp,length,clock,distance,info,previous,play,nextPoint,rate,ruler,readout] as [UIView] {
-            item.isHidden = show
+        if destination == 2, comparison == nil {
+            do {
+                let data = try InspectorTrackProcessing(track)
+                let instrument = InspectorTrackComparison(data,t:t)
+                instrument.frame = analysis.frame
+                instrument.change = { [weak self] result,layer,point,seek in
+                    if seek { self?.sample(point) }
+                    self?.surface?.processing(result,layer:layer,point:point)
+                }
+                instrument.configure = { [weak self] in self?.editRules() }
+                instrument.inspect = { [weak self] in self?.decision() }
+                panel.addSubview(instrument)
+                comparison = instrument
+            } catch { configureMode(mode); report(error); return }
         }
-        analysis.isHidden = !show
-        if show { analysis.enter(at: estimated ? index+1 : index) }
-        else { surface?.compare(nil) }
+        let prior = mode
+        mode = destination
+        configureMode(mode)
+        for item in [stamp,length,clock,distance,info,previous,play,nextPoint,rate,ruler,readout] as [UIView] {
+            item.isHidden = mode != 0
+        }
+        analysis.isHidden = mode != 1
+        comparison?.isHidden = mode != 2
+        let anchor = estimated ? index+1 : index
+        // Inspecting a pair can highlight a different point from the paused clock.
+        // Carry that focus between instruments without seeking the player.
+        if mode == 2 { comparison?.enter(at:prior == 1 ? analysis.point : anchor) }
+        else if mode == 1 {
+            if prior == 2, let comparison { analysis.resume(at:comparison.point) }
+            else { analysis.enter(at:anchor) }
+        } else { surface?.compare(nil) }
+    }
+
+    private func editRules() {
+        guard let comparison else { return }
+        let t = self.t
+        let sheet = InspectorSheet(t:t,title:t("track_rules"),close:{ [weak self] in self?.dismiss(animated:true) },tallReading:true) {
+            InspectorTrackRules(data:comparison.data,t:t) { [weak self] data in
+                self?.dismiss(animated:true)
+                comparison.apply(data)
+            }
+        }
+        presentSheet(sheet,reading:true)
+    }
+
+    private func decision() {
+        guard let comparison else { return }
+        let point = comparison.point, data = comparison.data
+        let sheet = InspectorReportSheet(track:track,pair:nil,evidence:data.scope(at:point),
+            comparisonTitle:"track_processing_info",readings:data.readings(at:point,t:t),journal:journal,t:t,
+            close:{ [weak self] in self?.dismiss(animated:true) },reveal:{ [weak self] in self?.reveal($0) })
+        presentSheet(sheet,reading:true)
+    }
+
+    private func reveal(_ index: Int) {
+        dismiss(animated:true) { [weak self] in
+            self?.showMode(0)
+            self?.sample(index)
+        }
     }
 
     private func follow(_ value: Bool) {
@@ -421,12 +476,7 @@ import PuntiviaLocation
         let sheet = InspectorReportSheet(track:track, pair:analysis.pair, point:analysis.singlePoint ? analysis.point : nil,
             comparisonTitle:analysis.detailsTitle,readings:direct ? [] : analysis.readings,
             journal:journal, t:t, close:{ [weak self] in self?.dismiss(animated:true) },
-            reveal:{ [weak self] index in
-                self?.dismiss(animated:true) { [weak self] in
-                    self?.showAnalysis(false)
-                    self?.sample(index)
-                }
-            })
+            reveal:{ [weak self] in self?.reveal($0) })
         presentSheet(sheet,reading:true)
     }
 

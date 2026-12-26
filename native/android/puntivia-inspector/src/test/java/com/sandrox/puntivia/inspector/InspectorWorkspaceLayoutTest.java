@@ -699,4 +699,66 @@ public final class InspectorWorkspaceLayoutTest {
             assertTrue(b.compress(Bitmap.CompressFormat.PNG, 100, out));
         } finally { b.recycle(); }
     }
+
+    @Test public void trackComparisonPreservesSelectedOriginalAndFitsTheAnalysisViewport() {
+        try (var lifecycle=Robolectric.buildActivity(Host.class).create()) {
+            Host host=lifecycle.get();
+            InspectorTrack.Reader reader=new InspectorTrack.Reader(250);
+            for (int i=1;i<=246;i++) {
+                var f=new java.util.HashMap<String,String>();
+                f.put("session","watch"); f.put("attempt","1"); f.put("sequence",String.valueOf(i));
+                f.put("coordinateSystem","wgs84"); f.put("latitude","0"); f.put("longitude","0"); f.put("accuracyMeters","9");
+                reader.accept(new InspectorHistoryDatabase.Record("r"+i,i*700L,"fixAccepted",
+                        f,Collections.emptyMap(),Collections.emptyMap()));
+            }
+            InspectorTrack track=reader.finish();
+            var original=new InspectorTrackProcessing(track);
+            var excluded=new InspectorTrackProcessing(track,new InspectorTrackProcessing.Rules("","0",""));
+            for (var locale : new java.util.Locale[]{java.util.Locale.ENGLISH,java.util.Locale.SIMPLIFIED_CHINESE}) {
+                var config=new android.content.res.Configuration();
+                config.setLocale(locale);
+                config.fontScale=1.3f;
+                InspectorViews ui=new InspectorViews(host.createConfigurationContext(config),host.ui.accent);
+                var seeks=new java.util.ArrayList<Integer>();
+                var panel=new InspectorTrackComparison(ui,original,new InspectorHistoryText(host),
+                        (data,layer,i,seek)->{ if (seek) seeks.add(i); },()->{},()->{});
+                panel.enter(122);
+                View jump=panel.findViewWithTag("puntivia.trackChange");
+                assertFalse(jump.isEnabled());
+                panel.apply(excluded);
+                assertTrue(jump.isEnabled());
+                for (int width : new int[]{248,268,308,338,362}) {
+                    for (int pass=0;pass<2;pass++) {
+                        panel.measure(View.MeasureSpec.makeMeasureSpec(ui.dp(width+32),View.MeasureSpec.EXACTLY),
+                                View.MeasureSpec.UNSPECIFIED);
+                        panel.layout(0,0,panel.getMeasuredWidth(),panel.getMeasuredHeight());
+                    }
+                    for (String id : new String[]{"Rules","Change","ProcessPrevious","ProcessNext","Layer0","Layer1","Layer2","Decision"}) {
+                        View control=panel.findViewWithTag("puntivia.track"+id);
+                        assertTrue(id,control.getHeight()>=ui.dp(43));
+                        if (id.equals("Rules") || id.equals("Change")) {
+                            TextView item=(TextView)control;
+                            assertTrue(id,item.getTextSize()>=ui.dp(9));
+                            for (String line : item.getText().toString().split("\n")) {
+                                assertTrue(line+" at "+width,item.getPaint().measureText(line)<=item.getWidth()
+                                        -item.getCompoundPaddingLeft()-item.getCompoundPaddingRight()+1);
+                            }
+                        }
+                    }
+                    View layer=panel.findViewWithTag("puntivia.trackLayer2");
+                    layer.performClick();
+                    assertTrue(layer.isSelected());
+                    assertEquals(122,panel.point());
+                    assertTrue(seeks.isEmpty());
+                }
+                jump.performClick();
+                assertEquals(Collections.singletonList(123),seeks);
+                panel.apply(original);
+                assertFalse(jump.isEnabled());
+                assertTrue(panel.findViewWithTag("puntivia.trackLayer1").isSelected());
+                assertEquals(123,panel.point());
+                assertEquals(Collections.singletonList(123),seeks);
+            }
+        }
+    }
 }

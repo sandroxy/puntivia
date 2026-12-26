@@ -6,6 +6,7 @@ import SwiftUI
     let track: InspectorTrack
     let pair: InspectorTrackProfile.Pair?
     var point: Int? = nil
+    var evidence: ClosedRange<Int>? = nil
     var comparisonTitle = "track_pair_info"
     let readings: [InspectorTrackAnalysis.Reading]
     let journal: InspectorHistory
@@ -23,6 +24,7 @@ import SwiftUI
     private var history: InspectorHistoryText { .init(t:t) }
     private var reports: InspectorTrackReports { track.reports }
     private var focus: ClosedRange<Int>? {
+        if let evidence { return evidence }
         if let point {
             let report = track.stops[point].report
             return report...report
@@ -119,7 +121,7 @@ import SwiftUI
                             turn(entire ? 0 : (focus.lowerBound-1)/InspectorTrackReports.pageSize)
                             entire.toggle()
                         } label: {
-                            Text(entire ? t(point == nil ? "track_report_pair" : "track_point_selected") : t("track_report_all")+" · \(reports.count)")
+                            Text(entire ? t(focus.count == 1 ? "track_point_selected" : evidence != nil ? comparisonTitle : "track_report_pair") : t("track_report_all")+" · \(reports.count)")
                                 .font(UI.font(13,.semibold)).padding(.horizontal,12).frame(minHeight:44)
                                 .modifier(InspectorButtonSurface(elevation:.navigation))
                         }.buttonStyle(InspectorPressStyle()).accessibilityIdentifier("puntivia.trackReportAll")
@@ -151,7 +153,7 @@ import SwiftUI
 
     @ViewBuilder private var summary: some View {
         HStack(alignment:.top,spacing:12) {
-            if !entire, let focus, point == nil {
+            if !entire, let focus, focus.count > 1 {
                 let delta = InspectorTrackReports.Interval(reports[focus.lowerBound],reports[focus.upperBound])
                 metric("track_sample_delta",delta.sampled.map(Self.interval))
                 metric("track_receipt_delta",Self.interval(delta.received))

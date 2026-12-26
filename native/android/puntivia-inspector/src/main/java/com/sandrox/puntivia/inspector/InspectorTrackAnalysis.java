@@ -262,6 +262,17 @@ final class InspectorTrackAnalysis extends LinearLayout {
         else focus.clock = Clock.values()[index];
         presentMetric(isSpeed());
     }
+    void resumeAt(int index) {
+        if (point()!=index) {
+            Metric metric=focus.metric;
+            focus.showSpacing(index);
+            focus.metric=metric;
+        }
+        atReading=false;
+        configure();
+        refresh(false);
+    }
+
     void enter(int index) {
         focus.compare(Filter.ALL,index);
         focus.clock = track.receiptTimeline ? Clock.RECEIVED : Clock.SAMPLED;

@@ -88,7 +88,15 @@ final class InspectorTrackRuler extends View {
                 : String.format(Locale.ROOT, "%02d:%02d", seconds/60,seconds%60);
     }
 
+    // A high-sensitivity back gesture can reach into the padded ends of any of the three
+    // time controls. Only protect the scrub surface, leaving the outer margin to the system.
+    static void protectScrub(View control, int width, int height) {
+        if (android.os.Build.VERSION.SDK_INT >= 29)
+            control.setSystemGestureExclusionRects(java.util.Collections.singletonList(new Rect(0,0,width,height)));
+    }
+
     @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+        protectScrub(this,w,h);
         pixelsPerMs = w / Math.min(90000., Math.max(4000., duration * 1.25));
         int accent = InspectorOptics.etch(u) & 0xffffff;
         glow = new RadialGradient(w/2f, (h-10*d)/2, (h-10*d)/2,

@@ -207,6 +207,17 @@ import UIKit
         number.alpha = metricTitle.alpha
     }
 
+    func resume(at index: Int) {
+        if point != index {
+            let current = metric
+            focus.showSpacing(endingAt:index)
+            focus.metric = current
+        }
+        atReading = false
+        configure()
+        refresh(seek:false)
+    }
+
     func enter(at index: Int) {
         focus.compare(.all,at:index)
         focus.clock = track.receiptTimeline ? .received : .sampled

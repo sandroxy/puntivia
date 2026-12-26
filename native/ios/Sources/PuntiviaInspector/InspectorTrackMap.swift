@@ -241,7 +241,15 @@ import PuntiviaMap
         do { try map.moveCamera(to: current,anchor: anchor) } catch { failure?(error) }
     }
 
+    func processing(_ data: InspectorTrackProcessing, layer: InspectorTrackProcessing.Layer, point: Int) {
+        if trace.processing?.data !== data { trace.processing = InspectorTrackComparisonMap(data) }
+        trace.processing?.layer = layer
+        trace.processing?.point = point
+        trace.setNeedsDisplay()
+    }
+
     func compare(_ focus: InspectorTrackProfile.Focus?) {
+        trace.processing = nil
         let single = focus?.singlePoint == true
         trace.showSources = focus?.metric == .sources
         trace.isolated = focus?.isolated == true
@@ -317,6 +325,7 @@ import PuntiviaMap
         private let line = UIColor.themed(0x628197,0x698d9f)
         private let ink = UIColor.themed(0x00606e,0xa2edf0)
         private(set) var projected = [CGPoint]()
+        var processing: InspectorTrackComparisonMap?
         private let whole = UIBezierPath(), past = UIBezierPath(), gaps = UIBezierPath()
         private var through = -1, dirty = true
         private let pointer = InspectorTrackCursor()
@@ -493,6 +502,7 @@ import PuntiviaMap
 
         func project(_ host: InspectorTrackMap, on map: PuntiviaMap) throws -> Bool {
             sourceDots.removeAll(keepingCapacity:true)
+            processing?.invalidate()
             projectedRadius = nil
             refreshMatches = true
             dirty = true
@@ -562,6 +572,10 @@ import PuntiviaMap
             let cursor: CGPoint
             do {
                 if dirty, try !project(host, on: map) { return }
+                if let processing {
+                    processing.draw(projected,original:whole,gaps:gaps,edge:edge)
+                    return
+                }
                 if let filter, let context = UIGraphicsGetCurrentContext() {
                     try comparison(context,profile:host.track.profile,filter:filter,host:host,map:map)
                     return

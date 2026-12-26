@@ -29,6 +29,8 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
     private InspectorTrackReadout readout;
     private InspectorDock modes;
     private InspectorTrackAnalysis analysis;
+    private InspectorTrackComparison comparison;
+    private int mode;
     private LinearLayout controls;
     private ImageView play, previous, next, follow;
     private InspectorTrackMap surface;
@@ -134,22 +136,24 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
         frame.addView(area,new LinearLayout.LayoutParams(wide ? 0 : -1,wide ? -1 : 0,1));
         View close = back();
         area.addView(close,floating(Gravity.TOP|Gravity.LEFT,12));
-        modes = u.glassOwner == null ? new InspectorDock(u) : u.glassOwner.mapChoices(u,2,getWindow(),surface);
+        modes = u.glassOwner == null ? new InspectorDock(u) : u.glassOwner.mapChoices(u,3,getWindow(),surface);
         modes.setTag("puntivia.trackModes");
-        for (int mode = 0;mode<2;mode++) {
-            boolean show = mode==1;
+        int[] labels = {pv_track_replay,pv_track_analysis,pv_track_process};
+        String[] ids = {"trackReplay","trackAnalysis","trackProcess"};
+        for (int i = 0;i<labels.length;i++) {
+            int destination = i;
             TextView tab = label(13,u.dockText,true);
-            tab.setText(show ? pv_track_analysis : pv_track_replay);
+            tab.setText(labels[i]);
             tab.setMaxLines(1);
             if (Build.VERSION.SDK_INT>=26)
                 tab.setAutoSizeTextTypeUniformWithConfiguration(u.dp(10),Math.max(u.dp(13),Math.round(tab.getTextSize())),
                         1,android.util.TypedValue.COMPLEX_UNIT_PX);
-            u.markAction(tab,show ? "trackAnalysis" : "trackReplay");
-            tab.setOnClickListener(v -> showAnalysis(show));
+            u.markAction(tab,ids[i]);
+            tab.setOnClickListener(v -> showMode(destination));
             modes.addView(tab,new LinearLayout.LayoutParams(0,-1,1));
         }
         selectMode(0);
-        FrameLayout.LayoutParams titleFrame = new FrameLayout.LayoutParams(u.dp(202),u.dp(44),Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+        FrameLayout.LayoutParams titleFrame = new FrameLayout.LayoutParams(u.dp(248),u.dp(44),Gravity.TOP|Gravity.CENTER_HORIZONTAL);
         titleFrame.topMargin = u.dp(14);
         area.addView(modes,titleFrame);
         View full = icon("trackFull",pv_track_full,R.drawable.pv_track_full,false,() -> {
@@ -164,7 +168,7 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
             Rect control = new Rect();
             follow.getHitRect(control);
             control.offset(left, top);
-            int available = Math.min(u.dp(202),Math.max(0,v.getWidth()-u.dp(138)));
+            int available = Math.min(u.dp(248),Math.max(0,v.getWidth()-u.dp(138)));
             if (titleFrame.width != available) {
                 titleFrame.width = available;
                 modes.setLayoutParams(titleFrame);
@@ -261,14 +265,57 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
         modes.select(index);
     }
 
-    private void showAnalysis(boolean show) {
-        if ((analysis.getVisibility() == View.VISIBLE)==show) return;
+    private void showMode(int destination) {
+        if (mode==destination) return;
         pause();
-        selectMode(show ? 1 : 0);
-        controls.setVisibility(show ? View.INVISIBLE : View.VISIBLE);
-        analysis.setVisibility(show ? View.VISIBLE : View.INVISIBLE);
-        if (show) analysis.enter(estimated ? index+1 : index);
-        else surface.compare(null);
+        if (destination==2 && comparison==null) {
+            try {
+                comparison=new InspectorTrackComparison(u,new InspectorTrackProcessing(track),history,
+                        (data,layer,point,seek) -> {
+                            if (seek) sample(point);
+                            surface.processing(data,layer,point);
+                        },this::editRules,this::decision);
+            } catch (LocationProblem problem) {
+                selectMode(mode);
+                report(problem);
+                return;
+            }
+            ((FrameLayout)controls.getParent()).addView(comparison,new FrameLayout.LayoutParams(-1,-1));
+        }
+        int prior=mode;
+        mode=destination;
+        selectMode(mode);
+        controls.setVisibility(mode==0 ? View.VISIBLE : View.INVISIBLE);
+        analysis.setVisibility(mode==1 ? View.VISIBLE : View.INVISIBLE);
+        if (comparison!=null) comparison.setVisibility(mode==2 ? View.VISIBLE : View.INVISIBLE);
+        int anchor=estimated ? index+1 : index;
+        // Keep the inspected point independent of the paused replay clock.
+        if (mode==2) comparison.enter(prior==1 ? analysis.point() : anchor);
+        else if (mode==1) {
+            if (prior==2) analysis.resumeAt(comparison.point());
+            else analysis.enter(anchor);
+        } else surface.compare(null);
+    }
+
+    private void editRules() {
+        InspectorSheet sheet=new InspectorSheet(u,u.s(pv_track_rules));
+        sheet.readingTitle(u.s(pv_track_rules),null,true);
+        new InspectorTrackRules(host,comparison.data()).edit(sheet,comparison::apply);
+        presentSheet(sheet);
+    }
+
+    private void decision() {
+        InspectorSheet sheet=new InspectorSheet(u,u.s(pv_track_processing_info));
+        reportSheet(sheet).processing(new InspectorTrackRules(host,comparison.data()),comparison.point());
+        presentSheet(sheet);
+    }
+
+    private InspectorReportSheet reportSheet(InspectorSheet sheet) {
+        return new InspectorReportSheet(host,track,sheet,position -> {
+            sheet.dialog.dismiss();
+            showMode(0);
+            sample(position);
+        });
     }
 
     private void chooseMetric() {
@@ -297,11 +344,7 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
             presentSheet(sheet);
             return;
         }
-        InspectorReportSheet reports = new InspectorReportSheet(host,track,sheet,position -> {
-            sheet.dialog.dismiss();
-            showAnalysis(false);
-            sample(position);
-        });
+        InspectorReportSheet reports = reportSheet(sheet);
         if (direct) reports.focusTimeline(analysis);
         else reports.comparison(analysis);
         presentSheet(sheet);

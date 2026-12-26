@@ -29,7 +29,7 @@ final class InspectorReportSheet {
     private final int etch;
     private Runnable back;
     private Span focus;
-    private boolean entire;
+    private boolean entire, processing;
     private int page;
 
     InspectorReportSheet(PuntiviaInspectorActivity host,InspectorTrack track,InspectorSheet sheet,IntConsumer reveal) {
@@ -64,26 +64,37 @@ final class InspectorReportSheet {
         sheet.readingTitle(u.s(analysis.detailsTitle()),null,false);
         selectScope(analysis);
         analysis.readings(text -> line(text,15,etch,true),text -> line(text,14,u.ink,false),
-                text -> line(text,14,u.sub,false),() -> {
-            int count = scope().count();
-            TextView action = u.button(pv_track_inspect_reports,"trackReports",() -> {
-                int offset = sheet.readingOffset();
-                back = () -> {
-                    entire = false;
-                    page = 0;
-                    opened.clear();
-                    comparison(analysis);
-                    sheet.restoreReading(offset);
-                };
-                timeline();
-            });
-            action.setText(u.s(pv_track_inspect_reports)+"   ·   "+
-                    (count == 1 ? u.s(pv_track_report_single) : u.s(pv_track_report_count,count)));
-            InspectorActionButton.style(action,u,false,false,10,InspectorActionButton.Elevation.NAVIGATION);
-            LinearLayout.LayoutParams bounds = new LinearLayout.LayoutParams(-1,-2);
-            bounds.topMargin = u.dp(12);
-            sheet.content.addView(action,bounds);
+                text -> line(text,14,u.sub,false),() -> traceButton(() -> comparison(analysis)));
+    }
+
+    void processing(InspectorTrackRules rules,int point) {
+        sheet.content.removeAllViews();
+        sheet.readingTitle(u.s(pv_track_processing_info),null,true);
+        focus=rules.scope(point);
+        processing=true;
+        rules.readings(point,text -> line(text,15,etch,true),text -> line(text,14,u.ink,false),
+                text -> line(text,14,u.sub,false),() -> traceButton(() -> processing(rules,point)));
+    }
+
+    private void traceButton(Runnable restore) {
+        int count = scope().count();
+        TextView action = u.button(pv_track_inspect_reports,"trackReports",() -> {
+            int offset = sheet.readingOffset();
+            back = () -> {
+                entire = false;
+                page = 0;
+                opened.clear();
+                restore.run();
+                sheet.restoreReading(offset);
+            };
+            timeline();
         });
+        action.setText(u.s(pv_track_inspect_reports)+"   ·   "+
+                (count == 1 ? u.s(pv_track_report_single) : u.s(pv_track_report_count,count)));
+        InspectorActionButton.style(action,u,false,false,10,InspectorActionButton.Elevation.NAVIGATION);
+        LinearLayout.LayoutParams bounds = new LinearLayout.LayoutParams(-1,-2);
+        bounds.topMargin = u.dp(12);
+        sheet.content.addView(action,bounds);
     }
 
     private Span scope() { return !entire && focus != null ? focus : reports.all; }
@@ -107,7 +118,7 @@ final class InspectorReportSheet {
                 entire = !entire;
                 turn(entire ? (focus.first-1)/PAGE_SIZE : 0);
             });
-            change.setText(entire ? u.s(focus.count()==1 ? pv_track_point_selected : pv_track_report_pair) : u.s(pv_track_report_all)+" · "+reports.all.count());
+            change.setText(entire ? u.s(focus.count()==1 ? pv_track_point_selected : processing ? pv_track_processing_info : pv_track_report_pair) : u.s(pv_track_report_all)+" · "+reports.all.count());
             change.setMaxWidth(u.context.getResources().getDisplayMetrics().widthPixels/2);
             change.setTextSize(13);
             change.setMinHeight(u.dp(44));
