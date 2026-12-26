@@ -1,6 +1,6 @@
 {
   "scope": "页面枚举与地图上下文的原生承载方式。实现方式不代表已逐状态通过设备验证。",
-  "sourceRevision": "0ac9e71f1b90850b46884bd4a55cf672015783a1",
+  "sourceRevision": "e2fc66b655cb26fdf719601d653e3725485f1bda",
   "pages": [
     {
       "id": "tools",
@@ -602,6 +602,16 @@
       "preserve": "点、线、多边形和圆。顶点调整与插入分开，顶栏均分，编辑面承载名称与主操作。",
       "states": "新增、移动、开头、相邻顶点、闭合边、撤销、无效几何、半径",
       "implementation": "map-overlay"
+    },
+    {
+      "id": "tracks",
+      "title": "轨迹回看与分析",
+      "pattern": "tracks",
+      "android": [],
+      "ios": [],
+      "preserve": "持续定位请求借用主地图。点、点对、回包与绘线顶点各有编号和依据。",
+      "states": "回看时钟、断段、五项指标、回包追溯、规则前后、绘线容差与基准切换",
+      "implementation": "native-composition"
     }
   ]
 }

@@ -53,9 +53,9 @@
             "hint": "用样例点展示分布密度"
           },
           {
-            "label": "轨迹回放",
+            "label": "SDK 动态轨迹",
             "target": "sample-trace",
-            "hint": "播放合成轨迹，观察轨迹动画"
+            "hint": "沿示例路径演示地图动画，不使用定位历史"
           }
         ]
       },
@@ -611,7 +611,7 @@
   },
   {
     "id": "sample-trace",
-    "title": "轨迹回放",
+    "title": "SDK 动态轨迹",
     "group": "samples",
     "coverage": "render-samples",
     "parent": "samples",
@@ -794,7 +794,7 @@
         }
       }
     ],
-    "context": "能力样例 / 轨迹回放",
+    "context": "能力样例 / SDK 动态轨迹",
     "review": "原生构图 · 双端",
     "adaptation": "samples"
   },

@@ -37,7 +37,8 @@
   }
   function updateSize() {
     const shown = Math.round(mount.getBoundingClientRect().width);
-    const size = shown && shown < Number(preferences.width) ? shown + ' LU · 适应窗口' : preferences.width + ' LU';
+    const size = mount.querySelector('.review-map.landscape') ? shown + ' LU · 横向构图'
+      : shown && shown < Number(preferences.width) ? shown + ' LU · 适应窗口' : preferences.width + ' LU';
     setText('stage-size', size + ' · ' + fields.platform.selectedOptions[0].textContent);
   }
   function fitHeader(bar) {
@@ -70,9 +71,18 @@
   }
   function go(id, {back = false, catalog = false, state = null, subject = null} = {}) {
     if (!pages[id]) return;
+    if (pages[id].layout === 'review' && (catalog || pages[current]?.group !== 'tracks')) {
+      for (const key of remembered.keys()) if (pages[key].group === 'tracks') remembered.delete(key);
+    }
     if (catalog) {
       trail.length = 0;
       expandCatalog(false);
+    }
+    else if (pages[current]?.group === 'tracks' && pages[id].layout === 'review') {
+      // Modes share a map. Choosing a metric or locating an observation dismisses its sheets.
+      if (!state && pages[current].layout === 'review') state = remembered.get(id);
+      while (pages[trail.at(-1)]?.group === 'tracks') trail.pop();
+      if (pages[current].layout === 'sheet' && !trail.length) trail.push('request-detail');
     }
     else if (back || trail.at(-1) === id) trail.pop();
     else if (['offline-remove','object-delete','object-rename'].includes(current) && trail.includes(id))
@@ -169,6 +179,9 @@
     screen.querySelectorAll('[data-current-accent]').forEach(el=>{el.textContent=fields.accent.selectedOptions[0].textContent;});
     screen.querySelectorAll('[data-accent-selection] .page-choice').forEach(el=>{el.classList.toggle('selected',el.dataset.choiceAccent===preferences.accent);});
     screen.querySelectorAll('[data-platform]').forEach(el => { el.hidden = el.dataset.platform !== preferences.platform; });
+    if (preferences.platform === 'ios') {
+      screen.querySelectorAll('[data-ios-state]').forEach(el => { el.dataset.openState = el.dataset.iosState; });
+    }
     if (page.id === 'configuration' && state.id === 'locked') {
       screen.querySelectorAll('.active-content a, [data-header-actions] a').forEach(link => {
         link.setAttribute('aria-disabled', 'true');
@@ -198,11 +211,13 @@
     }
     if (caller && pages[caller]) {
       const underlay = screen.querySelector('.scene-underlay');
-      const origin = pages[caller];
+      const origin = page.group === 'tracks' && underlay
+        ? pages[trail.slice().reverse().find(id => pages[id]?.layout !== 'sheet') || caller]
+        : pages[caller];
       if (underlay && !['sheet','dialog'].includes(origin.layout)) {
-        const template = document.getElementById('screen-' + caller).content.cloneNode(true);
-        const variant = origin.variants.find(v => v.id === remembered.get(caller));
-        if (variant) applyBlocks(template.querySelector('.active-content'), variant, caller);
+        const template = document.getElementById('screen-' + origin.id).content.cloneNode(true);
+        const variant = origin.variants.find(v => v.id === remembered.get(origin.id));
+        if (variant) applyBlocks(template.querySelector('.active-content'), variant, origin.id);
         const scene = template.querySelector('.map-scene');
         const content = template.querySelector('.active-content');
         if (scene) {

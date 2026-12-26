@@ -31,6 +31,9 @@ def render(pages, icons):
 
     place = part('map-selected', 'card')
     examples = {
+        'track-playback': example('track-replay', '回看 · 采样点与进度光尾', screens.tracks.panel('replay', 'default')),
+        'track-speed': example('track-analysis', '速度 · 原生光点与点间薄带', screens.tracks.panel('analysis','between'), 'between'),
+        'track-line': example('track-process', '绘线抽稀 · 容差与顶点', screens.tracks.panel('process','tune'), 'tune'),
         'materials': example('map-settings', '地图配置 · 启动视野', section('map-settings', 'viewport')),
         'typography': example('address-details', '地址详情 · 行政区和门牌', section('address-details','address') + section('address-details','nearby')),
         'spacing': example('drawing-vertices', '顶点 · 开放多边形', section('drawing-vertices','vertex-list','open'), 'open'),

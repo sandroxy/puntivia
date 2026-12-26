@@ -1,0 +1,2876 @@
+[
+  {
+    "id": "track-replay",
+    "title": "轨迹回看",
+    "group": "tracks",
+    "coverage": "tracks",
+    "parent": "request-detail",
+    "layout": "review",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrack.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrack.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackPlayer.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackPlayer.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackFraming.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackFraming.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackMap.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackMap.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackCursor.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackCursor.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackTail.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackTail.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackRuler.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackRuler.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackReadout.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackReadout.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackReports.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackReports.swift"
+    ],
+    "intent": "看清一条请求在哪里有记录，哪些时刻只有估算。地图通底，控制面与眼前位置同时可见。",
+    "preserve": [
+      "向下收起回到请求，不新增地图或底栏。全览取景避开卡片和跟随键。",
+      "水滴圆心始终标位置，尖端沿采样顺序。估算与采样靠文字区分。",
+      "图册可在连续示例上拖动进度和播放，其他状态定格供核对。"
+    ],
+    "actions": [],
+    "context": "请求详情 / 轨迹回看",
+    "review": "原生构图 · 双端",
+    "adaptation": "tracks",
+    "blocks": [
+      {
+        "type": "track",
+        "face": "default",
+        "mode": "replay",
+        "id": "instrument"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "采样点 · 暂停",
+        "replace": {},
+        "note": "同一组示意观测中的第 9 点。可逐点、切倍速、拖动时间尺或播放。"
+      },
+      {
+        "id": "playing",
+        "label": "播放中 · 估算位置",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "playing",
+              "mode": "replay",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "光只沿进度末端收束，读数和图标不随光变形。"
+      },
+      {
+        "id": "scrubbing",
+        "label": "拖动时间尺",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "scrubbing",
+              "mode": "replay",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "手指接管即暂停。刻度受光限制在中心线附近。"
+      },
+      {
+        "id": "following",
+        "label": "跟随游标",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "following",
+              "mode": "replay",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "跟随时保留方向，手动拖图可解除。"
+      },
+      {
+        "id": "stationary",
+        "label": "整段坐标相同",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "stationary",
+              "mode": "replay",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "一个位置、多个观测，时间仍可推进。"
+      },
+      {
+        "id": "dwell",
+        "label": "同坐标区间",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "dwell",
+              "mode": "replay",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "选中两次同坐标观测之间的时刻，无独立回包。"
+      },
+      {
+        "id": "short",
+        "label": "不足一秒",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "short",
+              "mode": "replay",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "进度两端保留三位毫秒，避免与零时长混淆。"
+      },
+      {
+        "id": "receipt",
+        "label": "统一按接收时间",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "receipt",
+              "mode": "replay",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "采样时间不全时整条切到接收时钟。"
+      },
+      {
+        "id": "gap",
+        "label": "记录缺口",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "gap",
+              "mode": "replay",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "两侧都有连续段且空间足够。细虚线仅关联，跨缺口不补路程和时间。"
+      },
+      {
+        "id": "break",
+        "label": "完全断开",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "break",
+              "mode": "replay",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "双斜线标断段。不同段不插值，地图留白。"
+      },
+      {
+        "id": "landscape",
+        "label": "横屏 · 右侧卡片",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "landscape",
+              "mode": "replay",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "把预览转为横向。控制面靠右，地图始终延伸到底。"
+      }
+    ]
+  },
+  {
+    "id": "track-analysis",
+    "title": "轨迹分析",
+    "group": "tracks",
+    "coverage": "tracks",
+    "parent": "request-detail",
+    "layout": "review",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackAnalysis.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackAnalysis.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackProfile.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackProfile.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackMetricTitle.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackMetricTitle.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackIntervals.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackIntervals.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackSpeeds.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackSpeeds.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackSources.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackSources.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackPlot.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackPlot.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackSpeedPlot.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackSpeedPlot.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackSourcePlot.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackSourcePlot.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackMap.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackMap.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackReadout.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackReadout.swift"
+    ],
+    "intent": "一组读数回答一个问题。时间横轴固定，换指标时以同一观测或点对后端为准。",
+    "preserve": [
+      "点距针只比较段内相邻点。来源分布保留原序，筛选不跨点补线。",
+      "半径按地图比例，速度点和带共用纵向尺度。缺失不落到零线上。",
+      "不同平台依原始记录展示来源。安卓多标签状态可切平台查看。"
+    ],
+    "actions": [],
+    "context": "请求详情 / 轨迹回看 / 轨迹分析",
+    "review": "原生构图 · 双端",
+    "adaptation": "tracks",
+    "blocks": [
+      {
+        "type": "track",
+        "face": "default",
+        "mode": "analysis",
+        "id": "instrument"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "相邻点距",
+        "replace": {},
+        "note": "第 8 → 9 点。地图、光针、数字和回包指向同一对。"
+      },
+      {
+        "id": "changed",
+        "label": "标签变化",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "changed",
+              "mode": "analysis",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "只强调标签有差异的原相邻点对。",
+        "platform": "android"
+      },
+      {
+        "id": "same",
+        "label": "标签相同",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "same",
+              "mode": "analysis",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "仅选标签相同的点对。"
+      },
+      {
+        "id": "empty",
+        "label": "无可比点对",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "empty",
+              "mode": "analysis",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "找不到合适点对时保留条件和返回路径，不显示零距离。"
+      },
+      {
+        "id": "largest",
+        "label": "最大半径",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "largest",
+              "mode": "analysis",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "转到有精度记录的最大半径。"
+      },
+      {
+        "id": "accuracy",
+        "label": "水平精度",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "accuracy",
+              "mode": "analysis",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "半径表示 SDK 报告的精度，不能据此保证真实位置落在圈内。"
+      },
+      {
+        "id": "missing",
+        "label": "水平精度未记录",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "missing",
+              "mode": "analysis",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "没有半径时保留空心点，不补精度圈。"
+      },
+      {
+        "id": "interval",
+        "label": "采样间隔",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "interval",
+              "mode": "analysis",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "亮带覆盖相邻观测之间的完整区间。"
+      },
+      {
+        "id": "received",
+        "label": "接收间隔",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "received",
+              "mode": "analysis",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "同一对观测保持不变。中间另有两条未采用的回包。"
+      },
+      {
+        "id": "reversed",
+        "label": "时刻倒退",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "reversed",
+              "mode": "analysis",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "斜线保留反向时刻，不将其纳入统计。"
+      },
+      {
+        "id": "unknown",
+        "label": "采样时刻不全",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "unknown",
+              "mode": "analysis",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "按接收时间排列，缺失的采样间隔不作零处理。"
+      },
+      {
+        "id": "reported",
+        "label": "原生速度",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "reported",
+              "mode": "analysis",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "每个光点来自一次观测，空心为未记录。"
+      },
+      {
+        "id": "between",
+        "label": "点间速度",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "between",
+              "mode": "analysis",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "同一对的距离除以正采样间隔。薄带不保证匀速。"
+      },
+      {
+        "id": "zero",
+        "label": "原生速度为零",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "zero",
+              "mode": "analysis",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "零是有效读数。"
+      },
+      {
+        "id": "unavailable",
+        "label": "点间速度无法计算",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "unavailable",
+              "mode": "analysis",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "缺失采样时刻，不能用接收时间替算。"
+      },
+      {
+        "id": "source",
+        "label": "来源分布",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "source",
+              "mode": "analysis",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "分母是回看点数。平台决定可读取的原生标签。"
+      },
+      {
+        "id": "isolated",
+        "label": "只看此类",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "isolated",
+              "mode": "analysis",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "只淡化非选中标签，不改变相邻关系。",
+        "platform": "android"
+      }
+    ]
+  },
+  {
+    "id": "track-process",
+    "title": "轨迹处理",
+    "group": "tracks",
+    "coverage": "tracks",
+    "parent": "request-detail",
+    "layout": "review",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackProcessing.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackProcessing.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackRules.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackRules.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackComparison.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackComparison.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackComparisonPlot.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackComparisonPlot.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackComparisonMap.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackComparisonMap.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackLine.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackLine.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorLineTolerance.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorLineTolerance.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorLineMap.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorLineMap.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorLinePlot.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorLinePlot.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackMetricTitle.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackMetricTitle.swift",
+      "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/TrackAnalysis.java",
+      "native/ios/Sources/PuntiviaLocation/TrackAnalysis.swift",
+      "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/TrackSimplifier.java",
+      "native/ios/Sources/PuntiviaLocation/TrackSimplifier.swift",
+      "native/android/puntivia-location/src/main/java/com/sandrox/puntivia/location/GreatCircleArc.java",
+      "native/ios/Sources/PuntiviaLocation/GreatCircleArc.swift"
+    ],
+    "intent": "把规则产生的差异与绘制形状的简化分开。两排共用同一时间轴，先读影响，再查单点依据。",
+    "preserve": [
+      "规则默认关闭，只在本次回看的副本中生效。单次越限不足以剔除中间点。",
+      "抽稀需明确选原始轨迹或处理结果。时间、里程与原始回包保持不变。",
+      "抽稀示意可拖动容差尺。上下两排分别表示基准观测和绘线顶点。"
+    ],
+    "actions": [],
+    "context": "请求详情 / 轨迹回看 / 轨迹处理",
+    "review": "原生构图 · 双端",
+    "adaptation": "tracks",
+    "blocks": [
+      {
+        "type": "track",
+        "face": "default",
+        "mode": "process",
+        "id": "instrument"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "规则未启用",
+        "replace": {},
+        "note": "起初两排相同。打开处理规则试读一组上限。"
+      },
+      {
+        "id": "overlay",
+        "label": "规则对照 · 叠加",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "overlay",
+              "mode": "process",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "连续两次超速，跳过中间点后满足限值。在处理副本中直连 8 和 10。"
+      },
+      {
+        "id": "raw",
+        "label": "规则对照 · 原始",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "raw",
+              "mode": "process",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "暖色定位发生变化的原始点。"
+      },
+      {
+        "id": "result",
+        "label": "规则对照 · 处理后",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "result",
+              "mode": "process",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "第 9 点被排除，原始观测仍可查。"
+      },
+      {
+        "id": "cut",
+        "label": "精度超限 · 断口",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "cut",
+              "mode": "process",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "另一组精度读数中仅第 9 点超过 10 米。两侧不补连。"
+      },
+      {
+        "id": "singletons",
+        "label": "仅独立点",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "singletons",
+              "mode": "process",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "保留观测但段间没有可绘连线。"
+      },
+      {
+        "id": "none",
+        "label": "全部排除",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "none",
+              "mode": "process",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "只剩原始层有观测，不把结果误读为原地不动。"
+      },
+      {
+        "id": "line",
+        "label": "原始轨迹 · 容差为零",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "line",
+              "mode": "process",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "初始值保留全部顶点。"
+      },
+      {
+        "id": "tune",
+        "label": "调节绘线容差",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "tune",
+              "mode": "process",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "可拖动查看 0 至 50 米示意档位，保留各段首尾。"
+      },
+      {
+        "id": "applied",
+        "label": "处理结果 · 调节容差",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "applied",
+              "mode": "process",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "先执行规则，再选处理结果。上排只保留规则采用点。"
+      },
+      {
+        "id": "full",
+        "label": "绘线对照 · 完整线",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "full",
+              "mode": "process",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "查看全部基准观测。"
+      },
+      {
+        "id": "compare",
+        "label": "绘线对照 · 叠加",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "compare",
+              "mode": "process",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "浅线显示完整形状，实线显示抽稀线。"
+      },
+      {
+        "id": "simplified",
+        "label": "绘线对照 · 抽稀线",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "simplified",
+              "mode": "process",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "点下方时间一行核对省略的观测。"
+      },
+      {
+        "id": "applied-zero",
+        "label": "处理结果 · 初始容差",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "applied-zero",
+              "mode": "process",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "基准变更后容差回到零。"
+      },
+      {
+        "id": "full-result",
+        "label": "处理结果 · 完整线",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "full-result",
+              "mode": "process",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "只用保留的观测作完整线。"
+      },
+      {
+        "id": "compare-result",
+        "label": "处理结果 · 叠加",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "compare-result",
+              "mode": "process",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "先处理，再减少绘线顶点。"
+      },
+      {
+        "id": "simplified-result",
+        "label": "绘线对照 · 处理后",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "simplified-result",
+              "mode": "process",
+              "id": "instrument"
+            }
+          ]
+        },
+        "note": "原始轨迹与处理结果的抽稀基准不能混用。"
+      }
+    ]
+  },
+  {
+    "id": "track-details",
+    "title": "回看详情",
+    "group": "tracks",
+    "coverage": "tracks",
+    "parent": "track-replay",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackPlayer.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackPlayer.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrack.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrack.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackReadout.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackReadout.swift"
+    ],
+    "intent": "把时间依据、坐标和轨迹范围分开读。",
+    "preserve": [
+      "估算位置不伪装成定位回包。接收时钟和记录缺口独立说明。"
+    ],
+    "actions": [],
+    "context": "请求详情 / 轨迹回看 / 回看详情",
+    "review": "原生构图 · 双端",
+    "adaptation": "tracks",
+    "blocks": [
+      {
+        "type": "track-body",
+        "items": [
+          {
+            "type": "track-facts",
+            "heading": "采样点  ·  GCJ-02",
+            "items": [
+              {
+                "label": "采样时间",
+                "value": "12 月 20 日 14:20:17.720"
+              },
+              {
+                "label": "经度",
+                "value": "120.16312580°"
+              },
+              {
+                "label": "纬度",
+                "value": "30.26043780°"
+              },
+              {
+                "label": "定位来源",
+                "value": {
+                  "android": "网络未细分",
+                  "ios": "iOS 系统定位"
+                }
+              },
+              {
+                "label": "水平精度",
+                "value": "± 12.0 m"
+              },
+              {
+                "label": "有效时长",
+                "value": "00:32"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "17 / 19 条记录可回放 · 1 段"
+          }
+        ],
+        "id": "instrument"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "采样点",
+        "replace": {}
+      },
+      {
+        "id": "estimated",
+        "label": "估算位置",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-facts",
+                  "heading": "估算位置  ·  GCJ-02",
+                  "items": [
+                    {
+                      "label": "采样时间",
+                      "value": "12 月 20 日 14:20:16.720"
+                    },
+                    {
+                      "label": "经度",
+                      "value": "120.16277210°"
+                    },
+                    {
+                      "label": "纬度",
+                      "value": "30.26064440°"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "按相邻两次采样的时间和坐标推算，当前位置没有独立回包。"
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      },
+      {
+        "id": "receipt",
+        "label": "接收时钟与缺口",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-facts",
+                  "heading": "采样点  ·  GCJ-02",
+                  "items": [
+                    {
+                      "label": "接收时间",
+                      "value": "12 月 20 日 14:20:18.060"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "采样时间不完整，本次全程按接收时间回看。接收间隔不代表实际移动用时。"
+                },
+                {
+                  "type": "text",
+                  "text": "时间尺上的短虚线标出记录缺口。地图虚线仅关联缺口两侧的位置，实际走法未知，不计距离和时间。"
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "track-metrics",
+    "title": "分析指标",
+    "group": "tracks",
+    "coverage": "tracks",
+    "parent": "track-analysis",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackAnalysis.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackAnalysis.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackPlayer.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackPlayer.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackMetricTitle.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackMetricTitle.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorChoiceField.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorChoiceField.swift"
+    ],
+    "intent": "在选择前直接预览这一点或点对的读数。",
+    "preserve": [
+      "切换不自动跳峰值。没有原生速度时明确显示未记录。"
+    ],
+    "actions": [],
+    "context": "请求详情 / 轨迹回看 / 分析指标",
+    "review": "原生构图 · 双端",
+    "adaptation": "tracks",
+    "blocks": [
+      {
+        "type": "track-body",
+        "items": [
+          {
+            "type": "track-menu",
+            "items": [
+              {
+                "label": "相邻点距",
+                "target": "track-analysis",
+                "hint": "当前点对  ·  8 → 9",
+                "value": "82.1 m",
+                "selected": true,
+                "state": "default"
+              },
+              {
+                "label": "水平精度",
+                "target": "track-analysis",
+                "hint": "点 9",
+                "value": "12.0 m",
+                "selected": false,
+                "state": "accuracy"
+              },
+              {
+                "label": "采样与接收",
+                "target": "track-analysis",
+                "hint": "采样间隔  ·  8 → 9",
+                "value": "2.000 s",
+                "selected": false,
+                "state": "interval"
+              },
+              {
+                "label": "速度",
+                "target": "track-analysis",
+                "hint": "点间速度  ·  8 → 9",
+                "value": "41.05 m/s",
+                "selected": false,
+                "state": "between"
+              },
+              {
+                "label": "来源分布",
+                "target": "track-analysis",
+                "hint": "点 9",
+                "value": {
+                  "android": "网络未细分",
+                  "ios": "系统定位"
+                },
+                "selected": false,
+                "state": "source"
+              }
+            ]
+          }
+        ],
+        "id": "instrument"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "点对与单点",
+        "replace": {}
+      }
+    ]
+  },
+  {
+    "id": "track-summary",
+    "title": "指标详情",
+    "group": "tracks",
+    "coverage": "tracks",
+    "parent": "track-analysis",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackAnalysis.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackAnalysis.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackProfile.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackProfile.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackSpeeds.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackSpeeds.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackIntervals.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackIntervals.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackReadout.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackReadout.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackPlayer.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackPlayer.swift"
+    ],
+    "intent": "先读当前点对，再看分母和计入范围。",
+    "preserve": [
+      "位置、时间、速度均可回到相应回包。相邻点距的标签分组不带入其他指标。"
+    ],
+    "actions": [],
+    "context": "请求详情 / 轨迹回看 / 指标详情",
+    "review": "原生构图 · 双端",
+    "adaptation": "tracks",
+    "blocks": [
+      {
+        "type": "track-body",
+        "items": [
+          {
+            "type": "track-facts",
+            "heading": "8 → 9   ·   82.1 m",
+            "items": [
+              {
+                "label": "来源",
+                "value": {
+                  "android": "Wi-Fi → 网络未细分",
+                  "ios": "iOS 系统定位"
+                }
+              },
+              {
+                "label": "采样间隔",
+                "value": "2.000 s"
+              },
+              {
+                "label": "回包",
+                "value": "8 – 11"
+              }
+            ]
+          },
+          {
+            "type": "actions",
+            "items": [
+              {
+                "label": "查看回包  ·  4 条",
+                "target": "track-reports",
+                "state": "default"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "仅凭来源标签无法判断位置变化的原因。"
+          },
+          {
+            "type": "track-facts",
+            "heading": "全部  ·  16 对",
+            "items": [
+              {
+                "label": "累计连线",
+                "value": "463.6 m"
+              },
+              {
+                "label": "峰值",
+                "value": "82.1 m"
+              }
+            ]
+          }
+        ],
+        "id": "instrument"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "相邻点距",
+        "replace": {}
+      },
+      {
+        "id": "accuracy",
+        "label": "水平精度",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-facts",
+                  "heading": "点 9  ·  12.0 m",
+                  "items": [
+                    {
+                      "label": "采样时间",
+                      "value": "14:20:17.720"
+                    },
+                    {
+                      "label": "定位来源",
+                      "value": {
+                        "android": "网络未细分",
+                        "ios": "iOS 系统定位"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "actions",
+                  "items": [
+                    {
+                      "label": "查看回包  ·  1 条",
+                      "target": "track-reports",
+                      "state": "point"
+                    }
+                  ]
+                },
+                {
+                  "type": "track-facts",
+                  "heading": "有精度读数的点  ·  16 / 17",
+                  "items": [
+                    {
+                      "label": "中位数",
+                      "value": "8.0 m"
+                    },
+                    {
+                      "label": "最大半径",
+                      "value": "24.0 m"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "实际位置可能在精度圈外。"
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      },
+      {
+        "id": "interval",
+        "label": "采样与接收",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-facts",
+                  "heading": "8 → 9  ·  回包 8 – 11",
+                  "items": [
+                    {
+                      "label": "采样间隔",
+                      "value": "2.000 s"
+                    },
+                    {
+                      "label": "接收间隔",
+                      "value": "2.240 s"
+                    }
+                  ]
+                },
+                {
+                  "type": "actions",
+                  "items": [
+                    {
+                      "label": "查看回包  ·  4 条",
+                      "target": "track-reports",
+                      "state": "default"
+                    }
+                  ]
+                },
+                {
+                  "type": "track-facts",
+                  "heading": "同段相邻点对  ·  16 对",
+                  "items": [
+                    {
+                      "label": "采样中位数",
+                      "value": "2.000 s"
+                    },
+                    {
+                      "label": "接收中位数",
+                      "value": "2.000 s"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "两种间隔的差不能用来判断网络耗时。"
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      },
+      {
+        "id": "reported",
+        "label": "原生速度",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-facts",
+                  "heading": "原生速度  ·  点 9",
+                  "items": [
+                    {
+                      "label": "回包读数",
+                      "value": "1.60 m/s"
+                    },
+                    {
+                      "label": "点间速度",
+                      "value": "41.05 m/s"
+                    }
+                  ]
+                },
+                {
+                  "type": "actions",
+                  "items": [
+                    {
+                      "label": "查看回包  ·  1 条",
+                      "target": "track-reports",
+                      "state": "point"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "每个实心点来自该次定位回包。空心点表示未记录。"
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      },
+      {
+        "id": "between",
+        "label": "点间速度",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-facts",
+                  "heading": "8 → 9  ·  41.05 m/s",
+                  "items": [
+                    {
+                      "label": "点间距离",
+                      "value": "82.1 m"
+                    },
+                    {
+                      "label": "采样间隔",
+                      "value": "2.000 s"
+                    }
+                  ]
+                },
+                {
+                  "type": "actions",
+                  "items": [
+                    {
+                      "label": "查看回包  ·  4 条",
+                      "target": "track-reports",
+                      "state": "default"
+                    }
+                  ]
+                },
+                {
+                  "type": "track-facts",
+                  "heading": "平均速度  ·  14.49 m/s",
+                  "items": [
+                    {
+                      "label": "计入距离",
+                      "value": "463.6 m"
+                    },
+                    {
+                      "label": "计入时长",
+                      "value": "32.000 s"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "薄带表示这一对的计算结果，不代表期间一直匀速。"
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "track-sources",
+    "title": "来源统计",
+    "group": "tracks",
+    "coverage": "tracks",
+    "parent": "track-analysis",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackSourceSheet.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackSourceSheet.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackSources.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackSources.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackProfile.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackProfile.swift"
+    ],
+    "intent": "把来源分布、可比点对和原始证据放在不同层。",
+    "preserve": [
+      "分母是可回看点数，不按停留时长计。只统计原本相邻的同标签点对。"
+    ],
+    "actions": [],
+    "context": "请求详情 / 轨迹回看 / 来源统计",
+    "review": "原生构图 · 双端",
+    "adaptation": "tracks",
+    "blocks": [
+      {
+        "type": "track-body",
+        "items": [
+          {
+            "type": "track-sources",
+            "face": "default"
+          },
+          {
+            "type": "text",
+            "text": "只计同一段内原本就相邻的点。筛选不会跨过其他点连线，点距也不代表实际移动距离。"
+          }
+        ],
+        "id": "instrument"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "当前标签",
+        "replace": {}
+      },
+      {
+        "id": "isolated",
+        "label": "没有相邻的同标签点",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-facts",
+                  "heading": "未知标签  ·  1 / 17",
+                  "items": [
+                    {
+                      "label": "有精度读数的点",
+                      "value": "0"
+                    },
+                    {
+                      "label": "水平精度中位数",
+                      "value": "未记录"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "没有相邻的同标签点。缺失或无法识别的标签不参与标签比较。"
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "track-method",
+    "title": "对照方式",
+    "group": "tracks",
+    "coverage": "tracks",
+    "parent": "track-process",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackPlayer.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackPlayer.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackComparison.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackComparison.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackLine.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackLine.swift"
+    ],
+    "intent": "先选任务和基准，再调整规则或容差。",
+    "preserve": [
+      "未启用规则时不提供处理结果基准。处理后没有连续段时禁用该选项。"
+    ],
+    "actions": [],
+    "context": "请求详情 / 轨迹回看 / 对照方式",
+    "review": "原生构图 · 双端",
+    "adaptation": "tracks",
+    "blocks": [
+      {
+        "type": "track-body",
+        "items": [
+          {
+            "type": "track-menu",
+            "items": [
+              {
+                "label": "规则对照",
+                "target": "track-process",
+                "hint": "检查规则对观测点和连线的影响",
+                "selected": true,
+                "state": "overlay"
+              },
+              {
+                "label": "绘线抽稀 · 原始轨迹",
+                "target": "track-process",
+                "hint": "使用全部回看点，仅精简绘线",
+                "state": "line"
+              },
+              {
+                "label": "绘线抽稀 · 处理结果",
+                "target": "track-process",
+                "hint": "沿用处理后的断段与直连",
+                "disabled": false,
+                "state": "applied-zero"
+              }
+            ]
+          }
+        ],
+        "id": "instrument"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "已有处理结果",
+        "replace": {}
+      },
+      {
+        "id": "off",
+        "label": "未应用规则",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-menu",
+                  "items": [
+                    {
+                      "label": "规则对照",
+                      "target": "track-process",
+                      "hint": "检查规则对观测点和连线的影响",
+                      "selected": true,
+                      "state": "default"
+                    },
+                    {
+                      "label": "绘线抽稀 · 原始轨迹",
+                      "target": "track-process",
+                      "hint": "使用全部回看点，仅精简绘线",
+                      "state": "line"
+                    }
+                  ]
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      },
+      {
+        "id": "disabled",
+        "label": "没有可连段",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-menu",
+                  "items": [
+                    {
+                      "label": "规则对照",
+                      "target": "track-process",
+                      "hint": "检查规则对观测点和连线的影响",
+                      "selected": true,
+                      "state": "overlay"
+                    },
+                    {
+                      "label": "绘线抽稀 · 原始轨迹",
+                      "target": "track-process",
+                      "hint": "使用全部回看点，仅精简绘线",
+                      "state": "line"
+                    },
+                    {
+                      "label": "绘线抽稀 · 处理结果",
+                      "target": "track-process",
+                      "hint": "没有可连线的连续段",
+                      "disabled": true,
+                      "state": "applied-zero"
+                    }
+                  ]
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "track-rules",
+    "title": "处理规则",
+    "group": "tracks",
+    "coverage": "tracks",
+    "parent": "track-process",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackRules.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackRules.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackPlayer.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackPlayer.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackProcessing.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackProcessing.swift"
+    ],
+    "intent": "在同一张抽屉内核对单位和每条规则的后果。",
+    "preserve": [
+      "留空关闭。清空后仍要应用，取消保留上次结果。"
+    ],
+    "actions": [],
+    "context": "请求详情 / 轨迹回看 / 处理规则",
+    "review": "原生构图 · 双端",
+    "adaptation": "tracks",
+    "blocks": [
+      {
+        "type": "track-body",
+        "items": [
+          {
+            "type": "text",
+            "text": "只对这次回看的副本生效。留空即关闭，退出回看后清除。"
+          },
+          {
+            "type": "field",
+            "label": "最大采样间隔",
+            "unit": "s",
+            "value": "",
+            "placeholder": "未启用",
+            "hint": "超过间隔就断开，保留两端。"
+          },
+          {
+            "type": "field",
+            "label": "最大水平精度半径",
+            "unit": "m",
+            "value": "",
+            "placeholder": "未启用",
+            "hint": "半径超限或未记录时排除该点，不跨过它连线。"
+          },
+          {
+            "type": "field",
+            "label": "最大点间速度",
+            "unit": "m/s",
+            "value": "16",
+            "placeholder": "未启用",
+            "hint": "超限先断开。仅当往返均超限且前后可直连时，才排除中间点。",
+            "error": ""
+          },
+          {
+            "type": "actions",
+            "items": [
+              {
+                "label": "清空规则",
+                "target": "track-rules",
+                "state": "empty"
+              },
+              {
+                "label": "应用",
+                "target": "track-process",
+                "style": "primary",
+                "state": "overlay"
+              }
+            ]
+          }
+        ],
+        "id": "instrument"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "速度上限示例",
+        "replace": {}
+      },
+      {
+        "id": "empty",
+        "label": "全部关闭",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "text",
+                  "text": "只对这次回看的副本生效。留空即关闭，退出回看后清除。"
+                },
+                {
+                  "type": "field",
+                  "label": "最大采样间隔",
+                  "unit": "s",
+                  "value": "",
+                  "placeholder": "未启用",
+                  "hint": "超过间隔就断开，保留两端。"
+                },
+                {
+                  "type": "field",
+                  "label": "最大水平精度半径",
+                  "unit": "m",
+                  "value": "",
+                  "placeholder": "未启用",
+                  "hint": "半径超限或未记录时排除该点，不跨过它连线。"
+                },
+                {
+                  "type": "field",
+                  "label": "最大点间速度",
+                  "unit": "m/s",
+                  "value": "",
+                  "placeholder": "未启用",
+                  "hint": "超限先断开。仅当往返均超限且前后可直连时，才排除中间点。",
+                  "error": ""
+                },
+                {
+                  "type": "actions",
+                  "items": [
+                    {
+                      "label": "清空规则",
+                      "target": "track-rules",
+                      "state": "empty"
+                    },
+                    {
+                      "label": "应用",
+                      "target": "track-process",
+                      "style": "primary",
+                      "state": "default"
+                    }
+                  ]
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      },
+      {
+        "id": "invalid",
+        "label": "输入无效",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "text",
+                  "text": "只对这次回看的副本生效。留空即关闭，退出回看后清除。"
+                },
+                {
+                  "type": "field",
+                  "label": "最大采样间隔",
+                  "unit": "s",
+                  "value": "",
+                  "placeholder": "未启用",
+                  "hint": "超过间隔就断开，保留两端。"
+                },
+                {
+                  "type": "field",
+                  "label": "最大水平精度半径",
+                  "unit": "m",
+                  "value": "",
+                  "placeholder": "未启用",
+                  "hint": "半径超限或未记录时排除该点，不跨过它连线。"
+                },
+                {
+                  "type": "field",
+                  "label": "最大点间速度",
+                  "unit": "m/s",
+                  "value": "0",
+                  "placeholder": "未启用",
+                  "hint": "超限先断开。仅当往返均超限且前后可直连时，才排除中间点。",
+                  "error": "请输入大于 0 的点间速度"
+                },
+                {
+                  "type": "actions",
+                  "items": [
+                    {
+                      "label": "清空规则",
+                      "target": "track-rules",
+                      "state": "empty"
+                    },
+                    {
+                      "label": "应用",
+                      "disabled": true
+                    }
+                  ]
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "track-tolerance",
+    "title": "精确输入",
+    "group": "tracks",
+    "coverage": "tracks",
+    "parent": "track-process",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorLineTolerance.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorLineTolerance.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackLine.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackLine.swift"
+    ],
+    "intent": "用米表达允许的绘线形状变化。",
+    "preserve": [
+      "输入负值时原处提示。零米保留全部顶点。"
+    ],
+    "actions": [],
+    "context": "请求详情 / 轨迹回看 / 精确输入",
+    "review": "原生构图 · 双端",
+    "adaptation": "tracks",
+    "blocks": [
+      {
+        "type": "track-body",
+        "items": [
+          {
+            "type": "field",
+            "label": "绘线容差",
+            "unit": "m",
+            "value": "5",
+            "hint": "仅控制绘线允许的形状变化。设为 0 保留全部顶点。"
+          },
+          {
+            "type": "actions",
+            "items": [
+              {
+                "label": "确定",
+                "target": "track-process",
+                "style": "primary",
+                "state": "tune"
+              }
+            ]
+          }
+        ],
+        "id": "instrument"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "非负值",
+        "replace": {}
+      },
+      {
+        "id": "invalid",
+        "label": "负值",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "field",
+                  "label": "绘线容差",
+                  "unit": "m",
+                  "value": "-1",
+                  "error": "请输入非负米数"
+                },
+                {
+                  "type": "actions",
+                  "items": [
+                    {
+                      "label": "确定",
+                      "disabled": true
+                    }
+                  ]
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "track-decision",
+    "title": "处理依据",
+    "group": "tracks",
+    "coverage": "tracks",
+    "parent": "track-process",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackComparison.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackComparison.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackProcessing.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackProcessing.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackReports.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackReports.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackRules.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackRules.swift"
+    ],
+    "intent": "解释所选点怎样改变了连线，再交代全程影响。",
+    "preserve": [
+      "附近两次超限与直连复核缺一不可。未检查与规则通过分别显示。"
+    ],
+    "actions": [],
+    "context": "请求详情 / 轨迹回看 / 处理依据",
+    "review": "原生构图 · 双端",
+    "adaptation": "tracks",
+    "blocks": [
+      {
+        "type": "track-body",
+        "items": [
+          {
+            "type": "track-facts",
+            "heading": "点 9  ·  孤立跳点",
+            "items": [
+              {
+                "label": "采样时间",
+                "value": "14:20:17.720"
+              },
+              {
+                "label": "点间速度上限",
+                "value": "16 m/s"
+              },
+              {
+                "label": "8 → 9",
+                "value": "41.05 m/s"
+              },
+              {
+                "label": "9 → 10",
+                "value": "40.72 m/s"
+              },
+              {
+                "label": "8 → 10",
+                "value": "11.01 m/s"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "两侧都超限，前后两点可以直连。处理副本排除中间点。"
+          },
+          {
+            "type": "actions",
+            "items": [
+              {
+                "label": "查看回包  ·  5 条",
+                "target": "track-reports",
+                "state": "range"
+              }
+            ]
+          },
+          {
+            "type": "track-facts",
+            "heading": "全程对照",
+            "items": [
+              {
+                "label": "保留点",
+                "value": "17 → 16"
+              },
+              {
+                "label": "累计连线",
+                "value": "463.6 → 344.1 m"
+              },
+              {
+                "label": "有效时长",
+                "value": "32.000 → 32.000 s"
+              }
+            ]
+          }
+        ],
+        "id": "instrument"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "孤立跳点",
+        "replace": {}
+      },
+      {
+        "id": "kept",
+        "label": "保留",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-facts",
+                  "heading": "点 9  ·  保留",
+                  "items": [
+                    {
+                      "label": "采样时间",
+                      "value": "14:20:17.720"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "没有规则改变这个点。"
+                },
+                {
+                  "type": "actions",
+                  "items": [
+                    {
+                      "label": "查看回包  ·  1 条",
+                      "target": "track-reports",
+                      "state": "point"
+                    }
+                  ]
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      },
+      {
+        "id": "separate",
+        "label": "间隔断开",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-facts",
+                  "heading": "点 9  ·  间隔断开",
+                  "items": [
+                    {
+                      "label": "最大采样间隔",
+                      "value": "1 s"
+                    },
+                    {
+                      "label": "采样间隔",
+                      "value": "2.000 s"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "采样间隔超限，保留此点，从这里重新连线。"
+                },
+                {
+                  "type": "actions",
+                  "items": [
+                    {
+                      "label": "查看回包  ·  4 条",
+                      "target": "track-reports",
+                      "state": "default"
+                    }
+                  ]
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      },
+      {
+        "id": "removed",
+        "label": "无保留点",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-facts",
+                  "heading": "点 9  ·  精度超限",
+                  "items": [
+                    {
+                      "label": "最大水平精度半径",
+                      "value": "0 m"
+                    },
+                    {
+                      "label": "水平精度",
+                      "value": "12.0 m"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "所有点都超过精度上限或缺少精度读数。"
+                },
+                {
+                  "type": "actions",
+                  "items": [
+                    {
+                      "label": "查看回包  ·  1 条",
+                      "target": "track-reports",
+                      "state": "point"
+                    }
+                  ]
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      },
+      {
+        "id": "cut",
+        "label": "精度超限",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-facts",
+                  "heading": "点 9  ·  精度超限",
+                  "items": [
+                    {
+                      "label": "最大水平精度半径",
+                      "value": "10 m"
+                    },
+                    {
+                      "label": "水平精度",
+                      "value": "12.0 m"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "排除该点，前后不直连。"
+                },
+                {
+                  "type": "actions",
+                  "items": [
+                    {
+                      "label": "查看回包  ·  1 条",
+                      "target": "track-reports",
+                      "state": "point"
+                    }
+                  ]
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      },
+      {
+        "id": "unchecked",
+        "label": "未检查时间",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-facts",
+                  "heading": "点 9  ·  未检查时间",
+                  "items": [
+                    {
+                      "label": "采样间隔",
+                      "value": "未记录"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "这对点没有正采样间隔，未检查间隔与速度。"
+                },
+                {
+                  "type": "actions",
+                  "items": [
+                    {
+                      "label": "查看回包  ·  4 条",
+                      "target": "track-reports",
+                      "state": "default"
+                    }
+                  ]
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "track-vertices",
+    "title": "绘线详情",
+    "group": "tracks",
+    "coverage": "tracks",
+    "parent": "track-process",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackLine.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackLine.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorLinePlot.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorLinePlot.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackReports.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackReports.swift"
+    ],
+    "intent": "明确哪些点没有作为顶点、对应哪一段回包。",
+    "preserve": [
+      "同位置的观测允许重叠。减少顶点的比例不能作为性能增幅。"
+    ],
+    "actions": [],
+    "context": "请求详情 / 轨迹回看 / 绘线详情",
+    "review": "原生构图 · 双端",
+    "adaptation": "tracks",
+    "blocks": [
+      {
+        "type": "track-body",
+        "items": [
+          {
+            "type": "track-facts",
+            "heading": "点 2  ·  未作为绘线顶点",
+            "items": [
+              {
+                "label": "采样时间",
+                "value": "14:20:03.720"
+              },
+              {
+                "label": "区间",
+                "value": "1 → 4  ·  省略 2 点"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "上排是基准线的观测，下排是绘线顶点。抽稀不改变观测、里程或回看时间。"
+          },
+          {
+            "type": "actions",
+            "items": [
+              {
+                "label": "查看回包  ·  4 条",
+                "target": "track-reports",
+                "state": "start"
+              }
+            ]
+          },
+          {
+            "type": "track-facts",
+            "heading": "抽稀基准  ·  原始轨迹",
+            "items": [
+              {
+                "label": "绘线容差",
+                "value": "5 m"
+              },
+              {
+                "label": "绘线顶点",
+                "value": "17 → 11"
+              },
+              {
+                "label": "连续段",
+                "value": "1"
+              },
+              {
+                "label": "独立点",
+                "value": "0"
+              },
+              {
+                "label": "原始轨迹",
+                "value": "463.6 m  ·  32.000 s"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "按原有顺序逐段抽稀，保留每段首尾。同路折返在较大的容差下可能被简化。"
+          }
+        ],
+        "id": "instrument"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "原始轨迹",
+        "replace": {}
+      },
+      {
+        "id": "result",
+        "label": "处理结果",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-facts",
+                  "heading": "点 2  ·  未作为绘线顶点",
+                  "items": [
+                    {
+                      "label": "采样时间",
+                      "value": "14:20:03.720"
+                    },
+                    {
+                      "label": "区间",
+                      "value": "1 → 4  ·  省略 2 点"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "上排是基准线的观测，下排是绘线顶点。抽稀不改变观测、里程或回看时间。"
+                },
+                {
+                  "type": "actions",
+                  "items": [
+                    {
+                      "label": "查看回包  ·  4 条",
+                      "target": "track-reports",
+                      "state": "start"
+                    }
+                  ]
+                },
+                {
+                  "type": "track-facts",
+                  "heading": "抽稀基准  ·  处理结果",
+                  "items": [
+                    {
+                      "label": "绘线容差",
+                      "value": "5 m"
+                    },
+                    {
+                      "label": "绘线顶点",
+                      "value": "16 → 8"
+                    },
+                    {
+                      "label": "连续段",
+                      "value": "1"
+                    },
+                    {
+                      "label": "独立点",
+                      "value": "0"
+                    },
+                    {
+                      "label": "原始轨迹",
+                      "value": "463.6 m  ·  32.000 s"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "按原有顺序逐段抽稀，保留每段首尾。同路折返在较大的容差下可能被简化。"
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "track-reports",
+    "title": "回包追溯",
+    "group": "tracks",
+    "coverage": "tracks",
+    "parent": "track-summary",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackReports.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackReports.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorReportSheet.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorReportSheet.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackPlayer.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackPlayer.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorPagination.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorPagination.swift"
+    ],
+    "intent": "沿保存顺序对照两端时刻，避免把未采用记录看成中断。",
+    "preserve": [
+      "两个时钟并排，保留中间回包。原始序号与回看点号分开。",
+      "全部回包保留失败、未采用和未入段的已采用记录。"
+    ],
+    "actions": [],
+    "context": "请求详情 / 轨迹回看 / 回包追溯",
+    "review": "原生构图 · 双端",
+    "adaptation": "tracks",
+    "blocks": [
+      {
+        "type": "track-body",
+        "items": [
+          {
+            "type": "track-reports",
+            "face": "default"
+          }
+        ],
+        "id": "instrument"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "当前点对 · 折叠",
+        "replace": {}
+      },
+      {
+        "id": "expanded",
+        "label": "逐条展开",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-reports",
+                  "face": "expanded"
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      },
+      {
+        "id": "point",
+        "label": "仅当前点",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-reports",
+                  "face": "point"
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      },
+      {
+        "id": "all",
+        "label": "全部回包",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-reports",
+                  "face": "all"
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      },
+      {
+        "id": "range",
+        "label": "处理涉及的三个点",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-reports",
+                  "face": "range"
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      },
+      {
+        "id": "start",
+        "label": "省略的顶点",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-reports",
+                  "face": "start"
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      },
+      {
+        "id": "start-2",
+        "label": "保留点 1 → 2",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-reports",
+                  "face": "start-2"
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      },
+      {
+        "id": "start-3",
+        "label": "区间 1 → 3",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-reports",
+                  "face": "start-3"
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      },
+      {
+        "id": "start-8",
+        "label": "区间 1 → 8",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-reports",
+                  "face": "start-8"
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      },
+      {
+        "id": "start-13",
+        "label": "区间 1 → 13",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-reports",
+                  "face": "start-13"
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      },
+      {
+        "id": "unplayable",
+        "label": "没有连续段",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-reports",
+                  "face": "unplayable"
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      },
+      {
+        "id": "reversed",
+        "label": "时刻倒退",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-reports",
+                  "face": "reversed"
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "track-report",
+    "title": "回包详情",
+    "group": "tracks",
+    "coverage": "tracks",
+    "parent": "track-reports",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorReportDetail.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorReportDetail.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorReportSheet.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorReportSheet.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackReports.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackReports.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackPlayer.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackPlayer.swift"
+    ],
+    "intent": "先看采用状态和两个时刻，再查原始字段与配置。",
+    "preserve": [
+      "过期仅保留摘要，失败可重试。明确选择定位到某点才改变进度。"
+    ],
+    "actions": [],
+    "context": "请求详情 / 轨迹回看 / 回包详情",
+    "review": "原生构图 · 双端",
+    "adaptation": "tracks",
+    "blocks": [
+      {
+        "type": "track-body",
+        "items": [
+          {
+            "type": "track-report",
+            "face": "default"
+          }
+        ],
+        "id": "instrument"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "已采用",
+        "replace": {}
+      },
+      {
+        "id": "first",
+        "label": "前端点",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-report",
+                  "face": "first"
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      },
+      {
+        "id": "last",
+        "label": "后端点",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-report",
+                  "face": "last"
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      },
+      {
+        "id": "old",
+        "label": "未采用 · 旧采样",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-report",
+                  "face": "old"
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      },
+      {
+        "id": "repeated",
+        "label": "另一条旧采样",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-report",
+                  "face": "repeated"
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      },
+      {
+        "id": "legacy",
+        "label": "缺少历史字段",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-report",
+                  "face": "legacy"
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      },
+      {
+        "id": "expired",
+        "label": "原始记录已过期",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-report",
+                  "face": "expired"
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      },
+      {
+        "id": "failed",
+        "label": "读取失败",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "items": [
+                {
+                  "type": "track-report",
+                  "face": "failed"
+                }
+              ],
+              "id": "instrument"
+            }
+          ]
+        }
+      },
+      {
+        "id": "raw",
+        "label": "展开原始字段",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track-body",
+              "id": "instrument",
+              "items": [
+                {
+                  "type": "track-report",
+                  "face": "raw"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

@@ -7,6 +7,7 @@ from functools import lru_cache
 
 import maps
 import objects
+import tracks
 from primitives import journey_badges, e, icon, target_attrs, action, note
 
 
@@ -63,6 +64,12 @@ def block(b):
     classes = 'page-block ' + e(kind) + ' ' + e(b.get('material', ''))
     title = f'<div class="page-section-title"><h3>{e(b["title"])}</h3><span>{e(b.get("aside", ""))}</span></div>' if b.get('title') else ''
     body = ''
+    if kind == 'track':
+        return tracks.scene(b['mode'], b['face'], attrs)
+    if kind == 'track-body':
+        return f'<div{attrs} class="review-sheet">{blocks(b["items"])}</div>'
+    if kind.startswith('track-'):
+        return tracks.reading(b)
     if kind == 'section':
         return f'<div{attrs}>{title}</div>'
     if kind in ('map-card', 'drawing'):
@@ -93,20 +100,6 @@ def block(b):
         summary = f'<p>{e(b["summary"])}</p>' if b.get('summary') else ''
         body = (f'<div class="record-count"><strong>{e(b["count"])}</strong><small>{e(b["status"])}</small></div>'
                 + action(b['filter']) + refresh + summary)
-    elif kind == 'playback':
-        elapsed, duration = b['elapsed'], b['duration']
-        if not 0 <= elapsed <= duration or duration <= 0:
-            raise ValueError('Playback cursor must be in the playable duration')
-        controls = ''.join(action(item) for item in b['actions'])
-        body = (
-            note(b["detail"])
-            + f'<strong class="playback-distance">{e(b["distance"])}</strong>'
-            + f'<span class="mono">{elapsed:.2f} / {duration:.2f} s</span>'
-            + f'<div class="playback-observation mono">{e(b["position"])}<br>{e(b["stamp"])}</div>'
-            + f'<div class="playback-scrub" style="--progress:{elapsed / duration:.6%}" aria-hidden="true"></div>'
-            + f'<div class="page-actions">{controls}</div>'
-            + note(b["hint"])
-        )
     elif kind == 'comparison':
         before, after = map(e, b['columns'])
         body = f'<table><thead><tr><th scope="col">参数</th><th scope="col">{before}</th><th scope="col">{after}</th></tr></thead><tbody>'
@@ -356,7 +349,11 @@ def header(page, pages):
 
 def overlay(page, pages, content):
     parent = pages[page['parent']]
-    if parent['layout'] == 'map':
+    if parent['group'] == 'tracks':
+        while parent['layout'] == 'sheet':
+            parent = pages[parent['parent']]
+        backdrop = block(parent['blocks'][0])
+    elif parent['layout'] == 'map':
         backdrop = maps.scene(parent['id'], block(parent['blocks'][0]), '')
     else:
         backdrop = (f'<div class="parent-caption">{e(parent.get("displayTitle", parent["title"]))}</div>'
@@ -364,9 +361,12 @@ def overlay(page, pages, content):
     backdrop = backdrop.replace('data-optical=', 'data-static-material=')
     context = f'<div class="scene-underlay" aria-hidden="true" inert>{backdrop}</div>'
     surface = page['layout'] + '-surface'
+    back = ''
+    if page['group'] == 'tracks' and pages[page['parent']]['layout'] == 'sheet':
+        back = f'<a{target_attrs(page["parent"])} data-context-back aria-label="返回">{icon("pv-back")}</a>'
     return (context + '<div class="scene-scrim"></div>'
             f'<div class="{surface}"><span class="sheet-handle"></span>'
-            f'<div class="sheet-title"><h2>{e(page.get("displayTitle", page["title"]))}</h2></div>'
+            f'<div class="sheet-title">{back}<h2>{e(page.get("displayTitle", page["title"]))}</h2></div>'
             f'<div class="active-content">{content}</div>'
             f'<div class="sheet-actions" data-header-actions>{commands(page)}</div></div>')
 
@@ -379,6 +379,8 @@ def screen(page, pages):
         phone += overlay(page, pages, content)
     elif layout == 'map':
         phone += maps.scene(page['id'], content, dock('map'))
+    elif layout == 'review':
+        phone += f'<div class="active-content">{content}</div>'
     elif page['id'] == 'tools':
         phone += f'<div class="active-content">{content}</div>' + dock('tools')
     else:

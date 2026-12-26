@@ -10,6 +10,8 @@
 - Open the [reference guide](build/index.html#cover) for colors, typography, component examples, workflows and verification. Examples use the same renderers as the pages.
 - Native code defines behavior. The handbook uses Chinese sample copy, a schematic offline map and browser approximations of optical effects. It expands long pages and shows the dock at the end. It never calls location, map or download services.
 
+Open [track replay](build/index.html#page/track-replay), [point spacing](build/index.html#page/track-analysis) or [line tolerance](build/index.html#page/track-process?state=tune) to compare observations, reports and drawing vertices from the same illustrative dataset. These offline previews show representative states and never change device location.
+
 ## Build
 
 Run from the repository root with Python 3.10 or newer, Node.js and npm. Prepare the shared tools once and refresh them when pinned dependencies change.

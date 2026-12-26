@@ -90,13 +90,6 @@
 .instrument-reading sup{font:calc(var(--dimension-font-meta)*var(--text-scale))/1 system-ui,sans-serif;color:var(--secondary);letter-spacing:0;vertical-align:baseline;margin-left:6px}
 .readout>.page-note{margin-top:10px}
 .readout>.page-actions{margin-top:20px}
-.playback{padding:16px 0;border-block:1px solid var(--line)}
-.playback-distance{display:block;margin:6px 0;font:500 calc(28px*var(--text-scale))/1.3 var(--book-serif);font-variant-numeric:tabular-nums}
-.playback .playback-observation{margin-top:8px;color:var(--secondary);font-size:calc(var(--dimension-font-meta)*var(--text-scale))}
-.playback-scrub{margin:24px 9px;position:relative;height:4px;border-radius:4px;background:linear-gradient(90deg,var(--action) var(--progress),var(--controlLine) var(--progress))}
-.playback-scrub:after{content:"";position:absolute;width:18px;height:18px;top:50%;left:var(--progress);transform:translate(-50%,-50%);border-radius:50%;background:var(--action);border:2px solid var(--surface);box-shadow:var(--shadow-control)}
-.playback .page-actions{margin-bottom:12px}
-.playback .page-action{flex:1}
 .page-block.jade{padding:24px 20px}
 .page-block.paper{padding:24px 20px;background:var(--paper);color:var(--onPaper)}
 .page-notice{display:flex;align-items:flex-start;gap:10px;border-left:2px solid var(--info);background:color-mix(in srgb,var(--surface) 86%,var(--canvas));padding:14px 12px;font-size:calc(var(--dimension-font-support)*var(--text-scale));line-height:1.7}

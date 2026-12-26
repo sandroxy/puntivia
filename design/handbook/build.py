@@ -311,8 +311,8 @@ def build(manifest,tokens,coverage,samples,pages,preview):
     tokenrows=[(f'<code>{escape(k)}</code>',escape(tokens.display(k)),escape(v['$description'])) for k,v in tokens.items.items()]
     chapters.append(f'<section class="chapter" id="token-reference"><div class="chapter-kicker">{token_number:02} / Tokens</div><h2 class="chapter-title">精确设计变量</h2><p>来源：tokens/optical-atlas.tokens.json。尺寸为逻辑设计单位，原生按平台映射。玻璃需在合成背景上复核。</p>'+table(['语义名称','值','用途'],tokenrows)+'</section>')
     cover=icons((HERE/'cover.html').read_text().replace('{{DIAL}}',atlas.screens.maps.marker({'dial':'live','heading':42}))).replace('{{VERSION}}',manifest['version']).replace('{{REVISION}}',manifest['sourceRevision'][:8])
-    css=tokens.css()+compass_colors()+'\n'+'\n'.join((HERE/name).read_text().replace('{{VERSION}}',manifest['version']) for name in ('style.css','materials.css','atlas.css','screens.css','scenes.css','maps.css','objects.css','tools.css'))
-    js='\n'.join((HERE/name).read_text() for name in ('app.js','atlas.js','glass-optics.js','glass-backdrop.js','glass-surfaces.js','exchange.js'))
+    css=tokens.css()+compass_colors()+'\n'+'\n'.join((HERE/name).read_text().replace('{{VERSION}}',manifest['version']) for name in ('style.css','materials.css','atlas.css','screens.css','scenes.css','maps.css','objects.css','tools.css','tracks.css'))
+    js='\n'.join((HERE/name).read_text() for name in ('app.js','atlas.js','glass-optics.js','glass-backdrop.js','glass-surfaces.js','exchange.js','tracks.js'))
     document=(HERE/'template.html').read_text()
     replacements={'{{TITLE}}':'Puntivia · 光学图志视觉规范','{{VERSION}}':manifest['version'],'{{CSS}}':css,'{{JS}}':js,'{{DOM_SAMPLER}}':(sampler/'dist/html2canvas-pro.min.js').read_text().replace('</script','<\\/script'),'{{NAV}}':''.join(nav),'{{COVER}}':cover,'{{CHAPTERS}}':''.join(chapters),'{{DIGEST}}':digest[:12],'{{ATLAS}}':preview,'{{REVISION}}':manifest['sourceRevision'][:8],'{{GLASS_RECIPE}}':json.dumps(json.loads((ROOT/'tokens/glass-optics.json').read_text()),ensure_ascii=False).replace('<','\\u003c')}
     for key,value in replacements.items():document=document.replace(key,value)

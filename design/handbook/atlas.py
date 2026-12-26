@@ -13,7 +13,7 @@ GROUPS = {
     'map': '地图与覆盖层', 'tools': '工具首页', 'configuration': '定位与地图配置',
     'coordinates': '地址与坐标', 'places': '地点与分类', 'routes': '路线规划',
     'objects': '绘制与星标', 'monitoring': '定位与监测', 'offline': '离线底图',
-    'history': '历史与证据', 'settings': '设置与权限', 'samples': '能力样例',
+    'history': '历史与证据', 'tracks': '轨迹回看与分析', 'settings': '设置与权限', 'samples': '能力样例',
     'host': '宿主检查器',
 }
 

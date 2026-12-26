@@ -1534,7 +1534,7 @@
       "iOS 复用 historyRecord 的请求详情呈现；Android 使用 HISTORY_REQUEST。",
       "结束、首个采用和回调计数按实际保存字段表达。",
       "轨迹回看只在持续定位请求出现，按本次请求展开时仍保留的记录读取，独立于列表分页。",
-      "跳过采样中断，区分采样点与插值点。拖动暂停，可在 1×、2× 和 4× 间切换。回放不改变原记录或设备位置。",
+      "进入全屏回看后临时收起底栏，关闭返回此请求。位移为零仍保留可回看的时长。",
       "缺少连续采样与读取失败分别解释，均不显示虚构的零里程。"
     ],
     "actions": [],
@@ -1578,12 +1578,12 @@
         ]
       },
       {
-        "type": "rows",
         "id": "review",
+        "type": "rows",
         "items": [
           {
             "label": "轨迹回看",
-            "mode": "choice"
+            "target": "track-replay"
           }
         ]
       },
@@ -1659,26 +1659,42 @@
         }
       },
       {
-        "id": "playback",
-        "label": "轨迹回看 · 播放中",
+        "id": "loading",
+        "label": "轨迹回看 · 正在读取",
         "replace": {
           "review": [
             {
-              "type": "playback",
+              "type": "rows",
               "id": "review",
-              "title": "轨迹回看",
-              "aside": "",
-              "detail": "118 / 132 条记录可回放 · 3 段",
-              "distance": "618 m",
-              "position": "120.158223,30.256295",
-              "stamp": "14:20:46.320 · 插值",
-              "elapsed": 44.5,
-              "duration": 115,
-              "actions": [
-                "暂停",
-                "2×"
-              ],
-              "hint": "仅使用展开时本次请求仍保留的连续采样。按点间直线距离估算，跳过中断，插值位置仅供回看。"
+              "items": [
+                {
+                  "label": "轨迹回看",
+                  "mode": "read",
+                  "target": "track-replay",
+                  "value": "正在读取记录…",
+                  "disabled": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "empty",
+        "label": "轨迹回看 · 未保留记录",
+        "replace": {
+          "review": [
+            {
+              "type": "rows",
+              "id": "review",
+              "items": [
+                {
+                  "label": "轨迹回看",
+                  "mode": "read",
+                  "target": "track-replay",
+                  "hint": "这次请求下没有可查看的定位记录。"
+                }
+              ]
             }
           ]
         }
@@ -1689,11 +1705,27 @@
         "replace": {
           "review": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "review",
-              "text": "轨迹回看",
-              "detail": "保留记录中没有可连续回放的两个采样点。",
-              "tone": "info"
+              "items": [
+                {
+                  "label": "轨迹回看",
+                  "mode": "read",
+                  "target": "request-detail",
+                  "hint": "回看需要同一段内至少两个连续实测点。仍可查看本次请求保留的回包。",
+                  "state": "insufficient"
+                }
+              ]
+            },
+            {
+              "type": "actions",
+              "items": [
+                {
+                  "label": "查看回包",
+                  "target": "track-reports",
+                  "state": "unplayable"
+                }
+              ]
             }
           ]
         }
@@ -1704,11 +1736,16 @@
         "replace": {
           "review": [
             {
-              "type": "notice",
+              "type": "rows",
               "id": "review",
-              "text": "轨迹回看",
-              "detail": "读取历史记录失败 · 存储不可用",
-              "tone": "danger"
+              "items": [
+                {
+                  "label": "轨迹回看",
+                  "mode": "read",
+                  "target": "track-replay",
+                  "hint": "历史记录暂时无法保存或读取 · 存储不可用"
+                }
+              ]
             }
           ]
         }

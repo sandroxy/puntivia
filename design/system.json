@@ -1,9 +1,9 @@
 {
   "name": "光学图志",
   "englishName": "Optical Atlas",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "status": "native-reference",
-  "sourceRevision": "0ac9e71f1b90850b46884bd4a55cf672015783a1",
+  "sourceRevision": "e2fc66b655cb26fdf719601d653e3725485f1bda",
   "chapters": [
     {
       "path": "foundations/intent.md",
@@ -99,6 +99,12 @@
       "path": "patterns/records-settings.md",
       "id": "records-settings",
       "title": "历史与设置",
+      "group": "Patterns"
+    },
+    {
+      "path": "patterns/tracks.md",
+      "id": "tracks",
+      "title": "轨迹回看与分析",
       "group": "Patterns"
     },
     {

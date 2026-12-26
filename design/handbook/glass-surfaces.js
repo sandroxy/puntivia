@@ -78,7 +78,7 @@
         if(this.items.length){
           ghost={x:event.clientX,y:event.clientY,until:performance.now()+500};
           event.preventDefault();
-          if(inside || (this.mode==='navigate' && g.moved))this.commit(next);
+          if(inside || (this.mode==='navigate' && this.element.dataset.release!=='inside' && g.moved))this.commit(next);
         }
       });
       this.on('pointercancel',()=>this.cancel());

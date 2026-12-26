@@ -10,6 +10,8 @@
 - 从 [规范手册](build/index.html#cover) 查看颜色、排版、组件、工作流、原生对应和校验方法。组件取自页面块，说明入口链接回图册。
 - 原生代码决定业务与交互。手册使用中文示意数据、离线矢量底图和浏览器材料预览。长页面完整展开，底栏绘在末端。手册不发起定位、下载、上传或产品操作。
 
+从[轨迹回看](build/index.html#page/track-replay)进入[相邻点距](build/index.html#page/track-analysis)或[绘线容差](build/index.html#page/track-process?state=tune)。同一组离线示意观测可核对点号、回包和绘线顶点。手册仅演示代表状态，模拟播放不改变设备位置。
+
 ## 构建
 
 在仓库根目录使用 Python 3.10 或更新版本、Node.js 和 npm。首次或依赖改变时准备本地依赖。
