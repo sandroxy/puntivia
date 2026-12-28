@@ -19,6 +19,12 @@ import PuntiviaLocation
         private(set) var path = [InspectorTrack.Vertex]()
         var reports: [InspectorTrackReports.Entry] { reader.entries }
         private var reader: InspectorTrack.Reader
+        private var index: InspectorRecordingIndex
+
+        func review(_ archive: InspectorRecordingArchive) throws -> InspectorTrack {
+            try archive.verify(index)
+            return try reader.finish(recording:index)
+        }
         private(set) var pauses = [ClosedRange<Int64>]()
         private(set) var discarded = 0, errors = 0, since = 0
         private(set) var accumulated: TimeInterval = 0, opened: TimeInterval = 0
@@ -28,6 +34,7 @@ import PuntiviaLocation
 
         init(capacity: Int, id: UUID = UUID()) throws {
             self.id = id
+            index = InspectorRecordingIndex(id)
             reader = try InspectorTrack.Reader(capacity: capacity)
         }
 
@@ -45,6 +52,7 @@ import PuntiviaLocation
         }
 
         func mark(_ kind: InspectorRecordingArchive.Kind, wall: Int64) {
+            index.event(kind,wall:wall)
             if kind == .end || kind == .full {
                 if paused, wall > frozen { pauses.append(frozen...wall) }
                 paused = false
@@ -57,6 +65,7 @@ import PuntiviaLocation
         }
 
         func begin(_ now: TimeInterval, wall: Int64, timeout: Int?) {
+            index.event(.open,wall:wall)
             openedWall = wall
             if started == 0 { started = wall }
             paused = false
@@ -77,6 +86,7 @@ import PuntiviaLocation
 
         func append(_ row: InspectorHistoryRecord) throws {
             let entry = try reader.append(row, to: &path)
+            index.report(row)
             switch entry.category {
             case "accepted": latest = entry
             case "discarded": discarded += 1

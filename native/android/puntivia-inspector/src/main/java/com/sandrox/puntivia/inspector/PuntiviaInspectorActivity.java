@@ -268,11 +268,9 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         ui.select(selectedTab, selectedTab == 0 && !mapPage);
         accessChanges = runtime.observeAccess(stateNow -> refresh());
         if (tracks != null && !mapPage && runtime.hasConsent()) {
-            if (tracks.session != null) tracks.session.restore(this);
-            else {
-                if (tracks.library!=null && selectedTab==2) tools.restoreLibrary(tracks.library);
-                if (tracks.viewer!=null) InspectorRecordingScreen.open(this,tracks.camera,tracks.following,tracks.viewer);
-            }
+            if (tracks.library!=null && selectedTab==2) tools.restoreLibrary(tracks.library);
+            if (tracks.viewer!=null) InspectorRecordingScreen.open(this,tracks.camera,tracks.following,tracks.viewer);
+            if (tracks.session!=null) tracks.session.restore(this);
             tracks.session = null;
         }
     }
@@ -297,7 +295,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (recordingScreen != null && recordingScreen.isShowing()) {
             tracks.viewer = recordingScreen.recording;
             tracks.following = recordingScreen.following;
-            tracks.camera = recordingScreen.surface.camera();
+            tracks.camera = trackPlayer==null ? recordingScreen.surface.camera() : recordingScreen.surface.summaryCamera();
         }
         return tracks;
     }

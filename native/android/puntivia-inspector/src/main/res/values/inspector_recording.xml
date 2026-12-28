@@ -82,4 +82,12 @@
     <string name="pv_library_preview_failed">Preview unavailable · %1$s</string>
     <string name="pv_library_limit">At limit</string>
     <string name="pv_library_return">Back to tracks</string>
+    <string name="pv_recording_manage">Manage recording</string>
+    <string name="pv_recording_solo">No continuous segment</string>
+    <string name="pv_recording_no_reports">No reports received</string>
+    <string name="pv_recording_resumed">Resumed</string>
+    <string name="pv_recording_foreground">Resumed after backgrounding</string>
+    <string name="pv_recording_read_failed">Could not read this track · %1$s</string>
+    <string name="pv_recording_reports">Reports</string>
+    <string name="pv_recording_replay">Review track</string>
 </resources>

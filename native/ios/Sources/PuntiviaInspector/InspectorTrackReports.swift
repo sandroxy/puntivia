@@ -46,10 +46,12 @@ struct InspectorTrackReports {
     struct Counts {
         var accepted = 0, discarded = 0, failed = 0
     }
+    let recording: InspectorRecordingIndex?
     private let entries: [Entry]
     private let stops: [Int?]
     var count: Int { entries.count }
-    init(entries: [Entry], stops: [InspectorTrack.Stop]) {
+    init(entries: [Entry], stops: [InspectorTrack.Stop], recording: InspectorRecordingIndex? = nil) {
+        self.recording = recording
         self.entries = entries
         var index = [Int?](repeating:nil,count:entries.count)
         for (i,p) in stops.enumerated() { index[p.report-1] = i }
@@ -91,7 +93,10 @@ struct InspectorTrackReports {
         var start = page.lowerBound
         while start <= page.upperBound {
             var end = start
-            while end < page.upperBound, self[start].groups(with:self[end+1]) { end += 1 }
+            while end < page.upperBound, self[start].groups(with:self[end+1]) {
+                if let recording, recording.address(end+1).ordinal != recording.address(end).ordinal+1 { break }
+                end += 1
+            }
             if end-start < 2 { end = start }
             rows.append(start...end)
             start = end+1

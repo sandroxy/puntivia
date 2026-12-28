@@ -220,6 +220,8 @@ final class InspectorTrackRuler extends View {
         }
     }
 
+    float needleEnd() { return getHeight()-(10+24-11)*d; }
+
     private void drawNeedle(Canvas canvas, float mid, float foot, int color) {
         stroke(canvas,mid,foot-24*d,foot+11*d,2*d,color);
         canvas.drawPath(needle,ink);

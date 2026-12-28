@@ -74,7 +74,8 @@ final class InspectorTrackReports {
             for (int i=first;i<=last;) {
                 int end=i;
                 Entry start=reports.at(i);
-                while (end<last && start.groupsWith(reports.at(end+1))) end++;
+                while (end<last && (reports.recording==null || reports.recording.address(end+1).ordinal==reports.recording.address(end).ordinal+1)
+                        && start.groupsWith(reports.at(end+1))) end++;
                 if (end-i<2) end=i;
                 rows.add(new Span(i,end));
                 i=end+1;
@@ -95,11 +96,17 @@ final class InspectorTrackReports {
     static final class Counts {
         int accepted, discarded, failed;
     }
+    final InspectorRecordingIndex recording;
     final Span all;
     private final List<Entry> entries;
     private final int[] stops;
 
     InspectorTrackReports(List<Entry> values,List<InspectorTrack.Stop> points) {
+        this(values,points,null);
+    }
+
+    InspectorTrackReports(List<Entry> values,List<InspectorTrack.Stop> points,InspectorRecordingIndex recording) {
+        this.recording=recording;
         entries = new ArrayList<>(values);
         all = new Span(1,values.size());
         stops = new int[values.size()];

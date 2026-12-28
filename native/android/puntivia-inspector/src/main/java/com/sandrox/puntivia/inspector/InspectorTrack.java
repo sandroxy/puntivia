@@ -7,9 +7,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.Objects;
 
-/** A read-only slice of a single request in delivery order, independent of list pagination. */
+/** A read-only slice of one request or active recording in delivery order, independent of list pagination. */
 final class InspectorTrack {
     final TrackPlayback playback;
+    final InspectorRecordingIndex recording;
     final boolean receiptTimeline;
     enum Link { CONTINUOUS, GAP, SEPARATE }
     final int retained, measured, sections;
@@ -19,11 +20,12 @@ final class InspectorTrack {
     static final class Stop {
         final GeoPoint coordinate;
         final long timeMs, progressMs;
-        final int section, report;
+        final int section, report, vertex;
         final boolean gapBefore;
         final Double accuracy;
         final String source, nativeCode;
-        Stop(GeoPoint point, long time, long progress, int section, Fix fix, boolean gapBefore) {
+        Stop(GeoPoint point, long time, long progress, int section, Fix fix, int vertex, boolean gapBefore) {
+            this.vertex = vertex;
             this.gapBefore = gapBefore;
             coordinate = point;
             timeMs = time;
@@ -74,7 +76,8 @@ final class InspectorTrack {
     }
 
     private InspectorTrack(TrackAnalysis analysis, List<InspectorTrackReports.Entry> entries, List<Fix> fixes, List<Integer> heads,
-                           Set<Integer> gaps, boolean receiptTimeline) {
+                           Set<Integer> gaps, boolean receiptTimeline, InspectorRecordingIndex recording) {
+        this.recording=recording;
         this.receiptTimeline = receiptTimeline;
         retained = entries.size();
         distanceMeters = analysis.distanceMeters;
@@ -95,7 +98,7 @@ final class InspectorTrack {
                     // A non-playable singleton between segments rules out a direct connector.
                     boolean gap = previousIndex >= 0 && index == previousIndex + 1
                             && k == heads.get(index) && gaps.contains(index);
-                    measuredStops.add(new Stop(sample.coordinate, sample.sampledAtMs, elapsed, count, fix, gap));
+                    measuredStops.add(new Stop(sample.coordinate, sample.sampledAtMs, elapsed, count, fix, k, gap));
                 }
                 previousIndex = index;
                 previous = sample.sampledAtMs;
@@ -105,7 +108,7 @@ final class InspectorTrack {
         sections = count;
         stops = java.util.Collections.unmodifiableList(measuredStops);
         measured = stops.size();
-        reports = new InspectorTrackReports(entries,stops);
+        reports = new InspectorTrackReports(entries,stops,recording);
         cuts = new int[Math.max(0, sections - 1)];
         boolean anyGap = false;
         for (int i = 1; i < measured; i++) {
@@ -301,7 +304,9 @@ final class InspectorTrack {
             return count;
         }
 
-        InspectorTrack finish() {
+        InspectorTrack finish() { return finish(null); }
+
+        InspectorTrack finish(InspectorRecordingIndex recording) {
             TrackRecorder recorder = new TrackRecorder(new TrackAnalysis.Policy(null,null,null), capacity);
             List<Integer> heads = new ArrayList<>();
             Set<Integer> gaps = new java.util.HashSet<>();
@@ -316,7 +321,7 @@ final class InspectorTrack {
                 recorder.append(new TrackAnalysis.Sample(fix.point, time, fix.accuracy, link != Link.CONTINUOUS));
                 heads.add(i);
             }
-            return new InspectorTrack(recorder.finish(), entries, fixes, heads, gaps, receiptTimeline || fixes.isEmpty());
+            return new InspectorTrack(recorder.finish(), entries, fixes, heads, gaps, receiptTimeline || fixes.isEmpty(), recording);
         }
     }
 }

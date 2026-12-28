@@ -28,7 +28,7 @@ import PuntiviaLocation
             }.buttonStyle(InspectorPressStyle()).padding(.top,8)
                 .accessibilityIdentifier("puntivia.trackReports")
                 .sheet(isPresented:$inspecting) {
-                    InspectorReportSheet(track:track,pair:nil,readings:[],journal:screen.owner.history,
+                    InspectorReportSheet(track:track,pair:nil,readings:[],journal:.history(screen.owner.history),
                         t:screen.t,close:{ inspecting = false },reveal:nil)
                 }
         }
@@ -68,13 +68,13 @@ import PuntiviaLocation
 }
 
 /// The clock is scoped to the presentation. No live location subscription is required.
-@MainActor private final class InspectorTrackPlayer: UIViewController {
+@MainActor final class InspectorTrackPlayer: UIViewController {
     private let player: TrackPlayback
     private let meters: Double
     private let runtime: PuntiviaLocation
     private let home: InspectorMapScreen
     private let t: InspectorText
-    private let journal: InspectorHistory
+    private let journal: InspectorReportSource
     private let history: InspectorHistoryText
     private var withdrawal: Subscription?
     private let track: InspectorTrack
@@ -94,6 +94,7 @@ import PuntiviaLocation
             return hit === self ? nil : hit
         }
     }
+    private weak var summary: InspectorRecordingScreen?
     private let canvas = Controls(), panel = UIScrollView()
     private let face = InspectorOpticalSurface(.face, radius: 23)
     private let heading = InspectorDock(), mapError = UILabel()
@@ -103,7 +104,10 @@ import PuntiviaLocation
     private lazy var analysis = InspectorTrackAnalysis(track:track,duration:player.durationMs,t:t)
     private let stamp = UILabel(), length = UILabel(), clock = UILabel(), distance = UILabel()
     private let readout: InspectorTrackReadout
-    private lazy var back = action("Back","back","chevron.down") { $0.dismiss(animated: true) }
+    private lazy var back = action("Back","back","chevron.down") {
+        if let summary = $0.summary { summary.returnToSummary() }
+        else { $0.dismiss(animated:true) }
+    }
     private lazy var full = action("Full","track_full","viewfinder") { $0.follow(false); $0.surface?.overview() }
     private lazy var target: InspectorActionButton = {
         let button = action("Follow","track_follow","location") { $0.follow(!$0.following) }
@@ -125,7 +129,7 @@ import PuntiviaLocation
         home = owner.mapScreen
         t = owner.copy
         palette = owner.display.palette
-        journal = owner.history
+        journal = track.recording.map { .recording(owner.recording,$0) } ?? .history(owner.history)
         history = InspectorHistoryText(t: owner.copy)
         super.init(nibName: nil, bundle: nil)
     }
@@ -148,10 +152,30 @@ import PuntiviaLocation
     override var preferredStatusBarStyle: UIStatusBarStyle {
         traitCollection.userInterfaceStyle == .dark ? .lightContent : .darkContent
     }
+    /// The recording owns the map and consent observer for the full presentation.
+    func attach(to summary: InspectorRecordingScreen, on map: InspectorTrackMap) {
+        self.summary = summary
+        summary.addChild(self)
+        view.frame = summary.view.bounds
+        view.autoresizingMask = [.flexibleWidth,.flexibleHeight]
+        summary.view.addSubview(view)
+        configure(shared:map)
+        didMove(toParent:summary)
+        if let ruler { summary.transition(view,panel:face,ruler,received:track.reports[track.stops[0].report].received) }
+    }
+
+    func detach() {
+        willMove(toParent:nil)
+        close()
+        view.removeFromSuperview()
+        removeFromParent()
+    }
+
+    override func loadView() { view = Controls() }
     override func viewDidLoad() {
         super.viewDidLoad()
         view.accessibilityIdentifier = "puntivia.trackPlayer"
-        view.backgroundColor = .pvCanvas
+        view.backgroundColor = summary == nil ? .pvCanvas : .clear
         view.addSubview(canvas)
         canvas.addSubview(back)
         NotificationCenter.default.addObserver(self,selector: #selector(suspend),
@@ -162,6 +186,7 @@ import PuntiviaLocation
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        guard summary == nil else { resume(); return }
         guard withdrawal == nil else { resume(); return }
         do {
             withdrawal = try runtime.onConsentWithdrawn { [weak self] in
@@ -177,7 +202,7 @@ import PuntiviaLocation
     }
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        if isBeingDismissed || presentingViewController == nil { close() }
+        if summary == nil && (isBeingDismissed || presentingViewController == nil) { close() }
     }
     @objc private func suspend() { pause(); surface?.disappear() }
     @objc private func resume() {
@@ -188,7 +213,7 @@ import PuntiviaLocation
         comparison?.suspend()
         withdrawal?.close()
         withdrawal = nil
-        surface?.close()
+        if summary == nil { surface?.close() }
         surface = nil
         NotificationCenter.default.removeObserver(self)
     }
@@ -196,8 +221,8 @@ import PuntiviaLocation
         (error as? LocationProblem).map(t.problem) ?? error.localizedDescription
     }
 
-    private func configure() {
-        let surface = InspectorTrackMap(home: home,runtime: runtime,track: track)
+    private func configure(shared: InspectorTrackMap? = nil) {
+        let surface = shared ?? InspectorTrackMap(home: home,runtime: runtime,track: track)
         self.surface = surface
         surface.gesture = { [weak self] in self?.follow(false) }
         surface.failure = { [weak self] error in
@@ -206,7 +231,7 @@ import PuntiviaLocation
             self.mapError.isHidden = false
             self.view.setNeedsLayout()
         }
-        view.insertSubview(surface, at: 0)
+        if shared == nil { view.insertSubview(surface, at: 0) }
         for item in [heading,full,target,mapError] { canvas.addSubview(item) }
         configureMode(0)
         heading.commit = { [weak self] in self?.showMode($0) }
@@ -258,7 +283,7 @@ import PuntiviaLocation
         // Attach the shared renderer at its final size, with the visible area already known.
         view.setNeedsLayout()
         view.layoutIfNeeded()
-        surface.open()
+        if shared == nil { surface.open() }
         sample(0)
     }
 
@@ -379,7 +404,7 @@ import PuntiviaLocation
                 comparison.switchMethod(index)
             }
         }
-        presentSheet(sheet,reading:true)
+        presentTrackSheet(sheet,reading:true)
     }
 
     private func editTolerance(_ meters: Double) {
@@ -390,7 +415,7 @@ import PuntiviaLocation
                 self?.comparison?.adjust(value)
             }
         }
-        presentSheet(sheet,reading:true)
+        presentTrackSheet(sheet,reading:true)
     }
 
     private func editRules() {
@@ -402,7 +427,7 @@ import PuntiviaLocation
                 comparison.apply(data)
             }
         }
-        presentSheet(sheet,reading:true)
+        presentTrackSheet(sheet,reading:true)
     }
 
     private func decision() {
@@ -414,7 +439,7 @@ import PuntiviaLocation
         let sheet = InspectorReportSheet(track:track,pair:nil,evidence:scope,
             comparisonTitle:line == nil ? "track_processing_info" : "track_line_inspect",readings:rows,journal:journal,t:t,
             close:{ [weak self] in self?.dismiss(animated:true) },reveal:{ [weak self] in self?.reveal($0) })
-        presentSheet(sheet,reading:true)
+        presentTrackSheet(sheet,reading:true)
     }
 
     private func reveal(_ index: Int) {
@@ -445,8 +470,29 @@ import PuntiviaLocation
     private func display(_ frame: TrackPlayback.Frame) {
         render(track.lastStop(at: frame.progressMs),frame.coordinate,frame.progressMs,frame.sampledAtMs,frame.interpolated)
     }
+    private func resumeAt(_ i: Int) -> InspectorRecordingIndex.Resume? {
+        guard let recording = track.recording, i > 0 else { return nil }
+        let current = track.stops[i]
+        guard current.section > 0 else { return nil }
+        let start = track.cuts[current.section-1]
+        // Frames can skip the exact cut. Keep the cause through the first interval,
+        // including coincident samples, without adding a pause to the playback clock.
+        guard current.progressMs == track.stops[start].progressMs else { return nil }
+        return recording.boundary(previous:track.stops[start-1].report,current:track.stops[start].report)
+    }
+
+    private func resumeReason(_ resume: InspectorRecordingIndex.Resume) -> String {
+        t(resume.reason == .background ? "recording_foreground" : "recording_resumed")
+    }
+
+    private func pauseText(_ resume: InspectorRecordingIndex.Resume) -> String? {
+        resume.elapsed < 0 ? nil : InspectorTrackRuler.elapsed(resume.elapsed,duration:resume.elapsed)
+    }
+
     private func render(_ i: Int, _ point: GeoPoint, _ progress: Int64, _ ms: Int64, _ interpolated: Bool) {
         let firstFrame = position == nil
+        let resumeChanged = track.recording != nil && index != i &&
+            (resumeAt(index) != nil || resumeAt(i) != nil)
         let oldTime = time, oldEstimate = estimated, oldSection = track.stops[index].section
         let oldGroup = track.repeated(at: index,between: estimated)
         let group = track.repeated(at: i,between: interpolated)
@@ -465,8 +511,10 @@ import PuntiviaLocation
             let title = group == nil ? kind(track) : t(track.receiptTimeline ? "track_received" : "track_sampled")
             stamp.text = lastDate + "   ·   " + title
         }
-        if firstFrame || oldSection != track.stops[i].section || oldGroup != group {
-            readout.showSection(track.stops[i].section+1, of: track.sections, repeated: group?.count)
+        if firstFrame || oldSection != track.stops[i].section || oldGroup != group || resumeChanged {
+            if let resume = resumeAt(i) {
+                readout.showResume(track.stops[i].section+1,of:track.sections,reason:resumeReason(resume),pause:pauseText(resume))
+            } else { readout.showSection(track.stops[i].section+1, of: track.sections, repeated: group?.count) }
         }
         readout.display(progress)
         if previous.isEnabled != (i > 0 || estimated) { previous.isEnabled = i > 0 || estimated }
@@ -497,7 +545,7 @@ import PuntiviaLocation
                 if let metric = InspectorTrackProfile.Metric(rawValue:index) { self?.analysis.show(metric) }
             }
         }
-        presentSheet(sheet,reading:true)
+        presentTrackSheet(sheet,reading:true)
     }
 
     private func comparisonDetails(direct:Bool) {
@@ -513,14 +561,14 @@ import PuntiviaLocation
                         self?.analysis.showSpacing(endingAt:end)
                     })
             }
-            presentSheet(sheet,reading:true)
+            presentTrackSheet(sheet,reading:true)
             return
         }
         let sheet = InspectorReportSheet(track:track, pair:analysis.pair, point:analysis.singlePoint ? analysis.point : nil,
             comparisonTitle:analysis.detailsTitle,readings:direct ? [] : analysis.readings,
             journal:journal, t:t, close:{ [weak self] in self?.dismiss(animated:true) },
             reveal:{ [weak self] in self?.reveal($0) })
-        presentSheet(sheet,reading:true)
+        presentTrackSheet(sheet,reading:true)
     }
 
     private func details() {
@@ -536,6 +584,9 @@ import PuntiviaLocation
         let system = position.coordinateSystem.displayName
         let longitude = String(format: "%.8f°",locale: Locale(identifier: "en_US_POSIX"),position.longitude)
         let latitude = String(format: "%.8f°",locale: Locale(identifier: "en_US_POSIX"),position.latitude)
+        let recordingName = summary?.recordingTitle
+        let resume = sample.section > 0 ? resumeAt(track.cuts[sample.section-1]) : nil
+        let resumption = resume.map { resumeReason($0)+(pauseText($0).map { " · "+$0 } ?? "") }
         let stats = String(format: t("track_stats"),track.measured,track.retained,track.sections)
         let receiptTimeline = track.receiptTimeline
         let note = t(track.singlePlace ? "track_same_track" : "track_note")
@@ -567,6 +618,8 @@ import PuntiviaLocation
                     Text(interval).foregroundColor(Color(UIColor.pvSub))
                 }
                 Divider().padding(.vertical,6)
+                if let recordingName { Text(recordingName).fontWeight(.semibold).foregroundColor(Color(UIColor.pvEtch)) }
+                if let resumption { Text(resumption) }
                 Text(stats).font(.system(size: 15,weight: .semibold))
                 Text(span)
                 if receiptTimeline { Text(t("track_receipt_note")).foregroundColor(Color(UIColor.pvEtch)) }
@@ -574,33 +627,7 @@ import PuntiviaLocation
                 if hasGaps { Text(t("track_gap_note")).foregroundColor(Color(UIColor.pvSub)) }
             }.frame(maxWidth: .infinity,alignment: .leading).font(InspectorToolComponents.font(14)).monospacedDigit()
         }
-        presentSheet(sheet)
-    }
-
-    private func presentSheet<Content: View>(_ sheet: Content,reading: Bool = false) {
-        // UIKit owns this presentation. Use the same content measurement as a SwiftUI sheet.
-        let host = UIHostingController(rootView:sheet.onPreferenceChange(InspectorSheetSize.self) { [weak self] sizes in
-            guard #available(iOS 16.0,*), reading, sizes["content"] != nil, sizes["header"] != nil,
-                  let presented = self?.presentedViewController, let panel = presented.sheetPresentationController,
-                  !presented.isBeingDismissed else { return }
-            let height = ceil(InspectorSheetSize.naturalHeight(sizes))
-            guard abs(height-presented.preferredContentSize.height) > 1 else { return }
-            presented.preferredContentSize.height = height
-            panel.animateChanges { panel.invalidateDetents() }
-        })
-        host.overrideUserInterfaceStyle = overrideUserInterfaceStyle
-        if #available(iOS 16.0,*), reading {
-            host.sheetPresentationController?.detents = [.custom { [weak host] context in
-                let limit = context.maximumDetentValue * 0.78
-                let measured = host?.preferredContentSize.height ?? 0
-                return measured > 0 ? min(limit,max(180,measured)) : limit
-            },.large()]
-        } else {
-            host.sheetPresentationController?.detents = [.medium(),.large()]
-        }
-        host.sheetPresentationController?.prefersGrabberVisible = true
-        host.sheetPresentationController?.preferredCornerRadius = 28
-        present(host,animated: true)
+        presentTrackSheet(sheet)
     }
 
     private static func coordinate(_ t: InspectorText, _ label: String, _ value: String) -> some View {
@@ -653,5 +680,33 @@ import PuntiviaLocation
             display(try player.advance(fromMs: origin,elapsedMs: delta,rate: Double(speed)))
             if at == player.durationMs { pause() }
         } catch { report(error) }
+    }
+}
+
+@MainActor extension UIViewController {
+    func presentTrackSheet<Content: View>(_ sheet: Content,reading: Bool = false) {
+        // UIKit owns this presentation. Use the same content measurement as a SwiftUI sheet.
+        let host = UIHostingController(rootView:sheet.onPreferenceChange(InspectorSheetSize.self) { [weak self] sizes in
+            guard #available(iOS 16.0,*), reading, sizes["content"] != nil, sizes["header"] != nil,
+                  let presented = self?.presentedViewController, let panel = presented.sheetPresentationController,
+                  !presented.isBeingDismissed else { return }
+            let height = ceil(InspectorSheetSize.naturalHeight(sizes))
+            guard abs(height-presented.preferredContentSize.height) > 1 else { return }
+            presented.preferredContentSize.height = height
+            panel.animateChanges { panel.invalidateDetents() }
+        })
+        host.overrideUserInterfaceStyle = overrideUserInterfaceStyle
+        if #available(iOS 16.0,*), reading {
+            host.sheetPresentationController?.detents = [.custom { [weak host] context in
+                let limit = context.maximumDetentValue * 0.78
+                let measured = host?.preferredContentSize.height ?? 0
+                return measured > 0 ? min(limit,max(180,measured)) : limit
+            },.large()]
+        } else {
+            host.sheetPresentationController?.detents = [.medium(),.large()]
+        }
+        host.sheetPresentationController?.prefersGrabberVisible = true
+        host.sheetPresentationController?.preferredCornerRadius = 28
+        present(host,animated: true)
     }
 }

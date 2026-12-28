@@ -81,4 +81,12 @@
     <string name="pv_library_preview_failed">缩略图读取失败 · %1$s</string>
     <string name="pv_library_limit">已达上限</string>
     <string name="pv_library_return">返回轨迹库</string>
+    <string name="pv_recording_manage">记录管理</string>
+    <string name="pv_recording_solo">未形成连续段</string>
+    <string name="pv_recording_no_reports">未收到回包</string>
+    <string name="pv_recording_resumed">暂停后继续</string>
+    <string name="pv_recording_foreground">从后台返回后继续</string>
+    <string name="pv_recording_read_failed">无法读取这条轨迹 · %1$s</string>
+    <string name="pv_recording_reports">查看回包</string>
+    <string name="pv_recording_replay">轨迹回看</string>
 </resources>

@@ -16,7 +16,7 @@ final class InspectorTrackReadout extends LinearLayout {
     final TextView elapsed, section, total;
     private final TextPaint statusPaint;
     private final float textSize, timeWidth;
-    private String full = "", compact = "";
+    private String full = "", compact = "", minimum = "";
     private long lastUnit = -1;
 
     InspectorTrackReadout(InspectorViews u, long duration) {
@@ -57,6 +57,7 @@ final class InspectorTrackReadout extends LinearLayout {
 
     void showSection(int ordinal, int count, int repeated) {
         String ratio = ordinal + "/" + count;
+        minimum = ratio;
         if (repeated > 0) {
             String detail = count == 1 ? u.s(pv_track_count, repeated) : ratio;
             full = u.s(pv_track_same) + " · " + detail;
@@ -65,6 +66,16 @@ final class InspectorTrackReadout extends LinearLayout {
             full = u.s(pv_track_section, ordinal, count);
             compact = ratio;
         }
+        section.setContentDescription(full);
+        requestLayout();
+    }
+
+    void showResume(int ordinal,int count,String reason,String pause) {
+        String ratio=ordinal+"/"+count;
+        String suffix=pause==null ? "" : " "+pause;
+        minimum=ratio;
+        compact=ratio+" · "+reason;
+        full=compact+suffix;
         section.setContentDescription(full);
         requestLayout();
     }
@@ -78,6 +89,7 @@ final class InspectorTrackReadout extends LinearLayout {
         total.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
         int middle = Math.max(0, width - 2 * side - section.getPaddingLeft() - section.getPaddingRight());
         String value = statusPaint.measureText(full) <= middle ? full : compact;
+        if (statusPaint.measureText(value)*.65f > middle) value = minimum;
         if (!value.contentEquals(section.getText())) section.setText(value);
         float scale = Math.min(1, middle / Math.max(1, statusPaint.measureText(value)));
         section.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize * Math.max(.65f, scale));

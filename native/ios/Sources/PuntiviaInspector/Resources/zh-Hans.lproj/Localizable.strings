@@ -1878,6 +1878,14 @@
 "recording_done" = "完成";
 "recording_entire" = "全程";
 "recording_segments" = "%1$ld 段 · 暂停 %2$ld 次";
+"recording_manage" = "记录管理";
+"recording_solo" = "未形成连续段";
+"recording_no_reports" = "未收到回包";
+"recording_resumed" = "暂停后继续";
+"recording_foreground" = "从后台返回后继续";
+"recording_read_failed" = "无法读取这条轨迹";
+"recording_reports" = "查看回包";
+"recording_replay" = "轨迹回看";
 "recording_summary" = "记录摘要";
 "recording_end_body" = "轨迹与回包会保存在本机。结束后无法继续这条记录。";
 "recording_embedded_end" = "结束后无法继续这条记录。结果仅在本次会话内可查看。";

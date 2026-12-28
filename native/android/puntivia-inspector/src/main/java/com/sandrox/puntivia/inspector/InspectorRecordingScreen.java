@@ -16,13 +16,19 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
     final InspectorRecording recording;
     final InspectorTrackMap surface;
     private final InspectorReceiptScale scale;
-    private final ImageView follow, full, rename;
+    private final ScrollView panel;
+    private final ImageView follow, full, management;
     private final TextView title, name, total;
     private final LinearLayout metrics, identity;
     private final TextView state, age, clock, distance, accuracy, speed, source, accepted, discarded, errors, mapError;
     private final InspectorActionButton primary, finish;
     private Subscription withdrawal, compass;
     private InspectorDialog confirm;
+    private InspectorSheet sheet;
+    private InspectorTrack review;
+    private boolean reading, readErrorVisible;
+    private final Runnable loading = () -> { if (reading) render(); };
+    private InspectorReviewTransition handoff;
     boolean following;
     private boolean visible, showingEnd, hasLiveFrame;
 
@@ -42,6 +48,9 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         screen.show();
         screen.withdrawal = host.runtime.onConsentWithdrawn(screen::dismiss);
         screen.surface.open(camera);
+        // A restored manual camera takes precedence over a fresh overview, including
+        // recreation while the recording is temporarily behind the player.
+        screen.showingEnd=model.ended() && camera!=null && camera.view!=null;
         screen.follow(following);
         model.changed = screen::render;
         screen.foreground(true);
@@ -72,7 +81,13 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         mapError.setBackground(u.shape(u.pane,12,false));
         mapError.setPadding(u.dp(12),u.dp(8),u.dp(12),u.dp(8));
         mapError.setVisibility(View.GONE);
-        surface = new InspectorTrackMap(host,null,() -> follow(false),this::showError);
+        surface = new InspectorTrackMap(host,null,() -> {
+            if (host.trackPlayer!=null) host.trackPlayer.setFollow(false);
+            else follow(false);
+        },problem -> {
+            if (host.trackPlayer!=null) host.trackPlayer.showMapError(problem);
+            else showError(problem);
+        });
         canvas.addView(surface,new FrameLayout.LayoutParams(-1,-1));
         android.content.res.Configuration config = host.getResources().getConfiguration();
         boolean wide = config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && config.screenWidthDp>=550;
@@ -98,11 +113,11 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
             Rect control = new Rect();
             follow.getHitRect(control);
             control.offset(left,top);
-            surface.viewport(new InspectorTrackFraming(new Rect(left,top,right,bottom),top+back.getBottom(),
+            surface.summaryViewport(new InspectorTrackFraming(new Rect(left,top,right,bottom),top+back.getBottom(),
                     control,wide,v.getResources().getDisplayMetrics().density));
         });
 
-        ScrollView panel = new ScrollView(u.context);
+        panel = new ScrollView(u.context);
         panel.setBackground(InspectorOptics.material(u,InspectorOptics.Material.FACE,23));
         panel.setClipToOutline(true);
         panel.setFillViewport(true);
@@ -163,21 +178,23 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         name.setTextSize(TypedValue.COMPLEX_UNIT_PX,u.dp(17)*Math.min(1.18f,config.fontScale));
         naming.addView(name,new LinearLayout.LayoutParams(-1,u.dp(27)));
         naming.setOnClickListener(v -> editName());
-        rename = new ImageView(u.context);
-        rename.setImageResource(R.drawable.pv_edit);
-        rename.setContentDescription(u.s(pv_recording_rename));
-        rename.setPadding(u.dp(12),u.dp(12),u.dp(12),u.dp(12));
-        InspectorActionButton.style(rename,u,false,false,12,InspectorActionButton.Elevation.ON_FACE);
-        u.markAction(rename,"recordingRename");
-        rename.setOnClickListener(v -> editName());
-        identity.addView(rename,new LinearLayout.LayoutParams(u.dp(44),u.dp(44)));
+        management = new ImageView(u.context);
+        management.setImageResource(R.drawable.pv_more);
+        management.setContentDescription(u.s(pv_recording_manage));
+        management.setPadding(u.dp(12),u.dp(12),u.dp(12),u.dp(12));
+        InspectorActionButton.style(management,u,false,false,12,InspectorActionButton.Elevation.ON_FACE);
+        u.markAction(management,"recordingManage");
+        management.setOnClickListener(v -> manage());
+        identity.addView(management,new LinearLayout.LayoutParams(u.dp(44),u.dp(44)));
         identity.setVisibility(View.GONE);
         content.addView(new View(u.context),new LinearLayout.LayoutParams(1,u.dp(11)));
         LinearLayout actions = row(content,48);
         primary = action(actions,"recordingPrimary",true,this::activate);
         finish = action(actions,"recordingFinish",false,() -> {
-            if (recording.browsing()) confirmDelete();
-            else if (ended()) { follow(true); recording.newRecording(); }
+            if (reading) return;
+            if (recording.browsing()) {
+                if (playable()) read(true); else dismiss();
+            } else if (ended()) { review=null; follow(true); recording.newRecording(); }
             else confirm();
         });
     }
@@ -228,7 +245,7 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         button.setMaxLines(1);
         button.setPadding(u.dp(6),0,u.dp(6),0);
         fit(button,15);
-        InspectorActionButton.style(button,u,main,!main && recording.browsing(),12,InspectorActionButton.Elevation.ON_FACE);
+        InspectorActionButton.style(button,u,main,false,12,InspectorActionButton.Elevation.ON_FACE);
         u.markAction(button,id);
         button.setOnClickListener(v -> tap.run());
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,-1,main ? 1.5f : 1);
@@ -263,6 +280,7 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
     private void overview() { follow(false); surface.overview(); }
 
     private void showError(LocationProblem problem) {
+        readErrorVisible=false;
         mapError.setText(host.fmt.problem(problem));
         mapError.setVisibility(View.VISIBLE);
     }
@@ -272,6 +290,7 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
     private void activate() {
         if (recording.storageError!=null) recording.retryStorage();
         else if (recording.running()) recording.stop(State.PAUSED);
+        else if (ended() && !recording.capture.reports.isEmpty()) read(!playable());
         else if (ended()) dismiss();
         else start();
     }
@@ -295,11 +314,101 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         confirm.show();
     }
 
-    private String title(InspectorRecording.Capture data) {
+    String recordingTitle() {
+        InspectorRecording.Capture data=recording.capture;
         if (data.name!=null) return data.name;
         Locale locale=u.context.getResources().getConfiguration().getLocales().get(0);
         String pattern="zh".equals(locale.getLanguage()) ? "yyyy年M月d日  HH:mm" : "MMM d, yyyy  HH:mm";
         return new java.text.SimpleDateFormat(pattern,locale).format(new java.util.Date(data.started));
+    }
+
+    private boolean playable() { return recording.capture.distance()!=null; }
+
+    private void manage() {
+        if (reading || !ended() || !management.isEnabled()) return;
+        sheet=new InspectorSheet(u,u.s(pv_recording_manage));
+        manageAction(pv_recording_rename,"recordingRename",this::editName,false);
+        if (recording.browsing()) manageAction(pv_library_delete,"libraryDelete",this::confirmDelete,true);
+        else if (playable()) manageAction(pv_recording_reports,"recordingReports",() -> read(true),false);
+        sheet.show();
+    }
+
+    private void manageAction(int text,String tag,Runnable action,boolean destructive) {
+        TextView button=u.button(text,tag,() -> {
+            sheet.dialog.dismiss();
+            if (host.runtime.hasConsent()) action.run();
+        });
+        InspectorActionButton.style(button,u,false,destructive,10,InspectorActionButton.Elevation.NAVIGATION);
+        LinearLayout.LayoutParams bounds=new LinearLayout.LayoutParams(-1,u.dp(48));
+        bounds.topMargin=u.dp(10);
+        sheet.content.addView(button,bounds);
+    }
+
+    private void read(boolean reports) {
+        if (reading || !ended() || recording.saving || recording.storageError!=null) return;
+        if (review!=null) { showReview(reports); return; }
+        InspectorRecording.Capture data=recording.capture;
+        if (readErrorVisible) {
+            mapError.setVisibility(View.GONE);
+            readErrorVisible=false;
+        }
+        reading=true;
+        // Avoid flashing a loading title for a local lookup that finishes before the next frame.
+        canvas.postDelayed(loading,180);
+        host.recording.access(data::review,(track,error) -> {
+            if (!isShowing() || !host.runtime.hasConsent() || data!=recording.capture) return;
+            canvas.removeCallbacks(loading);
+            reading=false;
+            render();
+            if (error!=null) {
+                readErrorVisible=true;
+                mapError.setText(u.s(pv_recording_read_failed,InspectorHistory.describe(error)));
+                mapError.setVisibility(View.VISIBLE);
+                return;
+            }
+            review=track;
+            if (visible && host.trackPlayer==null) showReview(reports);
+        });
+    }
+
+    private void showReview(boolean reports) {
+        if (reports || review.playback==null) {
+            sheet=new InspectorSheet(u,u.s(pv_track_reports));
+            new InspectorReportSheet(host,review,sheet,null).timeline();
+            sheet.show();
+        } else presentReview(review,null);
+    }
+
+    void presentReview(InspectorTrack data, InspectorTrackPlayer.Session session) {
+        if (host.trackPlayer!=null || !host.runtime.hasConsent()) return;
+        if (!surface.canPlay(data)) {
+            showError(new LocationProblem("mapUnavailable","recording","Recording positions unavailable"));
+            return;
+        }
+        review=data;
+        scale.stopTransition();
+        if (session!=null) frame.setVisibility(View.INVISIBLE);
+        InspectorTrackPlayer.open(this,data,session);
+    }
+
+    void transition(LinearLayout next,ScrollView destination,InspectorTrackRuler ruler,long received) {
+        handoff=new InspectorReviewTransition(u,this,next);
+        handoff.begin(panel,destination,scale,ruler,received);
+    }
+
+    void returnToSummary() {
+        if (handoff!=null) handoff.finish();
+        handoff=null;
+        controls(frame);
+        surface.endPlayback();
+        frame.setVisibility(View.VISIBLE);
+        frame.requestLayout();
+        render();
+    }
+
+    @Override public void onBackPressed() {
+        if (host.trackPlayer!=null) host.trackPlayer.dismiss();
+        else super.onBackPressed();
     }
 
     private void confirmDelete() {
@@ -320,7 +429,7 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
     }
 
     private void editName() {
-        if (!ended() || !rename.isEnabled()) return;
+        if (reading || !ended() || !management.isEnabled()) return;
         String id=recording.capture.id;
         InspectorInputField field = new InspectorInputField(u,u.s(pv_recording_name),"").embedded().withoutLabel();
         EditText input = field.edit;
@@ -348,6 +457,7 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
 
     void render() {
         if (recording.deleted) { dismiss(); return; }
+        if (host.trackPlayer!=null) return;
         if (recording.deletionError!=null) {
             mapError.setText(u.s(pv_library_delete_failed,recording.deletionError.getLocalizedMessage()));
             mapError.setVisibility(View.VISIBLE);
@@ -355,7 +465,7 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         InspectorRecording.Capture data = recording.capture;
         State mode = recording.state;
         boolean blocked=recording.storageError!=null;
-        boolean busy=recording.loading || recording.saving;
+        boolean busy=recording.loading || recording.saving || reading;
         boolean saved=ended() && !blocked && !busy;
         state.setText(u.s(pv_recording_status,u.s(status(recording))));
         state.setTextColor(mode==State.FAILED || blocked ? u.bad :
@@ -369,15 +479,22 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         finish.setEnabled(!busy);
         finish.setTag(ended() ? "puntivia.recordingNew" : "puntivia.recordingFinish");
         finish.setText(ended() ? pv_recording_new : pv_recording_stop);
-        if (recording.browsing()) {
-            if (!blocked) primary.setText(pv_library_return);
-            finish.setText(pv_library_delete);
-            finish.setTag("puntivia.libraryDelete");
+        primary.setTag("puntivia.recordingPrimary");
+        if (ended() && !blocked) {
+            boolean canPlay=playable(), hasReports=!data.reports.isEmpty();
+            if (recording.browsing()) primary.setTag(canPlay ? "puntivia.recordingReview" : hasReports ? "puntivia.recordingReports" : "puntivia.recordingPrimary");
+            primary.setText(reading ? pv_history_loading : canPlay ? pv_recording_replay :
+                    hasReports ? pv_recording_reports : pv_recording_done);
+            if (recording.browsing()) {
+                finish.setText(canPlay ? pv_recording_reports : pv_library_return);
+                finish.setTag(canPlay ? "puntivia.recordingReports" : "puntivia.libraryReturn");
+                finish.setVisibility(hasReports ? View.VISIBLE : View.GONE);
+            }
         }
         metrics.setVisibility(ended() ? View.GONE : View.VISIBLE);
         identity.setVisibility(ended() ? View.VISIBLE : View.GONE);
-        rename.setEnabled(saved || recording.renameFailed());
-        if (ended()) name.setText(title(data));
+        management.setEnabled(saved || recording.renameFailed());
+        if (ended()) name.setText(recordingTitle());
         int controls = data.path.isEmpty() ? View.INVISIBLE : View.VISIBLE;
         follow.setVisibility(ended() ? View.INVISIBLE : controls);
         full.setVisibility(controls);
@@ -413,6 +530,8 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         else if (recording.nearLimit) age.setText(pv_recording_near_limit);
         else if (recording.state == State.READY) age.setText(pv_recording_scope);
         else if (recording.state == State.INTERRUPTED) age.setText(pv_recording_cutoff);
+        else if (ended() && data.reports.isEmpty()) age.setText(pv_recording_no_reports);
+        else if (ended() && !playable()) age.setText(data.path.isEmpty() ? pv_library_no_fix : pv_recording_solo);
         else if (ended()) age.setText(u.s(pv_recording_segments,data.sections(),data.pauseCount));
         else if (recording.state == State.FAILED) age.setText(host.fmt.problem(recording.error));
         else if (data.latest == null) age.setText(data.reports.size() == data.since ? pv_recording_pending : pv_recording_no_fix);
@@ -438,6 +557,10 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
 
     void foreground(boolean active) {
         visible = active;
+        if (host.trackPlayer!=null) {
+            if (!active && handoff!=null) handoff.finish();
+            return;
+        }
         if (active) { surface.resume(); render(); }
         else {
             canvas.removeCallbacks(this);
@@ -449,7 +572,11 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
     }
 
     @Override protected void onStop() {
+        canvas.removeCallbacks(loading);
+        if (handoff!=null) handoff.finish();
+        if (host.trackPlayer!=null) host.trackPlayer.release();
         foreground(false);
+        if (sheet!=null) sheet.dialog.dismiss();
         if (confirm != null) confirm.dismiss();
         if (withdrawal != null) withdrawal.close();
         recording.changed = null;

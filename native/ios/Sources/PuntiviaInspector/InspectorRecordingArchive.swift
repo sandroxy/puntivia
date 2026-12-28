@@ -320,6 +320,39 @@ final class InspectorRecordingArchive {
         return capture
     }
 
+    func verify(_ index: InspectorRecordingIndex) throws {
+        guard try scalar("SELECT entries FROM recordings WHERE id=?", [index.id.uuidString]) == index.count else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+    }
+
+    private func report(_ id: UUID, ordinal: Int) throws -> Event {
+        let query = try statement("SELECT payload FROM events WHERE recording=? AND ordinal=?", [id.uuidString, String(ordinal)])
+        defer { sqlite3_finalize(query) }
+        let status = sqlite3_step(query)
+        guard status == SQLITE_ROW else {
+            if status == SQLITE_DONE { throw CocoaError(.fileNoSuchFile) }
+            throw failure(status)
+        }
+        guard let bytes = sqlite3_column_blob(query,0) else { throw CocoaError(.fileReadCorruptFile) }
+        let payload = Data(bytes:bytes,count:Int(sqlite3_column_bytes(query,0)))
+        let event = try JSONDecoder().decode(Event.self,from:payload)
+        guard event.kind == .report, event.row != nil else { throw CocoaError(.fileReadCorruptFile) }
+        return event
+    }
+
+    func observation(_ index: InspectorRecordingIndex, number: Int, expected: String) throws -> InspectorHistoryRecord {
+        let address = index.address(number)
+        var event = try report(index.id,ordinal:address.ordinal)
+        if event.inherited {
+            let settings = try report(index.id,ordinal:address.settings)
+            guard !settings.inherited else { throw CocoaError(.fileReadCorruptFile) }
+            event.settings(from:settings.row)
+        }
+        guard let row = event.row, row.id == expected else { throw CocoaError(.fileReadCorruptFile) }
+        return row
+    }
+
     func visit(_ id: UUID, _ handle: (Event) throws -> Void) throws {
         let query = try statement(
             "SELECT ordinal,payload FROM events WHERE recording=? ORDER BY ordinal", [id.uuidString])

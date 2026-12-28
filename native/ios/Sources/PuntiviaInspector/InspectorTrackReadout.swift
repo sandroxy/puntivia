@@ -6,7 +6,7 @@ import UIKit
     let durationText: String
     private let t: InspectorText
     let elapsed = UILabel(), section = UILabel(), total = UILabel()
-    private var full = "", compact = ""
+    private var full = "", compact = "", minimum = ""
     private var lastUnit: Int64?
 
     init(duration: Int64, t: InspectorText) {
@@ -41,6 +41,7 @@ import UIKit
 
     func showSection(_ ordinal: Int, of count: Int, repeated: Int?) {
         let ratio = "\(ordinal)/\(count)"
+        minimum = ratio
         if let repeated {
             let detail = count == 1 ? String(format: t("track_count"), repeated) : ratio
             full = t("track_same") + " · " + detail
@@ -53,6 +54,16 @@ import UIKit
         setNeedsLayout()
     }
 
+    func showResume(_ ordinal: Int, of count: Int, reason: String, pause: String?) {
+        let ratio = "\(ordinal)/\(count)"
+        let suffix = pause.map { " "+$0 } ?? ""
+        minimum = ratio
+        compact = ratio+" · "+reason
+        full = compact+suffix
+        section.accessibilityLabel = full
+        setNeedsLayout()
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         let side = min(ceil(total.intrinsicContentSize.width) + 1, bounds.width * 0.28)
@@ -60,7 +71,11 @@ import UIKit
         elapsed.frame = CGRect(x: 0, y: 0, width: side, height: bounds.height)
         total.frame = CGRect(x: bounds.width - side, y: 0, width: side, height: bounds.height)
         section.frame = CGRect(x: side + 6, y: 0, width: middle, height: bounds.height)
-        let required = (full as NSString).size(withAttributes: [.font: section.font as Any]).width
-        section.text = ceil(required) <= middle ? full : compact
+        func width(_ text: String) -> CGFloat {
+            ceil((text as NSString).size(withAttributes:[.font:section.font as Any]).width)
+        }
+        if width(full) <= middle { section.text = full }
+        else if width(compact)*section.minimumScaleFactor <= middle { section.text = compact }
+        else { section.text = minimum }
     }
 }

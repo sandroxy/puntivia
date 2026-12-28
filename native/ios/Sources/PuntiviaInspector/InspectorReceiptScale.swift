@@ -78,9 +78,23 @@ import UIKit
     }
 
     func stopTransition() {
+        if link != nil { setNeedsDisplay() }
         link?.invalidate()
         link = nil
         fraction = displayed == nil ? 0 : 1
+    }
+
+    // Use the same receipt column as the finished scale, including density bins.
+    func position(of received: Int64) -> CGPoint? {
+        guard let data = recording.capture, data.frozen > data.started,
+              received >= data.started, received <= data.frozen, bounds.width > 46 else { return nil }
+        let width = bounds.width-46
+        var progress = 1-CGFloat(data.frozen-received)/CGFloat(data.frozen-data.started)
+        if CGFloat(data.reports.count) > width/3.5 {
+            let bins = max(1,Int(width/4.2))
+            progress = (CGFloat(min(bins-1,Int(progress*CGFloat(bins))))+0.5)/CGFloat(bins)
+        }
+        return CGPoint(x:23+width*progress,y:30)
     }
 
     func ticking(_ enabled: Bool) {

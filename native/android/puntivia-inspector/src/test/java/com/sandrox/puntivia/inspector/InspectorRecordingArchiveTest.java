@@ -26,6 +26,34 @@ public final class InspectorRecordingArchiveTest {
                 outcome,fields,Collections.singletonMap("preference",accuracy),Collections.singletonMap("value","0")),false);
     }
 
+    @Test public void reviewKeepsEvidenceAndHardRestartsOutsideHistory() throws Exception {
+        try (InspectorRecordingArchive db=new InspectorRecordingArchive(null,MAX_BYTES)) {
+            db.append("walk",Arrays.asList(new Event(Kind.OPEN,500,0,null,false),
+                    report(1,"fixAccepted","high"),report(2,"sampleOutOfOrder","high"),report(3,"fixAccepted","high"),
+                    new Event(Kind.BACKGROUND,3500,3000,null,false),new Event(Kind.OPEN,6500,3000,null,false),
+                    report(7,"fixAccepted","high"),report(8,"fixAccepted","low"),
+                    new Event(Kind.PAUSE,8500,5000,null,false),new Event(Kind.OPEN,9500,5000,null,false),
+                    report(10,"fixAccepted","low"),new Event(Kind.END,10500,6000,null,false)));
+            InspectorRecording.Capture saved=db.read("walk");
+            InspectorTrack track=saved.review(db);
+            assertEquals(2,track.sections);
+            assertEquals(6,track.retained);
+            assertEquals(4,track.measured);
+            assertEquals(3000,track.playback.durationMs);
+            assertEquals(0,track.distanceMeters,0);
+            assertFalse(track.hasGaps);
+            assertEquals(-1,track.reports.stop(2));
+            assertEquals(-1,track.reports.stop(6));
+            assertEquals(track.stops.get(1).progressMs,track.stops.get(2).progressMs);
+            assertEquals(Kind.BACKGROUND,track.recording.boundary(3,4).reason);
+            assertEquals(3000,track.recording.boundary(3,4).elapsed);
+            assertNull(track.recording.boundary(4,5));
+            assertEquals("high",db.observation(track.recording,4,"id7").arguments.get("preference"));
+            assertEquals("low",db.observation(track.recording,6,"id10").arguments.get("preference"));
+            assertThrows(IOException.class,() -> db.observation(track.recording,2,"id3"));
+        }
+    }
+
     @Test public void committedPrefixReopensWithPauseAndSettings() throws Exception {
         File file = new File(directory.newFolder(),"archive.sqlite");
         try (InspectorRecordingArchive db = new InspectorRecordingArchive(file,MAX_BYTES)) {
@@ -85,6 +113,10 @@ public final class InspectorRecordingArchiveTest {
             assertEquals(Arrays.asList("high","low"),settings);
             assertEquals(1,db.latest().discarded);
             assertEquals(2,db.latest().reports.size());
+            InspectorTrack review=db.read("a").review(db);
+            assertNull(review.playback);
+            assertEquals(2,review.retained);
+            assertEquals("low",db.observation(review.recording,2,"id2").arguments.get("preference"));
         }
     }
 
@@ -119,7 +151,11 @@ public final class InspectorRecordingArchiveTest {
             db.rename(data.id,"Still");
             Item item=db.page(null,"Still",0,1000,0).items.get(0);
             assertArrayEquals(preview.data,db.preview(item).data);
-            assertEquals(10000,db.read(item.id).reports.size());
+            InspectorTrack review=db.read(item.id).review(db);
+            assertEquals(10000,review.retained);
+            assertEquals(10000,review.measured);
+            assertEquals(9999000,review.playback.durationMs);
+            assertEquals("high",db.observation(review.recording,10000,"id10000").arguments.get("preference"));
             assertTrue(db.usedBytes()>0 && !db.nearLimit());
         }
     }
@@ -144,7 +180,11 @@ public final class InspectorRecordingArchiveTest {
             assertEquals(1,db.preview(item).points());
             assertThrows(IllegalStateException.class,()->db.delete("live",1,"live"));
             assertThrows(IOException.class,()->db.delete(item.id,item.entries-1,"live"));
+            InspectorRecording.Capture snapshot=db.read(item.id);
+            InspectorTrack review=snapshot.review(db);
             db.delete(item.id,item.entries,"live");
+            assertThrows(IOException.class,()->snapshot.review(db));
+            assertThrows(IOException.class,()->db.observation(review.recording,1,"id1"));
             assertThrows(IOException.class,()->db.read(item.id));
             assertEquals(1,db.page("live","",0,1000,8).pages);
             assertEquals("live",db.latest().id);

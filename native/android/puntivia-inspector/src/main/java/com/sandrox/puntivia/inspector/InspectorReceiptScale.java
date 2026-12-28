@@ -83,9 +83,23 @@ final class InspectorReceiptScale extends View implements Runnable {
     }
 
     void stopTransition() {
-        if (transition!=null) transition.cancel();
+        if (transition!=null) { transition.cancel(); invalidate(); }
         transition=null;
         fraction=displayed==null ? 0 : 1;
+    }
+
+    // Use the same receipt column as the finished scale, including density bins.
+    PointF position(long received) {
+        InspectorRecording.Capture data=recording.capture;
+        float width=getWidth()-2*u.dp(17)-12*d;
+        if (data==null || data.frozen<=data.started || received<data.started || received>data.frozen || width<=0)
+            return null;
+        double progress=1-(double)(data.frozen-received)/(data.frozen-data.started);
+        if (data.reports.size()>width/(3.5f*d)) {
+            int bins=Math.max(1,(int)(width/(4.2f*d)));
+            progress=(Math.min(bins-1,(int)(progress*bins))+.5)/bins;
+        }
+        return new PointF(u.dp(17)+6*d+width*(float)progress,30*d);
     }
 
     private static boolean motion() {

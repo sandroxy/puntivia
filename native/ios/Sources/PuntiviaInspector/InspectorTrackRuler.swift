@@ -9,6 +9,9 @@ import UIKit
     private var overview = false
     private static let railInset: CGFloat = 10
     private static let scaleGap: CGFloat = 24
+    var needleEnd: CGPoint {
+        CGPoint(x:bounds.midX,y:bounds.height-Self.railInset-Self.scaleGap+11)
+    }
     private let needleLight = NeedleLight()
     var seek: ((Int64) -> Void)?
     var time: Int64 = 0 { didSet { setNeedsDisplay() } }

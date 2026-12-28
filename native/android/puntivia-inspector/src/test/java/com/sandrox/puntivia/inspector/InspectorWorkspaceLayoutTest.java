@@ -109,8 +109,13 @@ public final class InspectorWorkspaceLayoutTest {
                         assertTrue(text+" at "+width,item.getPaint().measureText(text)<=space+1);
                     }
                     assertEquals(3,visible);
-                    for (String id : new String[]{"Rename","Primary","New"}) {
-                        assertTrue(id,frame.findViewWithTag("puntivia.recording"+id).getHeight()>=host.ui.dp(44));
+                    assertTrue(frame.findViewWithTag("puntivia.recordingManage").getHeight()>=host.ui.dp(44));
+                    for (String id : new String[]{"Primary","New"}) {
+                        TextView item = frame.findViewWithTag("puntivia.recording"+id);
+                        assertTrue(id,item.getHeight()>=host.ui.dp(44));
+                        int space = item.getWidth()-item.getCompoundPaddingLeft()-item.getCompoundPaddingRight();
+                        String label = item.getText().toString();
+                        assertTrue(label+" at "+width,item.getPaint().measureText(label)<=space+1);
                     }
                 }
             }
@@ -377,8 +382,11 @@ public final class InspectorWorkspaceLayoutTest {
                 row.display(326);
                 for (int width : new int[]{248, 268, 308, 362}) {
                     int side = 0, height = 0;
-                    for (int[] state : new int[][]{{1,1,20}, {12,40,3}, {12,40,0}}) {
-                        row.showSection(state[0], state[1], state[2]);
+                    for (int[] state : new int[][]{{1,1,20}, {12,40,3}, {12,40,0}, {12,40,-1}}) {
+                        if (state[2]<0) {
+                            row.showResume(12,40,ui.s(R.string.pv_recording_foreground),"01:05:27");
+                            assertTrue(row.section.getContentDescription().toString().endsWith("01:05:27"));
+                        } else row.showSection(state[0], state[1], state[2]);
                         row.measure(View.MeasureSpec.makeMeasureSpec(ui.dp(width), View.MeasureSpec.EXACTLY),
                                 View.MeasureSpec.UNSPECIFIED);
                         row.layout(0, 0, ui.dp(width), row.getMeasuredHeight());

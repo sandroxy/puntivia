@@ -224,6 +224,30 @@ final class InspectorRecordingArchive implements AutoCloseable {
         return capture;
     }
 
+    void verify(InspectorRecordingIndex index) throws IOException {
+        try (Cursor header=database.rawQuery("SELECT entries FROM recordings WHERE id=?",new String[]{index.id})) {
+            if (!header.moveToFirst() || header.getInt(0)!=index.count()) throw new IOException("Recording changed");
+        }
+    }
+
+    private Record report(String id,int ordinal,boolean requireSettings) throws JSONException, IOException {
+        try (Cursor c=database.rawQuery("SELECT payload,inherited FROM events WHERE recording=? AND ordinal=? AND kind='REPORT'",
+                new String[]{id,Integer.toString(ordinal)})) {
+            if (!c.moveToFirst() || c.isNull(0) || (requireSettings && c.getInt(1)!=0))
+                throw new IOException("Missing recording observation or configuration");
+            return Record.parse(c.getString(0));
+        }
+    }
+
+    Record observation(InspectorRecordingIndex index,int number,String expected) throws JSONException, IOException {
+        InspectorRecordingIndex.Address address=index.address(number);
+        Record row=report(index.id,address.ordinal,address.ordinal==address.settings);
+        if (!row.id.equals(expected)) throw new IOException("Recording observation changed");
+        if (address.ordinal==address.settings) return row;
+        Record settings=report(index.id,address.settings,true);
+        return new Record(row.id,row.receivedAtMs,row.outcome,row.fields,settings.arguments,settings.actual);
+    }
+
     interface Visitor { void accept(Event event) throws IOException; }
 
     void visit(String id, Visitor visitor) throws JSONException, IOException {

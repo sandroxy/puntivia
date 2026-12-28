@@ -1,9 +1,10 @@
 import Foundation
 import PuntiviaLocation
 
-/// A read-only slice of a single request in delivery order, independent of list pagination.
+/// A read-only slice of one request or active recording in delivery order, independent of list pagination.
 struct InspectorTrack {
     let playback: TrackPlayback?
+    let recording: InspectorRecordingIndex?
     let receiptTimeline: Bool
     enum Link { case continuous, gap, separate }
     let retained, measured, sections: Int
@@ -14,7 +15,7 @@ struct InspectorTrack {
     struct Stop {
         let coordinate: GeoPoint
         let timeMs, progressMs: Int64
-        let section, report: Int
+        let section, report, vertex: Int
         let gapBefore: Bool
         let source: String?
         let accuracy: Double?
@@ -34,11 +35,12 @@ struct InspectorTrack {
     }
 
     private init(playback: TrackPlayback?, receiptTimeline: Bool, entries: [InspectorTrackReports.Entry], sections: Int,
-                 distanceMeters: Double?, stops: [Stop]) throws {
+                 distanceMeters: Double?, stops: [Stop], recording: InspectorRecordingIndex?) throws {
+        self.recording = recording
         self.playback = playback
         self.receiptTimeline = receiptTimeline
         retained = entries.count
-        reports = InspectorTrackReports(entries:entries,stops:stops)
+        reports = InspectorTrackReports(entries:entries,stops:stops,recording:recording)
         self.sections = sections
         self.distanceMeters = distanceMeters
         self.stops = stops
@@ -224,7 +226,7 @@ struct InspectorTrack {
             return count
         }
 
-        func finish() throws -> InspectorTrack {
+        func finish(recording: InspectorRecordingIndex? = nil) throws -> InspectorTrack {
             var recorder = try TrackRecorder(policy: .init(), capacity: capacity)
             var heads = [Int]()
             var gaps = Set<Int>()
@@ -257,7 +259,7 @@ struct InspectorTrack {
                         // A non-playable singleton between segments rules out a direct connector.
                         let gap = previousIndex == index - 1 && k == heads[index] && gaps.contains(index)
                         stops.append(Stop(coordinate: sample.coordinate, timeMs: time, progressMs: elapsed,
-                                          section: section, report: fix.report, gapBefore: gap, source: fix.source, accuracy: fix.accuracy))
+                                          section: section, report: fix.report, vertex:k, gapBefore: gap, source: fix.source, accuracy: fix.accuracy))
                     }
                     previousIndex = index
                     previousTime = time
@@ -265,7 +267,7 @@ struct InspectorTrack {
             }
             return try InspectorTrack(playback: analysis.durationMs == nil ? nil : try TrackPlayback(analysis),
                                   receiptTimeline: receiptTimeline || fixes.isEmpty, entries: entries,
-                                  sections: segments.count, distanceMeters: analysis.distanceMeters, stops: stops)
+                                  sections: segments.count, distanceMeters: analysis.distanceMeters, stops: stops, recording: recording)
         }
     }
 }

@@ -1878,6 +1878,14 @@
 "recording_done" = "Done";
 "recording_entire" = "Full span";
 "recording_segments" = "Segments %1$ld · Pauses %2$ld";
+"recording_manage" = "Manage recording";
+"recording_solo" = "No continuous segment";
+"recording_no_reports" = "No reports received";
+"recording_resumed" = "Resumed";
+"recording_foreground" = "Resumed after backgrounding";
+"recording_read_failed" = "Could not read this track";
+"recording_reports" = "Reports";
+"recording_replay" = "Review track";
 "recording_summary" = "Recording summary";
 "recording_end_body" = "The track and its reports will be saved on this device. You cannot resume a finished recording.";
 "recording_embedded_end" = "You cannot resume a finished recording. The result is available only in this session.";

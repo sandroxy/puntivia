@@ -1,0 +1,55 @@
+import Foundation
+
+/// Report numbers and journal ordinals diverge at each lifecycle event. Both start at one.
+struct InspectorRecordingIndex {
+    typealias Kind = InspectorRecordingArchive.Kind
+    struct Resume {
+        let reason: Kind
+        let elapsed: Int64
+        let after: Int
+    }
+
+    struct Address {
+        let ordinal, settings: Int
+        let resume: Resume?
+    }
+
+    let id: UUID
+    private(set) var count = 0
+    private var settings = 0
+    private var arguments, actual: [String:String]?
+    private var rows = [Address]()
+    private var last: Kind?
+    private var stopped: Int64 = 0
+    private var resume: Resume?
+
+    init(_ id: UUID) { self.id = id }
+
+    mutating func event(_ kind: Kind, wall: Int64) {
+        count += 1
+        if kind == .open {
+            if let last, last == .pause || last == .background {
+                resume = Resume(reason: last,elapsed: wall-stopped,after: rows.count)
+            } else { resume = nil }
+        } else { stopped = wall }
+        last = kind
+    }
+
+    mutating func report(_ row: InspectorHistoryRecord) {
+        count += 1
+        // The first observation of each identical configuration run is self-contained.
+        if row.arguments != arguments || row.actual != actual {
+            settings = count
+            arguments = row.arguments
+            actual = row.actual
+        }
+        rows.append(Address(ordinal: count,settings: settings,resume: resume))
+    }
+
+    func address(_ number: Int) -> Address { rows[number-1] }
+
+    func boundary(previous: Int, current: Int) -> Resume? {
+        guard let value = address(current).resume, previous <= value.after else { return nil }
+        return value
+    }
+}

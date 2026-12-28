@@ -21,11 +21,14 @@ import java.util.function.Consumer;
 /** Temporarily displays the main surface for playback or foreground recording. */
 final class InspectorTrackMap extends FrameLayout {
     private final PuntiviaInspectorActivity host;
-    private final InspectorTrack track;
-    private final List<GeoPoint> points = new ArrayList<>();
+    private InspectorTrack track;
+    private List<GeoPoint> points = new ArrayList<>();
+    private List<GeoPoint> summaryPoints;
+    private Camera summaryCamera;
+    private InspectorTrackFraming summaryFrame;
     private final Consumer<LocationProblem> failure;
     private final Runnable gesture;
-    private final Trace trace;
+    private Trace trace;
     private PuntiviaMap map;
     private GeoPoint current;
     private MapStatus savedCamera;
@@ -100,6 +103,45 @@ final class InspectorTrackMap extends FrameLayout {
         } catch (LocationProblem problem) { failure.accept(problem); }
     }
 
+    // Keep the SDK surface, hidden overlays and home camera attached throughout review.
+    // Playback stops address the original fix array; rejected callbacks and singletons are not stops.
+    Camera summaryCamera() { return summaryCamera; }
+
+    boolean canPlay(InspectorTrack data) {
+        return map!=null && !data.stops.isEmpty() && data.stops.get(data.measured-1).vertex<points.size();
+    }
+
+    void beginPlayback(InspectorTrack data,Camera previous) {
+        summaryCamera = camera();
+        summaryFrame = framing;
+        summaryPoints = points;
+        points = new ArrayList<>(data.measured);
+        for (InspectorTrack.Stop stop:data.stops) points.add(summaryPoints.get(stop.vertex));
+        switchTrace(data,previous);
+    }
+
+    void endPlayback() {
+        points = summaryPoints;
+        summaryPoints = null;
+        switchTrace(null,summaryCamera);
+        if (summaryFrame!=null) viewport(summaryFrame);
+        summaryFrame = null;
+        summaryCamera = null;
+    }
+
+    private void switchTrace(InspectorTrack data, Camera camera) {
+        removeCallbacks(checkProjection);
+        trace.stopChecking();
+        removeView(trace);
+        track = data;
+        current = points.isEmpty() ? null : points.get(track==null ? points.size()-1 : 0);
+        following = fitted = manual = checkOverview = false;
+        framing = null;
+        pending = camera!=null && camera.view!=null ? camera : null;
+        trace = new Trace();
+        addView(trace,new LayoutParams(-1,-1));
+    }
+
     void resume() {
         if (map != null && !active) {
             active = true;
@@ -149,6 +191,11 @@ final class InspectorTrackMap extends FrameLayout {
     }
 
     // The map fills the window. Only its camera, SDK attribution and controls avoid the panel.
+    void summaryViewport(InspectorTrackFraming next) {
+        if (track==null) viewport(next);
+        else summaryFrame=next;
+    }
+
     void viewport(InspectorTrackFraming next) {
         if (next.available.isEmpty() || (framing != null && next.area.equals(framing.area)
                 && next.follow.equals(framing.follow) && next.available.equals(framing.available))) return;
@@ -250,7 +297,7 @@ final class InspectorTrackMap extends FrameLayout {
 
     // Convert only new observations. Neither a clock tick nor a compass update refits the camera.
     void record(InspectorRecording.Capture data, boolean fresh, boolean ended) {
-        if (map == null || !host.runtime.hasConsent()) return;
+        if (track != null || map == null || !host.runtime.hasConsent()) return;
         try {
             if (capture == null || !data.id.equals(capture.id)) {
                 capture = data;

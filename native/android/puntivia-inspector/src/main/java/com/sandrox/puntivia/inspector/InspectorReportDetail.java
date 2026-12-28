@@ -17,12 +17,16 @@ final class InspectorReportDetail {
     private final InspectorSheet sheet;
     private final InspectorTrackReports.Entry entry;
     private final InspectorHistoryText history;
+    private final InspectorRecordingIndex recording;
+    private final int number;
 
-    InspectorReportDetail(PuntiviaInspectorActivity host,InspectorSheet sheet,InspectorTrackReports.Entry entry,
+    InspectorReportDetail(PuntiviaInspectorActivity host,InspectorSheet sheet,InspectorTrackReports reports,int number,
                           InspectorHistoryText history) {
         this.host = host;
         this.sheet = sheet;
-        this.entry = entry;
+        entry = reports.at(number);
+        recording = reports.recording;
+        this.number = number;
         this.history = history;
         u = host.ui;
     }
@@ -58,7 +62,7 @@ final class InspectorReportDetail {
     private void load(LinearLayout saved) {
         saved.removeAllViews();
         note(saved,u.s(pv_history_loading));
-        host.history.observation(entry.id,(record,error) -> {
+        java.util.function.BiConsumer<InspectorHistoryDatabase.Record,Exception> result = (record,error) -> {
             if (saved.getParent()!=sheet.content || !sheet.dialog.isShowing() || !host.runtime.hasConsent()) return;
             saved.removeAllViews();
             if (error!=null) {
@@ -66,7 +70,9 @@ final class InspectorReportDetail {
                 button(saved,pv_retry,"trackReportRetry",false,() -> load(saved));
             } else if (record==null) note(saved,u.s(pv_track_report_expired));
             else present(saved,record);
-        });
+        };
+        if (recording==null) host.history.observation(entry.id,result);
+        else host.recording.access(db -> db.observation(recording,number,entry.id),result::accept);
     }
 
     private void present(LinearLayout saved,InspectorHistoryDatabase.Record record) {

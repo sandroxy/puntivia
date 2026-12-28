@@ -17,6 +17,34 @@ final class InspectorRecordingArchiveTests: XCTestCase {
         return Event(.report, wall, wall - 500, row)
     }
 
+    func testReviewKeepsEvidenceAndHardRestartsOutsideHistory() throws {
+        let db = try InspectorRecordingArchive(url: nil)
+        let id = UUID()
+        try db.append(id, [
+            Event(.open,500,0), report(1), report(2,"sampleOutOfOrder"), report(3),
+            Event(.background,3500,3000), Event(.open,6500,3000), report(7), report(8,"fixAccepted","low"),
+            Event(.pause,8500,5000), Event(.open,9500,5000), report(10,"fixAccepted","low"), Event(.end,10500,6000)
+        ])
+        let saved = try db.read(id)
+        let track = try saved.review(db)
+        let index = try XCTUnwrap(track.recording)
+        XCTAssertEqual(track.sections,2)
+        XCTAssertEqual(track.retained,6)
+        XCTAssertEqual(track.measured,4)
+        XCTAssertEqual(track.playback?.durationMs,3000)
+        XCTAssertEqual(track.distanceMeters,0)
+        XCTAssertFalse(track.hasGaps)
+        XCTAssertNil(track.reports.stop(2))
+        XCTAssertNil(track.reports.stop(6))
+        XCTAssertEqual(track.stops[1].progressMs,track.stops[2].progressMs)
+        XCTAssertEqual(index.boundary(previous:3,current:4)?.reason,.background)
+        XCTAssertEqual(index.boundary(previous:3,current:4)?.elapsed,3000)
+        XCTAssertNil(index.boundary(previous:4,current:5))
+        XCTAssertEqual(try db.observation(index,number:4,expected:"id7").arguments["preference"],"high")
+        XCTAssertEqual(try db.observation(index,number:6,expected:"id10").arguments["preference"],"low")
+        XCTAssertThrowsError(try db.observation(index,number:2,expected:"id3"))
+    }
+
     func testCommittedPrefixReopensWithPauseAndSettings() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let url = dir.appendingPathComponent("archive.sqlite")
@@ -82,6 +110,11 @@ final class InspectorRecordingArchiveTests: XCTestCase {
         XCTAssertEqual(settings, ["high", "low"])
         XCTAssertEqual(try db.latest()?.discarded, 1)
         XCTAssertEqual(try db.latest()?.reports.count, 2)
+        let review = try db.read(a).review(db)
+        XCTAssertNil(review.playback)
+        XCTAssertEqual(review.retained,2)
+        let source = try XCTUnwrap(review.recording)
+        XCTAssertEqual(try db.observation(source,number:2,expected:"id2").arguments["preference"],"low")
     }
 
     func testCapacityFailurePreservesLastTransaction() throws {
@@ -109,7 +142,12 @@ final class InspectorRecordingArchiveTests: XCTestCase {
         try db.rename(data.id,"Still")
         let item = try XCTUnwrap(db.page(excluding:nil,search:"Still",from:0,until:1000,page:0).items.first)
         XCTAssertEqual(try db.preview(item).data,preview.data)
-        XCTAssertEqual(try db.read(item.id).reports.count,10000)
+        let review = try db.read(item.id).review(db)
+        XCTAssertEqual(review.retained,10000)
+        XCTAssertEqual(review.measured,10000)
+        XCTAssertEqual(review.playback?.durationMs,9_999_000)
+        let source = try XCTUnwrap(review.recording)
+        XCTAssertEqual(try db.observation(source,number:10000,expected:"id10000").arguments["preference"],"high")
         XCTAssertGreaterThan(try db.usedBytes(), 0)
         XCTAssertFalse(try db.nearLimit())
     }
@@ -136,7 +174,11 @@ final class InspectorRecordingArchiveTests: XCTestCase {
         XCTAssertEqual(try db.preview(item).points,1)
         XCTAssertThrowsError(try db.delete(live,entries:1,protecting:live))
         XCTAssertThrowsError(try db.delete(item.id,entries:item.entries-1,protecting:live))
+        let snapshot = try db.read(item.id)
+        let source = try XCTUnwrap(snapshot.review(db).recording)
         try db.delete(item.id,entries:item.entries,protecting:live)
+        XCTAssertThrowsError(try snapshot.review(db))
+        XCTAssertThrowsError(try db.observation(source,number:1,expected:"id1"))
         XCTAssertThrowsError(try db.read(item.id))
         XCTAssertEqual(try db.page(excluding:live,search:"",from:0,until:1000,page:8).pages,1)
         XCTAssertEqual(try db.latest()?.id,live)

@@ -14,8 +14,10 @@ import PuntiviaMap
     private enum OverviewCheck { case verifyCamera, avoidFollow }
     private var overviewCheck: OverviewCheck?
     private var anchor = CGPoint.zero
-    private let track: InspectorTrack?
-    private let trace = Trace()
+    private var track: InspectorTrack?
+    private var trace = Trace()
+    private var summaryPoints: [GeoPoint]?
+    private var summaryCamera: (center: GeoPoint, camera: BMKMapStatus)?
     private var map: PuntiviaMap?
     private var points: [GeoPoint] = []
     private var current: GeoPoint?
@@ -213,6 +215,46 @@ import PuntiviaMap
         } catch { failure?(error) }
     }
 
+    // Keep the SDK map attached. A stop references a fix, not a report or a screen pixel.
+    func beginPlayback(_ data: InspectorTrack) throws {
+        guard map != nil, data.stops.allSatisfy({ points.indices.contains($0.vertex) }) else {
+            throw LocationProblem("mapUnavailable",stage:"recording")
+        }
+        rememberCamera()
+        summaryCamera = reframing
+        summaryPoints = points
+        points = data.stops.map { points[$0.vertex] }
+        switchTrace(data)
+        reframing = nil
+    }
+
+    func endPlayback() {
+        guard let saved = summaryPoints else { return }
+        points = saved
+        summaryPoints = nil
+        switchTrace(nil)
+        reframing = summaryCamera
+        manual = reframing != nil
+        summaryCamera = nil
+    }
+
+    private func switchTrace(_ data: InspectorTrack?) {
+        stopChecking()
+        overviewCheck = nil
+        trace.removeFromSuperview()
+        track = data
+        current = data == nil ? points.last : points.first
+        manual = false
+        following = false
+        fitted = false
+        framing = nil
+        trace = Trace()
+        trace.host = self
+        trace.frame = bounds
+        addSubview(trace)
+        setNeedsLayout()
+    }
+
     func viewableArea(_ layout: InspectorTrackFraming) {
         guard layout != framing else { return }
         rememberCamera()
@@ -317,7 +359,7 @@ import PuntiviaMap
 
     // A new observation extends the projection cache. Neither the clock nor the compass refits the camera.
     func record(_ data: InspectorRecording.Capture?, fresh: Bool, ended: Bool) {
-        guard let map, runtime.hasConsent else { return }
+        guard track == nil, let map, runtime.hasConsent else { return }
         do {
             if data?.id != capture?.id {
                 capture = data

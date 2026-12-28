@@ -1,6 +1,24 @@
 import SwiftUI
 
-/// Browse one frozen request in the comparison sheet. Looking at a report never seeks the player.
+/// A persisted recording has its own record identities, retention and saved configuration.
+@MainActor enum InspectorReportSource {
+    case history(InspectorHistory)
+    case recording(InspectorRecording, InspectorRecordingIndex)
+
+    func observation(_ number: Int, _ id: String,
+                     completion: @escaping (Result<InspectorHistoryRecord?,Error>) -> Void) {
+        switch self {
+        case .history(let history):
+            history.observation(id:id,completion:completion)
+        case .recording(let owner,let index):
+            owner.access({ try $0.observation(index,number:number,expected:id) }) { result in
+                completion(result.map { Optional($0) })
+            }
+        }
+    }
+}
+
+/// Browse one frozen track in the comparison sheet. Looking at a report never seeks the player.
 @MainActor struct InspectorReportSheet: View {
     private typealias UI = InspectorToolComponents
     let track: InspectorTrack
@@ -9,7 +27,7 @@ import SwiftUI
     var evidence: ClosedRange<Int>? = nil
     var comparisonTitle = "track_pair_info"
     let readings: [InspectorTrackAnalysis.Reading]
-    let journal: InspectorHistory
+    let journal: InspectorReportSource
     let t: InspectorText
     let close: () -> Void
     let reveal: ((Int) -> Void)?

@@ -21,7 +21,14 @@ final class InspectorRecording {
         int pauseCount;
         boolean paused;
         Capture() { this(UUID.randomUUID().toString()); }
-        Capture(String id) { this.id = id; }
+        private final InspectorRecordingIndex index;
+        Capture(String id) { this.id = id; index = new InspectorRecordingIndex(id); }
+
+        // The caller checks for a sealed summary before dispatching to the archive worker.
+        InspectorTrack review(InspectorRecordingArchive archive) throws java.io.IOException {
+            archive.verify(index);
+            return reader.finish(index);
+        }
 
         void restore(Event event) {
             if (event.kind == Kind.OPEN) begin(0,event.wall,null);
@@ -33,6 +40,7 @@ final class InspectorRecording {
         }
 
         void mark(Kind kind, long wall) {
+            index.event(kind,wall);
             if (kind == Kind.END || kind == Kind.FULL) {
                 if (paused && wall>frozen) pauses.add(new long[]{frozen,wall});
                 paused=false;
@@ -56,6 +64,7 @@ final class InspectorRecording {
         Long staleAfter;
 
         void begin(long now, long wall, Long timeout) {
+            index.event(Kind.OPEN,wall);
             openedWall=wall;
             if (started == 0) started = wall;
             if (frozen != 0 && wall > frozen) {
@@ -76,6 +85,7 @@ final class InspectorRecording {
 
         void append(InspectorHistoryDatabase.Record row, boolean recovered) {
             InspectorTrackReports.Entry entry = reader.append(row,path,recovered);
+            index.report(row);
             if ("accepted".equals(entry.category)) latest = entry;
             else if ("discarded".equals(entry.category)) discarded++;
             else errors++;

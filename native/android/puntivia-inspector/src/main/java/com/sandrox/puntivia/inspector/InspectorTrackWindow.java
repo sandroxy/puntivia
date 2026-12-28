@@ -14,6 +14,14 @@ abstract class InspectorTrackWindow extends Dialog {
     final FrameLayout canvas;
     final LinearLayout frame;
 
+    private LinearLayout activeFrame;
+
+    void controls(LinearLayout next) {
+        next.setPadding(activeFrame.getPaddingLeft(),activeFrame.getPaddingTop(),
+                activeFrame.getPaddingRight(),activeFrame.getPaddingBottom());
+        activeFrame = next;
+    }
+
     InspectorTrackWindow(PuntiviaInspectorActivity host, String tag) {
         super(host,android.R.style.Theme_Material_NoActionBar);
         this.host = host;
@@ -22,6 +30,7 @@ abstract class InspectorTrackWindow extends Dialog {
         canvas.setBackgroundColor(u.canvas);
         canvas.setTag(tag);
         frame = u.row();
+        activeFrame = frame;
         setContentView(canvas);
         Window window = getWindow();
         window.setLayout(MATCH_PARENT,MATCH_PARENT);
@@ -36,7 +45,7 @@ abstract class InspectorTrackWindow extends Dialog {
             window.getInsetsController().setSystemBarsAppearance(u.dark ? 0 : flags,flags);
             canvas.setOnApplyWindowInsetsListener((view,insets) -> {
                 Insets safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-                frame.setPadding(safe.left,safe.top,safe.right,safe.bottom);
+                activeFrame.setPadding(safe.left,safe.top,safe.right,safe.bottom);
                 return WindowInsets.CONSUMED;
             });
         } else {
@@ -48,7 +57,7 @@ abstract class InspectorTrackWindow extends Dialog {
             }
             window.getDecorView().setSystemUiVisibility(flags);
             canvas.setOnApplyWindowInsetsListener((view,insets) -> {
-                frame.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),
+                activeFrame.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),
                         insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
                 return insets.consumeSystemWindowInsets();
             });

@@ -5,7 +5,7 @@ import SwiftUI
     private typealias UI = InspectorToolComponents
     let number: Int
     let reports: InspectorTrackReports
-    let journal: InspectorHistory
+    let journal: InspectorReportSource
     let t: InspectorText
     let reveal: ((Int) -> Void)?
 
@@ -43,7 +43,7 @@ import SwiftUI
         guard result == nil else { return }
         let id = UUID()
         loadID = id
-        journal.observation(id:entry.id) { value in
+        journal.observation(number,entry.id) { value in
             guard id == loadID else { return }
             result = value
         }

@@ -17,7 +17,13 @@ import static android.view.ViewGroup.LayoutParams.*;
 import static com.sandrox.puntivia.inspector.R.string.*;
 
 /** The presentation owns its clock and borrows the shared map only while visible. */
-final class InspectorTrackPlayer extends InspectorTrackWindow implements Runnable {
+final class InspectorTrackPlayer implements Runnable {
+    private final PuntiviaInspectorActivity host;
+    private final InspectorViews u;
+    private final InspectorTrackWindow window;
+    private final InspectorRecordingScreen summary;
+    private final FrameLayout canvas;
+    private final LinearLayout frame;
     private static final int CONTROL_SIZE = 48, PLAYBACK_SIZE = 60;
     private static final int CONTROL_RADIUS = CONTROL_SIZE / 2;
     private final InspectorHistoryText history;
@@ -50,7 +56,7 @@ final class InspectorTrackPlayer extends InspectorTrackWindow implements Runnabl
         final boolean estimated, following;
 
         Session(InspectorTrackPlayer player) {
-            origin=new InspectorTools.RequestPath(player.host.tools);
+            origin=player.summary==null ? new InspectorTools.RequestPath(player.host.tools) : null;
             focus=player.analysis.selection();
             processing=player.comparison==null ? null : new InspectorTrackComparison.Selection(player.comparison);
             camera=player.surface.camera();
@@ -62,8 +68,12 @@ final class InspectorTrackPlayer extends InspectorTrackWindow implements Runnabl
             following=player.following;
         }
         void restore(PuntiviaInspectorActivity host) {
-            origin.restore(host.tools);
-            open(host,focus.track,this);
+            if (origin!=null) {
+                origin.restore(host.tools);
+                open(host,focus.track,this);
+            } else if (host.recordingScreen!=null) {
+                host.recordingScreen.presentReview(focus.track,this);
+            }
         }
     }
 
@@ -72,16 +82,49 @@ final class InspectorTrackPlayer extends InspectorTrackWindow implements Runnabl
     }
 
     private static void open(PuntiviaInspectorActivity host, InspectorTrack track, Session session) {
-        InspectorTrackPlayer dialog = new InspectorTrackPlayer(host);
-        host.trackPlayer = dialog;
-        dialog.show();
-        dialog.withdrawal = host.runtime.onConsentWithdrawn(dialog::dismiss);
-        dialog.present(track,session);
+        InspectorTrackPlayer player = new InspectorTrackPlayer(host,null);
+        host.trackPlayer = player;
+        player.window.show();
+        player.withdrawal = host.runtime.onConsentWithdrawn(player::dismiss);
+        player.present(track,session);
     }
 
-    private InspectorTrackPlayer(PuntiviaInspectorActivity host) {
-        super(host,"puntivia.trackPlayer");
+    static void open(InspectorRecordingScreen summary, InspectorTrack data, Session session) {
+        InspectorTrackPlayer player = new InspectorTrackPlayer(summary.host,summary);
+        summary.host.trackPlayer = player;
+        player.present(data,session);
+    }
+
+    private InspectorTrackPlayer(PuntiviaInspectorActivity host,InspectorRecordingScreen summary) {
+        this.host = host;
+        this.summary = summary;
+        u = host.ui;
         history = new InspectorHistoryText(host);
+        if (summary==null) {
+            window = new InspectorTrackWindow(host,"puntivia.trackPlayer") {
+                @Override protected void onStop() {
+                    release();
+                    super.onStop();
+                }
+            };
+            frame = window.frame;
+        } else {
+            window = summary;
+            frame = u.row();
+            window.controls(frame);
+            frame.setTag("puntivia.trackPlayer");
+        }
+        canvas = window.canvas;
+    }
+
+    boolean isShowing() { return window.isShowing(); }
+
+    void dismiss() {
+        if (summary==null) window.dismiss();
+        else if (host.trackPlayer==this) {
+            release();
+            summary.returnToSummary();
+        }
     }
 
     private ImageView back() {
@@ -117,8 +160,13 @@ final class InspectorTrackPlayer extends InspectorTrackWindow implements Runnabl
 
     private void present(InspectorTrack data, Session session) {
         track = data;
-        surface = new InspectorTrackMap(host,track,() -> setFollow(false),this::showMapError);
-        canvas.addView(surface,new FrameLayout.LayoutParams(-1,-1));
+        if (summary==null) {
+            surface = new InspectorTrackMap(host,track,() -> setFollow(false),this::showMapError);
+            canvas.addView(surface,new FrameLayout.LayoutParams(-1,-1));
+        } else {
+            surface = summary.surface;
+            surface.beginPlayback(track,session==null ? null : session.camera);
+        }
         android.content.res.Configuration config = host.getResources().getConfiguration();
         boolean wide = config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
                 && config.screenWidthDp >= 550;
@@ -129,7 +177,7 @@ final class InspectorTrackPlayer extends InspectorTrackWindow implements Runnabl
         frame.addView(area,new LinearLayout.LayoutParams(wide ? 0 : -1,wide ? -1 : 0,1));
         View close = back();
         area.addView(close,floating(Gravity.TOP|Gravity.LEFT,12));
-        modes = u.glassOwner == null ? new InspectorDock(u) : u.glassOwner.mapChoices(u,3,getWindow(),surface);
+        modes = u.glassOwner == null ? new InspectorDock(u) : u.glassOwner.mapChoices(u,3,window.getWindow(),surface);
         modes.setTag("puntivia.trackModes");
         int[] labels = {pv_track_replay,pv_track_analysis,pv_track_process};
         String[] ids = {"trackReplay","trackAnalysis","trackProcess"};
@@ -264,9 +312,10 @@ final class InspectorTrackPlayer extends InspectorTrackWindow implements Runnabl
             line.addView(control,u.square(control==play ? PLAYBACK_SIZE : CONTROL_SIZE));
         }
         controls.addView(line);
-        surface.open(session==null ? null : session.camera);
+        if (summary==null) surface.open(session==null ? null : session.camera);
         if (session==null) {
             sample(0);
+            if (summary!=null) summary.transition(frame,panel,ruler,track.reports.at(track.stops.get(0).report).received);
             return;
         }
         // Never advance through a gap or collapse equal timestamps while restoring a paused reading.
@@ -435,12 +484,12 @@ final class InspectorTrackPlayer extends InspectorTrackWindow implements Runnabl
         presentSheet(sheet);
     }
 
-    private void showMapError(LocationProblem error) {
+    void showMapError(LocationProblem error) {
         mapError.setText(u.s(pv_track_map_error)+" · "+host.fmt.problem(error));
         mapError.setVisibility(View.VISIBLE);
     }
 
-    private void setFollow(boolean value) {
+    void setFollow(boolean value) {
         following = value;
         surface.follow(value);
         follow.setSelected(value);
@@ -464,10 +513,27 @@ final class InspectorTrackPlayer extends InspectorTrackWindow implements Runnabl
         render(track.lastStop(frame.progressMs),frame.coordinate,frame.progressMs,frame.sampledAtMs,frame.interpolated);
     }
 
+    private InspectorRecordingIndex.Resume resumeAt(int i) {
+        if (track.recording==null || i<=0) return null;
+        InspectorTrack.Stop current=track.stops.get(i);
+        if (current.section==0) return null;
+        int start=track.cuts[current.section-1];
+        // A playback frame may skip the exact cut. Carry the origin over the first interval,
+        // including coincident samples, without adding a pause to the playback clock.
+        if (current.progressMs!=track.stops.get(start).progressMs) return null;
+        return track.recording.boundary(track.stops.get(start-1).report,track.stops.get(start).report);
+    }
+
+    private String resumeReason(InspectorRecordingIndex.Resume resume) {
+        return u.s(resume.reason==InspectorRecordingArchive.Kind.BACKGROUND ? pv_recording_foreground : pv_recording_resumed);
+    }
+
     private void render(int i, GeoPoint position, long progress, long time, boolean interpolated) {
         InspectorTrack.Repeat group = track.repeatedAt(i,interpolated);
         boolean newSection = point == null || track.stops.get(index).section != track.stops.get(i).section
                 || group != track.repeatedAt(index,estimated);
+        boolean resumeChanged = track.recording!=null && index!=i &&
+                (resumeAt(index)!=null || resumeAt(i)!=null);
         index = i;
         point = position;
         at = progress;
@@ -485,7 +551,12 @@ final class InspectorTrackPlayer extends InspectorTrackWindow implements Runnabl
             reading = kind;
             stamp.setText(day+"   ·   "+kind);
         }
-        if (newSection) readout.showSection(stop.section+1, track.sections, group == null ? 0 : group.last-group.first+1);
+        if (newSection || resumeChanged) {
+            InspectorRecordingIndex.Resume resume=resumeAt(i);
+            if (resume==null) readout.showSection(stop.section+1,track.sections,group==null ? 0 : group.last-group.first+1);
+            else readout.showResume(stop.section+1,track.sections,resumeReason(resume),
+                    resume.elapsed<0 ? null : InspectorTrackRuler.elapsed(resume.elapsed,resume.elapsed));
+        }
         readout.display(at);
         previous.setEnabled(i > 0 || estimated);
         next.setEnabled(i < track.measured-1);
@@ -532,6 +603,10 @@ final class InspectorTrackPlayer extends InspectorTrackWindow implements Runnabl
         LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(-1,1);
         gap.setMargins(0,u.dp(14),0,u.dp(6));
         sheet.content.addView(rule,gap);
+        if (summary!=null) line(sheet,summary.recordingTitle(),15,etch,true);
+        InspectorRecordingIndex.Resume resume=sample.section==0 ? null : resumeAt(track.cuts[sample.section-1]);
+        if (resume!=null) line(sheet,resumeReason(resume)+(resume.elapsed<0 ? "" :
+                " · "+InspectorTrackRuler.elapsed(resume.elapsed,resume.elapsed)),14,u.ink,false);
         line(sheet,u.s(pv_track_stats,track.measured,track.retained,track.sections),15,u.ink,true);
         line(sheet,u.s(pv_track_elapsed)+"  "+readout.durationText,14,u.ink,false);
         if (track.receiptTimeline) line(sheet,u.s(pv_track_receipt_note),14,etch,false);
@@ -629,14 +704,14 @@ final class InspectorTrackPlayer extends InspectorTrackWindow implements Runnabl
         }
     }
 
-    @Override protected void onStop() {
+    void release() {
         pause();
         if (details != null) details.dismiss();
         if (withdrawal != null) withdrawal.close();
         if (modes != null) modes.close();
         if (comparison!=null) comparison.close();
-        if (surface != null) surface.close();
+        if (summary==null) surface.close();
+        else canvas.removeView(frame);
         if (host.trackPlayer == this) host.trackPlayer = null;
-        super.onStop();
     }
 }

@@ -68,8 +68,11 @@ final class InspectorTrackReadoutTests: XCTestCase {
                 let full = t("track_same") + " · " + String(format: t("track_count"), 20)
                 XCTAssertEqual(row.section.accessibilityLabel, full)
                 if language == "en" && width == 268 { XCTAssertNotEqual(row.section.text, full) }
-                for state in [(1, 1, 20), (12, 40, 3), (12, 40, 0)] {
-                    row.showSection(state.0, of: state.1, repeated: state.2 == 0 ? nil : state.2)
+                for state in [(1, 1, 20), (12, 40, 3), (12, 40, 0), (12, 40, -1)] {
+                    if state.2 < 0 {
+                        row.showResume(12,of:40,reason:t("recording_foreground"),pause:"01:05:27")
+                        XCTAssertTrue(row.section.accessibilityLabel?.hasSuffix("01:05:27") == true)
+                    } else { row.showSection(state.0, of: state.1, repeated: state.2 == 0 ? nil : state.2) }
                     row.layoutIfNeeded()
                     XCTAssertEqual(row.elapsed.frame, frame)
                     XCTAssertEqual(row.elapsed.text, "00:00.326")

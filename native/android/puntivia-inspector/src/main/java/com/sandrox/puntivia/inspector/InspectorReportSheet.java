@@ -280,7 +280,7 @@ final class InspectorReportSheet {
         u.makeAction(item,"trackReport."+n,10,0);
         item.setOnClickListener(v -> {
             int offset = sheet.readingOffset();
-            new InspectorReportDetail(host,sheet,entry,history).show(n,status,summary,color,reports.stop(n),reveal,() -> {
+            new InspectorReportDetail(host,sheet,reports,n,history).show(n,status,summary,color,reports.stop(n),reveal,() -> {
                 timeline();
                 sheet.restoreReading(offset);
             });
