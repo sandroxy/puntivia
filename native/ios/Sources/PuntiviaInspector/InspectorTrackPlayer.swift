@@ -282,15 +282,16 @@ import PuntiviaLocation
         panel.contentSize = CGSize(width: panelWidth,height: 282)
         canvas.frame = CGRect(x: safe.minX,y: safe.minY,width: wide ? base.minX-safe.minX-10 : safe.width,
                               height: wide ? safe.height : base.minY-safe.minY)
-        surface.frame = view.bounds
         let width = canvas.bounds.width
         let titleWidth = min(max(0,width-138),248)
         heading.frame = CGRect(x:(width-titleWidth)/2,y:14,width:titleWidth,height:44)
         full.frame = CGRect(x:width-60,y:12,width:48,height:48)
         target.frame = CGRect(x:width-60,y:canvas.bounds.maxY-108,width:48,height:48)
+        // Resizing the container also resizes the SDK view. Capture the old projection first.
         surface.viewableArea(InspectorTrackFraming(area: canvas.frame,
             controlsBottom: canvas.frame.minY + max(back.frame.maxY, heading.frame.maxY, full.frame.maxY),
             follow: target.frame.offsetBy(dx: canvas.frame.minX, dy: canvas.frame.minY), landscape: wide))
+        surface.frame = view.bounds
         mapError.frame = canvas.bounds.insetBy(dx: 18,dy: max(0,(canvas.bounds.height-100)/2))
         let w = panelWidth-32, top = max(0,(base.height-282)/2)
         analysis.frame = CGRect(x:16,y:top+14,width:w,height:254)

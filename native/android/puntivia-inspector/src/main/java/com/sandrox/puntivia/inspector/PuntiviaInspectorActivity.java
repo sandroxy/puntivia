@@ -844,7 +844,6 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (ready() && fix != null) map.setLocationFix(fix,false);
         for (InspectorMapLab workspace : mapWorkspaces) workspace.reviewing(false);
         if (deferredMapReady) mainMapReady();
-        else if (starMap != null) starMap.connect(map);
     }
     private void mainMapReady() {
         deferredMapReady = false;
@@ -854,7 +853,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         refreshDrawing();
         applyWorkspaceFocus();
         if (starMap == null) starMap = new InspectorStarMap(this,sections[0].maps);
-        starMap.connect(map);
+        if (mapVisible) starMap.connect(map);
         updateArea();
     }
 
@@ -923,6 +922,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (appear && map != null && !mapVisible) {
             mapVisible = true;
             map.onResume();
+            // A paused renderer can still project the review viewport after its camera was restored.
+            if (starMap != null && map.isReady()) starMap.connect(map);
         }
 
     }
