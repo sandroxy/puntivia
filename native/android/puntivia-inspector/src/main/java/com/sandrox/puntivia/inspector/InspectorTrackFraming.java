@@ -27,6 +27,10 @@ final class InspectorTrackFraming {
 
     /** Test each continuous edge. A cursor can cross the control between two unobstructed samples. */
     Rect adjustment(Point[] points, List<InspectorTrack.Stop> stops) {
+        return adjustment(points,i -> stops.get(i).section == stops.get(i - 1).section);
+    }
+
+    Rect adjustment(Point[] points, java.util.function.IntPredicate connected) {
         if (points.length == 0) return null;
         int x = follow.centerX(), y = follow.centerY();
         int minX = points[0].x, maxX = minX, minY = points[0].y, maxY = minY;
@@ -38,7 +42,7 @@ final class InspectorTrackFraming {
             minY = Math.min(minY, point.y);
             maxY = Math.max(maxY, point.y);
             if (blocked) continue;
-            Point from = i > 0 && stops.get(i).section == stops.get(i - 1).section ? points[i - 1] : point;
+            Point from = i > 0 && connected.test(i) ? points[i - 1] : point;
             if (Math.max(from.x, point.x) < x - radius || Math.max(from.y, point.y) < y - radius) continue;
             double dx = (double) point.x - from.x, dy = (double) point.y - from.y;
             double lengthSquared = dx * dx + dy * dy;

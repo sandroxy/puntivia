@@ -1,0 +1,42 @@
+<resources>
+    <string name="pv_recording_status" translatable="false">"●  %1$s"</string>
+    <string name="pv_recording_title">Track recording</string>
+    <string name="pv_recording_hint">See your path and incoming fixes</string>
+    <string name="pv_recording_ready">Ready</string>
+    <string name="pv_recording_scope">Foreground only</string>
+    <string name="pv_recording_running">Recording</string>
+    <string name="pv_recording_waiting">Waiting for a fix</string>
+    <string name="pv_recording_pending">No reports yet</string>
+    <string name="pv_recording_no_fix">No fix accepted yet</string>
+    <string name="pv_recording_paused">Paused</string>
+    <string name="pv_recording_background">Paused in background</string>
+    <string name="pv_recording_failed">Interrupted</string>
+    <string name="pv_recording_full">Report limit reached</string>
+    <string name="pv_recording_ended">Finished</string>
+    <string name="pv_recording_held">This session only</string>
+    <string name="pv_recording_latest">Last fix · %1$s</string>
+    <string name="pv_recording_stale">Fix is stale · %1$s</string>
+    <string name="pv_recording_time">Active time</string>
+    <string name="pv_recording_accepted">"↑ Accepted  %1$d"</string>
+    <string name="pv_recording_discarded">"↓ Unused  %1$d"</string>
+    <string name="pv_recording_errors">"× Errors  %1$d"</string>
+    <string name="pv_recording_now">Now</string>
+    <string name="pv_recording_window">Last 60 s</string>
+    <string name="pv_recording_accuracy">Accuracy</string>
+    <string name="pv_recording_speed">Reported speed</string>
+    <string name="pv_recording_source">Source</string>
+    <string name="pv_recording_start">Start recording</string>
+    <string name="pv_recording_pause">Pause</string>
+    <string name="pv_recording_resume">Resume</string>
+    <string name="pv_recording_retry">Retry</string>
+    <string name="pv_recording_stop">Finish</string>
+    <string name="pv_recording_end_title">Finish recording?</string>
+    <string name="pv_recording_end_body">You can still view the result during this session. A finished track cannot be resumed.</string>
+    <string name="pv_recording_replace">New recording</string>
+    <string name="pv_recording_replace_title">Start a new recording?</string>
+    <string name="pv_recording_replace_body">This replaces the current track. The original reports stay in History.</string>
+    <string name="pv_recording_report_hint">Accepted fixes appear above the line, unused reports below. Crosses mark errors.</string>
+    <string name="pv_recording_total">Total</string>
+    <string name="pv_recording_edge">Last</string>
+    <string name="pv_recording_follow">Follow the latest fix</string>
+</resources>

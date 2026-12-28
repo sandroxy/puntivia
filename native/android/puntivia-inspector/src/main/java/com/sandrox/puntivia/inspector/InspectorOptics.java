@@ -8,7 +8,7 @@ import android.widget.TextView;
 /** The light belongs to the page or material, independently of the user's action colour. */
 final class InspectorOptics {
     enum Material { CANVAS, FACE, BOOKMARK }
-    enum Mark { GAUGE, GRID, PIN, PATH, SHAPES, GLOBE, BLOCKS, RADIUS, POINT, LINE, POLYGON, CIRCLE }
+    enum Mark { GAUGE, GRID, PIN, PATH, TRACK, SHAPES, GLOBE, BLOCKS, RADIUS, POINT, LINE, POLYGON, CIRCLE }
     /** A one-pixel divider does not change the layout or the touchable width. */
     static Drawable rule(int color, int thickness) {
         return new Drawable() {
@@ -201,6 +201,16 @@ final class InspectorOptics {
                         } else {
                             path.moveTo(6,y+2);path.lineTo(w*.34f,y+2);path.lineTo(w*.435f,y-4);path.lineTo(end-3,y-4);
                             c.drawPath(path,p); c.drawCircle(end,y-4,3,p);
+                        }
+                        break;
+                    case TRACK:
+                        dot(c,5,y+8,2);
+                        line(c,5,y+8,w*.32f,y+8); line(c,w*.32f,y+8,w*.51f,y-6);
+                        line(c,w*.51f,y-6,w-10,y-6);
+                        c.drawCircle(w-8,y-6,5,p); dot(c,w-8,y-6,1.8f);
+                        for(int i=0;i<8;i++) {
+                            float x=w*.53f+i*4;
+                            line(c,x,y+9,x,y+(i%3==0?2:6));
                         }
                         break;
                     case POINT:

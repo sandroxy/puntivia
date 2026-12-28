@@ -11,7 +11,7 @@ import java.util.Objects;
 final class InspectorTrack {
     final TrackPlayback playback;
     final boolean receiptTimeline;
-    private enum Link { CONTINUOUS, GAP, SEPARATE }
+    enum Link { CONTINUOUS, GAP, SEPARATE }
     final int retained, measured, sections;
     final InspectorTrackReports reports;
     final Double distanceMeters;
@@ -158,6 +158,19 @@ final class InspectorTrack {
         }
     }
 
+    static final class Vertex {
+        final GeoPoint point;
+        final Link link;
+        private final Long knownSample;
+        final Double distance;
+        Vertex(GeoPoint point, Link link, Long knownSample, Double distance) {
+            this.point = point;
+            this.link = link;
+            this.knownSample = knownSample;
+            this.distance = distance;
+        }
+    }
+
     static final class Reader {
         private final int capacity;
         private final List<Fix> fixes = new ArrayList<>();
@@ -227,32 +240,66 @@ final class InspectorTrack {
                     && (b.floor == null || b.floor.equals(a.floor));
         }
 
+        private Link linkAt(int i, Long knownSample) {
+            Fix fix = fixes.get(i);
+            if (i == 0) return Link.SEPARATE;
+            Fix previous = fixes.get(i-1);
+            long last = time(previous), time = time(fix);
+            if (time < last || (!sameLevel(previous, fix) && !missingLabel(i - 1) && !missingLabel(i)))
+                return Link.SEPARATE;
+            boolean coincident = fix.link == Link.CONTINUOUS && time == last && same(fix.point, previous.point);
+            if (time == last && !coincident) return Link.SEPARATE;
+            // A receipt timeline must not conceal a known reversal of provider time.
+            if (knownSample != null && fix.sampled != null
+                    && (fix.sampled < knownSample || (!coincident && fix.sampled.equals(knownSample)))) return Link.SEPARATE;
+            return fix.link;
+        }
+
+        private Long watermark(Fix fix, Link link, Long prior) {
+            return fix.sampled != null || link != Link.CONTINUOUS ? fix.sampled : prior;
+        }
+
+        List<InspectorTrackReports.Entry> reports() { return java.util.Collections.unmodifiableList(entries); }
+
+        void startSection() { pending = Link.SEPARATE; }
+
+        // Only a bracketed floor label can change the previous edge. Switching clocks
+        // is the sole case requiring a rebuild, and can happen only once.
+        InspectorTrackReports.Entry append(InspectorHistoryDatabase.Record row, List<Vertex> path, boolean recovered) {
+            boolean received = receiptTimeline;
+            accept(row,recovered);
+            if (path.size() < fixes.size()) {
+                if (received != receiptTimeline) path.clear();
+                else if (!path.isEmpty()) path.remove(path.size()-1);
+                while (path.size() < fixes.size()) {
+                    int i = path.size();
+                    Fix fix = fixes.get(i);
+                    Vertex prior = i == 0 ? null : path.get(i-1);
+                    Long known = prior == null ? null : prior.knownSample;
+                    Link link = linkAt(i,known);
+                    Double distance = prior == null ? null : prior.distance;
+                    if (link == Link.CONTINUOUS && time(fix) > time(fixes.get(i-1)))
+                        distance = (distance == null ? 0 : distance) + prior.point.distanceTo(fix.point);
+                    path.add(new Vertex(fix.point, link, watermark(fix,link,known), distance));
+                }
+            }
+            return entries.get(entries.size()-1);
+        }
+
         InspectorTrack finish() {
             TrackRecorder recorder = new TrackRecorder(new TrackAnalysis.Policy(null,null,null), capacity);
             List<Integer> heads = new ArrayList<>();
             Set<Integer> gaps = new java.util.HashSet<>();
-            Fix previous = null;
-            long last = -1;
             Long knownSample = null;
             for (int i = 0; i < fixes.size(); i++) {
                 Fix fix = fixes.get(i);
                 long time = time(fix);
-                Link link = fix.link;
-                if (previous == null || time < last || (!sameLevel(previous, fix)
-                        && !missingLabel(i - 1) && !missingLabel(i))) link = Link.SEPARATE;
-                boolean coincident = link == Link.CONTINUOUS && time == last && same(fix.point, previous.point);
-                if (time == last && !coincident) link = Link.SEPARATE;
-                // A receipt timeline must not conceal a known reversal of provider time.
-                if (knownSample != null && fix.sampled != null
-                        && (fix.sampled < knownSample || (!coincident && fix.sampled.equals(knownSample)))) link = Link.SEPARATE;
-                if (link != Link.CONTINUOUS) knownSample = null;
-                if (fix.sampled != null) knownSample = fix.sampled;
-                previous = fix;
-                if (link == Link.CONTINUOUS && coincident) continue;
+                Link link = linkAt(i,knownSample);
+                knownSample = watermark(fix,link,knownSample);
+                if (link == Link.CONTINUOUS && time == time(fixes.get(i-1))) continue;
                 if (link == Link.GAP) gaps.add(heads.size());
                 recorder.append(new TrackAnalysis.Sample(fix.point, time, fix.accuracy, link != Link.CONTINUOUS));
                 heads.add(i);
-                last = time;
             }
             return new InspectorTrack(recorder.finish(), entries, fixes, heads, gaps, receiptTimeline || fixes.isEmpty());
         }

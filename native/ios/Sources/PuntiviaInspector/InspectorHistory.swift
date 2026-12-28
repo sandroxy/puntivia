@@ -95,7 +95,7 @@ private final class InspectorHistoryWorker: @unchecked Sendable {
             DispatchQueue.main.async { guard let self, !self.closed else { return }; completion(result) }
         }
     }
-    private func append(_ sample: ProviderObservation, _ configuration: ProviderConfiguration?, indoorState: String?) {
+    static func observationFields(_ sample: ProviderObservation) -> [String: String] {
         var fields = ["attempt": String(sample.attempt), "sequence": String(sample.sequence),
             "source": sample.source.rawValue, "permission": String(describing: sample.permission)]
         if let value = sample.sampledAt { fields["sampledAtMs"] = String(Int64(value.timeIntervalSince1970 * 1000)) }
@@ -105,11 +105,15 @@ private final class InspectorHistoryWorker: @unchecked Sendable {
             fields["latitude"] = String(value.latitude); fields["longitude"] = String(value.longitude)
             fields["coordinateSystem"] = value.coordinateSystem.rawValue
         }
-        fields["indoorState"] = indoorState
         fields["buildingID"] = sample.buildingID
         fields["floor"] = sample.floor; fields["buildingName"] = sample.buildingName
         fields["simulatedBySoftware"] = sample.simulatedBySoftware.map(String.init)
         fields["producedByAccessory"] = sample.producedByAccessory.map(String.init)
+        return fields
+    }
+    private func append(_ sample: ProviderObservation, _ configuration: ProviderConfiguration?, indoorState: String?) {
+        var fields = Self.observationFields(sample)
+        fields["indoorState"] = indoorState
         if let configuration {
             fields["profile"] = configuration.single ? "single" : "watch"
             fields["configurationSystem"] = configuration.coordinateSystem.rawValue

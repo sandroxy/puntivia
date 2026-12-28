@@ -19,6 +19,10 @@ struct InspectorTrackFraming: Equatable {
     /// Called once with the SDK's projection. Test each continuous edge, since the
     /// cursor can cross a control even if both samples are outside the control.
     func adjustment(_ points: [CGPoint], stops: [InspectorTrack.Stop]) -> CGRect? {
+        adjustment(points) { stops[$0].section == stops[$0-1].section }
+    }
+
+    func adjustment(_ points: [CGPoint], connected: (Int) -> Bool) -> CGRect? {
         guard let first = points.first else { return nil }
         let x = follow.midX, y = follow.midY
         let radius = max(follow.width, follow.height) / 2 + 28
@@ -30,7 +34,7 @@ struct InspectorTrackFraming: Equatable {
             minY = min(minY, point.y)
             maxY = max(maxY, point.y)
             if blocked { continue }
-            let from = i > 0 && stops[i].section == stops[i - 1].section ? points[i - 1] : point
+            let from = i > 0 && connected(i) ? points[i - 1] : point
             if max(from.x, point.x) < x - radius || max(from.y, point.y) < y - radius { continue }
             let dx = point.x - from.x, dy = point.y - from.y
             let lengthSquared = dx * dx + dy * dy

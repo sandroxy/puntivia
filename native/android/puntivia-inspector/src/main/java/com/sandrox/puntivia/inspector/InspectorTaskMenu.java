@@ -79,7 +79,7 @@ final class InspectorTaskMenu {
     private void rule() { layout.line(page,0); }
     private void group() { layout.gap(page,19); rule(); layout.gap(page,16); }
 
-    void home() {
+    void home(InspectorRecording recording, Runnable record) {
         layout.gap(page,6);
         page.addView(code("PUNTIVIA / FIELDWORK"));
         layout.gap(page,8);
@@ -170,6 +170,25 @@ final class InspectorTaskMenu {
         stars.setClipToOutline(true);stars.setMinimumHeight(u.dp(100));
         pair(drawing,stars,true);
         group();page.addView(index("V",u.s(pv_location_monitoring)));
+        LinearLayout entry = u.row(), copy = u.column();
+        entry.setGravity(Gravity.CENTER_VERTICAL);
+        entry.setPadding(0,u.dp(12),0,u.dp(12));
+        copy.addView(title(u,u.s(pv_recording_title),21));
+        layout.gap(copy,4);
+        TextView hint = layout.text("",12,u.sub,false);
+        copy.addView(hint);
+        layout.flexible(entry,copy);
+        entry.addView(mark(u,Mark.TRACK),layout.lp(compact ? 72 : 88,35));
+        entry.addView(caption("↗",12),layout.lp(18,-2));
+        layout.tap(entry,"recordTrack",record);
+        recording.statusChanged = () -> {
+            hint.setText(recording.state == InspectorRecording.State.READY ? pv_recording_hint :
+                    InspectorRecordingScreen.status(recording));
+            hint.setTextColor(recording.running() ? u.success : u.sub);
+        };
+        recording.statusChanged.run();
+        page.addView(entry);
+        rule();
         pair(monitored(Page.FENCES,pv_fence_monitor,"fence_monitor",pv_fieldwork_fence,R.drawable.pv_target),
              monitored(Page.SERVICES,pv_provider_services,"provider_services",pv_fieldwork_background,R.drawable.pv_pulse),false);
 

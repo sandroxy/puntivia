@@ -6,6 +6,8 @@ import SwiftUI
     typealias UI = InspectorToolComponents
     let t: InspectorText
     let open: (Page) -> Void
+    @ObservedObject var recording: InspectorRecording
+    let record: () -> Void
     var showsNavigation = false
     @Environment(\.sizeCategory) private var sizeCategory
     private var compact: Bool { sizeCategory > .large || UIScreen.main.bounds.width < 360 }
@@ -162,6 +164,19 @@ import SwiftUI
             objects
             group
             index("V","location_monitoring")
+            Button(action: record) {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        title(t("recording_title"),21)
+                        Text(t(recording.state == .ready ? "recording_hint" : InspectorRecordingScreen.status(recording)))
+                            .font(UI.font(12)).foregroundColor(UI.color(recording.running ? .pvSuccess : .pvSub))
+                    }
+                    Spacer(minLength: 0)
+                    InspectorEngraving(kind: .track).frame(width: compact ? 72 : 88,height: 35)
+                    arrow
+                }.padding(.vertical,12).contentShape(Rectangle())
+            }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.recordTrack")
+            rule
             monitoring
             group
             HStack(spacing: 12) {

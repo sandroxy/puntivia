@@ -144,7 +144,9 @@ public final class InspectorTaskMenuTest {
         InspectorToolLayout layout = new InspectorToolLayout(u,surface);
         layout.heading("Tools","",null,"",true,null);
         List<InspectorTools.Page> visited = new ArrayList<>();
-        new InspectorTaskMenu(layout,visited::add).home();
+        InspectorRecording recording = new InspectorRecording();
+        boolean[] opened = {false};
+        new InspectorTaskMenu(layout,visited::add).home(recording, () -> opened[0] = true);
         u.select(1);
         u.insets(0,u.dp(24),0,0);
         int w = u.dp(width), h = u.dp(844);
@@ -161,7 +163,7 @@ public final class InspectorTaskMenuTest {
         assertNull(surface.navigation.findViewWithTag("puntivia.pageTitle"));
         for (View tab : u.tab) checkText(tab);
         String[] ids = {"settings","mapSettings","geocoding","reverse_geocoding","coordinate_conversion",
-            "two_point_distance","map_search","route_preview","map_lab","stars","fence_monitor","provider_services","offline_maps"};
+            "two_point_distance","map_search","route_preview","map_lab","stars","recordTrack","fence_monitor","provider_services","offline_maps"};
         String directory = System.getenv("PUNTIVIA_REVIEW_DIR");
         if (directory != null && width == 390) {
             Bitmap bitmap = Bitmap.createBitmap(w,full,Bitmap.Config.ARGB_8888);
@@ -176,6 +178,8 @@ public final class InspectorTaskMenuTest {
             assertTrue(id, tap.getHeight() >= u.dp(44) && tap.getWidth() >= u.dp(44));
             assertTrue(tap.performClick());
         }
+        assertTrue(opened[0]);
+        assertFalse(recording.running());
         assertEquals(13,new HashSet<>(visited).size());
     }
     private static void place(View v,int w,int h) {

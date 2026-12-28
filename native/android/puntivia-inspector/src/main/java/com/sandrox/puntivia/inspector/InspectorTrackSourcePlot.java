@@ -40,7 +40,7 @@ final class InspectorTrackSourcePlot {
         int multi = -1;
         float widest = 0;
         paint.setTextSize(10.5f);
-        paint.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
+        paint.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));
         dots = new Path[lights.length];
         for (int n=0;n<lights.length;n++) {
             Source label = data.groups.get(n).label;

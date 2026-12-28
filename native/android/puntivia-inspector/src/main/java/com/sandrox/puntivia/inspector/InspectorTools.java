@@ -451,7 +451,7 @@ final class InspectorTools {
         new InspectorTaskMenu(layout, target -> {
             if (target == Page.SETTINGS) openParameters();
             else open(target);
-        }).home();
+        }).home(host.recording, () -> InspectorRecordingScreen.open(host,null,true));
     }
     int title(Page page) {
         if (page == Page.NEARBY) return pv_map_address_details;

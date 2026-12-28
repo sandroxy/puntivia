@@ -17,14 +17,10 @@ import static android.view.ViewGroup.LayoutParams.*;
 import static com.sandrox.puntivia.inspector.R.string.*;
 
 /** The presentation owns its clock and borrows the shared map only while visible. */
-final class InspectorTrackPlayer extends Dialog implements Runnable {
+final class InspectorTrackPlayer extends InspectorTrackWindow implements Runnable {
     private static final int CONTROL_SIZE = 48, PLAYBACK_SIZE = 60;
     private static final int CONTROL_RADIUS = CONTROL_SIZE / 2;
-    private final PuntiviaInspectorActivity host;
-    private final InspectorViews u;
     private final InspectorHistoryText history;
-    private final FrameLayout canvas;
-    private final LinearLayout frame;
     private TextView clock, stamp, rate, distance, mapError;
     private InspectorTrackReadout readout;
     private InspectorDock modes;
@@ -84,45 +80,8 @@ final class InspectorTrackPlayer extends Dialog implements Runnable {
     }
 
     private InspectorTrackPlayer(PuntiviaInspectorActivity host) {
-        super(host,android.R.style.Theme_Material_NoActionBar);
-        this.host = host;
-        u = host.ui;
+        super(host,"puntivia.trackPlayer");
         history = new InspectorHistoryText(host);
-        canvas = new FrameLayout(u.context);
-        canvas.setBackgroundColor(u.canvas);
-        canvas.setTag("puntivia.trackPlayer");
-        frame = u.row();
-        setContentView(canvas);
-        Window window = getWindow();
-        window.setLayout(MATCH_PARENT,MATCH_PARENT);
-        window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(u.canvas));
-        window.setStatusBarColor(Color.TRANSPARENT);
-        // Older navigation bars always draw light controls, even on a light basemap.
-        window.setNavigationBarColor(Build.VERSION.SDK_INT < 26 && !u.dark ? 0x66000000 : Color.TRANSPARENT);
-        if (Build.VERSION.SDK_INT >= 29) window.setNavigationBarContrastEnforced(false);
-        if (Build.VERSION.SDK_INT >= 30) {
-            window.setDecorFitsSystemWindows(false);
-            int flags = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-            window.getInsetsController().setSystemBarsAppearance(u.dark ? 0 : flags,flags);
-            canvas.setOnApplyWindowInsetsListener((view,insets) -> {
-                Insets safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-                frame.setPadding(safe.left,safe.top,safe.right,safe.bottom);
-                return WindowInsets.CONSUMED;
-            });
-        } else {
-            int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
-            if (!u.dark) {
-                flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-                if (Build.VERSION.SDK_INT >= 26) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-            }
-            window.getDecorView().setSystemUiVisibility(flags);
-            canvas.setOnApplyWindowInsetsListener((view,insets) -> {
-                frame.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),
-                        insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
-                return insets.consumeSystemWindowInsets();
-            });
-        }
     }
 
     private ImageView back() {

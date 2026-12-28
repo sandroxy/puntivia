@@ -96,6 +96,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     PuntiviaLocation runtime;
     InspectorViews ui;
     InspectorTrackPlayer trackPlayer;
+    InspectorRecording recording;
+    InspectorRecordingScreen recordingScreen;
     InspectorFormat fmt;
     InspectorTools tools;
     private InspectorTools[] sections;
@@ -223,7 +225,11 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         runtime = provideRuntime();
-        if (standaloneMap()) {
+        Object retained = getLastNonConfigurationInstance();
+        RetainedTracks tracks = retained instanceof RetainedTracks ? (RetainedTracks) retained : null;
+        recording = tracks == null ? new InspectorRecording() : tracks.recording;
+        if (!runtime.hasConsent()) recording.clear();
+        if (standaloneMap() && !recording.running()) {
             try { InspectorLocationConfiguration.apply(runtime, runtime.settings(false)); }
             catch (LocationProblem error) { configuration.error = error.getMessage(); }
         }
@@ -260,29 +266,39 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         for (InspectorTools section : sections) section.open(section.page);
         ui.select(selectedTab, selectedTab == 0 && !mapPage);
         accessChanges = runtime.observeAccess(stateNow -> refresh());
-        Object retained=getLastNonConfigurationInstance();
-        if (retained instanceof RetainedReview) {
-            RetainedReview review=(RetainedReview)retained;
-            InspectorTrackPlayer.Session session=review.session;
-            review.session=null;
-            if (session!=null && !mapPage && runtime.hasConsent()) session.restore(this);
+        if (tracks != null && !mapPage && runtime.hasConsent()) {
+            if (tracks.session != null) tracks.session.restore(this);
+            else if (tracks.open) InspectorRecordingScreen.open(this,tracks.camera,tracks.following);
+            tracks.session = null;
         }
     }
 
-    // Configuration changes only. Request snapshots must never enter a saved-state bundle.
-    private static final class RetainedReview {
+    // Configuration changes only. Positions and request snapshots never enter saved-state bundles.
+    private static final class RetainedTracks {
         InspectorTrackPlayer.Session session;
-        RetainedReview(InspectorTrackPlayer player) { session=new InspectorTrackPlayer.Session(player); }
+        InspectorRecording recording;
+        InspectorTrackMap.Camera camera;
+        boolean open, following;
     }
+
     @Override public Object onRetainNonConfigurationInstance() {
-        if (trackPlayer!=null && trackPlayer.isShowing() && runtime.hasConsent())
-            return new RetainedReview(trackPlayer);
-        return super.onRetainNonConfigurationInstance();
+        if (!runtime.hasConsent()) return super.onRetainNonConfigurationInstance();
+        RetainedTracks tracks = new RetainedTracks();
+        tracks.recording = recording;
+        if (trackPlayer != null && trackPlayer.isShowing())
+            tracks.session = new InspectorTrackPlayer.Session(trackPlayer);
+        if (recordingScreen != null && recordingScreen.isShowing()) {
+            tracks.open = true;
+            tracks.following = recordingScreen.following;
+            tracks.camera = recordingScreen.surface.camera();
+        }
+        return tracks;
     }
 
     private InspectorGlassOwner glassOwner;
     InspectorNotification notification;
     private void bindDisplay() {
+        if (recordingScreen != null) recordingScreen.dismiss();
         if (trackPlayer != null) trackPlayer.dismiss();
         if (notification != null) notification.dismiss();
         InspectorViews previous = ui;
@@ -442,6 +458,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (recordingScreen != null) recordingScreen.foreground(true);
         if (trackPlayer != null) trackPlayer.foreground(true);
         getWindow().getDecorView().getViewTreeObserver().addOnPreDrawListener(markerLayout);
         glassOwner.foreground(true);
@@ -451,6 +468,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
     @Override
     protected void onPause() {
+        if (recordingScreen != null) recordingScreen.foreground(false);
         if (trackPlayer != null) trackPlayer.foreground(false);
         getWindow().getDecorView().getViewTreeObserver().removeOnPreDrawListener(markerLayout);
         glassOwner.foreground(false);
@@ -486,7 +504,15 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         mapVisible = false;
     }
     @Override
+    protected void onStop() {
+        if (!isChangingConfigurations()) recording.stop(InspectorRecording.State.BACKGROUND);
+        super.onStop();
+    }
+    @Override
     protected void onDestroy() {
+        recording.statusChanged = null;
+        if (!isChangingConfigurations()) recording.clear();
+        if (recordingScreen != null) recordingScreen.dismiss();
         if (trackPlayer != null) trackPlayer.dismiss();
         releasePageBack();
         ui.closeSurfaces();
@@ -666,6 +692,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                 Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
     }
     void clearPrivate() {
+        recording.clear();
         if (backgroundTask != null)
             backgroundTask.stop("background_access_ended", null);
         if (offlineMaps != null)
@@ -817,7 +844,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         });
         ui.mapPage.invalidate();
     }
-    // History borrows the existing surface without selecting the live tab or resuming its watch.
+    // Recording and history borrow the existing surface without selecting the live tab or resuming its watch.
     PuntiviaMap beginTrackReview(InspectorTrackMap review) {
         if (reviewMap != null || mapPage || !runtime.hasConsent())
             throw new LocationProblem("mapUnavailable","map","The main map is unavailable");

@@ -90,7 +90,7 @@ struct InspectorMaterial: UIViewRepresentable {
 
 /// Marks are built in their own bounds and contain no map or measured data.
 struct InspectorEngraving: View {
-    enum Kind { case gauge, grid, pin, path, shapes, globe, blocks, radius, point, line, polygon, circle }
+    enum Kind { case gauge, grid, pin, path, track, shapes, globe, blocks, radius, point, line, polygon, circle }
     let kind: Kind
     var body: some View {
         Canvas { context, size in
@@ -196,6 +196,15 @@ struct InspectorEngraving: View {
                 } else {
                     line([.init(x: 6,y: y+2),.init(x: w*0.34,y: y+2),.init(x: w*0.435,y: y-4),.init(x: end-3,y: y-4)])
                     dot(end,y-4,3)
+                }
+            case .track:
+                dot(5,y+8,2,solid: true)
+                line([CGPoint(x: 5,y: y+8), CGPoint(x: w*0.32,y: y+8),
+                      CGPoint(x: w*0.51,y: y-6),CGPoint(x: w-10,y: y-6)])
+                dot(w-8,y-6,5); dot(w-8,y-6,1.8,solid: true)
+                for i in 0..<8 {
+                    let x = w*0.53 + CGFloat(i)*4
+                    line([CGPoint(x:x,y:y+9),CGPoint(x:x,y:y+(i%3 == 0 ? 2 : 6))])
                 }
             case .point:
                 dot(w/2, y, 2.5, solid: true)

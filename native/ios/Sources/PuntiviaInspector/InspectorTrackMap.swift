@@ -14,7 +14,7 @@ import PuntiviaMap
     private enum OverviewCheck { case verifyCamera, avoidFollow }
     private var overviewCheck: OverviewCheck?
     private var anchor = CGPoint.zero
-    private let track: InspectorTrack
+    private let track: InspectorTrack?
     private let trace = Trace()
     private var map: PuntiviaMap?
     private var points: [GeoPoint] = []
@@ -26,10 +26,11 @@ import PuntiviaMap
     private var active = false
     private var projectionCheck: CADisplayLink?
     private var checksLeft = 0
+    private var expectedCenter: GeoPoint?
     var gesture: (() -> Void)?
     var failure: ((Error) -> Void)?
 
-    init(home: InspectorMapScreen, runtime: PuntiviaLocation, track: InspectorTrack) {
+    init(home: InspectorMapScreen, runtime: PuntiviaLocation, track: InspectorTrack?) {
         self.home = home
         self.runtime = runtime
         self.track = track
@@ -42,8 +43,8 @@ import PuntiviaMap
 
     func open() {
         do {
-            for (index,stop) in track.stops.enumerated() {
-                if let group = track.repeated(at: index,between: false), index > group.lowerBound {
+            for (index,stop) in (track?.stops ?? []).enumerated() {
+                if let group = track?.repeated(at: index,between: false), index > group.lowerBound {
                     points.append(points[group.lowerBound])
                 } else { points.append(try InspectorHistoryRecord.mapCoordinate(stop.coordinate,in: runtime)) }
             }
@@ -95,7 +96,12 @@ import PuntiviaMap
         checksLeft -= 1
         // A constrained viewport may not honor the requested anchor. Yield to the
         // native projection in that case, then listen for the next render completion.
-        let aligned = abs(p.x - camera.targetScreenPt.x) <= 1 && abs(p.y - camera.targetScreenPt.y) <= 1
+        var aligned = abs(p.x - camera.targetScreenPt.x) <= 1 && abs(p.y - camera.targetScreenPt.y) <= 1
+        if let target = expectedCenter {
+            // Before the projection switches, the old target can also look aligned.
+            let actual = native.convert(.init(latitude: target.latitude, longitude: target.longitude),toPointTo: native)
+            aligned = abs(actual.x-anchor.x) <= 1 && abs(actual.y-anchor.y) <= 1
+        }
         if !aligned && checksLeft > 0 {
             // A just-borrowed map can still be finishing its previous appearance.
             // Spread the remaining checks across that transition only for a stale projection.
@@ -106,6 +112,7 @@ import PuntiviaMap
         }
         stopChecking()
         if let check = overviewCheck, let framing {
+            trace.reproject()
             do {
                 // A fast handoff can leave the renderer on the live map's projection.
                 // Resubmit the SDK's own camera once if its target still projects offscreen.
@@ -115,21 +122,40 @@ import PuntiviaMap
                     refreshProjection()
                     return
                 }
-                guard try trace.project(self, on: map) else { return }
+                let adjustment: CGRect?
+                if let track {
+                    guard try trace.project(self, on: map) else { return }
+                    adjustment = track.singlePlace ? nil : framing.adjustment(trace.projected, stops: track.stops)
+                } else {
+                    guard let capture, try trace.projectRecording(self,on:map,data:capture) else { return }
+                    // The previous follow projection can be self-consistent while the SDK
+                    // is still applying the change of screen anchor. Verify the path itself.
+                    if check == .verifyCamera, moving,
+                       trace.projected.contains(where: { !framing.available.insetBy(dx:-4,dy:-4).contains($0) }) {
+                        overviewCheck = .avoidFollow
+                        try fit(framing.available, on: map)
+                        refreshProjection()
+                        return
+                    }
+                    adjustment = framing.adjustment(trace.projected) { capture.path[$0].link == .continuous }
+                }
                 overviewCheck = nil
-                if !track.singlePlace, let frame = framing.adjustment(trace.projected, stops: track.stops) {
+                if let frame = adjustment {
                     try fit(frame, on: map)
                     refreshProjection()
                     return
                 }
             } catch { overviewCheck = nil; failure?(error); return }
         } else {
+            // Tile and compass refreshes need not rebuild a stationary recording.
+            if track == nil, !trace.isHidden, trace.recordingAligned(points, on: native) { return }
             trace.reproject()
         }
         trace.isHidden = false
         trace.setNeedsDisplay()
     }
     private func stopChecking() {
+        expectedCenter = nil
         projectionCheck?.invalidate()
         projectionCheck = nil
     }
@@ -137,6 +163,7 @@ import PuntiviaMap
     func ready() { fitIfNeeded() }
     func cameraChanged() { trace.reproject() }
     func cameraGesture() {
+        expectedCenter = nil
         manual = true
         reframing = nil
         overviewCheck = nil
@@ -159,6 +186,8 @@ import PuntiviaMap
     func close() {
         guard let map else { return }
         if runtime.hasConsent, let native = map.view as? BMKMapView {
+            map.clearLocation()
+            do { try map.setDeviceHeading(nil) } catch { home.restoreError(error) }
             do { try map.setEventDelegate(nil) } catch { home.restoreError(error) }
             if !overlays.isEmpty { native.addOverlays(overlays) }
             if !annotations.isEmpty { native.addAnnotations(annotations) }
@@ -223,8 +252,7 @@ import PuntiviaMap
             bottom: max(0, bounds.maxY - frame.maxY), right: max(0, bounds.maxX - frame.maxX)))
     }
     private func fitIfNeeded() {
-        guard !fitted, let map, map.isReady, let framing, !framing.available.isEmpty, !map.view.bounds.isEmpty,
-              let first = points.first else { return }
+        guard !fitted, let map, map.isReady, let framing, !framing.available.isEmpty, !map.view.bounds.isEmpty else { return }
         fitted = true
         do {
             if savedCamera == nil { savedCamera = try map.cameraStatus() }
@@ -251,12 +279,14 @@ import PuntiviaMap
                 status.fOverlooking = 0
                 try map.setCameraStatus(status)
             }
-            if track.singlePlace || following {
+            guard let first = points.first else { fitted = false; return }
+            if (track?.singlePlace ?? !moving) || following {
                 try map.moveCamera(to: following ? current ?? first : first, zoom: 19,anchor: anchor)
             } else {
                 try fit(framing.available, on: map)
             }
             overviewCheck = following ? nil : .verifyCamera
+            if track == nil && following { expectedCenter = current }
             refreshProjection()
         } catch { failure?(error) }
     }
@@ -265,7 +295,61 @@ import PuntiviaMap
         following = value
         if value { manual = false }
         guard value, let map, map.isReady, let current else { return }
-        do { try map.moveCamera(to: current,anchor: anchor) } catch { failure?(error) }
+        do {
+            try map.moveCamera(to: current,anchor: anchor)
+            if track == nil { awaitFollowProjection(current) }
+        } catch { failure?(error) }
+    }
+
+    private func awaitFollowProjection(_ point: GeoPoint) {
+        expectedCenter = point
+        trace.isHidden = true
+        refreshProjection()
+    }
+
+    private var capture: InspectorRecording.Capture?
+    private var moving = false, deviceShown = false, completed = false
+
+    func heading(_ degrees: Double?) {
+        guard deviceShown, runtime.hasConsent else { return }
+        do { try map?.setDeviceHeading(degrees) } catch { failure?(error) }
+    }
+
+    // A new observation extends the projection cache. Neither the clock nor the compass refits the camera.
+    func record(_ data: InspectorRecording.Capture?, fresh: Bool, ended: Bool) {
+        guard let map, runtime.hasConsent else { return }
+        do {
+            if data?.id != capture?.id {
+                capture = data
+                points.removeAll()
+                moving = false
+                fitted = false
+                deviceShown = false
+                current = nil
+                map.clearLocation()
+                trace.reproject()
+            }
+            guard let data else { return }
+            let appended = points.count < data.path.count
+            while points.count < data.path.count {
+                let point = try InspectorHistoryRecord.mapCoordinate(data.path[points.count].point, in: runtime)
+                if let current, point.latitude != current.latitude || point.longitude != current.longitude { moving = true }
+                points.append(point)
+                current = point
+            }
+            guard let current, appended || deviceShown != fresh || completed != ended else { return }
+            completed = ended
+            if fresh { try map.setDevicePoint(current, accuracyMeters: data.latest?.accuracy) }
+            else if deviceShown { try map.setDeviceHeading(nil); map.clearLocation() }
+            deviceShown = fresh
+            if !fitted { fitIfNeeded() }
+            else if appended, following, map.isReady, let frame = framing?.area, let p = try map.screenPosition(of: current),
+                    abs(p.x-anchor.x) > frame.width/5 || abs(p.y-anchor.y) > frame.height/5 {
+                try map.moveCamera(to: current, anchor: anchor)
+                awaitFollowProjection(current)
+            }
+            trace.setNeedsDisplay()
+        } catch { failure?(error) }
     }
 
     func simplify(_ line: InspectorTrackLine,layer: InspectorTrackProcessing.Layer,point: Int) {
@@ -306,6 +390,7 @@ import PuntiviaMap
     }
 
     func display(_ point: GeoPoint, index: Int, interpolated: Bool, progressMs: Int64) {
+        guard let track else { return }
         guard let map else { return }
         do {
             let group = track.repeated(at: index,between: interpolated)
@@ -365,6 +450,7 @@ import PuntiviaMap
         var processing: InspectorTrackComparisonMap?
         private let whole = UIBezierPath(), past = UIBezierPath(), gaps = UIBezierPath()
         private var through = -1, dirty = true
+        private var recordingAnchor = 0
         private let pointer = InspectorTrackCursor()
         private let endInk = UIColor.themed(0x3d607a,0xaccce1)
         private let span = UIBezierPath()
@@ -443,7 +529,7 @@ import PuntiviaMap
         private func drawRadius(_ index: Int, host: InspectorTrackMap, map: PuntiviaMap) throws {
             if projectedRadius != index {
                 radius.removeAllPoints()
-                if let meters = host.track.stops[index].accuracy, meters > 0 {
+                if let meters = host.track?.stops[index].accuracy, meters > 0 {
                     let point = host.points[index]
                     if try map.cameraStatus().fOverlooking == 0 {
                         // Measure a north-south diameter on this projection. The probe
@@ -538,6 +624,7 @@ import PuntiviaMap
         }
 
         func project(_ host: InspectorTrackMap, on map: PuntiviaMap) throws -> Bool {
+            guard let track = host.track else { return false }
             sourceDots.removeAll(keepingCapacity:true)
             processing?.invalidate()
             vertices?.invalidate()
@@ -548,14 +635,14 @@ import PuntiviaMap
             whole.removeAllPoints()
             gaps.removeAllPoints()
             for (i, point) in host.points.enumerated() {
-                if let range = host.track.repeated(at: i, between: false), range.lowerBound < i {
+                if let range = track.repeated(at: i, between: false), range.lowerBound < i {
                     projected.append(projected[range.lowerBound])
                 } else {
                     guard let p = try map.screenPosition(of: point) else { return false }
                     projected.append(p)
                 }
-                append(whole, i, host.track.stops)
-                if host.track.stops[i].gapBefore {
+                append(whole, i, track.stops)
+                if track.stops[i].gapBefore {
                     InspectorTrackMap.appendGap(gaps, from: projected[i-1], to: projected[i], size: bounds.size)
                 }
             }
@@ -565,9 +652,9 @@ import PuntiviaMap
         }
         // Endpoints are passive. When their footprints overlap, one rounded
         // frame encloses the start ring. Only the cursor reports a precise position.
-        private func endpoints(_ context: CGContext, first: CGPoint, last: CGPoint, cursor: CGPoint) {
+        private func endpoints(_ context: CGContext, first: CGPoint, last: CGPoint, cursor: CGPoint?, includeEnd: Bool = true) {
             func marker(at point: CGPoint, start: Bool, end: Bool) {
-                let distance = hypot(point.x - cursor.x, point.y - cursor.y)
+                let distance = cursor.map { hypot(point.x - $0.x, point.y - $0.y) } ?? CGFloat.infinity
                 guard distance > 12 else { return }
                 context.saveGState()
                 context.translateBy(x: point.x, y: point.y)
@@ -597,7 +684,9 @@ import PuntiviaMap
                 if distance < 26 { context.endTransparencyLayer() }
                 context.restoreGState()
             }
-            if hypot(first.x - last.x, first.y - last.y) < 20 {
+            if !includeEnd {
+                marker(at: first, start: true, end: false)
+            } else if hypot(first.x - last.x, first.y - last.y) < 20 {
                 marker(at: CGPoint(x: (first.x + last.x) / 2, y: (first.y + last.y) / 2), start: true, end: true)
             } else {
                 marker(at: first, start: true, end: false)
@@ -605,8 +694,84 @@ import PuntiviaMap
             }
         }
 
+        func recordingAligned(_ points: [GeoPoint], on map: BMKMapView) -> Bool {
+            guard !dirty, !points.isEmpty, projected.count == points.count else { return false }
+            // On a loop the two ends can share a stable screen point during a zoom.
+            for i in [0, recordingAnchor, points.count - 1] {
+                let point = points[i]
+                let p = map.convert(.init(latitude: point.latitude, longitude: point.longitude),toPointTo: map)
+                if abs(projected[i].x - p.x) > 0.5 || abs(projected[i].y - p.y) > 0.5 { return false }
+            }
+            return true
+        }
+
+        func projectRecording(_ host: InspectorTrackMap, on map: PuntiviaMap, data: InspectorRecording.Capture) throws -> Bool {
+            if dirty { projected.removeAll(keepingCapacity: true) }
+            if dirty || projected.count != host.points.count {
+                whole.removeAllPoints()
+                gaps.removeAllPoints()
+                recordingAnchor = 0
+                var farthest: CGFloat = 0
+                for (i, point) in host.points.enumerated() {
+                    if i == projected.count {
+                        if i > 0, point.latitude == host.points[i-1].latitude, point.longitude == host.points[i-1].longitude {
+                            projected.append(projected[i-1])
+                        } else {
+                            guard let p = try map.screenPosition(of: point) else { return false }
+                            projected.append(p)
+                        }
+                    }
+                    let p = projected[i], link = data.path[i].link
+                    let extent = max(abs(p.x - projected[0].x), abs(p.y - projected[0].y))
+                    if extent > farthest { farthest = extent; recordingAnchor = i }
+                    if i > 0, link == .continuous {
+                        if p != projected[i-1] { whole.addLine(to: p) }
+                    } else {
+                        whole.move(to: p)
+                        if i > 0, link == .gap {
+                            InspectorTrackMap.appendGap(gaps, from: projected[i-1], to: p, size: bounds.size)
+                        }
+                    }
+                }
+                dirty = false
+            }
+            return true
+        }
+
+        private func recording(_ host: InspectorTrackMap, _ map: PuntiviaMap) throws {
+            guard let data = host.capture, let context = UIGraphicsGetCurrentContext(),
+                  try projectRecording(host,on:map,data:data),
+                  let first = projected.first, let end = projected.last else { return }
+            context.saveGState()
+            if host.deviceShown {
+                context.addRect(bounds)
+                context.addEllipse(in: CGRect(x: end.x-10, y: end.y-10, width: 20, height: 20))
+                context.clip(using: .evenOdd)
+            }
+            edge.setStroke(); gaps.lineWidth = 3.4; gaps.stroke()
+            line.setStroke(); gaps.lineWidth = 1.8; gaps.stroke()
+            edge.setStroke(); whole.lineWidth = 5.5; whole.stroke()
+            ink.setStroke(); whole.lineWidth = 3.3; whole.stroke()
+            func dot(_ p: CGPoint, _ radius: CGFloat, _ color: UIColor) {
+                context.setFillColor(color.cgColor)
+                context.fillEllipse(in: CGRect(x: p.x-radius,y: p.y-radius,width: radius*2,height: radius*2))
+            }
+            context.restoreGState()
+            if host.completed && host.moving {
+                endpoints(context, first:first, last:end, cursor:nil)
+            } else {
+                endpoints(context, first:first, last:end, cursor:end, includeEnd:false)
+                if !host.deviceShown { dot(end,7,edge); dot(end,5,ink); dot(end,2,edge) }
+            }
+        }
+
         override func draw(_ rect: CGRect) {
             guard let host, let map = host.map, map.isReady, let current = host.current else { return }
+            guard let track = host.track else {
+                do { try recording(host, map) }
+                catch { DispatchQueue.main.async { [weak host] in host?.failure?(error) } }
+                return
+            }
             let cursor: CGPoint
             do {
                 if dirty, try !project(host, on: map) { return }
@@ -619,7 +784,7 @@ import PuntiviaMap
                     return
                 }
                 if let filter, let context = UIGraphicsGetCurrentContext() {
-                    try comparison(context,profile:host.track.profile,filter:filter,host:host,map:map)
+                    try comparison(context,profile:track.profile,filter:filter,host:host,map:map)
                     return
                 }
                 if estimated {
@@ -631,7 +796,7 @@ import PuntiviaMap
                 return
             }
             guard let context = UIGraphicsGetCurrentContext() else { return }
-            if host.track.singlePlace {
+            if track.singlePlace {
                 func mark(_ p: CGPoint, _ r: CGFloat, _ color: UIColor) {
                     context.setFillColor(color.cgColor)
                     context.fillEllipse(in: CGRect(x: p.x-r, y: p.y-r, width: 2*r, height: 2*r))
@@ -641,7 +806,7 @@ import PuntiviaMap
                 return
             }
             if through < 0 || index < through { past.removeAllPoints(); through = -1 }
-            while through < index { through += 1; append(past, through, host.track.stops) }
+            while through < index { through += 1; append(past, through, track.stops) }
             if !gaps.isEmpty {
                 edge.setStroke(); gaps.lineWidth = 3.4; gaps.stroke()
                 line.setStroke(); gaps.lineWidth = 1.8; gaps.stroke()
@@ -665,7 +830,7 @@ import PuntiviaMap
             played(ink, width: 4)
             guard let first = projected.first, let end = projected.last else { return }
             endpoints(context, first: first, last: end, cursor: cursor)
-            let pose = InspectorTrackCursor.Pose.resolve(host.track, projected: projected,
+            let pose = InspectorTrackCursor.Pose.resolve(track, projected: projected,
                                                          index: index, progressMs: progress)
             pointer.draw(context, at: cursor, pose: pose, ink: ink, edge: edge,
                          dark: traitCollection.userInterfaceStyle == .dark, visibility: visibility)

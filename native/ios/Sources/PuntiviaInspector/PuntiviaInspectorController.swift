@@ -56,6 +56,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     public override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .allButUpsideDown }
     let configurationEditor = InspectorConfigurationEditor()
     let mapPreferences: InspectorMapPreferences
+    let recording = InspectorRecording()
     let requestPolicy = InspectorRequestPolicy()
     let drawings = InspectorDrawing()
     lazy var fences = InspectorGeofences(owner: self)
@@ -176,6 +177,8 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         NotificationCenter.default.addObserver(
             self, selector: #selector(wake), name: UIApplication.didBecomeActiveNotification, object: nil)
         NotificationCenter.default.addObserver(
+            self, selector: #selector(backgroundRecording), name: UIApplication.didEnterBackgroundNotification, object: nil)
+        NotificationCenter.default.addObserver(
             self, selector: #selector(sleepUI), name: UIApplication.willResignActiveNotification, object: nil)
     }
     func selectTab(_ index: Int) {
@@ -273,11 +276,12 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
 
     deinit {
         let observations = [diagnostics, consent]
-        let history = history
-        Task { @MainActor in observations.forEach { $0?.close() }; history.close() }
+        let history = history, recording = recording
+        Task { @MainActor in recording.clear(); observations.forEach { $0?.close() }; history.close() }
     }
 
     public func disconnect() {
+        recording.clear()
         toolScreens.forEach { $0.detachContent() }
         sleepUI()
         dock.control.close()
@@ -315,6 +319,9 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         queryServices()
         refresh()
     }
+    // A full-screen child also hides this controller, but only backgrounding pauses a recording.
+    @objc private func backgroundRecording() { recording.stop(.background) }
+
     @objc private func sleepUI() {
         backgroundTask.save(force: true)
         foreground = false
@@ -354,6 +361,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         }
     }
     private func clearPrivate() {
+        recording.clear()
         backgroundTask.stop(reason: "background_access_ended")
         offlineMaps.close()
         fences.stop(reason: "consentWithdrawn"); closeMapWorkspaces(); drawings.clear()

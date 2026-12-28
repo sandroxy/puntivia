@@ -164,19 +164,22 @@ final class InspectorHistory implements AutoCloseable {
         return error.getClass().getSimpleName() + ": " + error.getMessage();
     }
     private static void put(Map<String,String> fields, String key, Object value) { if (value != null) fields.put(key, value.toString()); }
-    private void append(ProviderObservation sample, ProviderConfiguration configuration, PuntiviaLocation.IndoorState indoor) {
-        Map<String,String> fields = new LinkedHashMap<>(), arguments = new LinkedHashMap<>(), actual = new LinkedHashMap<>();
+    static void observationFields(Map<String,String> fields, ProviderObservation sample) {
         put(fields, "attempt", sample.attempt); put(fields, "sequence", sample.sequence);
         put(fields, "source", sample.source.name()); put(fields, "permission", sample.permission.name());
         put(fields, "sampledAtMs", sample.sampledAtMs); put(fields, "accuracyMeters", sample.accuracyMeters);
         put(fields, "nativeCode", sample.nativeCode); put(fields, "sdkDelaySeconds", sample.sdkDelaySeconds);
         put(fields, "buildingID", sample.buildingId); put(fields, "coveredBuildingID", sample.coveredBuildingId);
-        put(fields, "indoorState", indoor.name().toLowerCase(java.util.Locale.ROOT));
         put(fields, "floor", sample.floor); put(fields, "buildingName", sample.buildingName);
         if (sample.coordinate != null) {
             put(fields, "latitude", sample.coordinate.latitude); put(fields, "longitude", sample.coordinate.longitude);
             put(fields, "coordinateSystem", sample.coordinate.coordinateSystem.identifier);
         }
+    }
+    private void append(ProviderObservation sample, ProviderConfiguration configuration, PuntiviaLocation.IndoorState indoor) {
+        Map<String,String> fields = new LinkedHashMap<>(), arguments = new LinkedHashMap<>(), actual = new LinkedHashMap<>();
+        observationFields(fields, sample);
+        put(fields, "indoorState", indoor.name().toLowerCase(java.util.Locale.ROOT));
         if (configuration != null) {
             put(fields, "profile", configuration.single ? "single" : "watch");
             put(fields, "configurationSystem", configuration.coordinateSystem.identifier);

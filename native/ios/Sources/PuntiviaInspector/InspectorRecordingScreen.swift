@@ -1,0 +1,332 @@
+import UIKit
+import PuntiviaLocation
+
+/// Views own the temporary map presentation. The inspector owns the recording.
+@MainActor final class InspectorRecordingScreen: UIViewController {
+    static func open(_ screen: InspectorToolsScreen) {
+        let owner = screen.owner
+        guard screen.presentedViewController == nil else { return }
+        guard owner.runtime.hasConsent, owner.recording.state != .ready || owner.ready else {
+            owner.accessAction()
+            return
+        }
+        let controller = InspectorRecordingScreen(owner)
+        controller.modalPresentationStyle = .fullScreen
+        controller.overrideUserInterfaceStyle = owner.display.appearance
+        controller.view.tintColor = owner.display.accent
+        screen.present(controller,animated:true)
+    }
+
+    static func status(_ model: InspectorRecording) -> String {
+        switch model.state {
+        case .ready: return "recording_ready"
+        case .running: return model.capture?.latest == nil ? "recording_waiting" : "recording_running"
+        case .paused: return "recording_paused"
+        case .background: return "recording_background"
+        case .failed: return "recording_failed"
+        case .full: return "recording_full"
+        case .ended: return "recording_ended"
+        }
+    }
+
+    private let runtime: PuntiviaLocation
+    private let policy: InspectorRequestPolicy
+    private let t: InspectorText
+    private let recording: InspectorRecording
+    private let surface: InspectorTrackMap
+    private let scale: InspectorReceiptScale
+    private let panel = UIScrollView()
+    private let face = InspectorOpticalSurface(.face, radius: 23)
+    private var withdrawal, compass: Subscription?
+    private var timer: Timer?
+    private var visible = false, following = true, showingEnd = false
+    private var ended: Bool { recording.state == .ended || recording.state == .full }
+    private let titleChip = UILabel(), mapError = UILabel(), state = UILabel(), age = UILabel()
+    private let clock = UILabel(), distance = UILabel(), timeTitle = UILabel(), lengthTitle = UILabel()
+    private let total = UILabel(), accepted = UILabel(), discarded = UILabel(), errors = UILabel()
+    private let accuracy = UILabel(), speed = UILabel(), source = UILabel()
+    private let metrics = [UILabel(),UILabel(),UILabel()]
+    private lazy var back = icon("Back","back","chevron.down") { $0.dismiss(animated:true) }
+    private lazy var full = icon("Overview","track_full","viewfinder") { $0.follow(false); $0.surface.overview() }
+    private lazy var target = icon("Follow","recording_follow","location") { $0.follow(!$0.following) }
+    private let primary = InspectorActionButton(primary:true,onFace:true)
+    private let finish = InspectorActionButton(primary:false,onFace:true)
+
+    private init(_ owner: PuntiviaInspectorController) {
+        runtime = owner.runtime
+        policy = owner.requestPolicy
+        t = owner.copy
+        recording = owner.recording
+        scale = InspectorReceiptScale(owner.recording, owner.copy)
+        surface = InspectorTrackMap(home:owner.mapScreen,runtime:owner.runtime,track:nil)
+        super.init(nibName:nil,bundle:nil)
+    }
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    private func icon(_ name: String, _ key: String, _ symbol: String,
+                      _ handler: @escaping (InspectorRecordingScreen) -> Void) -> InspectorActionButton {
+        let button = InspectorActionButton(primary:false,onFace:true)
+        button.contentEdgeInsets = .zero
+        button.layer.cornerRadius = 24
+        button.accessibilityIdentifier = "puntivia.recording" + name
+        button.accessibilityLabel = t(key)
+        button.setPreferredSymbolConfiguration(.init(pointSize:18,weight:.medium),forImageIn:.normal)
+        button.setImage(UIImage(systemName:symbol),for:.normal)
+        button.addAction(UIAction { [weak self] _ in if let self { handler(self) } },for:.touchUpInside)
+        return button
+    }
+
+    override var preferredStatusBarStyle: UIStatusBarStyle {
+        traitCollection.userInterfaceStyle == .dark ? .lightContent : .darkContent
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.accessibilityIdentifier = "puntivia.recording"
+        view.backgroundColor = .pvCanvas
+        for item in [surface,back,titleChip,full,target,mapError,face,panel] { view.addSubview(item) }
+        target.setImage(UIImage(systemName:"location.fill"),for:.selected)
+        surface.gesture = { [weak self] in self?.follow(false) }
+        surface.failure = { [weak self] error in self?.showError(error) }
+        titleChip.text = t("recording_title")
+        titleChip.font = InspectorStyle.text(15,.semibold)
+        titleChip.textColor = .pvInk
+        titleChip.backgroundColor = .pvPane
+        titleChip.layer.cornerRadius = 20
+        titleChip.clipsToBounds = true
+        titleChip.textAlignment = .center
+        titleChip.adjustsFontSizeToFitWidth = true
+        mapError.backgroundColor = .pvPane
+        mapError.textColor = .pvBad
+        mapError.textAlignment = .center
+        mapError.numberOfLines = 0
+        mapError.font = InspectorStyle.text(14,.medium)
+        mapError.isHidden = true
+        panel.contentInsetAdjustmentBehavior = .never
+        panel.layer.cornerRadius = 23
+        for label in [state,age,timeTitle,lengthTitle,clock,distance,total,accepted,discarded,errors,accuracy,speed,source] + metrics {
+            label.textColor = .pvSub
+            label.font = InspectorStyle.text(11,.medium)
+            label.minimumScaleFactor = 0.64
+            label.adjustsFontSizeToFitWidth = true
+            panel.addSubview(label)
+        }
+        state.font = InspectorStyle.text(13,.semibold)
+        state.accessibilityIdentifier = "puntivia.recordingStatus"
+        age.font = InspectorStyle.text(12,.medium)
+        timeTitle.text = t("recording_time")
+        lengthTitle.text = t("track_length")
+        clock.font = .monospacedDigitSystemFont(ofSize:34,weight:.medium)
+        clock.accessibilityIdentifier = "puntivia.recordingClock"
+        distance.font = InspectorStyle.numericSerif(25)
+        for label in [accuracy,speed,source] { label.font = InspectorStyle.text(15,.semibold) }
+        for label in [clock,distance,accuracy,speed,source] { label.textColor = .pvInk }
+        for label in [accepted,discarded,errors] { label.font = InspectorStyle.text(12,.semibold) }
+        total.text = t("recording_total")
+        accepted.textColor = .themed(0x006878,0x9aeaf3)
+        accepted.accessibilityIdentifier = "puntivia.recordingAccepted"
+        discarded.textColor = .pvEtch
+        for label in [age,distance,lengthTitle,errors,metrics[2],source] { label.textAlignment = .right }
+        for label in [discarded,metrics[1],speed] { label.textAlignment = .center }
+        for (i,key) in ["accuracy","speed","source"].enumerated() { metrics[i].text = t("recording_"+key) }
+        panel.addSubview(scale)
+        for button in [primary,finish] {
+            button.contentEdgeInsets = .init(top:0,left:6,bottom:0,right:6)
+            button.layer.cornerRadius = 12
+            button.titleLabel?.numberOfLines = 1
+            button.titleLabel?.adjustsFontSizeToFitWidth = true
+            panel.addSubview(button)
+        }
+        primary.accessibilityIdentifier = "puntivia.recordingPrimary"
+        finish.accessibilityIdentifier = "puntivia.recordingFinish"
+        primary.addAction(UIAction { [weak self] _ in self?.activate() },for:.touchUpInside)
+        finish.setTitle(t("recording_stop"),for:.normal)
+        finish.addAction(UIAction { [weak self] _ in self?.confirm(replace:false) },for:.touchUpInside)
+        NotificationCenter.default.addObserver(self,selector:#selector(suspend),name:UIApplication.willResignActiveNotification,object:nil)
+        NotificationCenter.default.addObserver(self,selector:#selector(resume),name:UIApplication.didBecomeActiveNotification,object:nil)
+        render()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let safe = view.safeAreaLayoutGuide.layoutFrame
+        guard safe.width > 0, safe.height > 0 else { return }
+        let wide = safe.width > safe.height && safe.width >= 550
+        let width = wide ? min(395,max(300,safe.width/2)) : safe.width-20
+        let height = wide ? safe.height-16 : min(324,max(220,safe.height-230))
+        let base = CGRect(x:wide ? safe.maxX-width-10 : safe.minX+10,y:safe.maxY-height-8,width:width,height:height)
+        face.frame = base
+        panel.frame = base
+        panel.contentSize = CGSize(width:width,height:324)
+        let area = CGRect(x:safe.minX,y:safe.minY,width:wide ? base.minX-safe.minX-10 : safe.width,
+                          height:wide ? safe.height : base.minY-safe.minY)
+        back.frame = CGRect(x:area.minX+12,y:area.minY+12,width:48,height:48)
+        full.frame = CGRect(x:area.maxX-60,y:area.minY+12,width:48,height:48)
+        target.frame = CGRect(x:area.maxX-60,y:area.maxY-108,width:48,height:48)
+        let chip = min(max(1,area.width-134),titleChip.intrinsicContentSize.width+28)
+        titleChip.frame = CGRect(x:area.midX-chip/2,y:area.minY+16,width:chip,height:40)
+        mapError.frame = area.insetBy(dx:18,dy:max(0,(area.height-100)/2))
+        surface.viewableArea(InspectorTrackFraming(area:area,controlsBottom:back.frame.maxY,
+            follow:target.frame,landscape:wide))
+        surface.frame = view.bounds
+
+        let y = max(0,(base.height-324)/2)+14, w = width-34
+        func row(_ labels: [UILabel], _ offset: CGFloat, _ h: CGFloat, _ weights: [CGFloat]) {
+            var x: CGFloat = 17
+            let total = weights.reduce(0,+)
+            for (label,weight) in zip(labels,weights) {
+                let length = w*weight/total
+                label.frame = CGRect(x:x,y:y+offset,width:length,height:h)
+                x += length
+            }
+        }
+        row([state,age],0,22,[1,1.18])
+        row([timeTitle,lengthTitle],22,21,[1,1])
+        row([clock,distance],43,43,[1.52,1])
+        row([total,accepted,discarded,errors],86,26,[0.6,1.22,1.18,1])
+        accepted.frame.size.width -= 3
+        discarded.frame = discarded.frame.insetBy(dx:3,dy:0)
+        scale.frame = CGRect(x:0,y:y+112,width:width,height:72)
+        row(metrics,189,19,[1,1.12,1.16])
+        row([accuracy,speed,source],208,23,[1,1.12,1.16])
+        primary.frame = CGRect(x:17,y:y+248,width:finish.isHidden ? w : (w-10)*0.6,height:48)
+        finish.frame = CGRect(x:primary.frame.maxX+10,y:y+248,width:(w-10)*0.4,height:48)
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        if withdrawal == nil {
+            do {
+                withdrawal = try runtime.onConsentWithdrawn { [weak self] in
+                    self?.close()
+                    self?.presentingViewController?.dismiss(animated:false)
+                }
+            } catch { dismiss(animated:true); return }
+            recording.changed = { [weak self] in self?.render() }
+            surface.open()
+            follow(true)
+        }
+        resume()
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        suspend()
+    }
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        if isBeingDismissed || presentingViewController == nil { close() }
+    }
+    @objc private func suspend() {
+        visible = false
+        stopTimers()
+        surface.disappear()
+    }
+    @objc private func resume() {
+        guard viewIfLoaded?.window != nil, runtime.hasConsent else { return }
+        visible = true
+        surface.appear()
+        render()
+    }
+
+    private func stopTimers() {
+        timer?.invalidate()
+        timer = nil
+        scale.ticking(false)
+        compass?.close()
+        compass = nil
+    }
+    private func close() {
+        stopTimers()
+        recording.changed = nil
+        withdrawal?.close()
+        withdrawal = nil
+        surface.close()
+        NotificationCenter.default.removeObserver(self)
+    }
+    private func showError(_ error: Error) {
+        mapError.text = (error as? LocationProblem).map(t.problem) ?? error.localizedDescription
+        mapError.isHidden = false
+    }
+    private func follow(_ enabled: Bool) {
+        following = enabled
+        surface.follow(enabled)
+        target.isSelected = enabled
+        target.primary = enabled
+        target.accessibilityTraits = enabled ? [.button,.selected] : .button
+    }
+    private func activate() {
+        if recording.running { recording.stop(.paused) }
+        else if ended { confirm(replace:true) }
+        else { recording.start(runtime,policy:policy) }
+    }
+    private func confirm(replace: Bool) {
+        let key = replace ? "recording_replace" : "recording_end"
+        let alert = UIAlertController(title:t(key+"_title"),message:t(key+"_body"),preferredStyle:.alert)
+        alert.addAction(UIAlertAction(title:t("cancel"),style:.cancel))
+        alert.addAction(UIAlertAction(title:t(replace ? "recording_start" : "recording_stop"),style:.default) { [weak self] _ in
+            guard let self else { return }
+            if replace { self.follow(true); self.recording.start(self.runtime,policy:self.policy) }
+            else { self.recording.stop(.ended) }
+        })
+        present(alert,animated:true)
+    }
+
+    private func render() {
+        let data = recording.capture, mode = recording.state
+        state.text = "●  " + t(Self.status(recording))
+        state.textColor = mode == .failed ? .pvBad : recording.running ? .pvSuccess : .pvSub
+        let key = ended ? "replace" : mode == .ready ? "start" : mode == .failed ? "retry" : recording.running ? "pause" : "resume"
+        primary.setTitle(t("recording_"+key),for:.normal)
+        finish.isHidden = ended || mode == .ready
+        full.isHidden = data?.path.isEmpty != false
+        target.isHidden = ended || full.isHidden
+        distance.text = data?.path.last?.distance.map(t.distance) ?? "—"
+        accepted.text = "↑ " + t("recording_accepted") + "  " + String(data?.path.count ?? 0)
+        discarded.text = "↓ " + t("recording_discarded") + "  " + String(data?.discarded ?? 0)
+        errors.text = "× " + t("recording_errors") + "  " + String(data?.errors ?? 0)
+        errors.textColor = (data?.errors ?? 0) == 0 ? .pvSub : .pvBad
+        let fix = data?.latest
+        accuracy.text = fix?.accuracy.map(t.distance) ?? "—"
+        speed.text = fix?.speedMetersPerSecond.map { String(format:"%.1f m/s",locale:t.locale,$0) } ?? "—"
+        source.text = fix.map { InspectorTrackSourcePlot.name(InspectorTrackSources.label($0.source),t) } ?? "—"
+        view.setNeedsLayout()
+        guard visible else { return }
+        if recording.running {
+            scale.ticking(true)
+            if timer == nil {
+                let timer = Timer(timeInterval:0.5,repeats:true) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.tick() }
+                }
+                self.timer = timer
+                RunLoop.main.add(timer,forMode:.common)
+            }
+        } else { stopTimers() }
+        tick()
+        if ended, !showingEnd, data?.path.isEmpty == false { follow(false); surface.overview() }
+        showingEnd = ended
+    }
+
+    private func tick() {
+        let data = recording.capture, seconds = Int(recording.elapsed)
+        let fresh = recording.running && data?.fresh(InspectorRecording.now) == true
+        clock.text = String(format:"%02d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60)
+        if recording.state == .ready { age.text = t("recording_scope") }
+        else if ended { age.text = t("recording_held") }
+        else if let error = recording.error { age.text = (error as? LocationProblem).map(t.problem) ?? error.localizedDescription }
+        else if let fix = data?.latest {
+            let stamp = fix.sampled ?? fix.received
+            if !recording.running { age.text = t("recording_latest") + " · " + t.time(fix.received) }
+            else if !fresh { age.text = t("recording_stale") + " · " + t.time(stamp) }
+            else {
+                let seconds = Int(max(0,InspectorRecording.now-stamp)/1000)
+                age.text = String(format:t(fix.sampled == nil ? "received_ago" : "fresh_ago"),t.duration(seconds))
+            }
+        } else { age.text = t(data?.reports.count == data?.since ? "recording_pending" : "recording_no_fix") }
+        surface.record(data,fresh:fresh,ended:ended)
+        if fresh, compass == nil {
+            do { compass = try runtime.observeDeviceHeading { [weak self] in self?.surface.heading($0) } }
+            catch { showError(error) }
+        } else if !fresh { compass?.close(); compass = nil }
+    }
+}

@@ -5,7 +5,7 @@ import PuntiviaLocation
 struct InspectorTrack {
     let playback: TrackPlayback?
     let receiptTimeline: Bool
-    private enum Link { case continuous, gap, separate }
+    enum Link { case continuous, gap, separate }
     let retained, measured, sections: Int
     let reports: InspectorTrackReports
     let distanceMeters: Double?
@@ -92,11 +92,18 @@ struct InspectorTrack {
         let link: Link
     }
 
+    struct Vertex {
+        let point: GeoPoint
+        let link: Link
+        fileprivate let knownSample: Int64?
+        let distance: Double?
+    }
+
     struct Reader {
         private let capacity: Int
         private var fixes = [Fix]()
         private var receiptTimeline = false
-        private var entries = [InspectorTrackReports.Entry]()
+        private(set) var entries = [InspectorTrackReports.Entry]()
         private var sequence = 0
         private var session, attempt: String?
         private var pending = Link.separate
@@ -166,31 +173,57 @@ struct InspectorTrack {
                 && (b.floor == nil || b.floor == a.floor)
         }
 
+        private func linkAt(_ i: Int, knownSample: Int64?) -> Link {
+            guard i > 0 else { return .separate }
+            let fix = fixes[i], previous = fixes[i-1]
+            let last = time(previous), time = time(fix)
+            if time < last || (!sameLevel(previous, fix) && !missingLabel(i - 1) && !missingLabel(i)) { return .separate }
+            let coincident = fix.link == .continuous && time == last && InspectorTrack.same(previous.coordinate, fix.coordinate)
+            if time == last && !coincident { return .separate }
+            // A receipt timeline must not conceal a known reversal of provider time.
+            if let knownSample, let sampled = fix.sampled,
+               sampled < knownSample || (!coincident && sampled == knownSample) { return .separate }
+            return fix.link
+        }
+
+        mutating func startSection() { pending = .separate }
+
+        // Recheck only the last edge for a bracketed floor label. A change to
+        // receipt time affects the whole path but is possible only once.
+        mutating func append(_ row: InspectorHistoryRecord, to path: inout [Vertex]) throws -> InspectorTrackReports.Entry {
+            let received = receiptTimeline
+            try accept(row)
+            if path.count < fixes.count {
+                if received != receiptTimeline { path.removeAll(keepingCapacity: true) }
+                else if !path.isEmpty { path.removeLast() }
+                while path.count < fixes.count {
+                    let i = path.count, fix = fixes[i], prior = path.last
+                    let link = linkAt(i, knownSample: prior?.knownSample)
+                    var distance = prior?.distance
+                    if link == .continuous, let prior, time(fix) > time(fixes[i-1]) {
+                        distance = (distance ?? 0) + (try prior.point.distance(to: fix.coordinate))
+                    }
+                    let known = fix.sampled ?? (link == .continuous ? prior?.knownSample : nil)
+                    path.append(Vertex(point: fix.coordinate, link: link, knownSample: known, distance: distance))
+                }
+            }
+            return entries[entries.count-1]
+        }
+
         func finish() throws -> InspectorTrack {
             var recorder = try TrackRecorder(policy: .init(), capacity: capacity)
             var heads = [Int]()
             var gaps = Set<Int>()
-            var previous: Fix?
-            var last: Int64 = -1
             var knownSample: Int64?
             for (i, fix) in fixes.enumerated() {
                 let time = time(fix)
-                var link = fix.link
-                if let previous, !sameLevel(previous, fix), !missingLabel(i - 1), !missingLabel(i) { link = .separate }
-                let coincident = link == .continuous && time == last && previous.map { InspectorTrack.same($0.coordinate, fix.coordinate) } == true
-                if time < last || (time == last && !coincident) { link = .separate }
-                // A receipt timeline must not conceal a known reversal of provider time.
-                if let knownSample, let sampled = fix.sampled,
-                   sampled < knownSample || (!coincident && sampled == knownSample) { link = .separate }
-                if link != .continuous { knownSample = nil }
-                if let sampled = fix.sampled { knownSample = sampled }
-                previous = fix
-                if link == .continuous && coincident { continue }
+                let link = linkAt(i, knownSample: knownSample)
+                knownSample = fix.sampled ?? (link == .continuous ? knownSample : nil)
+                if link == .continuous && time == self.time(fixes[i-1]) { continue }
                 if link == .gap { gaps.insert(heads.count) }
                 try recorder.append(TrackAnalysis.Sample(coordinate: fix.coordinate, sampledAtMs: time,
                                                          accuracyMeters: fix.accuracy, startsSegment: link != .continuous))
                 heads.append(i)
-                last = time
             }
             let analysis = recorder.finish()
             let segments = analysis.segments.filter { $0.count > 1 }

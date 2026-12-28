@@ -38,7 +38,7 @@ public final class InspectorDockRenderingTest {
             InspectorToolSurface page = ui.toolPages[0];
             page.showNavigation(false);
             InspectorToolLayout layout = new InspectorToolLayout(ui, page);
-            new InspectorTaskMenu(layout, target -> fail("Unexpected navigation")).home();
+            new InspectorTaskMenu(layout, target -> fail("Unexpected navigation")).home(new InspectorRecording(), () -> fail("Unexpected recording"));
             for (int index = 0; index < ui.tab.length; index++) {
                 int target = index;
                 ui.tab[index].setOnClickListener(v -> ui.select(target));

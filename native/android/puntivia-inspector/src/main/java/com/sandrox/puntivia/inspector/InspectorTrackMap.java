@@ -18,7 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-/** Temporarily displays the main surface with a playback camera and no live workspace. */
+/** Temporarily displays the main surface for playback or foreground recording. */
 final class InspectorTrackMap extends FrameLayout {
     private final PuntiviaInspectorActivity host;
     private final InspectorTrack track;
@@ -78,12 +78,12 @@ final class InspectorTrackMap extends FrameLayout {
             if (prior.view!=null) pending=prior;
         }
         try {
-            for (int i=0;i<track.measured;i++) {
+            for (int i=0;track!=null && i<track.measured;i++) {
                 InspectorTrack.Repeat group = track.repeatedAt(i,false);
                 points.add(group != null && group.first != i ? points.get(group.first)
                         : InspectorMapContext.historyCoordinate(track.stops.get(i).coordinate,host.runtime));
             }
-            current = points.get(0);
+            current = points.isEmpty() ? null : points.get(0);
             map = host.beginTrackReview(this);
             if (map.isReady() && savedCamera==null) savedCamera = map.cameraStatus();
             map.clearLocation();
@@ -117,6 +117,7 @@ final class InspectorTrackMap extends FrameLayout {
         PuntiviaMap borrowed = map;
         if (host.runtime.hasConsent()) {
             try {
+                if (track == null) { borrowed.setDeviceHeading(null); borrowed.clearLocation(); }
                 for (java.util.Map.Entry<String,Overlay> entry : hidden.entrySet()) {
                     if (borrowed.objects.providerObject(entry.getKey()) == entry.getValue()) entry.getValue().setVisible(true);
                 }
@@ -137,7 +138,7 @@ final class InspectorTrackMap extends FrameLayout {
     }
     void onCameraChanged(boolean finished) {
         trace.reproject();
-        if (finished && manual && active) trace.checkGestureEnd();
+        if (finished && active && (manual || track == null)) trace.checkSettled();
     }
     void onCameraGesture() {
         manual = true;
@@ -180,7 +181,9 @@ final class InspectorTrackMap extends FrameLayout {
         if (!active || !fitted || !checkOverview || trace.dirty || map == null || !map.isReady()) return;
         checkOverview = false;
         try {
-            Rect adjusted = framing.adjustment(trace.projected, track.stops);
+            Rect adjusted = track != null ? framing.adjustment(trace.projected, track.stops)
+                    : framing.adjustment(trace.livePixels.toArray(new Point[0]),
+                            i -> capture.path.get(i).link == InspectorTrack.Link.CONTINUOUS);
             if (adjusted != null) {
                 fit(adjusted);
                 trace.awaitCamera();
@@ -215,7 +218,8 @@ final class InspectorTrackMap extends FrameLayout {
             MapStatus camera = map.cameraStatus();
             if (camera.rotate != 0 || camera.overlook != 0)
                 map.cameraStatus(new MapStatus.Builder(camera).rotate(0).overlook(0).build(),0);
-            if (following || track.singlePlace) map.moveCamera(following ? current : points.get(0),19f,anchor,false);
+            if (points.isEmpty()) { fitted = false; return; }
+            if (following || (track == null ? !moving : track.singlePlace)) map.moveCamera(following ? current : points.get(0),19f,anchor,false);
             else {
                 fit(framing.available);
                 checkOverview = true;
@@ -228,13 +232,59 @@ final class InspectorTrackMap extends FrameLayout {
         checkOverview = false;
         following = enabled;
         if (enabled) manual=false;
-        if (enabled && fitted && map != null && map.isReady()) {
+        if (enabled && fitted && current != null && map != null && map.isReady()) {
             try {
                 map.moveCamera(current,null,anchor,false);
                 trace.awaitCamera();
             }
             catch (LocationProblem problem) { failure.accept(problem); }
         }
+    }
+
+    private InspectorRecording.Capture capture;
+    private boolean moving, deviceShown, completed;
+
+    void heading(Double degrees) {
+        if (map != null && deviceShown && host.runtime.hasConsent()) map.setDeviceHeading(degrees);
+    }
+
+    // Convert only new observations. Neither a clock tick nor a compass update refits the camera.
+    void record(InspectorRecording.Capture data, boolean fresh, boolean ended) {
+        if (map == null || !host.runtime.hasConsent()) return;
+        try {
+            if (capture == null || !data.id.equals(capture.id)) {
+                capture = data;
+                points.clear();
+                moving = fitted = deviceShown = false;
+                current = null;
+                map.clearLocation();
+                trace.reproject();
+            }
+            boolean appended = points.size() < data.path.size();
+            while (points.size() < data.path.size()) {
+                GeoPoint point = InspectorMapContext.historyCoordinate(data.path.get(points.size()).point,host.runtime);
+                if (current != null && point.latitude == current.latitude && point.longitude == current.longitude)
+                    point = current;
+                else if (current != null) moving = true;
+                points.add(point);
+                current = point;
+            }
+            if (current == null || (!appended && deviceShown == fresh && ended == completed)) return;
+            completed = ended;
+            if (fresh) map.setDevicePoint(current,data.latest.accuracy,false);
+            else if (deviceShown) { map.setDeviceHeading(null); map.clearLocation(); }
+            deviceShown = fresh;
+            if (!fitted) fitIfNeeded();
+            else if (appended && following && map.isReady()) {
+                Point p = map.screenPosition(current);
+                Rect frame = framing.area;
+                if (p != null && (Math.abs(p.x-anchor.x)>frame.width()/5 || Math.abs(p.y-anchor.y)>frame.height()/5)) {
+                    map.moveCamera(current,null,anchor,false);
+                    trace.awaitCamera();
+                }
+            }
+            trace.invalidate();
+        } catch (LocationProblem problem) { failure.accept(problem); }
     }
 
     void simplify(InspectorTrackLine line,InspectorTrackProcessing.Layer layer,int point) {
@@ -339,7 +389,7 @@ final class InspectorTrackMap extends FrameLayout {
         InspectorLineMap vertices;
         InspectorTrackComparisonMap processing;
         final Path whole = new Path(), past = new Path(), gaps = new Path();
-        final Point[] projected = new Point[track.measured];
+        final Point[] projected = new Point[track == null ? 0 : track.measured];
         final float d;
         final int edge, line, ink, endInk;
         boolean dirty = true, estimated;
@@ -355,7 +405,7 @@ final class InspectorTrackMap extends FrameLayout {
             line = host.ui.dark ? 0xff698d9f : 0xff628197;
             ink = host.ui.dark ? 0xffa2edf0 : 0xff00606e;
             endInk = host.ui.dark ? 0xffaccce1 : 0xff3d607a;
-            pointer = new InspectorTrackCursor(track, d, ink, edge, host.ui.dark);
+            pointer = track == null ? null : new InspectorTrackCursor(track, d, ink, edge, host.ui.dark);
             paint.setStrokeCap(Paint.Cap.ROUND);
             paint.setStrokeJoin(Paint.Join.ROUND);
         }
@@ -363,17 +413,25 @@ final class InspectorTrackMap extends FrameLayout {
         void reproject() { dirty = true; postInvalidateOnAnimation(); }
 
         private int checksLeft;
+        private GeoPoint expectedCenter;
+        private final List<Point> livePixels = new ArrayList<>();
 
         // A gesture finish can precede the last SDK transform. Verify one cached
         // observation after settling, without hiding the trace or polling idle maps.
         private final Runnable settled = () -> {
-            if (!active || !manual || dirty || !fitted || checksLeft!=0 || map==null || !map.isReady()) return;
+            if (!active || dirty || !fitted || checksLeft!=0 || map==null || !map.isReady()) return;
             try {
-                Point now=map.screenPosition(points.get(index));
-                if (now!=null && !now.equals(projected[index])) reproject();
+                if (track == null) {
+                    if (current == null || livePixels.isEmpty()) return;
+                    Point now = map.screenPosition(current);
+                    if (now != null && !now.equals(livePixels.get(livePixels.size()-1))) reproject();
+                } else if (manual) {
+                    Point now=map.screenPosition(points.get(index));
+                    if (now!=null && !now.equals(projected[index])) reproject();
+                }
             } catch (LocationProblem problem) { failure.accept(problem); }
         };
-        void checkGestureEnd() {
+        void checkSettled() {
             removeCallbacks(settled);
             postOnAnimation(settled);
             // The render thread may still be applying the inertial pan on the next frame.
@@ -386,6 +444,9 @@ final class InspectorTrackMap extends FrameLayout {
         void awaitCamera() {
             stopChecking();
             dirty = true;
+            // The renderer can still report a perfectly aligned *previous* camera.
+            expectedCenter = track == null && following ? current : null;
+            postInvalidateOnAnimation();
             checksLeft = 9;
             postOnAnimation(verify);
         }
@@ -410,12 +471,15 @@ final class InspectorTrackMap extends FrameLayout {
                         : projection.toScreenLocation(camera.target);
                 // At a constrained zoom the provider can round or clamp the requested anchor.
                 // Back off only for a stale transform, then accept the native viewport.
-                if (--checksLeft > 0 && !InspectorTrackFraming.aligned(target,camera.targetScreen)) {
+                boolean aligned = expectedCenter == null ? InspectorTrackFraming.aligned(target,camera.targetScreen)
+                        : InspectorTrackFraming.aligned(map.screenPosition(expectedCenter),anchor);
+                if (--checksLeft > 0 && !aligned) {
                     postOnAnimationDelayed(verify,checksLeft >= 6 ? 0 : 40L << (5-checksLeft));
                     return;
                 }
                 checksLeft = 0;
                 reproject();
+                if (track == null) checkSettled();
             } catch (LocationProblem error) {
                 stopChecking();
                 failure.accept(error);
@@ -441,7 +505,7 @@ final class InspectorTrackMap extends FrameLayout {
 
         // Endpoints are passive. Merge overlapping footprints without moving the cursor.
         private void marker(Canvas c, float x, float y, Point cursor, boolean start, boolean end) {
-            float distance = (float) Math.hypot(x - cursor.x, y - cursor.y) / d;
+            float distance = cursor == null ? Float.POSITIVE_INFINITY : (float) Math.hypot(x - cursor.x, y - cursor.y) / d;
             if (distance <= 12) return;
             c.save();
             c.translate(x, y);
@@ -644,10 +708,68 @@ final class InspectorTrackMap extends FrameLayout {
             return true;
         }
 
+        private final Path cursorCut = new Path();
+
+        private void endpoints(Canvas c, Point first, Point end, Point cursor) {
+            if (Math.hypot((double) first.x - end.x, (double) first.y - end.y) < 20 * d) {
+                marker(c, first.x * .5f + end.x * .5f, first.y * .5f + end.y * .5f, cursor, true, true);
+            } else {
+                marker(c, first.x, first.y, cursor, true, false);
+                marker(c, end.x, end.y, cursor, false, true);
+            }
+        }
+
+        private void recording(Canvas c) {
+            if (current == null) return;
+            if (dirty) livePixels.clear();
+            if (dirty || livePixels.size() != points.size()) {
+                whole.rewind();
+                gaps.rewind();
+                for (int i = 0; i < points.size(); i++) {
+                    Point last = i == 0 ? null : livePixels.get(i-1);
+                    if (i == livePixels.size()) {
+                        Point p = i > 0 && points.get(i) == points.get(i-1) ? last : map.screenPosition(points.get(i));
+                        if (p == null) return;
+                        livePixels.add(p);
+                    }
+                    Point p = livePixels.get(i);
+                    InspectorTrack.Link link = capture.path.get(i).link;
+                    if (last != null && link == InspectorTrack.Link.CONTINUOUS) {
+                        if (!p.equals(last)) whole.lineTo(p.x,p.y);
+                    } else {
+                        whole.moveTo(p.x,p.y);
+                        if (last != null && link == InspectorTrack.Link.GAP)
+                            appendGap(gaps,last,p,getWidth(),getHeight(),d);
+                    }
+                }
+                dirty = false;
+            }
+            if (checkOverview) { InspectorTrackMap.this.post(checkProjection); return; }
+            Point first = livePixels.get(0), end = livePixels.get(livePixels.size()-1);
+            c.save();
+            if (deviceShown) {
+                Path cut = cursorCut;
+                cut.rewind();
+                cut.addCircle(end.x,end.y,10*d,Path.Direction.CW);
+                c.clipPath(cut,Region.Op.DIFFERENCE);
+            }
+            stroke(c,gaps,edge,3.4f);
+            stroke(c,gaps,line,1.8f);
+            stroke(c,whole,edge,5.5f);
+            stroke(c,whole,ink,3.3f);
+            c.restore();
+            if (completed && moving) endpoints(c,first,end,null);
+            else {
+                marker(c,first.x,first.y,end,true,false);
+                if (!deviceShown) { dot(c,end,7,edge); dot(c,end,5,ink); dot(c,end,2,edge); }
+            }
+        }
+
         @Override protected void onDraw(Canvas c) {
             if (!active || !fitted || checksLeft > 0 || map == null || !map.isReady()) return;
             Point cursor;
             try {
+                if (track == null) { recording(c); return; }
                 if (dirty && !project()) return;
                 // Wait for a complete projection and never move the camera inside onDraw.
                 if (checkOverview) {
@@ -677,12 +799,7 @@ final class InspectorTrackMap extends FrameLayout {
             played(c, cursor, edge, 6);
             played(c, cursor, ink, 4);
             Point first = projected[0], end = projected[projected.length-1];
-            if (Math.hypot((double) first.x - end.x, (double) first.y - end.y) < 20 * d) {
-                marker(c, first.x * .5f + end.x * .5f, first.y * .5f + end.y * .5f, cursor, true, true);
-            } else {
-                marker(c, first.x, first.y, cursor, true, false);
-                marker(c, end.x, end.y, cursor, false, true);
-            }
+            endpoints(c, first, end, cursor);
             pointer.draw(c, cursor, projected, index, progress, visibility);
         }
     }

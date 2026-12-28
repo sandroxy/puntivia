@@ -36,7 +36,8 @@ import SwiftUI
           case .stars: InspectorStarsPage(screen: screen, stars: owner.stars)
           case .twoPointDistance: InspectorDistancePage(screen: screen, pair: screen.distancePair)
           case .mapSearch: InspectorPlaceSearchPage(screen: screen, search: screen.placeSearch)
-          case .home: InspectorTaskMenu(t: t, open: screen.open, showsNavigation: screen.showsToolNavigation)
+          case .home: InspectorTaskMenu(t: t, open: screen.open, recording: owner.recording,
+            record: { InspectorRecordingScreen.open(screen) }, showsNavigation: screen.showsToolNavigation)
           case .geocoding, .reverseGeocoding, .coordinateConversion: InspectorCoordinateToolsPage(screen: screen)
           case .historyEvents: InspectorHistoryEvents(screen: screen)
           case .historyRecord: if let record = screen.historyRecord { InspectorHistoryDetail(screen: screen, record: record) }
