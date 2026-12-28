@@ -13,7 +13,7 @@ import static com.sandrox.puntivia.inspector.InspectorRecording.State;
 
 /** The screen borrows the map. Closing it never closes the foreground recording. */
 final class InspectorRecordingScreen extends InspectorTrackWindow implements Runnable {
-    private final InspectorRecording recording;
+    final InspectorRecording recording;
     final InspectorTrackMap surface;
     private final InspectorReceiptScale scale;
     private final ImageView follow, full, rename;
@@ -27,19 +27,23 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
     private boolean visible, showingEnd, hasLiveFrame;
 
     static void open(PuntiviaInspectorActivity host, InspectorTrackMap.Camera camera, boolean following) {
-        if (host.recordingScreen != null) return;
+        open(host,camera,following,host.recording);
+    }
+
+    static void open(PuntiviaInspectorActivity host, InspectorTrackMap.Camera camera, boolean following, InspectorRecording model) {
+        if (host.recordingScreen != null || model.deleted) return;
         if (!host.runtime.hasConsent()) {
             host.accessAction();
             return;
         }
-        host.recording.prepare();
-        InspectorRecordingScreen screen = new InspectorRecordingScreen(host);
+        model.prepare();
+        InspectorRecordingScreen screen = new InspectorRecordingScreen(host,model);
         host.recordingScreen = screen;
         screen.show();
         screen.withdrawal = host.runtime.onConsentWithdrawn(screen::dismiss);
         screen.surface.open(camera);
         screen.follow(following);
-        host.recording.changed = screen::render;
+        model.changed = screen::render;
         screen.foreground(true);
     }
 
@@ -61,9 +65,9 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         }
     }
 
-    InspectorRecordingScreen(PuntiviaInspectorActivity host) {
+    InspectorRecordingScreen(PuntiviaInspectorActivity host, InspectorRecording model) {
         super(host,"puntivia.recording");
-        recording = host.recording;
+        recording = model;
         mapError = u.text(13,u.bad,true);
         mapError.setBackground(u.shape(u.pane,12,false));
         mapError.setPadding(u.dp(12),u.dp(8),u.dp(12),u.dp(8));
@@ -172,7 +176,8 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         LinearLayout actions = row(content,48);
         primary = action(actions,"recordingPrimary",true,this::activate);
         finish = action(actions,"recordingFinish",false,() -> {
-            if (ended()) { follow(true); recording.newRecording(); }
+            if (recording.browsing()) confirmDelete();
+            else if (ended()) { follow(true); recording.newRecording(); }
             else confirm();
         });
     }
@@ -223,7 +228,7 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         button.setMaxLines(1);
         button.setPadding(u.dp(6),0,u.dp(6),0);
         fit(button,15);
-        InspectorActionButton.style(button,u,main,false,12,InspectorActionButton.Elevation.ON_FACE);
+        InspectorActionButton.style(button,u,main,!main && recording.browsing(),12,InspectorActionButton.Elevation.ON_FACE);
         u.markAction(button,id);
         button.setOnClickListener(v -> tap.run());
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,-1,main ? 1.5f : 1);
@@ -297,6 +302,23 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         return new java.text.SimpleDateFormat(pattern,locale).format(new java.util.Date(data.started));
     }
 
+    private void confirmDelete() {
+        if (recording.saving || !host.runtime.hasConsent()) return;
+        InspectorRecording.Capture data=recording.capture;
+        String stamp=new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS",Locale.ROOT)
+                .format(new java.util.Date(data.started));
+        confirm=new InspectorDialog(u);
+        confirm.setTitle(pv_library_delete_title);
+        String identity=data.name==null ? stamp : data.name+"\n"+stamp;
+        confirm.setMessage(identity+"\n\n"+u.s(pv_library_delete_body));
+        confirm.setButton(DialogInterface.BUTTON_NEGATIVE,u.s(pv_cancel),false,null);
+        confirm.setButton(DialogInterface.BUTTON_POSITIVE,u.s(pv_library_delete),true,(d,w) -> {
+            if (!host.runtime.hasConsent()) return;
+            recording.delete();
+        });
+        confirm.show();
+    }
+
     private void editName() {
         if (!ended() || !rename.isEnabled()) return;
         String id=recording.capture.id;
@@ -325,6 +347,11 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
     }
 
     void render() {
+        if (recording.deleted) { dismiss(); return; }
+        if (recording.deletionError!=null) {
+            mapError.setText(u.s(pv_library_delete_failed,recording.deletionError.getLocalizedMessage()));
+            mapError.setVisibility(View.VISIBLE);
+        }
         InspectorRecording.Capture data = recording.capture;
         State mode = recording.state;
         boolean blocked=recording.storageError!=null;
@@ -342,6 +369,11 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         finish.setEnabled(!busy);
         finish.setTag(ended() ? "puntivia.recordingNew" : "puntivia.recordingFinish");
         finish.setText(ended() ? pv_recording_new : pv_recording_stop);
+        if (recording.browsing()) {
+            if (!blocked) primary.setText(pv_library_return);
+            finish.setText(pv_library_delete);
+            finish.setTag("puntivia.libraryDelete");
+        }
         metrics.setVisibility(ended() ? View.GONE : View.VISIBLE);
         identity.setVisibility(ended() ? View.VISIBLE : View.GONE);
         rename.setEnabled(saved || recording.renameFailed());

@@ -102,7 +102,126 @@ final class InspectorRecordingArchiveTests: XCTestCase {
         XCTAssertEqual(data.lastEvent, .full)
         XCTAssertEqual(data.path.count, 10000)
         XCTAssertEqual(data.sections, 1)
+        let preview = try db.index(data)
+        XCTAssertEqual(preview.points,1)
+        XCTAssertEqual(preview.distance,0)
+        for i in 0..<InspectorRecordingPreview.bins { XCTAssertEqual(preview.data[2*i],63) }
+        try db.rename(data.id,"Still")
+        let item = try XCTUnwrap(db.page(excluding:nil,search:"Still",from:0,until:1000,page:0).items.first)
+        XCTAssertEqual(try db.preview(item).data,preview.data)
+        XCTAssertEqual(try db.read(item.id).reports.count,10000)
         XCTAssertGreaterThan(try db.usedBytes(), 0)
         XCTAssertFalse(try db.nearLimit())
+    }
+
+    func testLibraryChecksIdentityAndPrefix() throws {
+        let db = try InspectorRecordingArchive(url:nil)
+        var ids = [UUID]()
+        for _ in 0...InspectorRecordingArchive.pageSize {
+            let id = UUID()
+            ids.append(id)
+            try db.append(id,[Event(.open,500,0),report(1),Event(.end,1500,1000)])
+            try db.rename(id,"Walk 100%")
+        }
+        let live = UUID()
+        try db.append(live,[Event(.open,501,0)])
+        let page = try db.page(excluding:live,search:"walk 100%",from:500,until:501,page:0)
+        XCTAssertEqual(page.pages,2)
+        let item = try XCTUnwrap(page.items.first)
+        XCTAssertEqual(item.id,ids.last)
+        XCTAssertEqual(try db.page(excluding:live,search:"%",from:500,until:501,page:1).items.count,1)
+        XCTAssertTrue(try db.page(excluding:live,search:"_",from:500,until:501,page:0).items.isEmpty)
+        XCTAssertTrue(try db.page(excluding:live,search:"",from:0,until:500,page:0).items.isEmpty)
+        XCTAssertNil(try db.preview(item).distance)
+        XCTAssertEqual(try db.preview(item).points,1)
+        XCTAssertThrowsError(try db.delete(live,entries:1,protecting:live))
+        XCTAssertThrowsError(try db.delete(item.id,entries:item.entries-1,protecting:live))
+        try db.delete(item.id,entries:item.entries,protecting:live)
+        XCTAssertThrowsError(try db.read(item.id))
+        XCTAssertEqual(try db.page(excluding:live,search:"",from:0,until:1000,page:8).pages,1)
+        XCTAssertEqual(try db.latest()?.id,live)
+        XCTAssertEqual(try db.read(ids[0]).reports.count,1)
+    }
+
+    func testPreviewPreservesBreaksPausesAndReportLanes() throws {
+        let db = try InspectorRecordingArchive(url:nil)
+        let id = UUID(), row = try XCTUnwrap(report(6).row)
+        var fields = row.fields
+        fields["longitude"] = "120.00001"
+        let moved = InspectorHistoryRecord(id:row.id,receivedAtMs:6000,outcome:row.outcome,fields:fields,
+                                           arguments:row.arguments,actual:row.actual)
+        try db.append(id,[Event(.open,500,0),report(1),report(2,"sampleOutOfOrder"),report(3),
+                          Event(.pause,3200,2700),Event(.open,5200,2700),Event(.report,6000,3500,moved),
+                          Event(.end,6900,4400)])
+        let item = try XCTUnwrap(db.page(excluding:nil,search:"",from:0,until:1000,page:0).items.first)
+        let p = try db.preview(item)
+        XCTAssertEqual(p.points,2)
+        XCTAssertTrue(p.starts(1))
+        XCTAssertLessThan(p.x(1)-p.x(0),12)
+        XCTAssertEqual(p.distance,0)
+        XCTAssertEqual(p.data[5*2],1)
+        XCTAssertEqual(p.data[15*2+1],1)
+        XCTAssertTrue(p.data[35*2] & InspectorRecordingPreview.pause != 0)
+        XCTAssertEqual(try db.preview(item).data,p.data)
+    }
+
+    func testEmptyPrefixAndShortDatelineCrossingStayDistinct() throws {
+        let db = try InspectorRecordingArchive(url:nil)
+        let id = UUID()
+        try db.append(id,[Event(.open,500,0)])
+        let interrupted = try XCTUnwrap(db.page(excluding:nil,search:"",from:0,until:1000,page:0).items.first)
+        XCTAssertEqual(try db.preview(interrupted).points,0)
+        XCTAssertNil(try db.preview(interrupted).distance)
+        var rows = [Event]()
+        for (i,x) in ["179.99999","-179.99999","-179.99998"].enumerated() {
+            let r = report(i+1), row = try XCTUnwrap(r.row)
+            var fields = row.fields
+            fields["longitude"] = x
+            rows.append(Event(.report,r.wall,r.active,InspectorHistoryRecord(id:row.id,receivedAtMs:r.wall,
+                outcome:row.outcome,fields:fields,arguments:row.arguments,actual:row.actual)))
+        }
+        try db.append(id,rows+[Event(.end,3500,3000)])
+        let ended = try XCTUnwrap(db.page(excluding:nil,search:"",from:0,until:1000,page:0).items.first)
+        let p = try db.preview(ended)
+        XCTAssertEqual(p.points,3)
+        XCTAssertTrue(p.x(0)<p.x(1) && p.x(1)<p.x(2))
+        XCTAssertLessThan(p.x(2)-p.x(0),24)
+        XCTAssertThrowsError(try db.delete(id,entries:interrupted.entries,protecting:nil))
+        XCTAssertEqual(try db.read(id).reports.count,3)
+    }
+
+    @MainActor func testRemovingTheLatestSummaryRevealsThePreviousRecording() async throws {
+        let owner = InspectorRecording()
+        defer { owner.clear() }
+        let a = UUID(), b = UUID()
+        let rows = [Event(.open,500,0),report(1),Event(.end,1500,1000)]
+        func access<T>(_ work: @escaping (InspectorRecordingArchive) throws -> T) async throws -> T {
+            try await withCheckedThrowingContinuation { continuation in
+                owner.access(work) { continuation.resume(with:$0) }
+            }
+        }
+        let item = try await access { db in
+            try db.append(a,rows)
+            try db.append(b,rows)
+            return try XCTUnwrap(db.page(excluding:nil,search:"",from:0,until:2000,page:0).items.first)
+        }
+        owner.prepare()
+        let data = try await access { try $0.read(item.id) }
+        let viewer = owner.snapshot(item,data:data)
+        XCTAssertFalse(owner.capture === viewer.capture)
+        XCTAssertEqual(owner.capture?.id,b)
+        viewer.rename("Morning")
+        let renamed = try await access { try $0.read(b) }
+        XCTAssertEqual(renamed.name,"Morning")
+        XCTAssertEqual(owner.capture?.name,renamed.name)
+        let failure: Error? = await withCheckedContinuation { continuation in
+            viewer.delete { continuation.resume(returning:$0) }
+        }
+        XCTAssertNil(failure)
+        let remaining = try await access { try $0.page(excluding:nil,search:"",from:0,until:2000,page:0) }
+        XCTAssertEqual(remaining.items.map(\.id),[a])
+        XCTAssertEqual(owner.capture?.id,a)
+        XCTAssertNil(owner.capture?.name)
+        XCTAssertEqual(owner.capture?.reports.count,1)
     }
 }

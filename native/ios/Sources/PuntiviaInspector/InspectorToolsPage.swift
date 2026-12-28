@@ -21,6 +21,8 @@ import SwiftUI
     VStack(spacing: 0) {
       if screen.page == .history {
         InspectorHistoryPage(screen: screen, history: owner.history.all)
+      } else if screen.page == .recordingLibrary {
+        InspectorRecordingLibrary(screen:screen,recording:owner.recording)
       } else if screen.page == .historyDiagnostics {
         InspectorHistoryPage(screen: screen, history: owner.history.requests)
       } else if screen.page == .backgroundRecords, let query = screen.taskHistory {

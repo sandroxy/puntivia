@@ -23,6 +23,14 @@ final class InspectorRecordingWriter: @unchecked Sendable {
         return db
     }
 
+    func perform<T>(_ work: @escaping (InspectorRecordingArchive) throws -> T,
+                    then completion: @escaping @MainActor (Result<T,Error>) -> Void) {
+        Self.queue.async { [self] in
+            let result = Result { try work(open()) }
+            DispatchQueue.main.async { completion(result) }
+        }
+    }
+
     func latest() {
         Self.queue.async { [self] in
             do {

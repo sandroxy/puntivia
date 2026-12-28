@@ -155,11 +155,23 @@ final class InspectorToolSurface extends LinearLayout {
     ReadingPosition position() {
         if (list == null) return new ReadingPosition(-1, scroll.getScrollY());
         View first = list.getChildAt(0);
-        return new ReadingPosition(list.getFirstVisiblePosition(), first == null ? 0 : first.getTop() - list.getPaddingTop());
+        if (first == null || !first.isLaidOut()) return new ReadingPosition(0, 0);
+        return new ReadingPosition(list.getFirstVisiblePosition(), first.getTop() - list.getPaddingTop());
     }
     void restore(ReadingPosition position) {
         if (position == null) return;
         if (list == null) scroll.scrollTo(0, position.row < 0 ? position.top : 0);
-        else list.setSelectionFromTop(Math.max(0, position.row), position.top);
+        else if (list.isLaidOut()) list.setSelectionFromTop(Math.max(0, position.row), position.top);
+        else if (position.row > 0 || position.top != 0) {
+            // A hidden tab has not measured its list padding yet. A fresh list already starts
+            // at its padded origin; restore an actual reading offset only after first layout.
+            list.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+                @Override public void onLayoutChange(View view, int l, int t, int r, int b,
+                                                     int oldL, int oldT, int oldR, int oldB) {
+                    view.removeOnLayoutChangeListener(this);
+                    if (view == list) list.setSelectionFromTop(Math.max(0, position.row), position.top);
+                }
+            });
+        }
     }
 }

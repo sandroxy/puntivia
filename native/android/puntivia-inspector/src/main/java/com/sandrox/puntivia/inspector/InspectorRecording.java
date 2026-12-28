@@ -108,13 +108,83 @@ final class InspectorRecording {
         persistent=file!=null;
     }
 
+    // The library never replaces the capture owned by the current foreground task.
+    private InspectorRecording libraryOwner;
+    private Item archived;
+    Runnable libraryChanged;
+
+    InspectorRecording snapshot(Item item, Capture result) {
+        InspectorRecording model = new InspectorRecording(file);
+        model.libraryOwner=this;
+        model.archived=item;
+        model.loaded=true;
+        model.capture=result;
+        model.state=finalState(result);
+        return model;
+    }
+
+    private static State finalState(Capture value) {
+        return value.lastEvent==Kind.END ? State.ENDED : value.lastEvent==Kind.FULL ? State.FULL : State.INTERRUPTED;
+    }
+
+    boolean browsing() { return archived!=null; }
+
+    String protectedID() {
+        return state!=State.READY && (!ended() || saving || storageError!=null) ? capture.id : null;
+    }
+
+    private InspectorRecordingWriter storage() {
+        if (writer==null) writer=new InspectorRecordingWriter(file,this);
+        return writer;
+    }
+
+    <T> void access(InspectorRecordingWriter.Work<T> work, InspectorRecordingWriter.Result<T> callback) {
+        InspectorRecordingWriter source=storage();
+        source.perform(work,(result,failure) -> {
+            if (writer==source) callback.receive(result,failure);
+        });
+    }
+
+    private void libraryChanged() {
+        if (libraryChanged!=null) libraryChanged.run();
+    }
+
+    // The result belongs to the retained summary, even if Android replaces its window mid-write.
+    boolean deleted;
+    Exception deletionError;
+
+    void delete() {
+        if (!browsing() || saving || deleted) return;
+        deletionError=null;
+        InspectorRecording owner=libraryOwner;
+        String id=archived.id, protectedID=owner.protectedID();
+        saving=true;
+        notifyStatus();
+        owner.access(db -> {
+            db.delete(id,archived.entries,protectedID);
+            return true;
+        },(removed,failure) -> {
+            saving=false;
+            deleted=Boolean.TRUE.equals(removed);
+            deletionError=failure;
+            if (failure==null) {
+                if (id.equals(owner.capture.id)) {
+                    owner.newRecording();
+                    owner.loaded=false;
+                    owner.prepare();
+                }
+                owner.libraryChanged();
+            }
+            notifyStatus();
+        });
+    }
+
     boolean ended() { return state==State.ENDED || state==State.FULL || state==State.INTERRUPTED; }
     void prepare() {
-        if (loaded || loading) return;
+        if (loaded || loading || browsing()) return;
         loading=true;
         storageError=null;
-        if (writer==null) writer=new InspectorRecordingWriter(file,this);
-        writer.latest();
+        storage().latest();
         notifyStatus();
     }
 
@@ -126,7 +196,7 @@ final class InspectorRecording {
         nearLimit=near;
         if (result!=null) {
             capture=result;
-            state=result.lastEvent==Kind.END ? State.ENDED : result.lastEvent==Kind.FULL ? State.FULL : State.INTERRUPTED;
+            state=finalState(result);
         }
         notifyStatus();
     }
@@ -136,6 +206,13 @@ final class InspectorRecording {
         if (finished || failure!=null) saving=false;
         storageError=failure;
         nearLimit=near;
+        if (finished && failure==null) {
+            Capture sealed=capture;
+            access(db -> db.index(sealed),(preview,issue) -> {
+                if (issue!=null) android.util.Log.w("Puntivia","Could not index recording",issue);
+            });
+            libraryChanged();
+        }
         if (failure!=null && !ended()) stop(State.ENDED);
         else notifyStatus();
     }
@@ -145,13 +222,26 @@ final class InspectorRecording {
         pendingName=name.trim();
         saving=true;
         storageError=null;
-        writer.rename(capture.id,pendingName);
+        if (browsing()) {
+            String title=pendingName;
+            libraryOwner.access(db -> { db.rename(capture.id,title); return title; },
+                    (value,failure) -> renamed(null,capture.id,title,failure));
+        } else writer.rename(capture.id,pendingName);
         notifyStatus();
     }
 
     void renamed(InspectorRecordingWriter source,String id,String name,Exception failure) {
         if (source!=writer || !capture.id.equals(id)) return;
-        if (failure==null) { capture.name=name; pendingName=null; }
+        if (failure==null) {
+            capture.name=name;
+            pendingName=null;
+            InspectorRecording owner=browsing() ? libraryOwner : this;
+            if (browsing() && owner.capture.id.equals(id)) {
+                owner.capture.name=name;
+                owner.notifyStatus();
+            }
+            owner.libraryChanged();
+        }
         saving=false;
         storageError=failure;
         notifyStatus();
@@ -171,7 +261,7 @@ final class InspectorRecording {
     }
 
     void newRecording() {
-        if (!ended() || saving || storageError!=null) return;
+        if (browsing() || !ended() || saving || storageError!=null) return;
         capture=new Capture();
         state=State.READY;
         error=null;
@@ -285,6 +375,7 @@ final class InspectorRecording {
         release();
         if (writer!=null) writer.release(capture.id);
         writer=null;
+        libraryChanged();
         loading=loaded=saving=nearLimit=false;
         pendingName=null;
         storageError=null;

@@ -8,6 +8,7 @@ final class ToolUpdates: ObservableObject {}
 @MainActor final class InspectorToolsScreen: UIViewController {
   enum Page: String {
     case home = "tools", history, application, access = "access_tab"
+    case recordingLibrary = "recording_library"
     case historyEvents = "history_events"
     case historyDiagnostics = "history_diagnostics", historyRecord = "history_record"
     case backgroundRecords = "background_records"

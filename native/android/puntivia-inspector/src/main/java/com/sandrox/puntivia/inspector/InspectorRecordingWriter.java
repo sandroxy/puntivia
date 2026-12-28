@@ -25,6 +25,18 @@ final class InspectorRecordingWriter {
         return archive;
     }
 
+    interface Work<T> { T run(InspectorRecordingArchive archive) throws Exception; }
+    interface Result<T> { void receive(T value, Exception failure); }
+
+    <T> void perform(Work<T> work, Result<T> callback) {
+        queue.execute(() -> {
+            try {
+                T result=work.run(open());
+                main.post(() -> callback.receive(result,null));
+            } catch (Exception failure) { main.post(() -> callback.receive(null,failure)); }
+        });
+    }
+
     void latest() {
         queue.execute(() -> {
             try {

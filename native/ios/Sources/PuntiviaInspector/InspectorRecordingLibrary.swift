@@ -1,0 +1,303 @@
+import SwiftUI
+
+/// The directory owns only a page of headers. Opening a summary reads a separate, immutable journal prefix.
+@MainActor struct InspectorRecordingLibrary: View {
+    typealias UI = InspectorToolComponents
+    typealias Archive = InspectorRecordingArchive
+
+    unowned let screen: InspectorToolsScreen
+    @ObservedObject var recording: InspectorRecording
+    @State private var page: Archive.Page?
+    @State private var query = ""
+    @State private var dates: ClosedRange<Date>?
+    @State private var showingDates = false
+    @State private var showingStorage = false
+    @State private var failure: String?
+    @State private var opening: UUID?
+    @State private var loading = false
+    @State private var token = UUID()
+    @State private var position = 0
+    private var t: InspectorText { screen.t }
+    private var filtered: Bool { dates != nil || !query.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }
+    private var text: InspectorHistoryText { .init(t:t) }
+
+    var body: some View {
+        ScrollViewReader { reader in
+            InspectorReadingView(screen:screen) {
+                if screen.owner.runtime.hasConsent {
+                    filters
+                    if let page, page.used >= page.capacity*9/10 {
+                        Text(t("library_storage_full")).font(UI.font(13,.medium)).foregroundColor(UI.color(.pvBad))
+                            .padding(.bottom,12)
+                    }
+                    if recording.protectedID != nil || !recording.persistent {
+                        Text(t(recording.protectedID != nil ? "library_pending" : "recording_held"))
+                            .font(UI.font(13)).foregroundColor(UI.color(.pvSub)).padding(.bottom,12)
+                    }
+                    directory
+                } else { UI.row(t("history_consent")).toolPanel() }
+            } action: {
+                InspectorNavigationActions(t:t,secondary:[
+                    .init(id:"libraryStorage",title:t("library_storage"),icon:"info.circle.fill",enabled:page != nil,
+                          perform:{ showingStorage = true })
+                ])
+            }.onChange(of:position) { _ in reader.scrollTo(InspectorReadingAnchor.top,anchor:.top) }
+        }
+        .onAppear { load(page?.index ?? 0) }
+        .onChange(of:recording.revision) { _ in load(page?.index ?? 0) }
+        .onChange(of:recording.protectedID) { _ in load(page?.index ?? 0) }
+        .onChange(of:query) { _ in load(0,reset:true,delay:0.18) }
+        .onChange(of:dates) { _ in load(0,reset:true) }
+        .onDisappear { token = UUID(); opening = nil }
+        .sheet(isPresented:$showingDates) {
+            RecordingDates(t:t,dates:$dates,close:{ showingDates = false })
+        }
+        .sheet(isPresented:$showingStorage) {
+            InspectorSheet(t:t,title:t("library_storage"),close:{ showingStorage = false }) {
+                if let page {
+                    VStack(alignment:.leading,spacing:14) {
+                        Text(t("library_storage_hint")).font(UI.font(13,.medium)).foregroundColor(UI.color(.pvSub))
+                        Text(String(format:"%.2f / %d MiB",locale:t.locale,Double(page.used)/1048576,page.capacity/1048576))
+                            .font(UI.numericSerif(23)).monospacedDigit()
+                        ProgressView(value:Double(page.used),total:Double(page.capacity))
+                        Text(t(recording.persistent ? "library_storage_note" : "library_storage_memory"))
+                        Text(t("library_limits")).foregroundColor(UI.color(.pvSub))
+                    }.font(UI.font(14)).padding(.vertical,12)
+                }
+            }
+        }
+    }
+
+    private var filters: some View {
+        VStack(alignment:.leading,spacing:10) {
+            HStack(spacing:10) {
+                InspectorInputField(t:t,title:t("library_search"),placeholder:t("library_search"),id:"librarySearch",
+                                    text:$query,kind:.search)
+                Button {
+                    screen.view.endEditing(true)
+                    showingDates = true
+                } label: {
+                    HStack(spacing:6) {
+                        Image(systemName:"calendar").font(.system(size:16,weight:.medium))
+                        Text(t("library_dates")).font(UI.font(14,.semibold))
+                    }.padding(.horizontal,12).frame(minHeight:48)
+                        .modifier(InspectorButtonSurface(primary:dates != nil,elevation:.navigation))
+                }.fixedSize().accessibilityIdentifier("puntivia.libraryDates")
+            }
+            if let dates {
+                let first = text.date(Int64(dates.lowerBound.timeIntervalSince1970*1000))
+                let last = text.date(Int64(dates.upperBound.timeIntervalSince1970*1000))
+                Text(first == last ? first : first+" – "+last).font(UI.font(13,.medium)).monospacedDigit()
+                    .accessibilityIdentifier("puntivia.libraryRange")
+            }
+        }.padding(.bottom,18)
+    }
+
+    @ViewBuilder private var directory: some View {
+        if let failure {
+            Text(failure).font(UI.font(13)).foregroundColor(UI.color(.pvBad)).textSelection(.enabled)
+            Button { load(page?.index ?? 0) } label: { UI.action(t("retry")) }
+        } else if let page, !page.items.isEmpty {
+            LazyVStack(spacing:0) {
+                ForEach(Array(page.items.enumerated()),id:\.element.id) { i,item in
+                    let date = text.date(item.started)
+                    if i == 0 || text.date(page.items[i-1].started) != date {
+                        HStack(spacing:14) {
+                            Text(date).font(UI.numericSerif(21)).monospacedDigit().fixedSize()
+                            UI.separator(inset:0)
+                        }.padding(.top,i == 0 ? 0 : 16).padding(.bottom,4)
+                    } else { UI.separator(inset:0) }
+                    Button { open(item) } label: {
+                        RecordingEntry(t:t,item:item,recording:recording,busy:opening == item.id)
+                    }.buttonStyle(InspectorRowStyle())
+                        .accessibilityIdentifier("puntivia.libraryEntry."+item.id.uuidString)
+                }
+            }
+            if page.pages > 1 {
+                InspectorPagination(t:t,page:page.index,pages:page.pages,loading:loading,id:"library") {
+                    load($0,reset:true)
+                }.padding(.top,14)
+            }
+        } else if loading { ProgressView().frame(maxWidth:.infinity).padding(.vertical,36) }
+        else if page != nil {
+            VStack(spacing:12) {
+                Text(t(filtered ? "library_no_match":"library_empty")).font(UI.font(17,.semibold))
+                if filtered {
+                    Button { query = ""; dates = nil } label: {
+                        Text(t("library_clear")).font(UI.font(14,.medium)).padding(.horizontal,16).frame(minHeight:48)
+                            .modifier(InspectorButtonSurface(elevation:.navigation))
+                    }.accessibilityIdentifier("puntivia.libraryClear")
+                } else {
+                    Text(t("library_empty_note")).foregroundColor(UI.color(.pvSub)).font(UI.font(14))
+                }
+            }.multilineTextAlignment(.center).padding(.vertical,42).padding(.horizontal,16).frame(maxWidth:.infinity)
+        }
+    }
+
+    private func load(_ index: Int,reset: Bool = false,delay: TimeInterval = 0) {
+        let key = UUID()
+        token = key
+        failure = nil
+        opening = nil
+        guard screen.owner.runtime.hasConsent else {
+            page = nil
+            query = ""
+            dates = nil
+            return
+        }
+        loading = true
+        let active = recording.protectedID, search = query
+        let from = dates.map { Int64($0.lowerBound.timeIntervalSince1970*1000) } ?? 0
+        let until = dates.flatMap { Calendar.current.date(byAdding:.day,value:1,to:$0.upperBound) }
+            .map { Int64($0.timeIntervalSince1970*1000) } ?? Int64.max
+        DispatchQueue.main.asyncAfter(deadline:.now()+delay) { [weak screen] in
+            guard let screen, token == key,screen.owner.runtime.hasConsent else { return }
+            recording.access({ try $0.page(excluding:active,search:search,from:from,until:until,page:index) }) {
+                [weak screen] result in
+                guard let screen, token == key,screen.owner.runtime.hasConsent else { return }
+                loading = false
+                switch result {
+                case .failure(let error): failure = error.localizedDescription
+                case .success(let value):
+                    page = value
+                    if reset || index != value.index { position += 1 }
+                }
+            }
+        }
+    }
+
+    private func open(_ item: Archive.Item) {
+        guard !loading, opening == nil, recording.protectedID != item.id, screen.owner.runtime.hasConsent else { return }
+        screen.view.endEditing(true)
+        let key = UUID()
+        token = key
+        opening = item.id
+        recording.access({ try $0.read(item.id) }) { [weak screen] result in
+            guard let screen, token == key, screen.owner.runtime.hasConsent,
+                  screen.viewIfLoaded?.window != nil, screen.navigationController?.topViewController === screen else { return }
+            opening = nil
+            switch result {
+            case .success(let data):
+                InspectorRecordingScreen.open(screen,archive:recording.snapshot(item,data:data))
+            case .failure(let error): failure = error.localizedDescription
+            }
+        }
+    }
+}
+
+@MainActor private struct RecordingEntry: View {
+    typealias UI = InspectorToolComponents
+    let t: InspectorText
+    let item: InspectorRecordingArchive.Item
+    let recording: InspectorRecording
+    let busy: Bool
+    @State private var preview: InspectorRecordingPreview?
+    @State private var issue: String?
+    @State private var requested = false
+    @Environment(\.sizeCategory) private var sizeCategory
+    private var interval: String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier:"en_US_POSIX")
+        let a = Date(timeIntervalSince1970:Double(item.started)/1000)
+        let b = Date(timeIntervalSince1970:Double(item.updated)/1000)
+        f.dateFormat = "HH:mm:ss"
+        let from = f.string(from:a)
+        if !Calendar.current.isDate(a,inSameDayAs:b) { f.dateFormat = "MM/dd HH:mm:ss" }
+        return from+" – "+f.string(from:b)
+    }
+    private var duration: String {
+        let s = item.active/1000
+        return s < 3600 ? String(format:"%02lld:%02lld",s/60,s%60)
+            : String(format:"%02lld:%02lld:%02lld",s/3600,s/60%60,s%60)
+    }
+
+    @ViewBuilder private var measures: some View {
+        let length = Text(preview?.distance.map(t.distance) ?? "—")
+            .font(UI.numericSerif(19)).monospacedDigit().lineLimit(1)
+        let active = Text(t("library_active")+"  "+duration)
+            .font(UI.font(12,.medium)).foregroundColor(UI.color(.pvSub)).monospacedDigit().lineLimit(1)
+        let row = HStack(spacing:10) { length; active }
+        let stack = VStack(alignment:.leading,spacing:3) { length; active }
+        if #available(iOS 16,*) {
+            ViewThatFits(in:.horizontal) { row.fixedSize(); stack }
+        } else if UIScreen.main.bounds.width < 375 || sizeCategory > .large || item.active >= 3600000 {
+            stack
+        } else { row }
+    }
+
+    var body: some View {
+        let compact = sizeCategory > .large || UIScreen.main.bounds.width < 365
+        HStack(spacing:compact ? 10 : 15) {
+            ZStack {
+                if let preview { InspectorRecordingMarks(preview:preview) }
+                else if issue != nil { Image(systemName:"exclamationmark.circle").foregroundColor(UI.color(.pvBad)) }
+                else { ProgressView() }
+            }.frame(width:compact ? 76 : 94,height:78)
+            VStack(alignment:.leading,spacing:5) {
+                HStack(spacing:6) {
+                    Text(item.name ?? interval).font(UI.font(item.name == nil ? 15 : 17,.semibold))
+                        .monospacedDigit().lineLimit(2).fixedSize(horizontal:false,vertical:true)
+                    Spacer(minLength:0)
+                    if busy { ProgressView() }
+                    else { Image(systemName:"chevron.right").font(.system(size:12,weight:.medium)).foregroundColor(UI.color(.pvSub)) }
+                }
+                if item.name != nil {
+                    Text(interval).font(UI.font(12)).monospacedDigit().foregroundColor(UI.color(.pvSub))
+                }
+                if item.kind != .end {
+                    Text(t(item.kind == .full ? "library_limit":"library_interrupted"))
+                        .font(UI.font(12,.semibold)).foregroundColor(UI.color(.pvEtch))
+                }
+                measures
+                if let preview, preview.points == 0 {
+                    Text(t("library_no_fix")).font(UI.font(12)).foregroundColor(UI.color(.pvSub))
+                } else if let issue {
+                    Text(t("library_preview_failed")+" · "+issue).font(UI.font(12)).foregroundColor(UI.color(.pvBad))
+                }
+                ZStack {
+                    if let preview { InspectorRecordingMarks(preview:preview,timeline:true) }
+                }.frame(maxWidth:.infinity).frame(height:23)
+            }.frame(maxWidth:.infinity,alignment:.leading)
+        }.padding(.vertical,16).contentShape(Rectangle())
+            .onAppear {
+                guard !requested else { return }
+                requested = true
+                recording.access({ try $0.preview(item) }) { result in
+                    switch result {
+                    case .success(let value): preview = value
+                    case .failure(let error): issue = error.localizedDescription
+                    }
+                }
+            }
+    }
+}
+
+@MainActor private struct RecordingDates: View {
+    let t: InspectorText
+    @Binding var dates: ClosedRange<Date>?
+    let close: () -> Void
+    @State private var first = Date()
+    @State private var last = Date()
+
+    var body: some View {
+        InspectorSheet(t:t,title:t("library_dates"),close:close,confirm:{
+            dates = Calendar.current.startOfDay(for:first)...Calendar.current.startOfDay(for:max(first,last))
+            close()
+        }) {
+            VStack(alignment:.leading,spacing:14) {
+                Text(t("library_dates_note")).foregroundColor(Color(uiColor:.pvSub)).font(InspectorToolComponents.font(13))
+                DatePicker(t("library_start_date"),selection:Binding(get:{ first },set:{ value in
+                    first = Calendar.current.startOfDay(for:value)
+                    last = max(first,last)
+                }),displayedComponents:.date)
+                DatePicker(t("library_end_date"),selection:$last,in:Calendar.current.startOfDay(for:first)...,displayedComponents:.date)
+                Button { dates = nil; close() } label: {
+                    Text(t("library_reset")).font(InspectorToolComponents.font(14,.medium))
+                        .frame(maxWidth:.infinity,minHeight:48).modifier(InspectorButtonSurface(elevation:.navigation))
+                }.accessibilityIdentifier("puntivia.libraryResetDates")
+            }.font(InspectorToolComponents.font(15)).padding(.vertical,12)
+        }.onAppear {
+            if let dates { first = dates.lowerBound; last = dates.upperBound }
+        }
+    }
+}

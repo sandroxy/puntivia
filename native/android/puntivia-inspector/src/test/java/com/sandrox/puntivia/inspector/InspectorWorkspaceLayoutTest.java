@@ -89,7 +89,7 @@ public final class InspectorWorkspaceLayoutTest {
                 config.setLocale(locale);
                 config.fontScale = 1.5f;
                 host.ui = new InspectorViews(host.createConfigurationContext(config),original.accent);
-                var screen = new InspectorRecordingScreen(host);
+                var screen = new InspectorRecordingScreen(host,host.recording);
                 screen.render();
                 for (int width : new int[]{320,390}) {
                     View frame = screen.frame;

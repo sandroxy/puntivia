@@ -114,15 +114,80 @@ import PuntiviaLocation
 
     init(persistent: Bool = false) { self.persistent = persistent }
 
-    func prepare() {
-        guard !loaded, !loading else { return }
-        loading = true
-        storageError = nil
+    private var libraryOwner: InspectorRecording?
+    private var archived: InspectorRecordingArchive.Item?
+    private(set) var revision = 0
+    var browsing: Bool { archived != nil }
+
+    // A summary borrows the existing renderer and archive, never the foreground recording's capture.
+    func snapshot(_ item: InspectorRecordingArchive.Item, data: Capture) -> InspectorRecording {
+        let model = InspectorRecording(persistent:persistent)
+        model.libraryOwner = self
+        model.archived = item
+        model.loaded = true
+        model.capture = data
+        model.state = Self.finalState(data)
+        return model
+    }
+
+    private static func finalState(_ data: Capture) -> State {
+        data.lastEvent == .end ? .ended : data.lastEvent == .full ? .full : .interrupted
+    }
+
+    var protectedID: UUID? {
+        state != .ready && (!ended || saving || storageError != nil) ? capture?.id : nil
+    }
+
+    private func storage() -> InspectorRecordingWriter {
         if writer == nil {
             let dir = FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask).first!
             writer = InspectorRecordingWriter(persistent ? dir.appendingPathComponent("Puntivia/Recordings/archive.sqlite") : nil,self)
         }
-        writer?.latest()
+        return writer!
+    }
+
+    func access<T>(_ work: @escaping (InspectorRecordingArchive) throws -> T,
+                   then completion: @escaping @MainActor (Result<T,Error>) -> Void) {
+        let source = storage()
+        source.perform(work) { [weak self] result in
+            guard self?.writer === source else { return }
+            completion(result)
+        }
+    }
+
+    private func libraryChanged() {
+        revision += 1
+        objectWillChange.send()
+    }
+
+    func delete(_ completion: @escaping (Error?) -> Void) {
+        guard let archived, let owner = libraryOwner, !saving else { return }
+        let active = owner.protectedID
+        saving = true
+        notifyStatus()
+        owner.access({ db in
+            try db.delete(archived.id,entries:archived.entries,protecting:active)
+        }) { [self] result in
+            saving = false
+            switch result {
+            case .success:
+                if owner.capture?.id == archived.id {
+                    owner.newRecording()
+                    owner.loaded = false
+                    owner.prepare()
+                }
+                owner.libraryChanged()
+                completion(nil)
+            case .failure(let error): notifyStatus(); completion(error)
+            }
+        }
+    }
+
+    func prepare() {
+        guard !loaded, !loading, !browsing else { return }
+        loading = true
+        storageError = nil
+        storage().latest()
         notifyStatus()
     }
 
@@ -139,7 +204,7 @@ import PuntiviaLocation
         nearLimit = near
         if let result {
             capture = result
-            state = result.lastEvent == .end ? .ended : result.lastEvent == .full ? .full : .interrupted
+            state = Self.finalState(result)
         }
         notifyStatus()
     }
@@ -149,6 +214,12 @@ import PuntiviaLocation
         if finished || failure != nil { saving = false }
         storageError = failure
         nearLimit = near
+        if finished, failure == nil, let sealed = capture {
+            access({ try $0.index(sealed) }) { result in
+                if case .failure(let issue) = result { NSLog("Cannot index recording: %@",issue.localizedDescription) }
+            }
+            libraryChanged()
+        }
         if failure != nil, !ended { stop(.ended) }
         else { notifyStatus() }
     }
@@ -159,13 +230,29 @@ import PuntiviaLocation
         saving = true
         pendingName = title
         storageError = nil
-        writer?.rename(capture.id,title)
+        if let owner = libraryOwner {
+            let id = capture.id
+            owner.access({ try $0.rename(id,title) }) { [self] result in
+                switch result {
+                case .success: renamed(nil,id,title,nil)
+                case .failure(let error): renamed(nil,id,title,error)
+                }
+            }
+        } else { writer?.rename(capture.id,title) }
         notifyStatus()
     }
 
-    func renamed(_ source: InspectorRecordingWriter, _ id: UUID, _ title: String, _ failure: Error?) {
+    func renamed(_ source: InspectorRecordingWriter?, _ id: UUID, _ title: String, _ failure: Error?) {
         guard writer === source, capture?.id == id else { return }
-        if failure == nil { capture?.name = title; pendingName = nil }
+        if failure == nil {
+            capture?.name = title
+            pendingName = nil
+            if let owner = libraryOwner, owner.capture?.id == id {
+                owner.capture?.name = title
+                owner.notifyStatus()
+            }
+            (libraryOwner ?? self).libraryChanged()
+        }
         saving = false
         storageError = failure
         notifyStatus()
@@ -183,7 +270,7 @@ import PuntiviaLocation
     }
 
     func newRecording() {
-        guard ended, !saving, storageError == nil else { return }
+        guard !browsing, ended, !saving, storageError == nil else { return }
         capture = nil
         state = .ready
         error = nil
@@ -278,6 +365,7 @@ import PuntiviaLocation
         release()
         writer?.release(capture?.id)
         writer = nil
+        libraryChanged()
         loading = false
         loaded = false
         nearLimit = false

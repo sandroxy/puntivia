@@ -1,6 +1,7 @@
 package com.sandrox.puntivia.inspector;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.*;
 import org.junit.Rule;
 import org.junit.Test;
@@ -111,7 +112,136 @@ public final class InspectorRecordingArchiveTest {
             assertEquals(Kind.FULL,data.lastEvent);
             assertEquals(10000,data.path.size());
             assertEquals(1,data.sections());
+            InspectorRecordingPreview preview=db.index(data);
+            assertEquals(1,preview.points());
+            assertEquals(0,preview.distance,0);
+            for (int i=0;i<InspectorRecordingPreview.BINS;i++) assertEquals(63,preview.data[2*i]);
+            db.rename(data.id,"Still");
+            Item item=db.page(null,"Still",0,1000,0).items.get(0);
+            assertArrayEquals(preview.data,db.preview(item).data);
+            assertEquals(10000,db.read(item.id).reports.size());
             assertTrue(db.usedBytes()>0 && !db.nearLimit());
         }
+    }
+
+    @Test public void libraryIsOrderedAndDeletionChecksIdentityAndPrefix() throws Exception {
+        try (InspectorRecordingArchive db=new InspectorRecordingArchive(null,MAX_BYTES)) {
+            for (int i=0;i<=PAGE_SIZE;i++) {
+                String id="track"+i;
+                db.append(id,Arrays.asList(new Event(Kind.OPEN,500,0,null,false),report(1,"fixAccepted","high"),
+                        new Event(Kind.END,1500,1000,null,false)));
+                db.rename(id,"Walk 100%");
+            }
+            db.append("live",Collections.singletonList(new Event(Kind.OPEN,501,0,null,false)));
+            Page result=db.page("live","walk 100%",500,501,0);
+            assertEquals(2,result.pages);
+            assertEquals("track"+PAGE_SIZE,result.items.get(0).id);
+            assertEquals(1,db.page("live","%",500,501,1).items.size());
+            assertTrue(db.page("live","_",500,501,0).items.isEmpty());
+            assertTrue(db.page("live","",0,500,0).items.isEmpty());
+            Item item=result.items.get(0);
+            assertNull(db.preview(item).distance);
+            assertEquals(1,db.preview(item).points());
+            assertThrows(IllegalStateException.class,()->db.delete("live",1,"live"));
+            assertThrows(IOException.class,()->db.delete(item.id,item.entries-1,"live"));
+            db.delete(item.id,item.entries,"live");
+            assertThrows(IOException.class,()->db.read(item.id));
+            assertEquals(1,db.page("live","",0,1000,8).pages);
+            assertEquals("live",db.latest().id);
+            assertEquals(1,db.read("track0").reports.size());
+        }
+    }
+
+    @Test public void previewPreservesBreaksPausesAndReportLanes() throws Exception {
+        try (InspectorRecordingArchive db=new InspectorRecordingArchive(null,MAX_BYTES)) {
+            Event moved=report(6,"fixAccepted","high");
+            Map<String,String> fields=new HashMap<>(moved.row.fields);
+            fields.put("longitude","120.00001");
+            moved=new Event(Kind.REPORT,6000,3500,new InspectorHistoryDatabase.Record("id6",6000,"fixAccepted",fields,
+                    moved.row.arguments,moved.row.actual),false);
+            db.append("walk",Arrays.asList(new Event(Kind.OPEN,500,0,null,false),report(1,"fixAccepted","high"),
+                    report(2,"sampleOutOfOrder","high"),report(3,"fixAccepted","high"),
+                    new Event(Kind.PAUSE,3200,2700,null,false),new Event(Kind.OPEN,5200,2700,null,false),
+                    moved,new Event(Kind.END,6900,4400,null,false)));
+            Item item=db.page(null,"",0,1000,0).items.get(0);
+            InspectorRecordingPreview p=db.preview(item);
+            assertEquals(2,p.points());
+            assertTrue(p.starts(1));
+            assertTrue(p.x(1)-p.x(0)<12);
+            assertEquals(0,p.distance,0);
+            assertEquals(1,p.data[5*2]);
+            assertEquals(1,p.data[15*2+1]);
+            assertTrue((p.data[35*2]&InspectorRecordingPreview.PAUSE)!=0);
+            assertArrayEquals(p.data,db.preview(item).data);
+        }
+    }
+
+    @Test public void emptyPrefixAndShortDatelineCrossingStayDistinct() throws Exception {
+        try (InspectorRecordingArchive db=new InspectorRecordingArchive(null,MAX_BYTES)) {
+            db.append("trip",Collections.singletonList(new Event(Kind.OPEN,500,0,null,false)));
+            Item interrupted=db.page(null,"",0,1000,0).items.get(0);
+            assertEquals(0,db.preview(interrupted).points());
+            assertNull(db.preview(interrupted).distance);
+            List<Event> rows=new ArrayList<>();
+            for (int i=1;i<=3;i++) {
+                Event r=report(i,"fixAccepted","high");
+                Map<String,String> fields=new HashMap<>(r.row.fields);
+                fields.put("longitude",i==1 ? "179.99999" : i==2 ? "-179.99999" : "-179.99998");
+                rows.add(new Event(Kind.REPORT,r.wall,r.active,new InspectorHistoryDatabase.Record("id"+i,
+                        r.wall,"fixAccepted",fields,r.row.arguments,r.row.actual),false));
+            }
+            rows.add(new Event(Kind.END,3500,3000,null,false));
+            db.append("trip",rows);
+            Item ended=db.page(null,"",0,1000,0).items.get(0);
+            InspectorRecordingPreview p=db.preview(ended);
+            assertEquals(3,p.points());
+            assertTrue(p.x(0)<p.x(1) && p.x(1)<p.x(2));
+            assertTrue(p.x(2)-p.x(0)<24);
+            assertThrows(IOException.class,()->db.delete("trip",interrupted.entries,null));
+            assertEquals(3,db.read("trip").reports.size());
+        }
+    }
+
+    private static void await(java.util.function.BooleanSupplier complete) throws InterruptedException {
+        long deadline=System.nanoTime()+5_000_000_000L;
+        while (!complete.getAsBoolean() && System.nanoTime()<deadline) {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+            Thread.sleep(2);
+        }
+        assertTrue(complete.getAsBoolean());
+    }
+
+    @Test public void removingTheLatestSummaryRevealsThePreviousRecording() throws Exception {
+        InspectorRecording owner=new InspectorRecording();
+        try {
+            List<Event> events=Arrays.asList(new Event(Kind.OPEN,500,0,null,false),
+                    report(1,"fixAccepted","high"),new Event(Kind.END,1500,1000,null,false));
+            InspectorRecording[] viewer=new InspectorRecording[1];
+            owner.access(db -> {
+                db.append("a",events);
+                db.append("b",events);
+                return db.page(null,"",0,2000,0).items.get(0);
+            },(item,error) -> {
+                assertNull(error);
+                owner.access(db -> db.read(item.id),(capture,issue) -> {
+                    assertNull(issue);
+                    viewer[0]=owner.snapshot(item,capture);
+                });
+            });
+            owner.prepare();
+            await(()->viewer[0]!=null && !owner.loading);
+            assertNotSame(owner.capture,viewer[0].capture);
+            assertEquals("b",owner.capture.id);
+            viewer[0].rename("Morning");
+            await(()->!viewer[0].saving);
+            assertEquals("Morning",owner.capture.name);
+            viewer[0].delete();
+            await(()->!viewer[0].saving && !owner.loading);
+            assertNull(viewer[0].deletionError);
+            assertTrue(viewer[0].deleted);
+            assertEquals("a",owner.capture.id);
+            assertNull(owner.capture.name);
+            assertEquals(1,owner.capture.reports.size());
+        } finally { owner.clear(); }
     }
 }

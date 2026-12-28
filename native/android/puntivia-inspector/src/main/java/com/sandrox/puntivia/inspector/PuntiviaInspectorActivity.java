@@ -269,7 +269,10 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         accessChanges = runtime.observeAccess(stateNow -> refresh());
         if (tracks != null && !mapPage && runtime.hasConsent()) {
             if (tracks.session != null) tracks.session.restore(this);
-            else if (tracks.open) InspectorRecordingScreen.open(this,tracks.camera,tracks.following);
+            else {
+                if (tracks.library!=null && selectedTab==2) tools.restoreLibrary(tracks.library);
+                if (tracks.viewer!=null) InspectorRecordingScreen.open(this,tracks.camera,tracks.following,tracks.viewer);
+            }
             tracks.session = null;
         }
     }
@@ -279,7 +282,9 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         InspectorTrackPlayer.Session session;
         InspectorRecording recording;
         InspectorTrackMap.Camera camera;
-        boolean open, following;
+        InspectorRecordingLibrary.Reading library;
+        InspectorRecording viewer;
+        boolean following;
     }
 
     @Override public Object onRetainNonConfigurationInstance() {
@@ -288,8 +293,9 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         tracks.recording = recording;
         if (trackPlayer != null && trackPlayer.isShowing())
             tracks.session = new InspectorTrackPlayer.Session(trackPlayer);
+        if (tools.library!=null) tracks.library=tools.library.position();
         if (recordingScreen != null && recordingScreen.isShowing()) {
-            tracks.open = true;
+            tracks.viewer = recordingScreen.recording;
             tracks.following = recordingScreen.following;
             tracks.camera = recordingScreen.surface.camera();
         }
@@ -512,6 +518,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     @Override
     protected void onDestroy() {
         recording.statusChanged = null;
+        recording.libraryChanged = null;
         if (!isChangingConfigurations()) recording.clear();
         if (recordingScreen != null) recordingScreen.dismiss();
         if (trackPlayer != null) trackPlayer.dismiss();

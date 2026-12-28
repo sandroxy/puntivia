@@ -14,7 +14,7 @@ import static com.sandrox.puntivia.inspector.R.string.*;
 final class InspectorTools {
     enum Page {
         HOME,
-        HISTORY,
+        HISTORY, RECORDING_LIBRARY,
         BACKGROUND_RECORDS,
         HISTORY_RECORD,
         HISTORY_DIAGNOSTICS, HISTORY_REQUEST, HISTORY_EVENTS,
@@ -93,6 +93,12 @@ final class InspectorTools {
     Long lastTestId;
     private final InspectorMapSettings mapSettings;
     private final InspectorHistoryPage historyPage;
+    InspectorRecordingLibrary library;
+    private InspectorRecordingLibrary.Reading pendingLibrary;
+    void restoreLibrary(InspectorRecordingLibrary.Reading previous) {
+        pendingLibrary=previous;
+        open(Page.RECORDING_LIBRARY);
+    }
     private InspectorHistoryQuery taskHistory;
     InspectorHistoryQuery historyQuery() {
         return page == Page.BACKGROUND_RECORDS ? taskHistory : page == Page.HISTORY_DIAGNOSTICS ? host.history.requests() : host.history.all;
@@ -312,6 +318,7 @@ final class InspectorTools {
         attemptCards.clear();
         rendered.clear();
         historyPage.suspend();
+        if (library!=null) { library.close(); library=null; }
         switch (page) {
             case GEOCODING: case REVERSE_GEOCODING: case COORDINATE_CONVERSION:
                 coordinates.show(); break;
@@ -321,6 +328,11 @@ final class InspectorTools {
             case STARS: places.starsPage(); break;
             case HOME:
                 homePage();
+                break;
+            case RECORDING_LIBRARY:
+                if (!host.runtime.hasConsent()) { historyPage.show(); break; }
+                library=new InspectorRecordingLibrary(host,layout);
+                library.show(pendingLibrary);
                 break;
             case BACKGROUND_RECORDS:
             case HISTORY:
@@ -385,7 +397,9 @@ final class InspectorTools {
                 samples.show(); break;
             default: settings.show(); break;
         }
+        pendingLibrary=null;
         if (pendingInputs != null) { visitInputs(layout.surface, true); pendingInputs = null; }
+        if (library!=null) return;
         InspectorToolSurface.ReadingPosition position = positions.get(selected);
         layout.surface.scroll.post(() -> {
             if (page == selected)
@@ -421,6 +435,10 @@ final class InspectorTools {
     }
 
     void rememberScroll() {
+        if (library!=null) {
+            pendingLibrary=library.position();
+            return;
+        }
         positions.put(page, layout.surface.position());
         pendingInputs = new HashMap<>();
         visitInputs(layout.surface, false);
@@ -469,6 +487,7 @@ final class InspectorTools {
         if (page == Page.OFFLINE_MAPS)
             return pv_offline_maps;
         return page == Page.BACKGROUND_RECORDS ? (taskHistory != null && taskHistory.request != null ? pv_history_request_samples : pv_background_records)
+            : page == Page.RECORDING_LIBRARY   ? pv_recording_library
             : page == Page.HISTORY             ? pv_history
             : page == Page.HISTORY_DIAGNOSTICS ? pv_history_diagnostics
             : page == Page.HISTORY_EVENTS      ? pv_history_events
@@ -576,6 +595,11 @@ final class InspectorTools {
             offlinePage.update();
     }
     void update() {
+        if (page==Page.RECORDING_LIBRARY) {
+            if (host.runtime.hasConsent()!=(library!=null)) replace(page);
+            else if (library!=null) library.update();
+            return;
+        }
         if (page == Page.ACCESS) { accessPage.update(); return; }
         if (page == Page.COMPONENTS) { runtimePage.update(); return; }
         if (page == Page.SERVICES) {

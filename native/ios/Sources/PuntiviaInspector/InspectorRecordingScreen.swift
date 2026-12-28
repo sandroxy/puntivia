@@ -3,15 +3,16 @@ import PuntiviaLocation
 
 /// Views own the temporary map presentation. The inspector owns the recording.
 @MainActor final class InspectorRecordingScreen: UIViewController {
-    static func open(_ screen: InspectorToolsScreen) {
+    static func open(_ screen: InspectorToolsScreen, archive: InspectorRecording? = nil) {
         let owner = screen.owner
         guard screen.presentedViewController == nil else { return }
         guard owner.runtime.hasConsent else {
             owner.accessAction()
             return
         }
-        owner.recording.prepare()
-        let controller = InspectorRecordingScreen(owner)
+        let model = archive ?? owner.recording
+        model.prepare()
+        let controller = InspectorRecordingScreen(owner,recording:model)
         controller.modalPresentationStyle = .fullScreen
         controller.overrideUserInterfaceStyle = owner.display.appearance
         controller.view.tintColor = owner.display.accent
@@ -60,15 +61,16 @@ import PuntiviaLocation
     private lazy var full = icon("Overview","track_full","viewfinder") { $0.follow(false); $0.surface.overview() }
     private lazy var target = icon("Follow","recording_follow","location") { $0.follow(!$0.following) }
     private let primary = InspectorActionButton(primary:true,onFace:true)
-    private let finish = InspectorActionButton(primary:false,onFace:true)
+    private let finish: InspectorActionButton
 
-    private init(_ owner: PuntiviaInspectorController) {
+    private init(_ owner: PuntiviaInspectorController, recording: InspectorRecording) {
         self.owner = owner
         runtime = owner.runtime
         policy = owner.requestPolicy
         t = owner.copy
-        recording = owner.recording
-        scale = InspectorReceiptScale(owner.recording, owner.copy)
+        self.recording = recording
+        finish = InspectorActionButton(primary:false,onFace:true,destructive:recording.browsing)
+        scale = InspectorReceiptScale(recording, owner.copy)
         surface = InspectorTrackMap(home:owner.mapScreen,runtime:owner.runtime,track:nil)
         super.init(nibName:nil,bundle:nil)
     }
@@ -164,7 +166,8 @@ import PuntiviaLocation
         primary.addAction(UIAction { [weak self] _ in self?.activate() },for:.touchUpInside)
         finish.addAction(UIAction { [weak self] _ in
             guard let self else { return }
-            if self.ended { self.follow(true); self.recording.newRecording() }
+            if self.recording.browsing { self.confirmDelete() }
+            else if self.ended { self.follow(true); self.recording.newRecording() }
             else { self.confirm() }
         },for:.touchUpInside)
         NotificationCenter.default.addObserver(self,selector:#selector(suspend),name:UIApplication.willResignActiveNotification,object:nil)
@@ -315,6 +318,26 @@ import PuntiviaLocation
         return formatter.string(from:Date(timeIntervalSince1970:Double(data.started)/1000))
     }
 
+    private func confirmDelete() {
+        guard runtime.hasConsent, !recording.saving, let data = recording.capture else { return }
+        let stamp = InspectorHistoryText(t:t).date(data.started,precise:true)
+        let identity = data.name.map { $0+"\n"+stamp } ?? stamp
+        let message = identity+"\n\n"+t("library_delete_body")
+        let alert = UIAlertController(title:t("library_delete_title"),message:message,preferredStyle:.alert)
+        alert.addAction(UIAlertAction(title:t("cancel"),style:.cancel))
+        alert.addAction(UIAlertAction(title:t("library_delete"),style:.destructive) { [weak self] _ in
+            guard let self, self.runtime.hasConsent else { return }
+            self.recording.delete { [weak self] error in
+                guard let self else { return }
+                if let error {
+                    self.mapError.text = self.t("library_delete_failed")+"\n"+error.localizedDescription
+                    self.mapError.isHidden = false
+                } else { self.dismiss(animated:true) }
+            }
+        })
+        present(alert,animated:true)
+    }
+
     @objc private func editName() {
         guard rename.isEnabled, let data = recording.capture, ended else { return }
         let id = data.id
@@ -355,6 +378,11 @@ import PuntiviaLocation
         finish.isEnabled = !busy
         finish.accessibilityIdentifier = ended ? "puntivia.recordingNew" : "puntivia.recordingFinish"
         finish.setTitle(t(ended ? "recording_new" : "recording_stop"),for:.normal)
+        if recording.browsing {
+            if !blocked { primary.setTitle(t("library_return"),for:.normal) }
+            finish.setTitle(t("library_delete"),for:.normal)
+            finish.accessibilityIdentifier = "puntivia.libraryDelete"
+        }
         for item in metrics + [accuracy,speed,source] { item.isHidden = ended }
         for item in [nameLabel,name,rename] { item.isHidden = !ended }
         rename.isEnabled = saved || recording.renameFailed

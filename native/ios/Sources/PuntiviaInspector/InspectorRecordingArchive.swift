@@ -94,8 +94,8 @@ final class InspectorRecordingArchive {
         return output
     }
 
-    private func scalar(_ sql: String) throws -> Int {
-        let query = try statement(sql)
+    private func scalar(_ sql: String, _ args: [String] = []) throws -> Int {
+        let query = try statement(sql,args)
         defer { sqlite3_finalize(query) }
         let code = sqlite3_step(query)
         guard code == SQLITE_ROW else { throw failure(code) }
@@ -180,6 +180,112 @@ final class InspectorRecordingArchive {
     func rename(_ id: UUID, _ name: String) throws {
         try write("UPDATE recordings SET name=? WHERE id=?", [name, id.uuidString])
         guard sqlite3_changes(db) == 1 else { throw CocoaError(.fileNoSuchFile) }
+    }
+
+    static let pageSize = 24
+    struct Item: Identifiable {
+        let id: UUID
+        let started, updated, active: Int64
+        let name: String?
+        let kind: Kind
+        let entries: Int
+    }
+    struct Page {
+        let items: [Item]
+        let index, pages, used, capacity: Int
+    }
+
+    /// Search headers only. An unfinished recording owned by this session is never an interrupted archive.
+    func page(excluding id: UUID?, search: String, from: Int64, until: Int64, page: Int) throws -> Page {
+        let filter = """
+             FROM recordings WHERE id<>? AND started>=? AND started<? AND
+            instr(lower(coalesce(name,strftime('%Y-%m-%d %H:%M:%S',started/1000,'unixepoch','localtime'))),lower(?))>0
+            """
+        let args = [id?.uuidString ?? "",String(from),String(until),search.trimmingCharacters(in:.whitespacesAndNewlines)]
+        let total = try scalar("SELECT count(*)"+filter,args)
+        let pages = (total+Self.pageSize-1)/Self.pageSize
+        let index = max(0,min(page,pages-1))
+        let query = try statement("SELECT id,started,updated,active,name,state,entries"+filter +
+            " ORDER BY started DESC,rowid DESC LIMIT \(Self.pageSize) OFFSET \(index*Self.pageSize)",args)
+        defer { sqlite3_finalize(query) }
+        var items = [Item]()
+        while true {
+            let code = sqlite3_step(query)
+            if code == SQLITE_DONE { break }
+            guard code == SQLITE_ROW else { throw failure(code) }
+            guard let uuid = UUID(uuidString:String(cString:sqlite3_column_text(query,0))),
+                let state = Kind(rawValue:String(cString:sqlite3_column_text(query,5))) else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            items.append(Item(id:uuid,started:sqlite3_column_int64(query,1),updated:sqlite3_column_int64(query,2),
+                active:sqlite3_column_int64(query,3),name:sqlite3_column_text(query,4).map { String(cString:$0) },
+                kind:state,entries:Int(sqlite3_column_int64(query,6))))
+        }
+        return Page(items:items,index:index,pages:pages,used:try usedBytes(),capacity:capacity)
+    }
+
+    // Full archives must remain readable and manageable even with no room for a new index.
+    private var indexed = false
+    private func hasIndex() throws -> Bool {
+        if !indexed {
+            indexed = try scalar("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='previews'") > 0
+        }
+        return indexed
+    }
+
+    func preview(_ item: Item) throws -> InspectorRecordingPreview {
+        if try hasIndex() {
+            let query = try statement("SELECT distance,marks FROM previews WHERE id=? AND entries=?",
+                                      [item.id.uuidString,String(item.entries)])
+            defer { sqlite3_finalize(query) }
+            let code = sqlite3_step(query)
+            if code == SQLITE_ROW {
+                guard let blob = sqlite3_column_blob(query,1) else { throw CocoaError(.fileReadCorruptFile) }
+                let data = UnsafeRawBufferPointer(start:blob,count:Int(sqlite3_column_bytes(query,1)))
+                return try InspectorRecordingPreview(
+                    distance:sqlite3_column_type(query,0) == SQLITE_NULL ? nil : sqlite3_column_double(query,0),
+                    data:Array(data))
+            }
+            guard code == SQLITE_DONE else { throw failure(code) }
+        }
+        return try index(read(item.id))
+    }
+
+    func index(_ capture: InspectorRecording.Capture) throws -> InspectorRecordingPreview {
+        let preview = InspectorRecordingPreview(capture)
+        guard try !nearLimit() else { return preview }
+        if try !hasIndex() {
+            try run("CREATE TABLE previews(id TEXT PRIMARY KEY,entries INTEGER NOT NULL,distance REAL,marks BLOB NOT NULL)")
+            indexed = true
+        }
+        let query = try statement("INSERT OR REPLACE INTO previews SELECT id,entries,?2,?3 FROM recordings WHERE id=?1",
+                                  [capture.id.uuidString])
+        defer { sqlite3_finalize(query) }
+        if let distance = preview.distance {
+            let result = sqlite3_bind_double(query,2,distance)
+            guard result == SQLITE_OK else { throw failure(result) }
+        }
+        let code = preview.data.withUnsafeBytes { sqlite3_bind_blob(query,3,$0.baseAddress,Int32($0.count),transient) }
+        guard code == SQLITE_OK else { throw failure(code) }
+        try step(query)
+        return preview
+    }
+
+    /// Check the selected prefix in the same transaction that removes its journal and preview.
+    func delete(_ id: UUID, entries: Int, protecting active: UUID?) throws {
+        guard id != active else { throw CocoaError(.fileWriteNoPermission) }
+        try run("BEGIN IMMEDIATE")
+        do {
+            try write("DELETE FROM recordings WHERE id=? AND entries=?", [id.uuidString,String(entries)])
+            guard sqlite3_changes(db) == 1 else { throw CocoaError(.fileNoSuchFile) }
+            try write("DELETE FROM events WHERE recording=?", [id.uuidString])
+            if try hasIndex() { try write("DELETE FROM previews WHERE id=?", [id.uuidString]) }
+            try run("COMMIT")
+            if lastID == id { lastID = nil; lastReport = nil }
+        } catch {
+            if sqlite3_get_autocommit(db) == 0 { try run("ROLLBACK") }
+            throw error
+        }
     }
 
     func latest() throws -> InspectorRecording.Capture? {

@@ -29,7 +29,19 @@ import SwiftUI
                 content
             }
         } action: {
-            InspectorNavigationActions(t: t, secondary: actions)
+            HStack(spacing:6) {
+                if screen.page == .history && screen.owner.runtime.hasConsent {
+                    Button { screen.open(.recordingLibrary) } label: {
+                        HStack(spacing:5) {
+                            Text(t("library_short")).font(UI.font(14,.semibold))
+                            Image(systemName:"chevron.right").font(.system(size:11,weight:.semibold))
+                        }.padding(.horizontal,12).frame(minHeight:48)
+                            .modifier(InspectorButtonSurface(elevation:.navigation))
+                    }.accessibilityIdentifier("puntivia.recordingLibrary")
+                        .accessibilityLabel(t("recording_library"))
+                }
+                InspectorNavigationActions(t:t,secondary:actions)
+            }
         }
         .onAppear { history.resume() }.onDisappear { history.suspend() }
         .sheet(isPresented: $filters) { InspectorHistoryFilters(t: t, history: history, close: { filters = false }) }

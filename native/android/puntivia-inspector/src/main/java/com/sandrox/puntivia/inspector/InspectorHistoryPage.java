@@ -35,6 +35,21 @@ final class InspectorHistoryPage {
             layout.surface.toolbarActions.add(query.requests?pv_history_events:pv_history_diagnostics,query.requests?"historyEvents":"historyDiagnostics",false,
                 (query.requests?R.drawable.pv_record_list:R.drawable.pv_pulse),()->tools.open(query.requests?InspectorTools.Page.HISTORY_EVENTS:InspectorTools.Page.HISTORY_DIAGNOSTICS));
             layout.surface.toolbarActions.add(pv_history_manage,"historyManage",false,R.drawable.pv_settings,()->manage(query));
+            if(tools.page==InspectorTools.Page.HISTORY) {
+                InspectorViews ui=layout.u;
+                TextView library=ui.button(pv_library_short,"recordingLibrary",()->tools.open(InspectorTools.Page.RECORDING_LIBRARY));
+                library.setMinHeight(ui.dp(48));
+                library.setTextSize(14);
+                library.setPadding(ui.dp(12),0,ui.dp(12),0);
+                library.setContentDescription(s(pv_recording_library));
+                android.graphics.drawable.Drawable arrow=ui.context.getDrawable(R.drawable.pv_chevron).mutate();
+                arrow.setTint(ui.ink);
+                arrow.setBounds(0,0,ui.dp(12),ui.dp(12));
+                library.setCompoundDrawables(null,null,arrow,null);
+                library.setCompoundDrawablePadding(ui.dp(5));
+                InspectorActionButton.style(library,ui,false,false,10,InspectorActionButton.Elevation.NAVIGATION);
+                layout.surface.actions.addView(library,0);
+            }
         }
         if(renderedUI!=layout.u){readers.clear();renderedUI=layout.u;}
         current=readers.get(query);

@@ -113,6 +113,94 @@ final class InspectorRecordingArchive implements AutoCloseable {
         }
     }
 
+    static final int PAGE_SIZE=24;
+
+    static final class Item {
+        final String id, name;
+        final long started, updated, active;
+        final int entries;
+        final Kind kind;
+        Item(Cursor row) {
+            id=row.getString(0);
+            started=row.getLong(1);
+            updated=row.getLong(2);
+            active=row.getLong(3);
+            name=row.getString(4);
+            kind=Kind.valueOf(row.getString(5));
+            entries=row.getInt(6);
+        }
+    }
+
+    static final class Page {
+        final List<Item> items=new ArrayList<>();
+        final long used, capacity;
+        final int index, pages;
+        Page(int requested,int count,long used,long capacity) {
+            pages=(count+PAGE_SIZE-1)/PAGE_SIZE;
+            index=Math.max(0,Math.min(requested,pages-1));
+            this.used=used;
+            this.capacity=capacity;
+        }
+    }
+
+    // Only headers are searched. Omit the current writer's unfinished or uncommitted recording.
+    Page page(String excluded,String search,long from,long until,int requested) {
+        String where=" FROM recordings WHERE id<>? AND started>=? AND started<? AND " +
+                "instr(lower(coalesce(name,strftime('%Y-%m-%d %H:%M:%S',started/1000,'unixepoch','localtime'))),lower(?))>0";
+        String[] args={excluded==null ? "" : excluded,Long.toString(from),Long.toString(until),search.trim()};
+        int count=(int)DatabaseUtils.longForQuery(database,"SELECT count(*)"+where,args);
+        Page page=new Page(requested,count,usedBytes(),maxBytes);
+        try (Cursor c=database.rawQuery("SELECT id,started,updated,active,name,state,entries"+where+
+                " ORDER BY started DESC,rowid DESC LIMIT "+PAGE_SIZE+" OFFSET "+page.index*PAGE_SIZE,args)) {
+            while (c.moveToNext()) page.items.add(new Item(c));
+        }
+        return page;
+    }
+
+    // An older, full archive must still open and allow deletion without allocating an index.
+    private boolean indexed;
+    private boolean hasIndex() {
+        if (!indexed) indexed=DatabaseUtils.longForQuery(database,
+                "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='previews'",null)>0;
+        return indexed;
+    }
+
+    InspectorRecordingPreview preview(Item item) throws IOException, JSONException {
+        if (hasIndex()) {
+            try (Cursor c=database.rawQuery("SELECT distance,marks FROM previews WHERE id=? AND entries=?",
+                    new String[]{item.id,Integer.toString(item.entries)})) {
+                if (c.moveToFirst()) return new InspectorRecordingPreview(c.isNull(0)?null:c.getDouble(0),c.getBlob(1));
+            }
+        }
+        return index(read(item.id));
+    }
+
+    InspectorRecordingPreview index(InspectorRecording.Capture capture) {
+        InspectorRecordingPreview preview=new InspectorRecordingPreview(capture);
+        if (nearLimit()) return preview;
+        if (!hasIndex()) {
+            database.execSQL("CREATE TABLE previews(id TEXT PRIMARY KEY,entries INTEGER NOT NULL,distance REAL,marks BLOB NOT NULL)");
+            indexed=true;
+        }
+        database.execSQL("INSERT OR REPLACE INTO previews SELECT id,entries,?,? FROM recordings WHERE id=?",
+                new Object[]{preview.distance,preview.data,capture.id});
+        return preview;
+    }
+
+    // Compare the event count in the same transaction as the delete. A stale selection must not remove a newer prefix.
+    void delete(String id,int entries,String protectedID) throws IOException {
+        if (id.equals(protectedID)) throw new IllegalStateException("Active recording");
+        database.beginTransaction();
+        try {
+            if (database.delete("recordings","id=? AND entries=?",new String[]{id,Integer.toString(entries)})!=1)
+                throw new IOException("Recording missing or changed");
+            database.delete("events","recording=?",new String[]{id});
+            if (hasIndex()) database.delete("previews","id=?",new String[]{id});
+            database.setTransactionSuccessful();
+        } finally { database.endTransaction(); }
+        if (id.equals(lastID)) { lastID=null; lastReport=null; }
+    }
+
     InspectorRecording.Capture latest() throws JSONException, IOException {
         try (Cursor header = database.rawQuery("SELECT id FROM recordings ORDER BY rowid DESC LIMIT 1",null)) {
             return header.moveToFirst() ? read(header.getString(0)) : null;
