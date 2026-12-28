@@ -97,7 +97,7 @@ final class InspectorTrackMap extends FrameLayout {
                     item.setVisible(false);
                 }
             }
-            addView(map.view(),new LayoutParams(-1,-1));
+            if (map.view().getParent()!=host.ui.mapSlot) addView(map.view(),new LayoutParams(-1,-1));
             addView(trace,new LayoutParams(-1,-1));
             resume();
         } catch (LocationProblem problem) { failure.accept(problem); }

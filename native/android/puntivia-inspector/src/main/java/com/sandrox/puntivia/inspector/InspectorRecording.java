@@ -100,7 +100,13 @@ final class InspectorRecording {
     State state = State.READY;
     Capture capture = new Capture();
     LocationProblem error;
-    Runnable changed, statusChanged;
+    Runnable changed, limitReached;
+    private final Set<Runnable> observers = new LinkedHashSet<>();
+    void observeStatus(Runnable observer) { observers.add(observer); }
+    void removeStatusObserver(Runnable observer) { observers.remove(observer); }
+    private void publishStatus() {
+        for (Runnable observer : new ArrayList<>(observers)) observer.run();
+    }
     private Subscription observer, watch;
     private long generation;
 
@@ -138,6 +144,10 @@ final class InspectorRecording {
     }
 
     boolean browsing() { return archived!=null; }
+
+    // Unfinished work and unsaved data can be reopened. Reading an archive or
+    // renaming an already sealed recording never creates an active task.
+    boolean hasTask() { return !browsing() && pendingName==null && protectedID()!=null; }
 
     String protectedID() {
         return state!=State.READY && (!ended() || saving || storageError!=null) ? capture.id : null;
@@ -299,7 +309,7 @@ final class InspectorRecording {
                     InspectorHistoryDatabase.Record row=InspectorHistory.snapshot(sample,configuration,runtime.indoorState(),null);
                     capture.append(row,recovered);
                     writer.submit(capture.id,new Event(Kind.REPORT,row.receivedAtMs,elapsed(),row,recovered));
-                    if (waiting && capture.latest != null && statusChanged != null) statusChanged.run();
+                    if (waiting && capture.latest != null) publishStatus();
                     if (capture.reports.size() >= LIMIT) stop(State.FULL);
                     else if (changed != null) changed.run();
                 } catch (LocationProblem problem) { fail(token,problem); }
@@ -378,6 +388,7 @@ final class InspectorRecording {
         state = next;
         release();
         notifyStatus();
+        if (next == State.FULL && limitReached != null) limitReached.run();
     }
 
     void clear() {
@@ -402,7 +413,7 @@ final class InspectorRecording {
     }
 
     private void notifyStatus() {
-        if (statusChanged != null) statusChanged.run();
+        publishStatus();
         if (changed != null) changed.run();
     }
 }

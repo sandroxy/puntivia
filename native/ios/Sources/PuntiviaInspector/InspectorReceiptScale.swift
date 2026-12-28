@@ -122,14 +122,27 @@ import UIKit
         setNeedsDisplay()
     }
 
+    // Reproject the same receipt times at every width. Never stretch a snapshot of the ticks.
+    var miniature = false
+    private var axis: (start: CGPoint, width: CGFloat, amount: CGFloat)?
+    func placeAxis(at start: CGPoint, width: CGFloat, expansion: CGFloat) {
+        axis = (start,width,expansion)
+        setNeedsDisplay()
+    }
+
     override func draw(_ rect: CGRect) {
-        let inset: CGFloat = 17, y: CGFloat = 30
-        let width = bounds.width-2*inset-12
+        let amount: CGFloat = miniature ? 0 : axis?.amount ?? 1
+        let y: CGFloat = 30
+        let inset: CGFloat = miniature ? -2 : (axis?.start.x ?? 23)-6
+        let center = miniature ? bounds.midY : axis?.start.y ?? y
+        let width = axis?.width ?? (bounds.width-2*inset-12)
         guard width > 0, let c = UIGraphicsGetCurrentContext() else { return }
         // Let the light fade into the panel margins without shifting the time axis.
         c.saveGState()
         defer { c.restoreGState() }
-        c.translateBy(x:inset,y:0)
+        c.translateBy(x:inset,y:center)
+        c.scaleBy(x:1,y:0.58+0.42*amount)
+        c.translateBy(x:0,y:-y)
         let grid = UIColor.pvSub.withAlphaComponent(0.27)
         c.setLineCap(.round)
         func line(_ x: CGFloat, _ y: CGFloat, _ x2: CGFloat, _ y2: CGFloat, _ thickness: CGFloat, _ color: UIColor) {
@@ -142,8 +155,8 @@ import UIKit
         line(6,y,width+6,y,0.8,grid)
         let labelStyle: [NSAttributedString.Key:Any] = [.font:UIFont.monospacedDigitSystemFont(ofSize:10.5,weight:.medium),
                                                        .foregroundColor:UIColor.pvSub]
-        let liveAlpha = max(0,1-fraction*3)
-        for i in 0...60 {
+        let liveAlpha = max(0,1-fraction*3)*max(0,5*amount-4)
+        for i in stride(from:0,through:60,by:width < 135 ? 5 : 1) {
             let x = 6 + width*CGFloat(i)/60
             let h: CGFloat = i%15 == 0 ? 6 : i%5 == 0 ? 3 : 1
             line(x,y-h,x,y+h,0.85,grid)
@@ -244,12 +257,12 @@ import UIKit
                 if lastUnused-x < 3.5 { head = y+8 }
                 else { head = y+14; lastUnused = x }
             }
-            let energy = (timer != nil || link != nil) && age < 1750 && !UIAccessibility.isReduceMotionEnabled
+            let energy = (timer != nil || link != nil || ((miniature || axis != nil) && recording.running)) && age < 1750 && !UIAccessibility.isReduceMotionEnabled
                 ? (1-CGFloat(age)/1750)*max(0,1-fraction*2) : 0
             if energy > 0, lights.count == colors.count {
                 c.saveGState()
                 c.translateBy(x:x,y:head)
-                c.scaleBy(x:1,y:0.5)
+                c.scaleBy(x:0.6+0.4*amount,y:0.5)
                 c.setAlpha(energy)
                 c.drawRadialGradient(lights[lane],startCenter:.zero,startRadius:0,endCenter:.zero,endRadius:20,options:[])
                 c.restoreGState()

@@ -131,6 +131,13 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         view.tintColor = display.accent
         askedConsent = runtime.hasConsent || !(policy?.offerConsentOnLaunch() ?? false)
         delegate = self
+        recording.limitReached = { [weak self] in
+            guard let self, self.foreground, self.runtime.hasConsent,
+                  self.presentedViewController == nil else { return }
+            let message = self.copy("recording_return_full")
+            if self.mapIsVisible { self.mapScreen.showNotification(message,kind:.info) }
+            else { self.visibleTools?.notification.show(message,kind:.info) }
+        }
         mapScreen.tabBarItem = UITabBarItem(
             title: copy("map"), image: UIImage(systemName: "map"), selectedImage: UIImage(systemName: "map.fill"))
         navigation.tabBarItem = UITabBarItem(

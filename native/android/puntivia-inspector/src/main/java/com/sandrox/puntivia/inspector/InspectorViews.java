@@ -46,7 +46,9 @@ final class InspectorViews {
     final TextView blankTitle, blankNote;
     final ImageView arrow, needle, retry;
     final LinearLayout accuracyMetric;
-    final View disclosure, recenter, north;
+    final View disclosure, recenter, north, recordingPlate;
+    final FrameLayout recordingSlot;
+    private boolean hasRecording;
     final View[] tab = new View[4];
     final InspectorDock dockSurface;
     final InspectorMapActions mapActions;
@@ -124,9 +126,10 @@ final class InspectorViews {
         };
         insertionGuide.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         mapBackdrop.addView(insertionGuide, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
-        mapPage.addView(mapBackdrop, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
         scene = new FrameLayout(context);
         root.addView(scene, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
+        // The controls can yield to a recording without detaching the SDK's texture.
+        scene.addView(mapBackdrop, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
         scene.addView(mapPage, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
         scene.addView(body, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
 
@@ -141,7 +144,7 @@ final class InspectorViews {
         blankNote.setGravity(Gravity.CENTER);
         blank.addView(blankNote);
         FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(dp(250), WRAP_CONTENT, Gravity.CENTER);
-        mapBackdrop.addView(blank, bp);
+        mapPage.addView(blank, bp);
         blank.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> positionMapNotice());
         View fade = new View(context);
         fade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
@@ -345,8 +348,14 @@ final class InspectorViews {
         targetParams = new FrameLayout.LayoutParams(WRAP_CONTENT, dp(48), Gravity.BOTTOM | Gravity.END);
         targetParams.rightMargin = dp(16);
         mapPage.addView(recenter, targetParams);
+        recordingSlot = new FrameLayout(context);
+        recordingPlate = InspectorMapActions.surface(this,recordingSlot,"mapRecording");
+        recordingPlate.setVisibility(View.GONE);
+        FrameLayout.LayoutParams recordingParams = new FrameLayout.LayoutParams(dp(166),dp(48),Gravity.LEFT|Gravity.TOP);
+        recordingParams.leftMargin = dp(16);
+        mapPage.addView(recordingPlate,recordingParams);
         if (glassOwner != null) glassOwner.bindMapSurfaces(this);
-        recenter.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> mapActions.position());
+        recenter.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { mapActions.position(); positionRecording(); });
         toolbar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> mapActions.position());
         sheet = new SheetDetents(this);
 
@@ -465,6 +474,9 @@ final class InspectorViews {
         selectedMarker.setVisibility(View.VISIBLE);
     }
     final TextView disclosureHint;
+    void padMapControls(View controls) {
+        controls.setPadding(0,Math.max(0,toolbarParams.topMargin-dp(8)),0,navigationBottom);
+    }
     void insets(int left, int top, int right, int bottom) {
         root.setPadding(left, 0, right, 0);
         toolbarParams.topMargin = top + dp(8);
@@ -557,7 +569,37 @@ final class InspectorViews {
             targetParams.bottomMargin = margin;
             recenter.setLayoutParams(targetParams);
         }
+        positionRecording();
     }
+    void showRecording(boolean visible) {
+        hasRecording = visible;
+        positionRecording();
+    }
+
+    // This action shares the recenter row. It must never change the measured viewport.
+    private void positionRecording() {
+        int left = dp(16), top = card.getTop()-dp(58);
+        int right = Math.min(mapPage.getWidth()-left,recenter.getLeft()-dp(8));
+        if (sideAction) {
+            // In landscape the recenter control sits beside the card.
+            if (card.getLeft() >= dp(146)) {
+                top = recenter.getTop();
+                right = Math.min(right,card.getLeft()-dp(10));
+            } else right = Math.min(right,mapPage.getWidth()-dp(72));
+        }
+        int width = Math.min(dp(166),right-left);
+        boolean visible = hasRecording && card.getVisibility()==View.VISIBLE &&
+                width>=dp(112) && top>=toolbar.getBottom()+dp(6);
+        recordingPlate.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (!visible) return;
+        FrameLayout.LayoutParams bounds = (FrameLayout.LayoutParams)recordingPlate.getLayoutParams();
+        if (bounds.width!=width || bounds.topMargin!=top) {
+            bounds.width = width;
+            bounds.topMargin = top;
+            recordingPlate.setLayoutParams(bounds);
+        }
+    }
+
     void disclosure(boolean expanded) {
         disclosureHint.setText(expanded ? pv_collapse_short : pv_expand_short);
         arrow.setImageResource(expanded ? R.drawable.pv_down : R.drawable.pv_up);
@@ -729,6 +771,7 @@ final class InspectorViews {
     }
     void select(int next, boolean mapTask) {
         mapPage.setVisibility(next == 0 && !mapTask ? View.VISIBLE : View.GONE);
+        mapBackdrop.setVisibility(mapPage.getVisibility());
         for (int i = 0; i < toolPages.length; i++) toolPages[i].setVisibility((mapTask ? i == 3 : next == i + 1) ? View.VISIBLE : View.GONE);
         int visibility = next == 0 && !mapTask ? View.GONE : View.VISIBLE;
         if (body.getVisibility() != visibility) {

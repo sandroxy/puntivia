@@ -148,7 +148,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable tick = new Runnable() {
         public void run() {
-            if (foreground && mapPage) {
+            if (foreground && mapPage && recordingScreen == null) {
                 expireCenter();
                 // A compact live card displays only one time-dependent value.
                 if (!expanded && drawing == null && context.kind == InspectorMapContext.Kind.DEVICE
@@ -267,7 +267,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         for (InspectorTools section : sections) section.open(section.page);
         ui.select(selectedTab, selectedTab == 0 && !mapPage);
         accessChanges = runtime.observeAccess(stateNow -> refresh());
-        if (tracks != null && !mapPage && runtime.hasConsent()) {
+        if (tracks != null && runtime.hasConsent() && (!mapPage || tracks.viewer == recording)) {
             if (tracks.library!=null && selectedTab==2) tools.restoreLibrary(tracks.library);
             if (tracks.viewer!=null) InspectorRecordingScreen.open(this,tracks.camera,tracks.following,tracks.viewer);
             if (tracks.session!=null) tracks.session.restore(this);
@@ -316,6 +316,18 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         }
         ui = new InspectorViews(display.context(), display.accent(), glassOwner);
         notification = new InspectorNotification(ui);
+        InspectorRecordingReturn onMap = new InspectorRecordingReturn(ui,recording,
+                InspectorRecordingReturn.Place.MAP,ui.recordingPlate);
+        recording.limitReached = () -> {
+            if (foreground && recordingScreen == null && runtime.hasConsent())
+                notification.show(ui.root, InspectorNotification.Kind.INFO, ui.s(pv_recording_return_full));
+        };
+        onMap.onStatus = () -> ui.showRecording(runtime.hasConsent() && recording.hasTask());
+        ui.recordingSlot.addView(onMap,new FrameLayout.LayoutParams(-1,-1));
+        ui.recordingPlate.setOnClickListener(view -> {
+            if (recording.hasTask() && drawing == null && mapPage && recordingScreen == null)
+                InspectorRecordingScreen.openFromMap(this,onMap);
+        });
         fmt = new InspectorFormat(ui.context);
         if (sections == null) {
             sections = new InspectorTools[]{
@@ -343,7 +355,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                     | (Build.VERSION.SDK_INT >= 26 ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0));
         ui.root.setOnApplyWindowInsetsListener((v, insets) -> {
             // Apply visibility before measuring coverage, including when the keyboard restores the dock.
-            ui.dockSurface.setVisibility(Build.VERSION.SDK_INT >= 30
+            ui.dockSurface.setVisibility(lendingFromMap ? View.INVISIBLE : Build.VERSION.SDK_INT >= 30
                     && insets.isVisible(WindowInsets.Type.ime()) ? View.GONE : View.VISIBLE);
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets bars =
@@ -353,6 +365,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             } else
                 ui.insets(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
                         insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            if (lendingFromMap) recordingScreen.insetsChanged();
             return Build.VERSION.SDK_INT >= 30 ? WindowInsets.CONSUMED : insets.consumeSystemWindowInsets();
         });
         if (Build.VERSION.SDK_INT >= 30)
@@ -515,7 +528,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
     @Override
     protected void onDestroy() {
-        recording.statusChanged = null;
+        recording.limitReached = null;
         recording.libraryChanged = null;
         if (!isChangingConfigurations()) recording.clear();
         if (recordingScreen != null) recordingScreen.dismiss();
@@ -552,7 +565,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         out.putBoolean("prompted", prompted);
     }
     private boolean hasPageBack() {
-        return !mapPage && (!tools.atRoot() || standaloneMap());
+        return lendingFromMap || (!mapPage && (!tools.atRoot() || standaloneMap()));
     }
 
     /** Leave the system's back-to-home or back-to-host gesture intact at the root. */
@@ -576,7 +589,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (hasPageBack()) tools.back();
+        if (lendingFromMap) recordingScreen.onBackPressed();
+        else if (hasPageBack()) tools.back();
         else super.onBackPressed();
     }
     void projectMap() { selectTab(0); }
@@ -633,6 +647,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (permitted && !previouslyReady)
             locationError = null;
         previouslyReady = permitted;
+        if (mapPage && recordingScreen != null) return;
         if (mapPage) {
             if (!runtime.hasConsent() && standaloneMap() && !prompted) {
                 prompted = true;
@@ -837,12 +852,12 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         });
     }
     private void applyWorkspaceFocus() {
-        if (workspaceFocus == null || workspaceFocusScheduled || map == null || !map.isReady() || !mapPage) return;
+        if (reviewMap != null || workspaceFocus == null || workspaceFocusScheduled || map == null || !map.isReady() || !mapPage) return;
         workspaceFocusScheduled = true;
         ui.mapPage.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
             public boolean onPreDraw() {
                 ui.mapPage.getViewTreeObserver().removeOnPreDrawListener(this); workspaceFocusScheduled = false;
-                if(workspaceFocus==null||map==null||!map.isReady()||!mapPage)return true;
+                if(reviewMap!=null||workspaceFocus==null||map==null||!map.isReady()||!mapPage)return true;
                 Runnable focus=workspaceFocus;workspaceFocus=null;
                 try { focus.run(); } catch(LocationProblem error) {mapError=error;render();}
                 return true;
@@ -850,9 +865,35 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         });
         ui.mapPage.invalidate();
     }
-    // Recording and history borrow the existing surface without selecting the live tab or resuming its watch.
+    // The tab remains selected while its renderer is on loan. Only the live capture
+    // can request this handoff. Stop the map's watch, never the capture's watch.
+    private boolean lendingFromMap;
+    boolean recordsOnMap(InspectorRecording model) {
+        return mapPage && model == recording && drawing == null;
+    }
+
+    void enterRecording(InspectorRecordingScreen screen) {
+        if (!screen.onMap()) return;
+        lendingFromMap = true;
+        main.removeCallbacks(tick);
+        mapRequests.cancelFocus();
+        stopMapWatch();
+        pauseMap();
+    }
+
+    void leaveRecording(InspectorRecordingScreen screen) {
+        if (recordingScreen != screen) return;
+        recordingScreen = null;
+        if (!lendingFromMap) return;
+        lendingFromMap = false;
+        if (foreground && mapPage && !isFinishing() && !isDestroyed() && runtime.hasConsent()) {
+            refresh();
+            applyWorkspaceFocus();
+        }
+    }
+
     PuntiviaMap beginTrackReview(InspectorTrackMap review) {
-        if (reviewMap != null || mapPage || !runtime.hasConsent())
+        if (reviewMap != null || mapVisible || (mapPage && !lendingFromMap) || !runtime.hasConsent())
             throw new LocationProblem("mapUnavailable","map","The main map is unavailable");
         ensureMap(false);
         if (map == null) throw mapError != null ? mapError
@@ -860,7 +901,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         reviewMap = review;
         if (starMap != null) starMap.disconnect();
         for (InspectorMapLab workspace : mapWorkspaces) workspace.reviewing(true);
-        ui.mapSlot.removeView(map.view());
+        if (!lendingFromMap) ui.mapSlot.removeView(map.view());
         return map;
     }
     void reviewRestoreFailed(LocationProblem problem) {
@@ -871,7 +912,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (reviewMap != review) return;
         reviewMap = null;
         if (map != borrowed || !runtime.hasConsent() || isFinishing() || isDestroyed()) return;
-        ui.mapSlot.addView(map.view(),0,new FrameLayout.LayoutParams(-1,-1));
+        if (!lendingFromMap) ui.mapSlot.addView(map.view(),0,new FrameLayout.LayoutParams(-1,-1));
         footerHeight = -1;
         positionMapControls();
         if (ready() && fix != null) map.setLocationFix(fix,false);
@@ -1156,7 +1197,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                         ui.mapPage.getViewTreeObserver().removeOnPreDrawListener(this);
                         focusScheduled = false;
                         CameraFocus target = pendingFocus;
-                        if (map == null || target == null || !mapPage || !foreground)
+                        if (map == null || target == null || !mapPage || !foreground || reviewMap != null)
                             return true;
                         pendingFocus = null;
                         try {

@@ -76,7 +76,15 @@
     <string name="pv_library_storage_hint">已用空间</string>
     <string name="pv_library_storage_full">存储空间将满，请检查已保存的轨迹。</string>
     <string name="pv_library_short">轨迹库</string>
-    <string name="pv_library_pending">尚未结束的记录不会列在这里。</string>
+    <string name="pv_recording_return_active">轨迹记录中</string>
+    <string name="pv_recording_return_waiting">等待定位</string>
+    <string name="pv_recording_return_paused">轨迹已暂停</string>
+    <string name="pv_recording_return_failed">轨迹中断</string>
+    <string name="pv_recording_return_stale">位置已过期</string>
+    <string name="pv_recording_return_saving">正在保存</string>
+    <string name="pv_recording_return_unsaved">轨迹保存失败</string>
+    <string name="pv_recording_return_open">打开当前轨迹</string>
+    <string name="pv_recording_return_full">轨迹已达回包上限，已结束记录</string>
     <string name="pv_library_interrupted">中断</string>
     <string name="pv_library_preview_failed">缩略图读取失败 · %1$s</string>
     <string name="pv_library_limit">已达上限</string>

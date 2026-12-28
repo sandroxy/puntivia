@@ -3,6 +3,8 @@ import PuntiviaLocation
 import PuntiviaMap
 import UIKit
 import SwiftUI
+import class Combine.AnyCancellable
+import protocol Combine.Publisher
 
 // VoiceOver and UI automation read the current camera on demand, including mid-gesture.
 @MainActor private final class InspectorMapViewport: UIView {
@@ -19,6 +21,8 @@ import SwiftUI
     private let notification = InspectorNotification()
     private var notificationHost: UIHostingController<InspectorNotificationView>?
     private let actions = InspectorMapActions()
+    private lazy var recordingReturn = InspectorRecordingReturn(owner.recording,t,.map)
+    private var recordingUpdates: AnyCancellable?
     private let toolbarFade = CAGradientLayer()
     private var noticeAnchor: NSLayoutConstraint!
     private let blank = UIStackView(), blankTitle = UILabel(), blankNote = UILabel(), needle = UIImageView()
@@ -324,7 +328,14 @@ import SwiftUI
             control.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(control)
         }
-        actions.installBackings(north: north, recenter: recenter)
+        recordingReturn.isHidden = true
+        recordingReturn.openTask = { [weak self] in self?.returnToRecording() }
+        view.addSubview(recordingReturn)
+        actions.installBackings(north:north,recenter:recenter,recording:recordingReturn)
+        recordingUpdates = owner.recording.objectWillChange.sink { [weak self] in
+            // Published state will change after this callback.
+            DispatchQueue.main.async { self?.positionRecording() }
+        }
         let safe = view.safeAreaLayoutGuide
         let width = sheet.widthAnchor.constraint(equalTo: safe.widthAnchor, constant: -32)
         width.priority = UILayoutPriority(999)
@@ -375,10 +386,31 @@ import SwiftUI
         toolbarFade.locations = [0,0.48,1]
         CATransaction.commit()
         positionScaleControls()
+        positionRecording()
         positionMapControls()
         updateDeviceOverlay()
         scheduleFocus()
     }
+    private func positionRecording() {
+        let safe = view.safeAreaLayoutGuide.layoutFrame
+        let x = safe.minX + 16
+        var end = recenter.frame.minX - 8
+        var top = sheet.frame.minY - 58
+        if view.bounds.width > view.bounds.height, sheet.frame.minX-x >= 122 {
+            top = recenter.frame.minY
+            end = min(end,sheet.frame.minX-10)
+        }
+        let visible = owner.recording.hasTask && owner.runtime.hasConsent && drawing == nil &&
+            end-x >= 112 && top >= toolbar.frame.maxY+6
+        recordingReturn.isHidden = !visible
+        if visible {
+            recordingReturn.t = t
+            recordingReturn.frame = CGRect(x:x,y:top,width:min(166,end-x),height:48)
+        }
+        recordingReturn.refresh()
+        actions.syncBackings()
+    }
+
     private func positionMapNotice() {
         // The sheet keeps its status and recovery action even when the central notice cannot fit.
         let top = toolbar.frame.maxY + 12, bottom = sheet.frame.minY - 12
@@ -448,6 +480,7 @@ import SwiftUI
         hideSurface()
     }
     func resume() {
+        guard reviewMap == nil, !lendingFromMap else { return }
         loadViewIfNeeded()
         if owner.runtime.hasConsent {
             ensureMap()
@@ -514,9 +547,29 @@ import SwiftUI
         mapFailed = false
         if isViewLoaded { render() }
     }
-    // Reuse the renderer, without selecting the live tab, starting a watch or changing its task.
+    // A full-screen recording borrows the renderer without changing the selected tab.
+    // Keep the main map's observer and its pending camera actions out of the loan.
+    private var lendingFromMap = false
+    private func returnToRecording() {
+        guard !lendingFromMap, presentedOnMap, owner.mapIsVisible, drawing == nil,
+              presentedViewController == nil, owner.runtime.hasConsent, owner.recording.hasTask else { return }
+        lendingFromMap = true
+        requests.cancelFocus()
+        suspend()
+        InspectorRecordingScreen.open(from: self, owner: owner, source: recordingReturn)
+    }
+
+    func restoreAfterRecording() {
+        guard lendingFromMap else { return }
+        lendingFromMap = false
+        if owner.mapIsVisible, owner.foreground, viewIfLoaded?.window != nil {
+            owner.refresh()
+            applyWorkspaceFocus()
+        }
+    }
+
     func beginTrackReview(_ review: InspectorTrackMap) throws -> PuntiviaMap {
-        guard reviewMap == nil, !owner.mapIsVisible, owner.runtime.hasConsent else {
+        guard reviewMap == nil, !appeared, (!owner.mapIsVisible || lendingFromMap), owner.runtime.hasConsent else {
             throw LocationProblem("mapUnavailable",stage: "map")
         }
         loadViewIfNeeded()
@@ -723,7 +776,7 @@ import SwiftUI
         }
     }
     private func applyWorkspaceFocus() {
-        guard let action = workspaceFocus, let map, map.isReady, owner.mapIsVisible, view.window != nil else { return }
+        guard !lendingFromMap, reviewMap == nil, let action = workspaceFocus, let map, map.isReady, owner.mapIsVisible, view.window != nil else { return }
         workspaceFocus = nil
         do { try action(map) } catch let error as LocationProblem { mapError = error; render() } catch {}
     }
@@ -1206,6 +1259,7 @@ import SwiftUI
         drawingPanel.isHidden = !editing; drawingSave.isHidden = !editing; drawingCancel.isHidden = !editing; drawingUndo.isHidden = !editing
         sheet.isHidden = editing; north.isHidden = editing || map == nil
         positionRecenter(editing: editing)
+        positionRecording()
         if let drawing, editing {
             drawingTitle.text = drawing.displayName
             if let slot = drawing.insertion {

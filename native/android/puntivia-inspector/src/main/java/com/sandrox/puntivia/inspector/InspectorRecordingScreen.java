@@ -36,7 +36,17 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         open(host,camera,following,host.recording);
     }
 
+    private InspectorRecordingTransition expansion;
+    static void openFromMap(PuntiviaInspectorActivity host,InspectorRecordingReturn source) {
+        open(host,null,true,host.recording,source);
+    }
+
     static void open(PuntiviaInspectorActivity host, InspectorTrackMap.Camera camera, boolean following, InspectorRecording model) {
+        open(host,camera,following,model,null);
+    }
+
+    private static void open(PuntiviaInspectorActivity host, InspectorTrackMap.Camera camera, boolean following,
+                             InspectorRecording model, InspectorRecordingReturn source) {
         if (host.recordingScreen != null || model.deleted) return;
         if (!host.runtime.hasConsent()) {
             host.accessAction();
@@ -45,6 +55,7 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         model.prepare();
         InspectorRecordingScreen screen = new InspectorRecordingScreen(host,model);
         host.recordingScreen = screen;
+        host.enterRecording(screen);
         screen.show();
         screen.withdrawal = host.runtime.onConsentWithdrawn(screen::dismiss);
         screen.surface.open(camera);
@@ -54,6 +65,10 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         screen.follow(following);
         model.changed = screen::render;
         screen.foreground(true);
+        if (source!=null) {
+            screen.expansion = new InspectorRecordingTransition(screen,source,screen.panel,screen.scale);
+            screen.expansion.start(null);
+        }
     }
 
     static int status(InspectorRecording model) {
@@ -75,7 +90,7 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
     }
 
     InspectorRecordingScreen(PuntiviaInspectorActivity host, InspectorRecording model) {
-        super(host,"puntivia.recording");
+        super(host,"puntivia.recording",host.recordsOnMap(model));
         recording = model;
         mapError = u.text(13,u.bad,true);
         mapError.setBackground(u.shape(u.pane,12,false));
@@ -88,14 +103,14 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
             if (host.trackPlayer!=null) host.trackPlayer.showMapError(problem);
             else showError(problem);
         });
-        canvas.addView(surface,new FrameLayout.LayoutParams(-1,-1));
+        (onMap() ? u.mapBackdrop : canvas).addView(surface,new FrameLayout.LayoutParams(-1,-1));
         android.content.res.Configuration config = host.getResources().getConfiguration();
         boolean wide = config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && config.screenWidthDp>=550;
         frame.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         canvas.addView(frame,new FrameLayout.LayoutParams(-1,-1));
         FrameLayout area = new FrameLayout(u.context);
         frame.addView(area,new LinearLayout.LayoutParams(wide ? 0 : -1,wide ? -1 : 0,1));
-        View back = icon(area,"recordingBack",pv_back,R.drawable.pv_down,Gravity.TOP|Gravity.LEFT,this::dismiss);
+        View back = icon(area,"recordingBack",pv_back,R.drawable.pv_down,Gravity.TOP|Gravity.LEFT,this::collapse);
         full = icon(area,"recordingOverview",pv_track_full,R.drawable.pv_track_full,Gravity.TOP|Gravity.RIGHT,this::overview);
         follow = icon(area,"recordingFollow",pv_recording_follow,R.drawable.pv_track_follow,Gravity.BOTTOM|Gravity.RIGHT,
                 () -> follow(!following));
@@ -406,9 +421,14 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         render();
     }
 
+    private void collapse() {
+        if (expansion==null || recording.ended()) dismiss();
+        else if (!expansion.closing()) expansion.start(this::dismiss);
+    }
+
     @Override public void onBackPressed() {
         if (host.trackPlayer!=null) host.trackPlayer.dismiss();
-        else super.onBackPressed();
+        else collapse();
     }
 
     private void confirmDelete() {
@@ -557,6 +577,7 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
 
     void foreground(boolean active) {
         visible = active;
+        if (!active && expansion!=null) expansion.finish();
         if (host.trackPlayer!=null) {
             if (!active && handoff!=null) handoff.finish();
             return;
@@ -573,6 +594,7 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
 
     @Override protected void onStop() {
         canvas.removeCallbacks(loading);
+        if (expansion!=null) expansion.finish();
         if (handoff!=null) handoff.finish();
         if (host.trackPlayer!=null) host.trackPlayer.release();
         foreground(false);
@@ -581,7 +603,7 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         if (withdrawal != null) withdrawal.close();
         recording.changed = null;
         surface.close();
-        if (host.recordingScreen == this) host.recordingScreen = null;
-        super.onStop();
+        if (onMap()) u.mapBackdrop.removeView(surface);
+        host.leaveRecording(this);
     }
 }

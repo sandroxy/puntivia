@@ -104,6 +104,7 @@ import PuntiviaLocation
     private(set) var capture: Capture?
     private(set) var error: Error?
     var changed: (() -> Void)?
+    var limitReached: (() -> Void)?
     private var observer, watch: Subscription?
     private var generation = 0
     var running: Bool { state == .running }
@@ -143,6 +144,9 @@ import PuntiviaLocation
     private static func finalState(_ data: Capture) -> State {
         data.lastEvent == .end ? .ended : data.lastEvent == .full ? .full : .interrupted
     }
+
+    // Keep outstanding saves reachable, but never promote a rename or a library snapshot.
+    var hasTask: Bool { !browsing && pendingName == nil && protectedID != nil }
 
     var protectedID: UUID? {
         state != .ready && (!ended || saving || storageError != nil) ? capture?.id : nil
@@ -368,6 +372,7 @@ import PuntiviaLocation
         state = next
         release()
         changed?()
+        if next == .full { limitReached?() }
     }
 
     func clear() {

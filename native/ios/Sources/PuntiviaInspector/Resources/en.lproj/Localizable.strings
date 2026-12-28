@@ -1919,7 +1919,15 @@
 "library_storage_hint" = "Space used";
 "library_storage_full" = "Storage is almost full. Review your saved tracks.";
 "library_short" = "Tracks";
-"library_pending" = "An active or paused recording stays in Tools until you finish it.";
+"recording_return_active" = "Recording";
+"recording_return_waiting" = "Awaiting fix";
+"recording_return_paused" = "Paused";
+"recording_return_failed" = "Interrupted";
+"recording_return_stale" = "Stale fix";
+"recording_return_saving" = "Saving track";
+"recording_return_unsaved" = "Save failed";
+"recording_return_open" = "Open current track";
+"recording_return_full" = "Report limit reached. Recording ended.";
 "library_interrupted" = "Interrupted";
 "library_preview_failed" = "Preview unavailable";
 "library_limit" = "At limit";

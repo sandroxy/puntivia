@@ -8,7 +8,8 @@ import android.widget.*;
 import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 
 /** Edge-to-edge borrowed map with a separate safe frame for controls. */
-abstract class InspectorTrackWindow extends Dialog {
+abstract class InspectorTrackWindow {
+    private final Dialog dialog;
     final PuntiviaInspectorActivity host;
     final InspectorViews u;
     final FrameLayout canvas;
@@ -22,16 +23,58 @@ abstract class InspectorTrackWindow extends Dialog {
         activeFrame = next;
     }
 
-    InspectorTrackWindow(PuntiviaInspectorActivity host, String tag) {
-        super(host,android.R.style.Theme_Material_NoActionBar);
+    final boolean onMap() { return dialog == null; }
+    final boolean isShowing() { return onMap() ? canvas.getParent()!=null : dialog.isShowing(); }
+    final Window getWindow() { return onMap() ? host.getWindow() : dialog.getWindow(); }
+
+    final void show() {
+        if (!onMap()) { dialog.show(); return; }
+        u.mapPage.setVisibility(View.INVISIBLE);
+        u.dockSurface.setVisibility(View.INVISIBLE);
+        u.padMapControls(activeFrame);
+        u.root.addView(canvas,new FrameLayout.LayoutParams(MATCH_PARENT,MATCH_PARENT));
+        host.syncPageBack();
+    }
+
+    final void dismiss() {
+        if (!onMap()) { dialog.dismiss(); return; }
+        if (canvas.getParent()==null) return;
+        u.root.removeView(canvas);
+        u.mapPage.setVisibility(View.VISIBLE);
+        u.dockSurface.setVisibility(View.VISIBLE);
+        onStop();
+        host.syncPageBack();
+    }
+
+    void insetsChanged() {
+        if (onMap()) u.padMapControls(activeFrame);
+    }
+
+    public void onBackPressed() { dismiss(); }
+    protected abstract void onStop();
+
+    // The map tab owns its surface in place. Off-map callers have a separate
+    // presentation window and temporarily host the same renderer there.
+    InspectorTrackWindow(PuntiviaInspectorActivity host, String tag, boolean useMapWindow) {
         this.host = host;
         u = host.ui;
         canvas = new FrameLayout(u.context);
-        canvas.setBackgroundColor(u.canvas);
+        if (!useMapWindow) canvas.setBackgroundColor(u.canvas);
         canvas.setTag(tag);
         frame = u.row();
         activeFrame = frame;
-        setContentView(canvas);
+        if (useMapWindow) {
+            dialog = null;
+            return;
+        }
+        dialog = new Dialog(host,android.R.style.Theme_Material_NoActionBar) {
+            @Override public void onBackPressed() { InspectorTrackWindow.this.onBackPressed(); }
+            @Override protected void onStop() {
+                InspectorTrackWindow.this.onStop();
+                super.onStop();
+            }
+        };
+        dialog.setContentView(canvas);
         Window window = getWindow();
         window.setLayout(MATCH_PARENT,MATCH_PARENT);
         window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(u.canvas));

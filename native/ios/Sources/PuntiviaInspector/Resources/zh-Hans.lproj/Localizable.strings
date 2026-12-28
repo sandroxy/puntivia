@@ -1919,7 +1919,15 @@
 "library_storage_hint" = "已用空间";
 "library_storage_full" = "存储空间将满，请检查已保存的轨迹。";
 "library_short" = "轨迹库";
-"library_pending" = "尚未结束的记录不会列在这里。";
+"recording_return_active" = "轨迹记录中";
+"recording_return_waiting" = "等待定位";
+"recording_return_paused" = "轨迹已暂停";
+"recording_return_failed" = "轨迹中断";
+"recording_return_stale" = "位置已过期";
+"recording_return_saving" = "正在保存";
+"recording_return_unsaved" = "轨迹保存失败";
+"recording_return_open" = "打开当前轨迹";
+"recording_return_full" = "轨迹已达回包上限，已结束记录";
 "library_interrupted" = "中断";
 "library_preview_failed" = "缩略图读取失败";
 "library_limit" = "已达上限";

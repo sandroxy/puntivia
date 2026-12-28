@@ -67,9 +67,11 @@ import UIKit
 
     // A visual effect inside a configured button can end up above its image and label on iOS 26.
     // Siblings keep the entire foreground outside the blur, including the zoom stack.
-    func installBackings(north: UIButton, recenter: UIButton) {
-        for control in [search, settings, north, recenter, zoom] {
+    func installBackings(north: UIButton, recenter: UIButton, recording: UIButton) {
+        for control in [search, settings, north, recenter, recording, zoom] {
             let plate = GlassSurface(frame: .zero)
+            // Fine receipt marks and digits need a steadier backdrop than the icon buttons.
+            if control === recording { plate.materialStyle = .regular }
             plate.fallbackColor = .pvGlassSolid
             plate.isUserInteractionEnabled = false
             plate.isAccessibilityElement = false
@@ -128,7 +130,7 @@ import UIKit
         minus.accessibilityLabel = t("map_zoom_out")
     }
 
-    private func syncBackings() {
+    func syncBackings() {
         for (plate, control) in plates where plate.isHidden != control.isHidden {
             plate.isHidden = control.isHidden
             plate.active = !control.isHidden

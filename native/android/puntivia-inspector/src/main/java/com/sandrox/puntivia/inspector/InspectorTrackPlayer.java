@@ -101,10 +101,9 @@ final class InspectorTrackPlayer implements Runnable {
         u = host.ui;
         history = new InspectorHistoryText(host);
         if (summary==null) {
-            window = new InspectorTrackWindow(host,"puntivia.trackPlayer") {
+            window = new InspectorTrackWindow(host,"puntivia.trackPlayer",false) {
                 @Override protected void onStop() {
                     release();
-                    super.onStop();
                 }
             };
             frame = window.frame;
@@ -177,7 +176,8 @@ final class InspectorTrackPlayer implements Runnable {
         frame.addView(area,new LinearLayout.LayoutParams(wide ? 0 : -1,wide ? -1 : 0,1));
         View close = back();
         area.addView(close,floating(Gravity.TOP|Gravity.LEFT,12));
-        modes = u.glassOwner == null ? new InspectorDock(u) : u.glassOwner.mapChoices(u,3,window.getWindow(),surface);
+        modes = u.glassOwner == null ? new InspectorDock(u) : u.glassOwner.mapChoices(u,3,window.getWindow(),
+                window.onMap() ? u.mapBackdrop : surface);
         modes.setTag("puntivia.trackModes");
         int[] labels = {pv_track_replay,pv_track_analysis,pv_track_process};
         String[] ids = {"trackReplay","trackAnalysis","trackProcess"};

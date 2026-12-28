@@ -77,7 +77,15 @@
     <string name="pv_library_storage_hint">Space used</string>
     <string name="pv_library_storage_full">Storage is almost full. Review your saved tracks.</string>
     <string name="pv_library_short">Tracks</string>
-    <string name="pv_library_pending">An active or paused recording stays in Tools until you finish it.</string>
+    <string name="pv_recording_return_active">Recording</string>
+    <string name="pv_recording_return_waiting">Awaiting fix</string>
+    <string name="pv_recording_return_paused">Paused</string>
+    <string name="pv_recording_return_failed">Interrupted</string>
+    <string name="pv_recording_return_stale">Stale fix</string>
+    <string name="pv_recording_return_saving">Saving track</string>
+    <string name="pv_recording_return_unsaved">Save failed</string>
+    <string name="pv_recording_return_open">Open current track</string>
+    <string name="pv_recording_return_full">Report limit reached. Recording ended.</string>
     <string name="pv_library_interrupted">Interrupted</string>
     <string name="pv_library_preview_failed">Preview unavailable · %1$s</string>
     <string name="pv_library_limit">At limit</string>

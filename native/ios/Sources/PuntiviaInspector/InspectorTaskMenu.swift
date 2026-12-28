@@ -62,8 +62,13 @@ import SwiftUI
                     .accessibilityIdentifier(showsNavigation ? "puntivia.fieldwork" : "puntivia.pageTitle")
                     .accessibilityLabel(t("tools")).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
-                Text(t("fieldwork_summary")).font(UI.font(11)).lineSpacing(5).foregroundColor(UI.color(.pvSub))
-                    .multilineTextAlignment(.trailing).fixedSize()
+                if recording.hasTask {
+                    InspectorRecordingShortcut(recording:recording,t:t,place:.tools,open:record)
+                        .frame(width:compact ? 137 : 149,height:48)
+                } else {
+                    Text(t("fieldwork_summary")).font(UI.font(11)).lineSpacing(5).foregroundColor(UI.color(.pvSub))
+                        .multilineTextAlignment(.trailing).fixedSize()
+                }
             }
         }.padding(.top, 6).padding(.bottom, 22)
     }

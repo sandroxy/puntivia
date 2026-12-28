@@ -11,13 +11,23 @@ import PuntiviaLocation
             owner.accessAction()
             return
         }
+        open(from: screen,owner: owner,archive: archive)
+    }
+
+    static func open(from screen: UIViewController, owner: PuntiviaInspectorController,
+                     archive: InspectorRecording? = nil, source: InspectorRecordingReturn? = nil) {
         let model = archive ?? owner.recording
         model.prepare()
         let controller = InspectorRecordingScreen(owner,recording:model)
         controller.modalPresentationStyle = .fullScreen
         controller.overrideUserInterfaceStyle = owner.display.appearance
         controller.view.tintColor = owner.display.accent
-        screen.present(controller,animated:true)
+        controller.returnControl = source
+        if let source {
+            controller.expansion = InspectorRecordingTransition(source:source,in:screen.view,model:model,
+                panel:controller.panel,scale:controller.scale,controls:controller.summaryControls)
+        }
+        screen.present(controller,animated:source == nil)
     }
 
     static func status(_ model: InspectorRecording) -> String {
@@ -37,6 +47,8 @@ import PuntiviaLocation
         }
     }
 
+    private var expansion: InspectorRecordingTransition?
+    private weak var returnControl: InspectorRecordingReturn?
     private weak var owner: PuntiviaInspectorController?
     private let runtime: PuntiviaLocation
     private let policy: InspectorRequestPolicy
@@ -64,7 +76,13 @@ import PuntiviaLocation
     private let nameLabel = UILabel(), name = UILabel()
     private lazy var management = icon("Manage","recording_manage","ellipsis") { $0.manage() }
     private let metrics = [UILabel(),UILabel(),UILabel()]
-    private lazy var back = icon("Back","back","chevron.down") { $0.dismiss(animated:true) }
+    private lazy var back = icon("Back","back","chevron.down") { $0.collapse() }
+
+    private func collapse() {
+        guard let expansion, !ended else { dismiss(animated:returnControl == nil); return }
+        guard !expansion.closing else { return }
+        expansion.start(in:view) { [weak self] in self?.dismiss(animated:false) }
+    }
     private lazy var full = icon("Overview","track_full","viewfinder") { $0.follow(false); $0.surface.overview() }
     private lazy var target = icon("Follow","recording_follow","location") { $0.follow(!$0.following) }
     private let primary = InspectorActionButton(primary:true,onFace:true)
@@ -237,7 +255,8 @@ import PuntiviaLocation
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        if withdrawal == nil {
+        let opening = withdrawal == nil
+        if opening {
             do {
                 withdrawal = try runtime.onConsentWithdrawn { [weak self] in
                     self?.close()
@@ -249,6 +268,7 @@ import PuntiviaLocation
             follow(!ended)
         }
         resume()
+        if opening, !ended { expansion?.start(in:view) }
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -261,6 +281,7 @@ import PuntiviaLocation
     }
     @objc private func suspend() {
         visible = false
+        expansion?.finish()
         handoff?.finish()
         scale.stopTransition()
         stopTimers()
@@ -289,6 +310,7 @@ import PuntiviaLocation
         withdrawal?.close()
         withdrawal = nil
         surface.close()
+        if returnControl != nil { owner?.mapScreen.restoreAfterRecording() }
         NotificationCenter.default.removeObserver(self)
     }
     private func showError(_ error: Error) {

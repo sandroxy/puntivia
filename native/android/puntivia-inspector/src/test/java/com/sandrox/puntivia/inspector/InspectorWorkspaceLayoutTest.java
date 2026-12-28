@@ -64,6 +64,31 @@ public final class InspectorWorkspaceLayoutTest {
         assertNull(InspectorAddressLines.region("Yorkshire", null, "York", null, null));
         assertNull(InspectorAddressLines.region("西藏中路18号", null, null, null, null));
     }
+    @Test public void recordingShortcutYieldsTickSpaceBeforeTheClockOrChevron() {
+        try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
+            Host host = lifecycle.get();
+            host.recording.state = InspectorRecording.State.PAUSED;
+            var ui = host.ui;
+            var control = new InspectorRecordingReturn(ui,host.recording,InspectorRecordingReturn.Place.MAP,null);
+            var text = (ViewGroup)control.getChildAt(1);
+            ((TextView)text.getChildAt(0)).setText(R.string.pv_recording_return_unsaved);
+            ((TextView)text.getChildAt(1)).setText("148:59:59");
+            for (int width : new int[]{166,144,137,112,166}) {
+                control.measure(View.MeasureSpec.makeMeasureSpec(ui.dp(width),View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(ui.dp(48),View.MeasureSpec.EXACTLY));
+                control.layout(0,0,ui.dp(width),ui.dp(48));
+                assertEquals(width>=144,control.scale.getVisibility()==View.VISIBLE);
+                assertTrue(text.getRight()<=control.getChildAt(2).getLeft());
+                for (int index=0;index<2;index++) {
+                    TextView line=(TextView)text.getChildAt(index);
+                    assertTrue(line.getWidth()>=ui.dp(72));
+                    assertEquals(line.length(),line.getLayout().getLineEnd(0));
+                    assertEquals(0,line.getLayout().getEllipsisCount(0));
+                }
+            }
+        }
+    }
+
     @Test public void recordingSummaryPreservesCountsAtCompactWidths() {
         try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
             Host host = lifecycle.get();

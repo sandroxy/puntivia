@@ -25,13 +25,20 @@ import SwiftUI
         ScrollViewReader { reader in
             InspectorReadingView(screen:screen) {
                 if screen.owner.runtime.hasConsent {
+                    if recording.hasTask {
+                        InspectorRecordingShortcut(recording:recording,t:t,place:.library) { [weak screen] in
+                            guard let screen, opening == nil, recording.hasTask else { return }
+                            screen.view.endEditing(true)
+                            InspectorRecordingScreen.open(screen)
+                        }.frame(maxWidth:.infinity).frame(height:60)
+                    }
                     filters
                     if let page, page.used >= page.capacity*9/10 {
                         Text(t("library_storage_full")).font(UI.font(13,.medium)).foregroundColor(UI.color(.pvBad))
                             .padding(.bottom,12)
                     }
-                    if recording.protectedID != nil || !recording.persistent {
-                        Text(t(recording.protectedID != nil ? "library_pending" : "recording_held"))
+                    if !recording.persistent {
+                        Text(t("recording_held"))
                             .font(UI.font(13)).foregroundColor(UI.color(.pvSub)).padding(.bottom,12)
                     }
                     directory

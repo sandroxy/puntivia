@@ -127,7 +127,7 @@ final class InspectorRecordingArchiveTests: XCTestCase {
         XCTAssertEqual(try db.latest()?.reports.count, 1)
     }
 
-    func testFullRecordingKeepsAllEvidence() throws {
+    @MainActor func testFullRecordingKeepsAllEvidence() throws {
         let db = try InspectorRecordingArchive(url: nil)
         let rows = [Event(.open, 500, 0)] + (1...InspectorRecording.limit).map { report($0) }
         try db.append(UUID(), rows + [Event(.full, 10_000_000, 9_999_500)])
@@ -142,6 +142,11 @@ final class InspectorRecordingArchiveTests: XCTestCase {
         try db.rename(data.id,"Still")
         let item = try XCTUnwrap(db.page(excluding:nil,search:"Still",from:0,until:1000,page:0).items.first)
         XCTAssertEqual(try db.preview(item).data,preview.data)
+        let owner = InspectorRecording()
+        let summary = owner.snapshot(item,data:data)
+        XCTAssertEqual(summary.state,.full)
+        XCTAssertFalse(summary.hasTask)
+        XCTAssertFalse(owner.hasTask)
         let review = try db.read(item.id).review(db)
         XCTAssertEqual(review.retained,10000)
         XCTAssertEqual(review.measured,10000)
@@ -252,7 +257,10 @@ final class InspectorRecordingArchiveTests: XCTestCase {
         let viewer = owner.snapshot(item,data:data)
         XCTAssertFalse(owner.capture === viewer.capture)
         XCTAssertEqual(owner.capture?.id,b)
+        XCTAssertFalse(owner.hasTask)
+        XCTAssertFalse(viewer.hasTask)
         viewer.rename("Morning")
+        XCTAssertFalse(viewer.hasTask)
         let renamed = try await access { try $0.read(b) }
         XCTAssertEqual(renamed.name,"Morning")
         XCTAssertEqual(owner.capture?.name,renamed.name)

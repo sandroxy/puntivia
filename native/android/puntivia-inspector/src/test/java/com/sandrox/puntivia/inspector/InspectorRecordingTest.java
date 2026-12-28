@@ -24,6 +24,36 @@ public final class InspectorRecordingTest {
         review.accept(row);
     }
 
+    @Test public void shortcutTracksOnlyUnfinishedWorkAndRemainsAccessibleOnFailure() {
+        InspectorRecording owner = new InspectorRecording();
+        owner.capture = data;
+        assertFalse(owner.hasTask());
+        data.begin(0,500,1000L);
+        owner.state = InspectorRecording.State.RUNNING;
+        assertTrue(owner.hasTask());
+        assertEquals(R.string.pv_recording_return_waiting,InspectorRecordingReturn.label(owner,500));
+        append(1,"fixAccepted",120,900L,null);
+        assertEquals(R.string.pv_recording_return_active,InspectorRecordingReturn.label(owner,1899));
+        assertEquals(R.string.pv_recording_return_stale,InspectorRecordingReturn.label(owner,1900));
+        owner.state = InspectorRecording.State.BACKGROUND;
+        assertEquals(R.string.pv_recording_return_paused,InspectorRecordingReturn.label(owner,2000));
+        owner.state = InspectorRecording.State.FAILED;
+        assertTrue(owner.hasTask());
+        assertEquals(R.string.pv_recording_return_failed,InspectorRecordingReturn.label(owner,2000));
+        owner.state = InspectorRecording.State.FULL;
+        owner.saving = true;
+        assertTrue(owner.hasTask());
+        assertEquals(R.string.pv_recording_return_saving,InspectorRecordingReturn.label(owner,2000));
+        owner.saving = false;
+        owner.storageError = new java.io.IOException();
+        assertTrue(owner.hasTask());
+        assertEquals(R.string.pv_recording_return_unsaved,InspectorRecordingReturn.label(owner,2000));
+        owner.storageError = null;
+        assertFalse(owner.hasTask());
+        owner.state = InspectorRecording.State.INTERRUPTED;
+        assertFalse(owner.hasTask());
+    }
+
     @Test public void repeatedTimestampIsNotAnInterval() {
         data.begin(100,500,null);
         append(1,"fixAccepted",120,500L,null);

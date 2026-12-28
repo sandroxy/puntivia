@@ -54,6 +54,14 @@ final class InspectorRecordingLibrary {
         footer=ui.column();
         LinearLayout fields=ui.row();
         fields.setGravity(Gravity.CENTER_VERTICAL);
+        InspectorRecordingReturn active = new InspectorRecordingReturn(ui,recording,InspectorRecordingReturn.Place.LIBRARY,null);
+        InspectorToolLayout.tap(ui,active,"libraryRecording",() -> {
+            if (!closed && opening==null && recording.hasTask()) {
+                resign();
+                InspectorRecordingScreen.open(host,null,true);
+            }
+        });
+        header.addView(active,layout.lp(-1,60));
         header.addView(fields);
         search=new InspectorInputField(ui,ui.s(pv_library_search),ui.s(pv_library_search)).search();
         search.edit.setTag("puntivia.librarySearch");
@@ -178,9 +186,9 @@ final class InspectorRecordingLibrary {
 
     private void updateNote() {
         boolean warning=page!=null && page.used>=page.capacity*9/10;
-        note.setVisibility(warning || recording.protectedID()!=null || !recording.persistent ? View.VISIBLE : View.GONE);
+        note.setVisibility(warning || !recording.persistent ? View.VISIBLE : View.GONE);
         note.setTextColor(warning ? ui.bad : ui.sub);
-        note.setText(warning ? pv_library_storage_full : recording.protectedID()!=null ? pv_library_pending : pv_recording_held);
+        note.setText(warning ? pv_library_storage_full : pv_recording_held);
     }
 
     private void empty(boolean filtered) {

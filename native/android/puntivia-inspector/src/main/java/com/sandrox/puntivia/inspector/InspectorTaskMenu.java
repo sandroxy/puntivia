@@ -93,6 +93,9 @@ final class InspectorTaskMenu {
         TextView summary = caption(u.s(pv_fieldwork_summary),11);
         summary.setLineSpacing(u.dp(4),1);
         heading.addView(summary);
+        InspectorRecordingReturn active = new InspectorRecordingReturn(u,recording,InspectorRecordingReturn.Place.TOOLS,null);
+        heading.addView(active,layout.lp(compact ? 137 : 149,48));
+        layout.tap(active,"toolsRecording",record);
         page.addView(heading);
         layout.gap(page,22);
         LinearLayout setup = u.column();
@@ -181,12 +184,13 @@ final class InspectorTaskMenu {
         entry.addView(mark(u,Mark.TRACK),layout.lp(compact ? 72 : 88,35));
         entry.addView(caption("↗",12),layout.lp(18,-2));
         layout.tap(entry,"recordTrack",record);
-        recording.statusChanged = () -> {
+        active.onStatus = () -> {
+            summary.setVisibility(recording.hasTask() ? View.GONE : View.VISIBLE);
             hint.setText(recording.state == InspectorRecording.State.READY ? pv_recording_hint :
                     InspectorRecordingScreen.status(recording));
             hint.setTextColor(recording.running() ? u.success : u.sub);
         };
-        recording.statusChanged.run();
+        active.onStatus.run();
         page.addView(entry);
         rule();
         pair(monitored(Page.FENCES,pv_fence_monitor,"fence_monitor",pv_fieldwork_fence,R.drawable.pv_target),

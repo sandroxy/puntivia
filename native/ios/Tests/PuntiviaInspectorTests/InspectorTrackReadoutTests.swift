@@ -4,6 +4,31 @@ import PuntiviaLocation
 @testable import PuntiviaInspector
 
 final class InspectorTrackReadoutTests: XCTestCase {
+    @MainActor func testRecordingShortcutYieldsTickSpaceBeforeTheClockOrChevron() throws {
+        let recording = InspectorRecording()
+        for language in ["en","zh-Hans"] {
+            let t = InspectorText(locale:Locale(identifier:language))
+            let button = InspectorRecordingReturn(recording,t,.map)
+            if #available(iOS 17.0, *) {
+                button.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+            }
+            let labels = button.subviews.compactMap { $0 as? UILabel }
+            XCTAssertEqual(labels.count,2)
+            for width: CGFloat in [166,144,137,112,166] {
+                button.frame = CGRect(x:0,y:0,width:width,height:48)
+                button.layoutIfNeeded()
+                XCTAssertEqual(button.scale.isHidden,width<144)
+                for label in labels {
+                    if !button.scale.isHidden { XCTAssertGreaterThan(label.frame.minX,button.scale.frame.maxX) }
+                    XCTAssertLessThanOrEqual(label.frame.maxX,width-23)
+                    let value = label.frame.height > 20 ? "148:59:59" : t("recording_return_unsaved")
+                    let required = (value as NSString).size(withAttributes:[.font:label.font!]).width
+                    XCTAssertLessThanOrEqual(required*label.minimumScaleFactor,label.bounds.width)
+                }
+            }
+        }
+    }
+
     @MainActor func testReviewModesShareOneRowAtNarrowWidths() throws {
         let inspector = PuntiviaInspectorController(runtime: try PuntiviaLocation.configure(), locale: Locale(identifier: "en"))
         defer { inspector.disconnect() }

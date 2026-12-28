@@ -124,17 +124,42 @@ final class InspectorReceiptScale extends View implements Runnable {
         c.drawLine(x,y,x,end,paint);
     }
 
+    // Use the same minute, lanes and timestamps at every size. Reproject the
+    // observations into the changing span so stems never stretch horizontally.
+    private boolean miniature;
+    private float axisX, axisY, axisWidth, detail = 1;
+
+    void compact() {
+        miniature = true;
+        setTag(null);
+        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+    }
+
+    void placeAxis(float x, float y, float width, float expansion) {
+        axisX = x;
+        axisY = y;
+        axisWidth = width;
+        detail = expansion;
+        invalidate();
+    }
+
     @Override protected void onDraw(Canvas c) {
-        float inset = u.dp(17), w = getWidth()-2*inset-12*d, y = 30*d;
+        float amount = miniature ? 0 : detail;
+        float inset = miniature ? -2*d : axisWidth > 0 ? axisX-6*d : u.dp(17);
+        float w = axisWidth > 0 ? axisWidth : getWidth()-2*inset-12*d;
+        float y = 30*d;
+        float center = miniature ? getHeight()*.5f : axisWidth > 0 ? axisY : y;
         if (w <= 0) return;
         // Let the light fade into the panel margins without shifting the time axis.
         c.save();
-        c.translate(inset,0);
+        c.translate(inset,center);
+        c.scale(1,.58f+.42f*amount);
+        c.translate(0,-y);
         int grid = (u.sub & 0xffffff) | 0x46000000;
         paint.setStrokeWidth(d*.8f); paint.setColor(grid);
         c.drawLine(6*d,y,w+6*d,y,paint);
-        float liveAlpha=Math.max(0,1-fraction*3);
-        for (int i=0;i<=60;i++) {
+        float liveAlpha=Math.max(0,1-fraction*3)*Math.max(0,5*amount-4);
+        for (int i=0;i<=60;i+=w<135*d ? 5 : 1) {
             float x = 6*d+w*i/60;
             float height = (i%15 == 0 ? 6 : i%5 == 0 ? 3 : 1)*d;
             line(c,x,y-height,y+height,.85f,grid);
@@ -199,12 +224,12 @@ final class InspectorReceiptScale extends View implements Runnable {
                 if (lastUnused-x < 3.5f*d) head = y+8*d;
                 else { head = y+14*d; lastUnused = x; }
             }
-            float energy = (ticking || (transition!=null && fraction<1)) && age < 1750 && motion()
+            float energy = (ticking || (miniature || axisWidth>0) && recording.running() || (transition!=null && fraction<1)) && age < 1750 && motion()
                     ? (1-age/1750f)*Math.max(0,1-2*fraction) : 0;
             if (energy > 0) {
                 c.save();
                 c.translate(x,head);
-                c.scale(1,.5f);
+                c.scale(.6f+.4f*amount,.5f);
                 paint.setShader(lights[lane]); paint.setAlpha((int)(255*energy));
                 c.drawCircle(0,0,20*d,paint);
                 paint.setShader(null); paint.setAlpha(255);
