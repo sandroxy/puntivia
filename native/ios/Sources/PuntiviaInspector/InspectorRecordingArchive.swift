@@ -1,0 +1,245 @@
+import Foundation
+import SQLite3
+
+/// Independent of ordinary history retention. One serial worker owns each connection.
+final class InspectorRecordingArchive {
+    static let maxBytes = 128 * 1024 * 1024
+    enum Kind: String, Codable { case open, report, pause, background, failure, full, end }
+    struct Event: Codable {
+        let kind: Kind
+        let wall, active: Int64
+        var row: InspectorHistoryRecord?
+        var inherited = false
+
+        init(_ kind: Kind, _ wall: Int64, _ active: Int64, _ row: InspectorHistoryRecord? = nil) {
+            self.kind = kind
+            self.wall = wall
+            self.active = active
+            self.row = row
+        }
+
+        mutating func settings(from previous: InspectorHistoryRecord?) {
+            guard let r = row else { return }
+            row = .init(
+                id: r.id, receivedAtMs: r.receivedAtMs, outcome: r.outcome, fields: r.fields,
+                arguments: previous?.arguments ?? [:], actual: previous?.actual ?? [:])
+        }
+    }
+
+    private var db: OpaquePointer?
+    private let capacity: Int
+    private var lastID: UUID?
+    private var lastReport: InspectorHistoryRecord?
+    private let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+
+    init(url: URL?, bytes: Int = maxBytes) throws {
+        capacity = bytes
+        if let url {
+            var directory = url.deletingLastPathComponent()
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try directory.setResourceValues(values)
+        }
+        let result = sqlite3_open_v2(url?.path ?? ":memory:", &db, SQLITE_OPEN_CREATE | SQLITE_OPEN_READWRITE, nil)
+        do {
+            guard result == SQLITE_OK else { throw failure(result) }
+            sqlite3_busy_timeout(db, 3000)
+            try run("PRAGMA auto_vacuum=INCREMENTAL")
+            try run("PRAGMA max_page_count=\(bytes / (try scalar("PRAGMA page_size")))")
+            try run("PRAGMA journal_mode=DELETE")
+            try run(
+                """
+                CREATE TABLE IF NOT EXISTS recordings(id TEXT PRIMARY KEY,started INTEGER NOT NULL,name TEXT,
+                state TEXT NOT NULL,updated INTEGER NOT NULL,active INTEGER NOT NULL,entries INTEGER NOT NULL)
+                """)
+            try run(
+                """
+                CREATE TABLE IF NOT EXISTS events(recording TEXT NOT NULL,ordinal INTEGER NOT NULL,
+                payload BLOB NOT NULL,PRIMARY KEY(recording,ordinal))
+                """)
+        } catch {
+            sqlite3_close(db)
+            db = nil
+            throw error
+        }
+    }
+
+    deinit { sqlite3_close(db) }
+
+    private func failure(_ code: Int32) -> NSError {
+        NSError(
+            domain: "SQLite", code: Int(code),
+            userInfo: [
+                NSLocalizedDescriptionKey: String(cString: db.map { sqlite3_errmsg($0) } ?? sqlite3_errstr(code))
+            ])
+    }
+
+    private func run(_ sql: String) throws {
+        let code = sqlite3_exec(db, sql, nil, nil, nil)
+        guard code == SQLITE_OK else { throw failure(code) }
+    }
+
+    private func statement(_ sql: String, _ args: [String] = []) throws -> OpaquePointer {
+        var output: OpaquePointer?
+        let code = sqlite3_prepare_v2(db, sql, -1, &output, nil)
+        guard code == SQLITE_OK, let output else { throw failure(code) }
+        for (i, arg) in args.enumerated() {
+            let status = sqlite3_bind_text(output, Int32(i + 1), arg, -1, transient)
+            guard status == SQLITE_OK else {
+                sqlite3_finalize(output)
+                throw failure(status)
+            }
+        }
+        return output
+    }
+
+    private func scalar(_ sql: String) throws -> Int {
+        let query = try statement(sql)
+        defer { sqlite3_finalize(query) }
+        let code = sqlite3_step(query)
+        guard code == SQLITE_ROW else { throw failure(code) }
+        return Int(sqlite3_column_int64(query, 0))
+    }
+
+    private func write(_ sql: String, _ args: [String]) throws {
+        let query = try statement(sql, args)
+        defer { sqlite3_finalize(query) }
+        try step(query)
+    }
+
+    private func step(_ statement: OpaquePointer) throws {
+        let code = sqlite3_step(statement)
+        guard code == SQLITE_DONE else { throw failure(code) }
+    }
+
+    func usedBytes() throws -> Int {
+        try (scalar("PRAGMA page_count") - scalar("PRAGMA freelist_count")) * scalar("PRAGMA page_size")
+    }
+
+    func nearLimit() throws -> Bool { try usedBytes() >= capacity * 9 / 10 }
+
+    func append(_ id: UUID, _ events: [Event]) throws {
+        guard let first = events.first, let last = events.last else { return }
+        var previous = lastID == id ? lastReport : nil
+        try run("BEGIN IMMEDIATE")
+        do {
+            let key = id.uuidString
+            if first.kind == .open {
+                try write(
+                    "INSERT OR IGNORE INTO recordings VALUES(?,?,NULL,?,?,0,0)",
+                    [key, String(first.wall), first.kind.rawValue, String(first.wall)])
+            }
+            let query = try statement("SELECT entries,state FROM recordings WHERE id=?", [key])
+            defer { sqlite3_finalize(query) }
+            let status = sqlite3_step(query)
+            guard status == SQLITE_ROW else {
+                if status == SQLITE_DONE { throw CocoaError(.fileNoSuchFile) }
+                throw failure(status)
+            }
+            guard let kind = Kind(rawValue: String(cString: sqlite3_column_text(query, 1))),
+                kind != .end && kind != .full
+            else { throw CocoaError(.fileWriteNoPermission) }
+            var ordinal = sqlite3_column_int64(query, 0)
+            let insert = try statement("INSERT INTO events VALUES(?,?,?)", [key])
+            defer { sqlite3_finalize(insert) }
+            let encoder = JSONEncoder()
+            for var event in events {
+                // Inherit parameters only from the preceding observation in this same recording.
+                if event.kind == .report {
+                    guard let row = event.row else { throw CocoaError(.fileWriteUnknown) }
+                    if let previous, row.arguments == previous.arguments && row.actual == previous.actual {
+                        event.settings(from: nil)
+                        event.inherited = true
+                    }
+                    previous = row
+                }
+                ordinal += 1
+                let payload = try encoder.encode(event)
+                sqlite3_reset(insert)
+                let binding = sqlite3_bind_int64(insert, 2, ordinal)
+                guard binding == SQLITE_OK else { throw failure(binding) }
+                let code = payload.withUnsafeBytes {
+                    sqlite3_bind_blob(insert, 3, $0.baseAddress, Int32($0.count), transient)
+                }
+                guard code == SQLITE_OK else { throw failure(code) }
+                try step(insert)
+            }
+            try write(
+                "UPDATE recordings SET updated=?,active=?,state=?,entries=? WHERE id=?",
+                [String(last.wall), String(last.active), last.kind.rawValue, String(ordinal), key])
+            try run("COMMIT")
+            lastID = id
+            lastReport = previous
+        } catch {
+            if sqlite3_get_autocommit(db) == 0 { try run("ROLLBACK") }
+            throw error
+        }
+    }
+
+    func rename(_ id: UUID, _ name: String) throws {
+        try write("UPDATE recordings SET name=? WHERE id=?", [name, id.uuidString])
+        guard sqlite3_changes(db) == 1 else { throw CocoaError(.fileNoSuchFile) }
+    }
+
+    func latest() throws -> InspectorRecording.Capture? {
+        let query = try statement("SELECT id FROM recordings ORDER BY rowid DESC LIMIT 1")
+        defer { sqlite3_finalize(query) }
+        let code = sqlite3_step(query)
+        if code == SQLITE_DONE { return nil }
+        guard code == SQLITE_ROW else { throw failure(code) }
+        guard let id = UUID(uuidString: String(cString: sqlite3_column_text(query, 0))) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        return try read(id)
+    }
+
+    func read(_ id: UUID) throws -> InspectorRecording.Capture {
+        let header = try statement("SELECT name,entries FROM recordings WHERE id=?", [id.uuidString])
+        defer { sqlite3_finalize(header) }
+        let status = sqlite3_step(header)
+        guard status == SQLITE_ROW else {
+            if status == SQLITE_DONE { throw CocoaError(.fileNoSuchFile) }
+            throw failure(status)
+        }
+        let capture = try InspectorRecording.Capture(capacity: InspectorRecording.limit, id: id)
+        if let title = sqlite3_column_text(header, 0) { capture.name = String(cString: title) }
+        var index = 0
+        try visit(id) { event in
+            guard index != 0 || event.kind == .open else { throw CocoaError(.fileReadCorruptFile) }
+            try capture.restore(event)
+            index += 1
+        }
+        guard index > 0, index == Int(sqlite3_column_int64(header, 1)) else { throw CocoaError(.fileReadCorruptFile) }
+        return capture
+    }
+
+    func visit(_ id: UUID, _ handle: (Event) throws -> Void) throws {
+        let query = try statement(
+            "SELECT ordinal,payload FROM events WHERE recording=? ORDER BY ordinal", [id.uuidString])
+        defer { sqlite3_finalize(query) }
+        var previous: InspectorHistoryRecord?
+        let decoder = JSONDecoder()
+        var code = sqlite3_step(query)
+        var n: Int64 = 0
+        while code == SQLITE_ROW {
+            n += 1
+            guard sqlite3_column_int64(query, 0) == n, let bytes = sqlite3_column_blob(query, 1) else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            let payload = Data(bytes: bytes, count: Int(sqlite3_column_bytes(query, 1)))
+            var event = try decoder.decode(Event.self, from: payload)
+            if event.kind == .report {
+                guard event.row != nil else { throw CocoaError(.fileReadCorruptFile) }
+                if event.inherited {
+                    guard let previous else { throw CocoaError(.fileReadCorruptFile) }
+                    event.settings(from: previous)
+                }
+                previous = event.row
+            }
+            try handle(event)
+            code = sqlite3_step(query)
+        }
+        guard code == SQLITE_DONE else { throw failure(code) }
+    }
+}

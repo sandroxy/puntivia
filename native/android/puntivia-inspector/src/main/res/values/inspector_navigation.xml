@@ -38,7 +38,7 @@
     <string name="pv_history_previous">Previous</string>
     <string name="pv_history_next">Next</string>
     <string name="pv_history_clear">Clear history</string>
-    <string name="pv_history_clear_confirm">Delete all retained observations, background records, requests and key events from this app? Location settings and starred objects are unchanged.</string>
+    <string name="pv_history_clear_confirm">Delete retained observations, background records, requests and key events? Saved tracks, location settings and stars will be kept.</string>
     <string name="pv_history_times">Sample and receipt</string>
     <string name="pv_history_result">Outcome</string>
     <string name="pv_history_actual">Configuration at receipt</string>

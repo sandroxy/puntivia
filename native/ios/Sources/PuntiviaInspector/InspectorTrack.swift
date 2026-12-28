@@ -210,6 +210,20 @@ struct InspectorTrack {
             return entries[entries.count-1]
         }
 
+        // A section requires at least one interval. Two copies of the same timestamp
+        // collapse to one playback point, while a later stationary fix counts.
+        func sections(in path: [Vertex]) -> Int {
+            var count = 0, counted = false
+            for i in path.indices.dropFirst() {
+                if path[i].link != .continuous { counted = false }
+                else if !counted, time(fixes[i]) > time(fixes[i-1]) {
+                    counted = true
+                    count += 1
+                }
+            }
+            return count
+        }
+
         func finish() throws -> InspectorTrack {
             var recorder = try TrackRecorder(policy: .init(), capacity: capacity)
             var heads = [Int]()

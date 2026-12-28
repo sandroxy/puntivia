@@ -14,6 +14,19 @@ final class InspectorRecordingTests: XCTestCase {
         try review.accept(row)
     }
 
+    func testRepeatedTimestampIsNotAnInterval() throws {
+        let data = try InspectorRecording.Capture(capacity:10)
+        var review = try InspectorTrack.Reader(capacity:10)
+        data.begin(0,wall:500,timeout:nil)
+        try append(data,&review,1,"fixAccepted",120,500)
+        try append(data,&review,2,"fixAccepted",120,500)
+        XCTAssertEqual(data.sections,0)
+        XCTAssertNil(data.path.last?.distance)
+        try append(data,&review,3,"fixAccepted",120,600)
+        XCTAssertEqual(data.sections,1)
+        XCTAssertEqual(data.path.last?.distance,0)
+    }
+
     func testReportsAndWatchSpansHaveDifferentBoundaries() throws {
         let data = try InspectorRecording.Capture(capacity:10)
         var review = try InspectorTrack.Reader(capacity:10)
@@ -43,6 +56,7 @@ final class InspectorRecordingTests: XCTestCase {
         XCTAssertEqual(data.discarded,1)
         XCTAssertEqual(data.errors,1)
         XCTAssertEqual(data.path.count,5)
+        XCTAssertEqual(try review.finish().sections,data.sections)
         let length = try XCTUnwrap(data.path.last?.distance)
         XCTAssertEqual(try review.finish().distanceMeters,length)
         XCTAssertTrue(length > 9 && length < 10)

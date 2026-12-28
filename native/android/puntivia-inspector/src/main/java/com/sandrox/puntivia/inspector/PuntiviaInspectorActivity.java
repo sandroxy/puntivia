@@ -227,7 +227,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         runtime = provideRuntime();
         Object retained = getLastNonConfigurationInstance();
         RetainedTracks tracks = retained instanceof RetainedTracks ? (RetainedTracks) retained : null;
-        recording = tracks == null ? new InspectorRecording() : tracks.recording;
+        recording = tracks == null ? new InspectorRecording(standaloneMap()
+                ? new java.io.File(getNoBackupFilesDir(),"puntivia-inspector/recordings.sqlite") : null) : tracks.recording;
         if (!runtime.hasConsent()) recording.clear();
         if (standaloneMap() && !recording.running()) {
             try { InspectorLocationConfiguration.apply(runtime, runtime.settings(false)); }

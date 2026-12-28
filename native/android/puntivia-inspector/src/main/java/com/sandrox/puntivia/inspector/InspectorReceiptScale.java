@@ -1,10 +1,13 @@
 package com.sandrox.puntivia.inspector;
 
 import android.graphics.*;
+import android.animation.ValueAnimator;
+import java.text.SimpleDateFormat;
+import java.util.*;
 import android.view.View;
 import static com.sandrox.puntivia.inspector.R.string.*;
 
-/** A rolling minute of receipt time. Paused spans remain visible and never imply provider silence. */
+/** Receipt time expands from the rolling minute to the full recording on finish. Paused spans remain visible and never imply provider silence. */
 final class InspectorReceiptScale extends View implements Runnable {
     private final InspectorRecording recording;
     private final InspectorViews u;
@@ -15,6 +18,12 @@ final class InspectorReceiptScale extends View implements Runnable {
     private final float d;
     private final RadialGradient[] lights = new RadialGradient[3];
     private boolean ticking;
+    private final String[] summary = new String[3];
+    private final float[] last = new float[3];
+    private int[] columns = new int[0];
+    private String displayed;
+    private ValueAnimator transition;
+    private float fraction;
 
     InspectorReceiptScale(InspectorViews u, InspectorRecording recording) {
         super(u.context);
@@ -36,6 +45,53 @@ final class InspectorReceiptScale extends View implements Runnable {
         setTag("puntivia.recordingScale");
     }
 
+    // Shift the ticks, not the entire view. All lanes and pause boundaries share this time axis.
+    void presentSummary(boolean animate) {
+        if (!recording.ended()) {
+            if (displayed!=null) {
+                displayed=null;
+                stopTransition();
+                setContentDescription(u.s(pv_recording_report_hint));
+            }
+            return;
+        }
+        InspectorRecording.Capture data=recording.capture;
+        if (data.id.equals(displayed)) return;
+        displayed=data.id;
+        Date start=new Date(data.started), end=new Date(data.frozen);
+        SimpleDateFormat day=new SimpleDateFormat("yyyyMMdd",Locale.ROOT);
+        boolean crossDay=!day.format(start).equals(day.format(end));
+        SimpleDateFormat format=new SimpleDateFormat(crossDay ? "MM/dd HH:mm:ss" : "HH:mm:ss",Locale.ROOT);
+        long seconds=Math.max(0,data.frozen-data.started)/1000;
+        summary[0]=format.format(start);
+        summary[1]=u.s(pv_recording_entire)+String.format(Locale.ROOT,"  %02d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60);
+        summary[2]=format.format(end);
+        setContentDescription(u.s(pv_recording_summary_hint)+" "+android.text.TextUtils.join(", ",summary));
+        stopTransition();
+        if (animate && isAttachedToWindow() && motion()) {
+            fraction=0;
+            transition=ValueAnimator.ofFloat(0,1);
+            transition.setDuration(960);
+            transition.setInterpolator(x -> x*x*(3-2*x));
+            transition.addUpdateListener(value -> {
+                fraction=(float)value.getAnimatedValue();
+                invalidate();
+            });
+            transition.start();
+        }
+        invalidate();
+    }
+
+    void stopTransition() {
+        if (transition!=null) transition.cancel();
+        transition=null;
+        fraction=displayed==null ? 0 : 1;
+    }
+
+    private static boolean motion() {
+        return android.os.Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled();
+    }
+
     void ticking(boolean enabled) {
         if (enabled != ticking) {
             ticking = enabled;
@@ -47,7 +103,7 @@ final class InspectorReceiptScale extends View implements Runnable {
     @Override public void run() {
         if (ticking) { invalidate(); postDelayed(this,90); }
     }
-    @Override protected void onDetachedFromWindow() { ticking(false); super.onDetachedFromWindow(); }
+    @Override protected void onDetachedFromWindow() { ticking(false); stopTransition(); super.onDetachedFromWindow(); }
 
     private void line(Canvas c,float x,float y,float end,float width,int color) {
         paint.setColor(color); paint.setStrokeWidth(width*d);
@@ -63,23 +119,37 @@ final class InspectorReceiptScale extends View implements Runnable {
         int grid = (u.sub & 0xffffff) | 0x46000000;
         paint.setStrokeWidth(d*.8f); paint.setColor(grid);
         c.drawLine(6*d,y,w+6*d,y,paint);
+        float liveAlpha=Math.max(0,1-fraction*3);
         for (int i=0;i<=60;i++) {
             float x = 6*d+w*i/60;
             float height = (i%15 == 0 ? 6 : i%5 == 0 ? 3 : 1)*d;
             line(c,x,y-height,y+height,.85f,grid);
-            if (i%15 == 0) {
+            if (i%15 == 0 && liveAlpha>0) {
                 paint.setTextAlign(i==0 ? Paint.Align.LEFT : i==60 ? Paint.Align.RIGHT : Paint.Align.CENTER);
                 paint.setColor(u.sub);
-                boolean held = i==60 && !recording.running() && recording.state!=InspectorRecording.State.READY;
+                paint.setAlpha((int)(paint.getAlpha()*liveAlpha));
+                boolean held = i==60 && !recording.ended() && !recording.running() && recording.state!=InspectorRecording.State.READY;
                 c.drawText(held ? frozen : labels[i/15],i==0 ? 0 : i==60 ? w+12*d : x,67*d,paint);
             }
         }
         InspectorRecording.Capture data = recording.capture;
         long now = recording.running() ? System.currentTimeMillis() : data.frozen;
+        long duration=Math.max(1,data.frozen-data.started);
+        double window=fraction==1 ? duration : 60_000*Math.pow(duration/60_000d,fraction);
+        if (fraction>.45f && displayed!=null) {
+            paint.setColor(u.sub);
+            paint.setAlpha(Math.min(255,(int)(paint.getAlpha()*(fraction-.45f)/.55f)));
+            float edge=paint.measureText(summary[0]);
+            for (int i=0;i<3;i++) {
+                if (i==1 && paint.measureText(summary[1])+2*edge+16*d > w+12*d) continue;
+                paint.setTextAlign(i==0 ? Paint.Align.LEFT : i==2 ? Paint.Align.RIGHT : Paint.Align.CENTER);
+                c.drawText(summary[i],i==0 ? 0 : i==2 ? w+12*d : w/2+6*d,67*d,paint);
+            }
+        }
         for (long[] span : data.pauses) {
-            if (span[1] < now-60_000 || span[0] > now) continue;
-            float left = 6*d+w*Math.max(0,1-(now-span[0])/60_000f);
-            float right = 6*d+w*Math.min(1,1-(now-span[1])/60_000f);
+            if (now-span[1] > window || span[0] > now) continue;
+            float left = 6*d+w*(float)Math.max(0,1-(now-span[0])/window);
+            float right = 6*d+w*(float)Math.min(1,1-(now-span[1])/window);
             paint.setColor((u.sub & 0xffffff) | 0x17000000);
             c.drawRoundRect(left,y-16*d,right,y+16*d,3*d,3*d,paint);
             if (right-left >= 8*d) {
@@ -88,14 +158,23 @@ final class InspectorReceiptScale extends View implements Runnable {
                 line(c,x+1.6f*d,y-4*d,y+4*d,1.4f,u.sub);
             }
         }
+        if (fraction>0 && data.reports.size()>w/(3.5f*d)) {
+            dense(c,data,now,window,w,y);
+            c.restore();
+            return;
+        }
         float lastAccepted = Float.POSITIVE_INFINITY, lastUnused = Float.POSITIVE_INFINITY;
+        // Bound the number of painted stems by screen width, preserving each lane and the source reports.
+        Arrays.fill(last,Float.POSITIVE_INFINITY);
         for (int i=data.reports.size()-1;i>=0;i--) {
             InspectorTrackReports.Entry event = data.reports.get(i);
             long age = now-event.received;
-            if (age > 60_000) break;
+            if (age > window) { if (recording.ended()) continue; break; }
             if (age < 0) continue;
-            float x = 6*d+w*(1-age/60_000f);
+            float x = 6*d+w*(float)(1-age/window);
             int lane = event.category.equals("accepted") ? 0 : event.category.equals("discarded") ? 1 : 2;
+            if (Math.abs(last[lane]-x)<2.8f*d) continue;
+            last[lane]=x;
             int color = lane == 0 ? ink : lane == 1 ? unused : u.bad;
             // Close reports keep their receipt times. Only stagger heads within the same lane.
             float head = y-7*d;
@@ -106,8 +185,8 @@ final class InspectorReceiptScale extends View implements Runnable {
                 if (lastUnused-x < 3.5f*d) head = y+8*d;
                 else { head = y+14*d; lastUnused = x; }
             }
-            float energy = ticking && age < 1750 && (android.os.Build.VERSION.SDK_INT < 26
-                    || android.animation.ValueAnimator.areAnimatorsEnabled()) ? 1-age/1750f : 0;
+            float energy = (ticking || (transition!=null && fraction<1)) && age < 1750 && motion()
+                    ? (1-age/1750f)*Math.max(0,1-2*fraction) : 0;
             if (energy > 0) {
                 c.save();
                 c.translate(x,head);
@@ -132,5 +211,40 @@ final class InspectorReceiptScale extends View implements Runnable {
             }
         }
         c.restore();
+    }
+
+    // In long recordings the stem height represents local report count, with a
+    // compressed scale so a short burst does not drown out quieter intervals.
+    private void dense(Canvas c, InspectorRecording.Capture data, long now, double window, float w, float y) {
+        int bins=Math.max(1,(int)(w/(4.2f*d)));
+        if (columns.length!=bins*3) columns=new int[bins*3];
+        else Arrays.fill(columns,0);
+        for (InspectorTrackReports.Entry e:data.reports) {
+            long age=now-e.received;
+            if (age<0 || age>window) continue;
+            int lane="accepted".equals(e.category) ? 0 : "discarded".equals(e.category) ? 1 : 2;
+            int index=Math.min(bins-1,(int)((1-age/window)*bins));
+            columns[3*index+lane]++;
+        }
+        for (int i=0;i<bins;i++) {
+            float x=6*d+w*(i+.5f)/bins;
+            for (int lane=0;lane<2;lane++) {
+                int n=columns[3*i+lane];
+                if (n==0) continue;
+                float extent=(float)Math.min(1,Math.log1p(n)/Math.log(32));
+                float height=(lane==0 ? -5-17*extent : 4+13*extent)*d;
+                line(c,x,y+Math.signum(height)*d*2,y+height,1.8f,lane==0 ? ink : unused);
+            }
+        }
+        float lastCross=Float.NEGATIVE_INFINITY;
+        for (int i=0;i<bins;i++) {
+            float x=6*d+w*(i+.5f)/bins;
+            if (columns[i*3+2]==0 || x-lastCross<9*d) continue;
+            lastCross=x;
+            paint.setColor(u.bad);
+            paint.setStrokeWidth(1.4f*d);
+            c.drawLine(x-1.9f*d,y-2.2f*d,x+1.9f*d,y+2.2f*d,paint);
+            c.drawLine(x-1.9f*d,y+2.2f*d,x+1.9f*d,y-2.2f*d,paint);
+        }
     }
 }

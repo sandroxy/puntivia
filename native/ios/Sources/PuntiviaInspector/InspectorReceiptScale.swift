@@ -1,15 +1,23 @@
 import UIKit
 
-/// A rolling minute of receipt time. Paused spans remain visible and never imply provider silence.
+/// Receipt time expands from the rolling minute to the full recording on finish. Paused spans remain visible and never imply provider silence.
 @MainActor final class InspectorReceiptScale: UIView {
     private let recording: InspectorRecording
     private let labels: [String]
     private let frozen: String
     private let ink = UIColor.themed(0x006878,0x9aeaf3)
     private var timer: Timer?
+    private let t: InspectorText
+    private var finalLabels = [String]()
+    private var link: CADisplayLink?
+    private var previousFrame: CFTimeInterval = 0
+    private var progress: CGFloat = 0
+    private var fraction: CGFloat = 0
+    private var displayed: UUID?
     private var lights = [CGGradient]()
 
     init(_ recording: InspectorRecording, _ t: InspectorText) {
+        self.t = t
         self.recording = recording
         frozen = t("recording_edge")
         labels = [t("recording_window"),"−45","−30","−15",t("recording_now")]
@@ -21,6 +29,59 @@ import UIKit
         contentMode = .redraw
     }
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    // Shift the ticks, not the entire view. All lanes and pause boundaries share this time axis.
+    func presentSummary(animate: Bool) {
+        guard recording.ended, let data = recording.capture else {
+            accessibilityValue = nil
+            displayed = nil
+            stopTransition()
+            fraction = 0
+            accessibilityLabel = t("recording_report_hint")
+            return
+        }
+        guard displayed != data.id else { return }
+        displayed = data.id
+        let start = Date(timeIntervalSince1970: Double(data.started)/1000)
+        let end = Date(timeIntervalSince1970: Double(data.frozen)/1000)
+        let crossDay = !Calendar.current.isDate(start,inSameDayAs:end)
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier:"en_US_POSIX")
+        formatter.dateFormat = crossDay ? "MM/dd HH:mm:ss" : "HH:mm:ss"
+        let seconds = max(0,data.frozen-data.started)/1000
+        let duration = String(format:"%02lld:%02lld:%02lld",seconds/3600,seconds/60%60,seconds%60)
+        finalLabels = [formatter.string(from:start),t("recording_entire")+"  "+duration,formatter.string(from:end)]
+        accessibilityLabel = t("recording_summary_hint")
+        accessibilityValue = finalLabels.joined(separator:", ")
+        stopTransition()
+        if animate, window != nil, !UIAccessibility.isReduceMotionEnabled {
+            fraction = 0
+            progress = 0
+            previousFrame = CACurrentMediaTime()
+            let link = CADisplayLink(target:self,selector:#selector(advance))
+            self.link = link
+            link.add(to:.main,forMode:.common)
+        }
+        setNeedsDisplay()
+    }
+
+    @objc private func advance() {
+        // The SDK can block the main thread while it fits the entire path.
+        // Keep the scale legible across that stall without changing any recorded time.
+        let now = CACurrentMediaTime()
+        let delta = min(now - previousFrame, 1.0/15.0)
+        previousFrame = now
+        progress = min(1,progress + delta/0.96)
+        fraction = progress*progress*(3-2*progress)
+        if progress >= 1 || UIAccessibility.isReduceMotionEnabled { stopTransition() }
+        setNeedsDisplay()
+    }
+
+    func stopTransition() {
+        link?.invalidate()
+        link = nil
+        fraction = displayed == nil ? 0 : 1
+    }
 
     func ticking(_ enabled: Bool) {
         if enabled && timer == nil {
@@ -38,7 +99,7 @@ import UIKit
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window == nil { ticking(false) }
+        if window == nil { ticking(false); stopTransition() }
     }
 
     override func traitCollectionDidChange(_ previous: UITraitCollection?) {
@@ -65,20 +126,38 @@ import UIKit
             c.strokePath()
         }
         line(6,y,width+6,y,0.8,grid)
+        let labelStyle: [NSAttributedString.Key:Any] = [.font:UIFont.monospacedDigitSystemFont(ofSize:10.5,weight:.medium),
+                                                       .foregroundColor:UIColor.pvSub]
+        let liveAlpha = max(0,1-fraction*3)
         for i in 0...60 {
             let x = 6 + width*CGFloat(i)/60
             let h: CGFloat = i%15 == 0 ? 6 : i%5 == 0 ? 3 : 1
             line(x,y-h,x,y+h,0.85,grid)
-            if i%15 == 0 {
-                let held = i == 60 && !recording.running && recording.state != .ready
+            if i%15 == 0, liveAlpha > 0 {
+                let held = i == 60 && !recording.running && !recording.ended && recording.state != .ready
                 let label = (held ? frozen : labels[i/15]) as NSString
-                let style: [NSAttributedString.Key:Any] = [.font: UIFont.systemFont(ofSize: 10.5),.foregroundColor: UIColor.pvSub]
+                let style = labelStyle
+                c.setAlpha(liveAlpha)
                 let w = label.size(withAttributes: style).width
                 label.draw(at: CGPoint(x: i == 0 ? 0 : i == 60 ? width+12-w : x-w/2,y:56),withAttributes:style)
+                c.setAlpha(1)
             }
         }
         guard let data = recording.capture else { return }
         let now = recording.running ? InspectorRecording.now : data.frozen
+        let span = CGFloat(max(1,data.frozen-data.started))
+        let window = fraction == 1 ? span : 60_000 * pow(span/60_000,fraction)
+        if fraction > 0.45, finalLabels.count == 3 {
+            c.setAlpha((fraction-0.45)/0.55)
+            let edge = (finalLabels[0] as NSString).size(withAttributes:labelStyle).width
+            for (i,label) in finalLabels.enumerated() {
+                let w = (label as NSString).size(withAttributes:labelStyle).width
+                if i == 1 && w+2*edge+16 > width+12 { continue }
+                let x = i == 0 ? 0 : i == 2 ? width+12-w : (width+12-w)/2
+                (label as NSString).draw(at:CGPoint(x:x,y:56),withAttributes:labelStyle)
+            }
+            c.setAlpha(1)
+        }
         let colors = [ink,UIColor.pvEtch,UIColor.pvBad]
         if lights.isEmpty {
             let alpha: CGFloat = traitCollection.userInterfaceStyle == .dark ? 0.65 : 0.37
@@ -87,9 +166,9 @@ import UIKit
                     color.withAlphaComponent(0).cgColor] as CFArray,locations:nil)
             }
         }
-        for span in data.pauses where span.upperBound >= now-60_000 && span.lowerBound <= now {
-            let left = 6 + width*max(0,1-CGFloat(now-span.lowerBound)/60_000)
-            let right = 6 + width*min(1,1-CGFloat(now-span.upperBound)/60_000)
+        for span in data.pauses where CGFloat(now-span.upperBound) <= window && span.lowerBound <= now {
+            let left = 6 + width*max(0,1-CGFloat(now-span.lowerBound)/window)
+            let right = 6 + width*min(1,1-CGFloat(now-span.upperBound)/window)
             UIColor.pvSub.withAlphaComponent(0.09).setFill()
             UIBezierPath(roundedRect: CGRect(x:left,y:y-16,width:right-left,height:32),cornerRadius:3).fill()
             if right-left >= 8 {
@@ -98,13 +177,49 @@ import UIKit
                 line(x+1.6,y-4,x+1.6,y+4,1.4,.pvSub)
             }
         }
+        if fraction > 0, CGFloat(data.reports.count) > width/3.5 {
+            // Stem height shows local report density. Compress the high end to keep quiet intervals legible.
+            let bins = max(1,Int(width/4.2))
+            var columns = [Int](repeating:0,count:3*bins)
+            for event in data.reports {
+                let age = CGFloat(now-event.received)
+                guard age >= 0, age <= window else { continue }
+                let lane = event.category == "accepted" ? 0 : event.category == "discarded" ? 1 : 2
+                let index = min(bins-1,Int((1-age/window)*CGFloat(bins)))
+                columns[3*index+lane] += 1
+            }
+            for i in 0..<bins {
+                let x = 6+width*(CGFloat(i)+0.5)/CGFloat(bins)
+                for lane in 0...1 {
+                    let n = columns[3*i+lane]
+                    guard n > 0 else { continue }
+                    let extent = min(1,log1p(CGFloat(n))/log(CGFloat(32)))
+                    let height = lane == 0 ? -5-17*extent : 4+13*extent
+                    line(x,y+(lane == 0 ? -2 : 2),x,y+height,1.8,colors[lane])
+                }
+            }
+            var lastCross = -CGFloat.infinity
+            for i in 0..<bins where columns[3*i+2] > 0 {
+                let x = 6+width*(CGFloat(i)+0.5)/CGFloat(bins)
+                if x-lastCross < 9 { continue }
+                lastCross = x
+                line(x-1.9,y-2.2,x+1.9,y+2.2,1.4,.pvBad)
+                line(x-1.9,y+2.2,x+1.9,y-2.2,1.4,.pvBad)
+            }
+            return
+        }
         var lastAccepted = CGFloat.infinity, lastUnused = CGFloat.infinity
-        for i in data.reports.indices.reversed() {
-            let event = data.reports[i], age = now-event.received
-            if age > 60_000 { break }
+        // Bound the number of painted stems by screen width. Never combine categories or mutate evidence.
+        var last = [CGFloat](repeating:.infinity,count:3)
+        let reports = data.reports
+        for i in reports.indices.reversed() {
+            let event = reports[i], age = now-event.received
+            if CGFloat(age) > window { if recording.ended { continue }; break }
             if age < 0 { continue }
-            let x = 6 + width*(1-CGFloat(age)/60_000)
+            let x = 6 + width*(1-CGFloat(age)/window)
             let lane = event.category == "accepted" ? 0 : event.category == "discarded" ? 1 : 2
+            if abs(last[lane]-x) < 2.8 { continue }
+            last[lane] = x
             let color = colors[lane]
             // Close reports keep their receipt times. Only stagger heads within the same lane.
             var head = y-7
@@ -115,7 +230,8 @@ import UIKit
                 if lastUnused-x < 3.5 { head = y+8 }
                 else { head = y+14; lastUnused = x }
             }
-            let energy = timer != nil && age < 1750 && !UIAccessibility.isReduceMotionEnabled ? 1-CGFloat(age)/1750 : 0
+            let energy = (timer != nil || link != nil) && age < 1750 && !UIAccessibility.isReduceMotionEnabled
+                ? (1-CGFloat(age)/1750)*max(0,1-fraction*2) : 0
             if energy > 0, lights.count == colors.count {
                 c.saveGState()
                 c.translateBy(x:x,y:head)

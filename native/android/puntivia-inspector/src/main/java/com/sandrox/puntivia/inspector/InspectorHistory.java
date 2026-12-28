@@ -176,7 +176,8 @@ final class InspectorHistory implements AutoCloseable {
             put(fields, "coordinateSystem", sample.coordinate.coordinateSystem.identifier);
         }
     }
-    private void append(ProviderObservation sample, ProviderConfiguration configuration, PuntiviaLocation.IndoorState indoor) {
+    static InspectorHistoryDatabase.Record snapshot(ProviderObservation sample, ProviderConfiguration configuration,
+                                                    PuntiviaLocation.IndoorState indoor, String task) {
         Map<String,String> fields = new LinkedHashMap<>(), arguments = new LinkedHashMap<>(), actual = new LinkedHashMap<>();
         observationFields(fields, sample);
         put(fields, "indoorState", indoor.name().toLowerCase(java.util.Locale.ROOT));
@@ -188,11 +189,14 @@ final class InspectorHistory implements AutoCloseable {
             configuration.arguments.forEach((key, value) -> arguments.put(key.name(), value));
             configuration.values.forEach((key, value) -> actual.put(key.name(), value));
         }
-        if (taskForObservation != null)
-            put(fields, "backgroundTaskID", taskForObservation.task(sample, configuration));
+        put(fields, "backgroundTaskID", task);
         InspectorHistorySnapshot.sample(fields,sample,SESSION);
-        InspectorHistoryDatabase.Record record = new InspectorHistoryDatabase.Record(
+        return new InspectorHistoryDatabase.Record(
                 SESSION + ":" + sample.attempt + ":" + sample.sequence, sample.receivedAtMs, sample.outcome, fields, arguments, actual);
+    }
+    private void append(ProviderObservation sample, ProviderConfiguration configuration, PuntiviaLocation.IndoorState indoor) {
+        String task = taskForObservation == null ? null : taskForObservation.task(sample, configuration);
+        InspectorHistoryDatabase.Record record = snapshot(sample,configuration,indoor,task);
         if(sample.details!=null&&sample.details.supplement()!=null&&!sample.details.supplement().extras.isEmpty()){
             transientExtras.put(record.id,sample.details.supplement().extras);
             while(transientExtras.size()>8)transientExtras.remove(transientExtras.keySet().iterator().next());

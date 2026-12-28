@@ -5,11 +5,17 @@ import PuntiviaLocation
 
 /// One foreground recording can own several watches. No controller, camera or view is retained here.
 @MainActor final class InspectorRecording: ObservableObject {
-    enum State { case ready, running, paused, background, failed, full, ended }
-    static let limit = 10_000
+    enum State { case ready, running, paused, background, failed, full, ended, interrupted }
+    nonisolated static let limit = 10_000
 
     final class Capture {
-        let id = UUID()
+        let id: UUID
+        var name: String?
+        private(set) var lastEvent: InspectorRecordingArchive.Kind?
+        private(set) var started: Int64 = 0, openedWall: Int64 = 0
+        private(set) var pauseCount = 0
+        private var paused = false
+        var sections: Int { reader.sections(in:path) }
         private(set) var path = [InspectorTrack.Vertex]()
         var reports: [InspectorTrackReports.Entry] { reader.entries }
         private var reader: InspectorTrack.Reader
@@ -20,11 +26,41 @@ import PuntiviaLocation
         private(set) var latest: InspectorTrackReports.Entry?
         private var staleAfter: Int?
 
-        init(capacity: Int) throws { reader = try InspectorTrack.Reader(capacity: capacity) }
+        init(capacity: Int, id: UUID = UUID()) throws {
+            self.id = id
+            reader = try InspectorTrack.Reader(capacity: capacity)
+        }
+
+        func restore(_ event: InspectorRecordingArchive.Event) throws {
+            switch event.kind {
+            case .open: begin(0,wall:event.wall,timeout:nil)
+            case .report:
+                guard let row = event.row else { throw CocoaError(.fileReadCorruptFile) }
+                try append(row)
+            default: mark(event.kind,wall:event.wall)
+            }
+            accumulated = TimeInterval(event.active)/1000
+            frozen = event.wall
+            lastEvent = event.kind
+        }
+
+        func mark(_ kind: InspectorRecordingArchive.Kind, wall: Int64) {
+            if kind == .end || kind == .full {
+                if paused, wall > frozen { pauses.append(frozen...wall) }
+                paused = false
+            } else if !paused {
+                if kind != .failure { pauseCount += 1 }
+                paused = true
+            }
+            frozen = wall
+            lastEvent = kind
+        }
 
         func begin(_ now: TimeInterval, wall: Int64, timeout: Int?) {
+            openedWall = wall
+            if started == 0 { started = wall }
+            paused = false
             if frozen != 0, wall > frozen {
-                pauses.removeAll { $0.upperBound < wall-60_000 }
                 pauses.append(frozen...wall)
             }
             since = reports.count
@@ -67,29 +103,112 @@ import PuntiviaLocation
         return capture.accumulated + (running ? max(0, ProcessInfo.processInfo.systemUptime - capture.opened) : 0)
     }
 
+    let persistent: Bool
+    private var writer: InspectorRecordingWriter?
+    private var loaded = false
+    private var pendingName: String?
+    var renameFailed: Bool { storageError != nil && pendingName != nil }
+    private(set) var storageError: Error?
+    private(set) var loading = false, saving = false, nearLimit = false
+    var ended: Bool { state == .ended || state == .full || state == .interrupted }
+
+    init(persistent: Bool = false) { self.persistent = persistent }
+
+    func prepare() {
+        guard !loaded, !loading else { return }
+        loading = true
+        storageError = nil
+        if writer == nil {
+            let dir = FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask).first!
+            writer = InspectorRecordingWriter(persistent ? dir.appendingPathComponent("Puntivia/Recordings/archive.sqlite") : nil,self)
+        }
+        writer?.latest()
+        notifyStatus()
+    }
+
+    private func notifyStatus() {
+        objectWillChange.send()
+        changed?()
+    }
+
+    func loaded(_ source: InspectorRecordingWriter, _ result: Capture?, _ near: Bool, _ failure: Error?) {
+        guard source === writer else { return }
+        loading = false
+        loaded = failure == nil
+        storageError = failure
+        nearLimit = near
+        if let result {
+            capture = result
+            state = result.lastEvent == .end ? .ended : result.lastEvent == .full ? .full : .interrupted
+        }
+        notifyStatus()
+    }
+
+    func written(_ source: InspectorRecordingWriter, _ id: UUID, _ near: Bool, _ finished: Bool, _ failure: Error?) {
+        guard writer === source, capture?.id == id else { return }
+        if finished || failure != nil { saving = false }
+        storageError = failure
+        nearLimit = near
+        if failure != nil, !ended { stop(.ended) }
+        else { notifyStatus() }
+    }
+
+    func rename(_ name: String) {
+        let title = name.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard ended, let capture, !saving, !title.isEmpty, storageError == nil || pendingName != nil else { return }
+        saving = true
+        pendingName = title
+        storageError = nil
+        writer?.rename(capture.id,title)
+        notifyStatus()
+    }
+
+    func renamed(_ source: InspectorRecordingWriter, _ id: UUID, _ title: String, _ failure: Error?) {
+        guard writer === source, capture?.id == id else { return }
+        if failure == nil { capture?.name = title; pendingName = nil }
+        saving = false
+        storageError = failure
+        notifyStatus()
+    }
+
+    func retryStorage() {
+        if !loaded { prepare() }
+        else if let pendingName { rename(pendingName) }
+        else if let capture {
+            saving = true
+            storageError = nil
+            writer?.retry(capture.id)
+            notifyStatus()
+        }
+    }
+
+    func newRecording() {
+        guard ended, !saving, storageError == nil else { return }
+        capture = nil
+        state = .ready
+        error = nil
+        notifyStatus()
+    }
+
     func start(_ runtime: PuntiviaLocation, policy: InspectorRequestPolicy) {
-        guard !running else { return }
+        guard loaded, !running, !ended, !saving, storageError == nil else { return }
         generation += 1
         let token = generation
         error = nil
         do {
-            if capture == nil || state == .ended || state == .full { capture = try Capture(capacity: Self.limit) }
+            if capture == nil { capture = try Capture(capacity: Self.limit) }
             guard let capture else { return }
             capture.begin(ProcessInfo.processInfo.systemUptime, wall: Self.now, timeout: policy.staleAfterMs)
             state = .running
-            observer = runtime.observeProviderObservations { [weak self] sample, _ in
+            observer = runtime.observeProviderObservations { [weak self, weak runtime] sample, configuration in
                 guard let self, self.generation == token, let request = self.watch?.requestID,
                       sample.requestIDs.contains(request) else { return }
-                var fields = InspectorHistory.observationFields(sample)
-                let session = InspectorHistory.session
-                fields["session"] = session
-                fields["speedMetersPerSecond"] = sample.details?.speedMetersPerSecond.map(String.init(describing:))
-                let row = InspectorHistoryRecord(id: "\(session):\(sample.attempt):\(sample.sequence)",
-                    receivedAtMs: Int64(sample.receivedAt.timeIntervalSince1970 * 1000), outcome: sample.outcome,
-                    fields: fields, arguments: [:], actual: [:])
+                let indoor = runtime.map { $0.indoorRequested ? "indoorRequested" : $0.indoorAvailability }
+                let row = InspectorHistory.snapshot(sample,configuration,indoorState:indoor)
                 do {
                     let waiting = capture.latest == nil
                     try capture.append(row)
+                    self.writer?.submit(capture.id,.init(.report,row.receivedAtMs,Int64(self.elapsed*1000),row))
                     if waiting, capture.latest != nil { self.objectWillChange.send() }
                     if capture.reports.count >= Self.limit { self.stop(.full) }
                     else { self.changed?() }
@@ -102,19 +221,52 @@ import PuntiviaLocation
                 }
             }
             guard watch?.requestID != nil else { throw LocationProblem("invalidRequest", stage: "recording") }
+            openSpan(policy)
             changed?()
-        } catch { fail(token, error) }
+        } catch {
+            guard running else { self.error = error; notifyStatus(); return }
+            openSpan(policy)
+            fail(token, error)
+        }
+    }
+
+    private func openSpan(_ policy: InspectorRequestPolicy) {
+        guard let capture else { return }
+        var fields = ["session": InspectorHistory.session, "firstFixTimeoutMs": String(policy.firstFixTimeoutMs)]
+        if let stale = policy.staleAfterMs { fields["staleAfterMs"] = String(stale) }
+        if let request = watch?.requestID { fields["request"] = "\(InspectorHistory.session):request:\(request)" }
+        let config = watch?.configuration
+        let row = InspectorHistoryRecord(id:capture.id.uuidString,receivedAtMs:capture.openedWall,outcome:"open",
+            fields:fields,arguments:config?.arguments ?? [:],actual:config?.values ?? [:])
+        writer?.submit(capture.id,.init(.open,capture.openedWall,Int64(capture.accumulated*1000),row))
     }
 
     private func fail(_ token: Int, _ problem: Error) {
-        guard generation == token else { return }
+        guard generation == token, running else { return }
         error = problem
         stop(.failed)
     }
 
     func stop(_ next: State) {
-        guard running || next == .ended || next == .failed else { return }
-        if running { capture?.pause(ProcessInfo.processInfo.systemUptime, wall: Self.now) }
+        guard let capture, !ended, state != .ready, running || next == .ended else { return }
+        let wall = Self.now
+        if running { capture.pause(ProcessInfo.processInfo.systemUptime,wall:wall) }
+        let kind: InspectorRecordingArchive.Kind = next == .ended ? .end : next == .full ? .full :
+            next == .failed ? .failure : next == .background ? .background : .pause
+        capture.mark(kind,wall:wall)
+        var row: InspectorHistoryRecord?
+        if next == .failed, let error {
+            var fields = [String:String]()
+            if let issue = error as? LocationProblem {
+                fields["stage"] = issue.stage
+                fields["nativeDomain"] = issue.nativeDomain
+                fields["nativeCode"] = issue.nativeCode.map(String.init(describing:))
+            }
+            row = InspectorHistoryRecord(id:capture.id.uuidString,receivedAtMs:wall,
+                outcome:(error as? LocationProblem)?.code ?? error.localizedDescription,fields:fields,arguments:[:],actual:[:])
+        }
+        saving = (next == .ended || next == .full) && storageError == nil
+        writer?.submit(capture.id,.init(kind,wall,Int64(capture.accumulated*1000),row))
         generation += 1
         state = next
         release()
@@ -124,6 +276,14 @@ import PuntiviaLocation
     func clear() {
         generation += 1
         release()
+        writer?.release(capture?.id)
+        writer = nil
+        loading = false
+        loaded = false
+        nearLimit = false
+        saving = false
+        storageError = nil
+        pendingName = nil
         capture = nil
         error = nil
         state = .ready

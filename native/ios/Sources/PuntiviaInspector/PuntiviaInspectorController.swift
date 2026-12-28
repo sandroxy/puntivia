@@ -56,7 +56,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     public override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .allButUpsideDown }
     let configurationEditor = InspectorConfigurationEditor()
     let mapPreferences: InspectorMapPreferences
-    let recording = InspectorRecording()
+    let recording: InspectorRecording
     let requestPolicy = InspectorRequestPolicy()
     let drawings = InspectorDrawing()
     lazy var fences = InspectorGeofences(owner: self)
@@ -111,6 +111,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         self.requestAccess = requestAccess
         let environment = displayEnvironment ?? InspectorDisplayEnvironment(language: { locale })
         display = InspectorDisplay(embedded: mapHost == nil || displayEnvironment != nil, source: environment)
+        recording = InspectorRecording(persistent: mapHost != nil && displayEnvironment == nil)
         history = InspectorHistory(runtime: runtime, persistent: mapHost != nil && displayEnvironment == nil)
         mapPreferences = InspectorMapPreferences(persistent: mapHost != nil && displayEnvironment == nil)
         self.copy = InspectorText(locale: display.locale)

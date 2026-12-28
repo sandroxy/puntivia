@@ -24,6 +24,17 @@ public final class InspectorRecordingTest {
         review.accept(row);
     }
 
+    @Test public void repeatedTimestampIsNotAnInterval() {
+        data.begin(100,500,null);
+        append(1,"fixAccepted",120,500L,null);
+        append(2,"fixAccepted",120,500L,null);
+        assertEquals(0,data.sections());
+        assertNull(data.distance());
+        append(3,"fixAccepted",120,600L,null);
+        assertEquals(1,data.sections());
+        assertEquals(0,data.distance(),0);
+    }
+
     @Test public void reportsAndWatchSpansHaveDifferentBoundaries() {
         data.begin(100,500,1000L);
         append(1,"fixAccepted",120,500L,null);
@@ -51,6 +62,7 @@ public final class InspectorRecordingTest {
         assertEquals(1,data.discarded);
         assertEquals(1,data.errors);
         assertEquals(5,data.path.size());
+        assertEquals(review.finish().sections,data.sections());
         assertEquals(review.finish().distanceMeters,data.distance(),1e-6);
         assertTrue(data.distance()>9 && data.distance()<10);
     }

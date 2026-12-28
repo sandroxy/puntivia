@@ -64,6 +64,60 @@ public final class InspectorWorkspaceLayoutTest {
         assertNull(InspectorAddressLines.region("Yorkshire", null, "York", null, null));
         assertNull(InspectorAddressLines.region("西藏中路18号", null, null, null, null));
     }
+    @Test public void recordingSummaryPreservesCountsAtCompactWidths() {
+        try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
+            Host host = lifecycle.get();
+            InspectorViews original = host.ui;
+            InspectorRecording.Capture data = host.recording.capture;
+            data.begin(0,1_000,null);
+            for (int i=1;i<=InspectorRecording.LIMIT;i++) {
+                var fields = new java.util.HashMap<String,String>();
+                fields.put("session","watch");
+                fields.put("attempt","1");
+                fields.put("sequence",String.valueOf(i));
+                fields.put("coordinateSystem","wgs84");
+                fields.put("latitude","0");
+                fields.put("longitude","0");
+                String outcome = i%29==0 ? "providerUnavailable" : i%5==1 ? "sampleOutOfOrder" : "fixAccepted";
+                data.append(new InspectorHistoryDatabase.Record("r"+i,i*1000L,outcome,
+                        fields,Collections.emptyMap(),Collections.emptyMap()),false);
+            }
+            data.pause(10_000_000,10_001_000);
+            host.recording.state = InspectorRecording.State.FULL;
+            for (var locale : new java.util.Locale[]{java.util.Locale.ENGLISH,java.util.Locale.SIMPLIFIED_CHINESE}) {
+                var config = new android.content.res.Configuration();
+                config.setLocale(locale);
+                config.fontScale = 1.5f;
+                host.ui = new InspectorViews(host.createConfigurationContext(config),original.accent);
+                var screen = new InspectorRecordingScreen(host);
+                screen.render();
+                for (int width : new int[]{320,390}) {
+                    View frame = screen.frame;
+                    for (int pass=0;pass<2;pass++) {
+                        frame.measure(View.MeasureSpec.makeMeasureSpec(host.ui.dp(width),View.MeasureSpec.EXACTLY),
+                                View.MeasureSpec.makeMeasureSpec(host.ui.dp(800),View.MeasureSpec.EXACTLY));
+                        frame.layout(0,0,frame.getMeasuredWidth(),frame.getMeasuredHeight());
+                    }
+                    ViewGroup counts = (ViewGroup)frame.findViewWithTag("puntivia.recordingAccepted").getParent();
+                    int visible = 0;
+                    for (int i=0;i<counts.getChildCount();i++) {
+                        TextView item = (TextView)counts.getChildAt(i);
+                        if (item.getVisibility()!=View.VISIBLE) continue;
+                        visible++;
+                        String text = item.getText().toString();
+                        int space = item.getWidth()-item.getCompoundPaddingLeft()-item.getCompoundPaddingRight();
+                        assertTrue(text+" at "+width,item.getPaint().measureText(text)<=space+1);
+                    }
+                    assertEquals(3,visible);
+                    for (String id : new String[]{"Rename","Primary","New"}) {
+                        assertTrue(id,frame.findViewWithTag("puntivia.recording"+id).getHeight()>=host.ui.dp(44));
+                    }
+                }
+            }
+            host.ui = original;
+        }
+    }
+
     @Test public void trackReadoutKeepsRecordingPrecisionWhilePlayingAndSeeking() {
         try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
             InspectorViews ui = lifecycle.get().ui;

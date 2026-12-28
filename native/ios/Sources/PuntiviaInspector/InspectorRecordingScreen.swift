@@ -6,10 +6,11 @@ import PuntiviaLocation
     static func open(_ screen: InspectorToolsScreen) {
         let owner = screen.owner
         guard screen.presentedViewController == nil else { return }
-        guard owner.runtime.hasConsent, owner.recording.state != .ready || owner.ready else {
+        guard owner.runtime.hasConsent else {
             owner.accessAction()
             return
         }
+        owner.recording.prepare()
         let controller = InspectorRecordingScreen(owner)
         controller.modalPresentationStyle = .fullScreen
         controller.overrideUserInterfaceStyle = owner.display.appearance
@@ -18,6 +19,10 @@ import PuntiviaLocation
     }
 
     static func status(_ model: InspectorRecording) -> String {
+        if model.loading { return "recording_loading" }
+        if model.saving { return "recording_saving" }
+        if model.renameFailed { return "recording_rename_failed" }
+        if model.storageError != nil { return model.ended ? "recording_storage_failed" : "recording_load_failed" }
         switch model.state {
         case .ready: return "recording_ready"
         case .running: return model.capture?.latest == nil ? "recording_waiting" : "recording_running"
@@ -25,10 +30,12 @@ import PuntiviaLocation
         case .background: return "recording_background"
         case .failed: return "recording_failed"
         case .full: return "recording_full"
-        case .ended: return "recording_ended"
+        case .interrupted: return "recording_interrupted"
+        case .ended: return model.persistent ? "recording_saved" : "recording_held"
         }
     }
 
+    private weak var owner: PuntiviaInspectorController?
     private let runtime: PuntiviaLocation
     private let policy: InspectorRequestPolicy
     private let t: InspectorText
@@ -40,11 +47,14 @@ import PuntiviaLocation
     private var withdrawal, compass: Subscription?
     private var timer: Timer?
     private var visible = false, following = true, showingEnd = false
-    private var ended: Bool { recording.state == .ended || recording.state == .full }
+    private var ended: Bool { recording.ended }
+    private var hasLiveFrame = false
     private let titleChip = UILabel(), mapError = UILabel(), state = UILabel(), age = UILabel()
     private let clock = UILabel(), distance = UILabel(), timeTitle = UILabel(), lengthTitle = UILabel()
     private let total = UILabel(), accepted = UILabel(), discarded = UILabel(), errors = UILabel()
     private let accuracy = UILabel(), speed = UILabel(), source = UILabel()
+    private let nameLabel = UILabel(), name = UILabel()
+    private lazy var rename = icon("Rename","recording_rename","pencil") { $0.editName() }
     private let metrics = [UILabel(),UILabel(),UILabel()]
     private lazy var back = icon("Back","back","chevron.down") { $0.dismiss(animated:true) }
     private lazy var full = icon("Overview","track_full","viewfinder") { $0.follow(false); $0.surface.overview() }
@@ -53,6 +63,7 @@ import PuntiviaLocation
     private let finish = InspectorActionButton(primary:false,onFace:true)
 
     private init(_ owner: PuntiviaInspectorController) {
+        self.owner = owner
         runtime = owner.runtime
         policy = owner.requestPolicy
         t = owner.copy
@@ -130,6 +141,17 @@ import PuntiviaLocation
         for label in [discarded,metrics[1],speed] { label.textAlignment = .center }
         for (i,key) in ["accuracy","speed","source"].enumerated() { metrics[i].text = t("recording_"+key) }
         panel.addSubview(scale)
+        nameLabel.font = InspectorStyle.text(11,.semibold)
+        nameLabel.text = t("recording_name")
+        nameLabel.textColor = .pvEtch
+        name.font = InspectorStyle.text(17,.semibold)
+        name.textColor = .pvInk
+        name.accessibilityIdentifier = "puntivia.recordingName"
+        name.lineBreakMode = .byTruncatingTail
+        name.isUserInteractionEnabled = true
+        name.addGestureRecognizer(UITapGestureRecognizer(target:self,action:#selector(editName)))
+        rename.layer.cornerRadius = 12
+        for item in [nameLabel,name,rename] { panel.addSubview(item) }
         for button in [primary,finish] {
             button.contentEdgeInsets = .init(top:0,left:6,bottom:0,right:6)
             button.layer.cornerRadius = 12
@@ -140,8 +162,11 @@ import PuntiviaLocation
         primary.accessibilityIdentifier = "puntivia.recordingPrimary"
         finish.accessibilityIdentifier = "puntivia.recordingFinish"
         primary.addAction(UIAction { [weak self] _ in self?.activate() },for:.touchUpInside)
-        finish.setTitle(t("recording_stop"),for:.normal)
-        finish.addAction(UIAction { [weak self] _ in self?.confirm(replace:false) },for:.touchUpInside)
+        finish.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            if self.ended { self.follow(true); self.recording.newRecording() }
+            else { self.confirm() }
+        },for:.touchUpInside)
         NotificationCenter.default.addObserver(self,selector:#selector(suspend),name:UIApplication.willResignActiveNotification,object:nil)
         NotificationCenter.default.addObserver(self,selector:#selector(resume),name:UIApplication.didBecomeActiveNotification,object:nil)
         render()
@@ -183,12 +208,16 @@ import PuntiviaLocation
         row([state,age],0,22,[1,1.18])
         row([timeTitle,lengthTitle],22,21,[1,1])
         row([clock,distance],43,43,[1.52,1])
-        row([total,accepted,discarded,errors],86,26,[0.6,1.22,1.18,1])
+        if total.isHidden { row([accepted,discarded,errors],86,26,[1.32,1.2,1.05]) }
+        else { row([total,accepted,discarded,errors],86,26,[0.6,1.32,1.2,1.05]) }
         accepted.frame.size.width -= 3
         discarded.frame = discarded.frame.insetBy(dx:3,dy:0)
         scale.frame = CGRect(x:0,y:y+112,width:width,height:72)
         row(metrics,189,19,[1,1.12,1.16])
         row([accuracy,speed,source],208,23,[1,1.12,1.16])
+        nameLabel.frame = CGRect(x:17,y:y+191,width:w-54,height:18)
+        name.frame = CGRect(x:17,y:y+209,width:w-54,height:27)
+        rename.frame = CGRect(x:width-61,y:y+192,width:44,height:44)
         primary.frame = CGRect(x:17,y:y+248,width:finish.isHidden ? w : (w-10)*0.6,height:48)
         finish.frame = CGRect(x:primary.frame.maxX+10,y:y+248,width:(w-10)*0.4,height:48)
     }
@@ -204,7 +233,7 @@ import PuntiviaLocation
             } catch { dismiss(animated:true); return }
             recording.changed = { [weak self] in self?.render() }
             surface.open()
-            follow(true)
+            follow(!ended)
         }
         resume()
     }
@@ -219,6 +248,7 @@ import PuntiviaLocation
     }
     @objc private func suspend() {
         visible = false
+        scale.stopTransition()
         stopTimers()
         surface.disappear()
     }
@@ -256,32 +286,83 @@ import PuntiviaLocation
         target.accessibilityTraits = enabled ? [.button,.selected] : .button
     }
     private func activate() {
-        if recording.running { recording.stop(.paused) }
-        else if ended { confirm(replace:true) }
-        else { recording.start(runtime,policy:policy) }
+        if recording.storageError != nil { recording.retryStorage() }
+        else if recording.running { recording.stop(.paused) }
+        else if ended { dismiss(animated:true) }
+        // The full-screen map suspends the presenting controller and clears its
+        // service cache. The watch checks the actual service off the main thread.
+        else if runtime.hasConsent, runtime.accessKey != nil, owner?.authorized == true {
+            recording.start(runtime,policy:policy)
+        }
+        else { dismiss(animated:true) { [weak owner] in owner?.accessAction() } }
     }
-    private func confirm(replace: Bool) {
-        let key = replace ? "recording_replace" : "recording_end"
-        let alert = UIAlertController(title:t(key+"_title"),message:t(key+"_body"),preferredStyle:.alert)
+
+    private func confirm() {
+        let message = t(recording.persistent ? "recording_end_body" : "recording_embedded_end")
+        let alert = UIAlertController(title:t("recording_end_title"),message:message,preferredStyle:.alert)
         alert.addAction(UIAlertAction(title:t("cancel"),style:.cancel))
-        alert.addAction(UIAlertAction(title:t(replace ? "recording_start" : "recording_stop"),style:.default) { [weak self] _ in
-            guard let self else { return }
-            if replace { self.follow(true); self.recording.start(self.runtime,policy:self.policy) }
-            else { self.recording.stop(.ended) }
+        alert.addAction(UIAlertAction(title:t("recording_stop"),style:.default) { [weak self] _ in
+            self?.recording.stop(.ended)
         })
+        present(alert,animated:true)
+    }
+
+    private func title(for data: InspectorRecording.Capture) -> String {
+        if let title = data.name { return title }
+        let formatter = DateFormatter()
+        formatter.locale = t.locale
+        formatter.dateFormat = t.usesChineseLabels ? "yyyy年M月d日  HH:mm" : "MMM d, yyyy  HH:mm"
+        return formatter.string(from:Date(timeIntervalSince1970:Double(data.started)/1000))
+    }
+
+    @objc private func editName() {
+        guard rename.isEnabled, let data = recording.capture, ended else { return }
+        let id = data.id
+        let alert = UIAlertController(title:t("recording_rename"),message:nil,preferredStyle:.alert)
+        alert.addTextField { [weak self] field in
+            field.text = self?.name.text
+            field.accessibilityIdentifier = "puntivia.recordingInput"
+            field.clearButtonMode = .whileEditing
+        }
+        guard let field = alert.textFields?.first else { return }
+        let save = UIAlertAction(title:t("save"),style:.default) { [weak self,weak field] _ in
+            guard let self, self.recording.capture?.id == id, let value = field?.text else { return }
+            self.recording.rename(value)
+        }
+        field.addAction(UIAction { [weak save,weak field] _ in
+            let text = (field?.text ?? "").trimmingCharacters(in:.whitespacesAndNewlines)
+            save?.isEnabled = !text.isEmpty && text.utf16.count <= 80
+        },for:.editingChanged)
+        alert.addAction(UIAlertAction(title:t("cancel"),style:.cancel))
+        alert.addAction(save)
         present(alert,animated:true)
     }
 
     private func render() {
         let data = recording.capture, mode = recording.state
+        let blocked = recording.storageError != nil
+        let busy = recording.loading || recording.saving
+        let saved = ended && !blocked && !busy
         state.text = "●  " + t(Self.status(recording))
-        state.textColor = mode == .failed ? .pvBad : recording.running ? .pvSuccess : .pvSub
-        let key = ended ? "replace" : mode == .ready ? "start" : mode == .failed ? "retry" : recording.running ? "pause" : "resume"
+        state.textColor = mode == .failed || blocked ? .pvBad :
+            mode == .interrupted || mode == .full ? .pvEtch : recording.running || saved ? .pvSuccess : .pvSub
+        titleChip.text = t(ended ? "recording_summary" : "recording_title")
+        let key = blocked ? "retry" : ended ? "done" : mode == .ready ? "start" :
+            mode == .failed ? "retry" : recording.running ? "pause" : "resume"
         primary.setTitle(t("recording_"+key),for:.normal)
-        finish.isHidden = ended || mode == .ready
+        primary.isEnabled = !busy
+        finish.isHidden = mode == .ready || blocked
+        finish.isEnabled = !busy
+        finish.accessibilityIdentifier = ended ? "puntivia.recordingNew" : "puntivia.recordingFinish"
+        finish.setTitle(t(ended ? "recording_new" : "recording_stop"),for:.normal)
+        for item in metrics + [accuracy,speed,source] { item.isHidden = ended }
+        for item in [nameLabel,name,rename] { item.isHidden = !ended }
+        rename.isEnabled = saved || recording.renameFailed
+        if ended, let data { name.text = title(for:data) }
         full.isHidden = data?.path.isEmpty != false
         target.isHidden = ended || full.isHidden
         distance.text = data?.path.last?.distance.map(t.distance) ?? "—"
+        total.isHidden = (data?.reports.count ?? 0) >= 100
         accepted.text = "↑ " + t("recording_accepted") + "  " + String(data?.path.count ?? 0)
         discarded.text = "↓ " + t("recording_discarded") + "  " + String(data?.discarded ?? 0)
         errors.text = "× " + t("recording_errors") + "  " + String(data?.errors ?? 0)
@@ -292,6 +373,8 @@ import PuntiviaLocation
         source.text = fix.map { InspectorTrackSourcePlot.name(InspectorTrackSources.label($0.source),t) } ?? "—"
         view.setNeedsLayout()
         guard visible else { return }
+        scale.presentSummary(animate:hasLiveFrame && !showingEnd)
+        hasLiveFrame = mode != .ready && !ended
         if recording.running {
             scale.ticking(true)
             if timer == nil {
@@ -311,8 +394,13 @@ import PuntiviaLocation
         let data = recording.capture, seconds = Int(recording.elapsed)
         let fresh = recording.running && data?.fresh(InspectorRecording.now) == true
         clock.text = String(format:"%02d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60)
-        if recording.state == .ready { age.text = t("recording_scope") }
-        else if ended { age.text = t("recording_held") }
+        if let error = recording.storageError { age.text = error.localizedDescription }
+        else if recording.nearLimit { age.text = t("recording_near_limit") }
+        else if recording.state == .ready { age.text = t("recording_scope") }
+        else if recording.state == .interrupted { age.text = t("recording_cutoff") }
+        else if ended, let data {
+            age.text = String(format:t("recording_segments"),data.sections,data.pauseCount)
+        }
         else if let error = recording.error { age.text = (error as? LocationProblem).map(t.problem) ?? error.localizedDescription }
         else if let fix = data?.latest {
             let stamp = fix.sampled ?? fix.received

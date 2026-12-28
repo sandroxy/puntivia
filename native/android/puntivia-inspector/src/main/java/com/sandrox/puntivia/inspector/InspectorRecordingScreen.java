@@ -16,20 +16,23 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
     private final InspectorRecording recording;
     final InspectorTrackMap surface;
     private final InspectorReceiptScale scale;
-    private final ImageView follow, full;
+    private final ImageView follow, full, rename;
+    private final TextView title, name, total;
+    private final LinearLayout metrics, identity;
     private final TextView state, age, clock, distance, accuracy, speed, source, accepted, discarded, errors, mapError;
     private final InspectorActionButton primary, finish;
     private Subscription withdrawal, compass;
     private InspectorDialog confirm;
     boolean following;
-    private boolean visible, showingEnd;
+    private boolean visible, showingEnd, hasLiveFrame;
 
     static void open(PuntiviaInspectorActivity host, InspectorTrackMap.Camera camera, boolean following) {
         if (host.recordingScreen != null) return;
-        if (!host.runtime.hasConsent() || (host.recording.state == State.READY && !host.ready())) {
+        if (!host.runtime.hasConsent()) {
             host.accessAction();
             return;
         }
+        host.recording.prepare();
         InspectorRecordingScreen screen = new InspectorRecordingScreen(host);
         host.recordingScreen = screen;
         screen.show();
@@ -41,6 +44,10 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
     }
 
     static int status(InspectorRecording model) {
+        if (model.loading) return pv_recording_loading;
+        if (model.saving) return pv_recording_saving;
+        if (model.renameFailed()) return pv_recording_rename_failed;
+        if (model.storageError!=null) return model.ended() ? pv_recording_storage_failed : pv_recording_load_failed;
         switch (model.state) {
             case READY: return pv_recording_ready;
             case RUNNING: return model.capture.latest == null ? pv_recording_waiting : pv_recording_running;
@@ -48,12 +55,13 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
             case BACKGROUND: return pv_recording_background;
             case FAILED: return pv_recording_failed;
             case FULL: return pv_recording_full;
-            case ENDED: return pv_recording_ended;
+            case INTERRUPTED: return pv_recording_interrupted;
+            case ENDED: return model.persistent ? pv_recording_saved : pv_recording_held;
             default: throw new AssertionError(model.state);
         }
     }
 
-    private InspectorRecordingScreen(PuntiviaInspectorActivity host) {
+    InspectorRecordingScreen(PuntiviaInspectorActivity host) {
         super(host,"puntivia.recording");
         recording = host.recording;
         mapError = u.text(13,u.bad,true);
@@ -72,7 +80,7 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         full = icon(area,"recordingOverview",pv_track_full,R.drawable.pv_track_full,Gravity.TOP|Gravity.RIGHT,this::overview);
         follow = icon(area,"recordingFollow",pv_recording_follow,R.drawable.pv_track_follow,Gravity.BOTTOM|Gravity.RIGHT,
                 () -> follow(!following));
-        TextView title = label(15,u.ink,true,Gravity.CENTER);
+        title = label(15,u.ink,true,Gravity.CENTER);
         title.setText(u.s(pv_recording_title));
         title.setBackground(u.shape(u.pane,20,false));
         title.setPadding(u.dp(14),0,u.dp(14),0);
@@ -119,24 +127,54 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         distance = cell(readings,25,u.ink,false,Gravity.RIGHT,1);
         distance.setTypeface(u.numericSerif);
         LinearLayout counts = row(content,26);
-        cell(counts,11,u.sub,false,Gravity.LEFT,.6f).setText(pv_recording_total);
-        accepted = cell(counts,12,u.dark ? 0xff9aeaf3 : 0xff006878,true,Gravity.LEFT,1.22f);
+        total = cell(counts,11,u.sub,false,Gravity.LEFT,.6f);
+        total.setText(pv_recording_total);
+        accepted = cell(counts,12,u.dark ? 0xff9aeaf3 : 0xff006878,true,Gravity.LEFT,1.32f);
         accepted.setPadding(0,0,u.dp(3),0);
         accepted.setTag("puntivia.recordingAccepted");
-        discarded = cell(counts,12,InspectorOptics.etch(u),true,Gravity.CENTER,1.18f);
+        discarded = cell(counts,12,InspectorOptics.etch(u),true,Gravity.CENTER,1.2f);
         discarded.setPadding(u.dp(3),0,u.dp(3),0);
-        errors = cell(counts,12,u.sub,true,Gravity.RIGHT,1);
+        errors = cell(counts,12,u.sub,true,Gravity.RIGHT,1.05f);
         scale = new InspectorReceiptScale(u,recording);
         content.addView(scale,new LinearLayout.LayoutParams(-1,u.dp(72)));
-        LinearLayout metrics = row(content,53);
+        metrics = row(content,53);
         accuracy = metric(metrics,pv_recording_accuracy,Gravity.LEFT,1);
         speed = metric(metrics,pv_recording_speed,Gravity.CENTER,1.12f);
         source = metric(metrics,pv_recording_source,Gravity.RIGHT,1.16f);
+        identity = row(content,53);
+        identity.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout naming = u.column();
+        naming.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams nameFrame = new LinearLayout.LayoutParams(0,-1,1);
+        nameFrame.rightMargin = u.dp(10);
+        identity.addView(naming,nameFrame);
+        TextView caption = label(11,InspectorOptics.etch(u),true,Gravity.LEFT);
+        caption.setText(pv_recording_name);
+        naming.addView(caption,new LinearLayout.LayoutParams(-1,u.dp(18)));
+        name = u.text(17,u.ink,true);
+        name.setMaxLines(1);
+        name.setGravity(Gravity.CENTER_VERTICAL);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        name.setTag("puntivia.recordingName");
+        name.setTextSize(TypedValue.COMPLEX_UNIT_PX,u.dp(17)*Math.min(1.18f,config.fontScale));
+        naming.addView(name,new LinearLayout.LayoutParams(-1,u.dp(27)));
+        naming.setOnClickListener(v -> editName());
+        rename = new ImageView(u.context);
+        rename.setImageResource(R.drawable.pv_edit);
+        rename.setContentDescription(u.s(pv_recording_rename));
+        rename.setPadding(u.dp(12),u.dp(12),u.dp(12),u.dp(12));
+        InspectorActionButton.style(rename,u,false,false,12,InspectorActionButton.Elevation.ON_FACE);
+        u.markAction(rename,"recordingRename");
+        rename.setOnClickListener(v -> editName());
+        identity.addView(rename,new LinearLayout.LayoutParams(u.dp(44),u.dp(44)));
+        identity.setVisibility(View.GONE);
         content.addView(new View(u.context),new LinearLayout.LayoutParams(1,u.dp(11)));
         LinearLayout actions = row(content,48);
         primary = action(actions,"recordingPrimary",true,this::activate);
-        finish = action(actions,"recordingFinish",false,() -> confirm(false));
-        finish.setText(pv_recording_stop);
+        finish = action(actions,"recordingFinish",false,() -> {
+            if (ended()) { follow(true); recording.newRecording(); }
+            else confirm();
+        });
     }
 
     private LinearLayout row(LinearLayout parent, int height) {
@@ -224,11 +262,12 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         mapError.setVisibility(View.VISIBLE);
     }
 
-    private boolean ended() { return recording.state == State.ENDED || recording.state == State.FULL; }
+    private boolean ended() { return recording.ended(); }
 
     private void activate() {
-        if (recording.running()) recording.stop(State.PAUSED);
-        else if (ended()) confirm(true);
+        if (recording.storageError!=null) recording.retryStorage();
+        else if (recording.running()) recording.stop(State.PAUSED);
+        else if (ended()) dismiss();
         else start();
     }
 
@@ -238,35 +277,82 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
             host.accessAction();
             return;
         }
-        if (ended()) follow(true);
         recording.start(host.runtime,host.requestPolicy);
     }
 
-    private void confirm(boolean replace) {
+    private void confirm() {
         confirm = new InspectorDialog(u);
-        confirm.setTitle(u.s(replace ? pv_recording_replace_title : pv_recording_end_title));
-        confirm.setMessage(u.s(replace ? pv_recording_replace_body : pv_recording_end_body));
+        confirm.setTitle(pv_recording_end_title);
+        confirm.setMessage(u.s(recording.persistent ? pv_recording_end_body : pv_recording_embedded_end));
         confirm.setButton(DialogInterface.BUTTON_NEGATIVE,u.s(pv_cancel),false,null);
-        confirm.setButton(DialogInterface.BUTTON_POSITIVE,u.s(replace ? pv_recording_start : pv_recording_stop),
-                replace,(dialog,which) -> {
-                    if (replace) start(); else recording.stop(State.ENDED);
-                });
+        confirm.setButton(DialogInterface.BUTTON_POSITIVE,u.s(pv_recording_stop),false,
+                (dialog,which) -> recording.stop(State.ENDED));
         confirm.show();
     }
 
-    private void render() {
+    private String title(InspectorRecording.Capture data) {
+        if (data.name!=null) return data.name;
+        Locale locale=u.context.getResources().getConfiguration().getLocales().get(0);
+        String pattern="zh".equals(locale.getLanguage()) ? "yyyy年M月d日  HH:mm" : "MMM d, yyyy  HH:mm";
+        return new java.text.SimpleDateFormat(pattern,locale).format(new java.util.Date(data.started));
+    }
+
+    private void editName() {
+        if (!ended() || !rename.isEnabled()) return;
+        String id=recording.capture.id;
+        InspectorInputField field = new InspectorInputField(u,u.s(pv_recording_name),"").embedded().withoutLabel();
+        EditText input = field.edit;
+        input.setTag("puntivia.recordingInput");
+        input.setText(name.getText());
+        input.setSelection(input.length());
+        InspectorDialog editor = new InspectorDialog(u);
+        confirm = editor;
+        editor.setTitle(pv_recording_rename);
+        editor.setView(field);
+        editor.setButton(DialogInterface.BUTTON_NEGATIVE,u.s(pv_cancel),false,null);
+        editor.setButton(DialogInterface.BUTTON_POSITIVE,u.s(pv_save),false,(dialog,which) -> {
+            if (id.equals(recording.capture.id)) recording.rename(input.getText().toString());
+        });
+        input.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
+            public void onTextChanged(CharSequence s,int start,int before,int count) {}
+            public void afterTextChanged(android.text.Editable text) {
+                String title=text.toString().trim();
+                editor.getButton(DialogInterface.BUTTON_POSITIVE).setEnabled(!title.isEmpty() && title.length()<=80);
+            }
+        });
+        editor.show();
+    }
+
+    void render() {
         InspectorRecording.Capture data = recording.capture;
         State mode = recording.state;
+        boolean blocked=recording.storageError!=null;
+        boolean busy=recording.loading || recording.saving;
+        boolean saved=ended() && !blocked && !busy;
         state.setText(u.s(pv_recording_status,u.s(status(recording))));
-        state.setTextColor(mode == State.FAILED ? u.bad : recording.running() ? u.success : u.sub);
-        primary.setText(ended() ? pv_recording_replace : mode == State.READY ? pv_recording_start :
-                mode == State.FAILED ? pv_recording_retry : recording.running() ? pv_recording_pause : pv_recording_resume);
-        finish.setVisibility(ended() || mode == State.READY ? View.GONE : View.VISIBLE);
+        state.setTextColor(mode==State.FAILED || blocked ? u.bad :
+                mode==State.INTERRUPTED || mode==State.FULL ? InspectorOptics.etch(u) :
+                        recording.running() || saved ? u.success : u.sub);
+        title.setText(ended() ? pv_recording_summary : pv_recording_title);
+        primary.setText(blocked ? pv_recording_retry : ended() ? pv_recording_done : mode == State.READY ?
+                pv_recording_start : mode == State.FAILED ? pv_recording_retry : recording.running() ? pv_recording_pause : pv_recording_resume);
+        primary.setEnabled(!busy);
+        finish.setVisibility(mode == State.READY || blocked ? View.GONE : View.VISIBLE);
+        finish.setEnabled(!busy);
+        finish.setTag(ended() ? "puntivia.recordingNew" : "puntivia.recordingFinish");
+        finish.setText(ended() ? pv_recording_new : pv_recording_stop);
+        metrics.setVisibility(ended() ? View.GONE : View.VISIBLE);
+        identity.setVisibility(ended() ? View.VISIBLE : View.GONE);
+        rename.setEnabled(saved || recording.renameFailed());
+        if (ended()) name.setText(title(data));
         int controls = data.path.isEmpty() ? View.INVISIBLE : View.VISIBLE;
         follow.setVisibility(ended() ? View.INVISIBLE : controls);
         full.setVisibility(controls);
         Double length = data.distance();
         distance.setText(length == null ? "—" : host.fmt.distance(length));
+        // Keep all three values visible when a large count competes with longer labels.
+        total.setVisibility(data.reports.size()>=100 ? View.GONE : View.VISIBLE);
         accepted.setText(u.s(pv_recording_accepted,data.path.size()));
         discarded.setText(u.s(pv_recording_discarded,data.discarded));
         errors.setText(u.s(pv_recording_errors,data.errors));
@@ -276,6 +362,8 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         speed.setText(fix == null || fix.speedMetersPerSecond == null ? "—" :
                 String.format(Locale.ROOT,"%.1f m/s",fix.speedMetersPerSecond));
         source.setText(fix == null ? "—" : InspectorTrackSourcePlot.name(u,InspectorTrackSources.label(fix.source)));
+        scale.presentSummary(visible && hasLiveFrame && !showingEnd);
+        hasLiveFrame = visible && mode!=State.READY && !ended();
         scale.ticking(visible && recording.running());
         run();
         if (ended() && !showingEnd && !data.path.isEmpty()) overview();
@@ -289,8 +377,11 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         long now = System.currentTimeMillis(), seconds = recording.elapsed()/1000;
         boolean fresh = recording.running() && data.fresh(now);
         clock.setText(String.format(Locale.ROOT,"%02d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60));
-        if (recording.state == State.READY) age.setText(pv_recording_scope);
-        else if (ended()) age.setText(pv_recording_held);
+        if (recording.storageError!=null) age.setText(recording.storageError.getLocalizedMessage());
+        else if (recording.nearLimit) age.setText(pv_recording_near_limit);
+        else if (recording.state == State.READY) age.setText(pv_recording_scope);
+        else if (recording.state == State.INTERRUPTED) age.setText(pv_recording_cutoff);
+        else if (ended()) age.setText(u.s(pv_recording_segments,data.sections(),data.pauseCount));
         else if (recording.state == State.FAILED) age.setText(host.fmt.problem(recording.error));
         else if (data.latest == null) age.setText(data.reports.size() == data.since ? pv_recording_pending : pv_recording_no_fix);
         else if (!recording.running()) age.setText(u.s(pv_recording_latest,host.fmt.clock(data.latest.received)));
@@ -318,6 +409,7 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         if (active) { surface.resume(); render(); }
         else {
             canvas.removeCallbacks(this);
+            scale.stopTransition();
             scale.ticking(false);
             stopHeading();
             surface.pause();

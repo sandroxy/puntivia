@@ -38,7 +38,7 @@
     <string name="pv_history_previous">上一页</string>
     <string name="pv_history_next">下一页</string>
     <string name="pv_history_clear">清空记录</string>
-    <string name="pv_history_clear_confirm">将删除本应用保留的全部定位记录、后台定位记录、请求记录和关键事件。定位配置与星标不受影响。</string>
+    <string name="pv_history_clear_confirm">将删除历史中的定位记录、后台定位记录、请求记录和关键事件。已保存的轨迹、定位配置和星标不受影响。</string>
     <string name="pv_history_times">采样与接收</string>
     <string name="pv_history_result">处理结果</string>
     <string name="pv_history_actual">当时实际配置</string>

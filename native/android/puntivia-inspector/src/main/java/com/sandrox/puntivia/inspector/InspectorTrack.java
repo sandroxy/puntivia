@@ -286,6 +286,21 @@ final class InspectorTrack {
             return entries.get(entries.size()-1);
         }
 
+        // Playback coalesces coincident timestamps. A later fix at the same position
+        // still defines a real interval, and contributes a section with zero distance.
+        int sections(List<Vertex> path) {
+            int count = 0;
+            boolean counted = false;
+            for (int i=1;i<path.size();i++) {
+                if (path.get(i).link!=Link.CONTINUOUS) counted=false;
+                else if (!counted && time(fixes.get(i))>time(fixes.get(i-1))) {
+                    counted=true;
+                    count++;
+                }
+            }
+            return count;
+        }
+
         InspectorTrack finish() {
             TrackRecorder recorder = new TrackRecorder(new TrackAnalysis.Policy(null,null,null), capacity);
             List<Integer> heads = new ArrayList<>();

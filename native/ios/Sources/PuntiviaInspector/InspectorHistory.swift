@@ -111,7 +111,8 @@ private final class InspectorHistoryWorker: @unchecked Sendable {
         fields["producedByAccessory"] = sample.producedByAccessory.map(String.init)
         return fields
     }
-    private func append(_ sample: ProviderObservation, _ configuration: ProviderConfiguration?, indoorState: String?) {
+    static func snapshot(_ sample: ProviderObservation, _ configuration: ProviderConfiguration?,
+                         indoorState: String?, task: String? = nil) -> InspectorHistoryRecord {
         var fields = Self.observationFields(sample)
         fields["indoorState"] = indoorState
         if let configuration {
@@ -120,11 +121,14 @@ private final class InspectorHistoryWorker: @unchecked Sendable {
             fields["configuredAtMs"] = String(Int64(configuration.configuredAt.timeIntervalSince1970 * 1000))
             fields["processID"] = String(configuration.processID); fields["providerVersion"] = configuration.providerVersion
         }
-        fields["backgroundTaskID"] = taskForObservation?(sample, configuration)
+        fields["backgroundTaskID"] = task
         InspectorHistorySnapshot.sample(sample,session: Self.session,fields: &fields)
-        let record = InspectorHistoryRecord(id: "\(Self.session):\(sample.attempt):\(sample.sequence)",
+        return InspectorHistoryRecord(id: "\(Self.session):\(sample.attempt):\(sample.sequence)",
             receivedAtMs: Int64(sample.receivedAt.timeIntervalSince1970 * 1000), outcome: sample.outcome,
             fields: fields, arguments: configuration?.arguments ?? [:], actual: configuration?.values ?? [:])
+    }
+    private func append(_ sample: ProviderObservation, _ configuration: ProviderConfiguration?, indoorState: String?) {
+        let record = Self.snapshot(sample,configuration,indoorState:indoorState,task:taskForObservation?(sample, configuration))
         if let extras = sample.details?.supplement.extras, !extras.isEmpty {
             transientExtras.append((record.id,extras)); if transientExtras.count > 8 { transientExtras.removeFirst() }
         }
