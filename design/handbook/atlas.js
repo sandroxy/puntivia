@@ -71,14 +71,28 @@
   }
   function go(id, {back = false, catalog = false, state = null, subject = null} = {}) {
     if (!pages[id]) return;
-    if (pages[id].layout === 'review' && (catalog || pages[current]?.group !== 'tracks')) {
+    // Reconcile a task opened from its shortcut. Browsing an archive must leave that shortcut alone.
+    if (back && current === 'recording' && ['map','tools','recording-library'].includes(id)) {
+      const face = remembered.get(current);
+      if (['live','overview','near-limit','landscape'].includes(face))
+        state = id === 'map' ? 'recording-live' : 'active';
+      else if (['paused','background'].includes(face))
+        state = id === 'map' ? 'recording-paused' : 'paused';
+      else if (['saved','default','limit','embedded'].includes(face))
+        state = 'default';
+    }
+    if (pages[id].group === 'tracks' && (catalog || pages[current]?.group !== 'tracks')) {
       for (const key of remembered.keys()) if (pages[key].group === 'tracks') remembered.delete(key);
     }
     if (catalog) {
       trail.length = 0;
       expandCatalog(false);
     }
-    else if (pages[current]?.group === 'tracks' && pages[id].layout === 'review') {
+    else if (pages[current]?.group === 'recordings' && ['recording','recording-library'].includes(id) && trail.includes(id)) {
+      trail.length = trail.lastIndexOf(id);
+      if (!state) state = remembered.get(id);
+    }
+    else if (pages[current]?.group === 'tracks' && pages[id].group === 'tracks' && pages[id].layout === 'review') {
       // Modes share a map. Choosing a metric or locating an observation dismisses its sheets.
       if (!state && pages[current].layout === 'review') state = remembered.get(id);
       while (pages[trail.at(-1)]?.group === 'tracks') trail.pop();
@@ -155,6 +169,13 @@
     const screen = mount.querySelector('.screen');
     const content = screen.querySelector('.active-content:not(.scene-underlay *)');
     applyBlocks(content, state, page.id);
+    if (page.id === 'tools' && ['active','paused'].includes(state.id)) {
+      const entry = content.querySelector('.recording-tool');
+      entry.dataset.openState = state.id === 'active' ? 'live' : 'paused';
+    }
+    if (page.id === 'recording-library' && state.id === 'embedded') {
+      screen.querySelector('[data-open-page="recording-storage"]').dataset.openState = state.id;
+    }
     if (Object.hasOwn(state, 'actions')) screen.querySelector(':scope > .page-toolbar [data-header-actions], .sheet-surface > [data-header-actions], .dialog-surface > [data-header-actions]').innerHTML = state.actions;
     // Hidden controls must be excluded from optical capture as well as hit testing.
     if (page.id === 'map' && state.id === 'privacy') {
@@ -202,6 +223,11 @@
     });
     const caller = trail.at(-1);
     const parent = pages[caller] ? caller : page.parent;
+    // A direct reference to a notice should show the corresponding recording behind it.
+    if (!caller && page.id === 'recording-notices' && state.id !== 'default') {
+      const match = pages.recording.variants.find(v => v.id === state.id);
+      if (match) applyBlocks(screen.querySelector('.scene-underlay'), match, 'recording');
+    }
     const backLink = document.getElementById('atlas-parent');
     backLink.hidden = !parent;
     if (parent) {
@@ -211,8 +237,8 @@
     }
     if (caller && pages[caller]) {
       const underlay = screen.querySelector('.scene-underlay');
-      const origin = page.group === 'tracks' && underlay
-        ? pages[trail.slice().reverse().find(id => pages[id]?.layout !== 'sheet') || caller]
+      const origin = ['tracks','recordings'].includes(page.group) && underlay
+        ? pages[trail.slice().reverse().find(id => !['sheet','dialog'].includes(pages[id]?.layout)) || caller]
         : pages[caller];
       if (underlay && !['sheet','dialog'].includes(origin.layout)) {
         const template = document.getElementById('screen-' + origin.id).content.cloneNode(true);

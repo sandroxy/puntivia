@@ -119,8 +119,9 @@ final class InspectorRecordingArchive {
 
     func nearLimit() throws -> Bool { try usedBytes() >= capacity * 9 / 10 }
 
-    func append(_ id: UUID, _ events: [Event]) throws {
-        guard let first = events.first, let last = events.last else { return }
+    /// Read the new usage inside the transaction so a committed batch is never retried.
+    @discardableResult func append(_ id: UUID, _ events: [Event]) throws -> Bool {
+        guard let first = events.first, let last = events.last else { return try nearLimit() }
         var previous = lastID == id ? lastReport : nil
         try run("BEGIN IMMEDIATE")
         do {
@@ -168,9 +169,11 @@ final class InspectorRecordingArchive {
             try write(
                 "UPDATE recordings SET updated=?,active=?,state=?,entries=? WHERE id=?",
                 [String(last.wall), String(last.active), last.kind.rawValue, String(ordinal), key])
+            let near = try nearLimit()
             try run("COMMIT")
             lastID = id
             lastReport = previous
+            return near
         } catch {
             if sqlite3_get_autocommit(db) == 0 { try run("ROLLBACK") }
             throw error
@@ -272,7 +275,7 @@ final class InspectorRecordingArchive {
     }
 
     /// Check the selected prefix in the same transaction that removes its journal and preview.
-    func delete(_ id: UUID, entries: Int, protecting active: UUID?) throws {
+    @discardableResult func delete(_ id: UUID, entries: Int, protecting active: UUID?) throws -> Bool {
         guard id != active else { throw CocoaError(.fileWriteNoPermission) }
         try run("BEGIN IMMEDIATE")
         do {
@@ -280,8 +283,10 @@ final class InspectorRecordingArchive {
             guard sqlite3_changes(db) == 1 else { throw CocoaError(.fileNoSuchFile) }
             try write("DELETE FROM events WHERE recording=?", [id.uuidString])
             if try hasIndex() { try write("DELETE FROM previews WHERE id=?", [id.uuidString]) }
+            let near = try nearLimit()
             try run("COMMIT")
             if lastID == id { lastID = nil; lastReport = nil }
+            return near
         } catch {
             if sqlite3_get_autocommit(db) == 0 { try run("ROLLBACK") }
             throw error

@@ -33,16 +33,20 @@
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackReadout.java",
       "native/ios/Sources/PuntiviaInspector/InspectorTrackReadout.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackReports.java",
-      "native/ios/Sources/PuntiviaInspector/InspectorTrackReports.swift"
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackReports.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorReviewTransition.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorReviewTransition.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackWindow.java"
     ],
-    "intent": "看清一条请求在哪里有记录，哪些时刻只有估算。地图通底，控制面与眼前位置同时可见。",
+    "intent": "看清一次请求或一条记录在哪里有记录，哪些时刻只有估算。地图通底，控制面与眼前位置同时可见。",
     "preserve": [
-      "向下收起回到请求，不新增地图或底栏。全览取景避开卡片和跟随键。",
+      "从请求或记录摘要进入，收起回原处。全览避开卡片和跟随键。",
       "水滴圆心始终标位置，尖端沿采样顺序。估算与采样靠文字区分。",
-      "图册可在连续示例上拖动进度和播放，其他状态定格供核对。"
+      "图册可在连续示例上拖动进度和播放，其他状态定格供核对。",
+      "从归档阅读时只用该记录持有的回包。暂停、后台或定位中断重试的边界硬断开。"
     ],
     "actions": [],
-    "context": "请求详情 / 轨迹回看",
+    "context": "请求详情或记录摘要 / 轨迹回看",
     "review": "原生构图 · 双端",
     "adaptation": "tracks",
     "blocks": [
@@ -209,6 +213,51 @@
           ]
         },
         "note": "把预览转为横向。控制面靠右，地图始终延伸到底。"
+      },
+      {
+        "id": "resume",
+        "label": "暂停后继续",
+        "note": "暂停后的第一点保留实际采样时刻。暂停的 15 秒和空档都不计入播放。",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "resume",
+              "mode": "replay",
+              "id": "instrument"
+            }
+          ]
+        }
+      },
+      {
+        "id": "retry",
+        "label": "中断后重试",
+        "note": "请求中断另起新段。记录提示有中断时刻和已知原因。",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "retry",
+              "mode": "replay",
+              "id": "instrument"
+            }
+          ]
+        }
+      },
+      {
+        "id": "foreground",
+        "label": "从后台返回",
+        "note": "恢复前台后手动继续。段界只统计实际可连接的时间。",
+        "replace": {
+          "instrument": [
+            {
+              "type": "track",
+              "face": "foreground",
+              "mode": "replay",
+              "id": "instrument"
+            }
+          ]
+        }
       }
     ]
   },

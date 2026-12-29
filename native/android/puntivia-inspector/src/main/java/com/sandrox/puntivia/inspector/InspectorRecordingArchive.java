@@ -59,8 +59,11 @@ final class InspectorRecordingArchive implements AutoCloseable {
     private Record lastReport;
     private String lastID;
 
-    void append(String id, List<Event> batch) throws JSONException {
-        if (batch.isEmpty()) return;
+    // Measure after writing, inside the transaction. A failed measurement must
+    // never make the caller retry a batch that has already committed.
+    boolean append(String id, List<Event> batch) throws JSONException {
+        if (batch.isEmpty()) return nearLimit();
+        boolean near;
         Record previous = id.equals(lastID) ? lastReport : null;
         database.beginTransaction();
         try (SQLiteStatement insert=database.compileStatement("INSERT INTO events VALUES(?,?,?,?,?,?,?,?)")) {
@@ -99,10 +102,12 @@ final class InspectorRecordingArchive implements AutoCloseable {
             Event last=batch.get(batch.size()-1);
             database.execSQL("UPDATE recordings SET updated=?,active=?,state=?,entries=? WHERE id=?",
                     new Object[]{last.wall,last.active,last.kind.name(),ordinal,id});
+            near = nearLimit();
             database.setTransactionSuccessful();
         } finally { database.endTransaction(); }
         lastReport = previous;
         lastID = id;
+        return near;
     }
 
     void rename(String id, String name) {
@@ -188,7 +193,8 @@ final class InspectorRecordingArchive implements AutoCloseable {
     }
 
     // Compare the event count in the same transaction as the delete. A stale selection must not remove a newer prefix.
-    void delete(String id,int entries,String protectedID) throws IOException {
+    boolean delete(String id,int entries,String protectedID) throws IOException {
+        boolean near;
         if (id.equals(protectedID)) throw new IllegalStateException("Active recording");
         database.beginTransaction();
         try {
@@ -196,9 +202,11 @@ final class InspectorRecordingArchive implements AutoCloseable {
                 throw new IOException("Recording missing or changed");
             database.delete("events","recording=?",new String[]{id});
             if (hasIndex()) database.delete("previews","id=?",new String[]{id});
+            near = nearLimit();
             database.setTransactionSuccessful();
         } finally { database.endTransaction(); }
         if (id.equals(lastID)) { lastID=null; lastReport=null; }
+        return near;
     }
 
     InspectorRecording.Capture latest() throws JSONException, IOException {

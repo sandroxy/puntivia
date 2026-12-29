@@ -525,6 +525,7 @@ final class InspectorTrackPlayer implements Runnable {
     }
 
     private String resumeReason(InspectorRecordingIndex.Resume resume) {
+        if (resume.reason==InspectorRecordingArchive.Kind.FAILURE) return u.s(pv_recording_retried);
         return u.s(resume.reason==InspectorRecordingArchive.Kind.BACKGROUND ? pv_recording_foreground : pv_recording_resumed);
     }
 

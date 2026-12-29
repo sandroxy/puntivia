@@ -62,9 +62,8 @@ final class InspectorRecordingWriter {
         scheduled=false;
         if (pending.isEmpty() || (blocked && !retry)) return;
         try {
-            boolean warning = open().nearLimit();
             Kind last = pending.get(pending.size()-1).kind;
-            archive.append(id,pending);
+            boolean warning = open().append(id,pending);
             pending.clear();
             blocked=false;
             if (retry || warning!=near || last==Kind.END || last==Kind.FULL) {
@@ -75,6 +74,11 @@ final class InspectorRecordingWriter {
             blocked=true;
             main.post(() -> owner.written(this,id,false,false,error));
         }
+    }
+
+    boolean delete(InspectorRecordingArchive db,String id,int entries,String protectedID) throws java.io.IOException {
+        near=db.delete(id,entries,protectedID);
+        return near;
     }
 
     void rename(String id, String title) {

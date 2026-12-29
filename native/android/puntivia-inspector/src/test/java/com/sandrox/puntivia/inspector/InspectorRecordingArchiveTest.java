@@ -26,6 +26,47 @@ public final class InspectorRecordingArchiveTest {
                 outcome,fields,Collections.singletonMap("preference",accuracy),Collections.singletonMap("value","0")),false);
     }
 
+    @Test public void retryPreservesFailuresWithoutCountingThemAsReportsOrUserPauses() throws Exception {
+        try (InspectorRecordingArchive db=new InspectorRecordingArchive(null,MAX_BYTES)) {
+            InspectorHistoryDatabase.Record problem=new InspectorHistoryDatabase.Record("r",2500,"unavailable",
+                    Collections.singletonMap("nativeCode","506"),Collections.emptyMap(),Collections.emptyMap());
+            db.append("r",Arrays.asList(new Event(Kind.OPEN,500,0,null,false),
+                    report(1,"fixAccepted","a"),report(2,"fixAccepted","a"),
+                    new Event(Kind.FAILURE,2500,2000,problem,false),
+                    new Event(Kind.OPEN,4500,2000,null,false),report(5,"fixAccepted","b"),
+                    report(6,"fixAccepted","b"),new Event(Kind.END,6500,4000,null,false)));
+            InspectorRecording.Capture saved=db.read("r");
+            assertEquals(1,saved.interruptions.size());
+            assertEquals("506",saved.interruptions.get(0).row.fields.get("nativeCode"));
+            assertEquals(0,saved.pauseCount);
+            assertEquals(0,saved.errors);
+            InspectorTrack track=saved.review(db);
+            assertEquals(4,track.retained);
+            assertEquals(2,track.sections);
+            assertEquals(Kind.FAILURE,track.recording.boundary(2,3).reason);
+            assertEquals(2000,track.recording.boundary(2,3).elapsed);
+            assertEquals(2000,track.playback.durationMs);
+            db.append("empty",Arrays.asList(new Event(Kind.OPEN,500,0,null,false),
+                    new Event(Kind.FAILURE,2500,2000,problem,false),new Event(Kind.END,3500,2000,null,false)));
+            InspectorRecording.Capture empty=db.read("empty");
+            assertTrue(empty.reports.isEmpty());
+            assertEquals("unavailable",empty.interruptions.get(0).row.outcome);
+        }
+    }
+
+    @Test public void capacityNoticeReflectsTheCommittedBatchAndRemoval() throws Exception {
+        try (InspectorRecordingArchive db=new InspectorRecordingArchive(null,256*1024)) {
+            db.append("a",Collections.singletonList(new Event(Kind.OPEN,500,0,null,false)));
+            int count=1;
+            while (!db.nearLimit() && count<5000) {
+                boolean near=db.append("a",Collections.singletonList(report(count++,"fixAccepted","high")));
+                assertEquals(db.nearLimit(),near);
+            }
+            assertTrue(db.nearLimit());
+            assertFalse(db.delete("a",count,null));
+        }
+    }
+
     @Test public void reviewKeepsEvidenceAndHardRestartsOutsideHistory() throws Exception {
         try (InspectorRecordingArchive db=new InspectorRecordingArchive(null,MAX_BYTES)) {
             db.append("walk",Arrays.asList(new Event(Kind.OPEN,500,0,null,false),

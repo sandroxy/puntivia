@@ -97,4 +97,12 @@
     <string name="pv_recording_read_failed">无法读取这条轨迹 · %1$s</string>
     <string name="pv_recording_reports">查看回包</string>
     <string name="pv_recording_replay">轨迹回看</string>
+    <string name="pv_recording_retried">定位中断后重试</string>
+    <string name="pv_recording_notices">记录提示</string>
+    <string name="pv_recording_stops">定位中断 %1$d 次</string>
+    <string name="pv_recording_stop_hint">以下是定位请求中断的时刻。重试后另起一段，中间不连线。中断次数与异常回包数分别统计。</string>
+    <string name="pv_recording_cause_missing">未记录中断原因</string>
+    <string name="pv_recording_capacity_hint">轨迹库已用空间达到九成。可在历史的轨迹库中管理已保存的记录。空间用尽时将停止记录，已有轨迹不会自动删除。</string>
+    <string name="pv_recording_write_hint">已写入的内容会保留。请在退出前重试，退出后尚未写入的内容将无法恢复。</string>
+    <string name="pv_recording_error_detail">查看错误详情</string>
 </resources>

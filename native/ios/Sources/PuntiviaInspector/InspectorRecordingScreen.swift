@@ -87,6 +87,8 @@ import PuntiviaLocation
     private lazy var target = icon("Follow","recording_follow","location") { $0.follow(!$0.following) }
     private let primary = InspectorActionButton(primary:true,onFace:true)
     private let finish: InspectorActionButton
+    private let notice = InspectorActionButton(primary:false,compact:true,onFace:true)
+    private let noticeText = UILabel()
 
     private init(_ owner: PuntiviaInspectorController, recording: InspectorRecording) {
         self.owner = owner
@@ -163,6 +165,9 @@ import PuntiviaLocation
         total.text = t("recording_total")
         accepted.textColor = .themed(0x006878,0x9aeaf3)
         accepted.accessibilityIdentifier = "puntivia.recordingAccepted"
+        discarded.accessibilityIdentifier = "puntivia.recordingDiscarded"
+        errors.accessibilityIdentifier = "puntivia.recordingErrors"
+        distance.accessibilityIdentifier = "puntivia.recordingDistance"
         discarded.textColor = .pvEtch
         for label in [age,distance,lengthTitle,errors,metrics[2],source] { label.textAlignment = .right }
         for label in [discarded,metrics[1],speed] { label.textAlignment = .center }
@@ -186,6 +191,30 @@ import PuntiviaLocation
             button.titleLabel?.adjustsFontSizeToFitWidth = true
             panel.addSubview(button)
         }
+        notice.isHidden = true
+        noticeText.font = InspectorStyle.text(13,.semibold)
+        noticeText.textColor = .pvInk
+        noticeText.numberOfLines = 2
+        noticeText.translatesAutoresizingMaskIntoConstraints = false
+        notice.addSubview(noticeText)
+        notice.accessibilityIdentifier = "puntivia.recordingNotices"
+        notice.addAction(UIAction { [weak self] _ in self?.notices() },for:.touchUpInside)
+        panel.addSubview(notice)
+        let arrow = UIImageView(image: UIImage(systemName:"chevron.right",
+            withConfiguration: UIImage.SymbolConfiguration(pointSize:12,weight:.semibold)))
+        arrow.tintColor = .pvEtch
+        arrow.contentMode = .center
+        arrow.setContentHuggingPriority(.required,for:.horizontal)
+        arrow.setContentCompressionResistancePriority(.required,for:.horizontal)
+        arrow.translatesAutoresizingMaskIntoConstraints = false
+        notice.addSubview(arrow)
+        NSLayoutConstraint.activate([
+            noticeText.leadingAnchor.constraint(equalTo:notice.leadingAnchor,constant:12),
+            noticeText.trailingAnchor.constraint(equalTo:arrow.leadingAnchor,constant:-8),
+            noticeText.centerYAnchor.constraint(equalTo:notice.centerYAnchor),
+            arrow.trailingAnchor.constraint(equalTo:notice.trailingAnchor,constant:-12),
+            arrow.centerYAnchor.constraint(equalTo:notice.centerYAnchor)
+        ])
         primary.accessibilityIdentifier = "puntivia.recordingPrimary"
         finish.accessibilityIdentifier = "puntivia.recordingFinish"
         primary.addAction(UIAction { [weak self] _ in self?.activate() },for:.touchUpInside)
@@ -207,11 +236,12 @@ import PuntiviaLocation
         guard safe.width > 0, safe.height > 0 else { return }
         let wide = safe.width > safe.height && safe.width >= 550
         let width = wide ? min(395,max(300,safe.width/2)) : safe.width-20
-        let height = wide ? safe.height-16 : min(324,max(220,safe.height-230))
+        let extra: CGFloat = notice.isHidden ? 0 : 50
+        let height = wide ? safe.height-16 : min(324+extra,max(220,safe.height-230))
         let base = CGRect(x:wide ? safe.maxX-width-10 : safe.minX+10,y:safe.maxY-height-8,width:width,height:height)
         face.frame = base
         panel.frame = base
-        panel.contentSize = CGSize(width:width,height:324)
+        panel.contentSize = CGSize(width:width,height:324+extra)
         let area = CGRect(x:safe.minX,y:safe.minY,width:wide ? base.minX-safe.minX-10 : safe.width,
                           height:wide ? safe.height : base.minY-safe.minY)
         back.frame = CGRect(x:area.minX+12,y:area.minY+12,width:48,height:48)
@@ -226,7 +256,7 @@ import PuntiviaLocation
             surface.frame = view.bounds
         }
 
-        let y = max(0,(base.height-324)/2)+14, w = width-34
+        let y = max(0,(base.height-324-extra)/2)+14, w = width-34
         func row(_ labels: [UILabel], _ offset: CGFloat, _ h: CGFloat, _ weights: [CGFloat]) {
             var x: CGFloat = 17
             let total = weights.reduce(0,+)
@@ -249,8 +279,9 @@ import PuntiviaLocation
         nameLabel.frame = CGRect(x:17,y:y+191,width:w-54,height:18)
         name.frame = CGRect(x:17,y:y+209,width:w-54,height:27)
         management.frame = CGRect(x:width-61,y:y+192,width:44,height:44)
-        primary.frame = CGRect(x:17,y:y+248,width:finish.isHidden ? w : (w-10)*0.6,height:48)
-        finish.frame = CGRect(x:primary.frame.maxX+10,y:y+248,width:(w-10)*0.4,height:48)
+        notice.frame = CGRect(x:17,y:y+237,width:w,height:44)
+        primary.frame = CGRect(x:17,y:y+248+extra,width:finish.isHidden ? w : (w-10)*0.6,height:48)
+        finish.frame = CGRect(x:primary.frame.maxX+10,y:y+248+extra,width:(w-10)*0.4,height:48)
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -359,6 +390,56 @@ import PuntiviaLocation
     }
 
     private var playable: Bool { recording.capture?.path.last?.distance != nil }
+
+    private func updateNotice() {
+        let count = recording.capture?.interruptions.count ?? 0
+        var parts = [String]()
+        if recording.storageError != nil { parts.append(t("recording_error_detail")) }
+        else if recording.nearLimit { parts.append(t("recording_near_limit")) }
+        if count > 0 { parts.append(String(format:t("recording_stops"),count)) }
+        notice.isHidden = parts.isEmpty
+        let title = parts.joined(separator:"\n")
+        if title != noticeText.text {
+            noticeText.text = title
+            notice.accessibilityLabel = title
+        }
+    }
+
+    private func notices() {
+        guard runtime.hasConsent, !reading, presentedViewController == nil else { return }
+        let recording = self.recording, t = self.t, ended = self.ended
+        let issues = recording.capture?.interruptions ?? []
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier:"en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd  HH:mm:ss.SSS"
+        let sheet = InspectorSheet(t:t,title:t("recording_notices"),close:{ [weak self] in self?.dismiss(animated:true) }) {
+            VStack(alignment:.leading,spacing:10) {
+                if let error = recording.storageError {
+                    Text(t(Self.status(recording))).font(InspectorToolComponents.font(15,.semibold))
+                    Text(error.localizedDescription)
+                    if ended && !recording.renameFailed { Text(t("recording_write_hint")) }
+                }
+                if recording.nearLimit {
+                    Text(t("recording_near_limit")).font(InspectorToolComponents.font(15,.semibold))
+                    Text(t("recording_capacity_hint"))
+                }
+                if !issues.isEmpty {
+                    Text(String(format:t("recording_stops"),issues.count)).font(InspectorToolComponents.font(15,.semibold))
+                    Text(t("recording_stop_hint"))
+                    ForEach(issues.indices.reversed(),id:\.self) { i in
+                        let issue = issues[i]
+                        let date = Date(timeIntervalSince1970:Double(issue.wall)/1000)
+                        Text(formatter.string(from:date)).monospacedDigit().fontWeight(.semibold).padding(.top,6)
+                        if let row = issue.row {
+                            Text([row.outcome,row.fields["nativeCode"],row.fields["nativeDomain"],row.fields["stage"]]
+                                .compactMap { $0 }.joined(separator:" · "))
+                        } else { Text(t("recording_cause_missing")) }
+                    }
+                }
+            }.font(InspectorToolComponents.font(14,.regular)).frame(maxWidth:.infinity,alignment:.leading)
+        }
+        presentTrackSheet(sheet,reading:true)
+    }
 
     private func manage() {
         guard ended, management.isEnabled, !reading else { return }
@@ -502,6 +583,7 @@ import PuntiviaLocation
     private func render() {
         guard player == nil else { return }
         let data = recording.capture, mode = recording.state
+        updateNotice()
         let blocked = recording.storageError != nil
         let busy = recording.loading || recording.saving || reading
         let saved = ended && !blocked && !busy
@@ -572,7 +654,6 @@ import PuntiviaLocation
         let fresh = recording.running && data?.fresh(InspectorRecording.now) == true
         clock.text = String(format:"%02d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60)
         if let error = recording.storageError { age.text = error.localizedDescription }
-        else if recording.nearLimit { age.text = t("recording_near_limit") }
         else if recording.state == .ready { age.text = t("recording_scope") }
         else if recording.state == .interrupted { age.text = t("recording_cutoff") }
         else if ended, data?.reports.isEmpty == true { age.text = t("recording_no_reports") }
@@ -590,6 +671,7 @@ import PuntiviaLocation
                 age.text = String(format:t(fix.sampled == nil ? "received_ago" : "fresh_ago"),t.duration(seconds))
             }
         } else { age.text = t(data?.reports.count == data?.since ? "recording_pending" : "recording_no_fix") }
+        age.textColor = recording.running && data?.latest != nil && !fresh ? .pvEtch : .pvSub
         surface.record(data,fresh:fresh,ended:ended)
         if fresh, compass == nil {
             do { compass = try runtime.observeDeviceHeading { [weak self] in self?.surface.heading($0) } }

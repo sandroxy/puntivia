@@ -17,6 +17,45 @@ final class InspectorRecordingArchiveTests: XCTestCase {
         return Event(.report, wall, wall - 500, row)
     }
 
+    func testRetryKeepsFailuresSeparateFromObservationsAndManualPauses() throws {
+        let db = try InspectorRecordingArchive(url:nil)
+        let id = UUID()
+        let error = InspectorHistoryRecord(id:"r",receivedAtMs:2500,outcome:"unavailable",
+            fields:["nativeCode":"506"],arguments:[:],actual:[:])
+        try db.append(id,[Event(.open,500,0),report(1),report(2),Event(.failure,2500,2000,error),
+            Event(.open,4500,2000),report(5),report(6),Event(.end,6500,4000)])
+        let saved = try db.read(id)
+        XCTAssertEqual(saved.interruptions.count,1)
+        XCTAssertEqual(saved.interruptions.first?.row?.fields["nativeCode"],"506")
+        XCTAssertEqual(saved.pauseCount,0)
+        XCTAssertEqual(saved.errors,0)
+        let track = try saved.review(db)
+        XCTAssertEqual(track.retained,4)
+        XCTAssertEqual(track.sections,2)
+        XCTAssertEqual(track.recording?.boundary(previous:2,current:3)?.reason,.failure)
+        XCTAssertEqual(track.recording?.boundary(previous:2,current:3)?.elapsed,2000)
+        XCTAssertEqual(track.playback?.durationMs,2000)
+        let other = UUID()
+        try db.append(other,[Event(.open,500,0),Event(.failure,2500,2000,error),Event(.end,3500,2000)])
+        let empty = try db.read(other)
+        XCTAssertTrue(empty.reports.isEmpty)
+        XCTAssertEqual(empty.interruptions.first?.row?.outcome,"unavailable")
+    }
+
+    func testCapacityNoticeReflectsTheCommittedBatchAndRemoval() throws {
+        let db = try InspectorRecordingArchive(url:nil,bytes:512*1024)
+        let id = UUID()
+        var near = try db.append(id,[Event(.open,500,0)])
+        var count = 1
+        while !near && count < 5000 {
+            near = try db.append(id,[report(count)])
+            XCTAssertEqual(near,try db.nearLimit())
+            count += 1
+        }
+        XCTAssertTrue(near)
+        XCTAssertFalse(try db.delete(id,entries:count,protecting:nil))
+    }
+
     func testReviewKeepsEvidenceAndHardRestartsOutsideHistory() throws {
         let db = try InspectorRecordingArchive(url: nil)
         let id = UUID()

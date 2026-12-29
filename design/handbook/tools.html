@@ -1,6 +1,6 @@
 <header class="tool-heading">
   <p class="eyebrow">PUNTIVIA <span>/ FIELDWORK</span></p>
-  <div><h2>{title}</h2><p>{intro}</p></div>
+  <div><h2>{title}</h2><p>{intro}</p>{live}{paused}</div>
 </header>
 <div class="tool-content">
   <section class="configuration" aria-labelledby="configuration-label">
@@ -61,6 +61,11 @@
 
   <section class="monitoring" aria-labelledby="monitoring-label">
     <h3 class="section-label" id="monitoring-label"><span class="index">V</span> {groups[monitoring]}</h3>
+    <a class="recording-tool" data-tool="recording" {links[recording]}>
+      <span>{labels[recording]}<small>{hints[recording]}</small></span>
+      <svg viewBox="0 0 90 36" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3 26h24l13-13h42M44 24v6m5-4v4m5-10v10m5-5v5m5-3v3m5-8v8m5-6v6" stroke-width=".8"/><circle cx="3" cy="26" r="1.5" fill="currentColor"/><circle cx="82" cy="13" r="6"/><circle cx="82" cy="13" r="2" fill="currentColor"/></svg>
+      [icon:arrow-up-right]
+    </a>
     <div class="monitor-links">
       <a data-tool="fences" {links[fences]}><span class="monitor-symbol" aria-hidden="true">[icon:pentagon]</span><span><strong>{labels[fences]}</strong><small>{hints[fences]}</small></span>[icon:arrow-up-right]</a>
       <a data-tool="background" {links[background]}><span class="monitor-symbol" aria-hidden="true">[icon:pv-locate]</span><span><strong>{labels[background]}</strong><small>{hints[background]}</small></span>[icon:arrow-up-right]</a>

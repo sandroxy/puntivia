@@ -10,6 +10,8 @@
 - Open the [reference guide](build/index.html#cover) for colors, typography, component examples, workflows and verification. Examples use the same renderers as the pages.
 - Native code defines behavior. The handbook uses Chinese sample copy, a schematic offline map and browser approximations of optical effects. It expands long pages and shows the dock at the end. It never calls location, map or download services.
 
+Switch from [following a live recording](build/index.html#page/recording?state=live) to the [full path](build/index.html#page/recording?state=overview). Compare the [summary](build/index.html#page/recording?state=saved) with the [track library](build/index.html#page/recording-library). The [recording chapter](build/index.html#recordings) explains active time, the full span, playback time and the difference between pauses and request interruptions.
+
 Open [track replay](build/index.html#page/track-replay), [point spacing](build/index.html#page/track-analysis) or [line tolerance](build/index.html#page/track-process?state=tune) to compare observations, reports and drawing vertices from the same illustrative dataset. These offline previews show representative states and never change device location.
 
 ## Build

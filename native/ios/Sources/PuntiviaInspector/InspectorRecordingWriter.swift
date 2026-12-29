@@ -59,8 +59,7 @@ final class InspectorRecordingWriter: @unchecked Sendable {
         guard let last = pending.last, !blocked || retry else { return }
         do {
             let db = try open()
-            let warning = try db.nearLimit()
-            try db.append(id, pending)
+            let warning = try db.append(id, pending)
             pending.removeAll(keepingCapacity: true)
             blocked = false
             if retry || warning != near || last.kind == .end || last.kind == .full {
@@ -73,6 +72,12 @@ final class InspectorRecordingWriter: @unchecked Sendable {
             blocked = true
             DispatchQueue.main.async { self.owner?.written(self, id, false, false, error) }
         }
+    }
+
+    func delete(_ db: InspectorRecordingArchive, _ item: InspectorRecordingArchive.Item, protecting id: UUID?) throws -> Bool {
+        dispatchPrecondition(condition: .onQueue(Self.queue))
+        near = try db.delete(item.id,entries:item.entries,protecting:id)
+        return near
     }
 
     func rename(_ id: UUID, _ name: String) {

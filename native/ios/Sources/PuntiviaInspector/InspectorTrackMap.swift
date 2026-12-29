@@ -4,7 +4,7 @@ import PuntiviaLocation
 import PuntiviaMap
 
 /// Borrows the shared view and returns its camera and retained overlay objects on dismissal.
-@MainActor final class InspectorTrackMap: UIView, BMKMapViewDelegate {
+@MainActor final class InspectorTrackMap: UIView, BMKMapViewDelegate, @preconcurrency BMKMapGestureDelegate {
     private let runtime: PuntiviaLocation
     private let home: InspectorMapScreen
     private var savedCamera: BMKMapStatus?
@@ -66,6 +66,7 @@ import PuntiviaMap
             addSubview(native)
             addSubview(trace)
             try map.setEventDelegate(self)
+            if native.gestureDelegate == nil { native.gestureDelegate = self }
             appear()
             setNeedsLayout()
         } catch { failure?(error) }
@@ -164,6 +165,14 @@ import PuntiviaMap
 
     func ready() { fitIfNeeded() }
     func cameraChanged() { trace.reproject() }
+    // A follow update may already be changing the region when the finger moves.
+    // Observe the SDK's own pan before the next fix, and leave the map in charge of it.
+    func handlePanGesture(_ gesture: UIPanGestureRecognizer!) -> Bool {
+        if active, gesture?.state == .began, let native = map?.view as? BMKMapView,
+           native.isScrollEnabled { cameraGesture() }
+        return false
+    }
+
     func cameraGesture() {
         expectedCenter = nil
         manual = true
@@ -190,6 +199,7 @@ import PuntiviaMap
         if runtime.hasConsent, let native = map.view as? BMKMapView {
             map.clearLocation()
             do { try map.setDeviceHeading(nil) } catch { home.restoreError(error) }
+            if native.gestureDelegate === self { native.gestureDelegate = nil }
             do { try map.setEventDelegate(nil) } catch { home.restoreError(error) }
             if !overlays.isEmpty { native.addOverlays(overlays) }
             if !annotations.isEmpty { native.addAnnotations(annotations) }

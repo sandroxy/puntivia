@@ -44,14 +44,18 @@ import PuntiviaLocation
             case .report:
                 guard let row = event.row else { throw CocoaError(.fileReadCorruptFile) }
                 try append(row)
-            default: mark(event.kind,wall:event.wall)
+            default: mark(event.kind,wall:event.wall,issue:event.row)
             }
             accumulated = TimeInterval(event.active)/1000
             frozen = event.wall
             lastEvent = event.kind
         }
 
-        func mark(_ kind: InspectorRecordingArchive.Kind, wall: Int64) {
+        // Subscription failures are independent of the provider report count.
+        private(set) var interruptions = [InspectorRecordingArchive.Event]()
+
+        func mark(_ kind: InspectorRecordingArchive.Kind, wall: Int64, issue: InspectorHistoryRecord?) {
+            if kind == .failure { interruptions.append(.init(kind,wall,Int64(accumulated*1000),issue)) }
             index.event(kind,wall:wall)
             if kind == .end || kind == .full {
                 if paused, wall > frozen { pauses.append(frozen...wall) }
@@ -179,12 +183,14 @@ import PuntiviaLocation
         let active = owner.protectedID
         saving = true
         notifyStatus()
+        let store = owner.storage()
         owner.access({ db in
-            try db.delete(archived.id,entries:archived.entries,protecting:active)
+            try store.delete(db,archived,protecting:active)
         }) { [self] result in
             saving = false
             switch result {
-            case .success:
+            case .success(let near):
+                owner.nearLimit = near
                 if owner.capture?.id == archived.id {
                     owner.newRecording()
                     owner.loaded = false
@@ -354,7 +360,6 @@ import PuntiviaLocation
         if running { capture.pause(ProcessInfo.processInfo.systemUptime,wall:wall) }
         let kind: InspectorRecordingArchive.Kind = next == .ended ? .end : next == .full ? .full :
             next == .failed ? .failure : next == .background ? .background : .pause
-        capture.mark(kind,wall:wall)
         var row: InspectorHistoryRecord?
         if next == .failed, let error {
             var fields = [String:String]()
@@ -366,6 +371,7 @@ import PuntiviaLocation
             row = InspectorHistoryRecord(id:capture.id.uuidString,receivedAtMs:wall,
                 outcome:(error as? LocationProblem)?.code ?? error.localizedDescription,fields:fields,arguments:[:],actual:[:])
         }
+        capture.mark(kind,wall:wall,issue:row)
         saving = (next == .ended || next == .full) && storageError == nil
         writer?.submit(capture.id,.init(kind,wall,Int64(capture.accumulated*1000),row))
         generation += 1

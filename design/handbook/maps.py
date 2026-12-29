@@ -1,4 +1,5 @@
 """Static examples of Inspector overlays. Positions and the street diagram are illustrative."""
+import recordings
 from primitives import journey_badges, action, e, icon, target_attrs
 
 
@@ -131,6 +132,8 @@ def display(b, draft=False):
                   f'<button type="button" aria-label="恢复朝北" class="map-north"><small>N</small>{icon("pv-north")}</button></div>'
                   f'<div class="zoom-map"><button type="button" aria-label="放大">{icon("plus")}</button>'
                   f'<button type="button" aria-label="缩小">{icon("minus")}</button></div>')
+    if not draft and b.get('recording'):
+        layer += recordings.shortcut(b['recording'])
     picked = b.get('mode') in ('place','point','history','shape')
     text = '结束选点' if b.get('old') else '回到设备位置'
     layer += (f'<a class="recenter"{target_attrs("map")} aria-label="{text}">'

@@ -42,7 +42,7 @@ final class InspectorRecordingIndex {
     void event(Kind kind,long wall) {
         events++;
         if (kind==Kind.OPEN) {
-            resume = last==Kind.PAUSE || last==Kind.BACKGROUND
+            resume = last==Kind.PAUSE || last==Kind.BACKGROUND || last==Kind.FAILURE
                     ? new Resume(last,wall-stopped,rows.size()) : null;
         } else stopped=wall;
         last=kind;

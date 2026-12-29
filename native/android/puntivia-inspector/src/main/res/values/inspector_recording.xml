@@ -98,4 +98,12 @@
     <string name="pv_recording_read_failed">Could not read this track · %1$s</string>
     <string name="pv_recording_reports">Reports</string>
     <string name="pv_recording_replay">Review track</string>
+    <string name="pv_recording_retried">Retried after interruption</string>
+    <string name="pv_recording_notices">Recording details</string>
+    <string name="pv_recording_stops">Interruptions: %1$d</string>
+    <string name="pv_recording_stop_hint">Each time below marks a stopped location request. A retry starts a separate segment. Interruptions and error reports are counted separately.</string>
+    <string name="pv_recording_cause_missing">Cause not recorded</string>
+    <string name="pv_recording_capacity_hint" formatted="false">Track storage is at least 90% full. Manage saved tracks in History. Recording stops when space runs out. Existing tracks are kept.</string>
+    <string name="pv_recording_write_hint">Data already written is safe. Retry before leaving. Unsaved data cannot be recovered after you leave.</string>
+    <string name="pv_recording_error_detail">View error details</string>
 </resources>

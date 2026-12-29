@@ -53,10 +53,17 @@ def panel(mode, face):
 
 
 def playback(face):
+    resumes = {'resume':'暂停后继续', 'foreground':'从后台返回后继续', 'retry':'定位中断后重试'}
+    resumed = face in resumes
     live = face in ('default','following','landscape','playing','scrubbing')
-    short, gap = face=='short', face in ('gap','break')
+    short, gap = face=='short', resumed or face in ('gap','break')
     elapsed = 15000 if face=='playing' else 16000
     clock = { 'playing':'16.720','receipt':'18.060','short':'02.557' }.get(face,'17.720')
+    minute = '14:20'
+    if resumed:
+        minute, clock = '13:05', '32.720'
+    elif face=='stationary':
+        minute, clock = '12:06', '28.720'
     kind = {'playing':'估算位置','dwell':'两次观测之间','stationary':'坐标未变','receipt':'采样点 · 接收时间'}.get(face,'采样点')
     length = '0 m' if face=='stationary' else '82 m' if short else '381 m' if gap else '464 m'
     detail = 'estimated' if face in ('playing','dwell') else 'receipt' if face=='receipt' else 'default'
@@ -72,18 +79,21 @@ def playback(face):
         ticks += f'<i style="left:{pos:.4f}%" class="{classes}">'+(f'<span>{label}</span>' if major else '')+'</i>'
     marker = ('<b class="clock-gap">'+('╌' if face=='gap' else '∕∕')+'</b>' if gap else
               '<b class="clock-dwell"></b>' if face in ('stationary','dwell') else '')
+    segment = '第 2 / 2 段' if gap else '第 1 / 1 段'
+    if resumed:
+        segment = f'2/2<span class="resume-reason"> · {resumes[face]}</span><span class="resume-duration"> 15 秒</span>'
     buttons = (link('details',icon('pv-notice-info'),detail,'round',' aria-label="回看详情"')
                +symbol('previous','上一点','previous' if live else '')
                +(f'<button type="button" aria-label="播放" class="round toggle" data-review-action="toggle">{icon("pv-track-play")}{icon("pv-track-pause")}</button>' if live else symbol('play','播放'))
                +symbol('next','下一点','next' if live else '')
                +'<button type="button" class="round" data-review-action="rate">1×</button>')
     return (f'<div class="clock-title"><span>12 月 20 日 · <b>{kind}</b></span><span>轨迹长度</span></div>'
-            f'<div class="review-values"><span class="review-time">14:20:{clock[:2]}<small>.{clock[3:]}</small></span>'
+            f'<div class="review-values"><span class="review-time">{minute}:{clock[:2]}<small>.{clock[3:]}</small></span>'
             f'<span class="review-length">{length}</span></div>'
             f'<div class="play-ruler" style="--progress:{range_percent}%;--span:{span}"><div class="time-ticks">{ticks}{marker}</div>'
             f'<div class="play-rail"><span></span></div>{seek}</div>'
             f'<div class="review-scale"><span>{"00:00.837" if short else "00:14" if gap else "00:15" if face=="playing" else "00:16"}</span>'
-            f'<b>{"第 2 / 2 段" if gap else "第 1 / 1 段"}</b><span>{"00:00.837" if short else "00:30" if gap else "00:32"}</span></div>'
+            f'<b>{segment}</b><span>{"00:00.837" if short else "00:30" if gap else "00:32"}</span></div>'
             f'<div class="review-buttons play-buttons">{buttons}</div>')
 
 

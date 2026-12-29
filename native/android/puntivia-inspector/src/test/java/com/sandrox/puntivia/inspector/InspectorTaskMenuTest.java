@@ -153,6 +153,9 @@ public final class InspectorTaskMenuTest {
         place(u.root,w,h);
         int full = Math.max(h,surface.content.getMeasuredHeight() + u.dp(24));
         place(u.root,w,full);
+        View current = surface.content.findViewWithTag("puntivia.toolsRecording");
+        assertNotNull(current);
+        assertEquals(View.GONE,current.getVisibility());
         checkText(surface.content);
         ArrayList<View> titles = new ArrayList<>();
         View map = surface.content.findViewWithTag("puntivia.mapSettings");
@@ -181,12 +184,29 @@ public final class InspectorTaskMenuTest {
         assertTrue(opened[0]);
         assertFalse(recording.running());
         assertEquals(13,new HashSet<>(visited).size());
+        assertEquals(14,ids.length);
+
+        // The shortcut occupies the heading only while a foreground task exists.
+        recording.state = InspectorRecording.State.PAUSED;
+        recording.capture.accumulated = 45067000;
+        opened[0] = false;
+        layout.heading("Tools","",null,"",true,null);
+        new InspectorTaskMenu(layout,visited::add).home(recording, () -> opened[0] = true);
+        place(u.root,w,full);
+        View shortcut = surface.content.findViewWithTag("puntivia.toolsRecording");
+        assertEquals(View.VISIBLE,shortcut.getVisibility());
+        assertTrue(shortcut.getHeight()>=u.dp(44));
+        assertTrue(shortcut.performClick());
+        assertTrue(opened[0]);
+        assertEquals(InspectorRecording.State.PAUSED,recording.state);
     }
     private static void place(View v,int w,int h) {
         v.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(h,View.MeasureSpec.EXACTLY));
         v.layout(0,0,w,h);
     }
     private static void checkText(View view) {
+        // Hidden task controls are not measured until a recording exists.
+        if (view.getVisibility()==View.GONE) return;
         if (view instanceof TextView) {
             TextView text = (TextView)view;
             assertTrue(text.getText().toString(),text.getWidth()>0 && text.getLineCount()>0);

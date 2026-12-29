@@ -53,6 +53,8 @@ def selection(face):
 
 
 def playback_map(face):
+    if face in ('resume','foreground','retry'):
+        face = 'break'
     if face == 'stationary':
         return dot(160,158,13,'aura') + dot(160,158,6,'anchor')
     if face in ('gap','break'):

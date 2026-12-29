@@ -8,6 +8,7 @@ from functools import lru_cache
 import maps
 import objects
 import tracks
+import recordings
 from primitives import journey_badges, e, icon, target_attrs, action, note
 
 
@@ -64,9 +65,17 @@ def block(b):
     classes = 'page-block ' + e(kind) + ' ' + e(b.get('material', ''))
     title = f'<div class="page-section-title"><h3>{e(b["title"])}</h3><span>{e(b.get("aside", ""))}</span></div>' if b.get('title') else ''
     body = ''
+    if kind == 'recorder':
+        return recordings.scene(b['face'], attrs)
+    if kind == 'recording-usage':
+        return (f'<div class="rec-usage"><small>{e(b["label"])}</small>'
+                f'<b>{b["used"]:.2f} / {b["capacity"]} MiB</b>'
+                f'<progress value="{b["used"]}" max="{b["capacity"]}" aria-label="{e(b["label"])}"></progress></div>')
+    if kind == 'library':
+        return recordings.library(b['face'], attrs)
     if kind == 'track':
         return tracks.scene(b['mode'], b['face'], attrs)
-    if kind == 'track-body':
+    if kind in ('selection-body','track-body'):
         return f'<div{attrs} class="review-sheet">{blocks(b["items"])}</div>'
     if kind.startswith('track-'):
         return tracks.reading(b)
@@ -319,11 +328,14 @@ def directory(page):
     layout = Path(__file__).with_name('tools.html').read_text()
     markup = layout.format(
         title=e(page['displayTitle']), intro=e(page['intro']),
+        live=recordings.shortcut('live'), paused=recordings.shortcut('paused'),
         groups={g['id']: e(g['label']) for g in groups},
         labels={x['target']: e(x['label']) for x in entries},
         hints={x['target']: e(x['hint']) for x in entries},
         links={x['target']: target_attrs(x['target']) for x in entries})
-    if len(entries) != markup.count('data-tool=') or any(markup.count(target_attrs(x['target'])) != 1 for x in entries):
+    directory_links = markup.split('<div class="tool-content">',1)[-1]
+    if len(entries) != directory_links.count('data-tool=') or any(
+            directory_links.count(target_attrs(x['target'])) != 1 for x in entries):
         raise ValueError('Each tools destination needs exactly one link')
     return markup
 
@@ -349,10 +361,14 @@ def header(page, pages):
 
 def overlay(page, pages, content):
     parent = pages[page['parent']]
-    if parent['group'] == 'tracks':
+    if parent['group'] in ('tracks','recordings') and parent['layout'] != 'journal':
         while parent['layout'] == 'sheet':
             parent = pages[parent['parent']]
-        backdrop = block(parent['blocks'][0])
+        if parent['id'] == 'recording':
+            face = {'recording-finish':'live', 'recording-notices':'failed', 'recording-delete':'archive'}.get(page['id'], 'saved')
+            backdrop = recordings.scene(face, ' data-block="body"')
+        else:
+            backdrop = block(parent['blocks'][0])
     elif parent['layout'] == 'map':
         backdrop = maps.scene(parent['id'], block(parent['blocks'][0]), '')
     else:

@@ -36,14 +36,18 @@
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorToolSurface.java",
       "native/ios/Sources/PuntiviaInspector/InspectorReadingView.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorToolbarActions.java",
-      "native/ios/Sources/PuntiviaInspector/InspectorNavigationBar.swift"
+      "native/ios/Sources/PuntiviaInspector/InspectorNavigationBar.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingReturn.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingReturn.swift",
+      "native/ios/Sources/PuntiviaInspector/InspectorToolsScreen.swift"
     ],
     "intent": "配置共用一个带反光的控制面。中段用刻度与文字区分坐标索引和地点任务。绘制以开放图形展示能力，星标收在一枚窄签里，给最后的监测和资源留出空间。",
     "preserve": [
-      "六组十三个目标独立可达，定位参数与地图配置同属全局设置。",
+      "六组十四个目标独立可达，定位参数与地图配置同属全局设置。",
       "绘制与星标保持相邻，星标也能保存地图对象。",
       "工具页只承担导航。运行结果由地图与历史承载。",
-      "独立首页只显示一个主标题。嵌入入口保留返回宿主的操作和上下文。"
+      "独立首页只显示一个主标题。嵌入入口保留返回宿主的操作和上下文。",
+      "收起保持前台记录，已暂停时只打开原任务。标题快捷入口与整行入口不能重复开始。"
     ],
     "flex": [
       "两栏内容可换行。任务名称与自己的说明保持相邻，地图配置整行可点。",
@@ -133,6 +137,11 @@
             "label": "定位与监测",
             "items": [
               {
+                "label": "轨迹记录",
+                "target": "recording",
+                "hint": "在地图上记录位置与回包"
+              },
+              {
                 "label": "地理围栏",
                 "target": "fences",
                 "hint": "边界与进出事件"
@@ -164,11 +173,22 @@
         "id": "default",
         "label": "完整效果",
         "replace": {}
+      },
+      {
+        "id": "active",
+        "label": "记录中",
+        "replace": {},
+        "note": "活动时右上角找回当前任务，定位与监测仍保留原入口。"
+      },
+      {
+        "id": "paused",
+        "label": "已暂停",
+        "replace": {}
       }
     ],
     "displayTitle": "空间工具",
     "intro": "探索 · 测量\n绘制 · 监测",
-    "context": "工具首页 · 十三个独立入口",
+    "context": "工具首页 · 十四个独立入口",
     "review": "原生构图 · 双端",
     "navTitle": "工具"
   }

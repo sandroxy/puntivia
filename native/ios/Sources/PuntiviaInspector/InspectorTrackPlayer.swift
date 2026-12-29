@@ -482,7 +482,8 @@ import PuntiviaLocation
     }
 
     private func resumeReason(_ resume: InspectorRecordingIndex.Resume) -> String {
-        t(resume.reason == .background ? "recording_foreground" : "recording_resumed")
+        if resume.reason == .failure { return t("recording_retried") }
+        return t(resume.reason == .background ? "recording_foreground" : "recording_resumed")
     }
 
     private func pauseText(_ resume: InspectorRecordingIndex.Resume) -> String? {

@@ -31,6 +31,8 @@ def render(pages, icons):
 
     place = part('map-selected', 'card')
     examples = {
+        'recording-live': example('recording', '记录中 · 近一分钟的接收刻线', screens.recordings.panel('live'), 'live'),
+        'recording-archive': example('recording', '从库中打开 · 完整接收分布', screens.recordings.panel('archive'), 'archive'),
         'track-playback': example('track-replay', '回看 · 采样点与进度光尾', screens.tracks.panel('replay', 'default')),
         'track-speed': example('track-analysis', '速度 · 原生光点与点间薄带', screens.tracks.panel('analysis','between'), 'between'),
         'track-line': example('track-process', '绘线抽稀 · 容差与顶点', screens.tracks.panel('process','tune'), 'tune'),

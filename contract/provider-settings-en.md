@@ -42,6 +42,10 @@ The standalone inspector writes recordings to a separate SQLite file excluded fr
 
 Each recording has its own identifier and starts a new subscription span on resume. The journal retains subscription starts, request policies, available configuration and readback, reports, pauses and termination reasons. Identical settings on adjacent reports are stored once and restored on read. Process-only extras stay out of the archive. History expiration and clearing do not affect recordings. Withdrawing consent stops collection and hides the archive until consent is restored. An embedded inspector creates no persistent track file.
 
+An interruption retains its timestamp and the available error identifier, native code, domain and stage. A missing reason is explicitly marked as unrecorded. Retrying keeps the recording ID and starts a new subscription. An interruption alone increments neither the error report count nor the manual pause count. Gaps between subscriptions remain on the receipt timeline and contribute no playback time, interpolation or distance. Active time sums the open intervals, including the wait for a fix.
+
+The library filters by local start date and includes both endpoints. The library measures usage in database pages, excluding reusable free pages. A capacity warning is independent of fix freshness. Usage changes take effect only after the write or deletion commits.
+
 ## Scope of the parameter tables
 
 Android exposes 40 options. The request lifecycle determines the one-shot flag, leaving 39 editable fields. On iOS, two address options share a single control, leaving 15 editable fields for 16 options. The proxy and notification groups retain their individual fields. Coordinate type is a separate process setting. The SDK totals exclude Puntivia policies for accepting overseas fixes, first-fix deadlines, stale readings and Android recovery.

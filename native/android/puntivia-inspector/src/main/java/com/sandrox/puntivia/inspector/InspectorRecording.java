@@ -33,13 +33,17 @@ final class InspectorRecording {
         void restore(Event event) {
             if (event.kind == Kind.OPEN) begin(0,event.wall,null);
             else if (event.kind == Kind.REPORT) append(event.row,event.recovered);
-            else mark(event.kind,event.wall);
+            else mark(event.kind,event.wall,event.row);
             accumulated=event.active;
             frozen=event.wall;
             lastEvent=event.kind;
         }
 
-        void mark(Kind kind, long wall) {
+        // A failed subscription may have no provider report at all.
+        final List<Event> interruptions = new ArrayList<>();
+
+        void mark(Kind kind, long wall, InspectorHistoryDatabase.Record issue) {
+            if (kind == Kind.FAILURE) interruptions.add(new Event(kind,wall,accumulated,issue,false));
             index.event(kind,wall);
             if (kind == Kind.END || kind == Kind.FULL) {
                 if (paused && wall>frozen) pauses.add(new long[]{frozen,wall});
@@ -180,14 +184,13 @@ final class InspectorRecording {
         String id=archived.id, protectedID=owner.protectedID();
         saving=true;
         notifyStatus();
-        owner.access(db -> {
-            db.delete(id,archived.entries,protectedID);
-            return true;
-        },(removed,failure) -> {
+        InspectorRecordingWriter store=owner.storage();
+        owner.access(db -> store.delete(db,id,archived.entries,protectedID),(near,failure) -> {
             saving=false;
-            deleted=Boolean.TRUE.equals(removed);
+            deleted=failure==null;
             deletionError=failure;
-            if (failure==null) {
+            if (deleted) {
+                owner.nearLimit=near;
                 if (id.equals(owner.capture.id)) {
                     owner.newRecording();
                     owner.loaded=false;
@@ -374,7 +377,6 @@ final class InspectorRecording {
         if (running()) capture.pause(SystemClock.elapsedRealtime(),wall);
         Kind kind = next==State.ENDED ? Kind.END : next==State.FULL ? Kind.FULL : next==State.FAILED ?
                 Kind.FAILURE : next==State.BACKGROUND ? Kind.BACKGROUND : Kind.PAUSE;
-        capture.mark(kind,wall);
         InspectorHistoryDatabase.Record problem=null;
         if (next==State.FAILED && error!=null) {
             Map<String,String> fields=new HashMap<>();
@@ -382,6 +384,7 @@ final class InspectorRecording {
             if (error.nativeCode!=null) fields.put("nativeCode",error.nativeCode.toString());
             problem=new InspectorHistoryDatabase.Record(capture.id,wall,error.code,fields,Collections.emptyMap(),Collections.emptyMap());
         }
+        capture.mark(kind,wall,problem);
         saving=(kind==Kind.END || kind==Kind.FULL) && storageError==null;
         writer.submit(capture.id,new Event(kind,wall,capture.accumulated,problem,false));
         generation++;

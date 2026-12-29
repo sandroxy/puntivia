@@ -1,11 +1,11 @@
 /* Replay, analysis and comparison are three modes of the same map. */
-.screen[data-group=tracks]{
+.screen:is([data-group=tracks],[data-group=recordings]){
   --trace:#00606e;--trace-blue:#235f85;--trace-amber:#994215;--wifi:#00665f;--network:#495a86;--system:#10627b;
   --reported:#006978;--between:#086451;--receipt:#8a4816;--before:#405f81;--trace-edge:#f9fff9;--future:#628197;
   --flash:#ffbf76;--core:#fffdf1;--trace-type:calc(13px * min(1.14,var(--text-scale)));
   font-variant-numeric:tabular-nums;
 }
-.screen[data-group=tracks][data-appearance=dark]{
+.screen:is([data-group=tracks],[data-group=recordings])[data-appearance=dark]{
   --trace:#a2edf0;--trace-blue:#92d7f0;--trace-amber:#ffc086;--wifi:#89ead6;--network:#b5c7f9;--system:#94dfee;
   --reported:#89e7fa;--between:#abf3da;--receipt:#ffd698;--before:#abc7e6;--trace-edge:#102632;--future:#698d9f;
   --flash:#ffb568;--core:#fff9eb;
@@ -120,6 +120,9 @@
 .review-panel :is(.speed-plot.single,.analysis-read.reported .metric-number){color:var(--reported)}
 .review-sheet details summary{background:var(--secondaryFill);padding:12px 14px;min-height:48px;border-radius:10px;cursor:pointer}
 .review-sheet details .track-facts{margin-top:12px}
+.replay .review-scale{font-size:min(var(--trace-type),3.55cqi);white-space:nowrap;gap:4px}
+.replay .review-scale>span{flex:none}
+@container(max-width:384px){.replay .resume-duration{display:none}}
 .analysis .review-scale{font-size:11px;margin-top:-7px;padding-inline:2px}
 .analysis .review-scale b{color:var(--trace)}
 .single-stat,.metric-tabs,.review-decision{min-height:44px}

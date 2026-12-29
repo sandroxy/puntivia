@@ -1,0 +1,1226 @@
+[
+  {
+    "id": "recording",
+    "title": "轨迹记录与结束摘要",
+    "group": "recordings",
+    "coverage": "recordings",
+    "parent": "tools",
+    "layout": "review",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecording.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecording.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingScreen.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingScreen.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingMarks.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingMarks.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingReturn.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingReturn.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorReceiptScale.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorReceiptScale.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingTransition.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingTransition.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackMap.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackMap.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingWriter.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingWriter.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingArchive.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingArchive.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingIndex.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingIndex.swift",
+      "native/android/puntivia-inspector/src/main/res/values-zh/inspector_recording.xml",
+      "native/android/puntivia-inspector/src/main/res/values/inspector_recording.xml"
+    ],
+    "intent": "在同一张地图上看到位置如何到达、哪些回包被采用。结束后时间尺从近一分钟展开到全程，地图、计数与记录身份不变。",
+    "preserve": [
+      "收起、暂停、结束分开。只有开启期间累计时长，暂停或中断后的恢复不跨段连线。",
+      "刻线按接收时刻落位，上方采用、下方未采用、叉号异常。请求失败不额外制造一条回包。",
+      "记录保留真实位置和软硬断点。回看、分析与处理只读快照，不反写历史或记录。",
+      "刚结束的摘要可以新建记录。库内摘要可返回原列表，删除只在库内的记录管理提供。"
+    ],
+    "flex": [
+      "读数面可滚动。紧凑宽度先让位给时长、距离和计数，横屏右置。光点与线稿避开控件。"
+    ],
+    "actions": [],
+    "context": "轨迹记录与结束摘要 · 前台记录",
+    "review": "原生构图 · 双端",
+    "blocks": [
+      {
+        "type": "recorder",
+        "id": "body",
+        "face": "default"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "准备",
+        "note": "入口不订阅。没有授权时交给宿主处理，授权后仍须主动开始。",
+        "replace": {}
+      },
+      {
+        "id": "waiting",
+        "label": "等首点",
+        "note": "开启时长已开始，不挪用主地图缓存。",
+        "replace": {
+          "body": [
+            {
+              "type": "recorder",
+              "id": "body",
+              "face": "waiting"
+            }
+          ]
+        }
+      },
+      {
+        "id": "live",
+        "label": "记录中",
+        "note": "当前秒位于右端。两笔较旧的采样有接收刻线，未加入空间连线。",
+        "replace": {
+          "body": [
+            {
+              "type": "recorder",
+              "id": "body",
+              "face": "live"
+            }
+          ]
+        }
+      },
+      {
+        "id": "overview",
+        "label": "记录中 · 全览",
+        "note": "解除跟随。记录继续，最新位置与已记录的线一同入画。点跟随回到最新位置。",
+        "replace": {
+          "body": [
+            {
+              "type": "recorder",
+              "id": "body",
+              "face": "overview"
+            }
+          ]
+        }
+      },
+      {
+        "id": "paused",
+        "label": "手动暂停",
+        "note": "时长与回包冻结。最近采用显示绝对时刻，继续时另起一段。",
+        "replace": {
+          "body": [
+            {
+              "type": "recorder",
+              "id": "body",
+              "face": "paused"
+            }
+          ]
+        }
+      },
+      {
+        "id": "background",
+        "label": "退到后台",
+        "note": "只暂停本任务。回前台不自动续录。",
+        "replace": {
+          "body": [
+            {
+              "type": "recorder",
+              "id": "body",
+              "face": "background"
+            }
+          ]
+        }
+      },
+      {
+        "id": "stale",
+        "label": "位置过期",
+        "note": "留下最后采用的时间和已有线稿，不再把过期点画成当前设备。",
+        "replace": {
+          "body": [
+            {
+              "type": "recorder",
+              "id": "body",
+              "face": "stale"
+            }
+          ]
+        }
+      },
+      {
+        "id": "failed",
+        "label": "定位中断",
+        "note": "请求失败单列，查记录提示。重试建立新段，已收到的回包仍保留。",
+        "replace": {
+          "body": [
+            {
+              "type": "recorder",
+              "id": "body",
+              "face": "failed"
+            }
+          ]
+        }
+      },
+      {
+        "id": "near-limit",
+        "label": "轨迹存储将满",
+        "note": "已用空间达到九成。存储提醒、采样新鲜度和记录状态各自可读。",
+        "replace": {
+          "body": [
+            {
+              "type": "recorder",
+              "id": "body",
+              "face": "near-limit"
+            }
+          ]
+        }
+      },
+      {
+        "id": "combined",
+        "label": "存储提醒与定位中断",
+        "note": "两条提示共用一个入口。各占一行，箭头保持原尺寸，仍可重试定位。",
+        "replace": {
+          "body": [
+            {
+              "id": "body",
+              "type": "recorder",
+              "face": "combined"
+            }
+          ]
+        }
+      },
+      {
+        "id": "saving",
+        "label": "正在保存",
+        "note": "落盘未完成时，暂缓回看和新建。",
+        "replace": {
+          "body": [
+            {
+              "type": "recorder",
+              "id": "body",
+              "face": "saving"
+            }
+          ]
+        }
+      },
+      {
+        "id": "saved",
+        "label": "已保存",
+        "note": "按接收时刻铺满整段。示例开启 35 秒，可回看时长 32 秒。",
+        "replace": {
+          "body": [
+            {
+              "type": "recorder",
+              "id": "body",
+              "face": "saved"
+            }
+          ]
+        }
+      },
+      {
+        "id": "archive",
+        "label": "库内摘要",
+        "note": "从库中打开，回看与回包并列。收起回到之前的列表。",
+        "replace": {
+          "body": [
+            {
+              "type": "recorder",
+              "id": "body",
+              "face": "archive"
+            }
+          ]
+        }
+      },
+      {
+        "id": "with-pause",
+        "label": "含暂停的记录",
+        "note": "阴影占据真实中断时间，两段之间不补线。",
+        "replace": {
+          "body": [
+            {
+              "type": "recorder",
+              "id": "body",
+              "face": "with-pause"
+            }
+          ]
+        }
+      },
+      {
+        "id": "retried",
+        "label": "中断后重试 · 摘要",
+        "note": "记录提示保留请求中断的时间和原因。此例没有手动暂停或异常回包。两段相隔 15 秒，回看在新段开始处提示原因。",
+        "replace": {
+          "body": [
+            {
+              "type": "recorder",
+              "id": "body",
+              "face": "retried"
+            }
+          ]
+        }
+      },
+      {
+        "id": "stationary",
+        "label": "同址连续回包",
+        "note": "有时间区间的零米仍可回看。",
+        "replace": {
+          "body": [
+            {
+              "type": "recorder",
+              "id": "body",
+              "face": "stationary"
+            }
+          ]
+        }
+      },
+      {
+        "id": "single",
+        "label": "仅有孤立点",
+        "note": "没有可连线的区间，保留回包入口，长度未知。",
+        "replace": {
+          "body": [
+            {
+              "type": "recorder",
+              "id": "body",
+              "face": "single"
+            }
+          ]
+        }
+      },
+      {
+        "id": "none",
+        "label": "未收到回包",
+        "note": "没有可查的数据，完成后回库。",
+        "replace": {
+          "body": [
+            {
+              "type": "recorder",
+              "id": "body",
+              "face": "none"
+            }
+          ]
+        }
+      },
+      {
+        "id": "errors",
+        "label": "只有异常回包",
+        "note": "异常不虚构坐标，可查原始回包。",
+        "replace": {
+          "body": [
+            {
+              "type": "recorder",
+              "id": "body",
+              "face": "errors"
+            }
+          ]
+        }
+      },
+      {
+        "id": "limit",
+        "label": "达到回包上限",
+        "note": "达到一万条自动结束，保留最后一次回包。密集刻线归并显示。",
+        "replace": {
+          "body": [
+            {
+              "type": "recorder",
+              "id": "body",
+              "face": "limit"
+            }
+          ]
+        }
+      },
+      {
+        "id": "interrupted",
+        "label": "异常退出恢复",
+        "note": "只显示最后成功写入的内容，提示截止边界。",
+        "replace": {
+          "body": [
+            {
+              "type": "recorder",
+              "id": "body",
+              "face": "interrupted"
+            }
+          ]
+        }
+      },
+      {
+        "id": "unsaved",
+        "label": "保存失败",
+        "note": "保留未写入的内容供重试。错误详情独立于时钟和计数。",
+        "replace": {
+          "body": [
+            {
+              "type": "recorder",
+              "id": "body",
+              "face": "unsaved"
+            }
+          ]
+        }
+      },
+      {
+        "id": "embedded",
+        "label": "嵌入会话",
+        "note": "明确会话保留范围，关闭检查器后不承诺找回。",
+        "replace": {
+          "body": [
+            {
+              "type": "recorder",
+              "id": "body",
+              "face": "embedded"
+            }
+          ]
+        }
+      },
+      {
+        "id": "landscape",
+        "label": "横屏记录",
+        "note": "读数面移到右侧。跟随范围留出按钮和安全区。",
+        "replace": {
+          "body": [
+            {
+              "type": "recorder",
+              "id": "body",
+              "face": "landscape"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "recording-library",
+    "title": "轨迹库",
+    "group": "recordings",
+    "coverage": "recordings",
+    "parent": "history",
+    "layout": "journal",
+    "tab": "history",
+    "native": {
+      "android": [
+        "RECORDING_LIBRARY"
+      ],
+      "ios": [
+        "recordingLibrary"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingLibrary.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingLibrary.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingPreview.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingPreview.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingWriter.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingWriter.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingArchive.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingArchive.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingReturn.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingReturn.swift",
+      "native/android/puntivia-inspector/src/main/res/drawable/pv_calendar.xml"
+    ],
+    "intent": "空间线稿回答去了哪里，微型时间尺回答何时留下了回包。活动记录在筛选之外。",
+    "preserve": [
+      "从位置记录的标题进入，不混排单次请求。保留查询、日期、分页和返回位置。",
+      "同址用点、没有有效位置时不画线。缩略线断段，暂停保留底纹。",
+      "存储用量和单条回包上限分别说明。历史清空、撤回隐私和删除轨迹有独立语义。"
+    ],
+    "flex": [
+      "窄屏缩小线稿，标题和时段可分行。日期组件使用平台原生控件。"
+    ],
+    "actions": [
+      {
+        "label": "轨迹存储",
+        "target": "recording-storage",
+        "iconOnly": true,
+        "icon": "pv-notice-info",
+        "style": "secondary"
+      }
+    ],
+    "context": "轨迹库 · 历史",
+    "review": "原生构图 · 双端",
+    "blocks": [
+      {
+        "type": "library",
+        "id": "body",
+        "face": "default"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "已保存",
+        "note": "按开始日期分组。同名记录用时段、空间形状和接收刻线区分。",
+        "replace": {}
+      },
+      {
+        "id": "active",
+        "label": "另有活动记录",
+        "note": "未结束或写入失败的任务单列在搜索之前。浏览旧记录不接管活动任务。",
+        "replace": {
+          "body": [
+            {
+              "type": "library",
+              "id": "body",
+              "face": "active"
+            }
+          ]
+        }
+      },
+      {
+        "id": "paused",
+        "label": "有暂停的记录",
+        "note": "从已暂停的任务返回。入口显示冻结的时长，打开后仍须手动继续。",
+        "replace": {
+          "body": [
+            {
+              "type": "library",
+              "id": "body",
+              "face": "paused"
+            }
+          ]
+        }
+      },
+      {
+        "id": "filtered",
+        "label": "按名称与日期筛选",
+        "note": "日期包含两端，按记录开始所在的本地日期。",
+        "replace": {
+          "body": [
+            {
+              "type": "library",
+              "id": "body",
+              "face": "filtered"
+            }
+          ]
+        }
+      },
+      {
+        "id": "empty",
+        "label": "尚无记录",
+        "note": "明确告知从哪里开始。",
+        "replace": {
+          "body": [
+            {
+              "type": "library",
+              "id": "body",
+              "face": "empty"
+            }
+          ]
+        }
+      },
+      {
+        "id": "no-match",
+        "label": "没有匹配",
+        "note": "保留搜索条件和清除入口。",
+        "replace": {
+          "body": [
+            {
+              "type": "library",
+              "id": "body",
+              "face": "no-match"
+            }
+          ]
+        }
+      },
+      {
+        "id": "loading",
+        "label": "读取中",
+        "note": "读取结果前不提前宣告空库。",
+        "replace": {
+          "body": [
+            {
+              "type": "library",
+              "id": "body",
+              "face": "loading"
+            }
+          ]
+        }
+      },
+      {
+        "id": "failure",
+        "label": "读取失败",
+        "note": "保留存储错误和重试入口。",
+        "replace": {
+          "body": [
+            {
+              "type": "library",
+              "id": "body",
+              "face": "failure"
+            }
+          ]
+        }
+      },
+      {
+        "id": "near-limit",
+        "label": "容量提醒",
+        "note": "清理权交给用户，普通历史和独立归档分开。",
+        "replace": {
+          "body": [
+            {
+              "type": "library",
+              "id": "body",
+              "face": "near-limit"
+            }
+          ]
+        }
+      },
+      {
+        "id": "embedded",
+        "label": "仅本次会话",
+        "note": "保留与退出宿主时的会话范围一致。",
+        "replace": {
+          "body": [
+            {
+              "type": "library",
+              "id": "body",
+              "face": "embedded"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "recording-finish",
+    "title": "结束这次记录？",
+    "group": "recordings",
+    "coverage": "recordings",
+    "parent": "recording",
+    "layout": "dialog",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingScreen.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingScreen.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingArchive.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingArchive.swift"
+    ],
+    "intent": "保留退路，结束后进入同一条记录的摘要。",
+    "preserve": [
+      "取消只关闭确认。嵌入时提示仅本次会话可查看。"
+    ],
+    "flex": [
+      "跟随内容高度。大字、系统输入与日期控件沿用平台布局，保留取消路径。"
+    ],
+    "actions": [],
+    "context": "结束这次记录？ · 前台记录",
+    "review": "原生构图 · 双端",
+    "blocks": [
+      {
+        "type": "text",
+        "text": "轨迹与回包会保存在本机。结束后无法继续这条记录。"
+      },
+      {
+        "type": "actions",
+        "items": [
+          {
+            "label": "取消",
+            "style": "secondary",
+            "target": "recording"
+          },
+          {
+            "label": "结束",
+            "style": "primary",
+            "target": "recording",
+            "state": "saved"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ]
+  },
+  {
+    "id": "recording-notices",
+    "title": "记录提示",
+    "group": "recordings",
+    "coverage": "recordings",
+    "parent": "recording",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingScreen.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingScreen.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingArchive.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingArchive.swift"
+    ],
+    "intent": "离开主读数面再核对原因。保留发生时间和可取得的原生错误。",
+    "preserve": [
+      "错误字段缺失明确说明。仅出现已发生的提醒，写入失败优先。"
+    ],
+    "flex": [
+      "跟随内容高度。大字、系统输入与日期控件沿用平台布局，保留取消路径。"
+    ],
+    "actions": [],
+    "context": "记录提示 · 前台记录",
+    "review": "原生构图 · 双端",
+    "blocks": [
+      {
+        "id": "choices",
+        "type": "selection-body",
+        "items": [
+          {
+            "type": "notice",
+            "tone": "info",
+            "text": "定位中断 1 次",
+            "detail": "以下是定位请求中断的时刻。重试后另起一段，中间不连线。中断次数与异常回包数分别统计。"
+          },
+          {
+            "type": "text",
+            "text": "2026-12-20  14:20:35.000"
+          },
+          {
+            "type": "text",
+            "text": "permissionDenied · permission"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      },
+      {
+        "id": "near-limit",
+        "label": "容量预警",
+        "replace": {
+          "choices": [
+            {
+              "type": "selection-body",
+              "id": "choices",
+              "items": [
+                {
+                  "type": "notice",
+                  "tone": "info",
+                  "text": "轨迹存储将满",
+                  "detail": "轨迹库已用空间达到九成。可在历史的轨迹库中管理已保存的记录。空间用尽时将停止记录，已有轨迹不会自动删除。"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "unsaved",
+        "label": "写入失败",
+        "replace": {
+          "choices": [
+            {
+              "type": "selection-body",
+              "id": "choices",
+              "items": [
+                {
+                  "type": "notice",
+                  "tone": "danger",
+                  "text": "保存失败",
+                  "detail": "已写入的内容会保留。请在退出前重试，退出后尚未写入的内容将无法恢复。"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "retried",
+        "label": "中断后重试",
+        "replace": {
+          "choices": [
+            {
+              "id": "choices",
+              "type": "selection-body",
+              "items": [
+                {
+                  "type": "notice",
+                  "tone": "info",
+                  "text": "定位中断 1 次",
+                  "detail": "以下是定位请求中断的时刻。重试后另起一段，中间不连线。中断次数与异常回包数分别统计。"
+                },
+                {
+                  "type": "text",
+                  "text": "2026-12-20  13:05:17.000"
+                },
+                {
+                  "type": "text",
+                  "text": "permissionDenied · permission"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "combined",
+        "label": "存储提醒与定位中断",
+        "replace": {
+          "choices": [
+            {
+              "type": "selection-body",
+              "id": "choices",
+              "items": [
+                {
+                  "type": "notice",
+                  "tone": "info",
+                  "text": "轨迹存储将满",
+                  "detail": "轨迹库已用空间达到九成。可在历史的轨迹库中管理已保存的记录。空间用尽时将停止记录，已有轨迹不会自动删除。"
+                },
+                {
+                  "type": "notice",
+                  "tone": "info",
+                  "text": "定位中断 1 次",
+                  "detail": "以下是定位请求中断的时刻。重试后另起一段，中间不连线。中断次数与异常回包数分别统计。"
+                },
+                {
+                  "type": "text",
+                  "text": "2026-12-20  14:20:35.000"
+                },
+                {
+                  "type": "text",
+                  "text": "permissionDenied · permission"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "recording-menu",
+    "title": "记录管理",
+    "group": "recordings",
+    "coverage": "recordings",
+    "parent": "recording",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingScreen.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingScreen.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingArchive.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingArchive.swift"
+    ],
+    "intent": "名称修改和低频操作收进菜单。",
+    "preserve": [
+      "库内可删除，刚结束时可查回包。"
+    ],
+    "flex": [
+      "跟随内容高度。大字、系统输入与日期控件沿用平台布局，保留取消路径。"
+    ],
+    "actions": [],
+    "context": "记录管理 · 前台记录",
+    "review": "原生构图 · 双端",
+    "blocks": [
+      {
+        "id": "choices",
+        "type": "selection-body",
+        "items": [
+          {
+            "type": "actions",
+            "items": [
+              {
+                "label": "修改记录名称",
+                "style": "secondary",
+                "target": "recording-rename"
+              }
+            ]
+          },
+          {
+            "type": "actions",
+            "items": [
+              {
+                "label": "查看回包",
+                "style": "secondary",
+                "target": "track-reports",
+                "state": "all"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      },
+      {
+        "id": "archive",
+        "label": "来自轨迹库",
+        "replace": {
+          "choices": [
+            {
+              "type": "selection-body",
+              "id": "choices",
+              "items": [
+                {
+                  "type": "actions",
+                  "items": [
+                    {
+                      "label": "修改记录名称",
+                      "style": "secondary",
+                      "target": "recording-rename"
+                    }
+                  ]
+                },
+                {
+                  "type": "actions",
+                  "items": [
+                    {
+                      "label": "删除轨迹",
+                      "style": "danger",
+                      "target": "recording-delete"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "recording-rename",
+    "title": "修改记录名称",
+    "group": "recordings",
+    "coverage": "recordings",
+    "parent": "recording",
+    "layout": "dialog",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingScreen.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingScreen.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingArchive.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingArchive.swift"
+    ],
+    "intent": "保留原记录的身份与时段。",
+    "preserve": [
+      "去掉首尾空白，不能为空，限制 80 个 UTF-16 单元。允许同名。"
+    ],
+    "flex": [
+      "跟随内容高度。大字、系统输入与日期控件沿用平台布局，保留取消路径。"
+    ],
+    "actions": [],
+    "context": "修改记录名称 · 前台记录",
+    "review": "原生构图 · 双端",
+    "blocks": [
+      {
+        "type": "field",
+        "label": "记录名称",
+        "value": "湖滨路"
+      },
+      {
+        "type": "actions",
+        "items": [
+          {
+            "label": "取消",
+            "style": "secondary",
+            "target": "recording"
+          },
+          {
+            "label": "保存",
+            "style": "primary",
+            "target": "recording",
+            "state": "saved"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ]
+  },
+  {
+    "id": "recording-delete",
+    "title": "删除这条轨迹？",
+    "group": "recordings",
+    "coverage": "recordings",
+    "parent": "recording",
+    "layout": "dialog",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingScreen.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingScreen.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingArchive.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingArchive.swift"
+    ],
+    "intent": "先核对名称和开始时刻，再确认范围。",
+    "preserve": [
+      "不能删除活动记录。回库后保留原查询，更新页码和剩余列表。"
+    ],
+    "flex": [
+      "跟随内容高度。大字、系统输入与日期控件沿用平台布局，保留取消路径。"
+    ],
+    "actions": [],
+    "context": "删除这条轨迹？ · 前台记录",
+    "review": "原生构图 · 双端",
+    "blocks": [
+      {
+        "type": "text",
+        "text": "湖滨路"
+      },
+      {
+        "type": "text",
+        "text": "2026-12-20 14:20:00.000"
+      },
+      {
+        "type": "text",
+        "text": "这条轨迹及其独立保存的回包将永久删除。普通历史记录不受影响。"
+      },
+      {
+        "type": "actions",
+        "items": [
+          {
+            "label": "取消",
+            "style": "secondary",
+            "target": "recording",
+            "state": "archive"
+          },
+          {
+            "label": "删除轨迹",
+            "style": "danger"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ]
+  },
+  {
+    "id": "recording-dates",
+    "title": "日期",
+    "group": "recordings",
+    "coverage": "recordings",
+    "parent": "recording-library",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingLibrary.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingLibrary.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingPreview.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingPreview.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingWriter.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingWriter.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingArchive.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingArchive.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingReturn.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingReturn.swift",
+      "native/android/puntivia-inspector/src/main/res/drawable/pv_calendar.xml"
+    ],
+    "intent": "限定轨迹库日期范围。",
+    "preserve": [
+      "结束日期不得早于开始日期。名称与日期可并用。"
+    ],
+    "flex": [
+      "跟随内容高度。大字、系统输入与日期控件沿用平台布局，保留取消路径。"
+    ],
+    "actions": [],
+    "context": "日期 · 历史",
+    "review": "原生构图 · 双端",
+    "blocks": [
+      {
+        "type": "field",
+        "label": "开始日期",
+        "value": "2026-12-20"
+      },
+      {
+        "type": "field",
+        "label": "结束日期",
+        "value": "2026-12-20"
+      },
+      {
+        "type": "text",
+        "text": "按记录开始的日期筛选，包含首尾两天。"
+      },
+      {
+        "type": "actions",
+        "items": [
+          {
+            "label": "清除日期",
+            "style": "secondary",
+            "target": "recording-library",
+            "state": "default"
+          },
+          {
+            "label": "应用",
+            "style": "primary",
+            "target": "recording-library",
+            "state": "filtered"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      }
+    ]
+  },
+  {
+    "id": "recording-storage",
+    "title": "轨迹存储",
+    "group": "recordings",
+    "coverage": "recordings",
+    "parent": "recording-library",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingLibrary.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingLibrary.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingPreview.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingPreview.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingWriter.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingWriter.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingArchive.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingArchive.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingReturn.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingReturn.swift",
+      "native/android/puntivia-inspector/src/main/res/drawable/pv_calendar.xml"
+    ],
+    "intent": "同时说明单条上限和全库空间。",
+    "preserve": [
+      "嵌入模式独立说明会话存储。"
+    ],
+    "flex": [
+      "跟随内容高度。大字、系统输入与日期控件沿用平台布局，保留取消路径。"
+    ],
+    "actions": [],
+    "context": "轨迹存储 · 历史",
+    "review": "原生构图 · 双端",
+    "blocks": [
+      {
+        "id": "choices",
+        "type": "selection-body",
+        "items": [
+          {
+            "type": "recording-usage",
+            "label": "已用空间",
+            "used": 2.75,
+            "capacity": 128
+          },
+          {
+            "type": "text",
+            "text": "轨迹保存在本机。清空普通历史不会删除轨迹，存储空间不足时也不会自动删除旧轨迹。"
+          },
+          {
+            "type": "text",
+            "text": "每条轨迹最多保留 10,000 条回包，达到上限时自动结束记录。"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "完整效果",
+        "replace": {}
+      },
+      {
+        "id": "embedded",
+        "label": "本次会话",
+        "replace": {
+          "choices": [
+            {
+              "type": "selection-body",
+              "id": "choices",
+              "items": [
+                {
+                  "type": "recording-usage",
+                  "label": "已用空间",
+                  "used": 2.75,
+                  "capacity": 128
+                },
+                {
+                  "type": "text",
+                  "text": "轨迹仅保留在本次会话中。退出检查器后不再保留。"
+                },
+                {
+                  "type": "text",
+                  "text": "每条轨迹最多保留 10,000 条回包，达到上限时自动结束记录。"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

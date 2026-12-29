@@ -38,13 +38,16 @@
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorMapSamples.java",
       "native/ios/Sources/PuntiviaInspector/InspectorBearingFace.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorBearingFace.java",
-      "native/ios/Sources/PuntiviaInspector/InspectorText.swift"
+      "native/ios/Sources/PuntiviaInspector/InspectorText.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingReturn.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingReturn.swift"
     ],
     "intent": "收起时先回答位置和新鲜度。右侧独立标出水平精度，展开后再看地址、坐标和证据。",
     "preserve": [
       "地图可用、定位授权、已有样本、方向可用性分别判断。",
       "点和盘共用一个锚点。平视时允许自然遮挡，倾斜和非设备上下文收盘。",
-      "回中沿用连续定位。暂时没有新结果时保留视野，定位失败可重试。"
+      "回中沿用连续定位。暂时没有新结果时保留视野，定位失败可重试。",
+      "活动记录入口与回中同高，避开卡片、选点操作和安全区。绘制时让位，暂停后仍可找回。"
     ],
     "actions": [],
     "blocks": [
@@ -332,6 +335,122 @@
             }
           ]
         }
+      },
+      {
+        "id": "recording-live",
+        "label": "记录中",
+        "replace": {
+          "card": [
+            {
+              "type": "map-card",
+              "id": "card",
+              "mode": "device",
+              "name": "湖滨路",
+              "detail": "17 秒前采样",
+              "accuracy": 18,
+              "dial": "live",
+              "heading": 42,
+              "coordinate": [
+                "120.158223",
+                "30.256295"
+              ],
+              "region": "浙江省杭州市上城区",
+              "street": "湖滨路",
+              "sampled": "14:32:07.418",
+              "received": "14:32:07.602",
+              "interval": "相隔 184 ms · 不代表网络耗时",
+              "recording": "live"
+            }
+          ]
+        },
+        "note": "设备卡片与当前记录各自保留。点微型时间尺打开同一条任务。"
+      },
+      {
+        "id": "recording-paused",
+        "label": "记录已暂停",
+        "replace": {
+          "card": [
+            {
+              "type": "map-card",
+              "id": "card",
+              "mode": "device",
+              "name": "湖滨路",
+              "detail": "17 秒前采样",
+              "accuracy": 18,
+              "dial": "live",
+              "heading": 42,
+              "coordinate": [
+                "120.158223",
+                "30.256295"
+              ],
+              "region": "浙江省杭州市上城区",
+              "street": "湖滨路",
+              "sampled": "14:32:07.418",
+              "received": "14:32:07.602",
+              "interval": "相隔 184 ms · 不代表网络耗时",
+              "recording": "paused"
+            }
+          ]
+        },
+        "note": "设备卡片与当前记录各自保留。点微型时间尺打开同一条任务。"
+      },
+      {
+        "id": "recording-failed",
+        "label": "定位中断",
+        "replace": {
+          "card": [
+            {
+              "type": "map-card",
+              "id": "card",
+              "mode": "device",
+              "name": "湖滨路",
+              "detail": "17 秒前采样",
+              "accuracy": 18,
+              "dial": "live",
+              "heading": 42,
+              "coordinate": [
+                "120.158223",
+                "30.256295"
+              ],
+              "region": "浙江省杭州市上城区",
+              "street": "湖滨路",
+              "sampled": "14:32:07.418",
+              "received": "14:32:07.602",
+              "interval": "相隔 184 ms · 不代表网络耗时",
+              "recording": "failed"
+            }
+          ]
+        },
+        "note": "设备卡片与当前记录各自保留。点微型时间尺打开同一条任务。"
+      },
+      {
+        "id": "recording-unsaved",
+        "label": "保存失败",
+        "replace": {
+          "card": [
+            {
+              "type": "map-card",
+              "id": "card",
+              "mode": "device",
+              "name": "湖滨路",
+              "detail": "17 秒前采样",
+              "accuracy": 18,
+              "dial": "live",
+              "heading": 42,
+              "coordinate": [
+                "120.158223",
+                "30.256295"
+              ],
+              "region": "浙江省杭州市上城区",
+              "street": "湖滨路",
+              "sampled": "14:32:07.418",
+              "received": "14:32:07.602",
+              "interval": "相隔 184 ms · 不代表网络耗时",
+              "recording": "unsaved"
+            }
+          ]
+        },
+        "note": "设备卡片与当前记录各自保留。点微型时间尺打开同一条任务。"
       }
     ],
     "context": "地图",
