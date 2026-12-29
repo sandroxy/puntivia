@@ -18,7 +18,13 @@ import SwiftUI
         VStack(alignment: .leading, spacing: 0) {
             if let run = state.runs.first {
                 latest(run)
-                UI.section(t("background_current"))
+                HStack(spacing: 10) {
+                    UI.section(t("background_current"))
+                    Button { screen.openBackgroundDetail(run) } label: { UI.action(t("background_detail"), icon:"pulse") }
+                        .fixedSize(horizontal: true, vertical: false)
+                        .buttonStyle(InspectorPressStyle()).accessibilityIdentifier("puntivia.backgroundDetail")
+                        .padding(.top, 16)
+                }
                 VStack(spacing: 0) {
                     UI.row(t("background_started"), value: clock(run.started)); UI.rule
                     UI.row(t("background_received_count"), value: String(run.total)).accessibilityElement(children: .combine).accessibilityIdentifier("puntivia.backgroundCount").accessibilityValue(String(run.total)); UI.rule
@@ -40,9 +46,16 @@ import SwiftUI
                 UI.section(t("background_previous"))
                 LazyVStack(spacing: 0) {
                     ForEach(Array(state.runs.dropFirst())) { run in
-                        Button { screen.openBackgroundHistory(run) } label: {
-                            UI.row(clock(run.started), value: t(run.state), hint: counts(run), icon: "chevron")
-                        }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.backgroundRun." + run.id)
+                        HStack(spacing: 8) {
+                            Button { screen.openBackgroundHistory(run) } label: {
+                                UI.row(clock(run.started), hint: counts(run), status: t(run.state))
+                            }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.backgroundRun." + run.id)
+                            Button { screen.openBackgroundDetail(run) } label: {
+                                UI.icon("pulse", 19).frame(width: 48, height: 48)
+                                    .modifier(InspectorButtonSurface(elevation: .embedded))
+                            }.accessibilityLabel(t("background_detail") + " · " + clock(run.started))
+                                .buttonStyle(InspectorPressStyle()).accessibilityIdentifier("puntivia.backgroundPast." + run.id)
+                        }
                         if run.id != state.runs.last?.id { UI.rule }
                     }
                 }.toolPanel()

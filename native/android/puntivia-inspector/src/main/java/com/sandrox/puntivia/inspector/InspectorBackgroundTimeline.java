@@ -28,7 +28,7 @@ final class InspectorBackgroundTimeline {
         JSONObject json() throws JSONException {
             return new JSONObject().put("from", knownFrom).put("edges", new JSONArray(edges));
         }
-        private long last() { return edges.isEmpty() ? knownFrom : edges.get(edges.size()-1); }
+        long last() { return edges.isEmpty() ? knownFrom : edges.get(edges.size()-1); }
         void set(boolean hidden, long at) {
             if (at < last()) {
                 // The wall clock was reset. Previous edges no longer identify this interval.

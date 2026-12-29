@@ -56,8 +56,16 @@ final class InspectorBackgroundPage {
             update();
         });
         createReadout();
-        layout.section(pv_background_current);
-        heading = layout.page.getChildAt(layout.page.getChildCount() - 1);
+        LinearLayout title = layout.u.row();
+        title.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        title.setPadding(0, layout.u.dp(21), 0, layout.u.dp(6));
+        layout.flexible(title, layout.u.sectionHeading(
+                InspectorOptics.title(layout.u, s(pv_background_current), 22), true));
+        layout.button(title, pv_background_detail, "backgroundDetail", R.drawable.pv_pulse, () -> {
+            if (!state.runs.isEmpty()) tools.openBackgroundDetail(state.runs.get(0));
+        }, false);
+        layout.page.addView(title);
+        heading = title;
         details = layout.panel();
         started = layout.row(details, "backgroundStarted", s(pv_background_started), "", 0, null);
         count = layout.row(details, "backgroundCount", s(pv_background_received_count), "", 0, null);
@@ -136,7 +144,7 @@ final class InspectorBackgroundPage {
         cell.addView(value);
         LinearLayout legend = layout.u.row();
         legend.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        View key = strip.key(label);
+        View key = InspectorBackgroundStrip.key(layout.u, label);
         keys.add(key);
         LinearLayout.LayoutParams bounds = layout.lp(10, 14);
         bounds.setMarginEnd(layout.u.dp(4));
@@ -217,16 +225,21 @@ final class InspectorBackgroundPage {
             previousSignature = signature;
             previous.removeAllViews();
             if (state.runs.size() > 1) {
-                TextView title = layout.text(s(pv_background_previous), 13, layout.u.sub, true);
-                title.setPadding(0, layout.u.dp(22), 0, layout.u.dp(8));
-                previous.addView(title);
+                layout.section(previous, s(pv_background_previous), "");
                 LinearLayout rows = layout.panel(previous);
                 for (int i = 1; i < state.runs.size(); i++) {
                     InspectorBackgroundTask.Run item = state.runs.get(i);
-                    layout
-                        .row(rows, "backgroundRun." + item.id, clock(item.started), counts(item),
-                            R.drawable.pv_chevron, () -> tools.openBackgroundHistory(item))
-                        .value(s(label(item.state)));
+                    InspectorToolLayout.Row row = layout.row(rows, "backgroundRun." + item.id,
+                            clock.date(item.started, false) + " " + clock.readingTime(item.started, false),
+                            counts(item), 0, () -> tools.openBackgroundHistory(item));
+                    row.status(s(label(item.state)));
+                    ImageView detail = layout.u.icon(R.drawable.pv_pulse, layout.u.ink);
+                    detail.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+                    detail.setContentDescription(s(pv_background_detail) + " · " + clock(item.started));
+                    layout.tap(detail, "backgroundPast." + item.id, () -> tools.openBackgroundDetail(item));
+                    InspectorActionButton.style(detail, layout.u, false, false, 10, InspectorActionButton.Elevation.EMBEDDED);
+                    layout.pad(detail, 14, 14);
+                    row.view.addView(detail, layout.lp(48, 48));
                 }
             }
         }

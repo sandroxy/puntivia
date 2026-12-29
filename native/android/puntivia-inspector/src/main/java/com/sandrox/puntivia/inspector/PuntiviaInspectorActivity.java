@@ -278,8 +278,10 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             refresh();
         });
         for (InspectorTools section : sections) section.open(section.page);
-        if (tracks != null && tracks.background == backgroundTask && tracks.backgroundPage)
+        if (tracks != null && tracks.background == backgroundTask && tracks.backgroundPage) {
             tools.open(InspectorTools.Page.SERVICES);
+            if (tracks.backgroundDetail != null) tools.restoreBackground(tracks.backgroundDetail);
+        }
         ui.select(selectedTab, selectedTab == 0 && !mapPage);
         accessChanges = runtime.observeAccess(stateNow -> refresh());
         if (tracks != null && runtime.hasConsent() && (!mapPage || tracks.viewer == recording)) {
@@ -296,6 +298,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         InspectorBackgroundTask background;
         InspectorHistory history;
         boolean backgroundPage;
+        InspectorBackgroundDetail.Reading backgroundDetail;
         InspectorTrackPlayer.Session session;
         InspectorRecording recording;
         InspectorTrackMap.Camera camera;
@@ -309,11 +312,14 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         RetainedTracks tracks = new RetainedTracks();
         tracks.recording = recording;
         // Keep one observation stream through rotation, including callbacks already in the main queue.
-        if (backgroundTask.active() || backgroundTask.timeline != null) {
+        if (!mapPage && tools.page == InspectorTools.Page.BACKGROUND_DETAIL) {
+            tracks.backgroundDetail = tools.backgroundReading();
+        }
+        if (backgroundTask.active() || backgroundTask.timeline != null || tracks.backgroundDetail != null) {
             transferringBackground = true;
             tracks.background = backgroundTask;
             tracks.history = history;
-            tracks.backgroundPage = !mapPage && tools.page == InspectorTools.Page.SERVICES;
+            tracks.backgroundPage = tracks.backgroundDetail != null || (!mapPage && tools.page == InspectorTools.Page.SERVICES);
         }
         if (trackPlayer != null && trackPlayer.isShowing())
             tracks.session = new InspectorTrackPlayer.Session(trackPlayer);

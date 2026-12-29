@@ -25,6 +25,8 @@ import SwiftUI
         InspectorRecordingLibrary(screen:screen,recording:owner.recording)
       } else if screen.page == .historyDiagnostics {
         InspectorHistoryPage(screen: screen, history: owner.history.requests)
+      } else if screen.page == .backgroundDetail, let id = screen.backgroundID {
+        InspectorBackgroundDetail(screen: screen, id: id)
       } else if screen.page == .backgroundRecords, let query = screen.taskHistory {
         InspectorHistoryPage(screen: screen, history: query)
       } else if screen.page == .settings {

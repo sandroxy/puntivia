@@ -313,6 +313,22 @@ final class InspectorHistoryDatabase {
         return try JSONDecoder().decode(InspectorHistoryRecord.self, from: Data(String(cString: sqlite3_column_text(query,0)).utf8))
     }
 
+    func backgroundSnapshot(_ run: InspectorBackgroundTask.Run, captured: Int64) throws -> InspectorBackgroundSnapshot {
+        let query = try statement("SELECT id,received,category FROM observations WHERE task=? AND received>=? ORDER BY rowid")
+        defer { sqlite3_finalize(query) }
+        sqlite3_bind_text(query, 1, run.id, -1, transient)
+        sqlite3_bind_int64(query, 2, captured - limits.ageMs)
+        var rows = [InspectorBackgroundSnapshot.Receipt]()
+        var code = sqlite3_step(query)
+        while code == SQLITE_ROW {
+            rows.append(.init(id: String(cString: sqlite3_column_text(query, 0)), time: sqlite3_column_int64(query, 1),
+                              category: String(cString: sqlite3_column_text(query, 2))))
+            code = sqlite3_step(query)
+        }
+        guard code == SQLITE_DONE else { throw failure(code) }
+        return InspectorBackgroundSnapshot(run, captured: captured, rows: rows)
+    }
+
     func track(request: String, now: Int64) throws -> InspectorTrack {
         let query = try statement("""
             SELECT o.payload FROM observations o JOIN observation_requests r ON r.observation=o.id

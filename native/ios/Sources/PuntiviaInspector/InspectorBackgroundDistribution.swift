@@ -1,0 +1,199 @@
+import SwiftUI
+
+/// Both scales use the same receipt clock. Selection changes scale, never the task or the sample order.
+struct InspectorBackgroundDistribution: View {
+    typealias Snapshot = InspectorBackgroundSnapshot
+    let data: Snapshot
+    let selection: Int?
+    let clock: InspectorHistoryText
+    let choose: (Int) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var previous: Int?
+    private var expanded: Bool { selection != nil && data.periods.count > 1 }
+
+    var body: some View {
+        let index = selection ?? previous
+        let part = index.flatMap { data.periods.indices.contains($0) ? data.periods[$0] : nil }
+        VStack(spacing: 0) {
+            scale(data.entire)
+            GeometryReader { proxy in
+                let width = max(1, proxy.size.width - 10)
+                let count = Int(width / 3)
+                let upper = data.columns(in: data.entire, count: count)
+                let lower = part.map { data.columns(in: $0, count: count) } ?? []
+                Plot(data: data, upper: upper, lower: lower, part: part, progress: expanded ? 1 : 0)
+                    .overlay(alignment: .topLeading) {
+                        if data.periods.count > 1 {
+                            Color.clear.frame(height: 73).contentShape(Rectangle()).simultaneousGesture(
+                                DragGesture(minimumDistance: 0).onEnded { touch in
+                                    guard abs(touch.translation.width) < 9, abs(touch.translation.height) < 9 else {
+                                        return
+                                    }
+                                    let x = max(0, min(1, (touch.location.x - 5) / width))
+                                    let time = data.entire.start + Int64(x * CGFloat(data.entire.duration))
+                                    if let hit = data.periods.lastIndex(where: { $0.start <= time }) { choose(hit) }
+                                })
+                        }
+                    }
+            }.frame(height: expanded ? 180 : 77)
+            if expanded, let part {
+                scale(part).transition(.opacity)
+            }
+        }
+        .onChange(of: selection) { if let selected = $0 { previous = selected } }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.36), value: expanded)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine).accessibilityIdentifier("puntivia.backgroundDistribution")
+    }
+
+    private func scale(_ p: Snapshot.Period) -> some View {
+        let precise = p.start != data.entire.start || p.end != data.entire.end || p.duration < 1000
+        return HStack {
+            Text(clock.readingTime(p.start, precise: precise))
+            Spacer(minLength: 5)
+            Text(clock.readingTime(p.end, precise: precise))
+        }.font(Font(InspectorStyle.monospaced(11))).foregroundColor(Color(uiColor: .pvSub))
+            .lineLimit(1).minimumScaleFactor(0.65)
+    }
+
+    private struct Plot: View, Animatable {
+        let data: Snapshot
+        let upper, lower: [InspectorBackgroundTimeline.Column]
+        let part: Snapshot.Period?
+        var progress: CGFloat
+        var animatableData: CGFloat {
+            get { progress }
+            set { progress = newValue }
+        }
+        @Environment(\.colorScheme) private var scheme
+        private var dark: Bool { scheme == .dark }
+        private var ink: Color { Color(uiColor: .pvSub) }
+        private var rim: Color {
+            dark ? Color(red: 0.57, green: 0.79, blue: 1) : Color(red: 0.25, green: 0.44, blue: 0.65)
+        }
+
+        var body: some View {
+            Canvas { context, size in
+                let w = max(1, size.width - 10)
+                func x(_ value: Int64) -> CGFloat {
+                    w * CGFloat(value - data.entire.start) / CGFloat(max(1, data.entire.duration))
+                }
+                context.translateBy(x: 5, y: 0)
+                for p in data.periods {
+                    let a = x(p.start)
+                    let b = x(p.end)
+                    if p.phase == .background { band(context, a, b) }
+                    if p.phase == .unknown { hatch(context, a, b, 8) }
+                }
+                if !data.complete { hatch(context, 0, w, 8) }
+                ruler(context, upper, w, 40)
+                guard let part, progress > 0 else { return }
+                let a = x(part.start)
+                let b = x(part.end)
+                let tint =
+                    part.phase == .background
+                    ? rim : part.phase == .foreground ? InspectorBackgroundStrip.acceptedColor(dark) : ink
+                let left = a * (1 - progress)
+                let right = b + (w - b) * progress
+                let y = 72 + 42 * progress
+                var layer = context
+                layer.opacity = Double(progress)
+                let start = CGPoint(x: a, y: 70)
+                let end = CGPoint(x: b, y: 70)
+                let c1 = CGPoint(x: a, y: 70 + 23 * progress)
+                let c2 = CGPoint(x: left, y: y - 18 * progress)
+                let d1 = CGPoint(x: b, y: c1.y)
+                let d2 = CGPoint(x: right, y: c2.y)
+                var path = Path()
+                path.move(to: start)
+                path.addCurve(to: CGPoint(x: left, y: y), control1: c1, control2: c2)
+                path.addLine(to: CGPoint(x: right, y: y))
+                path.addCurve(to: end, control1: d2, control2: d1)
+                layer.fill(path, with: gradient(tint, 70, y, 0.30, 0.035))
+                layer.stroke(path, with: .color(tint.opacity(0.65)), lineWidth: 0.8)
+                line(layer, a, 70, b, 70, 1.5, tint)
+                for edge in [a, b] {
+                    line(layer, edge, 9, edge, 70, 0.8, tint.opacity(0.68))
+                    dot(layer, edge, 70, 2.3, tint)
+                }
+                layer.fill(
+                    Path(CGRect(x: left, y: y, width: right - left, height: 64)),
+                    with: gradient(tint, y, y + 64, 0.16, 0))
+                layer.translateBy(x: left, y: 0)
+                if !data.complete || part.phase == .unknown { hatch(layer, 0, right - left, y) }
+                ruler(layer, lower, right - left, y + 32)
+            }
+        }
+
+        private func gradient(_ color: Color, _ a: CGFloat, _ b: CGFloat, _ from: Double, _ to: Double)
+            -> GraphicsContext.Shading
+        {
+            .linearGradient(
+                Gradient(colors: [color.opacity(from), color.opacity(to)]),
+                startPoint: CGPoint(x: 0, y: a), endPoint: CGPoint(x: 0, y: b))
+        }
+
+        private func band(_ c: GraphicsContext, _ a: CGFloat, _ b: CGFloat) {
+            c.fill(Path(CGRect(x: a, y: 8, width: b - a, height: 62)), with: gradient(rim, 8, 70, 0.32, 0.03))
+            line(c, a, 8, b, 8, 1, rim)
+            for x in [a, b] {
+                c.fill(Path(CGRect(x: x - 0.4, y: 8, width: 0.8, height: 62)), with: gradient(rim, 8, 70, 0.9, 0.15))
+                line(c, x, 8, x, 13, 1.7, rim)
+            }
+        }
+
+        private func hatch(_ c: GraphicsContext, _ a: CGFloat, _ b: CGFloat, _ y: CGFloat) {
+            var layer = c
+            layer.clip(to: Path(CGRect(x: a, y: y, width: b - a, height: 62)))
+            for x in stride(from: a - 31, to: b, by: 9) {
+                line(layer, x, y + 62, x + 31, y, 0.65, ink.opacity(0.23))
+            }
+        }
+
+        private func ruler(
+            _ c: GraphicsContext, _ columns: [InspectorBackgroundTimeline.Column], _ width: CGFloat, _ y: CGFloat
+        ) {
+            for i in 0...40 {
+                let x = width * CGFloat(i) / 40
+                if i % 10 == 0 {
+                    for j in -3...3 { dot(c, x, y + CGFloat(j * 8), 0.72, ink.opacity(0.36)) }
+                } else {
+                    line(c, x, y - 1, x, y + (i % 5 == 0 ? 5 : 2), 0.75, ink.opacity(0.4))
+                }
+            }
+            line(c, 0, y, width, y, 0.75, ink.opacity(0.47))
+            let accepted = InspectorBackgroundStrip.acceptedColor(dark)
+            let discarded = InspectorBackgroundStrip.skippedColor(dark)
+            for (i, col) in columns.enumerated() {
+                let x = width * CGFloat(i) / CGFloat(max(1, columns.count - 1))
+                if col.accepted > 0 {
+                    let top = y - 15 - CGFloat(min(4, col.accepted - 1)) * 2
+                    line(c, x, y - 1, x, top, 1.45, accepted)
+                    dot(c, x, top, 1.95, accepted)
+                }
+                if col.discarded > 0 {
+                    line(c, x, y + 1, x, y + 13 + CGFloat(min(4, col.discarded - 1)) * 2, 1.65, discarded)
+                }
+                if col.errors > 0 {
+                    let color = Color(uiColor: .pvBad)
+                    line(c, x - 2.7, y - 2.7, x + 2.7, y + 2.7, 1.7, color)
+                    line(c, x - 2.7, y + 2.7, x + 2.7, y - 2.7, 1.7, color)
+                }
+            }
+        }
+
+        private func dot(_ c: GraphicsContext, _ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ color: Color) {
+            c.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)), with: .color(color))
+        }
+
+        private func line(
+            _ c: GraphicsContext, _ x: CGFloat, _ y: CGFloat, _ u: CGFloat, _ v: CGFloat, _ weight: CGFloat,
+            _ color: Color
+        ) {
+            var path = Path()
+            path.move(to: CGPoint(x: x, y: y))
+            path.addLine(to: CGPoint(x: u, y: v))
+            c.stroke(path, with: .color(color), style: .init(lineWidth: weight, lineCap: .round))
+        }
+    }
+}

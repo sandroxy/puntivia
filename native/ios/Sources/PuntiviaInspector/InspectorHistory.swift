@@ -80,6 +80,25 @@ private final class InspectorHistoryWorker: @unchecked Sendable {
             DispatchQueue.main.async { guard let self, !self.closed else { return }; completion(result) }
         }
     }
+    func backgroundSnapshot(_ run: InspectorBackgroundTask.Run,
+                            completion: @escaping (Result<InspectorBackgroundSnapshot, Error>) -> Void) {
+        guard !closed else { return }
+        let worker = worker, captured = Self.now()
+        // A write may already be in flight. Queue its pending tail before freezing the read.
+        if !pending.isEmpty {
+            let batch = pending
+            pending.removeAll(keepingCapacity: true)
+            perform { try $0.append(batch, now: captured) }
+        }
+        worker.queue.async { [weak self] in
+            let result = Result { try worker.open().backgroundSnapshot(run, captured: captured) }
+            DispatchQueue.main.async {
+                guard let self, !self.closed else { return }
+                completion(result)
+            }
+        }
+    }
+
     func track(request: String, completion: @escaping (Result<InspectorTrack,Error>) -> Void) {
         guard !closed else { return }
         let worker = worker

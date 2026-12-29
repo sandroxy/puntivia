@@ -16,11 +16,11 @@ struct InspectorBackgroundStrip: View {
     private var dark: Bool { scheme == .dark }
     private var ink: Color { Color(uiColor: .pvSub) }
     private var accepted: Color { Self.acceptedColor(dark) }
-    private static func acceptedColor(_ dark: Bool) -> Color {
+    static func acceptedColor(_ dark: Bool) -> Color {
         dark ? Color(red: 0.57, green: 0.93, blue: 0.95) : Color(red: 0, green: 0.4, blue: 0.46)
     }
     private var skipped: Color { Self.skippedColor(dark) }
-    private static func skippedColor(_ dark: Bool) -> Color {
+    static func skippedColor(_ dark: Bool) -> Color {
         dark ? Color(red: 0.88, green: 0.73, blue: 0.53) : Color(red: 0.53, green: 0.33, blue: 0.13)
     }
 

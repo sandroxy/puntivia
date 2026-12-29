@@ -1,0 +1,134 @@
+import XCTest
+
+@testable import PuntiviaInspector
+
+final class InspectorBackgroundSnapshotTests: XCTestCase {
+    private var run = InspectorBackgroundTask.Run()
+    private var rows = [InspectorBackgroundSnapshot.Receipt]()
+
+    override func setUp() {
+        run.started = 0
+        run.state = "background_running"
+        run.visibility = .init(start: 0)
+        run.visibility?.set(hidden: true, at: 1000)
+        run.visibility?.set(hidden: false, at: 1_800_000)
+    }
+
+    private func add(_ time: Int64, _ outcome: String) {
+        let category = run.receive(Double(time), outcome: outcome)
+        rows.append(.init(id: "r\(rows.count)", time: time, category: category))
+    }
+
+    private var snapshot: InspectorBackgroundSnapshot {
+        InspectorBackgroundSnapshot(run, captured: 1_800_000, rows: rows)
+    }
+
+    func testWaitsUseEveryReceiptAndHalfOpenEdges() {
+        add(999, "fixAccepted")
+        add(1000, "fixAccepted")
+        add(2000, "sampleTimeRepeated")
+        add(3000, "providerUnavailable")
+        add(1_800_000, "fixAccepted")
+        let view = snapshot
+        XCTAssertEqual(view.backgroundDuration, 1_799_000)
+        XCTAssertEqual(view.periods.count, 3)
+        let slice = view.periods[1]
+        XCTAssertEqual([slice.count, slice.accepted, slice.discarded, slice.failed], [3, 1, 1, 1])
+        XCTAssertEqual(slice.firstWait, 0)
+        XCTAssertEqual(slice.longest, 1000)
+        XCTAssertEqual(slice.lastWait, 1_797_000)
+        XCTAssertEqual(view.periods[2].count, 1)
+    }
+
+    func testSilenceCoincidenceAndMissingEvidenceAreDifferent() {
+        XCTAssertNil(snapshot.periods[1].longest)
+        add(1200, "fixAccepted")
+        XCTAssertNil(snapshot.periods[1].longest)
+        add(1200, "fixAccepted")
+        XCTAssertEqual(snapshot.periods[1].longest, 0)
+        rows.removeFirst()
+        XCTAssertFalse(snapshot.complete)
+        XCTAssertNil(snapshot.periods[1].lastWait)
+        run.visibility = nil
+        XCTAssertTrue(snapshot.periods.isEmpty)
+        XCTAssertNil(snapshot.backgroundDuration)
+    }
+
+    func testInterruptionAndClockReversalDoNotInventCoverage() {
+        add(1700, "fixAccepted")
+        run.state = "background_process_ended"
+        XCTAssertEqual(InspectorBackgroundSnapshot(run, captured: 2_200_000, rows: rows).entire.end, 1_800_000)
+        XCTAssertNil(snapshot.backgroundDuration)
+        XCTAssertNil(snapshot.entire.lastWait)
+        add(1600, "fixAccepted")
+        XCTAssertFalse(snapshot.ordered)
+        XCTAssertTrue(snapshot.periods.isEmpty)
+    }
+
+    func testFocusedScaleRebinsWithoutLosingSimultaneousOutcomes() {
+        add(999, "fixAccepted")
+        let outcomes = ["fixAccepted", "sampleTimeRepeated", "providerUnavailable"]
+        for i in 0..<9999 { add(Int64(1000 + i / 3), outcomes[i % 3]) }
+        let view = snapshot
+        let overview = view.columns(in: view.entire, count: 90)
+        XCTAssertEqual(overview[0].accepted, 3334)
+        XCTAssertEqual(overview[0].discarded, 3333)
+        XCTAssertEqual(overview[0].errors, 3333)
+        let part = view.periods[1]
+        XCTAssertEqual(part.count, 9999)
+        XCTAssertEqual(part.longest, 1)
+        XCTAssertEqual(view.columns(in: part, count: 1)[0].accepted, 3333)
+    }
+
+    func testTinyIntervalExpandsInsideLongSessionWithExactLastBoundary() {
+        run.visibility = .init(start: 0)
+        run.visibility?.set(hidden: true, at: 90000000)
+        run.visibility?.set(hidden: false, at: 90000002)
+        add(90000000, "fixAccepted")
+        add(90000001, "sampleTimeRepeated")
+        add(90000002, "providerUnavailable")
+        let view = InspectorBackgroundSnapshot(run, captured: 100000000, rows: rows)
+        let upper = view.columns(in: view.entire, count: 101)
+        let local = view.columns(in: view.periods[1], count: 101)
+        XCTAssertEqual(upper[90].errors, 1)
+        XCTAssertEqual(upper[90].discarded, 1)
+        XCTAssertEqual(local[0].accepted, 1)
+        XCTAssertEqual(local[50].discarded, 1)
+        XCTAssertEqual(local[100].errors, 0)
+        XCTAssertEqual(view.periods[2].failed, 1)
+    }
+
+    func testTruncatedActivityKeepsUnknownPrefixAndPreservesRemainingMembership() {
+        run.visibility = .init(start: 0)
+        add(5, "fixAccepted")
+        for i in 1...514 { run.visibility?.set(hidden: i % 2 != 0, at: Int64(i * 10)) }
+        add(30, "sampleTimeRepeated")
+        let view = snapshot
+        XCTAssertNil(view.backgroundDuration)
+        XCTAssertEqual(view.periods[0].phase, .unknown)
+        XCTAssertNil(view.periods[0].firstWait)
+        XCTAssertEqual(view.periods[0].accepted, 1)
+        XCTAssertEqual(view.periods[2].discarded, 1)
+        XCTAssertEqual(view.periods.reduce(0) { $0 + $1.count }, 2)
+    }
+
+    func testFixedTaskSnapshotSpansPagesAndIgnoresConcurrentTasks() throws {
+        let db = try InspectorHistoryDatabase(url: nil)
+        var batch = [InspectorHistoryRecord]()
+        for i in 0..<128 {
+            if i.isMultiple(of: 2) { _ = run.receive(Double(2000 + i), outcome: "fixAccepted") }
+            batch.append(
+                .init(
+                    id: "id\(i)", receivedAtMs: Int64(2000 + i), outcome: "fixAccepted",
+                    fields: ["backgroundTaskID": i.isMultiple(of: 2) ? run.id : "other"], arguments: [:], actual: [:]))
+        }
+        try db.append(batch, now: 3000)
+        let frozen = try db.backgroundSnapshot(run, captured: 3000)
+        XCTAssertEqual(frozen.rows.count, 64)
+        XCTAssertEqual(frozen.rows[63].id, "id126")
+        _ = run.receive(4000, outcome: "fixAccepted")
+        XCTAssertEqual(frozen.total, 64)
+        XCTAssertFalse(try db.backgroundSnapshot(run, captured: 4000).complete)
+        XCTAssertTrue(try db.backgroundSnapshot(run, captured: 8 * 86_400_000).rows.isEmpty)
+    }
+}

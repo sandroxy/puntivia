@@ -69,7 +69,10 @@ final class InspectorBackgroundStrip {
         refresh();
     }
 
-    View key(int label) {
+    static int acceptedColor(InspectorViews ui) { return ui.dark ? 0xff91ecf1 : 0xff006676; }
+    static int skippedColor(InspectorViews ui) { return ui.dark ? 0xffe0ba86 : 0xff865320; }
+
+    static View key(InspectorViews ui, int label) {
         return new View(ui.context) {
             final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
             @Override protected void onDraw(Canvas c) {
@@ -88,7 +91,7 @@ final class InspectorBackgroundStrip {
                     paint.setColor(ui.sub);
                     paint.setAlpha(140);
                     c.drawLine(1, y, 9, y, paint);
-                    paint.setColor(used ? plot.accepted : plot.skipped);
+                    paint.setColor(used ? acceptedColor(ui) : skippedColor(ui));
                     c.drawLine(5, y, 5, used ? 3 : 11, paint);
                     if (used) c.drawCircle(5, 3, 1.7f, paint);
                 }
@@ -119,8 +122,8 @@ final class InspectorBackgroundStrip {
 
     private final class Plot extends View {
         final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        final int accepted = ui.dark ? 0xff91ecf1 : 0xff006676;
-        final int skipped = ui.dark ? 0xffe0ba86 : 0xff865320;
+        final int accepted = acceptedColor(ui);
+        final int skipped = skippedColor(ui);
         final int rim = ui.dark ? 0xff91caff : 0xff416fa7;
         final Paint caption = new Paint(Paint.ANTI_ALIAS_FLAG);
         final LinearGradient edge = new LinearGradient(0, 13, 0, 91, rim, rim & 0xffffff, Shader.TileMode.CLAMP);

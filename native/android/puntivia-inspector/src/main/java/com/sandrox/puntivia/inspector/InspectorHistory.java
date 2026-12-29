@@ -100,6 +100,25 @@ final class InspectorHistory implements AutoCloseable {
             }catch(Exception error){main.post(()->{if(!closed&&query.revision==token){query.loading=false;query.polling=false;query.error=describe(error);changed.run();}});}
         });
     }
+    void backgroundSnapshot(InspectorBackgroundTask.Run run,
+            java.util.function.BiConsumer<InspectorBackgroundSnapshot, Exception> done) {
+        long captured = System.currentTimeMillis();
+        final InspectorBackgroundTask.Run frozen;
+        try {
+            frozen = new InspectorBackgroundTask.Run(run.json());
+        } catch (org.json.JSONException error) {
+            done.accept(null, error);
+            return;
+        }
+        // Queue the tail behind any in-flight batch, ahead of this read and any later callbacks.
+        if (!pending.isEmpty()) {
+            java.util.List<InspectorHistoryDatabase.Record> batch = new java.util.ArrayList<>(pending);
+            pending.clear();
+            perform(db -> db.append(batch, captured));
+        }
+        lookup(db -> db.backgroundSnapshot(frozen, captured), done);
+    }
+
     void track(String request, java.util.function.BiConsumer<InspectorTrack,Exception> done) {
         lookup(db -> db.track(request,System.currentTimeMillis()),done);
     }

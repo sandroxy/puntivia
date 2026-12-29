@@ -264,6 +264,19 @@ final class InspectorHistoryDatabase implements AutoCloseable {
         }
     }
 
+    InspectorBackgroundSnapshot backgroundSnapshot(InspectorBackgroundTask.Run run, long captured)
+            throws JSONException {
+        ArrayList<InspectorBackgroundSnapshot.Receipt> rows = new ArrayList<>();
+        try (Cursor cursor = database.rawQuery(
+                "SELECT id,received,category FROM observations WHERE task=? AND received>=? ORDER BY rowid",
+                new String[]{run.id, Long.toString(captured - ageMs)})) {
+            while (cursor.moveToNext())
+                rows.add(new InspectorBackgroundSnapshot.Receipt(
+                        cursor.getString(0), cursor.getLong(1), cursor.getString(2)));
+        }
+        return new InspectorBackgroundSnapshot(run, captured, rows);
+    }
+
     InspectorTrack track(String request, long now) throws JSONException {
         InspectorTrack.Reader reader = new InspectorTrack.Reader(maxCount);
         try (Cursor rows = database.rawQuery("SELECT o.payload FROM observations o JOIN observation_requests r"

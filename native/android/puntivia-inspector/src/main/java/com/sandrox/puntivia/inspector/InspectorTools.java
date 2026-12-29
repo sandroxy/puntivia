@@ -15,7 +15,7 @@ final class InspectorTools {
     enum Page {
         HOME,
         HISTORY, RECORDING_LIBRARY,
-        BACKGROUND_RECORDS,
+        BACKGROUND_DETAIL, BACKGROUND_RECORDS,
         HISTORY_RECORD,
         HISTORY_DIAGNOSTICS, HISTORY_REQUEST, HISTORY_EVENTS,
         APPLICATION,
@@ -107,6 +107,18 @@ final class InspectorTools {
         taskHistory = host.history.query(null, s(pv_history_request_samples) + " · " + host.fmt.clock(record.receivedAtMs), record.id, false);
         positions.remove(Page.BACKGROUND_RECORDS);
         open(Page.BACKGROUND_RECORDS);
+    }
+    private InspectorBackgroundDetail backgroundDetail;
+    void openBackgroundDetail(InspectorBackgroundTask.Run run) {
+        backgroundDetail = new InspectorBackgroundDetail(host, layout, run.id);
+        open(Page.BACKGROUND_DETAIL);
+    }
+    InspectorBackgroundDetail.Reading backgroundReading() {
+        return backgroundDetail == null ? null : new InspectorBackgroundDetail.Reading(backgroundDetail);
+    }
+    void restoreBackground(InspectorBackgroundDetail.Reading reading) {
+        backgroundDetail = new InspectorBackgroundDetail(host, layout, reading);
+        open(Page.BACKGROUND_DETAIL);
     }
     void openBackgroundHistory(InspectorBackgroundTask.Run run) {
         taskHistory =
@@ -276,6 +288,10 @@ final class InspectorTools {
                 positions.remove(selected);
             }
         }
+        if (page == Page.BACKGROUND_DETAIL && selected != page) {
+            backgroundDetail.close();
+            backgroundDetail = null;
+        }
         if (page == Page.REQUESTS && selected != page && host.standaloneMap()) stopOwned();
         if (InspectorCoordinateTools.handles(page) && page != selected) coordinates.close();
         if (maps.handles(page) && page != selected)
@@ -333,6 +349,9 @@ final class InspectorTools {
                 if (!host.runtime.hasConsent()) { historyPage.show(); break; }
                 library=new InspectorRecordingLibrary(host,layout);
                 library.show(pendingLibrary);
+                break;
+            case BACKGROUND_DETAIL:
+                backgroundDetail.show();
                 break;
             case BACKGROUND_RECORDS:
             case HISTORY:
@@ -475,6 +494,7 @@ final class InspectorTools {
         if (page == Page.NEARBY) return pv_map_address_details;
         if (page == Page.COMPONENTS) return pv_runtime_components;
         if (InspectorLocationSamples.handles(page)) return InspectorLocationSamples.title(page);
+        if (page == Page.BACKGROUND_DETAIL) return pv_background_detail;
         if (page == Page.SERVICES) return pv_provider_services;
         if (page == Page.FENCES) return pv_fence_monitor;
         if (page == Page.FENCE_ARCHIVE) return pv_fence_archive;
@@ -595,6 +615,10 @@ final class InspectorTools {
             offlinePage.update();
     }
     void update() {
+        if (page == Page.BACKGROUND_DETAIL) {
+            backgroundDetail.checkConsent();
+            return;
+        }
         if (page==Page.RECORDING_LIBRARY) {
             if (host.runtime.hasConsent()!=(library!=null)) replace(page);
             else if (library!=null) library.update();
@@ -844,6 +868,7 @@ final class InspectorTools {
         finish(false);
     }
     void clear() {
+        if (backgroundDetail != null) backgroundDetail.close();
         pendingInputs = null;
         maps.close();
         services.clear();

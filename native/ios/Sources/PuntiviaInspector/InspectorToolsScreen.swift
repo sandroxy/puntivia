@@ -11,6 +11,7 @@ final class ToolUpdates: ObservableObject {}
     case recordingLibrary = "recording_library"
     case historyEvents = "history_events"
     case historyDiagnostics = "history_diagnostics", historyRecord = "history_record"
+    case backgroundDetail = "background_detail"
     case backgroundRecords = "background_records"
     case fenceArchive = "fence_archive", fenceRecord = "fence_record"
     case fenceDetail = "fence_detail", components = "runtime_components"
@@ -35,6 +36,7 @@ final class ToolUpdates: ObservableObject {}
   var queryPreset = ""
   var geometry: InspectorDrawing.Shape?
   var historyRecord: InspectorHistoryRecord?
+  var backgroundID: String?
   var taskHistory: InspectorHistoryQuery?
   let backToMap: Bool
   let updates = ToolUpdates()
@@ -146,6 +148,11 @@ final class ToolUpdates: ObservableObject {}
     let next = InspectorToolsScreen(owner: owner, page: .backgroundRecords)
     next.selectionTitle = t("history_request_samples")
     next.taskHistory = owner.history.query(title: t("history_request_samples") + " · " + t.time(record.receivedAtMs), request: record.id)
+    navigationController?.pushViewController(next, animated: true)
+  }
+  func openBackgroundDetail(_ run: InspectorBackgroundTask.Run) {
+    let next = InspectorToolsScreen(owner: owner, page: .backgroundDetail)
+    next.backgroundID = run.id
     navigationController?.pushViewController(next, animated: true)
   }
   func openBackgroundHistory(_ run: InspectorBackgroundTask.Run) {
