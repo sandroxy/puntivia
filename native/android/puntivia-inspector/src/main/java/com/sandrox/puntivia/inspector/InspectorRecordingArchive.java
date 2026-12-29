@@ -13,7 +13,7 @@ import org.json.JSONException;
 /** One recording owns its observations even after the ordinary history expires. Worker thread only. */
 final class InspectorRecordingArchive implements AutoCloseable {
     static final long MAX_BYTES = 128L * 1024 * 1024;
-    enum Kind { OPEN, REPORT, PAUSE, BACKGROUND, FAILURE, FULL, END }
+    enum Kind { OPEN, REPORT, PAUSE, BACKGROUND, ENTER_BACKGROUND, RETURN_FOREGROUND, FAILURE, FULL, END }
 
     static final class Event {
         final Kind kind;

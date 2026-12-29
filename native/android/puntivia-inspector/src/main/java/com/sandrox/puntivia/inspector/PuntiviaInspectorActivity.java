@@ -236,6 +236,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
                 backgroundTask = tracks.background;
                 history = tracks.history;
             } else {
+                if (recording.running()) recording.clear();
                 tracks.background.stop("background_host_ended", null);
                 tracks.history.close();
             }
@@ -315,7 +316,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (!mapPage && tools.page == InspectorTools.Page.BACKGROUND_DETAIL) {
             tracks.backgroundDetail = tools.backgroundReading();
         }
-        if (backgroundTask.active() || backgroundTask.timeline != null || tracks.backgroundDetail != null) {
+        if (backgroundTask.active() || backgroundTask.timeline != null || tracks.backgroundDetail != null
+                || (recording.running() && recording.capture.backgroundAllowed)) {
             transferringBackground = true;
             tracks.background = backgroundTask;
             tracks.history = history;
@@ -509,6 +511,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     protected void onStart() {
         super.onStart();
         backgroundTask.visibility(false);
+        recording.visibility(false);
     }
 
     @Override
@@ -563,7 +566,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     protected void onStop() {
         if (!isChangingConfigurations()) {
             backgroundTask.visibility(true);
-            recording.stop(InspectorRecording.State.BACKGROUND);
+            recording.visibility(true);
         }
         super.onStop();
     }
@@ -678,7 +681,9 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     void refresh() {
         if (!foreground)
             return;
-        if (!runtime.hasForegroundPermission() || !runtime.servicesEnabled()) {
+        boolean authorized = runtime.hasForegroundPermission();
+        if (!authorized || !runtime.servicesEnabled()) {
+            recording.accessLost(authorized);
             if (backgroundTask != null)
                 backgroundTask.stop("background_access_ended", null);
             for (InspectorTools section : sections) section.services.clear();

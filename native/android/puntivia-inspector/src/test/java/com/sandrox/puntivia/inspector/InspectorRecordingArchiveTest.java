@@ -26,6 +26,59 @@ public final class InspectorRecordingArchiveTest {
                 outcome,fields,Collections.singletonMap("preference",accuracy),Collections.singletonMap("value","0")),false);
     }
 
+    @Test public void backgroundReceiptsFollowTheClockEvenIfDeliveredAfterReturning() {
+        InspectorRecording.Capture data = new InspectorRecording.Capture();
+        data.begin(0,500,null);
+        data.visibility(true,1000);
+        data.append(report(1,"fixAccepted","a").row,false);
+        data.visibility(false,3000);
+        assertEquals(1,data.lastBackgroundReceipts());
+        data.append(report(2,"sampleOutOfOrder","a").row,false);
+        data.append(report(3,"fixAccepted","a").row,false);
+        assertEquals(2,data.lastBackgroundReceipts());
+        data.visibility(true,4000);
+        data.mark(Kind.FULL,5000,null);
+        assertEquals(0,data.lastBackgroundReceipts());
+        assertNull(data.hiddenSince);
+        assertArrayEquals(new long[]{4000,5000},data.backgroundSpans.get(1));
+    }
+
+    @Test public void backgroundVisibilityPreservesReportIndicesAndContinuousMovement() throws Exception {
+        try (InspectorRecordingArchive db=new InspectorRecordingArchive(null,MAX_BYTES)) {
+            InspectorHistoryDatabase.Record opening=new InspectorHistoryDatabase.Record("r",500,"open",
+                    Collections.singletonMap("continueInBackground","true"),Collections.emptyMap(),Collections.emptyMap());
+            db.append("r",Arrays.asList(new Event(Kind.OPEN,500,0,opening,false),
+                    report(1,"fixAccepted","a"),new Event(Kind.ENTER_BACKGROUND,1500,1000,null,false),
+                    report(2,"fixAccepted","a"),new Event(Kind.RETURN_FOREGROUND,2500,2000,null,false),
+                    report(3,"fixAccepted","a"),new Event(Kind.ENTER_BACKGROUND,3100,2600,null,false),
+                    new Event(Kind.RETURN_FOREGROUND,3800,3300,null,false),
+                    new Event(Kind.PAUSE,4000,3500,null,false),new Event(Kind.OPEN,5500,3500,opening,false),
+                    report(6,"fixAccepted","a"),new Event(Kind.END,6200,4200,null,false)));
+            InspectorRecording.Capture data=db.read("r");
+            assertTrue(data.backgroundAllowed);
+            assertEquals(1,data.pauseCount);
+            assertEquals(2,data.backgroundSpans.size());
+            assertArrayEquals(new long[]{1500,2500},data.backgroundSpans.get(0));
+            assertArrayEquals(new long[]{3100,3800},data.backgroundSpans.get(1));
+            assertEquals(4200,data.accumulated);
+            InspectorTrack track=data.review(db);
+            // The single fix after the pause is retained, but cannot play as a segment.
+            assertEquals(4,track.retained);
+            assertEquals(3,track.measured);
+            assertEquals(1,track.sections);
+            assertNull(track.recording.boundary(1,3));
+            assertEquals(Kind.PAUSE,track.recording.boundary(3,4).reason);
+            assertEquals(6,track.recording.address(3).ordinal);
+            assertEquals(2000,track.playback.durationMs);
+            db.append("legacy",Arrays.asList(new Event(Kind.OPEN,500,0,null,false),
+                    new Event(Kind.BACKGROUND,1000,500,null,false),new Event(Kind.END,1600,500,null,false)));
+            InspectorRecording.Capture old=db.read("legacy");
+            assertFalse(old.backgroundAllowed);
+            assertTrue(old.backgroundSpans.isEmpty());
+            assertEquals(1,old.pauseCount);
+        }
+    }
+
     @Test public void retryPreservesFailuresWithoutCountingThemAsReportsOrUserPauses() throws Exception {
         try (InspectorRecordingArchive db=new InspectorRecordingArchive(null,MAX_BYTES)) {
             InspectorHistoryDatabase.Record problem=new InspectorHistoryDatabase.Record("r",2500,"unavailable",

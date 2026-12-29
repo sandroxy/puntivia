@@ -323,18 +323,25 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     }
 
     @objc private func wake() {
-        guard viewIfLoaded?.window != nil else { return }
+        // A full-screen recording can outlive the tab controller's visible window.
+        guard viewIfLoaded?.window != nil else {
+            if recording.running || backgroundTask.active { queryServices() }
+            return
+        }
         foreground = true
         dock.control.setPresented(true)
         queryServices()
         refresh()
     }
-    // A full-screen child also hides this controller, but only backgrounding pauses a recording.
+    // Only application transitions affect recording scope. Presenting another page never does.
     @objc private func backgroundRecording() {
         backgroundTask.visibility(hidden: true)
-        recording.stop(.background)
+        recording.visibility(hidden:true)
     }
-    @objc private func enterForeground() { backgroundTask.visibility(hidden: false) }
+    @objc private func enterForeground() {
+        backgroundTask.visibility(hidden: false)
+        recording.visibility(hidden:false)
+    }
 
     @objc private func sleepUI() {
         backgroundTask.save(force: true)
@@ -347,13 +354,17 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         stopToolRequests()
     }
     private func queryServices() {
-        guard foreground else { return }
+        guard foreground || recording.running || backgroundTask.active else { return }
         checkingServices += 1
         let generation = checkingServices
         DispatchQueue.global(qos: .userInitiated).async {
             let enabled = CLLocationManager.locationServicesEnabled()
             DispatchQueue.main.async { [weak self] in
-                guard let self, self.foreground, self.checkingServices == generation else { return }
+                guard let self, self.checkingServices == generation else { return }
+                if !self.foreground {
+                    if !self.authorized || !enabled { self.stopAfterAccessLoss() }
+                    return
+                }
                 self.services = enabled
                 self.refresh()
             }
@@ -386,12 +397,17 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         toolScreens.forEach { $0.clearPrivate() }
     }
 
+    private func stopAfterAccessLoss() {
+        recording.accessLost(authorized:authorized)
+        backgroundTask.stop(reason:"background_access_ended")
+    }
+
     func refresh() {
         guard isViewLoaded else { return }
         updateDock()
         guard foreground else { return }
         if !authorized || services == false {
-            backgroundTask.stop(reason: "background_access_ended")
+            stopAfterAccessLoss()
             mapScreen.loseAccess()
             toolScreens.forEach { $0.locationTools.clear() }
             stopToolRequests()

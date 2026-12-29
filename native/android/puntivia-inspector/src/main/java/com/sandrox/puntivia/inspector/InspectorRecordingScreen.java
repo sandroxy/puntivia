@@ -11,14 +11,15 @@ import java.util.Locale;
 import static com.sandrox.puntivia.inspector.R.string.*;
 import static com.sandrox.puntivia.inspector.InspectorRecording.State;
 
-/** The screen borrows the map. Closing it never closes the foreground recording. */
+/** The screen borrows the map. Closing it never closes the recording. */
 final class InspectorRecordingScreen extends InspectorTrackWindow implements Runnable {
     final InspectorRecording recording;
     final InspectorTrackMap surface;
     private final InspectorReceiptScale scale;
     private final ScrollView panel;
     private final ImageView follow, full, management;
-    private final TextView title, name, total, notice;
+    private final TextView title, name, total, notice, scope, background;
+    private final LinearLayout statusRow;
     private final int compactHeight, noticeHeight;
     private final LinearLayout metrics, identity;
     private final TextView state, age, clock, distance, accuracy, speed, source, accepted, discarded, errors, mapError;
@@ -64,7 +65,7 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         // recreation while the recording is temporarily behind the player.
         screen.showingEnd=model.ended() && camera!=null && camera.view!=null;
         screen.follow(following);
-        model.changed = screen::render;
+        model.changed = () -> { if (screen.visible) screen.render(); };
         screen.foreground(true);
         if (source!=null) {
             screen.expansion = new InspectorRecordingTransition(screen,source,screen.panel,screen.scale);
@@ -149,10 +150,34 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         content.setPadding(0,u.dp(14),0,u.dp(14));
         panel.addView(content,new ScrollView.LayoutParams(-1,-2));
 
-        LinearLayout status = row(content,22);
-        state = cell(status,13,u.ink,true,Gravity.LEFT,1);
+        statusRow = row(content,22);
+        statusRow.setGravity(Gravity.CENTER_VERTICAL);
+        state = cell(statusRow,13,u.ink,true,Gravity.LEFT,1);
         state.setTag("puntivia.recordingStatus");
-        age = cell(status,12,u.sub,false,Gravity.RIGHT,1.18f);
+        background = label(11,u.dark ? 0xffa7d4ff : 0xff255887,true,Gravity.CENTER);
+        background.setBackground(u.shape(u.dark ? 0x333c85c7 : 0x1c246db8,6,false));
+        background.setPadding(u.dp(6),0,u.dp(6),0);
+        background.setTag("puntivia.recordingDelivery");
+        LinearLayout.LayoutParams badge = new LinearLayout.LayoutParams(-2,u.dp(22));
+        badge.setMarginStart(u.dp(6));
+        badge.setMarginEnd(u.dp(6));
+        statusRow.addView(background,badge);
+        age = cell(statusRow,12,u.sub,false,Gravity.RIGHT,1.18f);
+        scope = label(13,u.ink,true,Gravity.CENTER);
+        InspectorActionButton.style(scope,u,false,false,12,InspectorActionButton.Elevation.ON_FACE);
+        scope.setCompoundDrawablesWithIntrinsicBounds(0,0,R.drawable.pv_down,0);
+        scope.getCompoundDrawables()[2].mutate().setTint(InspectorOptics.etch(u));
+        scope.setCompoundDrawablePadding(u.dp(4));
+        scope.setPadding(u.dp(14),0,u.dp(8),0);
+        u.markAction(scope,"recordingScope");
+        scope.setOnClickListener(v -> chooseScope(false));
+        statusRow.addView(scope,new LinearLayout.LayoutParams(-2,u.dp(44)));
+        statusRow.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
+            if (r-l == or-ol) return;
+            scope.setMaxWidth(Math.round((r-l)*.62f));
+            background.setMaxWidth(Math.round((r-l)*.32f));
+            state.setMaxWidth(Math.round((r-l)*.29f));
+        });
         LinearLayout heads = row(content,21);
         cell(heads,11,u.sub,false,Gravity.LEFT,1).setText(pv_recording_time);
         cell(heads,11,u.sub,false,Gravity.RIGHT,1).setText(pv_track_length);
@@ -324,9 +349,28 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
     private void activate() {
         if (recording.storageError!=null) recording.retryStorage();
         else if (recording.running()) recording.stop(State.PAUSED);
+        else if (recording.backgroundFailure()) chooseScope(true);
         else if (ended() && !recording.capture.reports.isEmpty()) read(!playable());
         else if (ended()) dismiss();
         else start();
+    }
+
+    private void chooseScope(boolean retry) {
+        if (retry ? !recording.backgroundFailure() : recording.state != State.READY) return;
+        sheet = new InspectorSheet(u,u.s(retry ? pv_recording_scope_retry : pv_recording_scope_title));
+        if (retry) noticeLine(u.s(pv_recording_scope_retry_note),false);
+        String[] titles = {u.s(retry ? pv_recording_scope_retry_pause : pv_recording_scope_pause),
+                u.s(retry ? pv_recording_scope_retry_live : pv_recording_scope_live)};
+        String[] hints = retry ? null : new String[]{u.s(pv_recording_scope_pause_note),u.s(pv_recording_scope_live_note)};
+        sheet.content.addView(new InspectorChoiceOptions(new InspectorToolLayout(u,u.toolPages[1]),titles,
+                new String[]{"recordingForeground","recordingBackground"},hints,
+                retry ? -1 : recording.capture.backgroundAllowed ? 1 : 0, index -> {
+            sheet.dialog.dismiss();
+            if (!host.runtime.hasConsent() || (retry ? !recording.backgroundFailure() : recording.state != State.READY)) return;
+            recording.selectBackground(index == 1);
+            if (retry) start();
+        }));
+        sheet.show();
     }
 
     private void start() {
@@ -335,7 +379,7 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
             host.accessAction();
             return;
         }
-        recording.start(host.runtime,host.requestPolicy);
+        recording.start(host.runtime,host.requestPolicy,host.backgroundTask().delivery);
     }
 
     private void confirm() {
@@ -367,6 +411,7 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         if (!text.contentEquals(notice.getText())) notice.setText(text);
         ViewGroup.LayoutParams layout=panel.getLayoutParams();
         int height=noticeHeight==-1 ? -1 : text.isEmpty() ? compactHeight : noticeHeight;
+        if (height != -1 && scope.getVisibility() == View.VISIBLE) height += u.dp(22);
         if (layout.height!=height) { layout.height=height; panel.setLayoutParams(layout); }
     }
 
@@ -553,9 +598,27 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         }
         InspectorRecording.Capture data = recording.capture;
         State mode = recording.state;
-        updateNotice();
         boolean blocked=recording.storageError!=null;
         boolean busy=recording.loading || recording.saving || reading;
+        boolean choosing = mode == State.READY && !blocked && !busy;
+        scope.setVisibility(choosing ? View.VISIBLE : View.GONE);
+        scope.setText(data.backgroundAllowed ? pv_recording_scope_allowed : pv_recording_scope);
+        age.setVisibility(choosing ? View.GONE : View.VISIBLE);
+        int h = u.dp(choosing ? 44 : 22);
+        if (statusRow.getLayoutParams().height != h) {
+            statusRow.getLayoutParams().height = h;
+            statusRow.requestLayout();
+        }
+        boolean withBadge = recording.running() && data.backgroundAllowed;
+        background.setVisibility(withBadge ? View.VISIBLE : View.GONE);
+        if (withBadge) background.setText(recording.deliveryReady ? pv_recording_scope_ready : pv_recording_scope_pending);
+        LinearLayout.LayoutParams status = (LinearLayout.LayoutParams)state.getLayoutParams();
+        if ((status.weight == 0) != withBadge) {
+            status.width = withBadge ? LinearLayout.LayoutParams.WRAP_CONTENT : 0;
+            status.weight = withBadge ? 0 : 1;
+            state.setLayoutParams(status);
+        }
+        updateNotice();
         boolean saved=ended() && !blocked && !busy;
         state.setText(u.s(pv_recording_status,u.s(status(recording))));
         state.setTextColor(mode==State.FAILED || blocked ? u.bad :
@@ -617,7 +680,8 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         boolean fresh = recording.running() && data.fresh(now);
         clock.setText(String.format(Locale.ROOT,"%02d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60));
         if (recording.storageError!=null) age.setText(recording.storageError.getLocalizedMessage());
-        else if (recording.state == State.READY) age.setText(pv_recording_scope);
+        else if (recording.backgroundFailure()) age.setText(pv_recording_scope_problem);
+        else if (recording.state == State.READY) age.setText("");
         else if (recording.state == State.INTERRUPTED) age.setText(pv_recording_cutoff);
         else if (ended() && data.reports.isEmpty()) age.setText(pv_recording_no_reports);
         else if (ended() && !playable()) age.setText(data.path.isEmpty() ? pv_library_no_fix : pv_recording_solo);

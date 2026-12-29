@@ -38,7 +38,8 @@ import UIKit
     unowned let owner: PuntiviaInspectorController
     @Published private(set) var runs = [Run]()
     @Published private(set) var storageError: String?
-    private var watch: Subscription?, service: Subscription?, readiness: Subscription?
+    private var watch, lease: Subscription?
+    let delivery: InspectorBackgroundDelivery
     private var storageReadable = true
     private var generation = 0
     private var lastSaved = Date.distantPast
@@ -47,6 +48,9 @@ import UIKit
     var active: Bool { watch != nil || runs.first?.state == "background_preparing" }
     init(owner: PuntiviaInspectorController) {
         self.owner = owner
+        delivery = InspectorBackgroundDelivery { [runtime = owner.runtime] in
+            try runtime.operations.startBackground()
+        }
         if let data = defaults?.data(forKey: key) {
             do { runs = try JSONDecoder().decode([Run].self, from: data) }
             catch { storageError = error.localizedDescription; storageReadable = false }
@@ -79,32 +83,36 @@ import UIKit
             watch = created
             guard let request = created.requestID else { throw LocationProblem("invalidRequest", stage: "background") }
             runs[0].request = "\(InspectorHistory.session):request:\(request)"
-            readiness = owner.runtime.observeDiagnostics { [weak self] in self?.activate(token) }
-            activate(token)
+            lease = delivery.join { [weak self] error in
+                guard let self, token == self.generation else { return }
+                if let error {
+                    self.stop(reason:"background_failed", problem:(error as? LocationProblem).map(self.owner.copy.problem)
+                        ?? error.localizedDescription)
+                    return
+                }
+                self.runs[0].state = "background_running"
+                self.save(force:true)
+            }
+            delivery.activate(owner.runtime)
         } catch let problem as LocationProblem { stop(reason: "background_failed", problem: owner.copy.problem(problem)) }
         catch { stop(reason: "background_failed", problem: error.localizedDescription) }
         save(force: true)
     }
-    private func activate(_ token: Int) {
-        guard token == generation, watch != nil, service == nil, owner.runtime.lastConfiguration?.single == false else { return }
-        do {
-            service = try owner.runtime.operations.startBackground()
-            readiness?.close(); readiness = nil
-            runs[0].state = "background_running"
-            save(force: true)
-        } catch let problem as LocationProblem { stop(reason: "background_failed", problem: owner.copy.problem(problem)) }
-        catch { stop(reason: "background_failed", problem: error.localizedDescription) }
+    deinit {
+        let watch = watch, lease = lease
+        Task { @MainActor in lease?.close(); watch?.close() }
     }
+
     func stop(reason: String = "background_finished", problem: String? = nil) {
         guard active else { return }
         generation += 1
         runs[0].state = reason; runs[0].problem = problem; runs[0].ended = Date().timeIntervalSince1970 * 1000
-        readiness?.close(); readiness = nil
-        service?.close(); service = nil
+        lease?.close(); lease = nil
         watch?.close(); watch = nil
         save(force: true)
     }
     func visibility(hidden: Bool) {
+        if hidden { delivery.enteredBackground() }
         guard active else { return }
         runs[0].visibility?.set(hidden: hidden, at: Int64(Date().timeIntervalSince1970 * 1000))
         save(force: true)

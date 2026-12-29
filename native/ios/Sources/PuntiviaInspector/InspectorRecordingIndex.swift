@@ -27,6 +27,7 @@ struct InspectorRecordingIndex {
 
     mutating func event(_ kind: Kind, wall: Int64) {
         count += 1
+        if kind == .enterBackground || kind == .returnForeground { return }
         if kind == .open {
             if let last, last == .pause || last == .background || last == .failure {
                 resume = Resume(reason: last,elapsed: wall-stopped,after: rows.count)

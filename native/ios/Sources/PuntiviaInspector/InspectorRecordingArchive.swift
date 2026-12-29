@@ -4,7 +4,7 @@ import SQLite3
 /// Independent of ordinary history retention. One serial worker owns each connection.
 final class InspectorRecordingArchive {
     static let maxBytes = 128 * 1024 * 1024
-    enum Kind: String, Codable { case open, report, pause, background, failure, full, end }
+    enum Kind: String, Codable { case open, report, pause, background, enterBackground, returnForeground, failure, full, end }
     struct Event: Codable {
         let kind: Kind
         let wall, active: Int64

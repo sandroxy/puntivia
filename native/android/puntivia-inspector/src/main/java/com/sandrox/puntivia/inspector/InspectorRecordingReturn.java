@@ -10,7 +10,7 @@ import android.widget.TextView;
 import java.util.Locale;
 import static com.sandrox.puntivia.inspector.R.string.*;
 
-/** A read-only view of the foreground task. Opening it must never start or resume a watch. */
+/** A read-only view of the current recording. Opening it must never start or resume a watch. */
 final class InspectorRecordingReturn extends LinearLayout {
     enum Place { MAP, TOOLS, LIBRARY }
     final InspectorReceiptScale scale;

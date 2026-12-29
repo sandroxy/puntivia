@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Reads only the inspector's foreground capture. Opening this control never starts a watch.
+/// Reads only the current recording. Opening this control never starts a watch.
 @MainActor final class InspectorRecordingReturn: UIButton {
     enum Place { case map, tools, library }
     let scale: InspectorReceiptScale

@@ -18,7 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-/** Temporarily displays the main surface for playback or foreground recording. */
+/** Temporarily displays the main surface for playback or active recording. */
 final class InspectorTrackMap extends FrameLayout {
     private final PuntiviaInspectorActivity host;
     private InspectorTrack track;

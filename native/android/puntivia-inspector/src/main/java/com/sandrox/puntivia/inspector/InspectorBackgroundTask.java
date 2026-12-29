@@ -76,7 +76,8 @@ final class InspectorBackgroundTask {
     private final SharedPreferences storage;
     final List<Run> runs = new ArrayList<>();
     String storageError;
-    private Subscription watch, service, readiness;
+    private Subscription watch, lease;
+    final InspectorBackgroundDelivery delivery = new InspectorBackgroundDelivery(this::startService);
     private int generation;
     private long lastSaved;
     private boolean storageReadable = true;
@@ -108,15 +109,19 @@ final class InspectorBackgroundTask {
             save(true);
         }
     }
-    void detach() { host = null; }
+    void detach() {
+        host = null;
+        delivery.detach();
+    }
     void attach(PuntiviaInspectorActivity next) {
         host = next;
-        if (readiness != null) activate(generation);
+        delivery.attach(runtime);
     }
     private void changed() {
         if (host != null) host.refreshTaskPages();
     }
     void visibility(boolean hidden) {
+        delivery.visibility(hidden);
         if (!active()) return;
         runs.get(0).visibility.set(hidden, System.currentTimeMillis());
         save(true);
@@ -158,32 +163,28 @@ final class InspectorBackgroundTask {
             if (created.requestId() == null)
                 throw new LocationProblem("invalidRequest", "background", "Missing watch identifier");
             current.request = InspectorHistory.SESSION + ":request:" + created.requestId();
-            readiness = runtime.observeDiagnostics(() -> activate(token));
-            activate(token);
+            lease = delivery.join(problem -> {
+                if (token != generation) return;
+                if (problem != null) {
+                    stop("background_failed", InspectorFormat.problem(problem));
+                    return;
+                }
+                current.state = "background_running";
+                save(true);
+                changed();
+            });
+            delivery.activate(runtime);
         } catch (RuntimeException error) {
             stop("background_failed", error.getMessage());
         }
         save(true);
         changed();
     }
-    private void activate(int token) {
-        if (host == null || token != generation || watch == null || service != null
-            || (host.runtime.lastConfiguration() == null || host.runtime.lastConfiguration().single))
-            return;
-        try {
-            android.app.Notification notification = host.locationServiceNotification();
-            if (notification == null)
-                throw new IllegalStateException(host.ui.s(R.string.pv_services_unavailable));
-            service = host.runtime.operations.startBackground(2268, notification);
-            if (readiness != null)
-                readiness.close();
-            readiness = null;
-            runs.get(0).state = "background_running";
-            save(true);
-            changed();
-        } catch (RuntimeException error) {
-            stop("background_failed", error.getMessage());
-        }
+    private Subscription startService() {
+        android.app.Notification notification = host == null ? null : host.locationServiceNotification();
+        if (notification == null)
+            throw new LocationProblem("missingNotification", "background", "Host notification unavailable");
+        return runtime.operations.startBackground(2268, notification);
     }
     void stop() {
         stop("background_finished", null);
@@ -196,12 +197,8 @@ final class InspectorBackgroundTask {
         run.state = reason;
         run.problem = problem;
         run.ended = System.currentTimeMillis();
-        if (readiness != null)
-            readiness.close();
-        readiness = null;
-        if (service != null)
-            service.close();
-        service = null;
+        if (lease != null) lease.close();
+        lease = null;
         if (watch != null)
             watch.close();
         watch = null;

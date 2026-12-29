@@ -17,6 +17,54 @@ final class InspectorRecordingArchiveTests: XCTestCase {
         return Event(.report, wall, wall - 500, row)
     }
 
+    func testBackgroundReceiptsFollowTheClockEvenIfDeliveredAfterReturning() throws {
+        let data = try InspectorRecording.Capture(capacity:8)
+        data.begin(0,wall:500,timeout:nil,background:true)
+        data.visibility(true,wall:1000)
+        try data.append(XCTUnwrap(report(1).row))
+        data.visibility(false,wall:3000)
+        XCTAssertEqual(data.lastBackgroundReceipts,1)
+        try data.append(XCTUnwrap(report(2,"sampleOutOfOrder").row))
+        try data.append(XCTUnwrap(report(3).row))
+        XCTAssertEqual(data.lastBackgroundReceipts,2)
+        data.visibility(true,wall:4000)
+        data.mark(.full,wall:5000,issue:nil)
+        XCTAssertEqual(data.lastBackgroundReceipts,0)
+        XCTAssertNil(data.hiddenSince)
+        XCTAssertEqual(data.backgroundSpans.last,4000..<5000)
+    }
+
+    func testBackgroundVisibilityPreservesReportIndicesAndContinuousMovement() throws {
+        let db = try InspectorRecordingArchive(url:nil)
+        let id = UUID()
+        let opening = InspectorHistoryRecord(id:"r",receivedAtMs:500,outcome:"open",
+            fields:["continueInBackground":"true"],arguments:[:],actual:[:])
+        try db.append(id,[Event(.open,500,0,opening),report(1),Event(.enterBackground,1500,1000),
+            report(2),Event(.returnForeground,2500,2000),report(3),Event(.enterBackground,3100,2600),
+            Event(.returnForeground,3800,3300),Event(.pause,4000,3500),Event(.open,5500,3500,opening),
+            report(6),Event(.end,6200,4200)])
+        let data = try db.read(id)
+        XCTAssertTrue(data.backgroundAllowed)
+        XCTAssertEqual(data.pauseCount,1)
+        XCTAssertEqual(data.backgroundSpans,[1500..<2500,3100..<3800])
+        XCTAssertEqual(data.accumulated,4.2,accuracy:0.001)
+        let track = try data.review(db)
+        // The single fix after the pause is retained, but cannot play as a segment.
+        XCTAssertEqual(track.retained,4)
+        XCTAssertEqual(track.measured,3)
+        XCTAssertEqual(track.sections,1)
+        XCTAssertNil(track.recording?.boundary(previous:1,current:3))
+        XCTAssertEqual(track.recording?.boundary(previous:3,current:4)?.reason,.pause)
+        XCTAssertEqual(track.recording?.address(3).ordinal,6)
+        XCTAssertEqual(track.playback?.durationMs,2000)
+        let legacy = UUID()
+        try db.append(legacy,[Event(.open,500,0),Event(.background,1000,500),Event(.end,1600,500)])
+        let old = try db.read(legacy)
+        XCTAssertFalse(old.backgroundAllowed)
+        XCTAssertTrue(old.backgroundSpans.isEmpty)
+        XCTAssertEqual(old.pauseCount,1)
+    }
+
     func testRetryKeepsFailuresSeparateFromObservationsAndManualPauses() throws {
         let db = try InspectorRecordingArchive(url:nil)
         let id = UUID()

@@ -8,7 +8,7 @@ import java.io.File;
 import java.util.*;
 import static com.sandrox.puntivia.inspector.InspectorRecordingArchive.*;
 
-/** One foreground recording can own several watches. No view, camera or activity is retained here. */
+/** One recording can own several watches. No view, camera or activity is retained here. */
 final class InspectorRecording {
     enum State { READY, RUNNING, PAUSED, BACKGROUND, FAILED, FULL, ENDED, INTERRUPTED }
     static final int LIMIT = 10_000;
@@ -19,6 +19,37 @@ final class InspectorRecording {
         Kind lastEvent;
         long started, openedWall;
         int pauseCount;
+        boolean backgroundAllowed;
+        final List<long[]> backgroundSpans = new ArrayList<>();
+        Long hiddenSince;
+        private int lastBackgroundReceipts;
+
+        // Count on demand once per closed interval, including any subsequently delivered observations.
+        int lastBackgroundReceipts() {
+            if (lastBackgroundReceipts < 0) {
+                long[] span = backgroundSpans.get(backgroundSpans.size()-1);
+                lastBackgroundReceipts = 0;
+                for (InspectorTrackReports.Entry report : reports)
+                    if (report.received >= span[0] && report.received < span[1]) lastBackgroundReceipts++;
+            }
+            return lastBackgroundReceipts;
+        }
+
+        // Visibility is evidence about a running span, never a pause or a section boundary.
+        void visibility(boolean hidden, long wall) {
+            index.event(hidden ? Kind.ENTER_BACKGROUND : Kind.RETURN_FOREGROUND,wall);
+            if (hidden) hiddenSince = wall;
+            else closeBackground(wall);
+        }
+
+        private void closeBackground(long wall) {
+            if (hiddenSince != null && wall >= hiddenSince) {
+                backgroundSpans.add(new long[]{hiddenSince, wall});
+                lastBackgroundReceipts = -1;
+            }
+            hiddenSince = null;
+        }
+
         boolean paused;
         Capture() { this(UUID.randomUUID().toString()); }
         private final InspectorRecordingIndex index;
@@ -31,7 +62,11 @@ final class InspectorRecording {
         }
 
         void restore(Event event) {
-            if (event.kind == Kind.OPEN) begin(0,event.wall,null);
+            if (event.kind == Kind.OPEN) {
+                backgroundAllowed = event.row != null && "true".equals(event.row.fields.get("continueInBackground"));
+                begin(0,event.wall,null);
+            } else if (event.kind == Kind.ENTER_BACKGROUND || event.kind == Kind.RETURN_FOREGROUND)
+                visibility(event.kind == Kind.ENTER_BACKGROUND,event.wall);
             else if (event.kind == Kind.REPORT) append(event.row,event.recovered);
             else mark(event.kind,event.wall,event.row);
             accumulated=event.active;
@@ -43,6 +78,7 @@ final class InspectorRecording {
         final List<Event> interruptions = new ArrayList<>();
 
         void mark(Kind kind, long wall, InspectorHistoryDatabase.Record issue) {
+            closeBackground(wall);
             if (kind == Kind.FAILURE) interruptions.add(new Event(kind,wall,accumulated,issue,false));
             index.event(kind,wall);
             if (kind == Kind.END || kind == Kind.FULL) {
@@ -90,6 +126,10 @@ final class InspectorRecording {
         void append(InspectorHistoryDatabase.Record row, boolean recovered) {
             InspectorTrackReports.Entry entry = reader.append(row,path,recovered);
             index.report(row);
+            if (lastBackgroundReceipts >= 0 && !backgroundSpans.isEmpty()) {
+                long[] span = backgroundSpans.get(backgroundSpans.size()-1);
+                if (entry.received >= span[0] && entry.received < span[1]) lastBackgroundReceipts++;
+            }
             if ("accepted".equals(entry.category)) latest = entry;
             else if ("discarded".equals(entry.category)) discarded++;
             else errors++;
@@ -111,7 +151,35 @@ final class InspectorRecording {
     private void publishStatus() {
         for (Runnable observer : new ArrayList<>(observers)) observer.run();
     }
-    private Subscription observer, watch;
+    private Subscription observer, watch, deliveryLease;
+    boolean deliveryReady;
+    boolean backgroundFailure() {
+        return state == State.FAILED && error != null && "background".equals(error.stage);
+    }
+    void selectBackground(boolean enabled) {
+        if (state != State.READY && !backgroundFailure()) return;
+        capture.backgroundAllowed = enabled;
+        notifyStatus();
+    }
+
+    void visibility(boolean hidden) {
+        if (!running()) return;
+        if (!capture.backgroundAllowed) {
+            if (hidden) stop(State.BACKGROUND);
+            return;
+        }
+        if (hidden == (capture.hiddenSince != null)) return;
+        long wall = System.currentTimeMillis();
+        capture.visibility(hidden,wall);
+        writer.submit(capture.id,new Event(hidden ? Kind.ENTER_BACKGROUND : Kind.RETURN_FOREGROUND,
+                wall,elapsed(),null,false));
+        if (!hidden) notifyStatus();
+    }
+
+    void accessLost(boolean permission) {
+        if (running()) fail(generation, new LocationProblem(permission ? "servicesDisabled" : "permissionDenied",
+                "recording", "Location access lost"));
+    }
     private long generation;
 
     final boolean persistent;
@@ -128,7 +196,7 @@ final class InspectorRecording {
         persistent=file!=null;
     }
 
-    // The library never replaces the capture owned by the current foreground task.
+    // The library never replaces the active recorder's capture.
     private InspectorRecording libraryOwner;
     private Item archived;
     Runnable libraryChanged;
@@ -297,7 +365,7 @@ final class InspectorRecording {
         return capture.accumulated + (running() ? Math.max(0,SystemClock.elapsedRealtime()-capture.opened) : 0);
     }
 
-    void start(PuntiviaLocation runtime, InspectorRequestPolicy policy) {
+    void start(PuntiviaLocation runtime, InspectorRequestPolicy policy, InspectorBackgroundDelivery delivery) {
         if (!loaded || running() || ended() || saving || storageError!=null) return;
         long token = ++generation;
         state = State.RUNNING;
@@ -328,6 +396,15 @@ final class InspectorRecording {
             if (watch.requestId() == null)
                 throw new LocationProblem("invalidRequest","recording","Missing watch identifier");
             openSpan(policy);
+            if (capture.backgroundAllowed) {
+                deliveryLease = delivery.join(problem -> {
+                    if (generation != token || !running()) return;
+                    if (problem != null) { fail(token,problem); return; }
+                    deliveryReady = true;
+                    notifyStatus();
+                });
+                delivery.activate(runtime);
+            }
             notifyStatus();
         } catch (LocationProblem problem) {
             openSpan(policy);
@@ -338,6 +415,7 @@ final class InspectorRecording {
     private void openSpan(InspectorRequestPolicy policy) {
         Map<String,String> fields = new LinkedHashMap<>();
         fields.put("session",InspectorHistory.SESSION);
+        fields.put("continueInBackground",Boolean.toString(capture.backgroundAllowed));
         fields.put("firstFixTimeoutMs",String.valueOf(policy.firstFixTimeoutMs));
         if (policy.staleAfterMs!=null) fields.put("staleAfterMs",String.valueOf(policy.staleAfterMs));
         if (watch!=null && watch.requestId()!=null)
@@ -410,6 +488,9 @@ final class InspectorRecording {
     }
 
     private void release() {
+        if (deliveryLease != null) deliveryLease.close();
+        deliveryLease = null;
+        deliveryReady = false;
         if (observer != null) observer.close();
         if (watch != null) watch.close();
         observer = watch = null;

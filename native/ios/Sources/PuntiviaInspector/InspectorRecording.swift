@@ -3,7 +3,7 @@ import struct Combine.Published
 import protocol Combine.ObservableObject
 import PuntiviaLocation
 
-/// One foreground recording can own several watches. No controller, camera or view is retained here.
+/// One recording can own several watches. No controller, camera or view is retained here.
 @MainActor final class InspectorRecording: ObservableObject {
     enum State { case ready, running, paused, background, failed, full, ended, interrupted }
     nonisolated static let limit = 10_000
@@ -14,6 +14,33 @@ import PuntiviaLocation
         private(set) var lastEvent: InspectorRecordingArchive.Kind?
         private(set) var started: Int64 = 0, openedWall: Int64 = 0
         private(set) var pauseCount = 0
+        private(set) var backgroundAllowed = false
+        private(set) var backgroundSpans = [Range<Int64>]()
+        private(set) var hiddenSince: Int64?
+        private var receiptCount: Int?
+
+        // Count on demand once per closed interval. Late observations retain their original receipt time.
+        var lastBackgroundReceipts: Int {
+            guard let span = backgroundSpans.last else { return 0 }
+            if let receiptCount { return receiptCount }
+            let count = reports.reduce(0) { $0 + (span.contains($1.received) ? 1 : 0) }
+            receiptCount = count
+            return count
+        }
+
+        // Legacy .background is an automatic pause. Visibility alone never splits a track.
+        func visibility(_ hidden: Bool, wall: Int64) {
+            index.event(hidden ? .enterBackground : .returnForeground, wall:wall)
+            if hidden { hiddenSince = wall } else { closeBackground(wall) }
+        }
+
+        private func closeBackground(_ wall: Int64) {
+            if let hiddenSince, wall >= hiddenSince {
+                backgroundSpans.append(hiddenSince..<wall)
+                receiptCount = nil
+            }
+            hiddenSince = nil
+        }
         private var paused = false
         var sections: Int { reader.sections(in:path) }
         private(set) var path = [InspectorTrack.Vertex]()
@@ -40,7 +67,10 @@ import PuntiviaLocation
 
         func restore(_ event: InspectorRecordingArchive.Event) throws {
             switch event.kind {
-            case .open: begin(0,wall:event.wall,timeout:nil)
+            case .open:
+                begin(0,wall:event.wall,timeout:nil,background:event.row?.fields["continueInBackground"] == "true")
+            case .enterBackground, .returnForeground:
+                visibility(event.kind == .enterBackground,wall:event.wall)
             case .report:
                 guard let row = event.row else { throw CocoaError(.fileReadCorruptFile) }
                 try append(row)
@@ -55,6 +85,7 @@ import PuntiviaLocation
         private(set) var interruptions = [InspectorRecordingArchive.Event]()
 
         func mark(_ kind: InspectorRecordingArchive.Kind, wall: Int64, issue: InspectorHistoryRecord?) {
+            closeBackground(wall)
             if kind == .failure { interruptions.append(.init(kind,wall,Int64(accumulated*1000),issue)) }
             index.event(kind,wall:wall)
             if kind == .end || kind == .full {
@@ -68,7 +99,8 @@ import PuntiviaLocation
             lastEvent = kind
         }
 
-        func begin(_ now: TimeInterval, wall: Int64, timeout: Int?) {
+        func begin(_ now: TimeInterval, wall: Int64, timeout: Int?, background: Bool = false) {
+            backgroundAllowed = background
             index.event(.open,wall:wall)
             openedWall = wall
             if started == 0 { started = wall }
@@ -91,6 +123,7 @@ import PuntiviaLocation
         func append(_ row: InspectorHistoryRecord) throws {
             let entry = try reader.append(row, to: &path)
             index.report(row)
+            if backgroundSpans.last?.contains(entry.received) == true { receiptCount? += 1 }
             switch entry.category {
             case "accepted": latest = entry
             case "discarded": discarded += 1
@@ -109,13 +142,48 @@ import PuntiviaLocation
     private(set) var error: Error?
     var changed: (() -> Void)?
     var limitReached: (() -> Void)?
-    private var observer, watch: Subscription?
+    private var observer, watch, deliveryLease: Subscription?
+    private(set) var backgroundAllowed = false
+    private(set) var deliveryReady = false
+    var backgroundFailure: Bool { state == .failed && (error as? LocationProblem)?.stage == "background" }
+
+    func selectBackground(_ enabled: Bool) {
+        guard state == .ready || backgroundFailure else { return }
+        backgroundAllowed = enabled
+        notifyStatus()
+    }
+
+    func visibility(hidden: Bool) {
+        guard running, let capture else { return }
+        guard backgroundAllowed else {
+            if hidden { stop(.background) }
+            return
+        }
+        guard hidden != (capture.hiddenSince != nil) else { return }
+        let wall = Self.now
+        capture.visibility(hidden,wall:wall)
+        writer?.submit(capture.id,.init(hidden ? .enterBackground : .returnForeground,wall,Int64(elapsed*1000)))
+        if !hidden { notifyStatus() }
+    }
+
+    func accessLost(authorized: Bool) {
+        guard running else { return }
+        fail(generation, LocationProblem(authorized ? "servicesDisabled" : "permissionDenied",stage:"recording"))
+    }
+
+    // Include device sleep, like Android elapsedRealtime. Wall-clock changes cannot alter this duration.
+    private static let secondsPerTick: Double = {
+        var info = mach_timebase_info_data_t()
+        mach_timebase_info(&info)
+        return Double(info.numer) / Double(info.denom) / 1_000_000_000
+    }()
+    private static var continuousTime: TimeInterval { Double(mach_continuous_time()) * secondsPerTick }
     private var generation = 0
     var running: Bool { state == .running }
     static var now: Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
     var elapsed: TimeInterval {
         guard let capture else { return 0 }
-        return capture.accumulated + (running ? max(0, ProcessInfo.processInfo.systemUptime - capture.opened) : 0)
+        return capture.accumulated + (running ? max(0, Self.continuousTime - capture.opened) : 0)
     }
 
     let persistent: Bool
@@ -134,7 +202,7 @@ import PuntiviaLocation
     private(set) var revision = 0
     var browsing: Bool { archived != nil }
 
-    // A summary borrows the existing renderer and archive, never the foreground recording's capture.
+    // A summary borrows the existing renderer and archive, never the active recorder's capture.
     func snapshot(_ item: InspectorRecordingArchive.Item, data: Capture) -> InspectorRecording {
         let model = InspectorRecording(persistent:persistent)
         model.libraryOwner = self
@@ -292,12 +360,13 @@ import PuntiviaLocation
     func newRecording() {
         guard !browsing, ended, !saving, storageError == nil else { return }
         capture = nil
+        backgroundAllowed = false
         state = .ready
         error = nil
         notifyStatus()
     }
 
-    func start(_ runtime: PuntiviaLocation, policy: InspectorRequestPolicy) {
+    func start(_ runtime: PuntiviaLocation, policy: InspectorRequestPolicy, delivery: InspectorBackgroundDelivery) {
         guard loaded, !running, !ended, !saving, storageError == nil else { return }
         generation += 1
         let token = generation
@@ -305,7 +374,7 @@ import PuntiviaLocation
         do {
             if capture == nil { capture = try Capture(capacity: Self.limit) }
             guard let capture else { return }
-            capture.begin(ProcessInfo.processInfo.systemUptime, wall: Self.now, timeout: policy.staleAfterMs)
+            capture.begin(Self.continuousTime, wall: Self.now, timeout: policy.staleAfterMs, background:backgroundAllowed)
             state = .running
             observer = runtime.observeProviderObservations { [weak self, weak runtime] sample, configuration in
                 guard let self, self.generation == token, let request = self.watch?.requestID,
@@ -329,6 +398,15 @@ import PuntiviaLocation
             }
             guard watch?.requestID != nil else { throw LocationProblem("invalidRequest", stage: "recording") }
             openSpan(policy)
+            if backgroundAllowed {
+                deliveryLease = delivery.join { [weak self] issue in
+                    guard let self, self.generation == token, self.running else { return }
+                    if let issue { self.fail(token,issue); return }
+                    self.deliveryReady = true
+                    self.notifyStatus()
+                }
+                delivery.activate(runtime)
+            }
             changed?()
         } catch {
             guard running else { self.error = error; notifyStatus(); return }
@@ -340,6 +418,7 @@ import PuntiviaLocation
     private func openSpan(_ policy: InspectorRequestPolicy) {
         guard let capture else { return }
         var fields = ["session": InspectorHistory.session, "firstFixTimeoutMs": String(policy.firstFixTimeoutMs)]
+        fields["continueInBackground"] = String(backgroundAllowed)
         if let stale = policy.staleAfterMs { fields["staleAfterMs"] = String(stale) }
         if let request = watch?.requestID { fields["request"] = "\(InspectorHistory.session):request:\(request)" }
         let config = watch?.configuration
@@ -357,7 +436,7 @@ import PuntiviaLocation
     func stop(_ next: State) {
         guard let capture, !ended, state != .ready, running || next == .ended else { return }
         let wall = Self.now
-        if running { capture.pause(ProcessInfo.processInfo.systemUptime,wall:wall) }
+        if running { capture.pause(Self.continuousTime,wall:wall) }
         let kind: InspectorRecordingArchive.Kind = next == .ended ? .end : next == .full ? .full :
             next == .failed ? .failure : next == .background ? .background : .pause
         var row: InspectorHistoryRecord?
@@ -394,12 +473,16 @@ import PuntiviaLocation
         storageError = nil
         pendingName = nil
         capture = nil
+        backgroundAllowed = false
         error = nil
         state = .ready
         changed?()
     }
 
     private func release() {
+        deliveryLease?.close()
+        deliveryLease = nil
+        deliveryReady = false
         observer?.close()
         watch?.close()
         observer = nil

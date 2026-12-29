@@ -15,6 +15,7 @@ import UIKit
     private var fraction: CGFloat = 0
     private var displayed: UUID?
     private var lights = [CGGradient]()
+    private var backgroundBand, returnLight: CGGradient?
 
     init(_ recording: InspectorRecording, _ t: InspectorText) {
         self.t = t
@@ -37,7 +38,11 @@ import UIKit
             displayed = nil
             stopTransition()
             fraction = 0
-            accessibilityLabel = t("recording_report_hint")
+            var label = t("recording_report_hint")
+            if let data = recording.capture, !data.backgroundSpans.isEmpty {
+                label += " " + String(format:t("recording_scope_legend"),data.lastBackgroundReceipts)
+            }
+            accessibilityLabel = label
             return
         }
         guard displayed != data.id else { return }
@@ -119,6 +124,8 @@ import UIKit
     override func traitCollectionDidChange(_ previous: UITraitCollection?) {
         super.traitCollectionDidChange(previous)
         lights.removeAll()
+        backgroundBand = nil
+        returnLight = nil
         setNeedsDisplay()
     }
 
@@ -128,6 +135,56 @@ import UIKit
     func placeAxis(at start: CGPoint, width: CGFloat, expansion: CGFloat) {
         axis = (start,width,expansion)
         setNeedsDisplay()
+    }
+
+    // Project the receipt clock into the same window as the stems, including during expansion.
+    private func drawBackgroundSpans(_ c: CGContext,_ data: InspectorRecording.Capture,now: Int64,window: CGFloat,width: CGFloat) {
+        let dark = traitCollection.userInterfaceStyle == .dark
+        let rim = UIColor.themed(0x4070a6,0x91caff)
+        let top: CGFloat = 5
+        if backgroundBand == nil {
+            let blue = UIColor.themed(0x5482cc,0x4d94e8)
+            backgroundBand = CGGradient(colorsSpace:nil,colors:[blue.withAlphaComponent(0.33).cgColor,
+                blue.withAlphaComponent(0.14).cgColor,blue.withAlphaComponent(0).cgColor] as CFArray,locations:nil)
+            let light = UIColor.themed(0x3378bf,0xb7edff)
+            returnLight = CGGradient(colorsSpace:nil,colors:[light.withAlphaComponent(dark ? 0.59 : 0.45).cgColor,
+                light.withAlphaComponent(0).cgColor] as CFArray,locations:nil)
+        }
+        c.saveGState()
+        defer { c.restoreGState() }
+        c.setStrokeColor(rim.cgColor)
+        c.setLineWidth(1)
+        for (i, interval) in data.backgroundSpans.enumerated() {
+            let age = CGFloat(now-interval.upperBound)
+            guard age <= window, interval.lowerBound < now else { continue }
+            let left = 6+width*max(0,1-CGFloat(now-interval.lowerBound)/window)
+            let right = 6+width*min(1,1-age/window)
+            guard right > left else { continue }
+            if let backgroundBand {
+                c.saveGState()
+                c.clip(to:CGRect(x:left,y:top,width:right-left,height:51-top))
+                c.drawLinearGradient(backgroundBand,start:CGPoint(x:0,y:top),end:CGPoint(x:0,y:51),options:[])
+                c.restoreGState()
+            }
+            c.move(to:CGPoint(x:left,y:CGFloat(now-interval.lowerBound) <= window ? top+3 : top))
+            c.addLine(to:CGPoint(x:left,y:top))
+            c.addLine(to:CGPoint(x:right,y:top))
+            if age >= 0 { c.addLine(to:CGPoint(x:right,y:top+3)) }
+            c.strokePath()
+            guard i == data.backgroundSpans.count-1, timer != nil, age >= 0, age < 1450,
+                  !UIAccessibility.isReduceMotionEnabled, let returnLight else { continue }
+            let power = 1-age/1450
+            c.saveGState()
+            c.translateBy(x:right,y:top)
+            c.scaleBy(x:1,y:0.72)
+            c.setAlpha(power*power)
+            c.drawRadialGradient(returnLight,startCenter:.zero,startRadius:0,endCenter:.zero,endRadius:12,options:[])
+            c.restoreGState()
+            c.setAlpha(power)
+            c.move(to:CGPoint(x:right,y:top))
+            c.addLine(to:CGPoint(x:right,y:top+4+12*power))
+            c.strokePath()
+        }
     }
 
     override func draw(_ rect: CGRect) {
@@ -152,6 +209,12 @@ import UIKit
             c.addLine(to: CGPoint(x:x2,y:y2))
             c.strokePath()
         }
+        let now = recording.running ? InspectorRecording.now : recording.capture?.frozen ?? 0
+        let span = CGFloat(max(1,now-(recording.capture?.started ?? now)))
+        let window = fraction == 1 ? span : 60_000 * pow(span/60_000,fraction)
+        if let data = recording.capture, !data.backgroundSpans.isEmpty {
+            drawBackgroundSpans(c,data,now:now,window:window,width:width)
+        }
         line(6,y,width+6,y,0.8,grid)
         let labelStyle: [NSAttributedString.Key:Any] = [.font:UIFont.monospacedDigitSystemFont(ofSize:10.5,weight:.medium),
                                                        .foregroundColor:UIColor.pvSub]
@@ -171,9 +234,6 @@ import UIKit
             }
         }
         guard let data = recording.capture else { return }
-        let now = recording.running ? InspectorRecording.now : data.frozen
-        let span = CGFloat(max(1,data.frozen-data.started))
-        let window = fraction == 1 ? span : 60_000 * pow(span/60_000,fraction)
         if fraction > 0.45, finalLabels.count == 3 {
             c.setAlpha((fraction-0.45)/0.55)
             let edge = (finalLabels[0] as NSString).size(withAttributes:labelStyle).width

@@ -16,6 +16,8 @@ final class InspectorReceiptScale extends View implements Runnable {
     private final int ink, unused;
     private final String frozen;
     private final float d;
+    private final LinearGradient backgroundBand;
+    private final RadialGradient returnLight;
     private final RadialGradient[] lights = new RadialGradient[3];
     private boolean ticking;
     private final String[] summary = new String[3];
@@ -34,6 +36,11 @@ final class InspectorReceiptScale extends View implements Runnable {
         unused = InspectorOptics.etch(u);
         frozen = u.s(pv_recording_edge);
         labels = new String[]{u.s(pv_recording_window),"−45","−30","−15",u.s(pv_recording_now)};
+        int blue = u.dark ? 0x4d94e8 : 0x5482cc;
+        backgroundBand = new LinearGradient(0,5*d,0,51*d,
+                new int[]{0x54000000|blue,0x22000000|blue,blue},null,Shader.TileMode.CLAMP);
+        returnLight = new RadialGradient(0,0,12*d,u.dark ? 0x97b7edff : 0x723378bf,
+                u.dark ? 0x00b7edff : 0x003378bf,Shader.TileMode.CLAMP);
         int[] colors = {ink,unused,u.bad};
         for (int i=0;i<colors.length;i++) {
             int rgb = colors[i] & 0xffffff;
@@ -48,10 +55,13 @@ final class InspectorReceiptScale extends View implements Runnable {
     // Shift the ticks, not the entire view. All lanes and pause boundaries share this time axis.
     void presentSummary(boolean animate) {
         if (!recording.ended()) {
+            String label = u.s(pv_recording_report_hint);
+            if (!recording.capture.backgroundSpans.isEmpty())
+                label += " " + u.s(pv_recording_scope_legend,recording.capture.lastBackgroundReceipts());
+            if (!label.contentEquals(getContentDescription() == null ? "" : getContentDescription())) setContentDescription(label);
             if (displayed!=null) {
                 displayed=null;
                 stopTransition();
-                setContentDescription(u.s(pv_recording_report_hint));
             }
             return;
         }
@@ -155,6 +165,11 @@ final class InspectorReceiptScale extends View implements Runnable {
         c.translate(inset,center);
         c.scale(1,.58f+.42f*amount);
         c.translate(0,-y);
+        InspectorRecording.Capture data=recording.capture;
+        long now=recording.running() ? System.currentTimeMillis() : data.frozen;
+        long duration=Math.max(1,data.frozen-data.started);
+        double window=fraction==1 ? duration : 60_000*Math.pow(duration/60_000d,fraction);
+        drawBackgroundSpans(c,data,now,window,w);
         int grid = (u.sub & 0xffffff) | 0x46000000;
         paint.setStrokeWidth(d*.8f); paint.setColor(grid);
         c.drawLine(6*d,y,w+6*d,y,paint);
@@ -171,10 +186,6 @@ final class InspectorReceiptScale extends View implements Runnable {
                 c.drawText(held ? frozen : labels[i/15],i==0 ? 0 : i==60 ? w+12*d : x,67*d,paint);
             }
         }
-        InspectorRecording.Capture data = recording.capture;
-        long now = recording.running() ? System.currentTimeMillis() : data.frozen;
-        long duration=Math.max(1,data.frozen-data.started);
-        double window=fraction==1 ? duration : 60_000*Math.pow(duration/60_000d,fraction);
         if (fraction>.45f && displayed!=null) {
             paint.setColor(u.sub);
             paint.setAlpha(Math.min(255,(int)(paint.getAlpha()*(fraction-.45f)/.55f)));
@@ -252,8 +263,46 @@ final class InspectorReceiptScale extends View implements Runnable {
         c.restore();
     }
 
-    // In long recordings the stem height represents local report count, with a
-    // compressed scale so a short burst does not drown out quieter intervals.
+    // Both the fill and edge use receipt time. A clipped edge is not a new transition.
+    private void drawBackgroundSpans(Canvas c, InspectorRecording.Capture data, long now, double window, float w) {
+        float top = 5*d;
+        int rim = u.dark ? 0xff91caff : 0xff4070a6;
+        for (int i=data.backgroundSpans.size()-1;i>=0;i--) {
+            long[] span = data.backgroundSpans.get(i);
+            long age = now-span[1];
+            if (age > window || span[0] >= now) continue;
+            float left = 6*d+w*(float)Math.max(0,1-(now-span[0])/window);
+            float right = 6*d+w*(float)Math.min(1,1-age/window);
+            if (right <= left) continue;
+            paint.setShader(backgroundBand);
+            paint.setAlpha(255);
+            c.drawRect(left,top,right,51*d,paint);
+            paint.setShader(null);
+            paint.setColor(rim);
+            paint.setStrokeWidth(d);
+            c.drawLine(left,top,right,top,paint);
+            if (now-span[0] <= window) line(c,left,top,top+3*d,1,rim);
+            if (age < 0) continue;
+            line(c,right,top,top+3*d,1,rim);
+            if (i == data.backgroundSpans.size()-1 && ticking && age < 1450 && motion()) {
+                float power = 1-age/1450f;
+                c.save();
+                c.translate(right,top);
+                c.scale(1,0.72f);
+                paint.setShader(returnLight);
+                paint.setAlpha(Math.round(255*power*power));
+                c.drawCircle(0,0,12*d,paint);
+                paint.setShader(null);
+                c.restore();
+                paint.setColor(rim);
+                paint.setAlpha(Math.round(255*power));
+                c.drawLine(right,top,right,top+d*(4+12*power),paint);
+                paint.setAlpha(255);
+            }
+        }
+    }
+
+    // Compress local counts so a short burst does not drown out quieter intervals.
     private void dense(Canvas c, InspectorRecording.Capture data, long now, double window, float w, float y) {
         int bins=Math.max(1,(int)(w/(4.2f*d)));
         if (columns.length!=bins*3) columns=new int[bins*3];

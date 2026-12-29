@@ -30,6 +30,24 @@ import PuntiviaLocation
         screen.present(controller,animated:source == nil)
     }
 
+    static func scopeButton() -> UIButton {
+        let scope = UIButton(type:.system)
+        var disclosure = UIButton.Configuration.plain()
+        disclosure.imagePlacement = .trailing
+        disclosure.imagePadding = 6
+        disclosure.contentInsets = .init(top:0,leading:14,bottom:0,trailing:14)
+        disclosure.titleLineBreakMode = .byTruncatingTail
+        disclosure.image = UIImage(systemName:"chevron.down",withConfiguration:
+            UIImage.SymbolConfiguration(pointSize:12,weight:.semibold))?
+            .withTintColor(.pvEtch,renderingMode:.alwaysOriginal)
+        scope.configuration = disclosure
+        InspectorStyle.action(scope,radius:12,fontSize:13,onFace:true)
+        scope.titleLabel?.minimumScaleFactor = 0.75
+        scope.titleLabel?.adjustsFontSizeToFitWidth = true
+        scope.accessibilityIdentifier = "puntivia.recordingScope"
+        return scope
+    }
+
     static func status(_ model: InspectorRecording) -> String {
         if model.loading { return "recording_loading" }
         if model.saving { return "recording_saving" }
@@ -70,6 +88,8 @@ import PuntiviaLocation
     private var handoff: InspectorReviewTransition?
     private var summaryControls: [UIView] { [back,titleChip,full,target,mapError,face,panel] }
     private let titleChip = UILabel(), mapError = UILabel(), state = UILabel(), age = UILabel()
+    private let scope = InspectorRecordingScreen.scopeButton()
+    private let background = UILabel()
     private let clock = UILabel(), distance = UILabel(), timeTitle = UILabel(), lengthTitle = UILabel()
     private let total = UILabel(), accepted = UILabel(), discarded = UILabel(), errors = UILabel()
     private let accuracy = UILabel(), speed = UILabel(), source = UILabel()
@@ -154,6 +174,18 @@ import PuntiviaLocation
         state.font = InspectorStyle.text(13,.semibold)
         state.accessibilityIdentifier = "puntivia.recordingStatus"
         age.font = InspectorStyle.text(12,.medium)
+        background.font = InspectorStyle.text(11,.semibold)
+        background.textColor = .themed(0x255887,0xa7d4ff)
+        background.backgroundColor = UIColor.themed(0x246db8,0x3c85c7).withAlphaComponent(0.15)
+        background.textAlignment = .center
+        background.layer.cornerRadius = 6
+        background.clipsToBounds = true
+        background.adjustsFontSizeToFitWidth = true
+        background.minimumScaleFactor = 0.75
+        background.accessibilityIdentifier = "puntivia.recordingDelivery"
+        panel.addSubview(background)
+        scope.addAction(UIAction { [weak self] _ in self?.chooseScope(retry:false) },for:.touchUpInside)
+        panel.addSubview(scope)
         timeTitle.text = t("recording_time")
         lengthTitle.text = t("track_length")
         clock.font = .monospacedDigitSystemFont(ofSize:34,weight:.medium)
@@ -237,11 +269,12 @@ import PuntiviaLocation
         let wide = safe.width > safe.height && safe.width >= 550
         let width = wide ? min(395,max(300,safe.width/2)) : safe.width-20
         let extra: CGFloat = notice.isHidden ? 0 : 50
-        let height = wide ? safe.height-16 : min(324+extra,max(220,safe.height-230))
+        let header: CGFloat = scope.isHidden ? 0 : 22
+        let height = wide ? safe.height-16 : min(324+extra+header,max(220,safe.height-230))
         let base = CGRect(x:wide ? safe.maxX-width-10 : safe.minX+10,y:safe.maxY-height-8,width:width,height:height)
         face.frame = base
         panel.frame = base
-        panel.contentSize = CGSize(width:width,height:324+extra)
+        panel.contentSize = CGSize(width:width,height:324+extra+header)
         let area = CGRect(x:safe.minX,y:safe.minY,width:wide ? base.minX-safe.minX-10 : safe.width,
                           height:wide ? safe.height : base.minY-safe.minY)
         back.frame = CGRect(x:area.minX+12,y:area.minY+12,width:48,height:48)
@@ -256,7 +289,7 @@ import PuntiviaLocation
             surface.frame = view.bounds
         }
 
-        let y = max(0,(base.height-324-extra)/2)+14, w = width-34
+        let y = max(0,(base.height-324-extra-header)/2)+14+header, w = width-34
         func row(_ labels: [UILabel], _ offset: CGFloat, _ h: CGFloat, _ weights: [CGFloat]) {
             var x: CGFloat = 17
             let total = weights.reduce(0,+)
@@ -266,7 +299,17 @@ import PuntiviaLocation
                 x += length
             }
         }
-        row([state,age],0,22,[1,1.18])
+        if !scope.isHidden {
+            let button = min(w*0.62,scope.intrinsicContentSize.width)
+            scope.frame = CGRect(x:width-17-button,y:y-header,width:button,height:44)
+            state.frame = CGRect(x:17,y:y-header,width:w-button-8,height:44)
+        } else if !background.isHidden {
+            let badge = min(w*0.32,background.intrinsicContentSize.width+12)
+            let label = min(w*0.61-badge-6,state.intrinsicContentSize.width)
+            state.frame = CGRect(x:17,y:y,width:label,height:22)
+            background.frame = CGRect(x:state.frame.maxX+6,y:y,width:badge,height:22)
+            age.frame = CGRect(x:background.frame.maxX+6,y:y,width:w-label-badge-12,height:22)
+        } else { row([state,age],0,22,[1,1.18]) }
         row([timeTitle,lengthTitle],22,21,[1,1])
         row([clock,distance],43,43,[1.52,1])
         if total.isHidden { row([accepted,discarded,errors],86,26,[1.32,1.2,1.05]) }
@@ -294,7 +337,12 @@ import PuntiviaLocation
                     self?.presentingViewController?.dismiss(animated:false)
                 }
             } catch { dismiss(animated:true); return }
-            recording.changed = { [weak self] in self?.render() }
+            recording.changed = { [weak self] in
+                // Freeze controls when a watch stops, even before the app takes its snapshot.
+                // Live background reports must not keep painting the map or driving timers.
+                guard let self, self.visible || !self.recording.running else { return }
+                self.render()
+            }
             surface.open()
             follow(!ended)
         }
@@ -359,12 +407,40 @@ import PuntiviaLocation
     private func activate() {
         if recording.storageError != nil { recording.retryStorage() }
         else if recording.running { recording.stop(.paused) }
+        else if recording.backgroundFailure { chooseScope(retry:true) }
         else if ended, recording.capture?.reports.isEmpty == false { read(reports:!playable) }
         else if ended { dismiss(animated:true) }
+        else { start() }
+    }
+
+    private func chooseScope(retry: Bool) {
+        guard presentedViewController == nil, retry ? recording.backgroundFailure : recording.state == .ready else { return }
+        let copy = t
+        let choice = retry ? -1 : recording.backgroundAllowed ? 1 : 0
+        let sheet = InspectorSheet(t:t,title:t(retry ? "recording_scope_retry" : "recording_scope_title"),
+                                   close:{ [weak self] in self?.dismiss(animated:true) }) {
+            if retry { Text(copy("recording_scope_retry_note")).font(InspectorToolComponents.font(14)) }
+            InspectorChoiceOptions(
+                names:[copy(retry ? "recording_scope_retry_pause" : "recording_scope_pause"),
+                       copy(retry ? "recording_scope_retry_live" : "recording_scope_live")],
+                ids:["recordingForeground","recordingBackground"],index:choice,
+                hints:retry ? [] : [copy("recording_scope_pause_note"),copy("recording_scope_live_note")]) { [weak self] index in
+                    self?.dismiss(animated:true) { [weak self] in
+                        guard let self, self.runtime.hasConsent,
+                              retry ? self.recording.backgroundFailure : self.recording.state == .ready else { return }
+                        self.recording.selectBackground(index == 1)
+                        if retry { self.start() }
+                    }
+                }
+        }
+        presentTrackSheet(sheet,reading:true)
+    }
+
+    private func start() {
         // The full-screen map suspends the presenting controller and clears its
         // service cache. The watch checks the actual service off the main thread.
-        else if runtime.hasConsent, runtime.accessKey != nil, owner?.authorized == true {
-            recording.start(runtime,policy:policy)
+        if runtime.hasConsent, runtime.accessKey != nil, let owner, owner.authorized {
+            recording.start(runtime,policy:policy,delivery:owner.backgroundTask.delivery)
         }
         else { dismiss(animated:true) { [weak owner] in owner?.accessAction() } }
     }
@@ -586,6 +662,11 @@ import PuntiviaLocation
         updateNotice()
         let blocked = recording.storageError != nil
         let busy = recording.loading || recording.saving || reading
+        scope.isHidden = mode != .ready || blocked || busy
+        scope.setTitle(t(recording.backgroundAllowed ? "recording_scope_allowed" : "recording_scope"),for:.normal)
+        age.isHidden = !scope.isHidden
+        background.isHidden = !recording.running || !recording.backgroundAllowed
+        background.text = t(recording.deliveryReady ? "recording_scope_ready" : "recording_scope_pending")
         let saved = ended && !blocked && !busy
         state.text = "●  " + t(Self.status(recording))
         state.textColor = mode == .failed || blocked ? .pvBad :
@@ -631,7 +712,7 @@ import PuntiviaLocation
         speed.text = fix?.speedMetersPerSecond.map { String(format:"%.1f m/s",locale:t.locale,$0) } ?? "—"
         source.text = fix.map { InspectorTrackSourcePlot.name(InspectorTrackSources.label($0.source),t) } ?? "—"
         view.setNeedsLayout()
-        guard visible else { return }
+        guard visible else { tick(); return }
         scale.presentSummary(animate:hasLiveFrame && !showingEnd)
         hasLiveFrame = mode != .ready && !ended
         if recording.running {
@@ -654,7 +735,8 @@ import PuntiviaLocation
         let fresh = recording.running && data?.fresh(InspectorRecording.now) == true
         clock.text = String(format:"%02d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60)
         if let error = recording.storageError { age.text = error.localizedDescription }
-        else if recording.state == .ready { age.text = t("recording_scope") }
+        else if recording.backgroundFailure { age.text = t("recording_scope_problem") }
+        else if recording.state == .ready { age.text = nil }
         else if recording.state == .interrupted { age.text = t("recording_cutoff") }
         else if ended, data?.reports.isEmpty == true { age.text = t("recording_no_reports") }
         else if ended, !playable { age.text = t(data?.path.isEmpty == true ? "library_no_fix" : "recording_solo") }
@@ -672,6 +754,7 @@ import PuntiviaLocation
             }
         } else { age.text = t(data?.reports.count == data?.since ? "recording_pending" : "recording_no_fix") }
         age.textColor = recording.running && data?.latest != nil && !fresh ? .pvEtch : .pvSub
+        guard visible else { return }
         surface.record(data,fresh:fresh,ended:ended)
         if fresh, compass == nil {
             do { compass = try runtime.observeDeviceHeading { [weak self] in self?.surface.heading($0) } }

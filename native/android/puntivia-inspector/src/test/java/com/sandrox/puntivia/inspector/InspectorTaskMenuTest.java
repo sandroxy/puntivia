@@ -186,7 +186,7 @@ public final class InspectorTaskMenuTest {
         assertEquals(13,new HashSet<>(visited).size());
         assertEquals(14,ids.length);
 
-        // The shortcut occupies the heading only while a foreground task exists.
+        // The shortcut occupies the heading only while there is a recording to return to.
         recording.state = InspectorRecording.State.PAUSED;
         recording.capture.accumulated = 45067000;
         opened[0] = false;

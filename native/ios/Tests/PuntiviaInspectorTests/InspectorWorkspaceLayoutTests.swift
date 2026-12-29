@@ -6,6 +6,31 @@ import PuntiviaLocation
 /// Exercise production pages with no consent, provider client or map. The UI must keep
 /// navigation, inputs and explanations usable even when the host has no service access.
 final class InspectorWorkspaceLayoutTests: XCTestCase {
+    @MainActor func testRecordingScopeKeepsTitleAndArrowCenteredWhenItsChoiceChanges() throws {
+        for language in ["zh-Hans", "en"] {
+            let copy = InspectorText(locale: Locale(identifier: language))
+            let button = InspectorRecordingScreen.scopeButton()
+            if #available(iOS 17.0, *) { button.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge }
+            for width in [CGFloat(320), 414] {
+                for key in ["recording_scope", "recording_scope_allowed", "recording_scope"] {
+                    button.setTitle(copy(key), for: .normal)
+                    button.updateConfiguration()
+                    button.frame = CGRect(x: 0, y: 0, width: min((width - 54) * 0.62, button.intrinsicContentSize.width), height: 44)
+                    button.layoutIfNeeded()
+                    let title = try XCTUnwrap(button.titleLabel)
+                    let icon = try XCTUnwrap(button.imageView)
+                    let text = title.convert(title.bounds, to: button)
+                    let arrow = icon.convert(icon.bounds, to: button)
+                    XCTAssertGreaterThan(text.width, 0)
+                    XCTAssertGreaterThan(arrow.width, 0)
+                    XCTAssertGreaterThanOrEqual(arrow.minX - text.maxX, 4)
+                    XCTAssertEqual(text.midY, button.bounds.midY, accuracy: 2)
+                    XCTAssertEqual(arrow.midY, button.bounds.midY, accuracy: 2)
+                }
+            }
+        }
+    }
+
     @MainActor func testEventAxisIsContinuousAndEndsAtItsNodes() throws {
         guard #available(iOS 16, *) else { throw XCTSkip("Uses ImageRenderer") }
         let group = VStack(spacing: 0) {
