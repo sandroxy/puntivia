@@ -17,6 +17,10 @@ final class InspectorToolLayout {
     InspectorToolLayout(InspectorViews ui, InspectorToolSurface surface) {
         bind(ui, surface);
     }
+    InspectorToolLayout(InspectorViews ui, LinearLayout content) {
+        u = ui;
+        page = content;
+    }
     void bind(InspectorViews ui, InspectorToolSurface surface) {
         u = ui;
         this.surface = surface;

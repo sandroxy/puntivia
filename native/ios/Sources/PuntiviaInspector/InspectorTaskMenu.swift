@@ -7,6 +7,8 @@ import SwiftUI
     let t: InspectorText
     let open: (Page) -> Void
     @ObservedObject var recording: InspectorRecording
+    let background: InspectorBackgroundTask?
+    let tasks: () -> Void
     let record: () -> Void
     var showsNavigation = false
     @Environment(\.sizeCategory) private var sizeCategory
@@ -62,9 +64,9 @@ import SwiftUI
                     .accessibilityIdentifier(showsNavigation ? "puntivia.fieldwork" : "puntivia.pageTitle")
                     .accessibilityLabel(t("tools")).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
-                if recording.hasTask {
-                    InspectorRecordingShortcut(recording:recording,t:t,place:.tools,open:record)
-                        .frame(width:compact ? 137 : 149,height:48)
+                if recording.hasTask || background != nil {
+                    InspectorRecordingShortcut(recording:recording,t:t,place:.tools,background:background,open:tasks)
+                        .id(background != nil).frame(width:compact ? 137 : 149,height:48)
                 } else {
                     Text(t("fieldwork_summary")).font(UI.font(11)).lineSpacing(5).foregroundColor(UI.color(.pvSub))
                         .multilineTextAlignment(.trailing).fixedSize()

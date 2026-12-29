@@ -120,4 +120,15 @@
     <string name="pv_recording_capacity_hint" formatted="false">Track storage is at least 90% full. Manage saved tracks in History. Recording stops when space runs out. Existing tracks are kept.</string>
     <string name="pv_recording_write_hint">Data already written is safe. Retry before leaving. Unsaved data cannot be recovered after you leave.</string>
     <string name="pv_recording_error_detail">View error details</string>
+    <string name="pv_recording_periods">Recording timeline</string>
+    <string name="pv_recording_intervals">Intervals</string>
+    <string name="pv_recording_phase_pause">Paused</string>
+    <string name="pv_recording_phase_auto">Paused in background</string>
+    <string name="pv_recording_phase_interruption">Interrupted</string>
+    <string name="pv_recording_idle_note">Recording was inactive. This interval is excluded from gaps between reports.</string>
+    <string name="pv_recording_tasks">Current tasks</string>
+    <string name="pv_recording_compact">Recording</string>
+    <string name="pv_recording_background_compact">Background</string>
+    <string name="pv_recording_wait_reports">Waiting for first report</string>
+    <string name="pv_recording_recent_minute">Reports in the last 60 seconds</string>
 </resources>

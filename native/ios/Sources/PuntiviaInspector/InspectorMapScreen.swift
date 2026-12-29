@@ -21,7 +21,8 @@ import protocol Combine.Publisher
     private let notification = InspectorNotification()
     private var notificationHost: UIHostingController<InspectorNotificationView>?
     private let actions = InspectorMapActions()
-    private lazy var recordingReturn = InspectorRecordingReturn(owner.recording,t,.map)
+    private lazy var recordingReturn = InspectorRecordingReturn(owner.recording,t,.map,background:owner.backgroundTask)
+    private var backgroundUpdates: AnyCancellable?
     private var recordingUpdates: AnyCancellable?
     private let toolbarFade = CAGradientLayer()
     private var noticeAnchor: NSLayoutConstraint!
@@ -329,9 +330,19 @@ import protocol Combine.Publisher
             view.addSubview(control)
         }
         recordingReturn.isHidden = true
-        recordingReturn.openTask = { [weak self] in self?.returnToRecording() }
+        recordingReturn.openTask = { [weak self] in
+            guard let self, self.drawing == nil else { return }
+            InspectorTaskChooser.open(from:self, owner:self.owner, record:{ [weak self] in self?.returnToRecording() },
+                                      services:{ [weak self] in
+                guard let self, self.owner.mapIsVisible else { return }
+                self.navigationController?.pushViewController(InspectorToolsScreen(owner:self.owner, page:.services), animated:true)
+            })
+        }
         view.addSubview(recordingReturn)
         actions.installBackings(north:north,recenter:recenter,recording:recordingReturn)
+        backgroundUpdates = owner.backgroundTask.$runs.map { $0.first?.state }.removeDuplicates().sink { [weak self] _ in
+            DispatchQueue.main.async { self?.positionRecording() }
+        }
         recordingUpdates = owner.recording.objectWillChange.sink { [weak self] in
             // Published state will change after this callback.
             DispatchQueue.main.async { self?.positionRecording() }
@@ -400,7 +411,7 @@ import protocol Combine.Publisher
             top = recenter.frame.minY
             end = min(end,sheet.frame.minX-10)
         }
-        let visible = owner.recording.hasTask && owner.runtime.hasConsent && drawing == nil &&
+        let visible = (owner.recording.hasTask || owner.backgroundTask.active) && owner.runtime.hasConsent && drawing == nil &&
             end-x >= 112 && top >= toolbar.frame.maxY+6
         recordingReturn.isHidden = !visible
         if visible {

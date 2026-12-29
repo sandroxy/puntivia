@@ -27,6 +27,8 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
     private Subscription withdrawal, compass;
     private InspectorDialog confirm;
     private InspectorSheet sheet;
+    InspectorBackgroundDetail periods;
+    InspectorBackgroundDetail.Reading returnPeriod;
     private InspectorTrack review;
     private boolean reading, readErrorVisible;
     private final Runnable loading = () -> { if (reading) render(); };
@@ -201,6 +203,8 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         errors.setTag("puntivia.recordingErrors");
         distance.setTag("puntivia.recordingDistance");
         scale = new InspectorReceiptScale(u,recording);
+        scale.setOnClickListener(v -> readPeriods(scale.consumeTime()));
+        scale.setClickable(false);
         content.addView(scale,new LinearLayout.LayoutParams(-1,u.dp(72)));
         metrics = row(content,53);
         accuracy = metric(metrics,pv_recording_accuracy,Gravity.LEFT,1);
@@ -473,6 +477,49 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         sheet.content.addView(button,bounds);
     }
 
+    private void readPeriods(Long time) {
+        if (reading || !ended() || recording.saving || recording.storageError != null) return;
+        InspectorRecording.Capture capture = recording.capture;
+        reading = true;
+        host.recording.access(capture::distribution, (data, error) -> {
+            if (!isShowing() || !host.runtime.hasConsent() || capture != recording.capture) return;
+            reading = false;
+            render();
+            if (error != null) {
+                readErrorVisible = true;
+                mapError.setText(u.s(pv_recording_read_failed, InspectorHistory.describe(error)));
+                mapError.setVisibility(View.VISIBLE);
+                return;
+            }
+            if (readErrorVisible) { mapError.setVisibility(View.GONE); readErrorVisible = false; }
+            if (visible && host.trackPlayer == null && (sheet == null || !sheet.dialog.isShowing()))
+                showPeriods(data, data.backgroundIndex(time), false);
+        });
+    }
+
+    private void showPeriods(InspectorBackgroundSnapshot data, int selected, boolean returning) {
+        sheet = new InspectorSheet(u, u.s(pv_recording_periods));
+        periods = InspectorBackgroundDetail.archived(host, this, sheet, data, selected, returning);
+        InspectorBackgroundDetail showing = periods;
+        sheet.onDismiss(() -> {
+            showing.close();
+            if (periods == showing) { periods = null; sheet = null; }
+        });
+    }
+
+    void restorePeriods(InspectorBackgroundDetail.Reading reading, boolean playing) {
+        if (playing) returnPeriod = reading;
+        else showPeriods(reading.data, reading.selected, true);
+    }
+
+    void playPeriod(InspectorTrack track) {
+        if (periods == null || sheet == null) return;
+        returnPeriod = new InspectorBackgroundDetail.Reading(periods);
+        sheet.dialog.dismiss();
+        presentReview(track, null);
+        if (host.trackPlayer == null) returnPeriod = null;
+    }
+
     private void read(boolean reports) {
         if (reading || !ended() || recording.saving || recording.storageError!=null) return;
         if (review!=null) { showReview(reports); return; }
@@ -514,7 +561,7 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
             showError(new LocationProblem("mapUnavailable","recording","Recording positions unavailable"));
             return;
         }
-        review=data;
+        if (returnPeriod == null) review=data;
         scale.stopTransition();
         if (session!=null) frame.setVisibility(View.INVISIBLE);
         InspectorTrackPlayer.open(this,data,session);
@@ -533,6 +580,11 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         frame.setVisibility(View.VISIBLE);
         frame.requestLayout();
         render();
+        if (returnPeriod != null) {
+            InspectorBackgroundDetail.Reading restore = returnPeriod;
+            returnPeriod = null;
+            if (visible && host.runtime.hasConsent()) restorePeriods(restore, false);
+        }
     }
 
     private void collapse() {
@@ -620,6 +672,7 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         }
         updateNotice();
         boolean saved=ended() && !blocked && !busy;
+        scale.setClickable(saved);
         state.setText(u.s(pv_recording_status,u.s(status(recording))));
         state.setTextColor(mode==State.FAILED || blocked ? u.bad :
                 mode==State.INTERRUPTED || mode==State.FULL ? InspectorOptics.etch(u) :

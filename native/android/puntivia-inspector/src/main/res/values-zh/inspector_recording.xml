@@ -119,4 +119,15 @@
     <string name="pv_recording_capacity_hint">轨迹库已用空间达到九成。可在历史的轨迹库中管理已保存的记录。空间用尽时将停止记录，已有轨迹不会自动删除。</string>
     <string name="pv_recording_write_hint">已写入的内容会保留。请在退出前重试，退出后尚未写入的内容将无法恢复。</string>
     <string name="pv_recording_error_detail">查看错误详情</string>
+    <string name="pv_recording_periods">记录时段</string>
+    <string name="pv_recording_intervals">时段</string>
+    <string name="pv_recording_phase_pause">手动暂停</string>
+    <string name="pv_recording_phase_auto">退到后台暂停</string>
+    <string name="pv_recording_phase_interruption">定位中断</string>
+    <string name="pv_recording_idle_note">此时段没有记录，暂停和中断时长不计入回包间隔。</string>
+    <string name="pv_recording_tasks">当前任务</string>
+    <string name="pv_recording_compact">轨迹记录</string>
+    <string name="pv_recording_background_compact">后台定位</string>
+    <string name="pv_recording_wait_reports">等待首条回包</string>
+    <string name="pv_recording_recent_minute">最近 60 秒回包</string>
 </resources>

@@ -29,6 +29,14 @@ final class InspectorRecordingIndex {
         }
     }
 
+    static final class Edge {
+        final Kind kind;
+        final long time;
+        final int after;
+        Edge(Kind kind, long time, int after) { this.kind=kind; this.time=time; this.after=after; }
+    }
+    final List<Edge> edges = new ArrayList<>();
+    int vertexBase;
     final String id;
     private final List<Address> rows = new ArrayList<>();
     private Map<String,String> arguments, actual;
@@ -41,6 +49,7 @@ final class InspectorRecordingIndex {
 
     void event(Kind kind,long wall) {
         events++;
+        edges.add(new Edge(kind,wall,rows.size()));
         if (kind==Kind.ENTER_BACKGROUND || kind==Kind.RETURN_FOREGROUND) return;
         if (kind==Kind.OPEN) {
             resume = last==Kind.PAUSE || last==Kind.BACKGROUND || last==Kind.FAILURE
@@ -58,6 +67,16 @@ final class InspectorRecordingIndex {
             actual=row.actual;
         }
         rows.add(new Address(events,settings,resume));
+    }
+
+    // Local numbering must still resolve the original journal and any inherited configuration.
+    InspectorRecordingIndex slice(int first, int limit, int verticesBefore) {
+        InspectorRecordingIndex selected = new InspectorRecordingIndex(id);
+        selected.events = events;
+        selected.vertexBase = verticesBefore;
+        for (Address address : rows.subList(first,limit))
+            selected.rows.add(new Address(address.ordinal,address.settings,null));
+        return selected;
     }
 
     int count() { return events; }

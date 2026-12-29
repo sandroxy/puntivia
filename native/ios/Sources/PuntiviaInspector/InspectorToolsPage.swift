@@ -6,6 +6,7 @@ import SwiftUI
   @ObservedObject private var updates: ToolUpdates
   @State private var openAttempts: Set<Int> = []
   @State private var choseInitialAttempt = false
+  @State private var watching: Bool?
   private var owner: PuntiviaInspectorController { screen.owner }
   private var t: InspectorText { screen.t }
   private var crs: String { owner.runtime.coordinateSystem.displayName }
@@ -41,7 +42,15 @@ import SwiftUI
           case .twoPointDistance: InspectorDistancePage(screen: screen, pair: screen.distancePair)
           case .mapSearch: InspectorPlaceSearchPage(screen: screen, search: screen.placeSearch)
           case .home: InspectorTaskMenu(t: t, open: screen.open, recording: owner.recording,
+            background: (watching ?? owner.backgroundTask.active) ? owner.backgroundTask : nil, tasks: {
+              InspectorTaskChooser.open(from: screen, owner: owner,
+                record: { [weak screen] in if let screen { InspectorRecordingScreen.open(screen) } },
+                services: { [weak screen] in screen?.open(.services) })
+            },
             record: { InspectorRecordingScreen.open(screen) }, showsNavigation: screen.showsToolNavigation)
+            .onReceive(owner.backgroundTask.$runs.map { $0.first?.state }.removeDuplicates()) { _ in
+              DispatchQueue.main.async { watching = owner.backgroundTask.active }
+            }
           case .geocoding, .reverseGeocoding, .coordinateConversion: InspectorCoordinateToolsPage(screen: screen)
           case .historyEvents: InspectorHistoryEvents(screen: screen)
           case .historyRecord: if let record = screen.historyRecord { InspectorHistoryDetail(screen: screen, record: record) }

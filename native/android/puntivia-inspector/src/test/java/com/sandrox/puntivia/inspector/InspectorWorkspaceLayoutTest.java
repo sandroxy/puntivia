@@ -70,7 +70,8 @@ public final class InspectorWorkspaceLayoutTest {
             host.recording.state = InspectorRecording.State.PAUSED;
             var ui = host.ui;
             var control = new InspectorRecordingReturn(ui,host.recording,InspectorRecordingReturn.Place.MAP,null);
-            var text = (ViewGroup)control.getChildAt(1);
+            int end = control.getChildCount()-1;
+            var text = (ViewGroup)control.getChildAt(end-1);
             ((TextView)text.getChildAt(0)).setText(R.string.pv_recording_return_unsaved);
             ((TextView)text.getChildAt(1)).setText("148:59:59");
             for (int width : new int[]{166,144,137,112,166}) {
@@ -78,13 +79,42 @@ public final class InspectorWorkspaceLayoutTest {
                         View.MeasureSpec.makeMeasureSpec(ui.dp(48),View.MeasureSpec.EXACTLY));
                 control.layout(0,0,ui.dp(width),ui.dp(48));
                 assertEquals(width>=144,control.scale.getVisibility()==View.VISIBLE);
-                assertTrue(text.getRight()<=control.getChildAt(2).getLeft());
+                assertTrue(text.getRight()<=control.getChildAt(end).getLeft());
                 for (int index=0;index<2;index++) {
                     TextView line=(TextView)text.getChildAt(index);
                     assertTrue(line.getWidth()>=ui.dp(72));
                     assertEquals(line.length(),line.getLayout().getLineEnd(0));
                     assertEquals(0,line.getLayout().getEllipsisCount(0));
                 }
+            }
+        }
+    }
+
+    @Test public void independentTaskCanShareTheShortcutButNeverAppearsInTheLibrary() {
+        try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
+            Host host = lifecycle.get();
+            InspectorViews ui = host.ui;
+            InspectorBackgroundTask watch = host.backgroundTask();
+            InspectorBackgroundTask.Run run = new InspectorBackgroundTask.Run();
+            watch.runs.add(0,run);
+            try {
+                var map = new InspectorRecordingReturn(ui,host.recording,InspectorRecordingReturn.Place.MAP,null,watch);
+                var library = new InspectorRecordingReturn(ui,host.recording,InspectorRecordingReturn.Place.LIBRARY,null);
+                assertTrue(map.shownTask());
+                assertFalse(library.shownTask());
+                host.recording.state = InspectorRecording.State.PAUSED;
+                assertTrue(library.shownTask());
+                for (int width : new int[]{166,137,112,166}) {
+                    map.measure(View.MeasureSpec.makeMeasureSpec(ui.dp(width),View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.makeMeasureSpec(ui.dp(48),View.MeasureSpec.EXACTLY));
+                    map.layout(0,0,ui.dp(width),ui.dp(48));
+                    assertEquals(View.GONE,map.scale.getVisibility());
+                    assertEquals(width >= 133, map.getChildAt(1).getVisibility() == View.VISIBLE);
+                    assertTrue(map.getChildAt(map.getChildCount()-2).getWidth() >= ui.dp(64));
+                }
+            } finally {
+                watch.runs.remove(run);
+                host.recording.state = InspectorRecording.State.READY;
             }
         }
     }

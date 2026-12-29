@@ -58,6 +58,35 @@ final class InspectorBackgroundDetail {
         selected = reading.selected;
     }
 
+    private InspectorSheet sheet;
+    private InspectorRecordingScreen archive;
+
+    static InspectorBackgroundDetail archived(PuntiviaInspectorActivity host, InspectorRecordingScreen archive,
+                                              InspectorSheet sheet, InspectorBackgroundSnapshot data, int index,
+                                              boolean returning) {
+        InspectorToolLayout layout = new InspectorToolLayout(host.ui, sheet.content);
+        InspectorBackgroundDetail page = new InspectorBackgroundDetail(host, layout, data.id);
+        page.archive = archive;
+        page.sheet = sheet;
+        page.data = data;
+        page.ui = host.ui;
+        page.clock = new InspectorHistoryText(host);
+        page.blue = page.ui.dark ? 0xff99ceff : 0xff2e5c8f;
+        if (returning) page.selected = index;
+        page.showArchive();
+        sheet.show();
+        if (!returning && index >= 0) sheet.content.postDelayed(() -> {
+            if (page.generation == 0 && sheet.dialog.isShowing()) page.choose(index);
+        }, 240);
+        return page;
+    }
+
+    private void showArchive() {
+        sheet.content.removeAllViews();
+        sheet.readingTitle(ui.s(pv_recording_periods), null, true);
+        render();
+    }
+
     void show() {
         ui = layout.u;
         clock = new InspectorHistoryText(host);
@@ -117,7 +146,9 @@ final class InspectorBackgroundDetail {
     }
 
     private void render() {
-        LinearLayout face = layout.panel();
+        // Reading faces have their own material. The sheet flattens ordinary row groups.
+        LinearLayout face = ui.column();
+        layout.page.addView(face);
         layout.readingFace(face);
         header(face);
         if (data.ordered && data.entire.duration() > 0) {
@@ -141,7 +172,7 @@ final class InspectorBackgroundDetail {
     private void header(LinearLayout face) {
         LinearLayout state = ui.row();
         state.setGravity(Gravity.CENTER_VERTICAL);
-        layout.flexible(state, layout.text(ui.s(InspectorBackgroundPage.label(data.state)), 14, ui.ink, true));
+        layout.flexible(state, layout.text(ui.s(archive == null ? InspectorBackgroundPage.label(data.state) : pv_recording_summary), 14, ui.ink, true));
         String start = clock.date(data.entire.start, false), end = clock.date(data.entire.end, false);
         crossesDay = !start.equals(end);
         TextView date = layout.text(crossesDay ? start + " – " + end : start, 12, ui.sub, false);
@@ -173,7 +204,7 @@ final class InspectorBackgroundDetail {
         TextView value = number(28, blue);
         value.setGravity(Gravity.END);
         String tail = " / " + data.total;
-        styled(value, data.background + tail, tail.length(), 20f / 28);
+        styled(value, (archive != null && data.backgroundDuration == null ? "—" : data.background) + tail, tail.length(), 20f / 28);
         counts.addView(value, layout.lp(-1, -2));
         face.addView(readings);
         if ("background_running".equals(data.state) || "background_preparing".equals(data.state)) {
@@ -281,6 +312,10 @@ final class InspectorBackgroundDetail {
         }
         summary.addView(scope);
         layout.gap(summary, 5);
+        if (part.phase.idle()) {
+            note(pv_recording_idle_note);
+            return;
+        }
         LinearLayout metrics = ui.row();
         metrics.setGravity(Gravity.TOP);
         metric(metrics, pv_history_accepted, "history_accepted", part.accepted);
@@ -339,11 +374,14 @@ final class InspectorBackgroundDetail {
             message.setVisibility(View.VISIBLE);
         };
         message.postDelayed(pending, 180);
-        host.history.backgroundTrack(data, part, (track, error) -> {
+        java.util.function.BiConsumer<InspectorTrack, Exception> done = (track, error) -> {
             message.removeCallbacks(pending);
             if (ticket != generation || host.isDestroyed()) return;
             actions.setEnabled(true);
-            if (!host.runtime.hasConsent()) { checkConsent(); return; }
+            if (!host.runtime.hasConsent()) {
+                if (sheet != null) sheet.dialog.dismiss(); else checkConsent();
+                return;
+            }
             message.setTextColor(error == null ? ui.sub : ui.bad);
             boolean all = part == data.entire;
             if (error != null) {
@@ -357,7 +395,13 @@ final class InspectorBackgroundDetail {
             if (!actions.isAttachedToWindow() || !actions.hasWindowFocus() || !host.isInspectorForeground()
                     || host.isFinishing() || host.trackPlayer != null) return;
             if (replay) {
-                if (track.playback != null) InspectorTrackPlayer.open(host, track);
+                if (track.playback == null) return;
+                if (archive == null) InspectorTrackPlayer.open(host, track);
+                else archive.playPeriod(track);
+            } else if (archive != null) {
+                InspectorReportSheet trace = new InspectorReportSheet(host, track, sheet, null);
+                trace.returnToPeriods(this::showArchive);
+                trace.background(data, part, (all ? ui.s(pv_background_all) : phase(part)) + "  ·  " + range(part, true));
             } else {
                 InspectorSheet sheet = new InspectorSheet(ui, ui.s(pv_track_reports));
                 String label = (all ? ui.s(pv_background_all) : phase(part)) + "  ·  " + range(part, true);
@@ -366,7 +410,12 @@ final class InspectorBackgroundDetail {
                 sheet.onDismiss(withdrawal::close);
                 sheet.show();
             }
-        });
+        };
+        if (archive == null) host.history.backgroundTrack(data, part, done);
+        else {
+            InspectorRecording.Capture capture = archive.recording.capture;
+            host.recording.access(db -> part == data.entire ? capture.review(db) : capture.review(db, part), done::accept);
+        }
     }
 
     private void metric(LinearLayout row, int key, String id, int n) {
@@ -443,7 +492,8 @@ final class InspectorBackgroundDetail {
                 addView(arrow, layout.lp(13, 13));
                 layout.tap(this, "backgroundPeriod." + index, () -> {
                     choose(index);
-                    layout.surface.scroll.smoothScrollTo(0, 0);
+                    if (sheet != null) sheet.restoreReading(0);
+                    else layout.surface.scroll.smoothScrollTo(0, 0);
                 });
             }
             if (selected == index) highlight(true);
@@ -487,6 +537,9 @@ final class InspectorBackgroundDetail {
     }
 
     private String phase(Period p) {
+        if (p.phase == Phase.PAUSE) return ui.s(pv_recording_phase_pause);
+        if (p.phase == Phase.AUTOMATIC_PAUSE) return ui.s(pv_recording_phase_auto);
+        if (p.phase == Phase.INTERRUPTION) return ui.s(pv_recording_phase_interruption);
         return ui.s(p.phase == Phase.BACKGROUND ? pv_background_phase_back
                 : p.phase == Phase.FOREGROUND ? pv_background_phase_front : pv_background_phase_unknown);
     }

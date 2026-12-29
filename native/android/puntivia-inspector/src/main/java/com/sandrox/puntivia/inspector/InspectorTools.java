@@ -485,10 +485,12 @@ final class InspectorTools {
         }
     }
     private void homePage() {
+        Runnable record = () -> InspectorRecordingScreen.open(host,null,true);
+        Runnable tasks = () -> InspectorTaskChooser.open(host, record, () -> open(Page.SERVICES));
         new InspectorTaskMenu(layout, target -> {
             if (target == Page.SETTINGS) openParameters();
             else open(target);
-        }).home(host.recording, () -> InspectorRecordingScreen.open(host,null,true));
+        }).home(host.recording, host.backgroundTask(), tasks, record);
     }
     int title(Page page) {
         if (page == Page.NEARBY) return pv_map_address_details;

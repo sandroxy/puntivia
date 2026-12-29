@@ -14,6 +14,14 @@ struct InspectorRecordingIndex {
         let resume: Resume?
     }
 
+    struct Edge {
+        let kind: Kind
+        let time: Int64
+        let after: Int
+    }
+    // Only lifecycle edges are stored here. Receipt times decide visibility within each subscription.
+    private(set) var edges = [Edge]()
+    private(set) var vertexBase = 0
     let id: UUID
     private(set) var count = 0
     private var settings = 0
@@ -27,6 +35,7 @@ struct InspectorRecordingIndex {
 
     mutating func event(_ kind: Kind, wall: Int64) {
         count += 1
+        edges.append(Edge(kind:kind, time:wall, after:rows.count))
         if kind == .enterBackground || kind == .returnForeground { return }
         if kind == .open {
             if let last, last == .pause || last == .background || last == .failure {
@@ -45,6 +54,15 @@ struct InspectorRecordingIndex {
             actual = row.actual
         }
         rows.append(Address(ordinal: count,settings: settings,resume: resume))
+    }
+
+    /// A phase never crosses a subscription boundary. Keep original journal and settings addresses.
+    func slice(_ span: Range<Int>, vertexBase: Int) -> Self {
+        var selected = Self(id)
+        selected.count = count
+        selected.vertexBase = vertexBase
+        selected.rows = rows[span].map { Address(ordinal:$0.ordinal,settings:$0.settings,resume:nil) }
+        return selected
     }
 
     func address(_ number: Int) -> Address { rows[number-1] }

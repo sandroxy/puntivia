@@ -48,8 +48,16 @@ import PuntiviaLocation
         private var reader: InspectorTrack.Reader
         private var index: InspectorRecordingIndex
 
-        func review(_ archive: InspectorRecordingArchive) throws -> InspectorTrack {
+        private var knownVisibility = true
+
+        func distribution(_ archive: InspectorRecordingArchive) throws -> InspectorBackgroundSnapshot {
             try archive.verify(index)
+            return InspectorBackgroundSnapshot(index, reports:reports, knownVisibility:knownVisibility)
+        }
+
+        func review(_ archive: InspectorRecordingArchive, period: InspectorBackgroundSnapshot.Period? = nil) throws -> InspectorTrack {
+            try archive.verify(index)
+            if let period { return try reader.slice(period.range,recording:index) }
             return try reader.finish(recording:index)
         }
         private(set) var pauses = [ClosedRange<Int64>]()
@@ -68,6 +76,7 @@ import PuntiviaLocation
         func restore(_ event: InspectorRecordingArchive.Event) throws {
             switch event.kind {
             case .open:
+                if event.row?.fields["continueInBackground"] == nil { knownVisibility = false }
                 begin(0,wall:event.wall,timeout:nil,background:event.row?.fields["continueInBackground"] == "true")
             case .enterBackground, .returnForeground:
                 visibility(event.kind == .enterBackground,wall:event.wall)

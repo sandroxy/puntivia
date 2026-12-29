@@ -288,6 +288,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (tracks != null && runtime.hasConsent() && (!mapPage || tracks.viewer == recording)) {
             if (tracks.library!=null && selectedTab==2) tools.restoreLibrary(tracks.library);
             if (tracks.viewer!=null) InspectorRecordingScreen.open(this,tracks.camera,tracks.following,tracks.viewer);
+            if (tracks.periods != null && recordingScreen != null)
+                recordingScreen.restorePeriods(tracks.periods, tracks.session != null);
             if (tracks.session!=null) tracks.session.restore(this);
             tracks.session = null;
         }
@@ -299,6 +301,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         InspectorBackgroundTask background;
         InspectorHistory history;
         boolean backgroundPage;
+        InspectorBackgroundDetail.Reading periods;
         InspectorBackgroundDetail.Reading backgroundDetail;
         InspectorTrackPlayer.Session session;
         InspectorRecording recording;
@@ -327,6 +330,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             tracks.session = new InspectorTrackPlayer.Session(trackPlayer);
         if (tools.library!=null) tracks.library=tools.library.position();
         if (recordingScreen != null && recordingScreen.isShowing()) {
+            tracks.periods = recordingScreen.periods == null ? recordingScreen.returnPeriod
+                    : new InspectorBackgroundDetail.Reading(recordingScreen.periods);
             tracks.viewer = recordingScreen.recording;
             tracks.following = recordingScreen.following;
             tracks.camera = trackPlayer==null ? recordingScreen.surface.camera() : recordingScreen.surface.summaryCamera();
@@ -351,16 +356,17 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         ui = new InspectorViews(display.context(), display.accent(), glassOwner);
         notification = new InspectorNotification(ui);
         InspectorRecordingReturn onMap = new InspectorRecordingReturn(ui,recording,
-                InspectorRecordingReturn.Place.MAP,ui.recordingPlate);
+                InspectorRecordingReturn.Place.MAP,ui.recordingPlate,backgroundTask());
         recording.limitReached = () -> {
             if (foreground && recordingScreen == null && runtime.hasConsent())
                 notification.show(ui.root, InspectorNotification.Kind.INFO, ui.s(pv_recording_return_full));
         };
-        onMap.onStatus = () -> ui.showRecording(runtime.hasConsent() && recording.hasTask());
+        onMap.onStatus = () -> ui.showRecording(runtime.hasConsent() && onMap.shownTask());
         ui.recordingSlot.addView(onMap,new FrameLayout.LayoutParams(-1,-1));
         ui.recordingPlate.setOnClickListener(view -> {
-            if (recording.hasTask() && drawing == null && mapPage && recordingScreen == null)
-                InspectorRecordingScreen.openFromMap(this,onMap);
+            if (drawing == null && mapPage && recordingScreen == null)
+                InspectorTaskChooser.open(this, () -> InspectorRecordingScreen.openFromMap(this,onMap),
+                        () -> openMapContext(InspectorTools.Page.SERVICES));
         });
         fmt = new InspectorFormat(ui.context);
         if (sections == null) {

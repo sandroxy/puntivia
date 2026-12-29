@@ -55,6 +55,17 @@ final class InspectorRecording {
         private final InspectorRecordingIndex index;
         Capture(String id) { this.id = id; index = new InspectorRecordingIndex(id); }
 
+        private boolean knownVisibility = true;
+        InspectorBackgroundSnapshot distribution(InspectorRecordingArchive archive) throws java.io.IOException {
+            archive.verify(index);
+            return new InspectorBackgroundSnapshot(index,reports,knownVisibility);
+        }
+
+        InspectorTrack review(InspectorRecordingArchive archive, InspectorBackgroundSnapshot.Period part) throws java.io.IOException {
+            archive.verify(index);
+            return reader.slice(part.first,part.limit,index);
+        }
+
         // The caller checks for a sealed summary before dispatching to the archive worker.
         InspectorTrack review(InspectorRecordingArchive archive) throws java.io.IOException {
             archive.verify(index);
@@ -63,6 +74,7 @@ final class InspectorRecording {
 
         void restore(Event event) {
             if (event.kind == Kind.OPEN) {
+                if (event.row == null || !event.row.fields.containsKey("continueInBackground")) knownVisibility = false;
                 backgroundAllowed = event.row != null && "true".equals(event.row.fields.get("continueInBackground"));
                 begin(0,event.wall,null);
             } else if (event.kind == Kind.ENTER_BACKGROUND || event.kind == Kind.RETURN_FOREGROUND)

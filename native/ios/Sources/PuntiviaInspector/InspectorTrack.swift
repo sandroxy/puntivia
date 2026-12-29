@@ -226,6 +226,21 @@ struct InspectorTrack {
             return count
         }
 
+        // Rebuild within the selected receipts. A fix that was playable only with an outside
+        // neighbour must remain a singleton. Map vertices still refer to the full summary.
+        func slice(_ span: Range<Int>, recording: InspectorRecordingIndex) throws -> InspectorTrack {
+            var reader = try Reader(capacity:capacity)
+            reader.entries = Array(entries[span])
+            let base = fixes.prefix { $0.report <= span.lowerBound }.count
+            for fix in fixes.dropFirst(base) {
+                guard fix.report <= span.upperBound else { break }
+                if fix.sampled == nil { reader.receiptTimeline = true }
+                reader.fixes.append(Fix(coordinate:fix.coordinate, sampled:fix.sampled, report:fix.report-span.lowerBound,
+                    received:fix.received, source:fix.source, building:fix.building, floor:fix.floor, accuracy:fix.accuracy, link:fix.link))
+            }
+            return try reader.finish(recording:recording.slice(span,vertexBase:base))
+        }
+
         func finish(recording: InspectorRecordingIndex? = nil) throws -> InspectorTrack {
             var recorder = try TrackRecorder(policy: .init(), capacity: capacity)
             var heads = [Int]()
@@ -259,7 +274,7 @@ struct InspectorTrack {
                         // A non-playable singleton between segments rules out a direct connector.
                         let gap = previousIndex == index - 1 && k == heads[index] && gaps.contains(index)
                         stops.append(Stop(coordinate: sample.coordinate, timeMs: time, progressMs: elapsed,
-                                          section: section, report: fix.report, vertex:k, gapBefore: gap, source: fix.source, accuracy: fix.accuracy))
+                                          section: section, report: fix.report, vertex:k + (recording?.vertexBase ?? 0), gapBefore: gap, source: fix.source, accuracy: fix.accuracy))
                     }
                     previousIndex = index
                     previousTime = time

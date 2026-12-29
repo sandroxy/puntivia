@@ -111,6 +111,7 @@ struct InspectorBackgroundDistribution: View {
                     let a = x(p.start)
                     let b = x(p.end)
                     if p.phase == .background { band(context, a, b) }
+                    if p.phase.idle { pause(context, a, b, 8, 62) }
                     if p.phase == .unknown { hatch(context, a, b, 8) }
                 }
                 if !data.complete { hatch(context, 0, w, 8) }
@@ -148,8 +149,19 @@ struct InspectorBackgroundDistribution: View {
                     Path(CGRect(x: left, y: y, width: right - left, height: 64)),
                     with: gradient(tint, y, y + 64, 0.16, 0))
                 layer.translateBy(x: left, y: 0)
+                if part.phase.idle { pause(layer, 0, right - left, y, 64) }
                 if !data.complete || part.phase == .unknown { hatch(layer, 0, right - left, y) }
                 ruler(layer, lower, right - left, y + 32)
+            }
+        }
+
+        private func pause(_ c: GraphicsContext, _ a: CGFloat, _ b: CGFloat, _ y: CGFloat, _ h: CGFloat) {
+            let rect = CGRect(x: a, y: y, width: b - a, height: h)
+            c.fill(Path(roundedRect: rect, cornerRadius: 3), with: .color(ink.opacity(0.10)))
+            if b - a >= 10 {
+                for x in [rect.midX - 2, rect.midX + 2] {
+                    line(c, x, rect.midY - 5, x, rect.midY + 5, 1.8, ink.opacity(0.78))
+                }
             }
         }
 
@@ -167,6 +179,7 @@ struct InspectorBackgroundDistribution: View {
                     layer.fill(Path(rect), with: gradient(rim, 3, mid * 2 - 3, 0.275, 0.02))
                     line(layer, a, 3, b, 3, 1, rim.opacity(0.82))
                 }
+                if p.phase.idle { pause(layer, a, b, 3, mid * 2 - 6) }
                 if p.phase == .unknown { hatch(layer, a, b, 3) }
             }
             if !data.complete { hatch(layer, 0, w, 3) }

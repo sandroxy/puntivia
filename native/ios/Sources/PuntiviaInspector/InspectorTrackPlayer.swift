@@ -691,7 +691,8 @@ import PuntiviaLocation
 }
 
 @MainActor extension UIViewController {
-    func presentTrackSheet<Content: View>(_ sheet: Content,reading: Bool = false) {
+    func presentTrackSheet<Content: View>(_ sheet: Content, reading: Bool = false,
+                                          appearance: UIUserInterfaceStyle? = nil) {
         // UIKit owns this presentation. Use the same content measurement as a SwiftUI sheet.
         let host = UIHostingController(rootView:sheet.onPreferenceChange(InspectorSheetSize.self) { [weak self] sizes in
             guard #available(iOS 16.0,*), reading, sizes["content"] != nil, sizes["header"] != nil,
@@ -702,7 +703,7 @@ import PuntiviaLocation
             presented.preferredContentSize.height = height
             panel.animateChanges { panel.invalidateDetents() }
         })
-        host.overrideUserInterfaceStyle = overrideUserInterfaceStyle
+        host.overrideUserInterfaceStyle = appearance ?? overrideUserInterfaceStyle
         if #available(iOS 16.0,*), reading {
             host.sheetPresentationController?.detents = [.custom { [weak host] context in
                 let limit = context.maximumDetentValue * 0.78

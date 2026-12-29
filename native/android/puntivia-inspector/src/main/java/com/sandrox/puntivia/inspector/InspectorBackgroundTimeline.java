@@ -56,6 +56,7 @@ final class InspectorBackgroundTimeline {
     }
 
     // Only the visible strip is buffered. History remains the sole owner of observation payloads.
+    Iterable<Mark> recent() { return recent; }
     private final ArrayDeque<Mark> recent = new ArrayDeque<>();
     private long from;
     private long newest;

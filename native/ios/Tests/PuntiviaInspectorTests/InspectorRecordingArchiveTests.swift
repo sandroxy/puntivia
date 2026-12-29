@@ -34,6 +34,64 @@ final class InspectorRecordingArchiveTests: XCTestCase {
         XCTAssertEqual(data.backgroundSpans.last,4000..<5000)
     }
 
+    func testSummaryIntervalsKeepReceiptOrderAndArchiveAddresses() throws {
+        let db = try InspectorRecordingArchive(url:nil)
+        let id = UUID()
+        let opening = InspectorHistoryRecord(id:"r",receivedAtMs:500,outcome:"open",
+            fields:["continueInBackground":"true"],arguments:[:],actual:[:])
+        try db.append(id,[Event(.open,500,0,opening),report(1),Event(.enterBackground,2000,1500),
+            report(2),Event(.returnForeground,4000,3500),report(3),report(4),Event(.pause,4500,4000),
+            Event(.open,93500,4000,opening),report(94),Event(.end,94500,5000)])
+        let capture = try db.read(id)
+        let data = try capture.distribution(db)
+        XCTAssertTrue(data.ordered)
+        XCTAssertEqual(data.backgroundDuration,2000)
+        XCTAssertEqual(data.backgroundIndex(at:2000),1)
+        XCTAssertNil(data.backgroundIndex(at:4000))
+        XCTAssertEqual(data.background,2)
+        XCTAssertEqual(data.entire.longest,1000)
+        XCTAssertEqual(data.periods.map(\.count),[1,2,1,0,1])
+        let selected = try capture.review(db,period:data.periods[1])
+        XCTAssertEqual(selected.playback?.durationMs,1000)
+        XCTAssertEqual(selected.measured,2)
+        XCTAssertEqual(selected.stops.first?.vertex,1)
+        let source = try XCTUnwrap(selected.recording)
+        XCTAssertEqual(try db.observation(source,number:1,expected:"id2").arguments["preference"],"high")
+        XCTAssertEqual(try db.observation(source,number:2,expected:"id3").id,"id3")
+        XCTAssertNil(try capture.review(db,period:data.periods[2]).playback)
+        XCTAssertTrue(data.periods[3].phase.idle)
+        XCTAssertNil(data.periods[3].firstWait)
+        XCTAssertEqual(try capture.review(db).retained,5)
+    }
+
+    func testIncompleteVisibilityAndReversedReceiptsCannotInventWaits() throws {
+        let db = try InspectorRecordingArchive(url:nil)
+        let id = UUID()
+        let opening = InspectorHistoryRecord(id:"r",receivedAtMs:500,outcome:"open",
+            fields:["continueInBackground":"true"],arguments:[:],actual:[:])
+        let open = Event(.open,500,0,opening)
+        try db.append(id,[open,report(1),Event(.enterBackground,1500,1000),report(2,"providerFailed")])
+        let saved = try db.read(id)
+        let data = try saved.distribution(db)
+        XCTAssertTrue(data.interrupted)
+        XCTAssertNil(data.backgroundDuration)
+        XCTAssertNil(data.entire.lastWait)
+        XCTAssertEqual(data.periods[1].failed,1)
+        XCTAssertNil(data.periods[1].lastWait)
+        let failed = try saved.review(db,period:data.periods[1])
+        XCTAssertNil(failed.playback)
+        let index = try XCTUnwrap(failed.recording)
+        XCTAssertEqual(try db.observation(index,number:1,expected:"id2").outcome,"providerFailed")
+
+        let other = UUID()
+        try db.append(other,[open,report(2),report(1),Event(.end,3000,2500)])
+        let reversed = try db.read(other).distribution(db)
+        XCTAssertFalse(reversed.ordered)
+        XCTAssertTrue(reversed.periods.isEmpty)
+        XCTAssertNil(reversed.entire.longest)
+        XCTAssertEqual(reversed.entire.accepted,2)
+    }
+
     func testBackgroundVisibilityPreservesReportIndicesAndContinuousMovement() throws {
         let db = try InspectorRecordingArchive(url:nil)
         let id = UUID()
@@ -60,6 +118,9 @@ final class InspectorRecordingArchiveTests: XCTestCase {
         let legacy = UUID()
         try db.append(legacy,[Event(.open,500,0),Event(.background,1000,500),Event(.end,1600,500)])
         let old = try db.read(legacy)
+        let partial = try old.distribution(db)
+        XCTAssertNil(partial.backgroundDuration)
+        XCTAssertEqual(partial.periods.map(\.phase),[.unknown,.automaticPause])
         XCTAssertFalse(old.backgroundAllowed)
         XCTAssertTrue(old.backgroundSpans.isEmpty)
         XCTAssertEqual(old.pauseCount,1)
@@ -73,6 +134,10 @@ final class InspectorRecordingArchiveTests: XCTestCase {
         try db.append(id,[Event(.open,500,0),report(1),report(2),Event(.failure,2500,2000,error),
             Event(.open,4500,2000),report(5),report(6),Event(.end,6500,4000)])
         let saved = try db.read(id)
+        let timeline = try saved.distribution(db)
+        XCTAssertEqual(timeline.periods[1].phase,.interruption)
+        XCTAssertEqual(timeline.periods[1].count,0)
+        XCTAssertEqual(timeline.entire.longest,1000)
         XCTAssertEqual(saved.interruptions.count,1)
         XCTAssertEqual(saved.interruptions.first?.row?.fields["nativeCode"],"506")
         XCTAssertEqual(saved.pauseCount,0)
@@ -220,6 +285,10 @@ final class InspectorRecordingArchiveTests: XCTestCase {
         try db.append(UUID(), rows + [Event(.full, 10_000_000, 9_999_500)])
         let data = try XCTUnwrap(db.latest())
         XCTAssertEqual(data.lastEvent, .full)
+        let timeline = try data.distribution(db)
+        XCTAssertEqual(timeline.entire.count,10000)
+        XCTAssertEqual(timeline.periods.count,1)
+        XCTAssertEqual(timeline.entire.longest,1000)
         XCTAssertEqual(data.path.count, 10000)
         XCTAssertEqual(data.sections, 1)
         let preview = try db.index(data)

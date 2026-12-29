@@ -1935,6 +1935,17 @@
 "recording_read_failed" = "Could not read this track";
 "recording_reports" = "Reports";
 "recording_replay" = "Review track";
+"recording_periods" = "Recording timeline";
+"recording_intervals" = "Intervals";
+"recording_phase_pause" = "Paused";
+"recording_phase_auto" = "Paused in background";
+"recording_phase_interruption" = "Interrupted";
+"recording_idle_note" = "Recording was inactive. This interval is excluded from gaps between reports.";
+"recording_tasks" = "Current tasks";
+"recording_compact" = "Recording";
+"recording_background_compact" = "Background";
+"recording_wait_reports" = "Waiting for first report";
+"recording_recent_minute" = "Reports in the last 60 seconds";
 "recording_summary" = "Recording summary";
 "recording_end_body" = "The track and its reports will be saved on this device. You cannot resume a finished recording.";
 "recording_embedded_end" = "You cannot resume a finished recording. The result is available only in this session.";

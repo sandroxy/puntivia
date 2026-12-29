@@ -145,8 +145,8 @@ public final class InspectorTaskMenuTest {
         layout.heading("Tools","",null,"",true,null);
         List<InspectorTools.Page> visited = new ArrayList<>();
         InspectorRecording recording = new InspectorRecording();
-        boolean[] opened = {false};
-        new InspectorTaskMenu(layout,visited::add).home(recording, () -> opened[0] = true);
+        boolean[] opened = {false}, resumed = {false};
+        new InspectorTaskMenu(layout,visited::add).home(recording,null,() -> resumed[0] = true,() -> opened[0] = true);
         u.select(1);
         u.insets(0,u.dp(24),0,0);
         int w = u.dp(width), h = u.dp(844);
@@ -191,13 +191,15 @@ public final class InspectorTaskMenuTest {
         recording.capture.accumulated = 45067000;
         opened[0] = false;
         layout.heading("Tools","",null,"",true,null);
-        new InspectorTaskMenu(layout,visited::add).home(recording, () -> opened[0] = true);
+        new InspectorTaskMenu(layout,visited::add).home(recording,null,() -> resumed[0] = true,() -> opened[0] = true);
         place(u.root,w,full);
         View shortcut = surface.content.findViewWithTag("puntivia.toolsRecording");
         assertEquals(View.VISIBLE,shortcut.getVisibility());
         assertTrue(shortcut.getHeight()>=u.dp(44));
+        assertFalse(resumed[0]);
         assertTrue(shortcut.performClick());
-        assertTrue(opened[0]);
+        assertTrue(resumed[0]);
+        assertFalse(opened[0]);
         assertEquals(InspectorRecording.State.PAUSED,recording.state);
     }
     private static void place(View v,int w,int h) {

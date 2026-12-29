@@ -67,11 +67,11 @@ import PuntiviaLocation
 
     private var expansion: InspectorRecordingTransition?
     private weak var returnControl: InspectorRecordingReturn?
-    private weak var owner: PuntiviaInspectorController?
+    private(set) weak var owner: PuntiviaInspectorController?
     private let runtime: PuntiviaLocation
     private let policy: InspectorRequestPolicy
-    private let t: InspectorText
-    private let recording: InspectorRecording
+    let t: InspectorText
+    let recording: InspectorRecording
     private let surface: InspectorTrackMap
     private let scale: InspectorReceiptScale
     private let panel = UIScrollView()
@@ -142,6 +142,7 @@ import PuntiviaLocation
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        scale.openPeriods = { [weak self] time in self?.readPeriods(time) }
         view.accessibilityIdentifier = "puntivia.recording"
         view.backgroundColor = .pvCanvas
         for item in [surface,back,titleChip,full,target,mapError,face,panel] { view.addSubview(item) }
@@ -545,6 +546,44 @@ import PuntiviaLocation
         }.buttonStyle(InspectorPressStyle()).accessibilityIdentifier("puntivia."+id)
     }
 
+    private var returnPeriod: (InspectorBackgroundSnapshot, Int?)?
+
+    private func readPeriods(_ time: Int64?) {
+        guard !reading, ended, !recording.saving, recording.storageError == nil,
+              let capture = recording.capture, let owner, runtime.hasConsent else { return }
+        reading = true
+        owner.recording.access({ try capture.distribution($0) }) { [weak self] result in
+            guard let self, capture === self.recording.capture else { return }
+            self.reading = false
+            guard self.runtime.hasConsent else { return }
+            self.render()
+            guard self.visible, self.view.window?.isKeyWindow == true,
+                  self.presentedViewController == nil else { return }
+            switch result {
+            case .failure(let error):
+                self.readErrorVisible = true
+                self.mapError.text = self.t("recording_read_failed") + " · " + error.localizedDescription
+                self.mapError.isHidden = false
+            case .success(let data):
+                if self.readErrorVisible { self.mapError.isHidden = true; self.readErrorVisible = false }
+                self.presentPeriods(data, selection: data.backgroundIndex(at: time), returning: false)
+            }
+        }
+    }
+
+    private func presentPeriods(_ data: InspectorBackgroundSnapshot, selection: Int?, returning: Bool) {
+        presentTrackSheet(InspectorBackgroundDetail(summary: self, data: data, initial: selection,
+                                                     returning: returning), reading: true)
+    }
+
+    func playPeriod(_ track: InspectorTrack, data: InspectorBackgroundSnapshot, selection: Int?) {
+        dismiss(animated: true) { [weak self] in
+            guard let self, self.visible, self.runtime.hasConsent else { return }
+            self.showReview(track, reports: false)
+            if self.player != nil { self.returnPeriod = (data, selection) }
+        }
+    }
+
     private func read(reports: Bool) {
         guard !reading, ended, !recording.saving, recording.storageError == nil, let data = recording.capture,
               let owner, runtime.hasConsent else { return }
@@ -611,6 +650,10 @@ import PuntiviaLocation
         render()
         view.setNeedsLayout()
         view.layoutIfNeeded()
+        if let (data, selection) = returnPeriod {
+            returnPeriod = nil
+            if visible && runtime.hasConsent { presentPeriods(data, selection: selection, returning: true) }
+        }
     }
 
     private func confirmDelete() {
@@ -668,6 +711,7 @@ import PuntiviaLocation
         background.isHidden = !recording.running || !recording.backgroundAllowed
         background.text = t(recording.deliveryReady ? "recording_scope_ready" : "recording_scope_pending")
         let saved = ended && !blocked && !busy
+        scale.canExplore = saved
         state.text = "●  " + t(Self.status(recording))
         state.textColor = mode == .failed || blocked ? .pvBad :
             mode == .interrupted || mode == .full ? .pvEtch : recording.running || saved ? .pvSuccess : .pvSub

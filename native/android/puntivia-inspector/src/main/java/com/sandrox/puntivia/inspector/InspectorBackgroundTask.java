@@ -117,7 +117,16 @@ final class InspectorBackgroundTask {
         host = next;
         delivery.attach(runtime);
     }
+    private final Set<Runnable> observers = new LinkedHashSet<>();
+    private boolean reportedActive;
+    void observeStatus(Runnable observer) { observers.add(observer); }
+    void removeStatusObserver(Runnable observer) { observers.remove(observer); }
+
     private void changed() {
+        if (active() != reportedActive) {
+            reportedActive = active();
+            for (Runnable observer : new ArrayList<>(observers)) observer.run();
+        }
         if (host != null) host.refreshTaskPages();
     }
     void visibility(boolean hidden) {

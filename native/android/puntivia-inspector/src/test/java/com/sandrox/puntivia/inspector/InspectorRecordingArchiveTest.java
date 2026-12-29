@@ -43,6 +43,67 @@ public final class InspectorRecordingArchiveTest {
         assertArrayEquals(new long[]{4000,5000},data.backgroundSpans.get(1));
     }
 
+    @Test public void summaryIntervalsKeepReceiptOrderAndArchiveAddresses() throws Exception {
+        try (InspectorRecordingArchive db=new InspectorRecordingArchive(null,MAX_BYTES)) {
+            InspectorHistoryDatabase.Record opening=new InspectorHistoryDatabase.Record("r",500,"open",
+                    Collections.singletonMap("continueInBackground","true"),Collections.emptyMap(),Collections.emptyMap());
+            db.append("r",Arrays.asList(new Event(Kind.OPEN,500,0,opening,false),
+                    report(1,"fixAccepted","a"),new Event(Kind.ENTER_BACKGROUND,2000,1500,null,false),
+                    report(2,"fixAccepted","a"),new Event(Kind.RETURN_FOREGROUND,4000,3500,null,false),
+                    report(3,"fixAccepted","a"),report(4,"fixAccepted","a"),new Event(Kind.PAUSE,4500,4000,null,false),
+                    new Event(Kind.OPEN,93500,4000,opening,false),report(94,"fixAccepted","a"),
+                    new Event(Kind.END,94500,5000,null,false)));
+            InspectorRecording.Capture capture = db.read("r");
+            InspectorBackgroundSnapshot data = capture.distribution(db);
+            assertTrue(data.ordered);
+            assertEquals(Long.valueOf(2000),data.backgroundDuration);
+            assertEquals(1,data.backgroundIndex(2000L));
+            assertEquals(-1,data.backgroundIndex(4000L));
+            assertEquals(2,data.background);
+            assertEquals(Long.valueOf(1000),data.entire.longest);
+            assertEquals(5,data.periods.size());
+            InspectorTrack selected = capture.review(db,data.periods.get(1));
+            assertEquals(1000,selected.playback.durationMs);
+            assertEquals(2,selected.measured);
+            assertEquals(1,selected.stops.get(0).vertex);
+            assertEquals("a",db.observation(selected.recording,1,"id2").arguments.get("preference"));
+            assertEquals("id3",db.observation(selected.recording,2,"id3").id);
+            assertNull(capture.review(db,data.periods.get(2)).playback);
+            assertTrue(data.periods.get(3).phase.idle());
+            assertNull(data.periods.get(3).firstWait);
+            assertEquals(5,capture.review(db).retained);
+        }
+    }
+
+    @Test public void incompleteVisibilityAndReversedReceiptsCannotInventWaits() throws Exception {
+        try (InspectorRecordingArchive db = new InspectorRecordingArchive(null, MAX_BYTES)) {
+            InspectorHistoryDatabase.Record opening = new InspectorHistoryDatabase.Record("r",500,"open",
+                    Collections.singletonMap("continueInBackground","true"),Collections.emptyMap(),Collections.emptyMap());
+            Event open = new Event(Kind.OPEN,500,0,opening,false);
+            Event hidden = new Event(Kind.ENTER_BACKGROUND,1500,1000,null,false);
+            db.append("prefix",Arrays.asList(open,report(1,"fixAccepted","a"),hidden,
+                    report(2,"providerFailed","a")));
+            InspectorRecording.Capture saved = db.read("prefix");
+            InspectorBackgroundSnapshot data = saved.distribution(db);
+            assertTrue(data.interrupted);
+            assertNull(data.backgroundDuration);
+            assertNull(data.entire.lastWait);
+            assertEquals(1,data.periods.get(1).failed);
+            assertNull(data.periods.get(1).lastWait);
+            InspectorTrack failed = saved.review(db,data.periods.get(1));
+            assertNull(failed.playback);
+            assertEquals("providerFailed",db.observation(failed.recording,1,"id2").outcome);
+
+            db.append("reversed",Arrays.asList(open,report(2,"fixAccepted","a"),report(1,"fixAccepted","a"),
+                    new Event(Kind.END,3000,2500,null,false)));
+            InspectorBackgroundSnapshot reversed = db.read("reversed").distribution(db);
+            assertFalse(reversed.ordered);
+            assertTrue(reversed.periods.isEmpty());
+            assertNull(reversed.entire.longest);
+            assertEquals(2,reversed.entire.accepted);
+        }
+    }
+
     @Test public void backgroundVisibilityPreservesReportIndicesAndContinuousMovement() throws Exception {
         try (InspectorRecordingArchive db=new InspectorRecordingArchive(null,MAX_BYTES)) {
             InspectorHistoryDatabase.Record opening=new InspectorHistoryDatabase.Record("r",500,"open",
@@ -73,6 +134,10 @@ public final class InspectorRecordingArchiveTest {
             db.append("legacy",Arrays.asList(new Event(Kind.OPEN,500,0,null,false),
                     new Event(Kind.BACKGROUND,1000,500,null,false),new Event(Kind.END,1600,500,null,false)));
             InspectorRecording.Capture old=db.read("legacy");
+            InspectorBackgroundSnapshot legacy = old.distribution(db);
+            assertNull(legacy.backgroundDuration);
+            assertEquals(InspectorBackgroundSnapshot.Phase.UNKNOWN,legacy.periods.get(0).phase);
+            assertEquals(InspectorBackgroundSnapshot.Phase.AUTOMATIC_PAUSE,legacy.periods.get(1).phase);
             assertFalse(old.backgroundAllowed);
             assertTrue(old.backgroundSpans.isEmpty());
             assertEquals(1,old.pauseCount);
@@ -89,6 +154,10 @@ public final class InspectorRecordingArchiveTest {
                     new Event(Kind.OPEN,4500,2000,null,false),report(5,"fixAccepted","b"),
                     report(6,"fixAccepted","b"),new Event(Kind.END,6500,4000,null,false)));
             InspectorRecording.Capture saved=db.read("r");
+            InspectorBackgroundSnapshot timeline = saved.distribution(db);
+            assertEquals(InspectorBackgroundSnapshot.Phase.INTERRUPTION,timeline.periods.get(1).phase);
+            assertEquals(0,timeline.periods.get(1).count());
+            assertEquals(Long.valueOf(1000),timeline.entire.longest);
             assertEquals(1,saved.interruptions.size());
             assertEquals("506",saved.interruptions.get(0).row.fields.get("nativeCode"));
             assertEquals(0,saved.pauseCount);
@@ -236,6 +305,10 @@ public final class InspectorRecordingArchiveTest {
             db.append("a",rows);
             InspectorRecording.Capture data=db.latest();
             assertEquals(Kind.FULL,data.lastEvent);
+            InspectorBackgroundSnapshot timeline = data.distribution(db);
+            assertEquals(10000,timeline.entire.count());
+            assertEquals(1,timeline.periods.size());
+            assertEquals(Long.valueOf(1000),timeline.entire.longest);
             assertEquals(10000,data.path.size());
             assertEquals(1,data.sections());
             InspectorRecordingPreview preview=db.index(data);

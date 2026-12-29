@@ -37,6 +37,8 @@ final class InspectorReportSheet {
     private String periodTitle;
     private Long highlightedReceipt;
 
+    void returnToPeriods(Runnable action) { back = action; }
+
     void background(InspectorBackgroundSnapshot task, InspectorBackgroundSnapshot.Period period, String title) {
         this.task = task;
         this.period = period;

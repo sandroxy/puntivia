@@ -17,6 +17,36 @@ import UIKit
     private var lights = [CGGradient]()
     private var backgroundBand, returnLight: CGGradient?
 
+    var openPeriods: ((Int64?) -> Void)? {
+        didSet {
+            if oldValue == nil && openPeriods != nil {
+                addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(open(_:))))
+            }
+        }
+    }
+    var canExplore = false {
+        didSet {
+            guard oldValue != canExplore else { return }
+            accessibilityTraits = canExplore ? .button : []
+            accessibilityHint = canExplore ? t("recording_periods") : nil
+            setNeedsDisplay()
+        }
+    }
+
+    override func accessibilityActivate() -> Bool {
+        guard canExplore, let openPeriods else { return false }
+        openPeriods(nil)
+        return true
+    }
+
+    @objc private func open(_ tap: UITapGestureRecognizer) {
+        guard canExplore, let data = recording.capture else { return }
+        let point = tap.location(in: self)
+        let x = (point.x - 23) / max(1, bounds.width - 46)
+        let time = data.started + Int64(x * CGFloat(max(1, data.frozen - data.started)))
+        openPeriods?(point.y < 54 && fraction >= 0.99 ? time : nil)
+    }
+
     init(_ recording: InspectorRecording, _ t: InspectorText) {
         self.t = t
         self.recording = recording
@@ -238,10 +268,23 @@ import UIKit
             c.setAlpha((fraction-0.45)/0.55)
             let edge = (finalLabels[0] as NSString).size(withAttributes:labelStyle).width
             for (i,label) in finalLabels.enumerated() {
-                let w = (label as NSString).size(withAttributes:labelStyle).width
-                if i == 1 && w+2*edge+16 > width+12 { continue }
+                var style = labelStyle
+                var value = label
+                if i == 1 && canExplore {
+                    style[.font] = UIFont.systemFont(ofSize: 12, weight: .semibold)
+                    style[.foregroundColor] = tintColor
+                    value = label + "  ›"
+                    if (value as NSString).size(withAttributes:style).width+2*edge+16 > width+12 {
+                        value = t("recording_intervals") + "  ›"
+                    }
+                }
+                let w = (value as NSString).size(withAttributes:style).width
+                if i == 1 && w+2*edge+16 > width+12 {
+                    if canExplore { ("›" as NSString).draw(at:CGPoint(x:width/2+3,y:55),withAttributes:style) }
+                    continue
+                }
                 let x = i == 0 ? 0 : i == 2 ? width+12-w : (width+12-w)/2
-                (label as NSString).draw(at:CGPoint(x:x,y:56),withAttributes:labelStyle)
+                (value as NSString).draw(at:CGPoint(x:x,y:56),withAttributes:style)
             }
             c.setAlpha(1)
         }

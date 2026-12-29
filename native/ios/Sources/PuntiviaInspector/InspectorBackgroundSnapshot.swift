@@ -3,7 +3,10 @@ import Foundation
 /// A task and the observation identities visible at the same read boundary.
 /// Times are receipt times in milliseconds, never sample times or playback progress.
 struct InspectorBackgroundSnapshot {
-    enum Phase { case foreground, background, unknown }
+    enum Phase {
+        case foreground, background, unknown, pause, automaticPause, interruption
+        var idle: Bool { self == .pause || self == .automaticPause || self == .interruption }
+    }
     struct Receipt {
         let id: String
         let time: Int64
@@ -21,7 +24,7 @@ struct InspectorBackgroundSnapshot {
 
         init(
             start: Int64, end: Int64, phase: Phase, rows: [Receipt], range: Range<Int>,
-            complete: Bool, interrupted: Bool
+            complete: Bool, interrupted: Bool, breaks: Set<Int> = []
         ) {
             self.start = start
             self.end = end
@@ -29,19 +32,24 @@ struct InspectorBackgroundSnapshot {
             self.range = range
             var used = 0
             var skipped = 0
-            var gap: Int64 = 0
+            var gap: Int64?
             for i in range {
                 if rows[i].category == "accepted" { used += 1 }
                 if rows[i].category == "discarded" { skipped += 1 }
-                if i > range.lowerBound { gap = max(gap, rows[i].time - rows[i - 1].time) }
+                if i > range.lowerBound, !breaks.contains(i) { gap = max(gap ?? 0, rows[i].time - rows[i - 1].time) }
             }
             accepted = used
             discarded = skipped
             failed = range.count - used - skipped
             longest = complete && range.count > 1 ? gap : nil
-            firstWait = complete && !range.isEmpty ? rows[range.lowerBound].time - start : nil
-            lastWait = complete && !range.isEmpty && !interrupted ? end - rows[range.upperBound - 1].time : nil
+            firstWait = complete && !breaks.contains(range.lowerBound) && !range.isEmpty ? rows[range.lowerBound].time - start : nil
+            lastWait = complete && !breaks.contains(range.upperBound) && !range.isEmpty && !interrupted ? end - rows[range.upperBound - 1].time : nil
         }
+    }
+
+    func backgroundIndex(at time: Int64?) -> Int? {
+        guard periods.count > 1, let time else { return nil }
+        return periods.firstIndex { $0.phase == .background && $0.start <= time && time < $0.end }
     }
 
     /// Bin for rendering only. Intervals and counts always use ungrouped receipt identities.
@@ -65,6 +73,66 @@ struct InspectorBackgroundSnapshot {
     let rows: [Receipt]
     let entire: Period
     let periods: [Period]
+
+    /// Within a watch, receipt time wins even if a visibility callback reached the journal first.
+    /// Across watches the journal boundary wins, including a stop and restart in one millisecond.
+    init(_ index: InspectorRecordingIndex, reports: [InspectorTrackReports.Entry], knownVisibility: Bool) {
+        id = index.id.uuidString
+        state = "recording_summary"
+        problem = nil
+        total = reports.count
+        let receipts = reports.map { Receipt(id:$0.id, time:$0.received, category:$0.category) }
+        rows = receipts
+        let edges = index.edges
+        let start = edges.first?.time ?? 0
+        let end = max(edges.last?.time ?? start, receipts.last?.time ?? start)
+        captured = end
+        interrupted = edges.last?.kind != .end && edges.last?.kind != .full
+        complete = true
+        var valid = edges.first?.kind == .open && zip(receipts,receipts.dropFirst()).allSatisfy { $0.time <= $1.time }
+        var parts = [Period]()
+        var first = 0, backgroundCount = 0
+        var duration: Int64 = 0
+        var breaks = Set<Int>()
+        for (i, edge) in edges.enumerated() {
+            let phase: Phase
+            switch edge.kind {
+            case .open, .returnForeground: phase = knownVisibility ? .foreground : .unknown
+            case .enterBackground: phase = .background
+            case .pause: phase = .pause
+            case .background: phase = .automaticPause
+            case .failure: phase = .interruption
+            case .full, .end, .report: continue
+            }
+            if phase.idle { breaks.insert(edge.after) }
+            let next = i+1 < edges.count ? edges[i+1] : nil
+            let right = next?.time ?? end
+            let visibility = next?.kind == .enterBackground || next?.kind == .returnForeground
+            var limit = first
+            if visibility {
+                while limit < receipts.count, receipts[limit].time < right { limit += 1 }
+            } else { limit = next?.after ?? receipts.count }
+            guard right >= edge.time, limit >= first, limit <= receipts.count,
+                  !phase.idle || first == limit,
+                  limit == first || (receipts[first].time >= edge.time && receipts[limit-1].time <= right) else {
+                valid = false
+                break
+            }
+            if right > edge.time || limit > first {
+                let part = Period(start:edge.time,end:right,phase:phase,rows:receipts,range:first..<limit,
+                                  complete:true,interrupted:next == nil)
+                parts.append(part)
+                if phase == .background { duration += part.duration; backgroundCount += part.count }
+            }
+            first = limit
+        }
+        ordered = valid && first == total
+        periods = ordered ? parts : []
+        background = backgroundCount
+        backgroundDuration = ordered && knownVisibility && !interrupted ? duration : nil
+        entire = Period(start:start,end:max(start,end),phase:.unknown,rows:receipts,range:receipts.indices,
+                        complete:ordered,interrupted:interrupted,breaks:breaks)
+    }
 
     init(_ run: InspectorBackgroundTask.Run, captured: Int64, rows: [Receipt]) {
         self.captured = captured

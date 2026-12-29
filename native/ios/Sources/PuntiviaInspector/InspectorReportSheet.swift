@@ -37,6 +37,7 @@ import SwiftUI
         let title: String
     }
     var background: Background?
+    var returnToPeriods: (() -> Void)?
 
 
     @State private var tracing = false
@@ -71,7 +72,7 @@ import SwiftUI
         return browsing ? -(scope.lowerBound + page * InspectorTrackReports.pageSize) : 0
     }
     private var navigateBack: (() -> Void)? {
-        if current == nil && !tracing { return nil }
+        if current == nil && !tracing { return returnToPeriods }
         return { back() }
     }
 

@@ -34,7 +34,7 @@ struct InspectorBackgroundTimeline {
         let time: Int64
         let category: String
     }
-    private var recent: [Mark] = []
+    private(set) var recent: [Mark] = []
     private var from: Int64
     private var newest: Int64
     init(start: Int64) {

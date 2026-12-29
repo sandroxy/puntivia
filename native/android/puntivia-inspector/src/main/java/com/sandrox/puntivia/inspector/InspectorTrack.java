@@ -98,7 +98,7 @@ final class InspectorTrack {
                     // A non-playable singleton between segments rules out a direct connector.
                     boolean gap = previousIndex >= 0 && index == previousIndex + 1
                             && k == heads.get(index) && gaps.contains(index);
-                    measuredStops.add(new Stop(sample.coordinate, sample.sampledAtMs, elapsed, count, fix, k, gap));
+                    measuredStops.add(new Stop(sample.coordinate, sample.sampledAtMs, elapsed, count, fix, k + (recording==null ? 0 : recording.vertexBase), gap));
                 }
                 previousIndex = index;
                 previous = sample.sampledAtMs;
@@ -141,6 +141,19 @@ final class InspectorTrack {
         final String source, nativeCode, building, floor;
         final Double accuracy;
         final Link link;
+
+        Fix(Fix fix, int first) {
+            report = fix.report - first;
+            point = fix.point;
+            sampled = fix.sampled;
+            received = fix.received;
+            link = fix.link;
+            source = fix.source;
+            nativeCode = fix.nativeCode;
+            building = fix.building;
+            floor = fix.floor;
+            accuracy = fix.accuracy;
+        }
 
         Fix(Map<String,String> f, long received, Link link, int report) {
             this.report = report;
@@ -302,6 +315,20 @@ final class InspectorTrack {
                 }
             }
             return count;
+        }
+
+        // Re-evaluate continuity without outside neighbours. The map still owns the full vertex array.
+        InspectorTrack slice(int first, int limit, InspectorRecordingIndex recording) {
+            Reader selected = new Reader(capacity);
+            selected.entries.addAll(entries.subList(first,limit));
+            int base = 0;
+            for (Fix fix : fixes) {
+                if (fix.report <= first) { base++; continue; }
+                if (fix.report > limit) break;
+                if (fix.sampled == null) selected.receiptTimeline = true;
+                selected.fixes.add(new Fix(fix,first));
+            }
+            return selected.finish(recording.slice(first,limit,base));
         }
 
         InspectorTrack finish() { return finish(null); }

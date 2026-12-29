@@ -159,6 +159,8 @@ final class InspectorBackgroundDistribution extends View {
                 line(c, a, 8, b, 8, 1, rim);
                 edge(c, a);
                 edge(c, b);
+            } else if (p.phase.idle()) {
+                pause(c, a, b, 8, 62);
             } else if (p.phase == Phase.UNKNOWN) hatch(c, a, b, 8);
         }
         if (!data.complete) hatch(c, 0, width, 8);
@@ -176,6 +178,7 @@ final class InspectorBackgroundDistribution extends View {
             for (Period p : data.periods) {
                 float a = x(p.start), b = x(p.end);
                 if (p.phase == Phase.BACKGROUND) miniatureBand(c, a, b, mid * 2 - 3);
+                if (p.phase.idle()) pause(c, a, b, 3, mid * 2 - 6);
                 if (p.phase == Phase.UNKNOWN) hatch(c, a, b, 3);
             }
         } else if (compact.phase == Phase.BACKGROUND) miniatureBand(c, 0, width, mid * 2 - 3);
@@ -225,6 +228,7 @@ final class InspectorBackgroundDistribution extends View {
         end(c, a, color);
         end(c, b, color);
         gradient(c, left, y, right, y + 64, color, 41, 0);
+        if (part.phase.idle()) pause(c, left, right, y, 64);
         if (!data.complete || part.phase == Phase.UNKNOWN) hatch(c, left, right, y);
         ruler(c, lower, left, right - left, y + 32, 1);
         c.restore();
@@ -233,6 +237,16 @@ final class InspectorBackgroundDistribution extends View {
     private void end(Canvas c, float edge, int color) {
         line(c, edge, 9, edge, 70, .8f, alpha(color, 173));
         dot(c, edge, 70, 2.3f, color);
+    }
+
+    private void pause(Canvas c, float a, float b, float y, float h) {
+        paint.setColor(alpha(ui.sub,26));
+        c.drawRoundRect(a, y, b, y+h, 3, 3, paint);
+        if (b - a >= 10) {
+            float x=(a+b)/2, mid=y+h/2;
+            line(c,x-2,mid-5,x-2,mid+5,1.8f,alpha(ui.sub,198));
+            line(c,x+2,mid-5,x+2,mid+5,1.8f,alpha(ui.sub,198));
+        }
     }
 
     private void hatch(Canvas c, float a, float b, float y) {

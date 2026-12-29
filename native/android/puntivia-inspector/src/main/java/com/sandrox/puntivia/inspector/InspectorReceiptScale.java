@@ -4,6 +4,7 @@ import android.graphics.*;
 import android.animation.ValueAnimator;
 import java.text.SimpleDateFormat;
 import java.util.*;
+import android.view.MotionEvent;
 import android.view.View;
 import static com.sandrox.puntivia.inspector.R.string.*;
 
@@ -27,8 +28,51 @@ final class InspectorReceiptScale extends View implements Runnable {
     private ValueAnimator transition;
     private float fraction;
 
+    private Long tapped;
+    private float downX, downY;
+    private boolean cancelled;
+    private final int touchSlop;
+
+    // View owns the click, including keyboard activation. Only a tap inside the plot supplies a time.
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            cancelled = false;
+            tapped = null;
+            downX = event.getX();
+            downY = event.getY();
+        } else if (cancelled) {
+            return false;
+        } else if (action == MotionEvent.ACTION_CANCEL) {
+            tapped = null;
+        } else if (isClickable()) {
+            if (event.getPointerCount() > 1 || Math.abs(event.getX()-downX) > touchSlop
+                    || Math.abs(event.getY()-downY) > touchSlop) {
+                // Cancel the pending press without turning a swipe into an interval selection.
+                cancelled = true;
+                int original = event.getAction();
+                event.setAction(MotionEvent.ACTION_CANCEL);
+                try { return super.dispatchTouchEvent(event); }
+                finally { event.setAction(original); }
+            }
+            if (action == MotionEvent.ACTION_UP && event.getY() < 54*d && fraction >= 0.99f) {
+                InspectorRecording.Capture capture = recording.capture;
+                double x = (event.getX() - 23*d) / Math.max(1, getWidth() - 46*d);
+                tapped = capture.started + (long)(x * Math.max(1, capture.frozen - capture.started));
+            }
+        }
+        return super.dispatchTouchEvent(event);
+    }
+
+    Long consumeTime() {
+        Long time = tapped;
+        tapped = null;
+        return time;
+    }
+
     InspectorReceiptScale(InspectorViews u, InspectorRecording recording) {
         super(u.context);
+        touchSlop = android.view.ViewConfiguration.get(u.context).getScaledTouchSlop();
         this.u = u;
         this.recording = recording;
         d = getResources().getDisplayMetrics().density;
@@ -191,6 +235,22 @@ final class InspectorReceiptScale extends View implements Runnable {
             paint.setAlpha(Math.min(255,(int)(paint.getAlpha()*(fraction-.45f)/.55f)));
             float edge=paint.measureText(summary[0]);
             for (int i=0;i<3;i++) {
+                if (i == 1 && isClickable()) {
+                    int color = paint.getColor();
+                    paint.setColor(u.accent);
+                    paint.setAlpha(color >>> 24);
+                    paint.setTextAlign(Paint.Align.CENTER);
+                    paint.setTextSize(12*d);
+                    paint.setFakeBoldText(true);
+                    String label = summary[1] + "  ›";
+                    if (paint.measureText(label)+2*edge+16*d > w+12*d) label = u.s(pv_recording_intervals)+"  ›";
+                    if (paint.measureText(label)+2*edge+16*d > w+12*d) label = "›";
+                    c.drawText(label,w/2+6*d,67*d,paint);
+                    paint.setFakeBoldText(false);
+                    paint.setTextSize(10.5f*d);
+                    paint.setColor(color);
+                    continue;
+                }
                 if (i==1 && paint.measureText(summary[1])+2*edge+16*d > w+12*d) continue;
                 paint.setTextAlign(i==0 ? Paint.Align.LEFT : i==2 ? Paint.Align.RIGHT : Paint.Align.CENTER);
                 c.drawText(summary[i],i==0 ? 0 : i==2 ? w+12*d : w/2+6*d,67*d,paint);

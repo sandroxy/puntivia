@@ -3,8 +3,31 @@ import SwiftUI
 @MainActor struct InspectorBackgroundDetail: View {
     typealias UI = InspectorToolComponents
     typealias Snapshot = InspectorBackgroundSnapshot
-    let screen: InspectorToolsScreen
-    let id: String
+    private let screen: InspectorToolsScreen?
+    private let id: String
+    private let t: InspectorText
+    private let archive: Archive?
+    private struct Archive {
+        weak var summary: InspectorRecordingScreen?
+        let data: Snapshot
+        let initial: Int?
+    }
+
+    init(screen: InspectorToolsScreen, id: String) {
+        self.screen = screen
+        self.id = id
+        t = screen.t
+        archive = nil
+    }
+
+    init(summary: InspectorRecordingScreen, data: Snapshot, initial: Int?, returning: Bool) {
+        screen = nil
+        id = data.id
+        t = summary.t
+        archive = Archive(summary: summary, data: data, initial: returning ? nil : initial)
+        _selection = State(initialValue: returning ? initial : nil)
+    }
+    @State private var opened = false
     @State private var snapshot: Snapshot?
     @State private var selection: Int?
     @State private var loading = false
@@ -21,27 +44,47 @@ import SwiftUI
 
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.colorScheme) private var scheme
-    private var t: InspectorText { screen.t }
     private var clock: InspectorHistoryText { .init(t: t) }
     private var blue: Color {
         scheme == .dark ? Color(red: 0.60, green: 0.81, blue: 1) : Color(red: 0.18, green: 0.36, blue: 0.56)
     }
 
     var body: some View {
+        if let screen {
+            task(screen)
+        } else if let archive, let summary = archive.summary, let owner = summary.owner, owner.runtime.hasConsent {
+            let close: () -> Void = { [weak summary] in summary?.dismiss(animated: true) }
+            if let reports, let index = reports.track.recording {
+                InspectorReportSheet(track: reports.track, pair: nil, readings: [],
+                                     journal: .recording(owner.recording, index), t: t, close: close,
+                                     reveal: nil, background: reports.header, returnToPeriods: { self.reports = nil })
+            } else {
+                ScrollViewReader { proxy in
+                    InspectorSheet(t: t, title: t("recording_periods"), close: close, tallReading: true) {
+                        Color.clear.frame(height: 1).id(InspectorReadingAnchor.top)
+                        content(archive.data, proxy)
+                    }
+                }
+                .task {
+                    guard !opened, let index = archive.initial else { return }
+                    opened = true
+                    if !reduced { try? await Task.sleep(nanoseconds: 250_000_000) }
+                    if !Task.isCancelled && !touched { select(index) }
+                }
+                .onDisappear { inspection = nil }
+            }
+        }
+    }
+
+    @State private var touched = false
+
+    private func task(_ screen: InspectorToolsScreen) -> some View {
         ScrollViewReader { proxy in
             InspectorReadingView(screen: screen) {
                 if !screen.owner.runtime.hasConsent {
                     UI.row(t("history_consent")).toolPanel()
                 } else if let data = snapshot {
-                    readout(data)
-                    if !data.periods.isEmpty {
-                        UI.section(t("background_periods"), aside: String(data.periods.count))
-                        LazyVStack(spacing: 0) {
-                            ForEach(data.periods.indices, id: \.self) { index in
-                                row(index, data, proxy)
-                            }
-                        }
-                    }
+                    content(data, proxy)
                 } else if let failure {
                     Text(failure).font(UI.font(14)).foregroundColor(UI.color(.pvBad))
                 } else {
@@ -73,7 +116,7 @@ import SwiftUI
     }
 
     private func reload() {
-        guard !loading, screen.owner.runtime.hasConsent else { return }
+        guard let screen, !loading, screen.owner.runtime.hasConsent else { return }
         failure = nil
         snapshot = nil
         select(nil)
@@ -93,6 +136,18 @@ import SwiftUI
         }
     }
 
+    @ViewBuilder private func content(_ data: Snapshot, _ proxy: ScrollViewProxy) -> some View {
+        readout(data)
+        if !data.periods.isEmpty {
+            UI.section(t("background_periods"), aside: String(data.periods.count))
+            LazyVStack(spacing: 0) {
+                ForEach(data.periods.indices, id: \.self) { index in
+                    row(index, data, proxy)
+                }
+            }
+        }
+    }
+
     private func readout(_ data: Snapshot) -> some View {
         let p = selection.map { data.periods[$0] } ?? data.entire
         return VStack(alignment: .leading, spacing: 0) {
@@ -103,11 +158,15 @@ import SwiftUI
                 }.padding(.top, 15)
             }
             scope(data, p).padding(.top, selection == nil ? 0 : 9)
-            HStack(alignment: .top, spacing: 10) {
-                metric("history_accepted", p.accepted)
-                metric("history_discarded", p.discarded)
-                metric("history_error", p.failed)
-            }.padding(.bottom, 12)
+            if p.phase.idle {
+                note("recording_idle_note")
+            } else {
+                HStack(alignment: .top, spacing: 10) {
+                    metric("history_accepted", p.accepted)
+                    metric("history_discarded", p.discarded)
+                    metric("history_error", p.failed)
+                }.padding(.bottom, 12)
+            }
             if !data.complete { note("background_partial") }
             if !data.ordered {
                 note("background_reversed")
@@ -117,7 +176,7 @@ import SwiftUI
                 note("background_unknown")
             }
             if data.interrupted { note("background_until_known") }
-            if p.count == 0 && data.complete { note("background_no_receipts") }
+            if !p.phase.idle && p.count == 0 && data.complete { note("background_no_receipts") }
             if let gap = p.longest {
                 UI.rule
                 UI.fact(t("background_longest_gap"), value: duration(gap))
@@ -169,7 +228,8 @@ import SwiftUI
     }
 
     private func inspect(_ data: Snapshot, _ part: Snapshot.Period, replay: Bool) {
-        guard inspection == nil, screen.owner.runtime.hasConsent else { return }
+        guard inspection == nil, let owner = screen?.owner ?? archive?.summary?.owner,
+              owner.runtime.hasConsent else { return }
         let token = UUID()
         inspection = token
         readError = false
@@ -177,13 +237,15 @@ import SwiftUI
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
             if inspection == token { notice = t("history_loading") }
         }
-        screen.owner.history.backgroundTrack(data, part: part) { [weak screen] result in
+        let finish: @MainActor (Result<InspectorTrack, Error>) -> Void = { [weak owner] result in
             guard inspection == token else { return }
             inspection = nil
             notice = nil
-            guard let screen, screen.owner.runtime.hasConsent, screen.presentedViewController == nil,
-                  screen.viewIfLoaded?.window?.isKeyWindow == true,
-                  screen.navigationController?.topViewController === screen else { return }
+            guard owner?.runtime.hasConsent == true else { return }
+            if let screen {
+                guard screen.presentedViewController == nil, screen.viewIfLoaded?.window?.isKeyWindow == true,
+                      screen.navigationController?.topViewController === screen else { return }
+            } else if archive?.summary?.presentedViewController?.viewIfLoaded?.window == nil { return }
             switch result {
             case .failure(let error):
                 readError = true
@@ -193,7 +255,11 @@ import SwiftUI
                 if track.playback == nil { notice = noPair }
                 if replay {
                     guard let playback = track.playback, let distance = track.distanceMeters else { return }
-                    InspectorTrackPlayer.open(screen, track: track, playback: playback, distance: distance)
+                    if let screen {
+                        InspectorTrackPlayer.open(screen, track: track, playback: playback, distance: distance)
+                    } else {
+                        archive?.summary?.playPeriod(track, data: data, selection: selection)
+                    }
                 } else {
                     let cross = clock.date(data.entire.start) != clock.date(data.entire.end)
                     @MainActor func stamp(_ time: Int64) -> String {
@@ -204,6 +270,13 @@ import SwiftUI
                     reports = Trace(track: track, header: .init(snapshot: data, selection: selection, title: title))
                 }
             }
+        }
+        if let archive {
+            guard let capture = archive.summary?.recording.capture else { inspection = nil; return }
+            let scope = selection == nil ? nil : part
+            owner.recording.access({ try capture.review($0, period: scope) }, then: finish)
+        } else {
+            owner.history.backgroundTrack(data, part: part, completion: finish)
         }
     }
 
@@ -237,7 +310,7 @@ import SwiftUI
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .trailing, spacing: 5) {
                     caption("background_receipts")
-                    (Text(String(data.background)).font(UI.numericSerif(28)).foregroundColor(blue)
+                    (Text(archive != nil && data.backgroundDuration == nil ? "—" : String(data.background)).font(UI.numericSerif(28)).foregroundColor(blue)
                         + Text(" / " + String(data.total)).font(UI.numericSerif(20)).foregroundColor(UI.color(.pvSub)))
                         .lineLimit(1).minimumScaleFactor(0.7)
                 }.frame(maxWidth: .infinity, alignment: .trailing)
@@ -362,12 +435,16 @@ import SwiftUI
         inspection = nil
         notice = nil
         readError = false
+        touched = true
         selection = selection == index ? nil : index
     }
     private func phase(_ p: Snapshot.Period) -> String {
         switch p.phase {
         case .foreground: return t("background_phase_front")
         case .background: return t("background_phase_back")
+        case .pause: return t("recording_phase_pause")
+        case .automaticPause: return t("recording_phase_auto")
+        case .interruption: return t("recording_phase_interruption")
         case .unknown: return t("background_phase_unknown")
         }
     }

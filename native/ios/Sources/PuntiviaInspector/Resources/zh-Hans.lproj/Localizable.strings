@@ -1935,6 +1935,17 @@
 "recording_read_failed" = "无法读取这条轨迹";
 "recording_reports" = "查看回包";
 "recording_replay" = "轨迹回看";
+"recording_periods" = "记录时段";
+"recording_intervals" = "时段";
+"recording_phase_pause" = "手动暂停";
+"recording_phase_auto" = "退到后台暂停";
+"recording_phase_interruption" = "定位中断";
+"recording_idle_note" = "此时段没有记录，暂停和中断时长不计入回包间隔。";
+"recording_tasks" = "当前任务";
+"recording_compact" = "轨迹记录";
+"recording_background_compact" = "后台定位";
+"recording_wait_reports" = "等待首条回包";
+"recording_recent_minute" = "最近 60 秒回包";
 "recording_summary" = "记录摘要";
 "recording_end_body" = "轨迹与回包会保存在本机。结束后无法继续这条记录。";
 "recording_embedded_end" = "结束后无法继续这条记录。结果仅在本次会话内可查看。";

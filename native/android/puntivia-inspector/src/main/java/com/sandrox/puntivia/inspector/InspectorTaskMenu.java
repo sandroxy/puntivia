@@ -79,7 +79,7 @@ final class InspectorTaskMenu {
     private void rule() { layout.line(page,0); }
     private void group() { layout.gap(page,19); rule(); layout.gap(page,16); }
 
-    void home(InspectorRecording recording, Runnable record) {
+    void home(InspectorRecording recording, InspectorBackgroundTask background, Runnable tasks, Runnable record) {
         layout.gap(page,6);
         page.addView(code("PUNTIVIA / FIELDWORK"));
         layout.gap(page,8);
@@ -93,9 +93,9 @@ final class InspectorTaskMenu {
         TextView summary = caption(u.s(pv_fieldwork_summary),11);
         summary.setLineSpacing(u.dp(4),1);
         heading.addView(summary);
-        InspectorRecordingReturn active = new InspectorRecordingReturn(u,recording,InspectorRecordingReturn.Place.TOOLS,null);
+        InspectorRecordingReturn active = new InspectorRecordingReturn(u,recording,InspectorRecordingReturn.Place.TOOLS,null,background);
         heading.addView(active,layout.lp(compact ? 137 : 149,48));
-        layout.tap(active,"toolsRecording",record);
+        layout.tap(active,"toolsRecording",tasks);
         page.addView(heading);
         layout.gap(page,22);
         LinearLayout setup = u.column();
@@ -185,7 +185,7 @@ final class InspectorTaskMenu {
         entry.addView(caption("↗",12),layout.lp(18,-2));
         layout.tap(entry,"recordTrack",record);
         active.onStatus = () -> {
-            summary.setVisibility(recording.hasTask() ? View.GONE : View.VISIBLE);
+            summary.setVisibility(active.shownTask() ? View.GONE : View.VISIBLE);
             hint.setText(recording.state == InspectorRecording.State.READY ? pv_recording_hint :
                     InspectorRecordingScreen.status(recording));
             hint.setTextColor(recording.running() ? u.success : u.sub);

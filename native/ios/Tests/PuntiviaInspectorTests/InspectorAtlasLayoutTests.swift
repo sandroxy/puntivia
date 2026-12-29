@@ -87,7 +87,8 @@ final class InspectorAtlasLayoutTests: XCTestCase {
             let width: CGFloat = t.usesChineseLabels ? 390 : 320
             for dark in [true, false] {
                 let menu = InspectorTaskMenu(t: t, open: { _ in XCTFail("Layout must not navigate") },
-                    recording: InspectorRecording(), record: { XCTFail("Layout must not start recording") })
+                    recording: InspectorRecording(), background: nil, tasks: { XCTFail("Layout must not open tasks") },
+                    record: { XCTFail("Layout must not start recording") })
                 try render(menu, width: width, dark: dark, name: "directory", t: t)
                 let rows = ["fixAccepted","coordinateRejected","providerFailed"].enumerated().map { index, outcome in
                     InspectorHistoryRecord(id: String(index), receivedAtMs: Int64(1700000000000 - 1000 * index),
