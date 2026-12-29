@@ -29,6 +29,34 @@ final class InspectorBackgroundDistribution extends View {
     private float downX, downY;
     private boolean tapping;
     private ValueAnimator animation;
+    private Period compact;
+    private Long highlight;
+    private boolean trace;
+    private float settling;
+
+    /** Keep absolute receipt positions when the interval ruler settles into the report header. */
+    static InspectorBackgroundDistribution miniature(InspectorViews ui, InspectorBackgroundSnapshot data,
+            Period period, boolean trace, Long highlight) {
+        InspectorBackgroundDistribution view = new InspectorBackgroundDistribution(ui, data, null);
+        view.compact = period;
+        view.trace = trace;
+        view.highlight = highlight;
+        view.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return view;
+    }
+
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (!trace) return;
+        animation = ValueAnimator.ofFloat(1, 0);
+        animation.setDuration(highlight == null ? 380 : 640);
+        animation.addUpdateListener(value -> {
+            settling = (float) value.getAnimatedValue();
+            invalidate();
+        });
+        animation.start();
+    }
+
 
     InspectorBackgroundDistribution(InspectorViews ui, InspectorBackgroundSnapshot data, IntConsumer select) {
         super(ui.context);
@@ -39,7 +67,7 @@ final class InspectorBackgroundDistribution extends View {
         used = InspectorBackgroundStrip.acceptedColor(ui);
         skipped = InspectorBackgroundStrip.skippedColor(ui);
         paint.setStrokeCap(Paint.Cap.ROUND);
-        if (data.periods.size() > 1) {
+        if (select != null && data.periods.size() > 1) {
             setOnClickListener(view -> {
                 if (!tapping) return;
                 tapping = false;
@@ -101,13 +129,13 @@ final class InspectorBackgroundDistribution extends View {
     }
 
     @Override protected void onMeasure(int w, int h) {
-        setMeasuredDimension(MeasureSpec.getSize(w), Math.round((77 + 103 * progress) * density));
+        setMeasuredDimension(MeasureSpec.getSize(w), Math.round((compact == null ? 77 + 103 * progress : trace ? 48 : 30) * density));
     }
 
     @Override protected void onSizeChanged(int w, int h, int oldWidth, int oldHeight) {
         if (w == oldWidth && upper != null) return;
         width = Math.max(1, w / density - 10);
-        upper = data.columns(data.entire, (int) (width / 3));
+        upper = data.columns(compact == null ? data.entire : compact, (int) (width / 3));
         if (part != null) lower = data.columns(part, upper.length);
     }
 
@@ -119,6 +147,11 @@ final class InspectorBackgroundDistribution extends View {
         c.save();
         c.scale(density, density);
         c.translate(5, 0);
+        if (compact != null) {
+            drawMiniature(c);
+            c.restore();
+            return;
+        }
         for (Period p : data.periods) {
             float a = x(p.start), b = x(p.end);
             if (p.phase == Phase.BACKGROUND) {
@@ -129,9 +162,37 @@ final class InspectorBackgroundDistribution extends View {
             } else if (p.phase == Phase.UNKNOWN) hatch(c, a, b, 8);
         }
         if (!data.complete) hatch(c, 0, width, 8);
-        ruler(c, upper, 0, width, 40);
+        ruler(c, upper, 0, width, 40, 1);
         if (part != null && progress > 0) expansion(c);
         c.restore();
+    }
+
+    private void drawMiniature(Canvas c) {
+        float mid = trace ? 24 : 15;
+        float span = mid - 3;
+        c.save();
+        c.clipRect(-4, 0, width + 4, mid * 2);
+        if (compact == data.entire) {
+            for (Period p : data.periods) {
+                float a = x(p.start), b = x(p.end);
+                if (p.phase == Phase.BACKGROUND) miniatureBand(c, a, b, mid * 2 - 3);
+                if (p.phase == Phase.UNKNOWN) hatch(c, a, b, 3);
+            }
+        } else if (compact.phase == Phase.BACKGROUND) miniatureBand(c, 0, width, mid * 2 - 3);
+        if (!data.complete || (compact != data.entire && compact.phase == Phase.UNKNOWN)) hatch(c, 0, width, 3);
+        if (highlight != null) {
+            float x = width * (highlight - compact.start) / Math.max(1, compact.duration());
+            line(c, x, 3, x, mid * 2 - 3, 1, alpha(ui.ink, 140));
+            dot(c, x, mid, 4 + 5 * settling, alpha(used, 46 + (int) (46 * settling)));
+            dot(c, x, mid, 2.4f, ui.ink);
+        }
+        c.restore();
+        ruler(c, upper, 0, width, mid, (span - 2) / 25 + .16f * settling);
+    }
+
+    private void miniatureBand(Canvas c, float a, float b, float bottom) {
+        gradient(c, a, 3, b, bottom, rim, 70, 5);
+        line(c, a, 3, b, 3, 1, alpha(rim, 210));
     }
 
     private void edge(Canvas c, float x) {
@@ -165,7 +226,7 @@ final class InspectorBackgroundDistribution extends View {
         end(c, b, color);
         gradient(c, left, y, right, y + 64, color, 41, 0);
         if (!data.complete || part.phase == Phase.UNKNOWN) hatch(c, left, right, y);
-        ruler(c, lower, left, right - left, y + 32);
+        ruler(c, lower, left, right - left, y + 32, 1);
         c.restore();
     }
 
@@ -182,8 +243,8 @@ final class InspectorBackgroundDistribution extends View {
         c.restore();
     }
 
-    private void ruler(Canvas c, Column[] columns, float left, float span, float y) {
-        for (int i = 0; i <= 40; i++) {
+    private void ruler(Canvas c, Column[] columns, float left, float span, float y, float scale) {
+        if (compact == null) for (int i = 0; i <= 40; i++) {
             float x = left + span * i / 40;
             if (i % 10 == 0) {
                 for (int j = -3; j <= 3; j++) dot(c, x, y + j * 8, .72f, alpha(ui.sub, 92));
@@ -194,12 +255,12 @@ final class InspectorBackgroundDistribution extends View {
             float x = left + span * i / (columns.length - 1);
             Column col = columns[i];
             if (col.accepted > 0) {
-                float top = y - 15 - Math.min(4, col.accepted - 1) * 2;
+                float top = y - (15 + Math.min(4, col.accepted - 1) * 2) * scale;
                 line(c, x, y - 1, x, top, 1.45f, used);
-                dot(c, x, top, 1.95f, used);
+                dot(c, x, top, 1 + .95f * scale, used);
             }
             if (col.discarded > 0)
-                line(c, x, y + 1, x, y + 13 + Math.min(4, col.discarded - 1) * 2, 1.65f, skipped);
+                line(c, x, y + 1, x, y + (13 + Math.min(4, col.discarded - 1) * 2) * scale, 1.65f, skipped);
             if (col.errors > 0) {
                 line(c, x - 2.7f, y - 2.7f, x + 2.7f, y + 2.7f, 1.7f, ui.bad);
                 line(c, x - 2.7f, y + 2.7f, x + 2.7f, y - 2.7f, 1.7f, ui.bad);

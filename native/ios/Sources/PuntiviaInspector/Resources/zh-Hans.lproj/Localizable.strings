@@ -1174,6 +1174,16 @@
 "background_until_known" = "只显示到最后一次有记录的时刻。";
 "background_distribution" = "回包分布";
 "background_interval" = "后台时段";
+"background_reports" = "查看回包 · %d";
+"background_replay" = "回看全程";
+"background_replay_part" = "回看本段";
+"background_changed" = "部分回包已不在历史记录中，请刷新任务详情。";
+"background_no_pair" = "没有可连续回看的两个定位点。";
+"background_no_pair_part" = "本段没有可连续回看的两个定位点，可返回全程查看。";
+"background_no_retained" = "没有留存的回包明细";
+"background_partial_short" = "仅显示留存的回包";
+"background_reports_order" = "按接收顺序排列，序号从本段第一条留存回包算起。";
+"background_unavailable" = "无法还原时间分布";
 "background_observation_hint" = "刻线按接收时间显示最近一分钟的回包，计数涵盖整次任务。后台可能没有回包。记录按历史页规则保留，强制退出后需重新开启。";
 "offline_entry_hint" = "按城市下载、更新和管理离线底图";
 "offline_scope" = "下载后地图会自动使用本地底图。地点检索和路线规划仍需网络；离开本页不取消下载，后台下载受系统限制。";

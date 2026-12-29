@@ -32,6 +32,17 @@ final class InspectorReportSheet {
     private boolean entire;
     private int focusTitle=pv_track_report_pair;
     private int page;
+    private InspectorBackgroundSnapshot task;
+    private InspectorBackgroundSnapshot.Period period;
+    private String periodTitle;
+    private Long highlightedReceipt;
+
+    void background(InspectorBackgroundSnapshot task, InspectorBackgroundSnapshot.Period period, String title) {
+        this.task = task;
+        this.period = period;
+        periodTitle = title;
+        timeline();
+    }
 
     InspectorReportSheet(PuntiviaInspectorActivity host,InspectorTrack track,InspectorSheet sheet,IntConsumer reveal) {
         this.host = host;
@@ -129,6 +140,7 @@ final class InspectorReportSheet {
 
     private void turn(int index) {
         page = index;
+        highlightedReceipt = null;
         opened.clear();
         timeline();
     }
@@ -153,7 +165,24 @@ final class InspectorReportSheet {
             InspectorActionButton.style(change,u,false,false,10,InspectorActionButton.Elevation.NAVIGATION);
             top.addView(change);
         }
-        sheet.content.addView(top);
+        if (task == null) {
+            sheet.content.addView(top);
+        } else {
+            TextView caption = label(periodTitle, 13, etch, true);
+            caption.setTag("puntivia.backgroundReportScope");
+            caption.setFontFeatureSettings("tnum");
+            sheet.content.addView(caption);
+            if (task.ordered && period.duration() > 0) {
+                InspectorBackgroundDistribution strip = InspectorBackgroundDistribution.miniature(
+                        u, task, period, true, highlightedReceipt);
+                strip.setTag("puntivia.backgroundReportStrip");
+                LinearLayout.LayoutParams bounds = new LinearLayout.LayoutParams(-1, -2);
+                bounds.topMargin = u.dp(8);
+                bounds.bottomMargin = u.dp(9);
+                sheet.content.addView(strip, bounds);
+            }
+            if (!task.complete) line(u.s(pv_background_partial_short), 12, u.sub, false);
+        }
         LinearLayout stats = u.row();
         stats.setGravity(Gravity.TOP);
         if (focus != null && !entire && focus.count()>1) {
@@ -164,7 +193,7 @@ final class InspectorReportSheet {
             Counts counts = reports.counts(scope);
             stat(stats,pv_history_accepted,String.valueOf(counts.accepted));
             stat(stats,pv_history_discarded,String.valueOf(counts.discarded));
-            stat(stats,pv_track_report_failure,String.valueOf(counts.failed));
+            stat(stats, task == null ? pv_track_report_failure : pv_history_error, String.valueOf(counts.failed));
         }
         stats.setPadding(0,0,0,u.dp(14));
         sheet.content.addView(stats);
@@ -185,7 +214,7 @@ final class InspectorReportSheet {
             if (group.count()==1 || opened.contains(group.first))
                 for (int n=group.first;n<=group.last;n++) row(n,dates);
         }
-        line(u.s(pv_track_report_notice),12,u.sub,false);
+        line(u.s(task != null && period != task.entire ? pv_background_reports_order : pv_track_report_notice),12,u.sub,false);
         if (scope.count()>PAGE_SIZE) pager("trackReportFooter");
     }
 
@@ -197,6 +226,8 @@ final class InspectorReportSheet {
         LinearLayout column = u.column();
         column.addView(label(u.s(name),12,u.sub,false));
         TextView figure = value==null ? label(u.s(pv_track_report_missing),15,u.sub,true) : label(value,23,u.ink,false);
+        String key = u.context.getResources().getResourceEntryName(name);
+        figure.setTag("puntivia.trackReportMetric." + key.substring("pv_".length()));
         figure.setPadding(0,u.dp(4),u.dp(4),0);
         if (value==null) {
             figure.setMinimumHeight(u.dp(30));
@@ -281,6 +312,7 @@ final class InspectorReportSheet {
         item.setOnClickListener(v -> {
             int offset = sheet.readingOffset();
             new InspectorReportDetail(host,sheet,reports,n,history).show(n,status,summary,color,reports.stop(n),reveal,() -> {
+                highlightedReceipt = entry.received;
                 timeline();
                 sheet.restoreReading(offset);
             });

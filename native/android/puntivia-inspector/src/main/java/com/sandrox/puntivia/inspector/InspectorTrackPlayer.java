@@ -56,7 +56,8 @@ final class InspectorTrackPlayer implements Runnable {
         final boolean estimated, following;
 
         Session(InspectorTrackPlayer player) {
-            origin=player.summary==null ? new InspectorTools.RequestPath(player.host.tools) : null;
+            origin = player.summary == null && player.host.tools.page != InspectorTools.Page.BACKGROUND_DETAIL
+                    ? new InspectorTools.RequestPath(player.host.tools) : null;
             focus=player.analysis.selection();
             processing=player.comparison==null ? null : new InspectorTrackComparison.Selection(player.comparison);
             camera=player.surface.camera();
@@ -71,6 +72,9 @@ final class InspectorTrackPlayer implements Runnable {
             if (origin!=null) {
                 origin.restore(host.tools);
                 open(host,focus.track,this);
+            } else if (host.tools.page == InspectorTools.Page.BACKGROUND_DETAIL && host.recordingScreen == null) {
+                // The retained background reading already restored its own page and selected interval.
+                open(host, focus.track, this);
             } else if (host.recordingScreen!=null) {
                 host.recordingScreen.presentReview(focus.track,this);
             }
@@ -316,6 +320,7 @@ final class InspectorTrackPlayer implements Runnable {
         if (session==null) {
             sample(0);
             if (summary!=null) summary.transition(frame,panel,ruler,track.reports.at(track.stops.get(0).report).received);
+            else if (host.tools.page == InspectorTools.Page.BACKGROUND_DETAIL) ruler.markArrival();
             return;
         }
         // Never advance through a gap or collapse equal timestamps while restoring a paused reading.

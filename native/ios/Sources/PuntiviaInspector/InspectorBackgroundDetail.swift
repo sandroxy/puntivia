@@ -9,6 +9,16 @@ import SwiftUI
     @State private var selection: Int?
     @State private var loading = false
     @State private var failure: String?
+    @State private var inspection: UUID?
+    @State private var reports: Trace?
+    @State private var notice: String?
+    @State private var readError = false
+    private struct Trace: Identifiable {
+        let id = UUID()
+        let track: InspectorTrack
+        let header: InspectorReportSheet.Background
+    }
+
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.colorScheme) private var scheme
     private var t: InspectorText { screen.t }
@@ -53,13 +63,20 @@ import SwiftUI
                 }
             }
         }.onAppear { if snapshot == nil && !loading { reload() } }
+        .onDisappear { inspection = nil }
+        .sheet(item: $reports) { trace in
+            if screen.owner.runtime.hasConsent {
+                InspectorReportSheet(track: trace.track, pair: nil, readings: [], journal: .history(screen.owner.history),
+                                     t: t, close: { reports = nil }, reveal: nil, background: trace.header)
+            }
+        }
     }
 
     private func reload() {
         guard !loading, screen.owner.runtime.hasConsent else { return }
         failure = nil
         snapshot = nil
-        selection = nil
+        select(nil)
         guard let run = screen.owner.backgroundTask.runs.first(where: { $0.id == id }) else {
             failure = t("background_not_found")
             return
@@ -113,7 +130,81 @@ import SwiftUI
                 UI.rule
                 UI.fact(t("background_last_wait"), value: duration(tail))
             }
+            if p.count > 0 {
+                investigations(data, p)
+            } else if !data.complete {
+                note("background_no_retained")
+            }
         }.frame(maxWidth: .infinity, alignment: .leading).inspectorReadingFace()
+    }
+
+    private var noPair: String { t(selection == nil ? "background_no_pair" : "background_no_pair_part") }
+
+    @ViewBuilder private func investigations(_ data: Snapshot, _ part: Snapshot.Period) -> some View {
+        UI.rule
+        HStack(spacing: 8) {
+            Button { inspect(data, part, replay: false) } label: {
+                action(String(format: t("background_reports"), part.count), replay: false)
+            }.accessibilityIdentifier("puntivia.backgroundReports")
+            if part.accepted >= 2 {
+                Button { inspect(data, part, replay: true) } label: {
+                    action(t(selection == nil ? "background_replay" : "background_replay_part"), replay: true)
+                }.accessibilityIdentifier("puntivia.backgroundReplay")
+            }
+        }.buttonStyle(InspectorPressStyle()).padding(.top, 12)
+        if let text = notice ?? (part.accepted < 2 ? noPair : nil) {
+            Text(text).font(UI.font(12)).foregroundColor(UI.color(readError ? .pvBad : .pvSub))
+                .fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+                .accessibilityIdentifier("puntivia.backgroundNotice")
+        }
+    }
+
+    private func action(_ label: String, replay: Bool) -> some View {
+        HStack(spacing: 7) {
+            if replay { Image(systemName: "play.fill").font(.system(size: 12)).accessibilityHidden(true) }
+            Text(label).font(UI.font(14, .semibold)).fixedSize(horizontal: false, vertical: true)
+        }.padding(.horizontal, 10).padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .modifier(InspectorButtonSurface(elevation: .onFace))
+    }
+
+    private func inspect(_ data: Snapshot, _ part: Snapshot.Period, replay: Bool) {
+        guard inspection == nil, screen.owner.runtime.hasConsent else { return }
+        let token = UUID()
+        inspection = token
+        readError = false
+        notice = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
+            if inspection == token { notice = t("history_loading") }
+        }
+        screen.owner.history.backgroundTrack(data, part: part) { [weak screen] result in
+            guard inspection == token else { return }
+            inspection = nil
+            notice = nil
+            guard let screen, screen.owner.runtime.hasConsent, screen.presentedViewController == nil,
+                  screen.viewIfLoaded?.window?.isKeyWindow == true,
+                  screen.navigationController?.topViewController === screen else { return }
+            switch result {
+            case .failure(let error):
+                readError = true
+                notice = error is InspectorHistoryDatabase.ReceiptsChanged
+                    ? t("background_changed") : t("history_storage_failed") + " · " + InspectorHistory.describe(error)
+            case .success(let track):
+                if track.playback == nil { notice = noPair }
+                if replay {
+                    guard let playback = track.playback, let distance = track.distanceMeters else { return }
+                    InspectorTrackPlayer.open(screen, track: track, playback: playback, distance: distance)
+                } else {
+                    let cross = clock.date(data.entire.start) != clock.date(data.entire.end)
+                    @MainActor func stamp(_ time: Int64) -> String {
+                        (cross ? clock.date(time) + " " : "") + clock.readingTime(time, precise: true)
+                    }
+                    let title = (selection == nil ? t("background_all") : phase(part)) + "  ·  "
+                        + stamp(part.start) + " – " + stamp(part.end)
+                    reports = Trace(track: track, header: .init(snapshot: data, selection: selection, title: title))
+                }
+            }
+        }
     }
 
     private func header(_ data: Snapshot) -> some View {
@@ -268,6 +359,9 @@ import SwiftUI
     }
 
     private func select(_ index: Int?) {
+        inspection = nil
+        notice = nil
+        readError = false
         selection = selection == index ? nil : index
     }
     private func phase(_ p: Snapshot.Period) -> String {

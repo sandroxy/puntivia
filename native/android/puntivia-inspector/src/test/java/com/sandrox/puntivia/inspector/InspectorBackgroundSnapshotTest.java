@@ -139,4 +139,46 @@ public final class InspectorBackgroundSnapshotTest {
             assertTrue(db.backgroundSnapshot(run, 8 * 86400000L).rows.isEmpty());
         }
     }
+
+    @Test public void selectedReceiptsKeepTiesAndDiscardedRowsWithoutBorrowingPlayableNeighbors() throws Exception {
+        try (InspectorHistoryDatabase db = new InspectorHistoryDatabase(null)) {
+            InspectorBackgroundTask.Run other = new InspectorBackgroundTask.Run();
+            long[] times = {999, 1000, 1000, 1001, 1800000};
+            List<InspectorHistoryDatabase.Record> entries = new ArrayList<>();
+            for (int i = 0; i < times.length; i++) {
+                String outcome = i == 2 ? "sampleOutOfOrder" : "fixAccepted";
+                run.receive(times[i], outcome);
+                Map<String, String> fields = new HashMap<>();
+                fields.put("backgroundTaskID", run.id);
+                fields.put("sequence", String.valueOf(i + 1));
+                fields.put("session", "s");
+                fields.put("attempt", "1");
+                fields.put("coordinateSystem", "wgs84");
+                fields.put("latitude", "31");
+                fields.put("longitude", "121");
+                entries.add(new InspectorHistoryDatabase.Record("p"+i, times[i], outcome, fields,
+                        Collections.emptyMap(), Collections.emptyMap()));
+                if (i == 1) entries.add(new InspectorHistoryDatabase.Record("concurrent", times[i], outcome,
+                        Collections.singletonMap("backgroundTaskID", other.id), Collections.emptyMap(), Collections.emptyMap()));
+            }
+            db.append(entries, 1800000);
+            Map<String, InspectorBackgroundSnapshot> archive = db.backgroundSnapshots(Arrays.asList(run, other), 1800000);
+            assertEquals(1, archive.get(other.id).rows.size());
+            InspectorBackgroundSnapshot data = archive.get(run.id);
+            db.append(Collections.singletonList(new InspectorHistoryDatabase.Record("late", 1800000, "providerUnavailable",
+                    Collections.singletonMap("backgroundTaskID", run.id), Collections.emptyMap(), Collections.emptyMap())), 1800000);
+            InspectorTrack local = db.backgroundTrack(data, data.periods.get(1), 1800000);
+            assertEquals(3, local.retained);
+            assertEquals("p2", local.reports.at(2).id);
+            assertEquals(2, local.measured);
+            assertTrue(local.singlePlace);
+            assertEquals(1, local.playback.durationMs);
+            assertNull(db.backgroundTrack(data, data.periods.get(0), 1800000).playback);
+            InspectorTrack whole = db.backgroundTrack(data, data.entire, 1800000);
+            assertEquals(5, whole.retained);
+            assertEquals(1, whole.sections);
+            assertThrows(InspectorHistoryDatabase.ReceiptsChanged.class,
+                    () -> db.backgroundTrack(data, data.entire, 7 * 86400000L + 1000));
+        }
+    }
 }

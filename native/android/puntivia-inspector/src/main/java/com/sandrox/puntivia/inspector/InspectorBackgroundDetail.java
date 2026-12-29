@@ -225,6 +225,7 @@ final class InspectorBackgroundDetail {
     }
 
     private void choose(int index) {
+        generation++;
         int old = selected;
         selected = old == index ? -1 : index;
         if (plot != null) plot.focus(selected < 0 ? null : data.periods.get(selected), true);
@@ -296,6 +297,76 @@ final class InspectorBackgroundDetail {
         fact(pv_background_longest_gap, part.longest);
         fact(pv_background_first_wait, part.firstWait);
         fact(pv_background_last_wait, part.lastWait);
+        if (part.count() > 0) investigations(part);
+        else if (!data.complete) note(pv_background_no_retained);
+    }
+
+    private void investigations(Period part) {
+        boolean all = part == data.entire;
+        int unavailable = all ? pv_background_no_pair : pv_background_no_pair_part;
+        layout.line(summary, 0);
+        layout.gap(summary, 12);
+        LinearLayout actions = ui.row();
+        TextView message = layout.text("", 12, ui.sub, false);
+        message.setTag("puntivia.backgroundNotice");
+        message.setVisibility(View.GONE);
+        TextView reports = layout.button(actions, pv_track_inspect_reports, "backgroundReports", 0,
+                () -> inspect(part, false, actions, message), true);
+        reports.setText(ui.s(pv_background_reports, part.count()));
+        InspectorActionButton.style(reports, ui, false, false, 10, InspectorActionButton.Elevation.ON_FACE);
+        if (part.accepted >= 2) {
+            actions.addView(new View(ui.context), layout.lp(8, 1));
+            TextView replay = layout.button(actions, all ? pv_background_replay : pv_background_replay_part,
+                    "backgroundReplay", R.drawable.pv_track_play, () -> inspect(part, true, actions, message), true);
+            InspectorActionButton.style(replay, ui, false, false, 10, InspectorActionButton.Elevation.ON_FACE);
+        } else {
+            message.setText(ui.s(unavailable));
+            message.setVisibility(View.VISIBLE);
+        }
+        summary.addView(actions);
+        message.setPadding(0, ui.dp(8), 0, 0);
+        summary.addView(message);
+    }
+
+    private void inspect(Period part, boolean replay, LinearLayout actions, TextView message) {
+        if (!host.runtime.hasConsent() || !actions.isEnabled()) return;
+        int ticket = ++generation;
+        actions.setEnabled(false);
+        Runnable pending = () -> {
+            if (generation != ticket) return;
+            message.setTextColor(ui.sub);
+            message.setText(pv_history_loading);
+            message.setVisibility(View.VISIBLE);
+        };
+        message.postDelayed(pending, 180);
+        host.history.backgroundTrack(data, part, (track, error) -> {
+            message.removeCallbacks(pending);
+            if (ticket != generation || host.isDestroyed()) return;
+            actions.setEnabled(true);
+            if (!host.runtime.hasConsent()) { checkConsent(); return; }
+            message.setTextColor(error == null ? ui.sub : ui.bad);
+            boolean all = part == data.entire;
+            if (error != null) {
+                message.setText(error instanceof InspectorHistoryDatabase.ReceiptsChanged ? ui.s(pv_background_changed)
+                        : ui.s(pv_history_storage_failed) + " · " + InspectorHistory.describe(error));
+                message.setVisibility(View.VISIBLE);
+                return;
+            }
+            message.setText(all ? pv_background_no_pair : pv_background_no_pair_part);
+            message.setVisibility(track.playback == null ? View.VISIBLE : View.GONE);
+            if (!actions.isAttachedToWindow() || !actions.hasWindowFocus() || !host.isInspectorForeground()
+                    || host.isFinishing() || host.trackPlayer != null) return;
+            if (replay) {
+                if (track.playback != null) InspectorTrackPlayer.open(host, track);
+            } else {
+                InspectorSheet sheet = new InspectorSheet(ui, ui.s(pv_track_reports));
+                String label = (all ? ui.s(pv_background_all) : phase(part)) + "  ·  " + range(part, true);
+                new InspectorReportSheet(host, track, sheet, null).background(data, part, label);
+                com.sandrox.puntivia.location.Subscription withdrawal = host.runtime.onConsentWithdrawn(sheet.dialog::dismiss);
+                sheet.onDismiss(withdrawal::close);
+                sheet.show();
+            }
+        });
     }
 
     private void metric(LinearLayout row, int key, String id, int n) {

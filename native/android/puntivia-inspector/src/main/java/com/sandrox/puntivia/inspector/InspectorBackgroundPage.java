@@ -218,32 +218,76 @@ final class InspectorBackgroundPage {
                           : run.problem;
         error.setText(problem);
         error.setVisibility(problem == null ? View.GONE : View.VISIBLE);
-        String signature = "";
-        for (int i = 1; i < state.runs.size(); i++)
-            signature += state.runs.get(i).id;
-        if (!signature.equals(previousSignature)) {
-            previousSignature = signature;
-            previous.removeAllViews();
-            if (state.runs.size() > 1) {
-                layout.section(previous, s(pv_background_previous), "");
-                LinearLayout rows = layout.panel(previous);
-                for (int i = 1; i < state.runs.size(); i++) {
-                    InspectorBackgroundTask.Run item = state.runs.get(i);
-                    InspectorToolLayout.Row row = layout.row(rows, "backgroundRun." + item.id,
-                            clock.date(item.started, false) + " " + clock.readingTime(item.started, false),
-                            counts(item), 0, () -> tools.openBackgroundHistory(item));
-                    row.status(s(label(item.state)));
-                    ImageView detail = layout.u.icon(R.drawable.pv_pulse, layout.u.ink);
-                    detail.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-                    detail.setContentDescription(s(pv_background_detail) + " · " + clock(item.started));
-                    layout.tap(detail, "backgroundPast." + item.id, () -> tools.openBackgroundDetail(item));
-                    InspectorActionButton.style(detail, layout.u, false, false, 10, InspectorActionButton.Elevation.EMBEDDED);
-                    layout.pad(detail, 14, 14);
-                    row.view.addView(detail, layout.lp(48, 48));
-                }
-            }
+        StringBuilder key = new StringBuilder();
+        for (int i = 1; i < state.runs.size(); i++) {
+            InspectorBackgroundTask.Run past = state.runs.get(i);
+            key.append(past.id).append(':').append(past.total()).append(';');
         }
+        String signature = key.toString();
+        if (signature.equals(previousSignature)) return;
+        previousSignature = signature;
+        previous.removeAllViews();
+        if (state.runs.size() <= 1) return;
+        layout.section(previous, s(pv_background_previous), "");
+        LinearLayout rows = layout.panel(previous);
+        Map<String, LinearLayout> strips = new LinkedHashMap<>();
+        List<InspectorBackgroundTask.Run> archive = state.runs.subList(1, state.runs.size());
+        for (InspectorBackgroundTask.Run item : archive) {
+            InspectorToolLayout.Row row = layout.row(rows, "backgroundRun." + item.id,
+                    clock.date(item.started, false) + " " + clock.readingTime(item.started, false),
+                    counts(item), R.drawable.pv_chevron, () -> tools.openBackgroundHistory(item));
+            String stateText = s(label(item.state));
+            if (item.ended != null && item.ended >= item.started) {
+                long span = item.ended - item.started;
+                stateText += "  ·  " + InspectorTrackRuler.elapsed(span, span);
+            }
+            row.status(stateText);
+            row.view.setPadding(0, layout.u.dp(14), 0, layout.u.dp(3));
+            LinearLayout detail = layout.u.row();
+            detail.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            detail.setContentDescription(s(pv_background_detail) + " · " + clock(item.started));
+            layout.u.makeAction(detail, "backgroundPast." + item.id, 10, 0);
+            detail.setOnClickListener(v -> tools.openBackgroundDetail(item));
+            LinearLayout strip = layout.u.column();
+            layout.flexible(detail, strip);
+            strips.put(item.id, strip);
+            ImageView pulse = layout.u.icon(R.drawable.pv_pulse, layout.u.ink);
+            InspectorActionButton.style(pulse, layout.u, false, false, 10, InspectorActionButton.Elevation.EMBEDDED);
+            layout.pad(pulse, 14, 14);
+            LinearLayout.LayoutParams bounds = layout.lp(48, 48);
+            bounds.setMarginStart(layout.u.dp(12));
+            detail.addView(pulse, bounds);
+            detail.setPadding(0, 0, 0, layout.u.dp(12));
+            rows.addView(detail);
+        }
+        host.history.backgroundSnapshots(archive, (snapshots, failure) -> {
+            if (host.isDestroyed() || !host.runtime.hasConsent() || !previousSignature.equals(signature)
+                    || rows.getParent() != previous) return;
+            if (failure != null) {
+                previous.addView(layout.text(s(pv_history_storage_failed) + " · "
+                        + InspectorHistory.describe(failure), 12, layout.u.bad, false));
+                return;
+            }
+            for (Map.Entry<String, LinearLayout> item : strips.entrySet())
+                thumbnail(item.getValue(), snapshots.get(item.getKey()));
+        });
     }
+
+    private void thumbnail(LinearLayout strip, InspectorBackgroundSnapshot data) {
+        String status = null;
+        if (data.rows.isEmpty()) status = s(data.complete ? pv_background_no_receipts : pv_background_no_retained);
+        else if (!data.ordered || data.entire.duration() <= 0) status = s(pv_background_unavailable);
+        else {
+            InspectorBackgroundDistribution graph = InspectorBackgroundDistribution.miniature(
+                    layout.u, data, data.entire, false, null);
+            graph.setTag("puntivia.backgroundThumbnail." + data.id);
+            strip.addView(graph, layout.lp(-1, -2));
+            if (!data.complete) status = s(pv_background_partial_short);
+            else if (data.periods.isEmpty()) status = s(pv_background_no_phase);
+        }
+        if (status != null) strip.addView(layout.text(status, 12, layout.u.sub, false));
+    }
+
     private String counts(InspectorBackgroundTask.Run run) {
         return s(pv_history_accepted) + " " + run.accepted + " · " + s(pv_history_discarded) + " "
             + run.discarded + " · " + s(pv_history_error) + " " + run.errors;

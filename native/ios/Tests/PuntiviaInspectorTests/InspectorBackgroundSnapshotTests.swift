@@ -131,4 +131,41 @@ final class InspectorBackgroundSnapshotTests: XCTestCase {
         XCTAssertFalse(try db.backgroundSnapshot(run, captured: 4000).complete)
         XCTAssertTrue(try db.backgroundSnapshot(run, captured: 8 * 86_400_000).rows.isEmpty)
     }
+
+    func testSelectedReceiptsKeepTiesAndDiscardedRowsWithoutBorrowingPlayableNeighbors() throws {
+        let db = try InspectorHistoryDatabase(url: nil)
+        let other = InspectorBackgroundTask.Run()
+        let times: [Int64] = [999, 1000, 1000, 1001, 1_800_000]
+        var entries = [InspectorHistoryRecord]()
+        for (i, time) in times.enumerated() {
+            let outcome = i == 2 ? "sampleOutOfOrder" : "fixAccepted"
+            _ = run.receive(Double(time), outcome: outcome)
+            let fields = ["backgroundTaskID": run.id, "sequence": String(i + 1), "session": "s", "attempt": "1",
+                          "coordinateSystem": "wgs84", "latitude": "31", "longitude": "121"]
+            entries.append(.init(id: "p\(i)", receivedAtMs: time, outcome: outcome, fields: fields, arguments: [:], actual: [:]))
+            if i == 1 {
+                entries.append(.init(id: "concurrent", receivedAtMs: time, outcome: outcome,
+                                     fields: ["backgroundTaskID": other.id], arguments: [:], actual: [:]))
+            }
+        }
+        try db.append(entries, now: 1_800_000)
+        let archive = try db.backgroundSnapshots([run, other], captured: 1_800_000)
+        XCTAssertEqual(archive[other.id]?.rows.count, 1)
+        let data = try XCTUnwrap(archive[run.id])
+        try db.append([.init(id: "late", receivedAtMs: 1_800_000, outcome: "providerUnavailable",
+                             fields: ["backgroundTaskID": run.id], arguments: [:], actual: [:])], now: 1_800_000)
+        let local = try db.backgroundTrack(data, part: data.periods[1], now: 1_800_000)
+        XCTAssertEqual(local.retained, 3)
+        XCTAssertEqual(local.reports[2].id, "p2")
+        XCTAssertEqual(local.measured, 2)
+        XCTAssertTrue(local.singlePlace)
+        XCTAssertEqual(local.playback?.durationMs, 1)
+        XCTAssertNil(try db.backgroundTrack(data, part: data.periods[0], now: 1_800_000).playback)
+        let whole = try db.backgroundTrack(data, part: data.entire, now: 1_800_000)
+        XCTAssertEqual(whole.retained, 5)
+        XCTAssertEqual(whole.sections, 1)
+        XCTAssertThrowsError(try db.backgroundTrack(data, part: data.entire, now: 7 * 86_400_000 + 1000)) {
+            XCTAssertTrue($0 is InspectorHistoryDatabase.ReceiptsChanged)
+        }
+    }
 }

@@ -54,11 +54,7 @@ import PuntiviaLocation
                     hint = screen.t(data.retained == 0 ? "track_empty" : "track_untimed")
                     return
                 }
-                let player = InspectorTrackPlayer(owner: screen.owner, track: data, playback: playback, distance: distance)
-                player.modalPresentationStyle = .fullScreen
-                player.overrideUserInterfaceStyle = screen.owner.display.appearance
-                player.view.tintColor = screen.owner.display.accent
-                screen.present(player, animated: true)
+                InspectorTrackPlayer.open(screen, track: data, playback: playback, distance: distance)
             case .failure(let error):
                 let reason = (error as? LocationProblem).map(screen.t.problem) ?? error.localizedDescription
                 hint = screen.t("history_storage_failed") + " · " + reason
@@ -69,6 +65,16 @@ import PuntiviaLocation
 
 /// The clock is scoped to the presentation. No live location subscription is required.
 @MainActor final class InspectorTrackPlayer: UIViewController {
+    static func open(_ screen: InspectorToolsScreen, track: InspectorTrack, playback: TrackPlayback, distance: Double) {
+        let player = InspectorTrackPlayer(owner: screen.owner, track: track, playback: playback, distance: distance)
+        player.modalPresentationStyle = .fullScreen
+        player.overrideUserInterfaceStyle = screen.owner.display.appearance
+        player.view.tintColor = screen.owner.display.accent
+        screen.present(player, animated: true) { [weak player] in
+            if screen.page == .backgroundDetail { player?.ruler?.markArrival() }
+        }
+    }
+
     private let player: TrackPlayback
     private let meters: Double
     private let runtime: PuntiviaLocation

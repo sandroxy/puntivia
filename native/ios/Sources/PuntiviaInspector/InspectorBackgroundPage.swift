@@ -5,8 +5,35 @@ import SwiftUI
     let screen: InspectorToolsScreen
     @ObservedObject var state: InspectorBackgroundTask
     private var t: InspectorText { screen.t }
+    @State private var archive = [String: InspectorBackgroundSnapshot]()
+    @State private var read: UUID?
+    @State private var failure: String?
+
+    private var archiveKey: [String] {
+        state.runs.dropFirst().map { $0.id + ":" + String($0.total) }
+    }
+
+    private func loadArchive() {
+        let token = UUID()
+        read = token
+        failure = nil
+        guard state.runs.count > 1, screen.owner.runtime.hasConsent else { archive = [:]; return }
+        screen.owner.history.backgroundSnapshots(Array(state.runs.dropFirst())) { [weak screen] result in
+            guard token == read, let screen, screen.owner.runtime.hasConsent else { return }
+            switch result {
+            case .success(let values): archive = values
+            case .failure(let error):
+                archive = [:]
+                failure = t("history_storage_failed") + " · " + InspectorHistory.describe(error)
+            }
+        }
+    }
     var body: some View {
-        if screen.owner.runtime.hasConsent { content }
+        if screen.owner.runtime.hasConsent {
+            content.onAppear { loadArchive() }
+                .onChange(of: archiveKey) { _ in loadArchive() }
+                .onDisappear { read = nil }
+        }
         else {
             VStack(alignment: .leading, spacing: 12) {
                 UI.row(t("history_consent")).toolPanel()
@@ -46,23 +73,52 @@ import SwiftUI
                 UI.section(t("background_previous"))
                 LazyVStack(spacing: 0) {
                     ForEach(Array(state.runs.dropFirst())) { run in
-                        HStack(spacing: 8) {
+                        VStack(spacing: 0) {
                             Button { screen.openBackgroundHistory(run) } label: {
-                                UI.row(clock(run.started), hint: counts(run), status: t(run.state))
+                                HStack(spacing: 12) {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(clock(run.started)).font(UI.font(15, .medium))
+                                        Text(status(run)).font(UI.font(12, .medium)).monospacedDigit().foregroundColor(.accentColor)
+                                        Text(counts(run)).font(UI.font(13)).foregroundColor(UI.color(.pvSub))
+                                    }
+                                    Spacer(minLength: 0)
+                                    UI.icon("chevron", 12).foregroundColor(UI.color(.pvSub))
+                                }.padding(.top, 14).padding(.bottom, 3).contentShape(Rectangle())
                             }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.backgroundRun." + run.id)
                             Button { screen.openBackgroundDetail(run) } label: {
-                                UI.icon("pulse", 19).frame(width: 48, height: 48)
-                                    .modifier(InspectorButtonSurface(elevation: .embedded))
+                                HStack(spacing: 12) {
+                                    VStack(alignment: .leading, spacing: 0) {
+                                        if let data = archive[run.id] { thumbnail(data) }
+                                    }.frame(maxWidth: .infinity, alignment: .leading)
+                                    UI.icon("pulse", 19).frame(width: 48, height: 48)
+                                        .modifier(InspectorButtonSurface(elevation: .embedded))
+                                }.contentShape(Rectangle())
                             }.accessibilityLabel(t("background_detail") + " · " + clock(run.started))
-                                .buttonStyle(InspectorPressStyle()).accessibilityIdentifier("puntivia.backgroundPast." + run.id)
+                                .buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.backgroundPast." + run.id)
+                                .padding(.bottom, 12)
                         }
                         if run.id != state.runs.last?.id { UI.rule }
                     }
                 }.toolPanel()
+                if let failure { Text(failure).font(UI.font(12)).foregroundColor(UI.color(.pvBad)).padding(.top, 12) }
             }
             if let error = state.storageError { Text(t("history_storage_failed") + " · " + error).font(UI.font(12)).foregroundColor(UI.color(.pvBad)).padding(.top, 12) }
         }
     }
+    @ViewBuilder private func thumbnail(_ data: InspectorBackgroundSnapshot) -> some View {
+        Group {
+            if data.rows.isEmpty {
+                Text(t(data.complete ? "background_no_receipts" : "background_no_retained"))
+            } else if !data.ordered || data.entire.duration <= 0 {
+                Text(t("background_unavailable"))
+            } else {
+                InspectorBackgroundDistribution.Miniature(data: data, selection: nil, trace: false)
+                if !data.complete { Text(t("background_partial_short")) }
+                else if data.periods.isEmpty { Text(t("background_no_phase")) }
+            }
+        }.font(UI.font(12)).foregroundColor(UI.color(.pvSub)).fixedSize(horizontal: false, vertical: true)
+    }
+
     private func latest(_ run: InspectorBackgroundTask.Run) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(t(run.state)).font(UI.font(15, .semibold)).accessibilityIdentifier("puntivia.backgroundState")
@@ -104,6 +160,11 @@ import SwiftUI
     }
     private func clock(_ ms: Double) -> String {
         Date(timeIntervalSince1970: ms / 1000).formatted(Date.FormatStyle(date: .numeric, time: .standard).locale(t.locale))
+    }
+    private func status(_ run: InspectorBackgroundTask.Run) -> String {
+        guard let end = run.ended, end >= run.started else { return t(run.state) }
+        let span = Int64(end) - Int64(run.started)
+        return t(run.state) + "  ·  " + InspectorTrackRuler.elapsed(span, duration: span)
     }
     private func counts(_ run: InspectorBackgroundTask.Run) -> String {
         t("history_accepted") + " \(run.accepted) · " + t("history_discarded") + " \(run.discarded) · " + t("history_error") + " \(run.errors)"

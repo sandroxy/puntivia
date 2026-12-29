@@ -33,6 +33,13 @@ final class InspectorTrackRuler extends View {
     private final ValueAnimator illumination = new ValueAnimator();
     private float brightness;
 
+    void markArrival() {
+        illumination.cancel();
+        illumination.setFloatValues(0, .85f, 0);
+        illumination.setDuration(680);
+        illumination.start();
+    }
+
     private void illuminateNeedle(boolean active) {
         if (overview) return;
         illumination.cancel();

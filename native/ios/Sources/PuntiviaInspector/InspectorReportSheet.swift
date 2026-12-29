@@ -31,6 +31,13 @@ import SwiftUI
     let t: InspectorText
     let close: () -> Void
     let reveal: ((Int) -> Void)?
+    struct Background {
+        let snapshot: InspectorBackgroundSnapshot
+        let selection: Int?
+        let title: String
+    }
+    var background: Background?
+
 
     @State private var tracing = false
     @State private var entire = false
@@ -130,21 +137,37 @@ import SwiftUI
         let dates = reports.spansDays(span)
         return ScrollViewReader { reader in
             VStack(alignment:.leading,spacing:0) {
-                HStack(spacing:8) {
-                    Text(scope.count == 1 ? t("track_report_single") : String(format:t("track_report_range"),scope.lowerBound,scope.upperBound))
-                        .font(UI.font(15,.semibold)).foregroundColor(UI.color(.pvEtch))
-                    Spacer(minLength:0)
-                    if let focus {
-                        Button {
-                            turn(entire ? 0 : (focus.lowerBound-1)/InspectorTrackReports.pageSize)
-                            entire.toggle()
-                        } label: {
-                            Text(entire ? t(focus.count == 1 ? "track_point_selected" : evidence != nil ? comparisonTitle : "track_report_pair") : t("track_report_all")+" · \(reports.count)")
-                                .font(UI.font(13,.semibold)).padding(.horizontal,12).frame(minHeight:44)
-                                .modifier(InspectorButtonSurface(elevation:.navigation))
-                        }.buttonStyle(InspectorPressStyle()).accessibilityIdentifier("puntivia.trackReportAll")
+                if let background {
+                    let data = background.snapshot
+                    let scope = background.selection.map { data.periods[$0] } ?? data.entire
+                    Text(background.title).font(UI.font(13, .semibold)).foregroundColor(UI.color(.pvEtch))
+                        .fixedSize(horizontal: false, vertical: true).padding(.bottom, 8)
+                        .accessibilityIdentifier("puntivia.backgroundReportScope")
+                    if data.ordered && scope.duration > 0 {
+                        InspectorBackgroundDistribution.Miniature(data: data, selection: background.selection, trace: true,
+                                                                  highlight: bookmark.map { reports[$0].received })
+                            .padding(.bottom, 9)
                     }
-                }.padding(.bottom,12)
+                    if !data.complete {
+                        Text(t("background_partial_short")).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.bottom, 8)
+                    }
+                } else {
+                    HStack(spacing:8) {
+                        Text(scope.count == 1 ? t("track_report_single") : String(format:t("track_report_range"),scope.lowerBound,scope.upperBound))
+                            .font(UI.font(15,.semibold)).foregroundColor(UI.color(.pvEtch))
+                        Spacer(minLength:0)
+                        if let focus {
+                            Button {
+                                turn(entire ? 0 : (focus.lowerBound-1)/InspectorTrackReports.pageSize)
+                                entire.toggle()
+                            } label: {
+                                Text(entire ? t(focus.count == 1 ? "track_point_selected" : evidence != nil ? comparisonTitle : "track_report_pair") : t("track_report_all")+" · \(reports.count)")
+                                    .font(UI.font(13,.semibold)).padding(.horizontal,12).frame(minHeight:44)
+                                    .modifier(InspectorButtonSurface(elevation:.navigation))
+                            }.buttonStyle(InspectorPressStyle()).accessibilityIdentifier("puntivia.trackReportAll")
+                        }
+                    }.padding(.bottom,12)
+                }
                 summary
                 UI.rule
                 if scope.count > InspectorTrackReports.pageSize { pager("trackReport") }
@@ -158,7 +181,7 @@ import SwiftUI
                         }
                     }
                 }
-                Text(t("track_report_notice")).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.top,14)
+                Text(t(background?.selection == nil ? "track_report_notice" : "background_reports_order")).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.top,14)
                     .fixedSize(horizontal:false,vertical:true)
                 if scope.count > InspectorTrackReports.pageSize { pager("trackReportFooter") }
             }.monospacedDigit().onAppear {
@@ -179,7 +202,7 @@ import SwiftUI
                 let counts = reports.counts(scope)
                 metric("history_accepted",String(counts.accepted))
                 metric("history_discarded",String(counts.discarded))
-                metric("track_report_failure",String(counts.failed))
+                metric(background == nil ? "track_report_failure" : "history_error",String(counts.failed))
             }
         }.padding(.bottom,14)
     }
@@ -193,6 +216,7 @@ import SwiftUI
             Text(t(key)).font(UI.font(12,.medium)).foregroundColor(UI.color(.pvSub))
             if let number {
                 Text(number).font(UI.numericSerif(23)).lineLimit(1).minimumScaleFactor(0.6)
+                    .accessibilityIdentifier("puntivia.trackReportMetric." + key)
             } else {
                 Text(t("track_report_missing")).font(UI.font(15,.medium)).foregroundColor(UI.color(.pvSub))
                     .frame(minHeight:26)

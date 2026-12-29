@@ -266,15 +266,57 @@ final class InspectorHistoryDatabase implements AutoCloseable {
 
     InspectorBackgroundSnapshot backgroundSnapshot(InspectorBackgroundTask.Run run, long captured)
             throws JSONException {
-        ArrayList<InspectorBackgroundSnapshot.Receipt> rows = new ArrayList<>();
-        try (Cursor cursor = database.rawQuery(
-                "SELECT id,received,category FROM observations WHERE task=? AND received>=? ORDER BY rowid",
-                new String[]{run.id, Long.toString(captured - ageMs)})) {
-            while (cursor.moveToNext())
-                rows.add(new InspectorBackgroundSnapshot.Receipt(
-                        cursor.getString(0), cursor.getLong(1), cursor.getString(2)));
+        return backgroundSnapshots(java.util.Collections.singletonList(run), captured).get(run.id);
+    }
+
+    // One read for all visible task summaries. Never decode coordinates for a thumbnail.
+    Map<String, InspectorBackgroundSnapshot> backgroundSnapshots(List<InspectorBackgroundTask.Run> runs, long captured) {
+        Map<String, InspectorBackgroundSnapshot> result = new LinkedHashMap<>();
+        if (runs.isEmpty()) return result;
+        Map<String, List<InspectorBackgroundSnapshot.Receipt>> groups = new LinkedHashMap<>();
+        String[] args = new String[runs.size() + 1];
+        args[0] = Long.toString(captured - ageMs);
+        for (int i = 0; i < runs.size(); i++) {
+            args[i + 1] = runs.get(i).id;
+            groups.put(args[i + 1], new ArrayList<>());
         }
-        return new InspectorBackgroundSnapshot(run, captured, rows);
+        String slots = android.text.TextUtils.join(",", java.util.Collections.nCopies(runs.size(), "?"));
+        try (Cursor cursor = database.rawQuery("SELECT task,id,received,category FROM observations "
+                + "WHERE received>=? AND task IN (" + slots + ") ORDER BY rowid", args)) {
+            while (cursor.moveToNext())
+                groups.get(cursor.getString(0)).add(new InspectorBackgroundSnapshot.Receipt(
+                        cursor.getString(1), cursor.getLong(2), cursor.getString(3)));
+        }
+        for (InspectorBackgroundTask.Run run : runs)
+            result.put(run.id, new InspectorBackgroundSnapshot(run, captured, groups.get(run.id)));
+        return result;
+    }
+
+    static final class ReceiptsChanged extends Exception {}
+
+    // Resolve both boundaries by identity, then verify every row, even when the timestamps tie.
+    InspectorTrack backgroundTrack(InspectorBackgroundSnapshot data, InspectorBackgroundSnapshot.Period scope,
+            long now) throws JSONException, ReceiptsChanged {
+        InspectorTrack.Reader reader = new InspectorTrack.Reader(maxCount);
+        if (scope.count() == 0) return reader.finish();
+        String[] args = {data.id, Long.toString(now - ageMs), data.rows.get(scope.first).id, data.rows.get(scope.limit - 1).id};
+        int next = scope.first;
+        try (Cursor rows = database.rawQuery("SELECT payload FROM observations WHERE task=? AND received>=?"
+                + " AND rowid BETWEEN (SELECT rowid FROM observations WHERE id=?)"
+                + " AND (SELECT rowid FROM observations WHERE id=?) ORDER BY rowid", args)) {
+            Record previous = null;
+            while (rows.moveToNext()) {
+                Record row = Record.parse(rows.getString(0));
+                if (next >= scope.limit) throw new ReceiptsChanged();
+                InspectorBackgroundSnapshot.Receipt expected = data.rows.get(next++);
+                if (!expected.id.equals(row.id) || expected.time != row.receivedAtMs
+                        || !expected.category.equals(row.category())) throw new ReceiptsChanged();
+                reader.accept(row, previous != null && recoveredBetween(previous, row));
+                previous = row;
+            }
+        }
+        if (next != scope.limit) throw new ReceiptsChanged();
+        return reader.finish();
     }
 
     InspectorTrack track(String request, long now) throws JSONException {

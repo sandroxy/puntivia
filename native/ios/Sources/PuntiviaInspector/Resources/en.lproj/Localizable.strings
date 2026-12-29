@@ -1174,6 +1174,16 @@
 "background_until_known" = "Shown up to the last known event.";
 "background_distribution" = "Updates";
 "background_interval" = "In background";
+"background_reports" = "View reports · %d";
+"background_replay" = "Replay session";
+"background_replay_part" = "Replay interval";
+"background_changed" = "Some reports are no longer in history. Refresh the session to continue.";
+"background_no_pair" = "No two fixes form a playable segment.";
+"background_no_pair_part" = "No playable pair in this interval. Check the full session.";
+"background_no_retained" = "No reports retained";
+"background_partial_short" = "Retained reports only";
+"background_reports_order" = "Numbered in arrival order from the first retained report in this interval.";
+"background_unavailable" = "Distribution unavailable";
 "background_observation_hint" = "Ticks show updates received in the last minute. Counts cover the entire session. Delivery may pause in the background. History retention limits apply. Start a new session after a force quit.";
 "offline_entry_hint" = "Download, update and manage city basemap packages";
 "offline_scope" = "The map uses downloaded basemaps automatically. Place searches and route planning still need a network. Leaving this page does not cancel downloads; background downloads depend on the system.";

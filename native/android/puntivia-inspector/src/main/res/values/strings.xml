@@ -640,6 +640,16 @@
     <string name="pv_background_until_known">Shown up to the last known event.</string>
     <string name="pv_background_distribution">Updates</string>
     <string name="pv_background_interval">In background</string>
+    <string name="pv_background_reports">View reports · %1$d</string>
+    <string name="pv_background_replay">Replay session</string>
+    <string name="pv_background_replay_part">Replay interval</string>
+    <string name="pv_background_changed">Some reports are no longer in history. Refresh the session to continue.</string>
+    <string name="pv_background_no_pair">No two fixes form a playable segment.</string>
+    <string name="pv_background_no_pair_part">No playable pair in this interval. Check the full session.</string>
+    <string name="pv_background_no_retained">No reports retained</string>
+    <string name="pv_background_partial_short">Retained reports only</string>
+    <string name="pv_background_reports_order">Numbered in arrival order from the first retained report in this interval.</string>
+    <string name="pv_background_unavailable">Distribution unavailable</string>
     <string name="pv_background_observation_hint">Ticks show updates received in the last minute. Counts cover the entire session. Delivery may pause in the background. History retention limits apply. Start a new session after a force quit.</string>
     <string name="pv_offline_entry_hint">Download, update and manage city basemap packages</string>
     <string name="pv_offline_scope">The map uses downloaded basemaps automatically. Place searches and route planning still need a network. Leaving this page does not cancel downloads; background downloads depend on the system.</string>

@@ -102,10 +102,16 @@ final class InspectorHistory implements AutoCloseable {
     }
     void backgroundSnapshot(InspectorBackgroundTask.Run run,
             java.util.function.BiConsumer<InspectorBackgroundSnapshot, Exception> done) {
+        backgroundSnapshots(java.util.Collections.singletonList(run),
+                (snapshots, error) -> done.accept(error == null ? snapshots.get(run.id) : null, error));
+    }
+
+    void backgroundSnapshots(java.util.List<InspectorBackgroundTask.Run> runs,
+            java.util.function.BiConsumer<Map<String, InspectorBackgroundSnapshot>, Exception> done) {
         long captured = System.currentTimeMillis();
-        final InspectorBackgroundTask.Run frozen;
+        java.util.List<InspectorBackgroundTask.Run> frozen = new java.util.ArrayList<>();
         try {
-            frozen = new InspectorBackgroundTask.Run(run.json());
+            for (InspectorBackgroundTask.Run run : runs) frozen.add(new InspectorBackgroundTask.Run(run.json()));
         } catch (org.json.JSONException error) {
             done.accept(null, error);
             return;
@@ -116,7 +122,12 @@ final class InspectorHistory implements AutoCloseable {
             pending.clear();
             perform(db -> db.append(batch, captured));
         }
-        lookup(db -> db.backgroundSnapshot(frozen, captured), done);
+        lookup(db -> db.backgroundSnapshots(frozen, captured), done);
+    }
+
+    void backgroundTrack(InspectorBackgroundSnapshot data, InspectorBackgroundSnapshot.Period part,
+            java.util.function.BiConsumer<InspectorTrack, Exception> done) {
+        lookup(db -> db.backgroundTrack(data, part, System.currentTimeMillis()), done);
     }
 
     void track(String request, java.util.function.BiConsumer<InspectorTrack,Exception> done) {

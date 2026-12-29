@@ -314,19 +314,71 @@ final class InspectorHistoryDatabase {
     }
 
     func backgroundSnapshot(_ run: InspectorBackgroundTask.Run, captured: Int64) throws -> InspectorBackgroundSnapshot {
-        let query = try statement("SELECT id,received,category FROM observations WHERE task=? AND received>=? ORDER BY rowid")
+        let rows = try backgroundReceipts([run.id], captured: captured)
+        return InspectorBackgroundSnapshot(run, captured: captured, rows: rows[run.id] ?? [])
+    }
+
+    // The task archive is bounded. Load only identities, receipt times and outcomes in a single pass.
+    func backgroundSnapshots(_ runs: [InspectorBackgroundTask.Run], captured: Int64) throws -> [String: InspectorBackgroundSnapshot] {
+        guard !runs.isEmpty else { return [:] }
+        let rows = try backgroundReceipts(runs.map { $0.id }, captured: captured)
+        var values = [String: InspectorBackgroundSnapshot]()
+        for run in runs { values[run.id] = InspectorBackgroundSnapshot(run, captured: captured, rows: rows[run.id] ?? []) }
+        return values
+    }
+
+    private func backgroundReceipts(_ ids: [String], captured: Int64) throws -> [String: [InspectorBackgroundSnapshot.Receipt]] {
+        let slots = Array(repeating: "?", count: ids.count).joined(separator: ",")
+        let query = try statement("""
+            SELECT task,id,received,category FROM observations
+            WHERE received>=? AND task IN (\(slots)) ORDER BY rowid
+            """)
         defer { sqlite3_finalize(query) }
-        sqlite3_bind_text(query, 1, run.id, -1, transient)
-        sqlite3_bind_int64(query, 2, captured - limits.ageMs)
-        var rows = [InspectorBackgroundSnapshot.Receipt]()
+        sqlite3_bind_int64(query, 1, captured - limits.ageMs)
+        for (i, id) in ids.enumerated() { sqlite3_bind_text(query, Int32(i + 2), id, -1, transient) }
+        var rows = [String: [InspectorBackgroundSnapshot.Receipt]]()
         var code = sqlite3_step(query)
         while code == SQLITE_ROW {
-            rows.append(.init(id: String(cString: sqlite3_column_text(query, 0)), time: sqlite3_column_int64(query, 1),
-                              category: String(cString: sqlite3_column_text(query, 2))))
+            let task = String(cString: sqlite3_column_text(query, 0))
+            rows[task, default: []].append(.init(id: String(cString: sqlite3_column_text(query, 1)),
+                time: sqlite3_column_int64(query, 2), category: String(cString: sqlite3_column_text(query, 3))))
             code = sqlite3_step(query)
         }
         guard code == SQLITE_DONE else { throw failure(code) }
-        return InspectorBackgroundSnapshot(run, captured: captured, rows: rows)
+        return rows
+    }
+
+    struct ReceiptsChanged: Error {}
+
+    /// Receipt identity breaks ties at both ends. Never silently shorten a selection after retention advances.
+    func backgroundTrack(_ data: InspectorBackgroundSnapshot, part: InspectorBackgroundSnapshot.Period, now: Int64) throws -> InspectorTrack {
+        var reader = try InspectorTrack.Reader(capacity: limits.count)
+        guard let first = part.range.first, let last = part.range.last else { return try reader.finish() }
+        let query = try statement("""
+            SELECT payload FROM observations WHERE task=? AND received>=?
+              AND rowid BETWEEN (SELECT rowid FROM observations WHERE id=?)
+              AND (SELECT rowid FROM observations WHERE id=?) ORDER BY rowid
+            """)
+        defer { sqlite3_finalize(query) }
+        sqlite3_bind_text(query, 1, data.id, -1, transient)
+        sqlite3_bind_int64(query, 2, now - limits.ageMs)
+        sqlite3_bind_text(query, 3, data.rows[first].id, -1, transient)
+        sqlite3_bind_text(query, 4, data.rows[last].id, -1, transient)
+        let decoder = JSONDecoder()
+        var next = first
+        var code = sqlite3_step(query)
+        while code == SQLITE_ROW {
+            let payload = Data(String(cString: sqlite3_column_text(query, 0)).utf8)
+            let row = try decoder.decode(InspectorHistoryRecord.self, from: payload)
+            guard next <= last, data.rows[next].id == row.id, data.rows[next].time == row.receivedAtMs,
+                  data.rows[next].category == row.category else { throw ReceiptsChanged() }
+            try reader.accept(row)
+            next += 1
+            code = sqlite3_step(query)
+        }
+        guard code == SQLITE_DONE else { throw failure(code) }
+        guard next == part.range.upperBound else { throw ReceiptsChanged() }
+        return try reader.finish()
     }
 
     func track(request: String, now: Int64) throws -> InspectorTrack {

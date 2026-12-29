@@ -82,6 +82,21 @@ private final class InspectorHistoryWorker: @unchecked Sendable {
     }
     func backgroundSnapshot(_ run: InspectorBackgroundTask.Run,
                             completion: @escaping (Result<InspectorBackgroundSnapshot, Error>) -> Void) {
+        readBackground({ try $0.backgroundSnapshot(run, captured: $1) }, completion)
+    }
+
+    func backgroundSnapshots(_ runs: [InspectorBackgroundTask.Run],
+                             completion: @escaping (Result<[String: InspectorBackgroundSnapshot], Error>) -> Void) {
+        readBackground({ try $0.backgroundSnapshots(runs, captured: $1) }, completion)
+    }
+
+    func backgroundTrack(_ data: InspectorBackgroundSnapshot, part: InspectorBackgroundSnapshot.Period,
+                         completion: @escaping (Result<InspectorTrack, Error>) -> Void) {
+        readBackground({ try $0.backgroundTrack(data, part: part, now: $1) }, completion)
+    }
+
+    private func readBackground<T>(_ read: @escaping (InspectorHistoryDatabase, Int64) throws -> T,
+                                   _ completion: @escaping (Result<T, Error>) -> Void) {
         guard !closed else { return }
         let worker = worker, captured = Self.now()
         // A write may already be in flight. Queue its pending tail before freezing the read.
@@ -91,7 +106,7 @@ private final class InspectorHistoryWorker: @unchecked Sendable {
             perform { try $0.append(batch, now: captured) }
         }
         worker.queue.async { [weak self] in
-            let result = Result { try worker.open().backgroundSnapshot(run, captured: captured) }
+            let result = Result { try read(worker.open(), captured) }
             DispatchQueue.main.async {
                 guard let self, !self.closed else { return }
                 completion(result)

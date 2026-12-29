@@ -42,6 +42,15 @@ import UIKit
         needleLight.frame = CGRect(x: bounds.midX - 16, y: foot - 35, width: 32, height: 48)
     }
 
+    /// The new axis starts at the first playable fix, independent of the time spent waiting for it.
+    func markArrival() {
+        guard !UIAccessibility.isReduceMotionEnabled, !isTracking, time == 0 else { return }
+        needleLight.alpha = 0.85
+        UIView.animate(withDuration: 0.5, delay: 0, options: [.allowUserInteraction, .curveEaseOut]) {
+            self.needleLight.alpha = 0
+        }
+    }
+
     private func illuminateNeedle(_ active: Bool) {
         guard !overview else { return }
         let duration = UIAccessibility.isReduceMotionEnabled ? 0 : (active ? 0.10 : 0.16)

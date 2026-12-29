@@ -56,11 +56,35 @@ struct InspectorBackgroundDistribution: View {
             .lineLimit(1).minimumScaleFactor(0.65)
     }
 
+    struct Miniature: View {
+        let data: Snapshot
+        let selection: Int?
+        let trace: Bool
+        var highlight: Int64?
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @State private var settled = false
+
+        var body: some View {
+            GeometryReader { proxy in
+                let period = selection.map { data.periods[$0] } ?? data.entire
+                let bins = data.columns(in: period, count: Int(max(1, proxy.size.width - 10) / 3))
+                Plot(data: data, upper: bins, lower: [], part: selection == nil ? nil : period,
+                     progress: trace && !settled && !reduceMotion ? 1 : 0, compact: true, highlight: highlight)
+            }.frame(height: trace ? 48 : 30)
+                .onAppear {
+                    guard trace && !reduceMotion else { return }
+                    withAnimation(.easeOut(duration: highlight == nil ? 0.38 : 0.64)) { settled = true }
+                }.accessibilityHidden(true)
+        }
+    }
+
     private struct Plot: View, Animatable {
         let data: Snapshot
         let upper, lower: [InspectorBackgroundTimeline.Column]
         let part: Snapshot.Period?
         var progress: CGFloat
+        var compact = false
+        var highlight: Int64?
         var animatableData: CGFloat {
             get { progress }
             set { progress = newValue }
@@ -79,6 +103,10 @@ struct InspectorBackgroundDistribution: View {
                     w * CGFloat(value - data.entire.start) / CGFloat(max(1, data.entire.duration))
                 }
                 context.translateBy(x: 5, y: 0)
+                if compact {
+                    miniature(context, w, size.height / 2)
+                    return
+                }
                 for p in data.periods {
                     let a = x(p.start)
                     let b = x(p.end)
@@ -125,6 +153,32 @@ struct InspectorBackgroundDistribution: View {
             }
         }
 
+        private func miniature(_ c: GraphicsContext, _ w: CGFloat, _ mid: CGFloat) {
+            let scope = part ?? data.entire
+            func x(_ time: Int64) -> CGFloat {
+                w * CGFloat(time - scope.start) / CGFloat(max(1, scope.duration))
+            }
+            var layer = c
+            layer.clip(to: Path(CGRect(x: -4, y: 0, width: w + 8, height: mid * 2)))
+            for p in part.map({ [$0] }) ?? data.periods {
+                let a = x(p.start), b = x(p.end)
+                if p.phase == .background {
+                    let rect = CGRect(x: a, y: 3, width: b - a, height: mid * 2 - 6)
+                    layer.fill(Path(rect), with: gradient(rim, 3, mid * 2 - 3, 0.275, 0.02))
+                    line(layer, a, 3, b, 3, 1, rim.opacity(0.82))
+                }
+                if p.phase == .unknown { hatch(layer, a, b, 3) }
+            }
+            if !data.complete { hatch(layer, 0, w, 3) }
+            if let highlight {
+                let at = x(highlight), color = Color(uiColor: .pvInk)
+                line(layer, at, 3, at, mid * 2 - 3, 1, color.opacity(0.55))
+                dot(layer, at, mid, 4 + 5 * progress, InspectorBackgroundStrip.acceptedColor(dark).opacity(0.18 + 0.18 * progress))
+                dot(layer, at, mid, 2.4, color)
+            }
+            ruler(c, upper, w, mid, scale: (mid - 5) / 25 + 0.16 * progress)
+        }
+
         private func gradient(_ color: Color, _ a: CGFloat, _ b: CGFloat, _ from: Double, _ to: Double)
             -> GraphicsContext.Shading
         {
@@ -151,28 +205,29 @@ struct InspectorBackgroundDistribution: View {
         }
 
         private func ruler(
-            _ c: GraphicsContext, _ columns: [InspectorBackgroundTimeline.Column], _ width: CGFloat, _ y: CGFloat
+            _ c: GraphicsContext, _ columns: [InspectorBackgroundTimeline.Column], _ width: CGFloat, _ y: CGFloat,
+            scale: CGFloat = 1
         ) {
-            for i in 0...40 {
+            if !compact { for i in 0...40 {
                 let x = width * CGFloat(i) / 40
                 if i % 10 == 0 {
                     for j in -3...3 { dot(c, x, y + CGFloat(j * 8), 0.72, ink.opacity(0.36)) }
                 } else {
                     line(c, x, y - 1, x, y + (i % 5 == 0 ? 5 : 2), 0.75, ink.opacity(0.4))
                 }
-            }
+            } }
             line(c, 0, y, width, y, 0.75, ink.opacity(0.47))
             let accepted = InspectorBackgroundStrip.acceptedColor(dark)
             let discarded = InspectorBackgroundStrip.skippedColor(dark)
             for (i, col) in columns.enumerated() {
                 let x = width * CGFloat(i) / CGFloat(max(1, columns.count - 1))
                 if col.accepted > 0 {
-                    let top = y - 15 - CGFloat(min(4, col.accepted - 1)) * 2
+                    let top = y - (15 + CGFloat(min(4, col.accepted - 1)) * 2) * scale
                     line(c, x, y - 1, x, top, 1.45, accepted)
-                    dot(c, x, top, 1.95, accepted)
+                    dot(c, x, top, 1 + 0.95 * scale, accepted)
                 }
                 if col.discarded > 0 {
-                    line(c, x, y + 1, x, y + 13 + CGFloat(min(4, col.discarded - 1)) * 2, 1.65, discarded)
+                    line(c, x, y + 1, x, y + (13 + CGFloat(min(4, col.discarded - 1)) * 2) * scale, 1.65, discarded)
                 }
                 if col.errors > 0 {
                     let color = Color(uiColor: .pvBad)
