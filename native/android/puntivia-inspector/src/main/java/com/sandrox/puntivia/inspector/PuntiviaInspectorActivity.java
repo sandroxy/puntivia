@@ -691,7 +691,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (!authorized || !runtime.servicesEnabled()) {
             recording.accessLost(authorized);
             if (backgroundTask != null)
-                backgroundTask.stop("background_access_ended", null);
+                backgroundTask.stop(authorized ? "background_services_ended" : "background_access_ended", null);
             for (InspectorTools section : sections) section.services.clear();
             deviceAddress.clear();
             stopMapWatch();
@@ -771,7 +771,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     void clearPrivate() {
         recording.clear();
         if (backgroundTask != null)
-            backgroundTask.stop("background_access_ended", null);
+            backgroundTask.stop("background_consent_ended", null);
         if (offlineMaps != null)
             offlineMaps.close();
         if (fenceTask != null) fenceTask.stop("consentWithdrawn");

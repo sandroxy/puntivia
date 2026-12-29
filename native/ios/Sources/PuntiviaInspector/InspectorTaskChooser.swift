@@ -154,7 +154,7 @@ import UIKit
                     HStack(spacing: 8) {
                         Text(stamp ?? t("recording_wait_reports"))
                         Spacer(minLength: 2)
-                        Text(String(format: t("history_showing_count"), count))
+                        Text(String(format: t("recording_task_total"), count)).fixedSize()
                     }.font(UI.font(12)).monospacedDigit().foregroundColor(UI.color(.pvSub))
                 }
                 UI.icon("chevron", 14).foregroundColor(UI.color(.pvSub))

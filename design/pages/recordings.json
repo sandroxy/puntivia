@@ -37,20 +37,24 @@
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingIndex.java",
       "native/ios/Sources/PuntiviaInspector/InspectorRecordingIndex.swift",
       "native/android/puntivia-inspector/src/main/res/values-zh/inspector_recording.xml",
-      "native/android/puntivia-inspector/src/main/res/values/inspector_recording.xml"
+      "native/android/puntivia-inspector/src/main/res/values/inspector_recording.xml",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorBackgroundDelivery.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorBackgroundDelivery.swift"
     ],
     "intent": "在同一张地图上看到位置如何到达、哪些回包被采用。结束后时间尺从近一分钟展开到全程，地图、计数与记录身份不变。",
     "preserve": [
       "收起、暂停、结束分开。只有开启期间累计时长，暂停或中断后的恢复不跨段连线。",
       "刻线按接收时刻落位，上方采用、下方未采用、叉号异常。请求失败不额外制造一条回包。",
       "记录保留真实位置和软硬断点。回看、分析与处理只读快照，不反写历史或记录。",
-      "刚结束的摘要可以新建记录。库内摘要可返回原列表，删除只在库内的记录管理提供。"
+      "刚结束的摘要可以新建记录。库内摘要可返回原列表，删除只在库内的记录管理提供。",
+      "每条默认仅前台。开始前可选择后台继续，开启失败由用户重试或明确选择仅前台。",
+      "点摘要蓝带查看该时段，点全程读数打开记录时段。按本条存档追溯。"
     ],
     "flex": [
       "读数面可滚动。紧凑宽度先让位给时长、距离和计数，横屏右置。光点与线稿避开控件。"
     ],
     "actions": [],
-    "context": "轨迹记录与结束摘要 · 前台记录",
+    "context": "工具 / 轨迹记录",
     "review": "原生构图 · 双端",
     "blocks": [
       {
@@ -384,6 +388,62 @@
               "type": "recorder",
               "id": "body",
               "face": "landscape"
+            }
+          ]
+        }
+      },
+      {
+        "id": "allowed",
+        "label": "后台继续 · 准备",
+        "note": "只选择本次记录范围，还没有开启定位。",
+        "replace": {
+          "body": [
+            {
+              "type": "recorder",
+              "id": "body",
+              "face": "allowed"
+            }
+          ]
+        }
+      },
+      {
+        "id": "continuing",
+        "label": "允许后台",
+        "note": "回到前台后保留真实回包和蓝带。",
+        "replace": {
+          "body": [
+            {
+              "type": "recorder",
+              "id": "body",
+              "face": "continuing"
+            }
+          ]
+        }
+      },
+      {
+        "id": "delivery-failed",
+        "label": "后台启用失败",
+        "note": "本段中断，是否重试由用户决定。",
+        "replace": {
+          "body": [
+            {
+              "type": "recorder",
+              "id": "body",
+              "face": "delivery-failed"
+            }
+          ]
+        }
+      },
+      {
+        "id": "background-saved",
+        "label": "包含后台的摘要",
+        "note": "点蓝色时段或全程读数。",
+        "replace": {
+          "body": [
+            {
+              "type": "recorder",
+              "id": "body",
+              "face": "background-saved"
             }
           ]
         }
@@ -1222,5 +1282,294 @@
         }
       }
     ]
+  },
+  {
+    "id": "recording-scope",
+    "title": "切到后台时",
+    "group": "recordings",
+    "coverage": "recordings",
+    "parent": "recording",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingScreen.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingScreen.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecording.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecording.swift"
+    ],
+    "intent": "收起页面仍可继续。离开应用时遵循本次范围。",
+    "preserve": [
+      "选项本身不会申请定位或开启独立后台任务。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "activity",
+        "id": "body",
+        "mode": "scope",
+        "face": "default"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "仅前台",
+        "note": "每次开始前重新选择。",
+        "replace": {}
+      },
+      {
+        "id": "allowed",
+        "label": "继续记录",
+        "note": "离开应用后仍可能受系统限制。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "scope",
+              "face": "allowed"
+            }
+          ]
+        }
+      }
+    ],
+    "context": "切到后台时",
+    "review": "原生构图 · 双端",
+    "adaptation": "background"
+  },
+  {
+    "id": "recording-retry",
+    "title": "选择重试方式",
+    "group": "recordings",
+    "coverage": "recordings",
+    "parent": "recording",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingScreen.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingScreen.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecording.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecording.swift"
+    ],
+    "intent": "收起页面仍可继续。离开应用时遵循本次范围。",
+    "preserve": [
+      "选项本身不会申请定位或开启独立后台任务。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "activity",
+        "id": "body",
+        "mode": "retry",
+        "face": "default"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "后台定位不可用",
+        "note": "不替用户切换到仅前台。",
+        "replace": {}
+      }
+    ],
+    "context": "选择重试方式",
+    "review": "原生构图 · 双端",
+    "adaptation": "background"
+  },
+  {
+    "id": "recording-intervals",
+    "title": "记录时段",
+    "group": "recordings",
+    "coverage": "recordings",
+    "parent": "recording",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorBackgroundDetail.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorBackgroundDetail.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorBackgroundSnapshot.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorBackgroundSnapshot.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorBackgroundDistribution.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorBackgroundDistribution.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorBackgroundTimeline.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorBackgroundTimeline.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistory.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorHistory.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryDatabase.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorHistoryDatabase.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingArchive.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingArchive.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingIndex.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingIndex.swift"
+    ],
+    "intent": "从摘要展开蓝色时段。数据来自这条记录，普通历史淘汰不影响存档。",
+    "preserve": [
+      "暂停与中断保留灰色。最大接收间隔不跨订阅。",
+      "回看结束回到原时段，不影响新任务。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "activity",
+        "id": "body",
+        "mode": "archive",
+        "face": "default"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "全程",
+        "note": "本条记录的全部留存回包。",
+        "replace": {}
+      },
+      {
+        "id": "period-1",
+        "label": "起始前台",
+        "note": "6 条回包。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "archive",
+              "face": "period-1"
+            }
+          ]
+        }
+      },
+      {
+        "id": "period-2",
+        "label": "后台 · 10 秒",
+        "note": "本段收到 7 条，其中 2 条未采用。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "archive",
+              "face": "period-2"
+            }
+          ]
+        }
+      },
+      {
+        "id": "period-3",
+        "label": "中间前台",
+        "note": "两次后台之间的接收情况。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "archive",
+              "face": "period-3"
+            }
+          ]
+        }
+      },
+      {
+        "id": "period-4",
+        "label": "后台 · 4 秒",
+        "note": "两条回包仍按各自接收时间落位。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "archive",
+              "face": "period-4"
+            }
+          ]
+        }
+      },
+      {
+        "id": "period-5",
+        "label": "末段前台",
+        "note": "只统计结束前留存的回包。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "archive",
+              "face": "period-5"
+            }
+          ]
+        }
+      },
+      {
+        "id": "paused",
+        "label": "暂停区间",
+        "note": "灰色保留停顿，不跨段统计等待。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "archive",
+              "face": "paused"
+            }
+          ]
+        }
+      },
+      {
+        "id": "unknown",
+        "label": "旧记录",
+        "note": "无前后台证据的时段保留未知。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "archive",
+              "face": "unknown"
+            }
+          ]
+        }
+      },
+      {
+        "id": "foreground",
+        "label": "全程前台",
+        "note": "只有前台区间，保留完整回包。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "archive",
+              "face": "foreground"
+            }
+          ]
+        }
+      }
+    ],
+    "context": "记录时段",
+    "review": "原生构图 · 双端",
+    "adaptation": "background"
   }
 ]

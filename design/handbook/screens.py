@@ -8,6 +8,7 @@ from functools import lru_cache
 import maps
 import objects
 import tracks
+import background
 import recordings
 from primitives import journey_badges, e, icon, target_attrs, action, note
 
@@ -65,6 +66,10 @@ def block(b):
     classes = 'page-block ' + e(kind) + ' ' + e(b.get('material', ''))
     title = f'<div class="page-section-title"><h3>{e(b["title"])}</h3><span>{e(b.get("aside", ""))}</span></div>' if b.get('title') else ''
     body = ''
+    if kind == 'session-log':
+        return block(dict(type='journal',id=b['id'],title=b['title'],items=background.history(),readings=True))
+    if kind == 'activity':
+        return background.render(b, attrs)
     if kind == 'recorder':
         return recordings.scene(b['face'], attrs)
     if kind == 'recording-usage':
@@ -328,6 +333,7 @@ def directory(page):
     layout = Path(__file__).with_name('tools.html').read_text()
     markup = layout.format(
         title=e(page['displayTitle']), intro=e(page['intro']),
+        watch=recordings.shortcut('watch'), paired=recordings.shortcut('paired'),
         live=recordings.shortcut('live'), paused=recordings.shortcut('paused'),
         groups={g['id']: e(g['label']) for g in groups},
         labels={x['target']: e(x['label']) for x in entries},
@@ -365,10 +371,14 @@ def overlay(page, pages, content):
         while parent['layout'] == 'sheet':
             parent = pages[parent['parent']]
         if parent['id'] == 'recording':
-            face = {'recording-finish':'live', 'recording-notices':'failed', 'recording-delete':'archive'}.get(page['id'], 'saved')
+            face = {'recording-finish':'live', 'recording-notices':'failed', 'recording-delete':'archive',
+                    'recording-scope':'default', 'recording-retry':'delivery-failed',
+                    'recording-intervals':'background-saved'}.get(page['id'], 'saved')
             backdrop = recordings.scene(face, ' data-block="body"')
         else:
             backdrop = block(parent['blocks'][0])
+    elif parent['id'] == 'tools':
+        backdrop = directory(parent)
     elif parent['layout'] == 'map':
         backdrop = maps.scene(parent['id'], block(parent['blocks'][0]), '')
     else:
@@ -378,7 +388,7 @@ def overlay(page, pages, content):
     context = f'<div class="scene-underlay" aria-hidden="true" inert>{backdrop}</div>'
     surface = page['layout'] + '-surface'
     back = ''
-    if page['group'] == 'tracks' and pages[page['parent']]['layout'] == 'sheet':
+    if page['id'] == 'background-reports' or (page['group'] == 'tracks' and pages[page['parent']]['layout'] == 'sheet'):
         back = f'<a{target_attrs(page["parent"])} data-context-back aria-label="返回">{icon("pv-back")}</a>'
     return (context + '<div class="scene-scrim"></div>'
             f'<div class="{surface}"><span class="sheet-handle"></span>'

@@ -165,6 +165,8 @@ final class InspectorBackgroundPage {
         boolean observed = run.lastReceived != null;
         lastDate.setVisibility(observed ? View.VISIBLE : View.GONE);
         lastTime.setVisibility(observed ? View.VISIBLE : View.GONE);
+        boolean interrupted = "background_process_ended".equals(run.state);
+        if (!observed) waiting.setText(interrupted ? pv_background_no_saved_receipt : pv_background_no_observation);
         waiting.setVisibility(observed ? View.GONE : View.VISIBLE);
         if (observed) {
             String caption = s(pv_background_last_received) + " · " + date.format(new Date(run.lastReceived));
@@ -177,7 +179,8 @@ final class InspectorBackgroundPage {
                 lastTime.setText(value);
             }
         }
-        lifetime.setVisibility(state.active() ? View.VISIBLE : View.GONE);
+        lifetime.setText(interrupted ? pv_background_saved_totals : pv_background_lifetime);
+        lifetime.setVisibility(state.active() || interrupted ? View.VISIBLE : View.GONE);
         metricValue(accepted, run.accepted);
         metricValue(discarded, run.discarded);
         metricValue(errors, run.errors);
@@ -307,6 +310,10 @@ final class InspectorBackgroundPage {
                 return pv_background_finished;
             case "background_failed":
                 return pv_background_failed;
+            case "background_consent_ended":
+                return pv_background_consent_ended;
+            case "background_services_ended":
+                return pv_background_services_ended;
             case "background_access_ended":
                 return pv_background_access_ended;
             case "background_host_ended":

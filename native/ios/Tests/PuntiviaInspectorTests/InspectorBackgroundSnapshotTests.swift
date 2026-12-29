@@ -54,6 +54,22 @@ final class InspectorBackgroundSnapshotTests: XCTestCase {
         XCTAssertNil(snapshot.backgroundDuration)
     }
 
+    func testInterruptedTaskDoesNotTreatTheLastSaveAsACutoffForHistory() {
+        run.state = "background_process_ended"
+        XCTAssertFalse(snapshot.complete)
+        add(1500, "fixAccepted")
+        XCTAssertFalse(snapshot.complete)
+        rows.append(.init(id: "later", time: 1_900_000, category: "discarded"))
+        let view = snapshot
+        XCTAssertEqual(view.total, 1)
+        XCTAssertEqual(view.entire.count, 2)
+        XCTAssertEqual(view.entire.end, 1_900_000)
+        XCTAssertEqual(view.entire.discarded, 1)
+        XCTAssertNil(view.entire.longest)
+        XCTAssertNil(view.entire.lastWait)
+        XCTAssertNil(view.backgroundDuration)
+    }
+
     func testInterruptionAndClockReversalDoNotInventCoverage() {
         add(1700, "fixAccepted")
         run.state = "background_process_ended"

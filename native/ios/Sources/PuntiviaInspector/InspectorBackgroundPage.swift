@@ -133,9 +133,12 @@ import SwiftUI
                         .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
                 }.accessibilityElement(children: .combine).accessibilityIdentifier("puntivia.backgroundLastReceived")
             } else {
-                Text(t("background_no_observation")).font(UI.font(15))
+                Text(t(run.state == "background_process_ended" ? "background_no_saved_receipt" : "background_no_observation")).font(UI.font(15))
             }
-            if state.active { Text(t("background_lifetime")).font(UI.font(13)).foregroundColor(UI.color(.pvSub)) }
+            if state.active || run.state == "background_process_ended" {
+                Text(t(state.active ? "background_lifetime" : "background_saved_totals"))
+                    .font(UI.font(13)).foregroundColor(UI.color(.pvSub))
+            }
             if let timeline = state.timeline, let visibility = run.visibility {
                 InspectorBackgroundStrip(t:t,timeline:timeline,visibility:visibility,stopped:run.ended)
                     .padding(.top,6).padding(.bottom,3)

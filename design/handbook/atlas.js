@@ -72,9 +72,15 @@
   function go(id, {back = false, catalog = false, state = null, subject = null} = {}) {
     if (!pages[id]) return;
     // Reconcile a task opened from its shortcut. Browsing an archive must leave that shortcut alone.
+    // Stay inside the original task when expanding its time scale or returning from the report sheet.
+    if (current === 'current-tasks' && !back && ['recording','background'].includes(id)) {
+      current = trail.pop() || 'tools';
+    }
     if (back && current === 'recording' && ['map','tools','recording-library'].includes(id)) {
       const face = remembered.get(current);
-      if (['live','overview','near-limit','landscape'].includes(face))
+      if (face === 'continuing' && id !== 'recording-library')
+        state = remembered.get(id) === 'paired' ? 'paired' : id === 'map' ? 'recording-live' : 'active';
+      else if (['live','overview','near-limit','landscape'].includes(face))
         state = id === 'map' ? 'recording-live' : 'active';
       else if (['paused','background'].includes(face))
         state = id === 'map' ? 'recording-paused' : 'paused';
@@ -169,9 +175,18 @@
     const screen = mount.querySelector('.screen');
     const content = screen.querySelector('.active-content:not(.scene-underlay *)');
     applyBlocks(content, state, page.id);
-    if (page.id === 'tools' && ['active','paused'].includes(state.id)) {
+    if (page.id === 'background-detail' && state.id.startsWith('period-') && ['ended','past'].includes(history.state?.subject)) {
+      const parentState = history.state.subject;
+      const parent = page.variants.find(v => v.id === parentState);
+      const fragment = document.createElement('template');
+      fragment.innerHTML = parent.replace.body;
+      content.querySelector('.bg-status').replaceWith(fragment.content.querySelector('.bg-status'));
+      content.querySelector('.bg-captured')?.remove();
+      content.querySelector('.bg-scope a').dataset.openState = parentState;
+    }
+    if (page.id === 'tools' && ['active','paused','paired'].includes(state.id)) {
       const entry = content.querySelector('.recording-tool');
-      entry.dataset.openState = state.id === 'active' ? 'live' : 'paused';
+      entry.dataset.openState = {active:'live',paused:'paused',paired:'continuing'}[state.id];
     }
     if (page.id === 'recording-library' && state.id === 'embedded') {
       screen.querySelector('[data-open-page="recording-storage"]').dataset.openState = state.id;
@@ -237,7 +252,7 @@
     }
     if (caller && pages[caller]) {
       const underlay = screen.querySelector('.scene-underlay');
-      const origin = ['tracks','recordings'].includes(page.group) && underlay
+      const origin = (['tracks','recordings'].includes(page.group) || page.id === 'background-reports') && underlay
         ? pages[trail.slice().reverse().find(id => !['sheet','dialog'].includes(pages[id]?.layout)) || caller]
         : pages[caller];
       if (underlay && !['sheet','dialog'].includes(origin.layout)) {
@@ -343,9 +358,13 @@
     event.preventDefault();
     if (link.getAttribute('aria-disabled') === 'true') return;
     const id = link.dataset.openPage || link.dataset.catalogPage;
+    const session = current === 'background-detail' ? remembered.get(current) : null;
     const inherit = (current === 'object-menu' && id === 'object-rename')
       || (current === 'offline-city' && id === 'offline-remove');
-    const subject = link.dataset.subject || (inherit ? history.state?.subject : null)
+    const timeSelection = ['background-detail','background-reports'].includes(current)
+      && ['background-detail','background-reports'].includes(id);
+    const subject = link.dataset.subject || (timeSelection && ['ended','past'].includes(session) ? session : null)
+      || (inherit || timeSelection ? history.state?.subject : null)
       || (current === 'map-draw' && id === 'object-rename' ? mount.querySelector('.draft-title strong')?.textContent : null);
     go(id, {subject, state:link.dataset.openState, catalog: !!link.dataset.catalogPage || !!link.closest('.page-dock'), back: link.hasAttribute('data-context-back')});
   });

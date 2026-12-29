@@ -167,7 +167,9 @@ struct InspectorBackgroundSnapshot {
             if previous > end { valid = false }
         }
         ordered = valid && (rows.last?.time ?? start) <= end
-        complete = rows.count == total && used == run.accepted && skipped == run.discarded
+        // The summary and history are saved independently. Equal counts after a crash
+        // do not prove that the final callbacks were persisted.
+        complete = !interrupted && rows.count == total && used == run.accepted && skipped == run.discarded
         entire = Period(
             start: start, end: max(start, end), phase: .unknown, rows: rows, range: rows.indices,
             complete: complete && ordered, interrupted: interrupted)

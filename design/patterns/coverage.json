@@ -1,6 +1,6 @@
 {
   "scope": "页面枚举与地图上下文的原生承载方式。实现方式不代表已逐状态通过设备验证。",
-  "sourceRevision": "b7fadb9f66e4d5aa41ac595ea2682097f5fe1b6a",
+  "sourceRevision": "b7043147c48440e75917f9ac3d85b75c33d8c509",
   "pages": [
     {
       "id": "tools",
@@ -245,15 +245,17 @@
     {
       "id": "background",
       "title": "后台定位",
-      "pattern": "records-settings",
+      "pattern": "background",
       "android": [
-        "SERVICES"
+        "SERVICES",
+        "BACKGROUND_DETAIL"
       ],
       "ios": [
-        "services"
+        "services",
+        "backgroundDetail"
       ],
-      "preserve": "显式任务生命周期、最近回调、计数、手动停止。",
-      "states": "未运行、运行、未有新回调、结束、进程中断",
+      "preserve": "独立订阅、实际接收、区间计数、留存回包、手动停止与任务找回。",
+      "states": "运行、等待、停止、中断、留存缺失、时段展开、双任务",
       "implementation": "native-composition"
     },
     {

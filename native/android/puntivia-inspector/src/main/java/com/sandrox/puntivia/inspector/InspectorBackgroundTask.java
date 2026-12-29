@@ -160,8 +160,7 @@ final class InspectorBackgroundTask {
                     public void onFix(LocationFix fix) {}
                     @Override
                     public void onError(LocationProblem error) {
-                        if (token == generation)
-                            stop("background_failed", InspectorFormat.problem(error));
+                        if (token == generation) fail(error);
                     }
                 });
             if (token != generation) {
@@ -175,7 +174,7 @@ final class InspectorBackgroundTask {
             lease = delivery.join(problem -> {
                 if (token != generation) return;
                 if (problem != null) {
-                    stop("background_failed", InspectorFormat.problem(problem));
+                    fail(problem);
                     return;
                 }
                 current.state = "background_running";
@@ -184,10 +183,26 @@ final class InspectorBackgroundTask {
             });
             delivery.activate(runtime);
         } catch (RuntimeException error) {
-            stop("background_failed", error.getMessage());
+            fail(error);
         }
         save(true);
         changed();
+    }
+    // A watch can fail synchronously before the host observes an access change.
+    private void fail(RuntimeException error) {
+        if (!(error instanceof LocationProblem)) {
+            stop("background_failed", error.getMessage());
+            return;
+        }
+        LocationProblem problem = (LocationProblem) error;
+        String reason;
+        switch (problem.code) {
+            case "consentRequired": reason = "background_consent_ended"; break;
+            case "servicesDisabled": reason = "background_services_ended"; break;
+            case "permissionDenied": reason = "background_access_ended"; break;
+            default: reason = "background_failed";
+        }
+        stop(reason, InspectorFormat.problem(problem));
     }
     private Subscription startService() {
         android.app.Notification notification = host == null ? null : host.locationServiceNotification();

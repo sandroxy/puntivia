@@ -119,7 +119,7 @@ final class InspectorTaskChooser {
 
         void update(long now, int title, Long time, int total) {
             status.setText(title);
-            count.setText(ui.s(pv_history_showing_count,total));
+            count.setText(ui.s(pv_recording_task_total,total));
             receipt.setText(time == null ? ui.s(pv_recording_wait_reports)
                     : ui.s(pv_background_last_received)+" "+clock.readingTime(time,false));
             ticks.refresh(now);

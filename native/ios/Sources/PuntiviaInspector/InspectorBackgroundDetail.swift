@@ -139,7 +139,7 @@ import SwiftUI
     @ViewBuilder private func content(_ data: Snapshot, _ proxy: ScrollViewProxy) -> some View {
         readout(data)
         if !data.periods.isEmpty {
-            UI.section(t("background_periods"), aside: String(data.periods.count))
+            UI.section(t(archive == nil ? "background_periods" : "recording_interval_list"), aside: String(data.periods.count))
             LazyVStack(spacing: 0) {
                 ForEach(data.periods.indices, id: \.self) { index in
                     row(index, data, proxy)
@@ -175,7 +175,7 @@ import SwiftUI
             } else if data.periods.first?.phase == .unknown {
                 note("background_unknown")
             }
-            if data.interrupted { note("background_until_known") }
+            if data.interrupted && !p.phase.idle { note("background_until_known") }
             if !p.phase.idle && p.count == 0 && data.complete { note("background_no_receipts") }
             if let gap = p.longest {
                 UI.rule
@@ -292,6 +292,7 @@ import SwiftUI
                     .foregroundColor(UI.color(.pvSub)).multilineTextAlignment(.trailing)
                     .accessibilityIdentifier("puntivia.backgroundSession." + data.id)
             }
+            if archive == nil && data.interrupted { caption("background_saved_totals") }
             if let problem = data.problem, !problem.isEmpty {
                 Text(problem).font(UI.font(13)).foregroundColor(UI.color(.pvBad))
                     .fixedSize(horizontal: false, vertical: true)
@@ -341,14 +342,15 @@ import SwiftUI
                         .modifier(InspectorButtonSurface(elevation: .onFace))
                 }.buttonStyle(InspectorPressStyle()).accessibilityIdentifier("puntivia.backgroundAll")
             } else if data.periods.count > 1 {
+                let ink = data.periods.contains { $0.phase == .background } ? blue : UI.color(.pvSub)
                 HStack(spacing: 5) {
                     RoundedRectangle(cornerRadius: 2)
                         .fill(
                             LinearGradient(
-                                colors: [blue.opacity(0.67), blue.opacity(0.16)], startPoint: .top, endPoint: .bottom)
+                                colors: [ink.opacity(0.67), ink.opacity(0.16)], startPoint: .top, endPoint: .bottom)
                         )
                         .frame(width: 13, height: 10)
-                    Text(t("background_explore")).font(UI.font(12)).foregroundColor(blue)
+                    Text(t("background_explore")).font(UI.font(12)).foregroundColor(ink)
                         .multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -449,7 +451,8 @@ import SwiftUI
         }
     }
     private func count(_ p: Snapshot.Period, _ data: Snapshot) -> String {
-        t(data.complete ? "background_updates" : "background_retained") + " " + String(p.count)
+        if p.phase.idle { return "" }
+        return t(data.complete ? "background_updates" : "background_retained") + " " + String(p.count)
     }
     private func elapsed(_ ms: Int64) -> String {
         let seconds = ms / 1000

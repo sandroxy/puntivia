@@ -77,7 +77,7 @@ import UIKit
         do {
             let created = try owner.runtime.watch(firstFixTimeoutMs: owner.requestPolicy.firstFixTimeoutMs) { [weak self] result in
                 guard let self, token == self.generation else { return }
-                if case .failure(let problem) = result { self.stop(reason: "background_failed", problem: self.owner.copy.problem(problem)) }
+                if case .failure(let problem) = result { self.fail(problem) }
             }
             guard token == generation else { created.close(); return }
             watch = created
@@ -86,16 +86,14 @@ import UIKit
             lease = delivery.join { [weak self] error in
                 guard let self, token == self.generation else { return }
                 if let error {
-                    self.stop(reason:"background_failed", problem:(error as? LocationProblem).map(self.owner.copy.problem)
-                        ?? error.localizedDescription)
+                    self.fail(error)
                     return
                 }
                 self.runs[0].state = "background_running"
                 self.save(force:true)
             }
             delivery.activate(owner.runtime)
-        } catch let problem as LocationProblem { stop(reason: "background_failed", problem: owner.copy.problem(problem)) }
-        catch { stop(reason: "background_failed", problem: error.localizedDescription) }
+        } catch { fail(error) }
         save(force: true)
     }
     deinit {
@@ -103,6 +101,21 @@ import UIKit
         Task { @MainActor in lease?.close(); watch?.close() }
     }
 
+    // A watch can fail synchronously before the host observes an access change.
+    private func fail(_ error: Error) {
+        guard let problem = error as? LocationProblem else {
+            stop(reason: "background_failed", problem: error.localizedDescription)
+            return
+        }
+        let reason: String
+        switch problem.code {
+        case "consentRequired": reason = "background_consent_ended"
+        case "servicesDisabled": reason = "background_services_ended"
+        case "permissionDenied": reason = "background_access_ended"
+        default: reason = "background_failed"
+        }
+        stop(reason: reason, problem: owner.copy.problem(problem))
+    }
     func stop(reason: String = "background_finished", problem: String? = nil) {
         guard active else { return }
         generation += 1

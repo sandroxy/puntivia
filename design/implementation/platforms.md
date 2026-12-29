@@ -13,6 +13,9 @@
 | 地址与坐标 | InspectorAddressLines、InspectorAddressHeading | InspectorAddress、InspectorAddressHeading、InspectorAddressView |
 | 成对输入 | InspectorExchange | InspectorExchange |
 | 历史与证据 | InspectorHistoryDetail、历史筛选和记录列表 | InspectorHistoryPage、InspectorHistoryDetail |
+| 后台定位与时间读数 | InspectorBackgroundPage、InspectorBackgroundStrip、InspectorBackgroundTimeline | InspectorBackgroundPage、InspectorBackgroundStrip、InspectorBackgroundTimeline |
+| 任务与记录时段 | InspectorBackgroundDetail、InspectorBackgroundSnapshot、InspectorBackgroundDistribution、InspectorReportSheet | InspectorBackgroundDetail、InspectorBackgroundSnapshot、InspectorBackgroundDistribution、InspectorReportSheet |
+| 当前任务 | InspectorTaskChooser、InspectorTaskMenu | InspectorTaskChooser、InspectorTaskMenu |
 | 记录与找回 | InspectorRecordingScreen、InspectorRecordingReturn、InspectorReceiptScale | InspectorRecordingScreen、InspectorRecordingReturn、InspectorReceiptScale |
 | 轨迹库与时间分布 | InspectorRecordingLibrary、InspectorRecordingMarks、InspectorRecordingPreview | InspectorRecordingLibrary、InspectorRecordingMarks、InspectorRecordingPreview |
 | 文案、图形与字体 | res/values、res/values-zh、res/drawable | Resources 下的本地化资源与 Type 目录 |

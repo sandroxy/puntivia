@@ -162,7 +162,7 @@ final class InspectorBackgroundDetail {
         face.addView(summary);
         readout();
         if (!data.periods.isEmpty()) {
-            layout.section(ui.s(pv_background_periods), Integer.toString(data.periods.size()));
+            layout.section(ui.s(archive == null ? pv_background_periods : pv_recording_interval_list), Integer.toString(data.periods.size()));
             timeline = ui.column();
             layout.page.addView(timeline);
             for (int i = 0; i < data.periods.size(); i++) timeline.addView(new PeriodRow(i));
@@ -180,6 +180,10 @@ final class InspectorBackgroundDetail {
         date.setTag("puntivia.backgroundSession." + data.id);
         if (start.equals(end)) state.addView(date); else layout.flexible(state, date);
         face.addView(state);
+        if (archive == null && data.interrupted) {
+            layout.gap(face, 6);
+            face.addView(layout.text(ui.s(pv_background_saved_totals), 12, ui.sub, false));
+        }
         if (data.problem != null && !data.problem.isEmpty()) {
             layout.gap(face, 9);
             face.addView(layout.text(data.problem, 13, ui.bad, false));
@@ -297,14 +301,15 @@ final class InspectorBackgroundDetail {
             TextView all = layout.button(scope, pv_background_all, "backgroundAll", 0, () -> choose(-1), false);
             InspectorActionButton.style(all, ui, false, false, 10, InspectorActionButton.Elevation.ON_FACE);
         } else if (data.periods.size() > 1) {
+            int ink = data.periods.stream().anyMatch(p -> p.phase == Phase.BACKGROUND) ? blue : ui.sub;
             View band = new View(ui.context);
             android.graphics.drawable.GradientDrawable key = new android.graphics.drawable.GradientDrawable(
                     android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                    new int[]{(blue & 0xffffff) | 0xab000000, (blue & 0xffffff) | 0x29000000});
+                    new int[]{(ink & 0xffffff) | 0xab000000, (ink & 0xffffff) | 0x29000000});
             key.setCornerRadius(ui.dp(2));
             band.setBackground(key);
             scope.addView(band, layout.lp(13, 10));
-            TextView hint = layout.text(ui.s(pv_background_explore), 12, blue, false);
+            TextView hint = layout.text(ui.s(pv_background_explore), 12, ink, false);
             hint.setGravity(Gravity.END);
             hint.setPadding(ui.dp(5), 0, 0, 0);
             hint.setMaxWidth(ui.dp(124));
@@ -545,6 +550,7 @@ final class InspectorBackgroundDetail {
     }
 
     private String count(Period p) {
+        if (p.phase.idle()) return "";
         return ui.s(data.complete ? pv_background_updates : pv_background_retained) + " " + p.count();
     }
 

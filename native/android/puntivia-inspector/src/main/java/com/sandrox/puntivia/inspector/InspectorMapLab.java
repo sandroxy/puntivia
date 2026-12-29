@@ -414,7 +414,14 @@ final class InspectorMapLab {
     void reviewing(boolean active) {
         if (examples != null) examples.reviewing(active);
     }
-    void surfaceClosed() { if (examples != null) examples.close(); examples = null; if (map != null) routeRenderer.clear(map); map = null; drawings.surfaceClosed(); }
+    void surfaceClosed() {
+        if (examples != null) examples.close();
+        examples = null;
+        // The surface owns its overlays and may already be closed after consent withdrawal.
+        routeRenderer.release();
+        map = null;
+        drawings.surfaceClosed();
+    }
     void onReady() {
         if (map == null) { map = host.toolSurface(this); drawings.renderAll(map);
             if (routeVisible && routePath.size() >= 2) paintRoute();
@@ -448,7 +455,7 @@ final class InspectorMapLab {
         routeLines = Collections.emptyList();
         chosenRoute = -1;
         routeSummary = null; selectedPlan = null; routeVisible = false; routeSegments = Collections.emptyList();
-        if (map != null) routeRenderer.clear(map); else routeRenderer.release();
+        if (map != null && host.runtime.hasConsent()) routeRenderer.clear(map); else routeRenderer.release();
         drawings.clear();
         state = null; results = null;
         if (request != null) { request.close(); request = null; }

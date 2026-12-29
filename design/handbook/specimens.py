@@ -31,6 +31,9 @@ def render(pages, icons):
 
     place = part('map-selected', 'card')
     examples = {
+        'background-live': example('background', '后台定位 · 最近一分钟与累计', section('background','body')),
+        'background-detail': example('background-detail', '区间展开 · 7 条回包', section('background-detail','body','period-2'), 'period-2'),
+        'background-tasks': example('current-tasks', '同时运行 · 两份独立统计', section('current-tasks','body')),
         'recording-live': example('recording', '记录中 · 近一分钟的接收刻线', screens.recordings.panel('live'), 'live'),
         'recording-archive': example('recording', '从库中打开 · 完整接收分布', screens.recordings.panel('archive'), 'archive'),
         'track-playback': example('track-replay', '回看 · 采样点与进度光尾', screens.tracks.panel('replay', 'default')),

@@ -1,7 +1,8 @@
-"""Foreground recorder, receipt marks and archive previews in the offline atlas."""
+"""Active recorder, receipt marks and archive previews in the offline atlas."""
 from primitives import action, e, icon, target_attrs
 import track_plots as plot
 import tracks
+import background
 
 
 def link(key, face, body, cls, label='', back=False):
@@ -19,8 +20,8 @@ def open_recording(face, label, style='primary'):
 
 def reports():
     # Share receipt times with the point-pair sheet, including the two unused fixes.
-    for n in range(1, 20):
-        yield float(tracks.clocks(n)[1].split(':')[-1]), 'unused' if n in (9, 10) else 'accepted'
+    for millis, status in background.REPORTS:
+        yield millis/1000, status
 
 
 # These two examples share the same geometry and 15-second gap.
@@ -28,7 +29,7 @@ SPLIT = {'with-pause','retried'}
 
 
 def marks(face, compact=False, whole=False):
-    empty = face in ('default', 'waiting', 'none')
+    empty = face in NO_FIX and face != 'errors'
     ticks = [] if empty else list(reports())
     stop = 35
     band = ''
@@ -47,6 +48,13 @@ def marks(face, compact=False, whole=False):
         stop = 76
     start, span = (0, stop) if whole else (stop - 60, 60)
     width = 72 if compact else 300
+    if face in BACKGROUND:
+        for a,b,kind in background.PERIODS:
+            if kind == 'back':
+                x = (a/1000-start)/span * width
+                w = (b-a)/1000/span * width
+                band += (f'<rect class="rec-back" x="{x:g}" y="4" width="{w:g}" height="34"/>'
+                         f'<path stroke="var(--bg-blue)" d="M{x:g} 4h{w:g}"/>')
     lines = []
     for i in range(0,61,5 if compact else 1):
         x, d = width*i/60, 4 if i % 15 == 0 else 1.5
@@ -63,16 +71,24 @@ def marks(face, compact=False, whole=False):
 
 
 def shortcut(face):
+    if face in ('paired','watch'):
+        watch = '<div>' + marks('live',True) + '<b>后台定位</b></div>'
+        if face == 'paired':
+            line = '<div>' + marks('live',True) + '<b>轨迹记录</b></div>'
+            return link('current-tasks','', '<div>'+line+watch+'</div>'+icon('pv-chevron'), 'recording-shortcut paired')
+        return link('background','default', marks('live',True)+'<span><b>后台定位中</b>00:00:35</span>'
+                    +icon('pv-chevron'),'recording-shortcut watch')
     text = {'live':'轨迹记录中','paused':'轨迹已暂停','failed':'轨迹中断','unsaved':'轨迹保存失败'}[face]
     return link('recording', face, marks(face,True) +
                 f'<span><b>{text}</b>00:00:35</span>'+icon('pv-chevron'), 'recording-shortcut '+face)
 
 
-FOLLOW = {'live','near-limit'}
+FOLLOW = {'live','near-limit','continuing'}
+BACKGROUND = {'continuing','background-saved','archive'}
 
 
 def path(face, miniature=False):
-    if face in ('default','waiting','errors','none'):
+    if face in NO_FIX:
         return ''
     # A break lifts the pen. Only the start and end of the entire recording get caps.
     groups = [plot.ALL[:8], plot.ALL[8:]] if face in SPLIT else [plot.ALL]
@@ -98,9 +114,9 @@ def path(face, miniature=False):
 
 TIMES = {'with-pause':('13:05:00','13:05:50'), 'retried':('13:05:00','13:05:50'), 'stationary':('12:06:11','12:06:46'),
          'single':('11:40:00','11:40:35'), 'errors':('09:37:08','09:37:43')}
-SUMMARY = {'saved','archive','stationary','with-pause','retried','single','none','errors','limit','interrupted','unsaved','saving','embedded'}
+SUMMARY = {'background-saved','saved','archive','stationary','with-pause','retried','single','none','errors','limit','interrupted','unsaved','saving','embedded'}
 BROWSING = {'archive','stationary','with-pause','retried','single','none','errors','interrupted'}
-NO_FIX = {'default','waiting','none','errors'}
+NO_FIX = {'allowed','delivery-failed','default','waiting','none','errors'}
 
 
 def scene(face, attrs):
@@ -127,8 +143,10 @@ def scene(face, attrs):
 def controls(face):
     if face == 'unsaved':
         return action('重试')
-    if face == 'default':
-        return open_recording('waiting','开始记录')
+    if face in ('default','allowed'):
+        return open_recording('continuing' if face == 'allowed' else 'waiting','开始记录')
+    if face == 'delivery-failed':
+        return link('recording-retry','','重试','page-action primary')+link('recording-finish','','结束','page-action secondary')
     if face not in SUMMARY:
         title = '重试' if face in ('failed','combined') else '继续记录' if face in ('paused','background') else '暂停'
         return (open_recording('paused' if title=='暂停' else 'live', title) +
@@ -151,18 +169,18 @@ def controls(face):
 
 def panel(face):
     summary = face in SUMMARY
-    title = {'default':'尚未开始','waiting':'等待定位','background':'退到后台，已暂停','paused':'已暂停',
+    title = {'allowed':'尚未开始','delivery-failed':'记录中断','default':'尚未开始','waiting':'等待定位','background':'退到后台，已暂停','paused':'已暂停',
              'failed':'记录中断','combined':'记录中断','unsaved':'保存失败','saving':'正在保存','limit':'已达回包上限',
              'interrupted':'中断 · 已恢复','embedded':'仅本次会话'}.get(face,'已保存' if summary else '正在记录')
-    meta = {'default':'仅前台 · 收起后继续','waiting':'尚未收到回包','paused':'最近采用 · 14:20:33',
+    meta = {'delivery-failed':'后台定位不可用','continuing':'允许后台','waiting':'尚未收到回包','paused':'最近采用 · 14:20:33',
             'background':'最近采用 · 14:20:33','stale':'位置已过期 · 14:20:33','failed':'缺少定位权限','combined':'缺少定位权限',
             'single':'未形成连续段','errors':'无有效位置','none':'未收到回包','interrupted':'截至最后写入',
             'with-pause':'2 段 · 暂停 1 次','retried':'2 段 · 暂停 0 次'}.get(face, '1 段 · 暂停 0 次' if summary else '1 秒前采样')
-    state = 'bad' if face in ('failed','unsaved','combined') else 'muted' if face in ('default','background','paused','saving') else 'accent' if face in ('limit','interrupted') else 'ok'
+    state = 'bad' if face in ('failed','unsaved','combined','delivery-failed') else 'muted' if face in ('default','allowed','background','paused','saving') else 'accent' if face in ('limit','interrupted') else 'ok'
     accepted = 0 if face in NO_FIX else 1 if face=='single' else 9000 if face=='limit' else 17
     unused = 0 if accepted<2 else 1000 if face=='limit' else 2
     errors = 2 if face=='errors' else 0
-    elapsed = {'default':'00:00','waiting':'00:03','stale':'01:16','limit':'45:00'}.get(face,'00:35')
+    elapsed = {'allowed':'00:00','delivery-failed':'00:00','default':'00:00','waiting':'00:03','stale':'01:16','limit':'45:00'}.get(face,'00:35')
     length = '—' if accepted<2 else '0 m' if face=='stationary' else f'{plot.length([i for i in plot.ALL[1:] if i!=8]):.0f} m' if face in SPLIT else '464 m'
     start, end = TIMES.get(face,('14:20:00','15:05:00' if face=='limit' else '14:20:35'))
     labels = [start,'全程  00:'+('00:50' if face in SPLIT else elapsed),end] if summary else ['近 60 秒','−45','−30','−15','截止' if face in ('background','paused','failed','combined') else '现在']
@@ -180,11 +198,28 @@ def panel(face):
     notices = {'failed':'定位中断 1 次','retried':'定位中断 1 次','unsaved':'查看错误详情','near-limit':'轨迹存储将满','combined':'轨迹存储将满<br>定位中断 1 次'}
     if face in notices:
         details += link('recording-notices','default' if face=='failed' else face,f'<span>{notices[face]}</span>'+icon('pv-chevron'),'rec-notice')
-    return (f'<section class="review-panel jade rec-face"><div class="rec-status"><strong class="{state}">●  {title}</strong><span>{meta}</span></div>'
+    status = f'<span>{meta}</span>'
+    if face in ('default', 'allowed'):
+        choice = '仅前台' if face == 'default' else '后台继续'
+        status = link('recording-scope', face, choice+icon('pv-down'), 'rec-scope')
+    if face == 'continuing':
+        status = '<b class="rec-delivery">允许后台</b><span>1 秒前收到</span>'
+    ribbon = marks(face,whole=summary)
+    if summary and face in ('background-saved','archive','with-pause','saved'):
+        target = {'with-pause':'paused','saved':'foreground'}.get(face,'default')
+        if face in BACKGROUND:
+            for index,(a,b,kind) in enumerate(background.PERIODS,1):
+                ref = link('recording-intervals',f'period-{index}', '', 'bg-hit', background.PHASES[kind]+background.stamp(a))
+                ribbon += ref.replace('<a ', f'<a style="left:{a/350:g}%;width:{(b-a)/350:g}%" ')
+        else:
+            ribbon += link('recording-intervals',target,'','bg-hit','时段明细')
+        ribbon = '<div class="rec-ribbon">'+ribbon+'</div>'
+        axis = link('recording-intervals',target,axis,'rec-interval-link')
+    return (f'<section class="review-panel jade rec-face"><div class="rec-status"><strong class="{state}">●  {title}</strong>{status}</div>'
             f'<div class="rec-duration"><div><small>开启时长</small><strong>00:{elapsed}</strong></div>'
             f'<div><small>轨迹长度</small><b>{length}</b></div></div>'
             f'<div class="rec-counts">{total}<b>↑ 采用　{accepted}</b><b>↓ 未采用　{unused}</b><b class="{"bad" if errors else ""}">× 异常　{errors}</b></div>'
-            +marks(face,whole=summary)+f'<div class="rec-axis">{axis}</div>'+details
+            +ribbon+f'<div class="rec-axis">{axis}</div>'+details
             +'<div class="rec-actions">'+controls(face)+'</div></section>')
 
 

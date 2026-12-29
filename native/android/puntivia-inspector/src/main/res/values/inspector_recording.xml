@@ -66,7 +66,7 @@
     <string name="pv_recording_end_body">The track and its reports will be saved on this device. You cannot resume a finished recording.</string>
     <string name="pv_recording_embedded_end">You cannot resume a finished recording. The result is available only in this session.</string>
     <string name="pv_recording_held">Session only</string>
-    <string name="pv_recording_summary_hint">All reports by receipt time. Shading marks pauses. Dense ticks are grouped for display.</string>
+    <string name="pv_recording_summary_hint">Ticks show receipt times and group close arrivals. Blue marks time in the background. Gray marks pauses and interruptions.</string>
     <string name="pv_recording_library">Track library</string>
     <string name="pv_library_search">Search tracks</string>
     <string name="pv_library_dates">Dates</string>
@@ -121,6 +121,7 @@
     <string name="pv_recording_write_hint">Data already written is safe. Retry before leaving. Unsaved data cannot be recovered after you leave.</string>
     <string name="pv_recording_error_detail">View error details</string>
     <string name="pv_recording_periods">Recording timeline</string>
+    <string name="pv_recording_interval_list">Intervals</string>
     <string name="pv_recording_intervals">Intervals</string>
     <string name="pv_recording_phase_pause">Paused</string>
     <string name="pv_recording_phase_auto">Paused in background</string>
@@ -131,4 +132,5 @@
     <string name="pv_recording_background_compact">Background</string>
     <string name="pv_recording_wait_reports">Waiting for first report</string>
     <string name="pv_recording_recent_minute">Reports in the last 60 seconds</string>
+    <string name="pv_recording_task_total">%d total</string>
 </resources>

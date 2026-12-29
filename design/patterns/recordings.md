@@ -21,9 +21,11 @@
 - 记录线沿用轨迹的连续性判断。起点是空心环，正在采样时用暖橙设备点和可信方向。过期不让旧位置冒充当前。覆盖层、动作和刻线分别使用自己的颜色职责。
 - [横屏](#page/recording?state=landscape)将读数面移到右侧。全览避开按钮和面板，拖图或点[全览](#page/recording?state=overview)解除跟随。点跟随按钮重新追踪最新点。
 - 收起后从[主地图](#page/map?state=recording-live)、[工具标题](#page/tools?state=active)或[轨迹库](#page/recording-library?state=active)进入同一条任务。微型刻线与原面板共用最近 60 秒，展开时先对齐刻线，再显出读数和按钮。窄处优先留下状态与时长。绘制时让出地图。
-- [手动暂停](#page/recording?state=paused)和[退到后台](#page/recording?state=background)分别给出原因。回前台不会自动继续。请求失败重试、暂停后继续均另起一段，不跨越空白画线或计距。
+- 默认仅前台。[手动暂停](#page/recording?state=paused)和[离开应用后自动暂停](#page/recording?state=background)分别标明原因。回到前台不会自动继续。请求失败重试、暂停后继续均另起一段，不跨越空白画线或计距。
 
 对照[手动暂停后结束](#page/recording?state=with-pause)与[定位中断重试后结束](#page/recording?state=retried)。两者的地图、刻线分布与时长都相同。前者摘要多一次暂停，后者多一条可点开的中断提示。回看到第二段时分别给出恢复原因，原因过长先收去时长，保留进度条两端的时间。
+
+开始前可为本条记录选择[后台继续](#page/recording-scope?state=allowed)。[允许后台](#page/recording?state=continuing)只说明本次记录获准在后台工作。看[含后台的摘要](#page/recording?state=background-saved)时，点蓝带展开对应时段，点全程读数查看全部。结合[后台定位与持续性分析](#background)核对共用的时间轴和双任务入口。
 
 ## 从全程回到某一刻
 

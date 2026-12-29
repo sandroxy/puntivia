@@ -39,7 +39,9 @@
       "native/ios/Sources/PuntiviaInspector/InspectorNavigationBar.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingReturn.java",
       "native/ios/Sources/PuntiviaInspector/InspectorRecordingReturn.swift",
-      "native/ios/Sources/PuntiviaInspector/InspectorToolsScreen.swift"
+      "native/ios/Sources/PuntiviaInspector/InspectorToolsScreen.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTaskChooser.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTaskChooser.swift"
     ],
     "intent": "配置共用一个带反光的控制面。中段用刻度与文字区分坐标索引和地点任务。绘制以开放图形展示能力，星标收在一枚窄签里，给最后的监测和资源留出空间。",
     "preserve": [
@@ -183,6 +185,18 @@
       {
         "id": "paused",
         "label": "已暂停",
+        "replace": {}
+      },
+      {
+        "id": "watch",
+        "label": "后台定位中",
+        "note": "独立后台任务直接打开后台定位。",
+        "replace": {}
+      },
+      {
+        "id": "paired",
+        "label": "双任务并存",
+        "note": "两把微型尺展开到当前任务，保持各自订阅。",
         "replace": {}
       }
     ],

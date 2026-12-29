@@ -65,7 +65,7 @@
     <string name="pv_recording_end_body">轨迹与回包会保存在本机。结束后无法继续这条记录。</string>
     <string name="pv_recording_embedded_end">结束后无法继续这条记录。结果仅在本次会话内可查看。</string>
     <string name="pv_recording_held">仅本次会话</string>
-    <string name="pv_recording_summary_hint">按接收时间展示全程回包。阴影表示暂停，密集刻线合并显示。</string>
+    <string name="pv_recording_summary_hint">刻线按接收时间排列，密集处合并显示。蓝色表示后台，灰色表示暂停或中断。</string>
     <string name="pv_recording_library">轨迹库</string>
     <string name="pv_library_search">搜索轨迹名称</string>
     <string name="pv_library_dates">日期</string>
@@ -120,6 +120,7 @@
     <string name="pv_recording_write_hint">已写入的内容会保留。请在退出前重试，退出后尚未写入的内容将无法恢复。</string>
     <string name="pv_recording_error_detail">查看错误详情</string>
     <string name="pv_recording_periods">记录时段</string>
+    <string name="pv_recording_interval_list">时段明细</string>
     <string name="pv_recording_intervals">时段</string>
     <string name="pv_recording_phase_pause">手动暂停</string>
     <string name="pv_recording_phase_auto">退到后台暂停</string>
@@ -130,4 +131,5 @@
     <string name="pv_recording_background_compact">后台定位</string>
     <string name="pv_recording_wait_reports">等待首条回包</string>
     <string name="pv_recording_recent_minute">最近 60 秒回包</string>
+    <string name="pv_recording_task_total">累计 %d 条</string>
 </resources>

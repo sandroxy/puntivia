@@ -306,17 +306,16 @@
     "actions": [],
     "blocks": [
       {
-        "type": "notice",
+        "type": "activity",
         "id": "task",
-        "text": "限定本次后台任务",
-        "detail": "example-task-01 · 与历史页签分别保留筛选、页码和阅读位置。",
-        "tone": "info"
+        "mode": "start",
+        "face": "default"
       },
       {
         "id": "filter",
         "type": "record-controls",
-        "count": "共 386 条",
-        "status": "新增 3 条记录",
+        "count": "共 19 条",
+        "status": "刷新后显示新记录",
         "filter": {
           "label": "筛选",
           "target": "history-filter",
@@ -325,51 +324,34 @@
         "summary": ""
       },
       {
-        "type": "journal",
+        "type": "session-log",
         "id": "records",
-        "title": "今天",
-        "items": [
-          {
-            "label": "已采用",
-            "value": "±18 m",
-            "target": "history-record",
-            "stamp": "14:32:07",
-            "tone": "success",
-            "details": {
-              "android": "GNSS · BD-09LL · 湖滨路",
-              "ios": "系统定位 · BD-09LL · 湖滨路"
-            }
-          },
-          {
-            "label": "未采用",
-            "target": "history-record",
-            "stamp": "14:31:58",
-            "detail": "与上一条的采样时间相同",
-            "tone": "warning",
-            "state": "discarded"
-          },
-          {
-            "label": "未能定位",
-            "target": "history-record",
-            "stamp": "14:31:42",
-            "detail": "请求超时",
-            "tone": "danger",
-            "state": "no-coordinate"
-          }
-        ],
-        "readings": true
+        "title": "2026-12-20"
       },
       {
         "type": "pagination",
         "id": "pagination",
-        "value": "1 / 8"
+        "value": "1 / 1"
       }
     ],
     "variants": [
       {
         "id": "default",
-        "label": "稳定阅读 / 有更新",
+        "label": "本次任务 · 19 条",
         "replace": {}
+      },
+      {
+        "id": "past",
+        "label": "历史任务",
+        "replace": {
+          "records": [
+            {
+              "type": "session-log",
+              "id": "records",
+              "title": "2026-12-19"
+            }
+          ]
+        }
       },
       {
         "id": "empty",

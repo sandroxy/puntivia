@@ -186,7 +186,9 @@ final class InspectorBackgroundSnapshot {
         }
         ordered = valid && previous <= end && (visibility == null ||
                 (visibility.knownFrom >= start && visibility.last() <= end));
-        complete = rows.size() == total && used == run.accepted && skipped == run.discarded;
+        // The summary and history are saved independently. Equal counts after a crash
+        // do not prove that the final callbacks were persisted.
+        complete = !interrupted && rows.size() == total && used == run.accepted && skipped == run.discarded;
         entire = new Period(start, Math.max(start, end), Phase.UNKNOWN, rows, 0, rows.size(),
                 complete && ordered, interrupted);
 

@@ -594,7 +594,7 @@ import UIKit
         examples?.close(); examples = nil
         request?.close(); request = nil
         search?.close(); search = nil
-        if editingDrawing, let map {
+        if editingDrawing, runtime.hasConsent, let map {
             try? InspectorGeometryRenderer.clearDraft(on: map)
             if let objectID, let object = drawings.objects.first(where: { $0.id == objectID }) { perform { try drawings.draw(object, on: map) } }
         }

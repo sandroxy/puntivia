@@ -40,7 +40,9 @@
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorBearingFace.java",
       "native/ios/Sources/PuntiviaInspector/InspectorText.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingReturn.java",
-      "native/ios/Sources/PuntiviaInspector/InspectorRecordingReturn.swift"
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingReturn.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTaskChooser.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTaskChooser.swift"
     ],
     "intent": "收起时先回答位置和新鲜度。右侧独立标出水平精度，展开后再看地址、坐标和证据。",
     "preserve": [
@@ -451,6 +453,64 @@
           ]
         },
         "note": "设备卡片与当前记录各自保留。点微型时间尺打开同一条任务。"
+      },
+      {
+        "id": "watch",
+        "label": "后台定位中",
+        "note": "独立后台任务直接打开后台定位。",
+        "replace": {
+          "card": [
+            {
+              "type": "map-card",
+              "id": "card",
+              "mode": "device",
+              "name": "湖滨路",
+              "detail": "17 秒前采样",
+              "accuracy": 18,
+              "dial": "live",
+              "heading": 42,
+              "coordinate": [
+                "120.158223",
+                "30.256295"
+              ],
+              "region": "浙江省杭州市上城区",
+              "street": "湖滨路",
+              "sampled": "14:32:07.418",
+              "received": "14:32:07.602",
+              "interval": "相隔 184 ms · 不代表网络耗时",
+              "recording": "watch"
+            }
+          ]
+        }
+      },
+      {
+        "id": "paired",
+        "label": "双任务并存",
+        "note": "两把微型尺展开到当前任务，保持各自订阅。",
+        "replace": {
+          "card": [
+            {
+              "type": "map-card",
+              "id": "card",
+              "mode": "device",
+              "name": "湖滨路",
+              "detail": "17 秒前采样",
+              "accuracy": 18,
+              "dial": "live",
+              "heading": 42,
+              "coordinate": [
+                "120.158223",
+                "30.256295"
+              ],
+              "region": "浙江省杭州市上城区",
+              "street": "湖滨路",
+              "sampled": "14:32:07.418",
+              "received": "14:32:07.602",
+              "interval": "相隔 184 ms · 不代表网络耗时",
+              "recording": "paired"
+            }
+          ]
+        }
       }
     ],
     "context": "地图",

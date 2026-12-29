@@ -62,6 +62,22 @@ public final class InspectorBackgroundSnapshotTest {
         assertNull(snapshot().backgroundDuration);
     }
 
+    @Test public void interruptedTaskDoesNotTreatTheLastSaveAsACutoffForHistory() {
+        run.state = "background_process_ended";
+        assertFalse(snapshot().complete);
+        add(1500, "fixAccepted");
+        assertFalse(snapshot().complete);
+        rows.add(new InspectorBackgroundSnapshot.Receipt("later", 1900000, "discarded"));
+        InspectorBackgroundSnapshot view = snapshot();
+        assertEquals(1, view.total);
+        assertEquals(2, view.entire.count());
+        assertEquals(1900000, view.entire.end);
+        assertEquals(1, view.entire.discarded);
+        assertNull(view.entire.longest);
+        assertNull(view.entire.lastWait);
+        assertNull(view.backgroundDuration);
+    }
+
     @Test public void interruptionAndClockReversalDoNotInventCoverage() {
         add(1700, "fixAccepted");
         run.state = "background_process_ended";

@@ -923,14 +923,26 @@
       "ios"
     ],
     "sources": [
-      "native/ios/Sources/PuntiviaInspector/InspectorBackgroundPage.swift",
       "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorBackgroundPage.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorBackgroundPage.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorBackgroundTask.java",
       "native/ios/Sources/PuntiviaInspector/InspectorBackgroundTask.swift",
-      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorBackgroundTask.java"
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorBackgroundDelivery.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorBackgroundDelivery.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorBackgroundStrip.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorBackgroundStrip.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorBackgroundTimeline.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorBackgroundTimeline.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorBackgroundDistribution.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorBackgroundDistribution.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryDatabase.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorHistoryDatabase.swift"
     ],
-    "intent": "突出最近真实回调和本次任务身份，统计置于稳定的阅读区域；活跃光只表达任务仍在运行。",
+    "intent": "先看任务状态和最近接收，再看近一分钟的回包分布与整次统计。历史行和波形分别打开任务记录、分布详情。",
     "preserve": [
-      "显式任务生命周期、最近回调、计数、手动停止。"
+      "进入后台只改变时间尺底色。收到回包才画刻线，采用、未采用和失败都算回包。",
+      "启动和停止均由用户决定。独立任务不会创建轨迹存档。",
+      "摘要与明细各有保存边界。进程中断时不补结束时间，不重绘上次的实时刻线。"
     ],
     "actions": [
       {
@@ -940,103 +952,32 @@
     ],
     "blocks": [
       {
-        "type": "notice",
-        "id": "status",
-        "text": "任务进行中",
-        "detail": "离开页面、切换底栏或退到后台均继续。",
-        "tone": "info"
-      },
-      {
-        "type": "readout",
-        "id": "latest",
-        "title": "最近收到",
-        "values": [
-          "14:32:07"
-        ],
-        "detail": "开始于 14:20:00",
-        "material": "jade",
-        "technical": true
-      },
-      {
-        "type": "stats",
-        "id": "counts",
-        "items": [
-          {
-            "label": "已采用",
-            "value": "124"
-          },
-          {
-            "label": "未采用",
-            "value": "6"
-          },
-          {
-            "label": "未能定位",
-            "value": "2"
-          }
-        ]
-      },
-      {
-        "type": "rows",
-        "id": "current",
-        "title": "最近一次定位任务",
-        "items": [
-          {
-            "label": "定位回调总数",
-            "value": "132 次"
-          },
-          {
-            "label": "其中在后台收到",
-            "value": "86 次"
-          },
-          {
-            "label": "开始时间",
-            "value": "14:20:00"
-          },
-          {
-            "label": "结束时间",
-            "value": "尚未结束"
-          },
-          {
-            "label": "本次定位记录",
-            "target": "background-records"
-          }
-        ]
-      },
-      {
-        "type": "journal",
-        "id": "previous",
-        "title": "历史任务",
-        "items": [
-          {
-            "label": "昨天 16:05",
-            "target": "background-records",
-            "detail": "已手动结束 · 42 条采用记录"
-          }
-        ]
+        "type": "activity",
+        "id": "body",
+        "mode": "live",
+        "face": "default"
       }
     ],
     "variants": [
       {
         "id": "default",
         "label": "任务进行中",
+        "note": "刻线只画近一分钟，读数统计整次任务。",
         "replace": {}
       },
       {
         "id": "idle",
-        "label": "没有当前任务",
+        "label": "尚未开始",
+        "note": "只有准备好的尺，没有心跳或定位。",
         "replace": {
-          "status": [
+          "body": [
             {
-              "type": "notice",
-              "id": "status",
-              "text": "后台定位未运行",
-              "detail": "",
-              "tone": "info"
+              "type": "activity",
+              "id": "body",
+              "mode": "live",
+              "face": "idle"
             }
-          ],
-          "latest": [],
-          "counts": [],
-          "current": []
+          ]
         },
         "actions": [
           {
@@ -1047,99 +988,30 @@
       },
       {
         "id": "waiting",
-        "label": "尚无回调",
+        "label": "等待首包",
+        "note": "开启订阅不表示已收到位置。",
         "replace": {
-          "latest": [
+          "body": [
             {
-              "type": "empty",
-              "id": "latest",
-              "text": "尚未收到定位回调",
-              "detail": "任务仍在运行，等待实际位置。"
-            }
-          ],
-          "counts": [
-            {
-              "type": "stats",
-              "id": "counts",
-              "items": [
-                {
-                  "label": "已采用",
-                  "value": "0"
-                },
-                {
-                  "label": "未采用",
-                  "value": "0"
-                },
-                {
-                  "label": "未能定位",
-                  "value": "0"
-                }
-              ]
-            }
-          ],
-          "current": [
-            {
-              "type": "rows",
-              "id": "current",
-              "title": "最近一次定位任务",
-              "items": [
-                {
-                  "label": "定位回调总数",
-                  "value": "0 次"
-                },
-                {
-                  "label": "其中在后台收到",
-                  "value": "0 次"
-                },
-                {
-                  "label": "开始时间",
-                  "value": "14:20:00"
-                },
-                {
-                  "label": "结束时间",
-                  "value": "尚未结束"
-                },
-                {
-                  "label": "本次定位记录",
-                  "target": "background-records"
-                }
-              ]
+              "type": "activity",
+              "id": "body",
+              "mode": "live",
+              "face": "waiting"
             }
           ]
         }
       },
       {
         "id": "ended",
-        "label": "任务已结束",
+        "label": "已结束",
+        "note": "手动停止后时间尺定格。",
         "replace": {
-          "status": [
+          "body": [
             {
-              "type": "notice",
-              "id": "status",
-              "text": "任务已结束",
-              "detail": "手动停止 · 记录仍可查看。",
-              "tone": "info"
-            }
-          ],
-          "current": [
-            {
-              "type": "rows",
-              "id": "current",
-              "title": "最近一次定位任务",
-              "items": [
-                {
-                  "label": "开始时间",
-                  "value": "14:20:00"
-                },
-                {
-                  "label": "结束时间",
-                  "value": "14:35:00"
-                },
-                {
-                  "label": "本次定位记录",
-                  "target": "background-records"
-                }
-              ]
+              "type": "activity",
+              "id": "body",
+              "mode": "live",
+              "face": "ended"
             }
           ]
         },
@@ -1153,35 +1025,98 @@
       {
         "id": "interrupted",
         "label": "进程中断",
+        "note": "只展示已有统计，详情可以继续查证。",
         "replace": {
-          "status": [
+          "body": [
             {
-              "type": "notice",
-              "id": "status",
-              "text": "上次任务未正常结束",
-              "detail": "实际结束时刻未知；不会自动续接。",
-              "tone": "warning"
+              "type": "activity",
+              "id": "body",
+              "mode": "live",
+              "face": "interrupted"
             }
-          ],
-          "current": [
+          ]
+        },
+        "actions": [
+          {
+            "label": "开始后台定位",
+            "style": "primary"
+          }
+        ]
+      },
+      {
+        "id": "access",
+        "label": "访问中断",
+        "note": "只能确认访问已中断时，保留通用提示。",
+        "replace": {
+          "body": [
             {
-              "type": "rows",
-              "id": "current",
-              "title": "最近一次定位任务",
-              "items": [
-                {
-                  "label": "开始时间",
-                  "value": "14:20:00"
-                },
-                {
-                  "label": "结束时间",
-                  "value": "无法确定"
-                },
-                {
-                  "label": "本次定位记录",
-                  "target": "background-records"
-                }
-              ]
+              "type": "activity",
+              "id": "body",
+              "mode": "live",
+              "face": "access"
+            }
+          ]
+        },
+        "actions": [
+          {
+            "label": "开始后台定位",
+            "style": "primary"
+          }
+        ]
+      },
+      {
+        "id": "services-off",
+        "label": "系统定位关闭",
+        "note": "系统定位服务关闭后任务结束。重新打开服务不会恢复旧任务。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "live",
+              "face": "services-off"
+            }
+          ]
+        },
+        "actions": [
+          {
+            "label": "开始后台定位",
+            "style": "primary"
+          }
+        ]
+      },
+      {
+        "id": "consent-ended",
+        "label": "撤回隐私同意",
+        "note": "重新同意后可查阅上次任务。撤回原因与定位异常分别展示。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "live",
+              "face": "consent-ended"
+            }
+          ]
+        },
+        "actions": [
+          {
+            "label": "开始后台定位",
+            "style": "primary"
+          }
+        ]
+      },
+      {
+        "id": "failure",
+        "label": "定位异常",
+        "note": "失败是实际回包，保留原因和原记录。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "live",
+              "face": "failure"
             }
           ]
         },
@@ -1194,6 +1129,504 @@
       }
     ],
     "context": "工具 / 后台定位",
+    "review": "原生构图 · 双端",
+    "adaptation": "background"
+  },
+  {
+    "id": "background-detail",
+    "title": "任务详情",
+    "group": "monitoring",
+    "coverage": "background",
+    "parent": "background",
+    "layout": "editorial",
+    "tab": "tools",
+    "native": {
+      "android": [
+        "BACKGROUND_DETAIL"
+      ],
+      "ios": [
+        "backgroundDetail"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorBackgroundDetail.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorBackgroundDetail.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorBackgroundSnapshot.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorBackgroundSnapshot.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorBackgroundDistribution.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorBackgroundDistribution.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorBackgroundTimeline.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorBackgroundTimeline.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistory.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorHistory.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorHistoryDatabase.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorHistoryDatabase.swift"
+    ],
+    "intent": "全程时间尺固定在上方。点选蓝带或列表，把本段刻线展开到同宽的下尺。",
+    "preserve": [
+      "详情在打开时定格。手动刷新才纳入新回包。",
+      "时段按接收时间划分，进入包含，返回不含。等待、最长间隔和可回看的运动时长分开。"
+    ],
+    "actions": [
+      {
+        "label": "刷新任务详情",
+        "icon": "pv-refresh",
+        "iconOnly": true
+      }
+    ],
+    "blocks": [
+      {
+        "type": "activity",
+        "id": "body",
+        "mode": "detail",
+        "face": "default"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "进行中 · 全程",
+        "note": "截至 14:20:35。14 秒在后台，后台收到 9 条，全程 19 条。",
+        "replace": {}
+      },
+      {
+        "id": "period-1",
+        "label": "起始前台",
+        "note": "6 条回包。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "detail",
+              "face": "period-1"
+            }
+          ]
+        }
+      },
+      {
+        "id": "period-2",
+        "label": "后台 · 10 秒",
+        "note": "本段收到 7 条，其中 2 条未采用。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "detail",
+              "face": "period-2"
+            }
+          ]
+        }
+      },
+      {
+        "id": "period-3",
+        "label": "中间前台",
+        "note": "两次后台之间的接收情况。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "detail",
+              "face": "period-3"
+            }
+          ]
+        }
+      },
+      {
+        "id": "period-4",
+        "label": "后台 · 4 秒",
+        "note": "两条回包仍按各自接收时间落位。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "detail",
+              "face": "period-4"
+            }
+          ]
+        }
+      },
+      {
+        "id": "period-5",
+        "label": "末段前台",
+        "note": "只统计结束前留存的回包。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "detail",
+              "face": "period-5"
+            }
+          ]
+        }
+      },
+      {
+        "id": "ended",
+        "label": "结束后",
+        "note": "手动停止后可继续查阅。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "detail",
+              "face": "ended"
+            }
+          ]
+        }
+      },
+      {
+        "id": "past",
+        "label": "历史任务",
+        "note": "详情按原任务身份读取。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "detail",
+              "face": "past"
+            }
+          ]
+        }
+      },
+      {
+        "id": "waiting",
+        "label": "等待首包",
+        "note": "还没有相邻间隔。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "detail",
+              "face": "waiting"
+            }
+          ]
+        }
+      },
+      {
+        "id": "silent",
+        "label": "后台无回包",
+        "note": "蓝色只说明应用在后台。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "detail",
+              "face": "silent"
+            }
+          ]
+        }
+      },
+      {
+        "id": "failure",
+        "label": "定位异常",
+        "note": "孤立的一条失败回包没有可回看的轨迹。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "detail",
+              "face": "failure"
+            }
+          ]
+        }
+      },
+      {
+        "id": "partial",
+        "label": "部分留存",
+        "note": "独立历史已淘汰部分回包，不补算等待时长。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "detail",
+              "face": "partial"
+            }
+          ]
+        }
+      },
+      {
+        "id": "interrupted",
+        "label": "进程中断",
+        "note": "最后保存的统计可能早于留存明细。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "detail",
+              "face": "interrupted"
+            }
+          ]
+        }
+      },
+      {
+        "id": "unknown",
+        "label": "未记录边界",
+        "note": "旧记录不补造前台或后台。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "detail",
+              "face": "unknown"
+            }
+          ]
+        }
+      },
+      {
+        "id": "dense",
+        "label": "密集回包",
+        "note": "一万条按可见列绘制，刻线密度不改变计数。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "detail",
+              "face": "dense"
+            }
+          ]
+        }
+      },
+      {
+        "id": "access",
+        "label": "定位访问中断",
+        "note": "只能确认访问已中断时，保留通用提示。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "detail",
+              "face": "access"
+            }
+          ]
+        }
+      },
+      {
+        "id": "services-off",
+        "label": "系统定位关闭",
+        "note": "系统定位服务关闭后任务结束。重新打开服务不会恢复旧任务。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "detail",
+              "face": "services-off"
+            }
+          ]
+        }
+      },
+      {
+        "id": "consent-ended",
+        "label": "撤回隐私同意",
+        "note": "重新同意后可查阅上次任务。撤回原因与定位异常分别展示。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "detail",
+              "face": "consent-ended"
+            }
+          ]
+        }
+      }
+    ],
+    "context": "后台定位",
+    "review": "原生构图 · 双端",
+    "adaptation": "background"
+  },
+  {
+    "id": "background-reports",
+    "title": "回包追溯",
+    "group": "monitoring",
+    "coverage": "background",
+    "parent": "background-detail",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorReportSheet.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorReportSheet.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorReportDetail.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorReportDetail.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTrackReports.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTrackReports.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorBackgroundDistribution.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorBackgroundDistribution.swift"
+    ],
+    "intent": "顶部保留本次阅读的范围和刻线。按接收顺序核对两种时间。",
+    "preserve": [
+      "序号从本段第一条留存回包开始。保留未采用和失败的记录。",
+      "读回时已过期则提示刷新，不借用相邻时段。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "activity",
+        "id": "body",
+        "mode": "reports",
+        "face": "default"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "全程",
+        "note": "当前任务留存回包。",
+        "replace": {}
+      },
+      {
+        "id": "period-1",
+        "label": "起始前台",
+        "note": "6 条回包。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "reports",
+              "face": "period-1"
+            }
+          ]
+        }
+      },
+      {
+        "id": "period-2",
+        "label": "后台 · 10 秒",
+        "note": "本段收到 7 条，其中 2 条未采用。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "reports",
+              "face": "period-2"
+            }
+          ]
+        }
+      },
+      {
+        "id": "period-3",
+        "label": "中间前台",
+        "note": "两次后台之间的接收情况。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "reports",
+              "face": "period-3"
+            }
+          ]
+        }
+      },
+      {
+        "id": "period-4",
+        "label": "后台 · 4 秒",
+        "note": "两条回包仍按各自接收时间落位。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "reports",
+              "face": "period-4"
+            }
+          ]
+        }
+      },
+      {
+        "id": "period-5",
+        "label": "末段前台",
+        "note": "只统计结束前留存的回包。",
+        "replace": {
+          "body": [
+            {
+              "type": "activity",
+              "id": "body",
+              "mode": "reports",
+              "face": "period-5"
+            }
+          ]
+        }
+      }
+    ],
+    "context": "查看回包",
+    "review": "原生构图 · 双端",
+    "adaptation": "background"
+  },
+  {
+    "id": "current-tasks",
+    "title": "当前任务",
+    "group": "monitoring",
+    "coverage": "background",
+    "parent": "tools",
+    "layout": "sheet",
+    "tab": null,
+    "native": {
+      "android": [],
+      "ios": []
+    },
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "sources": [
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTaskChooser.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTaskChooser.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorRecordingReturn.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorRecordingReturn.swift",
+      "native/android/puntivia-inspector/src/main/java/com/sandrox/puntivia/inspector/InspectorTaskMenu.java",
+      "native/ios/Sources/PuntiviaInspector/InspectorTaskMenu.swift"
+    ],
+    "intent": "两把微型尺使用同一个右端和最近一分钟。每行分别显示自己的状态、最近接收和累计。",
+    "preserve": [
+      "只打开已有任务。暂停、继续与停止保留在各自页面。",
+      "只有一项时直接进入。两项可以同时收到同一回包，不能相加推算定位次数。"
+    ],
+    "actions": [],
+    "blocks": [
+      {
+        "type": "activity",
+        "id": "body",
+        "mode": "tasks",
+        "face": "default"
+      }
+    ],
+    "variants": [
+      {
+        "id": "default",
+        "label": "双任务并存",
+        "note": "同一批回包分别属于两个订阅。",
+        "replace": {}
+      }
+    ],
+    "context": "当前任务",
     "review": "原生构图 · 双端",
     "adaptation": "background"
   }

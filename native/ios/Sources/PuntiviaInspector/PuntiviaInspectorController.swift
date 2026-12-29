@@ -362,7 +362,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.checkingServices == generation else { return }
                 if !self.foreground {
-                    if !self.authorized || !enabled { self.stopAfterAccessLoss() }
+                    if !self.authorized || !enabled { self.stopAfterAccessLoss(servicesDisabled: !enabled) }
                     return
                 }
                 self.services = enabled
@@ -387,7 +387,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
     }
     private func clearPrivate() {
         recording.clear()
-        backgroundTask.stop(reason: "background_access_ended")
+        backgroundTask.stop(reason: "background_consent_ended")
         offlineMaps.close()
         fences.stop(reason: "consentWithdrawn"); closeMapWorkspaces(); drawings.clear()
         mapPreferences.clear()
@@ -397,9 +397,9 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         toolScreens.forEach { $0.clearPrivate() }
     }
 
-    private func stopAfterAccessLoss() {
+    private func stopAfterAccessLoss(servicesDisabled: Bool) {
         recording.accessLost(authorized:authorized)
-        backgroundTask.stop(reason:"background_access_ended")
+        backgroundTask.stop(reason: servicesDisabled ? "background_services_ended" : "background_access_ended")
     }
 
     func refresh() {
@@ -407,7 +407,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         updateDock()
         guard foreground else { return }
         if !authorized || services == false {
-            stopAfterAccessLoss()
+            stopAfterAccessLoss(servicesDisabled: services == false)
             mapScreen.loseAccess()
             toolScreens.forEach { $0.locationTools.clear() }
             stopToolRequests()
