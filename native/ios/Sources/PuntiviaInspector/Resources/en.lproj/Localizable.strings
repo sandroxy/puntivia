@@ -1149,7 +1149,9 @@
 "background_background_count" = "Received in the background";
 "background_records" = "Session records";
 "background_previous" = "Past sessions";
-"background_observation_hint" = "Check the time of the last update to see if location updates are still arriving. Counts include used and skipped locations and failed attempts. Records follow the same retention rules as History. The system may limit background updates. After a force quit, start a new session to resume.";
+"background_distribution" = "Updates";
+"background_interval" = "In background";
+"background_observation_hint" = "Ticks show updates received in the last minute. Counts cover the entire session. Delivery may pause in the background. History retention limits apply. Start a new session after a force quit.";
 "offline_entry_hint" = "Download, update and manage city basemap packages";
 "offline_scope" = "The map uses downloaded basemaps automatically. Place searches and route planning still need a network. Leaving this page does not cancel downloads; background downloads depend on the system.";
 "offline_local" = "Local and downloading";

@@ -27,6 +27,9 @@ final class InspectorHistoryDatabase implements AutoCloseable {
         boolean isRequest() { return "request".equals(fields.get("recordKind")); }
         String category() {
             if (isRequest()) return outcome;
+            return observationCategory(outcome);
+        }
+        static String observationCategory(String outcome) {
             if (outcome.equals("fixAccepted")) return "accepted";
             return java.util.Arrays.asList("coordinateRejected", "networkCacheReplay", "sampleTimeRepeated", "sampleOutOfOrder").contains(outcome)
                     ? "discarded" : "error";

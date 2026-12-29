@@ -2,6 +2,11 @@ package com.sandrox.puntivia.inspector;
 
 import static com.sandrox.puntivia.inspector.R.string.*;
 
+import android.text.SpannableString;
+import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.*;
 import java.text.SimpleDateFormat;
@@ -12,10 +17,13 @@ final class InspectorBackgroundPage {
     private final InspectorTools tools;
     private final InspectorToolLayout layout;
     private final InspectorBackgroundTask state;
-    private final java.text.DateFormat date, time;
+    private final java.text.DateFormat date;
     private InspectorToolLayout.Row started, count, background, ended;
-    private TextView toggle, error, status, lastDate, lastTime, lifetime, accepted, discarded, errors;
-    private LinearLayout latest;
+    private TextView toggle, error, status, lastDate, lastTime, waiting, lifetime, accepted, discarded, errors;
+    private LinearLayout latest, metrics;
+    private final List<View> keys = new ArrayList<>();
+    private InspectorBackgroundStrip strip;
+    private InspectorHistoryText clock;
     private View heading;
     private LinearLayout previous, details;
     private boolean displaysConsent;
@@ -28,7 +36,6 @@ final class InspectorBackgroundPage {
         state = host.backgroundTask();
         Locale locale = host.getResources().getConfiguration().getLocales().get(0);
         date = java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT, locale);
-        time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.MEDIUM, locale);
     }
     private String s(int key) {
         return layout.u.s(key);
@@ -57,6 +64,7 @@ final class InspectorBackgroundPage {
         count.value.setTag("puntivia.backgroundTotal");
         background =
             layout.row(details, "backgroundReceived", s(pv_background_background_count), "", 0, null);
+        background.value.setTag("puntivia.backgroundReceivedCount");
         ended = layout.row(details, "backgroundEnded", s(pv_background_ended), "", 0, null);
         layout.row(details, "backgroundRecords", s(pv_background_records), "", R.drawable.pv_chevron, () -> {
             if (!state.runs.isEmpty())
@@ -73,6 +81,7 @@ final class InspectorBackgroundPage {
     private void createReadout() {
         LinearLayout face = layout.panel();
         layout.readingFace(face);
+        clock = new InspectorHistoryText(host);
         status = layout.text("", 15, layout.u.ink, true);
         status.setTag("puntivia.backgroundState");
         face.addView(status);
@@ -81,22 +90,41 @@ final class InspectorBackgroundPage {
         layout.gap(latest, 10);
         lastDate = layout.text("", 12, layout.u.sub, false);
         latest.addView(lastDate);
-        lastTime = layout.text("", 30, layout.u.ink, false);
+        lastTime = layout.text("", 34, layout.u.ink, false);
+        lastTime.setTypeface(layout.u.numericSerif);
+        lastTime.setMaxLines(1);
         lastTime.setTag("puntivia.backgroundLastReceived");
-        lastTime.setFontFeatureSettings("tnum");
-        latest.addView(lastTime);
+        // Fit once per width. Reapplying auto-size on each receipt also measures the previous line height.
+        float normal = lastTime.getTextSize();
+        float required = lastTime.getPaint().measureText("00:00:00")
+            + lastTime.getPaint().measureText(".000") * .62f + layout.u.dp(5);
+        lastTime.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r > l && r - l != or - ol) {
+                float size = normal * Math.min(1f, (r - l) / required);
+                lastTime.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
+            }
+        });
+        latest.addView(lastTime, layout.lp(-1, -2));
+        waiting = layout.text(s(pv_background_no_observation), 15, layout.u.ink, false);
+        latest.addView(waiting);
         lifetime = layout.text(s(pv_background_lifetime), 13, layout.u.sub, false);
         lifetime.setPadding(0, layout.u.dp(10), 0, 0);
         latest.addView(lifetime);
-        layout.gap(latest, 10);
-        layout.line(latest, 0);
-        layout.gap(latest, 10);
-        LinearLayout metrics = layout.u.row();
-        metrics.setGravity(android.view.Gravity.TOP);
-        latest.addView(metrics);
-        accepted = metric(metrics, pv_history_accepted, "history_accepted");
-        discarded = metric(metrics, pv_history_discarded, "history_discarded");
-        errors = metric(metrics, pv_history_error, "history_error");
+        layout.gap(face, 16);
+        strip = new InspectorBackgroundStrip(layout, clock);
+        face.addView(strip.view, layout.lp(-1, -2));
+        metrics = layout.u.column();
+        face.addView(metrics);
+        layout.gap(metrics, 13);
+        layout.line(metrics, 0);
+        layout.gap(metrics, 11);
+        keys.clear();
+        LinearLayout cells = layout.u.row();
+        cells.setGravity(android.view.Gravity.TOP);
+        metrics.addView(cells);
+        accepted = metric(cells, pv_history_accepted, "history_accepted");
+        discarded = metric(cells, pv_history_discarded, "history_discarded");
+        errors = metric(cells, pv_history_error, "history_error");
     }
     private TextView metric(LinearLayout parent, int label, String id) {
         LinearLayout cell = layout.u.column();
@@ -106,23 +134,49 @@ final class InspectorBackgroundPage {
         value.setTypeface(layout.u.numericSerif);
         value.setFontFeatureSettings("tnum");
         cell.addView(value);
-        cell.addView(layout.text(s(label), 12, layout.u.sub, false));
+        LinearLayout legend = layout.u.row();
+        legend.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        View key = strip.key(label);
+        keys.add(key);
+        LinearLayout.LayoutParams bounds = layout.lp(10, 14);
+        bounds.setMarginEnd(layout.u.dp(4));
+        legend.addView(key, bounds);
+        legend.addView(layout.text(s(label), 12, layout.u.sub, false));
+        cell.addView(legend);
         return value;
     }
     private void updateReadout(InspectorBackgroundTask.Run run) {
         status.setText(s(run == null ? pv_background_idle : label(run.state)));
         latest.setVisibility(run == null ? View.GONE : View.VISIBLE);
+        metrics.setVisibility(run == null ? View.GONE : View.VISIBLE);
+        boolean historyOnly = run != null && state.timeline == null;
+        strip.view.setVisibility(historyOnly ? View.GONE : View.VISIBLE);
+        for (View key : keys) key.setVisibility(historyOnly ? View.GONE : View.VISIBLE);
+        strip.display(state.timeline, run);
         if (run == null) return;
         boolean observed = run.lastReceived != null;
         lastDate.setVisibility(observed ? View.VISIBLE : View.GONE);
-        if (observed) lastDate.setText(s(pv_background_last_received) + " · " + date.format(new Date(run.lastReceived)));
-        lastTime.setTypeface(observed ? layout.u.numericSerif : android.graphics.Typeface.DEFAULT);
-        lastTime.setTextSize(observed ? 30 : 15);
-        lastTime.setText(observed ? time.format(new Date(run.lastReceived)) : s(pv_background_no_observation));
+        lastTime.setVisibility(observed ? View.VISIBLE : View.GONE);
+        waiting.setVisibility(observed ? View.GONE : View.VISIBLE);
+        if (observed) {
+            String caption = s(pv_background_last_received) + " · " + date.format(new Date(run.lastReceived));
+            if (!TextUtils.equals(lastDate.getText(), caption)) lastDate.setText(caption);
+            String stamp = clock.readingTime(run.lastReceived, true);
+            if (!TextUtils.equals(lastTime.getText(), stamp)) {
+                SpannableString value = new SpannableString(stamp);
+                value.setSpan(new RelativeSizeSpan(.62f), stamp.length() - 4, stamp.length(), 0);
+                value.setSpan(new ForegroundColorSpan(layout.u.sub), stamp.length() - 4, stamp.length(), 0);
+                lastTime.setText(value);
+            }
+        }
         lifetime.setVisibility(state.active() ? View.VISIBLE : View.GONE);
-        accepted.setText(Integer.toString(run.accepted));
-        discarded.setText(Integer.toString(run.discarded));
-        errors.setText(Integer.toString(run.errors));
+        metricValue(accepted, run.accepted);
+        metricValue(discarded, run.discarded);
+        metricValue(errors, run.errors);
+    }
+    private void metricValue(TextView field, int count) {
+        String value = Integer.toString(count);
+        if (!TextUtils.equals(field.getText(), value)) field.setText(value);
     }
     void update() {
         if (tools.page != InspectorTools.Page.SERVICES || !host.isInspectorForeground()

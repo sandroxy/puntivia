@@ -116,7 +116,7 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         mapPreferences = InspectorMapPreferences(persistent: mapHost != nil && displayEnvironment == nil)
         self.copy = InspectorText(locale: display.locale)
         super.init(nibName: nil, bundle: nil)
-        history.taskForObservation = { [weak self] sample, configuration in self?.backgroundTask.observe(sample, configuration: configuration) }
+        history.taskForObservation = { [weak self] sample in self?.backgroundTask.observe(sample) }
         if mapHost != nil {
             do { try InspectorConfigurationEditor.apply(InspectorConfigurationEditor.current(runtime), to: runtime) }
             catch { configurationEditor.error = error.localizedDescription }
@@ -184,6 +184,8 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         }
         NotificationCenter.default.addObserver(
             self, selector: #selector(wake), name: UIApplication.didBecomeActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(enterForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
         NotificationCenter.default.addObserver(
             self, selector: #selector(backgroundRecording), name: UIApplication.didEnterBackgroundNotification, object: nil)
         NotificationCenter.default.addObserver(
@@ -328,7 +330,11 @@ public final class PuntiviaInspectorController: UITabBarController, UITabBarCont
         refresh()
     }
     // A full-screen child also hides this controller, but only backgrounding pauses a recording.
-    @objc private func backgroundRecording() { recording.stop(.background) }
+    @objc private func backgroundRecording() {
+        backgroundTask.visibility(hidden: true)
+        recording.stop(.background)
+    }
+    @objc private func enterForeground() { backgroundTask.visibility(hidden: false) }
 
     @objc private func sleepUI() {
         backgroundTask.save(force: true)

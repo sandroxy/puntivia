@@ -11,6 +11,9 @@ struct InspectorHistoryRecord: Codable, Identifiable {
     var isRequest: Bool { fields["recordKind"] == "request" }
     var category: String {
         if isRequest { return outcome }
+        return Self.observationCategory(outcome)
+    }
+    static func observationCategory(_ outcome: String) -> String {
         if outcome == "fixAccepted" { return "accepted" }
         return ["coordinateRejected", "networkCacheReplay", "sampleTimeRepeated", "sampleOutOfOrder"].contains(outcome)
             ? "discarded" : "error"

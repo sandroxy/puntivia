@@ -12,8 +12,29 @@ import UIKit
         var accepted = 0, discarded = 0, errors = 0, background = 0
         var state = "background_preparing"
         var problem: String?
+        var request: String?
+        var visibility: InspectorBackgroundTimeline.Visibility?
+
+        static func owner(in runs: [Run], session: String, requests: [Int]) -> Int? {
+            guard !runs.isEmpty, !requests.isEmpty else { return nil }
+            let keys = requests.map { "\(session):request:\($0)" }
+            return runs.firstIndex { run in run.request.map(keys.contains) == true }
+        }
+
+        mutating func receive(_ receipt: Double, outcome: String) -> String {
+            lastReceived = max(receipt, lastReceived ?? receipt)
+            let category = InspectorHistoryRecord.observationCategory(outcome)
+            switch category {
+            case "accepted": accepted += 1
+            case "discarded": discarded += 1
+            default: errors += 1
+            }
+            if visibility?.hidden(at: Int64(receipt)) == true { background += 1 }
+            return category
+        }
         var total: Int { accepted + discarded + errors }
     }
+    private(set) var timeline: InspectorBackgroundTimeline?
     unowned let owner: PuntiviaInspectorController
     @Published private(set) var runs = [Run]()
     @Published private(set) var storageError: String?
@@ -42,7 +63,10 @@ import UIKit
     func start() {
         guard !active else { return }
         guard owner.ready else { owner.accessAction(); return }
-        runs.insert(Run(), at: 0)
+        var current = Run()
+        current.visibility = .init(start: Int64(current.started))
+        timeline = .init(start: Int64(current.started))
+        runs.insert(current, at: 0)
         runs = Array(runs.filter { $0.started >= Date().timeIntervalSince1970 * 1000 - 7 * 86400000 }.prefix(100))
         generation += 1
         let token = generation
@@ -53,6 +77,8 @@ import UIKit
             }
             guard token == generation else { created.close(); return }
             watch = created
+            guard let request = created.requestID else { throw LocationProblem("invalidRequest", stage: "background") }
+            runs[0].request = "\(InspectorHistory.session):request:\(request)"
             readiness = owner.runtime.observeDiagnostics { [weak self] in self?.activate(token) }
             activate(token)
         } catch let problem as LocationProblem { stop(reason: "background_failed", problem: owner.copy.problem(problem)) }
@@ -78,18 +104,22 @@ import UIKit
         watch?.close(); watch = nil
         save(force: true)
     }
-    /// Tag the single history record instead of storing another copy of the location.
-    func observe(_ sample: ProviderObservation, configuration: ProviderConfiguration?) -> String? {
-        guard configuration?.single == false, let run = runs.first else { return nil }
-        let received = sample.receivedAt.timeIntervalSince1970 * 1000
-        guard received >= run.started, active || run.ended.map({ received <= $0 }) == true else { return nil }
-        runs[0].lastReceived = sample.receivedAt.timeIntervalSince1970 * 1000
-        if sample.outcome == "fixAccepted" { runs[0].accepted += 1 }
-        else if ["coordinateRejected", "networkCacheReplay", "sampleTimeRepeated", "sampleOutOfOrder"].contains(sample.outcome) { runs[0].discarded += 1 }
-        else { runs[0].errors += 1 }
-        if UIApplication.shared.applicationState == .background { runs[0].background += 1 }
-        save(force: false)
-        return runs[0].id
+    func visibility(hidden: Bool) {
+        guard active else { return }
+        runs[0].visibility?.set(hidden: hidden, at: Int64(Date().timeIntervalSince1970 * 1000))
+        save(force: true)
+    }
+
+    /// A queued observation can arrive after a restart. Its captured subscription is authoritative.
+    func observe(_ sample: ProviderObservation) -> String? {
+        guard owner.runtime.hasConsent,
+              let index = Run.owner(in: runs, session: InspectorHistory.session, requests: sample.requestIDs)
+        else { return nil }
+        let receipt = sample.receivedAt.timeIntervalSince1970 * 1000
+        let category = runs[index].receive(receipt, outcome: sample.outcome)
+        if index == 0 { timeline?.append(Int64(receipt), category: category) }
+        save(force: index != 0 || !active)
+        return runs[index].id
     }
     func save(force: Bool) {
         guard storageReadable, force || Date().timeIntervalSince(lastSaved) >= 5 else { return }

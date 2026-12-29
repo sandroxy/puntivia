@@ -230,7 +230,17 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         recording = tracks == null ? new InspectorRecording(standaloneMap()
                 ? new java.io.File(getNoBackupFilesDir(),"puntivia-inspector/recordings.sqlite") : null) : tracks.recording;
         if (!runtime.hasConsent()) recording.clear();
-        if (standaloneMap() && !recording.running()) {
+        if (tracks != null && tracks.background != null) {
+            if (tracks.background.runtime == runtime && runtime.hasConsent()
+                    && tracks.history.persistent == standaloneMap()) {
+                backgroundTask = tracks.background;
+                history = tracks.history;
+            } else {
+                tracks.background.stop("background_host_ended", null);
+                tracks.history.close();
+            }
+        }
+        if (standaloneMap() && !recording.running() && (backgroundTask == null || !backgroundTask.active())) {
             try { InspectorLocationConfiguration.apply(runtime, runtime.settings(false)); }
             catch (LocationProblem error) { configuration.error = error.getMessage(); }
         }
@@ -238,11 +248,13 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             requestPolicy.firstFixTimeoutMs = state.getLong("firstFixTimeoutMs");
             requestPolicy.staleAfterMs = state.containsKey("staleAfterMs") ? state.getLong("staleAfterMs") : null;
         }
-        history = new InspectorHistory(this, runtime, standaloneMap(), () -> {
+        Runnable refreshHistory = () -> {
             if (sections != null) for (InspectorTools section : sections) section.update();
-        });
-        history.taskForObservation =
-            (sample, configuration) -> backgroundTask().observe(sample, configuration);
+        };
+        if (history == null)
+            history = new InspectorHistory(this, runtime, standaloneMap(), refreshHistory);
+        else history.changed = refreshHistory;
+        history.taskForObservation = backgroundTask()::observe;
         mapRequests = createMapRequests();
         display = new InspectorDisplay(this);
         mapPreferences = new InspectorMapPreferences(standaloneMap() ? getSharedPreferences(InspectorMapPreferences.STORAGE, MODE_PRIVATE) : null);
@@ -253,6 +265,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         prompted = runtime.hasConsent() || !offerPrivacyOnLaunch()
                 || (state != null && state.getBoolean("prompted"));
         bindDisplay();
+        backgroundTask.attach(this);
         diagnostics = runtime.observeDiagnostics(() -> {
             if (!mapPage && foreground)
                 tools.update();
@@ -265,6 +278,8 @@ public abstract class PuntiviaInspectorActivity extends Activity {
             refresh();
         });
         for (InspectorTools section : sections) section.open(section.page);
+        if (tracks != null && tracks.background == backgroundTask && tracks.backgroundPage)
+            tools.open(InspectorTools.Page.SERVICES);
         ui.select(selectedTab, selectedTab == 0 && !mapPage);
         accessChanges = runtime.observeAccess(stateNow -> refresh());
         if (tracks != null && runtime.hasConsent() && (!mapPage || tracks.viewer == recording)) {
@@ -276,7 +291,11 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
 
     // Configuration changes only. Positions and request snapshots never enter saved-state bundles.
+    private boolean transferringBackground;
     private static final class RetainedTracks {
+        InspectorBackgroundTask background;
+        InspectorHistory history;
+        boolean backgroundPage;
         InspectorTrackPlayer.Session session;
         InspectorRecording recording;
         InspectorTrackMap.Camera camera;
@@ -289,6 +308,13 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (!runtime.hasConsent()) return super.onRetainNonConfigurationInstance();
         RetainedTracks tracks = new RetainedTracks();
         tracks.recording = recording;
+        // Keep one observation stream through rotation, including callbacks already in the main queue.
+        if (backgroundTask.active() || backgroundTask.timeline != null) {
+            transferringBackground = true;
+            tracks.background = backgroundTask;
+            tracks.history = history;
+            tracks.backgroundPage = !mapPage && tools.page == InspectorTools.Page.SERVICES;
+        }
         if (trackPlayer != null && trackPlayer.isShowing())
             tracks.session = new InspectorTrackPlayer.Session(trackPlayer);
         if (tools.library!=null) tracks.library=tools.library.position();
@@ -474,6 +500,12 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        backgroundTask.visibility(false);
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         if (recordingScreen != null) recordingScreen.foreground(true);
@@ -523,7 +555,10 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     }
     @Override
     protected void onStop() {
-        if (!isChangingConfigurations()) recording.stop(InspectorRecording.State.BACKGROUND);
+        if (!isChangingConfigurations()) {
+            backgroundTask.visibility(true);
+            recording.stop(InspectorRecording.State.BACKGROUND);
+        }
         super.onStop();
     }
     @Override
@@ -538,11 +573,15 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         glassOwner.close();
         if (notification != null) notification.dismiss();
         if (fenceTask != null) fenceTask.close();
-        if (backgroundTask != null)
+        if (transferringBackground) {
+            backgroundTask.detach();
+            history.changed = () -> {};
+        } else {
             backgroundTask.stop("background_host_ended", null);
+            history.close();
+        }
         if (offlineMaps != null)
             offlineMaps.close();
-        history.close();
         for (InspectorTools section : sections) {
             section.maps.close(); section.services.clear();
         }

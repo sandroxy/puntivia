@@ -197,7 +197,7 @@ final class InspectorFormat {
             text.append("\n").append(row(field.first, field.second));
         return text.toString();
     }
-    String problem(LocationProblem error) {
+    static String problem(LocationProblem error) {
         return error.stage + " · " + error.code + (error.nativeCode == null ? "" : " · " + error.nativeCode);
     }
     String eventName(String stage) {

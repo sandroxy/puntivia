@@ -30,7 +30,10 @@ import SwiftUI
                 }.toolPanel()
                 if let problem = run.problem { Text(problem).font(UI.font(13)).foregroundColor(UI.color(.pvBad)).padding(.top, 10) }
             } else {
-                UI.taskStatus(t("background_idle"), hint: nil).accessibilityIdentifier("puntivia.backgroundState")
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(t("background_idle")).font(UI.font(15,.semibold)).accessibilityIdentifier("puntivia.backgroundState")
+                    InspectorBackgroundStrip(t:t,timeline:nil,visibility:nil,stopped:nil)
+                }.inspectorReadingFace()
             }
             Text(t("background_observation_hint")).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.top, 12)
             if state.runs.count > 1 {
@@ -55,13 +58,19 @@ import SwiftUI
                 VStack(alignment: .leading, spacing: 3) {
                     Text(t("background_last_received") + " · " + date.formatted(Date.FormatStyle(date: .numeric, time: .omitted).locale(t.locale)))
                         .font(UI.font(12)).foregroundColor(UI.color(.pvSub))
-                    Text(date.formatted(Date.FormatStyle(date: .omitted, time: .standard).locale(t.locale)))
-                        .font(UI.numericSerif(30)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                    let stamp = InspectorHistoryText(t:t).readingTime(Int64(ms),precise:true)
+                    (Text(String(stamp.dropLast(4))).font(UI.numericSerif(34))
+                        + Text(String(stamp.suffix(4))).font(UI.numericSerif(21)).foregroundColor(UI.color(.pvSub)))
+                        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
                 }.accessibilityElement(children: .combine).accessibilityIdentifier("puntivia.backgroundLastReceived")
             } else {
                 Text(t("background_no_observation")).font(UI.font(15))
             }
             if state.active { Text(t("background_lifetime")).font(UI.font(13)).foregroundColor(UI.color(.pvSub)) }
+            if let timeline = state.timeline, let visibility = run.visibility {
+                InspectorBackgroundStrip(t:t,timeline:timeline,visibility:visibility,stopped:run.ended)
+                    .padding(.top,6).padding(.bottom,3)
+            }
             UI.rule
             HStack(alignment: .top, spacing: 10) {
                 metric("history_accepted", run.accepted)
@@ -73,7 +82,10 @@ import SwiftUI
     private func metric(_ label: String, _ value: Int) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(String(value)).font(UI.numericSerif(21)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-            Text(t(label)).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 4) {
+                if state.timeline != nil { InspectorBackgroundStrip.Key(label: label) }
+                Text(t(label)).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).fixedSize(horizontal: false, vertical: true)
+            }
         }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
             .accessibilityIdentifier("puntivia.background." + label).accessibilityLabel(t(label)).accessibilityValue(String(value))
     }

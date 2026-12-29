@@ -12,13 +12,39 @@ final class InspectorBackgroundTask {
         long started = System.currentTimeMillis();
         Long ended, lastReceived;
         int accepted, discarded, errors, background;
+        String request;
+        InspectorBackgroundTimeline.Visibility visibility;
+
+        static Run owner(List<Run> runs, String session, List<Long> requests) {
+            if (runs.isEmpty() || requests.isEmpty()) return null;
+            List<String> keys = new ArrayList<>(requests.size());
+            for (long id : requests) keys.add(session + ":request:" + id);
+            for (Run run : runs)
+                if (run.request != null && keys.contains(run.request)) return run;
+            return null;
+        }
+
+        String receive(long receipt, String outcome) {
+            lastReceived = lastReceived == null ? receipt : Math.max(lastReceived, receipt);
+            String category = InspectorHistoryDatabase.Record.observationCategory(outcome);
+            switch (category) {
+                case "accepted": accepted++; break;
+                case "discarded": discarded++; break;
+                default: errors++;
+            }
+            if (visibility != null && visibility.hidden(receipt)) background++;
+            return category;
+        }
         int total() {
             return accepted + discarded + errors;
         }
-        Run() {}
+        Run() { visibility = new InspectorBackgroundTimeline.Visibility(started); }
         Run(JSONObject json) throws JSONException {
             id = json.getString("id");
             state = json.getString("state");
+            request = json.has("request") ? json.getString("request") : null;
+            if (json.has("visibility"))
+                visibility = new InspectorBackgroundTimeline.Visibility(json.getJSONObject("visibility"));
             started = json.getLong("started");
             ended = json.has("ended") ? json.getLong("ended") : null;
             lastReceived = json.has("lastReceived") ? json.getLong("lastReceived") : null;
@@ -32,6 +58,8 @@ final class InspectorBackgroundTask {
             return new JSONObject()
                 .put("id", id)
                 .put("state", state)
+                .put("request", request)
+                .put("visibility", visibility == null ? null : visibility.json())
                 .put("started", started)
                 .put("ended", ended)
                 .put("lastReceived", lastReceived)
@@ -42,18 +70,19 @@ final class InspectorBackgroundTask {
                 .put("background", background);
         }
     }
-    private final PuntiviaInspectorActivity host;
+    private PuntiviaInspectorActivity host;
+    final PuntiviaLocation runtime;
+    InspectorBackgroundTimeline timeline;
     private final SharedPreferences storage;
     final List<Run> runs = new ArrayList<>();
     String storageError;
-    final Runnable changed;
     private Subscription watch, service, readiness;
     private int generation;
     private long lastSaved;
     private boolean storageReadable = true;
     InspectorBackgroundTask(PuntiviaInspectorActivity host) {
         this.host = host;
-        changed = host::refreshTaskPages;
+        runtime = host.runtime;
         storage = host.standaloneMap() ? host.getSharedPreferences("puntivia-background-tasks", 0) : null;
         if (storage != null)
             try {
@@ -79,6 +108,20 @@ final class InspectorBackgroundTask {
             save(true);
         }
     }
+    void detach() { host = null; }
+    void attach(PuntiviaInspectorActivity next) {
+        host = next;
+        if (readiness != null) activate(generation);
+    }
+    private void changed() {
+        if (host != null) host.refreshTaskPages();
+    }
+    void visibility(boolean hidden) {
+        if (!active()) return;
+        runs.get(0).visibility.set(hidden, System.currentTimeMillis());
+        save(true);
+        changed();
+    }
     boolean active() {
         return watch != null || !runs.isEmpty() && runs.get(0).state.equals("background_preparing");
     }
@@ -89,20 +132,22 @@ final class InspectorBackgroundTask {
             host.accessAction();
             return;
         }
-        runs.add(0, new Run());
+        Run current = new Run();
+        runs.add(0, current);
+        timeline = new InspectorBackgroundTimeline(current.started);
         runs.removeIf(run -> run.started < System.currentTimeMillis() - 7L * 86400000);
         while (runs.size() > 100)
             runs.remove(runs.size() - 1);
         int token = ++generation;
         try {
             Subscription created =
-                host.runtime.watch(host.requestPolicy.firstFixTimeoutMs, new PuntiviaLocation.Listener() {
+                runtime.watch(host.requestPolicy.firstFixTimeoutMs, new PuntiviaLocation.Listener() {
                     @Override
                     public void onFix(LocationFix fix) {}
                     @Override
                     public void onError(LocationProblem error) {
                         if (token == generation)
-                            stop("background_failed", host.fmt.problem(error));
+                            stop("background_failed", InspectorFormat.problem(error));
                     }
                 });
             if (token != generation) {
@@ -110,16 +155,19 @@ final class InspectorBackgroundTask {
                 return;
             }
             watch = created;
-            readiness = host.runtime.observeDiagnostics(() -> activate(token));
+            if (created.requestId() == null)
+                throw new LocationProblem("invalidRequest", "background", "Missing watch identifier");
+            current.request = InspectorHistory.SESSION + ":request:" + created.requestId();
+            readiness = runtime.observeDiagnostics(() -> activate(token));
             activate(token);
         } catch (RuntimeException error) {
             stop("background_failed", error.getMessage());
         }
         save(true);
-        changed.run();
+        changed();
     }
     private void activate(int token) {
-        if (token != generation || watch == null || service != null
+        if (host == null || token != generation || watch == null || service != null
             || (host.runtime.lastConfiguration() == null || host.runtime.lastConfiguration().single))
             return;
         try {
@@ -132,7 +180,7 @@ final class InspectorBackgroundTask {
             readiness = null;
             runs.get(0).state = "background_running";
             save(true);
-            changed.run();
+            changed();
         } catch (RuntimeException error) {
             stop("background_failed", error.getMessage());
         }
@@ -158,29 +206,17 @@ final class InspectorBackgroundTask {
             watch.close();
         watch = null;
         save(true);
-        changed.run();
+        changed();
     }
-    String observe(ProviderObservation sample, ProviderConfiguration configuration) {
-        if (configuration == null || configuration.single || runs.isEmpty())
-            return null;
-        Run run = runs.get(0);
-        if (sample.receivedAtMs < run.started
-            || !active() && (run.ended == null || sample.receivedAtMs > run.ended))
-            return null;
-        run.lastReceived = sample.receivedAtMs;
-        if (sample.outcome.equals("fixAccepted"))
-            run.accepted++;
-        else if (Arrays
-                     .asList(
-                         "coordinateRejected", "networkCacheReplay", "sampleTimeRepeated", "sampleOutOfOrder")
-                     .contains(sample.outcome))
-            run.discarded++;
-        else
-            run.errors++;
-        if (!host.isInspectorForeground())
-            run.background++;
-        save(false);
-        changed.run();
+    // Keep the old request association for an observation already queued before stop/restart.
+    String observe(ProviderObservation sample) {
+        if (!runtime.hasConsent()) return null;
+        Run run = Run.owner(runs, InspectorHistory.SESSION, sample.requestIDs);
+        if (run == null) return null;
+        String category = run.receive(sample.receivedAtMs, sample.outcome);
+        if (run == runs.get(0) && timeline != null) timeline.append(sample.receivedAtMs, category);
+        save(run != runs.get(0) || !active());
+        changed();
         return run.id;
     }
     void save(boolean force) {

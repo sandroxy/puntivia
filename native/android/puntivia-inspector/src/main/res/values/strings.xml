@@ -615,7 +615,9 @@
     <string name="pv_background_background_count">Received in the background</string>
     <string name="pv_background_records">Session records</string>
     <string name="pv_background_previous">Past sessions</string>
-    <string name="pv_background_observation_hint">Check the time of the last update to see if location updates are still arriving. Counts include used and skipped locations and failed attempts. Records follow the same retention rules as History. The system may limit background updates. After a force quit, start a new session to resume.</string>
+    <string name="pv_background_distribution">Updates</string>
+    <string name="pv_background_interval">In background</string>
+    <string name="pv_background_observation_hint">Ticks show updates received in the last minute. Counts cover the entire session. Delivery may pause in the background. History retention limits apply. Start a new session after a force quit.</string>
     <string name="pv_offline_entry_hint">Download, update and manage city basemap packages</string>
     <string name="pv_offline_scope">The map uses downloaded basemaps automatically. Place searches and route planning still need a network. Leaving this page does not cancel downloads; background downloads depend on the system.</string>
     <string name="pv_offline_local">Local and downloading</string>

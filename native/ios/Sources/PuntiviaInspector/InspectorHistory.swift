@@ -28,7 +28,7 @@ private final class InspectorHistoryWorker: @unchecked Sendable {
     private struct Reader { weak var value: InspectorHistoryQuery? }
     private var readers = [Reader]()
     private let worker: InspectorHistoryWorker
-    var taskForObservation: ((ProviderObservation, ProviderConfiguration?) -> String?)?
+    var taskForObservation: ((ProviderObservation) -> String?)?
     private(set) var writeError: String?
     private var observer: Subscription?, requestObserver: Subscription?, eventObserver: Subscription?
     private var pendingRequests = [String:InspectorHistoryRecord](), pendingEvents = [String:InspectorHistoryRecord]()
@@ -128,7 +128,7 @@ private final class InspectorHistoryWorker: @unchecked Sendable {
             fields: fields, arguments: configuration?.arguments ?? [:], actual: configuration?.values ?? [:])
     }
     private func append(_ sample: ProviderObservation, _ configuration: ProviderConfiguration?, indoorState: String?) {
-        let record = Self.snapshot(sample,configuration,indoorState:indoorState,task:taskForObservation?(sample, configuration))
+        let record = Self.snapshot(sample,configuration,indoorState:indoorState,task:taskForObservation?(sample))
         if let extras = sample.details?.supplement.extras, !extras.isEmpty {
             transientExtras.append((record.id,extras)); if transientExtras.count > 8 { transientExtras.removeFirst() }
         }

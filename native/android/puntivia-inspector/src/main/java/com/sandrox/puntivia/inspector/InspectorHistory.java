@@ -18,7 +18,7 @@ final class InspectorHistory implements AutoCloseable {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final File file;
-    private final Runnable changed;
+    Runnable changed;
     private final Subscription observer, requestObserver, eventObserver;
     private final LinkedHashMap<String,InspectorHistoryDatabase.Record> pendingRequests=new LinkedHashMap<>(),pendingEvents=new LinkedHashMap<>();
     private final java.util.Set<String> seenEvents=new java.util.LinkedHashSet<>();
@@ -41,7 +41,7 @@ final class InspectorHistory implements AutoCloseable {
     private boolean closed, saving;
     private final java.util.ArrayDeque<InspectorHistoryDatabase.Record> pending = new java.util.ArrayDeque<>();
     interface TaskAssociation {
-        String task(ProviderObservation sample, ProviderConfiguration configuration);
+        String task(ProviderObservation sample);
     }
     TaskAssociation taskForObservation;
     final InspectorHistoryQuery all;
@@ -195,7 +195,7 @@ final class InspectorHistory implements AutoCloseable {
                 SESSION + ":" + sample.attempt + ":" + sample.sequence, sample.receivedAtMs, sample.outcome, fields, arguments, actual);
     }
     private void append(ProviderObservation sample, ProviderConfiguration configuration, PuntiviaLocation.IndoorState indoor) {
-        String task = taskForObservation == null ? null : taskForObservation.task(sample, configuration);
+        String task = taskForObservation == null ? null : taskForObservation.task(sample);
         InspectorHistoryDatabase.Record record = snapshot(sample,configuration,indoor,task);
         if(sample.details!=null&&sample.details.supplement()!=null&&!sample.details.supplement().extras.isEmpty()){
             transientExtras.put(record.id,sample.details.supplement().extras);
