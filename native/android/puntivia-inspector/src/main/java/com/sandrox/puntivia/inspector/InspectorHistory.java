@@ -154,6 +154,11 @@ final class InspectorHistory implements AutoCloseable {
         lookup(db -> db.backgroundTrack(data, part, System.currentTimeMillis()), done);
     }
 
+    void activity(String category, String source, String outcome,
+                  java.util.function.BiConsumer<InspectorHistoryActivity,Exception> done) {
+        lookup(db -> db.activity(category,source,outcome,System.currentTimeMillis()),done);
+    }
+
     void track(String request, java.util.function.BiConsumer<InspectorTrack,Exception> done) {
         lookup(db -> db.track(request,System.currentTimeMillis()),done);
     }

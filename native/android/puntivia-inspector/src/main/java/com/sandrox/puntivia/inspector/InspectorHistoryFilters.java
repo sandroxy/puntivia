@@ -1,6 +1,9 @@
 package com.sandrox.puntivia.inspector;
 
 import android.view.View;
+import android.view.Gravity;
+import android.widget.TextView;
+import com.sandrox.puntivia.inspector.InspectorHistoryActivity.Span;
 import android.widget.LinearLayout;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -19,7 +22,7 @@ final class InspectorHistoryFilters {
         pv_history_range, pv_history_filter, pv_history_source_filter, pv_history_reason_filter
     };
     private static final int[][] LABELS = {
-        {pv_history_range_all, pv_history_range_hour, pv_history_range_day, pv_history_range_today, pv_history_range_week},
+        {pv_history_range_all, pv_history_range_hour, pv_history_range_day, pv_history_range_today, pv_history_range_week, pv_history_range_five, pv_history_range_thirty},
         {pv_history_all, pv_history_accepted, pv_history_discarded, pv_history_error},
         {pv_history_any, pv_gnss, pv_wifi, pv_cellular, pv_track_network_unspecified, pv_offline, pv_cache, pv_unknown},
         {pv_history_any, pv_history_invalid_coordinate, pv_history_cached, pv_history_duplicate, pv_history_out_of_order}
@@ -33,6 +36,11 @@ final class InspectorHistoryFilters {
     private View reset, selectedRange;
     private final String selectionLabel;
     private boolean keepSelection;
+    private LinearLayout calendar;
+    private Span span;
+    private int revision;
+    private final TextView[] quick = new TextView[4];
+    private static final int[] RANGES = {5,6,3,-1};
     private int expanded = -1;
 
     InspectorHistoryFilters(InspectorToolLayout layout, InspectorHistoryQuery query, String selectionLabel) {
@@ -41,6 +49,8 @@ final class InspectorHistoryFilters {
         this.layout = layout;
         this.query = query;
         selection = indices(query);
+        if (query.home && query.from!=null && query.until!=null && query.from<query.until)
+            span=new Span(query.from,query.until);
     }
 
     private static int[] indices(InspectorHistoryQuery query) {
@@ -55,22 +65,45 @@ final class InspectorHistoryFilters {
     static String summary(InspectorViews ui, InspectorHistoryQuery query) {
         int[] indices = indices(query);
         List<String> labels = new ArrayList<>();
+        if (query.from!=null && query.until!=null && query.from<query.until)
+            labels.add(new Span(query.from,query.until).label());
         for (int i = 0; i < indices.length; i++) {
-            if (indices[i] > 0) labels.add(ui.s(LABELS[i][indices[i]]));
+            if (indices[i] > 0) {
+                labels.add(ui.s(LABELS[i][indices[i]]));
+                if (i==0 && query.home && query.from!=null && query.range.duration>0 && query.range.duration<=3_600_000L) {
+                    labels.add(InspectorHistoryActivity.date(query.from,"HH:mm:ss")+" – "
+                            +InspectorHistoryActivity.date(query.from+query.range.duration,"HH:mm:ss"));
+                }
+            }
         }
         return android.text.TextUtils.join("  ·  ", labels);
     }
 
+    void adjustTime() {
+        ObservationDistribution.Focus focus=query.selection;
+        if (focus!=null && focus.source==null) {
+            long a=query.from==null ? focus.from : Math.max(query.from,focus.from);
+            long b=query.until==null ? focus.until : Math.min(query.until,focus.until);
+            if (a<b) {
+                span=new Span(a,b);
+                selection[0]=0;
+                keepSelection=false;
+            }
+        }
+        show();
+    }
     void show() {
         sheet = new InspectorSheet(layout.u, layout.u.s(query.requests ? pv_history_range : pv_history_filters));
         if (query.requests) {
             sheet.content.addView(options(0));
         } else {
+            if (query.home) shortcuts();
             LinearLayout resetGroup = layout.u.column();
             sheet.content.addView(resetGroup);
             layout.command(resetGroup, "historyResetFilter", layout.u.s(pv_history_reset_filter),
                     "", R.drawable.pv_undo, false, () -> {
                         keepSelection = false;
+                        span=null;
                         Arrays.fill(selection, 0);
                         expand(-1);
                     });
@@ -97,16 +130,97 @@ final class InspectorHistoryFilters {
         }
         sheet.confirmAction(this::apply);
         sheet.show();
+        if(span!=null) openDates();
+    }
+
+    private void shortcuts() {
+        InspectorViews ui=layout.u;
+        LinearLayout row=ui.row();
+        row.setBaselineAligned(false);
+        row.setPadding(0,ui.dp(8),0,ui.dp(8));
+        sheet.content.addView(row);
+        int[] titles={pv_history_quick_five,pv_history_quick_thirty,pv_history_range_today,pv_history_dates};
+        for(int i=0;i<quick.length;i++) {
+            int range=RANGES[i];
+            if(i>0) row.addView(new View(ui.context),layout.lp(6,1));
+            TextView button=layout.text(ui.s(titles[i]),13,ui.ink,true);
+            button.setMinHeight(ui.dp(44));
+            button.setGravity(Gravity.CENTER);
+            layout.pad(button,3,0);
+            layout.tap(button,range<0 ? "historyDates" : "historyQuick."+range,()->{
+                if(range<0) {
+                    if(calendar.getVisibility()==View.VISIBLE) expand(-1); else openDates();
+                } else {
+                    keepSelection=false;
+                    span=null;
+                    selection[0]=range;
+                    expand(-1);
+                }
+            });
+            row.addView(button,new LinearLayout.LayoutParams(0,-2,1));
+            quick[i]=button;
+        }
+        calendar=ui.column();
+        sheet.content.addView(calendar);
+    }
+    private void styleShortcuts() {
+        if(calendar==null) return;
+        boolean open=calendar.getVisibility()==View.VISIBLE;
+        for(int i=0;i<quick.length;i++) {
+            boolean on=RANGES[i]<0 ? span!=null : selection[0]==RANGES[i];
+            quick[i].setSelected(on);
+            if(RANGES[i]<0) {
+                android.graphics.drawable.Drawable icon=layout.u.context.getDrawable(open ? R.drawable.pv_up : R.drawable.pv_down).mutate();
+                icon.setBounds(0,0,layout.u.dp(14),layout.u.dp(14));
+                quick[i].setCompoundDrawables(null,null,icon,null);
+            }
+            InspectorActionButton.style(quick[i],layout.u,on,false,11,InspectorActionButton.Elevation.NAVIGATION);
+        }
+    }
+    private void openDates() {
+        expand(-1);
+        int token=revision;
+        calendar.setVisibility(View.VISIBLE);
+        sheet.tallReading(true);
+        styleShortcuts();
+        InspectorViews ui=layout.u;
+        calendar.addView(layout.text(ui.s(pv_history_loading),14,ui.sub,false));
+        boolean filtered=selection[1]+selection[2]+selection[3]>0;
+        query.activity(VALUES[1][selection[1]],VALUES[2][selection[2]],VALUES[3][selection[3]],(activity,error)->{
+            if(token!=revision || !sheet.dialog.isShowing()) return;
+            calendar.removeAllViews();
+            if(error!=null) {
+                calendar.addView(layout.text(ui.s(pv_history_storage_failed)+" · "+error.getMessage(),14,ui.bad,false));
+                return;
+            }
+            calendar.addView(new InspectorHistoryDates(layout,activity,filtered,span,next->{
+                boolean first=span==null;
+                span=next;
+                selection[0]=0;
+                keepSelection=false;
+                if(selectedRange!=null) selectedRange.setVisibility(View.GONE);
+                reset.setVisibility(View.VISIBLE);
+                fields[0].value(next.label());
+                if(first) styleShortcuts();
+            }));
+        });
     }
 
     private void expand(int index) {
+        if (calendar!=null) {
+            revision++;
+            sheet.tallReading(false);
+            calendar.removeAllViews();
+            calendar.setVisibility(View.GONE);
+            styleShortcuts();
+        }
         if (expanded >= 0) slots[expanded].removeAllViews();
         expanded = index;
-        boolean active = keepSelection;
+        boolean active = keepSelection || span!=null;
         if(selectedRange!=null)selectedRange.setVisibility(keepSelection ? View.VISIBLE:View.GONE);
         for (int i = 0; i < TITLES.length; i++) {
             active |= selection[i] != 0;
-            fields[i].value(layout.u.s(LABELS[i][selection[i]]));
+            fields[i].value(i==0 && span!=null ? span.label() : layout.u.s(LABELS[i][selection[i]]));
             fields[i].icon.setRotation(i == expanded ? 180 : 0);
             fields[i].view.setSelected(i == expanded);
         }
@@ -130,7 +244,8 @@ final class InspectorHistoryFilters {
             ids[i] = field == 1 ? "historyFilter." + (i == 0 ? "all" : VALUES[field][i])
                     : "historyChoice." + field + "." + i;
         }
-        return new InspectorChoiceOptions(layout, names, ids, null, selection[field], index -> {
+        return new InspectorChoiceOptions(layout, names, ids, null, field==0 && span!=null ? -1 : selection[field], index -> {
+            if (field==0 && span!=null) { keepSelection=false; span=null; }
             if ((field == 0 || field == 2) && index != selection[field]) keepSelection = false;
             selection[field] = index;
             if(field==1 && index!=2)selection[3]=0;
@@ -144,8 +259,8 @@ final class InspectorHistoryFilters {
             query.focus(VALUES[1][selection[1]], VALUES[3][selection[3]], query.selection);
         } else query.apply(new InspectorHistoryFilter(query.requests ? null : VALUES[1][selection[1]],
                 query.requests ? null : VALUES[2][selection[2]], query.requests ? null : VALUES[3][selection[3]],
-                query.task, query.request, null, null, null, query.requests,
-                InspectorHistoryFilter.Range.values()[selection[0]]));
+                query.task, query.request, span==null ? null : span.from, span==null ? null : span.until, null, query.requests,
+                span!=null ? null : InspectorHistoryFilter.Range.values()[selection[0]]));
         sheet.dialog.dismiss();
     }
 }

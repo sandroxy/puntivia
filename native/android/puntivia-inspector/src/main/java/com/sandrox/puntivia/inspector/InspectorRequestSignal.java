@@ -30,7 +30,10 @@ final class InspectorRequestSignal extends View {
     private Shader fade(int color, float x, float y) {
         return new LinearGradient(0,0,x,y,(color & 0xffffff)|0x44000000,color,Shader.TileMode.CLAMP);
     }
-    void display(InspectorRequestReading.Card value) {
+    private float low,high;
+    void display(InspectorRequestReading.Card value, Long from, Long until) {
+        low=value.timing==null || from==null ? 0 : (float)value.timing.fraction(from);
+        high=value.timing==null || until==null ? 1 : (float)value.timing.fraction(until);
         card=value;
         beam=null;
         invalidate();
@@ -42,6 +45,16 @@ final class InspectorRequestSignal extends View {
         c.save();
         c.translate(0,getHeight()*.5f);
         c.scale(density,density);
+        if ((low>0 || high<1) && high>low && (!compact || card.arrival!=null)) {
+            float edge=compact ? 4 : 0, extent=width-2*edge, h=compact ? 8 : 15;
+            float start=edge+low*extent, end=edge+high*extent;
+            int blue=ui.dark ? 0xff92caee : 0xff2c6684;
+            ink.setColor(InspectorHistoryRail.tint(blue,34));
+            c.drawRoundRect(start,-h,end,h,3,3,ink);
+            ink.setColor(InspectorHistoryRail.tint(blue,144));
+            if (low>0) c.drawRect(start-.6f,-h,start+.6f,h,ink);
+            if (high<1) c.drawRect(end-.6f,-h,end+.6f,h,ink);
+        }
         ink.setColor(ui.outline);
         if (compact) {
             if (card.arrival!=null) {

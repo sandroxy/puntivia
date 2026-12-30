@@ -135,6 +135,37 @@ final class InspectorAtlasLayoutTests: XCTestCase {
     }
 
     @available(iOS 16, *)
+    @MainActor func testHistoryDatesWithDenseDaysQuietDaysAndAShortSelection() throws {
+        let day = InspectorHistoryActivity.midnight(1_765_789_000_000)
+        var data = InspectorHistoryActivity(captured:day+72_000_000,age:604_800_000,byReport:false)
+        let start = day+48_000_000
+        data.request(.init(id:"run",receivedAtMs:start,outcome:"completed",
+                           fields:["endedAtMs":String(start+1_200_000)],arguments:[:],actual:[:]))
+        for i in 0..<10_000 { data.receipt(start+Int64(i)*120,requests:"run") }
+        data.finish()
+        XCTAssertEqual(data.days[0].reports,10_000)
+        XCTAssertEqual(data.days[0].requests,1)
+        XCTAssertEqual(data.days[1].reports,0)
+        for second in 0..<60 {
+            let point = start+Int64(second)*1000
+            let result = data.count(.init(point,point+60_000))
+            XCTAssertEqual(result.reports,500)
+            XCTAssertEqual(result.requests,1)
+        }
+        for language in ["zh-Hans","en"] {
+            let t = InspectorText(locale:Locale(identifier:language))
+            for dark in [false,true] {
+                let draft = InspectorHistoryFilter(from:start,until:start+1000)
+                let picker = InspectorHistoryDates(t:t,activity:data,draft:.constant(draft))
+                try render(picker,width:320,dark:dark,name:"dates",t:t)
+                let overnight = InspectorHistoryFilter(from:day-3_600_000,until:start+1_200_000)
+                let adjacent = InspectorHistoryDates(t:t,activity:data,draft:.constant(overnight))
+                try render(adjacent,width:320,dark:dark,name:"dates-overnight",t:t)
+            }
+        }
+    }
+
+    @available(iOS 16, *)
     @MainActor private func render<V: View>(_ content: V, width: CGFloat, dark: Bool, name: String, t: InspectorText) throws {
         let style: UIUserInterfaceStyle = dark ? .dark : .light
         let view = content.padding(.horizontal,24).padding(.vertical,20)
@@ -147,19 +178,26 @@ final class InspectorAtlasLayoutTests: XCTestCase {
         let controller = UIHostingController(rootView: view)
         controller.overrideUserInterfaceStyle = style
         if #available(iOS 16.4, *) { controller.safeAreaRegions = [] }
-        let size = controller.sizeThatFits(in: CGSize(width: width,height: 4000))
-        XCTAssertEqual(size.width,width,accuracy: 1)
-        XCTAssertGreaterThan(size.height,350)
-        XCTAssertLessThan(size.height,4000)
-        let window = UIWindow(frame: CGRect(origin: .zero,size: size))
+        let proposal = CGSize(width: width,height: 4000)
+        let window = UIWindow(frame: CGRect(origin:.zero,size:controller.sizeThatFits(in:proposal)))
         window.overrideUserInterfaceStyle = style
         window.rootViewController = controller
         window.isHidden = false
         defer { window.isHidden = true; window.rootViewController = nil }
         controller.view.frame = window.bounds
         controller.view.layoutIfNeeded()
+        // Mount before measuring. Opening a selected interval expands the editor in onAppear.
+        CATransaction.flush()
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
+        let size = controller.sizeThatFits(in:proposal)
+        XCTAssertEqual(size.width,width,accuracy: 1)
+        XCTAssertGreaterThan(size.height,350)
+        XCTAssertLessThan(size.height,4000)
+        window.frame = CGRect(origin:.zero,size:size)
+        controller.view.frame = window.bounds
+        controller.view.layoutIfNeeded()
         XCTAssertEqual(InspectorStyle.display(22,chinese: true).fontName,"PuntiviaDisplaySC-Regular")
-        guard ProcessInfo.processInfo.environment["PUNTIVIA_REVIEW"] == "1", t.usesChineseLabels else { return }
+        guard ProcessInfo.processInfo.environment["PUNTIVIA_REVIEW"] == "1" else { return }
         let format = UIGraphicsImageRendererFormat()
         format.scale = 2
         let renderer = UIGraphicsImageRenderer(bounds: controller.view.bounds,format: format)
@@ -169,7 +207,7 @@ final class InspectorAtlasLayoutTests: XCTestCase {
         let image = renderer.image { context in controller.view.layer.render(in: context.cgContext) }
         XCTAssertEqual(image.size.width, width, accuracy: 1)
         let attachment = XCTAttachment(image: image, quality: .original)
-        attachment.name = name + (dark ? "-dark" : "-light")
+        attachment.name = name + (dark ? "-dark" : "-light") + (t.usesChineseLabels ? "" : "-en")
         attachment.lifetime = .keepAlways
         add(attachment)
     }

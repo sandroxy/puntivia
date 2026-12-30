@@ -403,6 +403,87 @@ public final class InspectorHistoryDatabaseTest {
         }
     }
 
+    @Test public void calendarPreviewKeepsTheSameEvidenceAsBothReaderModes() throws Exception {
+        long midnight=InspectorHistoryFilter.Range.TODAY.start(1_765_789_000_000L);
+        long now=midnight+3_600_000;
+        try (InspectorHistoryDatabase db=new InspectorHistoryDatabase(null)) {
+            List<InspectorHistoryDatabase.Record> runs=new ArrayList<>();
+            for (String id:Arrays.asList("overnight","receipt","stale","open","empty","after")) {
+                Map<String,String> fields=new HashMap<>();
+                fields.put("recordKind","request");
+                if(id.equals("overnight")) fields.put("endedAtMs",Long.toString(now));
+                if(id.equals("open")) fields.put("session",InspectorHistory.SESSION);
+                long time=id.equals("empty") ? midnight : id.equals("after") ? now : midnight-60_000;
+                runs.add(record(id,time,"active",fields));
+            }
+            db.saveRequests(runs,Collections.emptyList(),now);
+            Map<String,String> fields=new HashMap<>();
+            fields.put("requestIDs","overnight\nreceipt");
+            fields.put("source","wifi");
+            db.append(Arrays.asList(record("outside",midnight-1),record("shared",midnight,"sampleOutOfOrder",fields),
+                    record("solo",midnight+1),record("exclusive",now)),now);
+            for(boolean filtered:new boolean[]{false,true}) {
+                String category=filtered ? "discarded" : null, source=filtered ? "wifi" : null;
+                InspectorHistoryActivity activity=db.activity(category,source,null,now);
+                InspectorHistoryActivity.Span span=new InspectorHistoryActivity.Span(midnight,now);
+                InspectorHistoryActivity.Count count=activity.count(span);
+                InspectorHistoryFilter query=new InspectorHistoryFilter(category,source,null,null,null,midnight,now,null,false);
+                InspectorHistoryDatabase.Page page=db.read(query,50,0,now,false,0,null);
+                assertEquals(filtered ? 2 : 4,count.requests);
+                assertEquals(filtered ? 1 : 2,count.reports);
+                assertEquals(page.reading.total,count.requests);
+                assertEquals(page.records.size(),count.reports);
+                assertFalse(page.reading.cards.containsKey("stale"));
+                assertEquals(midnight,activity.days.get(0).bounds.from);
+                assertEquals(count.reports,activity.strip(span).reports);
+                assertEquals(now,query.refreshed(now+60_000).until.longValue());
+            }
+        }
+        assertEquals(now-300_000,InspectorHistoryFilter.Range.FIVE_MINUTES.start(now).longValue());
+        assertEquals(now-1_800_000,InspectorHistoryFilter.Range.HALF_HOUR.start(now).longValue());
+    }
+
+    @Test public void shortChartPeriodsOpenWithContextWithoutChangingTheSelection() {
+        InspectorHistoryActivity.Span day=new InspectorHistoryActivity.Span(0,86_400_000);
+        for(long start:new long[]{0,47_033_000,86_399_000}) {
+            InspectorHistoryActivity.Span focus=new InspectorHistoryActivity.Span(start,start+1000);
+            InspectorHistoryActivity.Span visible=day.context(focus);
+            assertTrue(visible.from>=day.from && visible.from<=focus.from);
+            assertTrue(visible.until<=day.until && visible.until>=focus.until);
+            assertEquals(8000,visible.until-visible.from);
+            assertEquals(1000,visible.snap());
+            assertEquals(start,focus.from);
+        }
+        long midnight=InspectorHistoryFilter.Range.TODAY.start(1_765_789_000_000L);
+        InspectorHistoryActivity.Span lastSecond=new InspectorHistoryActivity.Span(midnight-1000,midnight);
+        assertEquals("23:59:59",lastSecond.clock(true));
+        assertEquals("24:00:00",lastSecond.clock(false));
+        assertEquals("24:00",new InspectorHistoryActivity.Span(midnight-60_000,midnight).clock(false));
+        assertSame(day,day.context(day));
+    }
+
+    @Test public void dayRailsUseLocalMidnightsAndCarryOnlyUnambiguousHours() {
+        TimeZone old=TimeZone.getDefault();
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"));
+            for (int month:new int[]{Calendar.MARCH,Calendar.NOVEMBER}) {
+                Calendar date=Calendar.getInstance();
+                date.clear();
+                date.set(2026,month,month==Calendar.MARCH ? 8 : 1,12,0);
+                InspectorHistoryActivity data=new InspectorHistoryActivity(date.getTimeInMillis(),604_800_000,false);
+                data.finish();
+                InspectorHistoryActivity.Span today=data.days.get(0).bounds;
+                assertEquals((month==Calendar.MARCH ? 23 : 25)*3_600_000L,today.until-today.from);
+                InspectorHistoryActivity.Span yesterday=data.days.get(1).bounds, prior=data.days.get(2).bounds;
+                InspectorHistoryActivity.Span slice=yesterday.adjust(true,yesterday.from+60_000,yesterday.unit());
+                assertEquals(today.from,today.selectingDay(yesterday,slice,false).from);
+                assertEquals(prior.from+60_000,prior.selectingDay(yesterday,slice,false).from);
+                assertEquals(yesterday.from,today.selectingDay(yesterday,slice,true).from);
+                assertEquals(today.until,yesterday.selectingDay(today,today,true).until);
+            }
+        } finally { TimeZone.setDefault(old); }
+    }
+
     @Test public void requestReadingCountsSharedReportsOnceAndPreservesContext() throws Exception {
         try (InspectorHistoryDatabase db = new InspectorHistoryDatabase(null)) {
             List<InspectorHistoryDatabase.Record> directory = new ArrayList<>();

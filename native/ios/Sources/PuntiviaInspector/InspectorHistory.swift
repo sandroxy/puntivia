@@ -74,6 +74,10 @@ private final class InspectorHistoryWorker: @unchecked Sendable {
             DispatchQueue.main.async { guard let self, !self.closed else { return }; completion(result) }
         }
     }
+    func activity(_ filter: InspectorHistoryFilter, completion: @escaping (Result<InspectorHistoryActivity,Error>) -> Void) {
+        readSnapshot({ try $0.activity(filter,now:$1) },completion)
+    }
+
     func observation(id: String, completion: @escaping (Result<InspectorHistoryRecord?,Error>) -> Void) {
         guard !closed else { return }
         let worker = worker
@@ -84,20 +88,20 @@ private final class InspectorHistoryWorker: @unchecked Sendable {
     }
     func backgroundSnapshot(_ run: InspectorBackgroundTask.Run,
                             completion: @escaping (Result<InspectorBackgroundSnapshot, Error>) -> Void) {
-        readBackground({ try $0.backgroundSnapshot(run, captured: $1) }, completion)
+        readSnapshot({ try $0.backgroundSnapshot(run, captured: $1) }, completion)
     }
 
     func backgroundSnapshots(_ runs: [InspectorBackgroundTask.Run],
                              completion: @escaping (Result<[String: InspectorBackgroundSnapshot], Error>) -> Void) {
-        readBackground({ try $0.backgroundSnapshots(runs, captured: $1) }, completion)
+        readSnapshot({ try $0.backgroundSnapshots(runs, captured: $1) }, completion)
     }
 
     func backgroundTrack(_ data: InspectorBackgroundSnapshot, part: InspectorBackgroundSnapshot.Period,
                          completion: @escaping (Result<InspectorTrack, Error>) -> Void) {
-        readBackground({ try $0.backgroundTrack(data, part: part, now: $1) }, completion)
+        readSnapshot({ try $0.backgroundTrack(data, part: part, now: $1) }, completion)
     }
 
-    private func readBackground<T>(_ read: @escaping (InspectorHistoryDatabase, Int64) throws -> T,
+    private func readSnapshot<T>(_ read: @escaping (InspectorHistoryDatabase, Int64) throws -> T,
                                    _ completion: @escaping (Result<T, Error>) -> Void) {
         guard !closed else { return }
         let worker = worker, captured = Self.now()

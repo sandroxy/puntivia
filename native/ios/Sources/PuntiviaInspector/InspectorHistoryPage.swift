@@ -6,7 +6,11 @@ import SwiftUI
     unowned let screen: InspectorToolsScreen
     @ObservedObject var history: InspectorHistoryQuery
     @State private var panel = ObservationPanel.overview
-    @State private var filters = false
+    private enum FilterStart: Int, Identifiable {
+        case conditions, interval
+        var id: Int { rawValue }
+    }
+    @State private var filters: FilterStart?
     @State private var management = false
     @State private var pendingClear = false
     @State private var confirmsClear = false
@@ -45,7 +49,9 @@ import SwiftUI
             }
         }
         .onAppear { history.resume() }.onDisappear { history.suspend() }
-        .sheet(isPresented: $filters) { InspectorHistoryFilters(t: t, history: history, close: { filters = false }) }
+        .sheet(item: $filters) { start in
+            InspectorHistoryFilters(t:t,history:history,interval:start == .interval,close:{ filters = nil })
+        }
         .sheet(isPresented: $management, onDismiss: {
             if pendingClear { pendingClear = false; confirmsClear = true }
         }) {
@@ -94,6 +100,26 @@ import SwiftUI
         if history.newer > 0 { return String(format: t("history_new_count"), history.newer) }
         return t(history.changed ? "history_updates" : "history_snapshot_hint")
     }
+    private func latestTitle(_ instant: Int64, narrowed: Bool) -> some View {
+        let today = Calendar.current.isDateInToday(Date(timeIntervalSince1970:Double(instant)/1000))
+        let title = Text(t(narrowed ? "reading_latest_hit" : "reading_latest")).font(UI.font(13,.medium))
+        let value = today ? text.readingTime(instant,precise:false) : InspectorHistoryActivity.date(instant,"MM/dd HH:mm:ss")
+        let clock = HStack(spacing:4) {
+            Text(value).font(UI.numericSerif(17)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
+            Image(systemName:"chevron.right").font(.system(size:10,weight:.medium))
+        }
+        let stacked = VStack(alignment:.leading,spacing:2) { title; clock }
+        return Group {
+            if today {
+                if #available(iOS 16, *) {
+                    ViewThatFits(in:.horizontal) {
+                        HStack(spacing:5) { title; clock }.fixedSize()
+                        stacked
+                    }
+                } else { stacked }
+            } else { stacked }
+        }.foregroundColor(UI.color(.pvAccent))
+    }
     @ViewBuilder private var content: some View {
         if screen.page == .history, let graph = history.page.distribution, graph.total > 0 {
             InspectorObservationChart(history: history, data: graph, copy: t, requested: $panel)
@@ -104,12 +130,7 @@ import SwiftUI
                 if let reading = history.page.reading, let latest = reading.latest {
                     Button { screen.openHistory(latest) } label: {
                         VStack(alignment:.leading,spacing:3) {
-                            HStack(spacing:5) {
-                                Text(t(reading.narrowed ? "reading_latest_hit" : "reading_latest")).font(UI.font(13,.medium))
-                                Text(text.readingTime(latest.receivedAtMs,precise:false)).font(UI.numericSerif(17))
-                                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
-                                Image(systemName:"chevron.right").font(.system(size:10,weight:.medium))
-                            }.foregroundColor(UI.color(.pvAccent))
+                            latestTitle(latest.receivedAtMs,narrowed:reading.narrowed)
                             Text(updateStatus).font(UI.font(12)).foregroundColor(UI.color(.pvSub))
                                 .fixedSize(horizontal:false,vertical:true)
                         }.multilineTextAlignment(.leading).frame(maxWidth:.infinity,minHeight:48,alignment:.leading)
@@ -128,10 +149,11 @@ import SwiftUI
             }.frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children:.contain)
                 .accessibilityIdentifier("puntivia.historyCount").accessibilityValue(String(history.filteredCount))
-            Button { filters = true } label: {
+            Button { filters = .conditions } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "line.3.horizontal.decrease").font(.system(size: 16, weight: .medium))
-                    Text(t(history.requests ? "history_range" : "history_filter_action"))
+                    Text(t(history.home ? "history_time_filter" : history.requests ? "history_range" : "history_filter_action"))
+                        .lineLimit(1).minimumScaleFactor(0.8)
                 }.font(UI.font(14, .medium)).padding(.horizontal, 12).frame(minHeight: 48)
                     .modifier(InspectorButtonSurface(elevation: .navigation))
             }.buttonStyle(InspectorPressStyle())
@@ -147,8 +169,17 @@ import SwiftUI
         let summary = [HistoryCondition.summary(history.scope, t), selection]
             .filter { !$0.isEmpty }.joined(separator:"  ·  ")
         if !summary.isEmpty {
-            Text(summary).font(UI.font(13, .medium)).padding(.top, 12)
-                .accessibilityIdentifier("puntivia.historySummary")
+            HStack(spacing:8) {
+                Text(summary).font(UI.font(13,.medium)).fixedSize(horizontal:false,vertical:true)
+                    .accessibilityIdentifier("puntivia.historySummary")
+                if history.home, case .interval = history.scope.focus, !history.page.selectionExpired {
+                    Spacer(minLength:0)
+                    Button { filters = .interval } label: {
+                        Text(t("history_adjust_time")).font(UI.font(13,.semibold))
+                            .foregroundColor(UI.color(.pvAccent)).frame(minHeight:44).contentShape(Rectangle())
+                    }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.historyAdjustTime")
+                }
+            }.padding(.top,8)
         }
         if history.home { InspectorHistoryUnits(t:t,history:history) }
         Color.clear.frame(height: 16)
@@ -188,7 +219,7 @@ import SwiftUI
                     if let card = directory?.cards[record.id] {
                         InspectorRequestEntry(t:t,card:card,
                                               matched:directory?.narrowed == true ? directory?.matches[record.id] ?? 0 : nil,
-                                              sameSecond:sameSecond,last:last)
+                                              sameSecond:sameSecond,last:last,from:directory?.from,until:directory?.until)
                     } else {
                         InspectorLogEntry(t: t, record: record, first: first, last: last, sameSecond: sameSecond)
                     }
@@ -218,7 +249,7 @@ private enum HistoryCondition: Int, CaseIterable {
 
     var labels: [String] {
         switch self {
-        case .range: return ["history_range_all", "history_range_hour", "history_range_day", "history_range_today", "history_range_week"]
+        case .range: return ["history_range_all", "history_range_hour", "history_range_day", "history_range_today", "history_range_week", "history_range_five", "history_range_thirty"]
         case .category: return ["history_all", "history_accepted", "history_discarded", "history_error"]
         case .source: return ["history_any", "system_source", "unknown"]
         case .reason: return ["history_any", "history_invalid_coordinate", "history_cached", "history_duplicate", "history_out_of_order"]
@@ -241,7 +272,7 @@ private enum HistoryCondition: Int, CaseIterable {
     func select(_ index: Int, in draft: inout InspectorHistoryFilter) {
         switch self {
         case .range:
-            if self.index(draft) != index { draft.focus = nil }
+            if draft.until != nil || self.index(draft) != index { draft.focus = nil }
             draft.range = InspectorHistoryFilter.Range.allCases[index]
             draft.from = nil
             draft.until = nil
@@ -264,6 +295,15 @@ private enum HistoryCondition: Int, CaseIterable {
 
     @MainActor static func summary(_ scope: InspectorHistoryFilter, _ t: InspectorText) -> String {
         allCases.compactMap { item -> String? in
+            if item == .range, let a = scope.from, let b = scope.until, a < b {
+                return InspectorHistoryActivity.Span(a,b).label
+            }
+            if item == .range, scope.task == nil, scope.request == nil, !scope.requests,
+               let from = scope.from, let range = scope.range, let duration = range.duration, duration <= 3_600_000 {
+                let times = InspectorHistoryActivity.date(from,"HH:mm:ss") + " – "
+                    + InspectorHistoryActivity.date(from+duration,"HH:mm:ss")
+                return t(item.labels[range.rawValue]) + "  ·  " + times
+            }
             let selected = item.index(scope)
             return selected == 0 ? nil : t(item.labels[selected])
         }.joined(separator: "  ·  ")
@@ -278,21 +318,43 @@ private enum HistoryCondition: Int, CaseIterable {
     @State private var draft: InspectorHistoryFilter
     @State private var expanded: HistoryCondition?
 
-    init(t: InspectorText, history: InspectorHistoryQuery, close: @escaping () -> Void) {
+    @State private var dates = false
+    @State private var activity: InspectorHistoryActivity?
+    @State private var error: String?
+    @State private var revision = 0
+
+    init(t: InspectorText, history: InspectorHistoryQuery, interval: Bool, close: @escaping () -> Void) {
         self.t = t
         self.history = history
         self.close = close
-        _draft = State(initialValue: history.scope)
+        var copy = history.scope
+        if interval, case let .interval(from,until) = copy.focus {
+            copy.from = max(from,copy.from ?? from)
+            copy.until = min(until,copy.until ?? until)
+            copy.focus = nil
+            copy.range = nil
+        }
+        _draft = State(initialValue:copy)
+        _dates = State(initialValue:interval || (history.home && copy.until != nil))
     }
 
     var body: some View {
-        InspectorSheet(t: t, title: t(history.requests ? "history_range" : "history_filters"), close: close, confirm: apply) {
+        InspectorSheet(t: t, title: t(history.requests ? "history_range" : "history_filters"), close: close, confirm: apply, tallReading: dates) {
             if history.requests {
                 options(.range)
             } else {
-                if draft.focus != nil || HistoryCondition.allCases.contains(where: { $0.index(draft) != 0 }) {
+                if history.home { shortcuts }
+                if dates {
+                    if let activity {
+                        InspectorHistoryDates(t:t,activity:activity,draft:$draft)
+                    } else if let error {
+                        Text(t("history_storage_failed")+" · "+error).foregroundColor(UI.color(.pvBad))
+                    } else { Text(t("history_loading")).padding(.vertical,12) }
+                }
+                if draft.until != nil || draft.focus != nil || HistoryCondition.allCases.contains(where: { $0.index(draft) != 0 }) {
                     Button {
                         draft.focus = nil
+                        dates = false
                         for item in HistoryCondition.allCases { item.select(0, in: &draft) }
                         expanded = nil
                     } label: {
@@ -316,18 +378,73 @@ private enum HistoryCondition: Int, CaseIterable {
                 }
                 ForEach(HistoryCondition.allCases, id: \.self) { item in
                     if item != .range { UI.rule }
-                    Button { expanded = expanded == item ? nil : item } label: {
-                        UI.row(t(item.title), value: t(item.labels[item.index(draft)]), icon: expanded == item ? "up" : "down")
+                    Button {
+                        dates = false
+                        expanded = expanded == item ? nil : item
+                    } label: {
+                        UI.row(t(item.title), value: label(item), icon: expanded == item ? "up" : "down")
                     }.buttonStyle(InspectorRowStyle())
                         .accessibilityIdentifier(item == .category ? "puntivia.historyCategory" : "puntivia.historyFilter.\(item.rawValue)")
                     if expanded == item { options(item) }
                 }
             }
+        }.onAppear { if dates { load() } }
+    }
+
+    private func label(_ item: HistoryCondition) -> String {
+        if item == .range, let a = draft.from, let b = draft.until, a < b {
+            return InspectorHistoryActivity.Span(a,b).label
         }
+        return t(item.labels[item.index(draft)])
+    }
+    private func load() {
+        revision += 1
+        let token = revision
+        error = nil
+        activity = nil
+        history.activity(draft) { result in
+            guard token == revision else { return }
+            switch result {
+            case .success(let value): activity = value
+            case .failure(let failure): error = (failure as? InspectorHistoryDatabase.Failure)?.message ?? failure.localizedDescription
+            }
+        }
+    }
+    private var shortcuts: some View {
+        HStack(spacing:6) {
+            quick("history_quick_five",.fiveMinutes)
+            quick("history_quick_thirty",.halfHour)
+            quick("history_range_today",.today)
+            quick("history_dates",nil)
+        }.padding(.vertical,8)
+    }
+    private func quick(_ key: String,_ range: InspectorHistoryFilter.Range?) -> some View {
+        let on = range == nil ? draft.until != nil : draft.range == range
+        return Button {
+            expanded = nil
+            if let range {
+                dates = false
+                draft.focus = nil
+                HistoryCondition.range.select(range.rawValue,in:&draft)
+            } else {
+                dates.toggle()
+                if dates { load() }
+            }
+        } label: {
+            HStack(spacing:3) {
+                Text(t(key)).font(UI.font(13,.semibold)).lineLimit(1).minimumScaleFactor(0.72)
+                if range == nil {
+                    Image(systemName:dates ? "chevron.up" : "chevron.down").font(.system(size:10,weight:.medium))
+                }
+            }.padding(.horizontal,3).frame(maxWidth:.infinity,minHeight:44)
+                .modifier(InspectorButtonSurface(primary:on,radius:11,elevation:.navigation))
+        }.buttonStyle(InspectorPressStyle())
+            .accessibilityAddTraits(on ? .isSelected : [])
+            .accessibilityIdentifier("puntivia."+((range.map { "historyQuick."+String($0.rawValue) }) ?? "historyDates"))
     }
 
     private func options(_ item: HistoryCondition) -> some View {
-        InspectorChoiceOptions(names: item.labels.map(t.callAsFunction), ids: item.ids, index: item.index(draft)) {
+        InspectorChoiceOptions(names: item.labels.map(t.callAsFunction), ids: item.ids, index: item == .range && draft.until != nil ? -1 : item.index(draft)) {
             item.select($0, in: &draft)
             expanded = nil
         }

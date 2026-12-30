@@ -2,6 +2,9 @@ package com.sandrox.puntivia.inspector;
 
 import android.content.Context;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
@@ -48,13 +51,78 @@ public final class InspectorRequestEntryTest {
                                 Collections.emptyMap(),Collections.emptyMap(),Collections.emptyMap()));
                     }
                     var card = new InspectorRequestReading.Card(request,reader,Collections.emptyList());
-                    row.bind(text,card,n,true,false);
+                    row.bind(text,card,n,true,false,null,null);
                     for (int width : new int[]{272,380}) {
                         row.measure(View.MeasureSpec.makeMeasureSpec(ui.dp(width),View.MeasureSpec.EXACTLY),
                                 View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
                         row.layout(0,0,row.getMeasuredWidth(),row.getMeasuredHeight());
                         check(row.getChildAt(0));
                     }
+                }
+                ui.dockSurface.close();
+            }
+        }
+    }
+
+    @Test public void dateRailKeepsShortIntervalsAndFullDaysReachableOnNarrowScreens() {
+        long day=InspectorHistoryFilter.Range.TODAY.start(1_765_789_000_000L);
+        long start=day+48_000_000;
+        InspectorHistoryActivity data=new InspectorHistoryActivity(day+72_000_000,604_800_000,false);
+        data.request(new InspectorHistoryDatabase.Record("run",start,"completed",
+                Collections.singletonMap("endedAtMs",Long.toString(start+1_200_000)),
+                Collections.emptyMap(),Collections.emptyMap()));
+        for(int i=0;i<10_000;i++) data.receipt(start+i*120L,"run");
+        data.finish();
+        assertEquals(10_000,data.days.get(0).reports);
+        assertEquals(1,data.days.get(0).requests);
+        assertEquals(0,data.days.get(1).reports);
+        for(int i=0;i<60;i++) {
+            long point=start+i*1000L;
+            var result=data.count(new InspectorHistoryActivity.Span(point,point+60_000));
+            assertEquals(500,result.reports);
+            assertEquals(1,result.requests);
+        }
+        try (var lifecycle=Robolectric.buildActivity(Host.class)) {
+            Host host=lifecycle.get();
+            for(Locale language:new Locale[]{Locale.US,Locale.SIMPLIFIED_CHINESE}) {
+                Configuration traits=new Configuration(host.getResources().getConfiguration());
+                traits.setLocale(language);
+                traits.fontScale=1.3f;
+                Context context=host.createConfigurationContext(traits);
+                context.setTheme(android.R.style.Theme_Material_Light_NoActionBar);
+                InspectorViews ui=new InspectorViews(context,InspectorDisplay.swatch("gold",false));
+                InspectorToolLayout layout=new InspectorToolLayout(ui,ui.toolPages[0]);
+                var chosen=new java.util.concurrent.atomic.AtomicReference<InspectorHistoryActivity.Span>();
+                var picker=new InspectorHistoryDates(layout,data,false,
+                        new InspectorHistoryActivity.Span(start,start+1000),chosen::set);
+                for (String step:new String[]{"historyEnd","historyShift.1","historyFullDay","historyAcross","historyDay.1"}) {
+                    picker.measure(View.MeasureSpec.makeMeasureSpec(ui.dp(272),View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+                    picker.layout(0,0,picker.getMeasuredWidth(),picker.getMeasuredHeight());
+                    View button=picker.findViewWithTag("puntivia."+step);
+                    assertTrue(step,button.isEnabled());
+                    assertTrue(step,button.getHeight()>=ui.dp(44));
+                    assertTrue(step,button.getWidth()>0 && button.getRight()<=((View)button.getParent()).getWidth());
+                    button.performClick();
+                    if(step.equals("historyShift.1")) assertEquals(start+2000,chosen.get().until);
+                    if(step.equals("historyFullDay")) assertEquals(day,chosen.get().from);
+                }
+                assertEquals(data.days.get(1).bounds.from,chosen.get().from);
+                assertEquals(data.days.get(0).bounds.until,chosen.get().until);
+                View today=picker.findViewWithTag("puntivia.historyDay.0");
+                View yesterday=picker.findViewWithTag("puntivia.historyDay.1");
+                assertEquals(today.getBottom(),yesterday.getTop());
+                for(View row:new View[]{today,yesterday}) {
+                    assertTrue(row.isSelected() && row.isClickable());
+                    assertTrue(row.getHeight()>=ui.dp(44));
+                    int width=row.getWidth(),height=row.getHeight(),edge=ui.dp(2);
+                    Bitmap fill=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
+                    row.getBackground().setBounds(0,0,width,height);
+                    row.getBackground().draw(new Canvas(fill));
+                    for(int y=0;y<height;y++) {
+                        assertEquals(y>=edge && y<height-edge,Color.alpha(fill.getPixel(width/2,y))>0);
+                    }
+                    fill.recycle();
                 }
                 ui.dockSurface.close();
             }

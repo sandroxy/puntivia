@@ -99,7 +99,7 @@ final class InspectorRequestEntry extends LinearLayout {
     }
 
     void bind(InspectorHistoryText text, InspectorRequestReading.Card card, Integer matches,
-              boolean precise, boolean last) {
+              boolean precise, boolean last, Long from, Long until) {
         InspectorHistoryDatabase.Record r = card.request;
         multiple=card.retained>1;
         int inset=ui.dp(multiple ? 14 : 11);
@@ -143,18 +143,23 @@ final class InspectorRequestEntry extends LinearLayout {
         parts.add(status);
         result.setText(String.join(" · ",parts));
         result.setTextColor(failed ? ui.bad : ui.sub);
-        signal.display(card);
+        signal.display(card,from,until);
         sketch.setVisibility(card.preview.points()>1 ? VISIBLE : GONE);
         sketch.display(card.preview);
         ticks.setVisibility(multiple ? VISIBLE : GONE);
-        ticks.display(card);
+        ticks.display(card,from,until);
         SpannableStringBuilder value = new SpannableStringBuilder();
         if (mismatch) part(value,ui.s(pv_reading_total,total),ui.sub);
         if (multiple && card.accepted>0) part(value,ui.s(pv_reading_used,card.accepted),ticks.used);
         if (card.discarded>0) part(value,ui.s(pv_reading_skipped,card.discarded),ticks.skipped);
         int errors=card.retained-card.accepted-card.discarded;
         if (errors>0) part(value,ui.s(pv_reading_error,errors),ticks.error);
-        if (matches!=null) part(value,ui.s(pv_reading_matched,matches),ui.accent);
+        if (from!=null && r.receivedAtMs<from) part(value,ui.s(pv_history_span_earlier),ui.accent);
+        if (matches!=null) {
+            String label=matches==0 && (from!=null || until!=null)
+                    ? ui.s(pv_history_span_no_receipt) : ui.s(pv_reading_matched,matches);
+            part(value,label,ui.accent);
+        }
         quantities.setText(value);
         quantities.setVisibility(value.length()==0 ? GONE : VISIBLE);
     }

@@ -44,6 +44,9 @@ import SwiftUI
         self.requests = requests
         scope = InspectorHistoryFilter(task: task, request: request, requests: requests)
     }
+    func activity(_ draft: InspectorHistoryFilter, completion: @escaping (Result<InspectorHistoryActivity,Error>) -> Void) {
+        source.activity(draft,completion:completion)
+    }
     func filter(_ value: String?) {
         var f = scope
         f.category = value

@@ -54,6 +54,10 @@ final class InspectorHistoryQuery {
         int count = byRequest && page.reading != null ? page.reading.total : filteredCount();
         return Math.max(1,(count+49)/50);
     }
+    void activity(String category, String sourceFilter, String outcome,
+                  java.util.function.BiConsumer<InspectorHistoryActivity,Exception> done) {
+        source.activity(category,sourceFilter,outcome,done);
+    }
     void filter(String value){apply(new InspectorHistoryFilter(value,sourceFilter,outcome,task,request,from,until,null,requests,range));}
     void apply(InspectorHistoryFilter filter){source.read(this,filter.refreshed(System.currentTimeMillis()),0,false);}
     void focus(String kind,String reason,ObservationDistribution.Focus focus) {

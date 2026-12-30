@@ -150,6 +150,11 @@ final class InspectorSheet {
         dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
     }
 
+    void tallReading(boolean tall) {
+        tallReading = tall;
+        panel.requestLayout();
+    }
+
     void readingTitle(String title, Runnable back, boolean tall) {
         tallReading = tall;
         readingBack = back;

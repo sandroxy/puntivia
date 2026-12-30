@@ -336,6 +336,79 @@ final class InspectorHistoryDatabaseTests: XCTestCase {
         XCTAssertEqual(try database.read(category: nil, limit: 50, now: 102).records.map(\.id), ["3", "2"])
     }
 
+    func testCalendarPreviewKeepsTheSameEvidenceAsBothReaderModes() throws {
+        let midnight = InspectorHistoryActivity.midnight(1_765_789_000_000)
+        let now = midnight+3_600_000
+        let db = try InspectorHistoryDatabase(url:nil)
+        var runs = [InspectorHistoryRecord]()
+        for id in ["overnight","receipt","stale","open","empty","after"] {
+            var fields = ["recordKind":"request"]
+            if id == "overnight" { fields["endedAtMs"] = String(now) }
+            if id == "open" { fields["session"] = InspectorHistory.session }
+            let start = id == "empty" ? midnight : id == "after" ? now : midnight-60_000
+            runs.append(record(id,time:start,outcome:"active",fields:fields))
+        }
+        try db.saveRequests(runs,events:[],now:now)
+        let fields = ["requestIDs":"overnight\nreceipt","source":"wifi"]
+        try db.append([record("outside",time:midnight-1),record("shared",time:midnight,outcome:"sampleOutOfOrder",fields:fields),
+                       record("solo",time:midnight+1),record("exclusive",time:now)],now:now)
+        for filtered in [false,true] {
+            let query = InspectorHistoryFilter(category:filtered ? "discarded" : nil,source:filtered ? "wifi" : nil,
+                                               from:midnight,until:now)
+            let activity = try db.activity(query,now:now)
+            let span = InspectorHistoryActivity.Span(midnight,now)
+            let count = activity.count(span)
+            let page = try db.read(filter:query,now:now,requestOffset:0)
+            XCTAssertEqual(count.requests,filtered ? 2 : 4)
+            XCTAssertEqual(count.reports,filtered ? 1 : 2)
+            XCTAssertEqual(page.reading?.total,count.requests)
+            XCTAssertEqual(page.records.count,count.reports)
+            XCTAssertNil(page.reading?.cards["stale"])
+            XCTAssertEqual(activity.days.first?.bounds.from,midnight)
+            XCTAssertEqual(activity.strip(span).reports,count.reports)
+            XCTAssertEqual(query.refreshed(at:now+60_000).until,now)
+        }
+        XCTAssertEqual(InspectorHistoryFilter(range:.fiveMinutes).refreshed(at:now).from,now-300_000)
+        XCTAssertEqual(InspectorHistoryFilter(range:.halfHour).refreshed(at:now).from,now-1_800_000)
+    }
+
+    func testShortChartPeriodsOpenWithContextWithoutChangingTheSelection() {
+        let day = InspectorHistoryActivity.Span(0,86_400_000)
+        for start: Int64 in [0,47_033_000,86_399_000] {
+            let focus = InspectorHistoryActivity.Span(start,start+1000)
+            let visible = day.context(focus)
+            XCTAssertTrue(visible.from >= day.from && visible.from <= focus.from)
+            XCTAssertTrue(visible.until <= day.until && visible.until >= focus.until)
+            XCTAssertEqual(visible.until-visible.from,8000)
+            XCTAssertEqual(visible.snap,1000)
+            XCTAssertEqual(start,focus.from)
+        }
+        let midnight = InspectorHistoryActivity.midnight(1_765_789_000_000)
+        let lastSecond = InspectorHistoryActivity.Span(midnight-1000,midnight)
+        XCTAssertEqual(lastSecond.clock(start:true),"23:59:59")
+        XCTAssertEqual(lastSecond.clock(start:false),"24:00:00")
+        XCTAssertEqual(InspectorHistoryActivity.Span(midnight-60_000,midnight).clock(start:false),"24:00")
+        XCTAssertEqual(day,day.context(day))
+    }
+
+    func testDayRailsUseLocalMidnightsAndCarryOnlyUnambiguousHours() throws {
+        var calendar = Calendar(identifier:.gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier:"America/New_York"))
+        for month in [3,11] {
+            let date = try XCTUnwrap(calendar.date(from:DateComponents(year:2026,month:month,day:month == 3 ? 8 : 1,hour:12)))
+            var data = InspectorHistoryActivity(captured:Int64(date.timeIntervalSince1970)*1000,age:604_800_000,byReport:false)
+            data.finish(calendar:calendar)
+            let today = data.days[0].bounds
+            XCTAssertEqual(today.until-today.from,(month == 3 ? 23 : 25)*3_600_000)
+            let yesterday = data.days[1].bounds, prior = data.days[2].bounds
+            let slice = yesterday.adjust(left:true,time:yesterday.from+60_000,unit:yesterday.unit)
+            XCTAssertEqual(today.selectingDay(previous:yesterday,selection:slice,extend:false).from,today.from)
+            XCTAssertEqual(prior.selectingDay(previous:yesterday,selection:slice,extend:false).from,prior.from+60_000)
+            XCTAssertEqual(today.selectingDay(previous:yesterday,selection:slice,extend:true).from,yesterday.from)
+            XCTAssertEqual(yesterday.selectingDay(previous:today,selection:today,extend:true).until,today.until)
+        }
+    }
+
     func testSharedReportsKeepOneCountAndFullRequestContext() throws {
         let db = try InspectorHistoryDatabase(url:nil)
         var directory = [InspectorHistoryRecord]()

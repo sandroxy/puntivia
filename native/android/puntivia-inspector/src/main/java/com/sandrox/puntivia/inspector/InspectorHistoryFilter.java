@@ -6,14 +6,16 @@ import java.util.Calendar;
 final class InspectorHistoryFilter {
     // Keep the user's choice independent of the wall time at which a page was read.
     enum Range {
-        ALL, HOUR, DAY, TODAY, WEEK;
+        ALL, HOUR(3_600_000), DAY(86_400_000), TODAY, WEEK(604_800_000), FIVE_MINUTES(300_000), HALF_HOUR(1_800_000);
+
+        final long duration;
+        Range() { duration=0; }
+        Range(long duration) { this.duration=duration; }
 
         Long start(long now) {
+            if (duration>0) return now-duration;
             switch (this) {
                 case ALL: return null;
-                case HOUR: return now - 3_600_000L;
-                case DAY: return now - 86_400_000L;
-                case WEEK: return now - 604_800_000L;
                 case TODAY:
                     Calendar day = Calendar.getInstance();
                     day.setTimeInMillis(now);

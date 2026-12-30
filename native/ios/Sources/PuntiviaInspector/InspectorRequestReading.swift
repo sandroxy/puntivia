@@ -12,6 +12,7 @@ struct InspectorRequestReading {
         let samePosition: Bool
         let source: String?
         let accuracy: Double?
+        let timing: InspectorHistoryActivity.Span?
         let preview: InspectorRecordingPreview
 
         init(_ request: Record, reader: InspectorTrack.Reader, path: [InspectorTrack.Vertex]) {
@@ -40,6 +41,7 @@ struct InspectorRequestReading {
                 $0.point.coordinateSystem == path[0].point.coordinateSystem &&
                     $0.point.latitude == path[0].point.latitude && $0.point.longitude == path[0].point.longitude
             }
+            timing = end > start ? InspectorHistoryActivity.Span(start,end) : nil
             preview = InspectorRecordingPreview(started: start, until: end, reports: reports, path: path)
         }
     }
@@ -55,6 +57,7 @@ struct InspectorRequestReading {
     var rows = [Record]()
     var cards = [String: Card]()
     var matches = [String: Int]()
+    var from, until: Int64?
     let narrowed: Bool
     let total, offset: Int
     let latest: Record?

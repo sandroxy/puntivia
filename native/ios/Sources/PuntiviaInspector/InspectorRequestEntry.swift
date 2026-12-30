@@ -45,6 +45,7 @@ import SwiftUI
     let card: InspectorRequestReading.Card
     let matched: Int?
     let sameSecond, last: Bool
+    var from, until: Int64?
     private var r: InspectorHistoryRecord { card.request }
     private var text: InspectorHistoryText { .init(t:t) }
     private var multiple: Bool { card.retained > 1 }
@@ -94,7 +95,12 @@ import SwiftUI
         if card.discarded > 0 { labels.append((String(format:t("reading_skipped"),card.discarded),RequestSignal.skipped)) }
         let errors = card.retained-card.accepted-card.discarded
         if errors > 0 { labels.append((String(format:t("reading_error"),errors),RequestSignal.error)) }
-        if let matched { labels.append((String(format:t("reading_matched"),matched),accent)) }
+        if let from, r.receivedAtMs < from { labels.append((t("history_span_earlier"),accent)) }
+        if let matched {
+            let title = matched == 0 && (from != nil || until != nil)
+                ? t("history_span_no_receipt") : String(format:t("reading_matched"),matched)
+            labels.append((title,accent))
+        }
         return labels.enumerated().reduce(Text("")) { prior,item in
             prior + Text((item.offset > 0 ? "    " : "") + item.element.0).foregroundColor(item.element.1)
         }
@@ -124,7 +130,7 @@ import SwiftUI
                 time(false)
                 duration
             }
-            RequestSignal(card:card,compact:true)
+            RequestSignal(card:card,compact:true,from:from,until:until)
                 .frame(minWidth:card.arrival == nil ? 0 : 30,maxWidth:.infinity).frame(height:18)
             Group {
                 if stacked {
@@ -153,7 +159,7 @@ import SwiftUI
                     Text(context + " · " + state).font(UI.font(13))
                         .foregroundColor(failed ? UI.color(.pvBad) : sub).fixedSize(horizontal:false,vertical:true)
                     if multiple {
-                        RequestSignal(card:card,compact:false).frame(height:32)
+                        RequestSignal(card:card,compact:false,from:from,until:until).frame(height:32)
                     }
                     if multiple || card.discarded > 0 || card.retained > card.accepted || matched != nil || mismatch {
                         details.font(UI.font(13,.medium)).monospacedDigit().fixedSize(horizontal:false,vertical:true)
@@ -174,6 +180,7 @@ import SwiftUI
 private struct RequestSignal: View {
     let card: InspectorRequestReading.Card
     let compact: Bool
+    let from, until: Int64?
     static let used = Color(uiColor:.themed(0x126b59,0x89dfc1))
     static let skipped = Color(uiColor:.themed(0x914807,0xf3b377))
     static let error = Color(uiColor:.themed(0xa12f31,0xff9084))
@@ -187,6 +194,19 @@ private struct RequestSignal: View {
                 c.fill(Path(ellipseIn:box),with:.color(ink))
             }
             let rule = Color(uiColor:.pvLine)
+            if let timing = card.timing, !compact || card.arrival != nil {
+                let lo = from.map(timing.fraction) ?? 0, hi = until.map(timing.fraction) ?? 1
+                if (lo > 0 || hi < 1) && hi > lo {
+                    let edge: CGFloat = compact ? 4 : 0, extent = width-2*edge, h: CGFloat = compact ? 8 : 15
+                    let start = edge+CGFloat(lo)*extent, end = edge+CGFloat(hi)*extent
+                    let blue = Color(uiColor:.themed(0x2c6684,0x92caee))
+                    let band = CGRect(x:start,y:y-h,width:end-start,height:2*h)
+                    c.fill(Path(roundedRect:band,cornerRadius:3),with:.color(blue.opacity(0.13)))
+                    for x in [start,end] where x > edge && x < width-edge {
+                        c.fill(Path(CGRect(x:x-0.6,y:y-h,width:1.2,height:2*h)),with:.color(blue.opacity(0.56)))
+                    }
+                }
+            }
             if compact {
                 guard let fraction = card.arrival else { return }
                 let ink = card.accepted > 0 ? Self.used : card.discarded > 0 ? Self.skipped : Self.error

@@ -334,25 +334,47 @@ final class InspectorHistoryDatabase {
         return Page(records: records,counts: counts,bytes: bytes,ceiling: ceiling,earliest: earliest,latest: latest,newer: newer,reading: reading,distribution: distribution,selectionExpired:selectionExpired,retentionRevision:retentionRevision,journalRevision: journalRevision)
     }
 
+    func activity(_ filter: InspectorHistoryFilter, now: Int64) throws -> InspectorHistoryActivity {
+        if needsPruning(now: now) { try transaction { try prune(now: now) } }
+        try expireJournal("requests", now:now)
+        var args = [String]()
+        var sql = """
+            SELECT o.received,group_concat(r.request,char(10)) FROM observations o
+            LEFT JOIN observation_requests r ON r.observation=o.id WHERE 1
+            """
+        if let category = filter.category { sql += " AND o.category=?"; args.append(category) }
+        if let source = filter.source { sql += " AND o.source=?"; args.append(source) }
+        if let outcome = filter.outcome { sql += " AND o.outcome=?"; args.append(outcome) }
+        var result = InspectorHistoryActivity(captured:now,age:limits.ageMs,byReport:!args.isEmpty)
+        try readRows("SELECT payload FROM requests",[]) { q in result.request(try decodeRecord(q,0)) }
+        try readRows(sql+" GROUP BY o.rowid ORDER BY o.received",args) { q in
+            let ids = sqlite3_column_text(q,1).map { String(cString:$0) }
+            result.receipt(sqlite3_column_int64(q,0),requests:ids)
+        }
+        result.finish()
+        return result
+    }
+
+    private let recordDecoder = JSONDecoder()
+    private func readRows(_ sql: String, _ args: [String], _ each: (OpaquePointer) throws -> Void) throws {
+        let q = try statement(sql)
+        defer { sqlite3_finalize(q) }
+        for (index, arg) in args.enumerated() { sqlite3_bind_text(q,Int32(index+1),arg,-1,transient) }
+        var code = sqlite3_step(q)
+        while code == SQLITE_ROW { try each(q); code = sqlite3_step(q) }
+        guard code == SQLITE_DONE else { throw failure(code) }
+    }
+    private func decodeRecord(_ q: OpaquePointer, _ i: Int32) throws -> InspectorHistoryRecord {
+        try recordDecoder.decode(InspectorHistoryRecord.self,from: Data(bytes: sqlite3_column_blob(q,i),count: Int(sqlite3_column_bytes(q,i))))
+    }
+
     private func requestReading(_ f: InspectorHistoryFilter, predicate: String, bindings: [String],
                                 ceiling: Int64, limit: Int, requested: Int, now: Int64,
                                 previous: InspectorRequestReading?, latest: InspectorHistoryRecord?) throws -> InspectorRequestReading {
-        let decoder = JSONDecoder()
-        func read(_ sql: String, _ args: [String], _ each: (OpaquePointer) throws -> Void) throws {
-            let q = try statement(sql)
-            defer { sqlite3_finalize(q) }
-            for (index, arg) in args.enumerated() { sqlite3_bind_text(q,Int32(index+1),arg,-1,transient) }
-            var code = sqlite3_step(q)
-            while code == SQLITE_ROW { try each(q); code = sqlite3_step(q) }
-            guard code == SQLITE_DONE else { throw failure(code) }
-        }
-        func decode(_ q: OpaquePointer, _ i: Int32) throws -> InspectorHistoryRecord {
-            try decoder.decode(InspectorHistoryRecord.self,from: Data(bytes: sqlite3_column_blob(q,i),count: Int(sqlite3_column_bytes(q,i))))
-        }
         var directory = previous?.directory ?? InspectorRequestReading.Directory(revision: journalRevision)
         if previous == nil {
             let lower = f.from ?? Int64.min
-            try read("""
+            try readRows("""
                 SELECT id,received,CASE WHEN category IN ('waiting','active') OR received<? THEN payload END
                 FROM requests ORDER BY received DESC,id DESC
                 """,[String(lower)]) { q in
@@ -360,7 +382,7 @@ final class InspectorHistoryDatabase {
                 directory.ordered.append(id)
                 if let until = f.until, start >= until { directory.outside.insert(id) }
                 if sqlite3_column_type(q,2) != SQLITE_NULL {
-                    let r = try decode(q,2)
+                    let r = try decodeRecord(q,2)
                     let end = r.fields["endedAtMs"].flatMap(Int64.init)
                     if end == nil { directory.open[id] = r }
                     if start < lower {
@@ -374,7 +396,7 @@ final class InspectorHistoryDatabase {
         let narrowed = byReport || f.from != nil || f.until != nil
         var matches = [String: Int]()
         if narrowed {
-            try read("""
+            try readRows("""
                 SELECT request,COUNT(*) FROM observation_requests WHERE observation IN
                 (SELECT id FROM observations WHERE \(predicate) AND rowid<=\(ceiling)) GROUP BY request
                 """,bindings) { q in
@@ -386,12 +408,18 @@ final class InspectorHistoryDatabase {
         let offset = min(requested,max(0,ids.count-1)/limit*limit)
         var result = InspectorRequestReading(matches: matches, narrowed: narrowed, total: ids.count, offset: offset,
                                              latest: latest, directory: directory, retention: retentionRevision)
+        result.from = f.from
+        result.until = f.until
+        if case let .interval(a,b) = f.focus {
+            result.from = max(a,f.from ?? a)
+            result.until = min(b,f.until ?? b)
+        }
         guard !ids.isEmpty else { return result }
         let slice = Array(ids.dropFirst(offset).prefix(limit))
         let slots = Array(repeating: "?",count: slice.count).joined(separator: ",")
-        try read("SELECT id,payload FROM requests WHERE id IN (\(slots)) ORDER BY received DESC,id DESC",slice) { q in
+        try readRows("SELECT id,payload FROM requests WHERE id IN (\(slots)) ORDER BY received DESC,id DESC",slice) { q in
             let key = String(cString:sqlite3_column_text(q,0))
-            result.rows.append(try directory.open[key] ?? decode(q,1))
+            result.rows.append(try directory.open[key] ?? decodeRecord(q,1))
         }
         for request in result.rows {
             if let previous, previous.retention == retentionRevision, let card = previous.cards[request.id] {
@@ -401,11 +429,11 @@ final class InspectorHistoryDatabase {
             // All retained observations, even when only one of them matched the chart.
             var reader = try InspectorTrack.Reader(capacity: limits.count)
             var path = [InspectorTrack.Vertex]()
-            try read("""
+            try readRows("""
                 SELECT o.payload FROM observations o JOIN observation_requests r ON r.observation=o.id
                 WHERE r.request=? AND o.rowid<=? ORDER BY o.rowid
                 """,[request.id,String(ceiling)]) { q in
-                _ = try reader.append(decode(q,0),to: &path)
+                _ = try reader.append(decodeRecord(q,0),to: &path)
             }
             result.cards[request.id] = .init(request,reader: reader,path: path)
         }

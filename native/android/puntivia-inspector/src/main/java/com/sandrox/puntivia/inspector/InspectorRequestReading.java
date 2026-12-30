@@ -15,6 +15,7 @@ final class InspectorRequestReading {
         final boolean samePosition;
         final String source;
         final Double accuracy;
+        final InspectorHistoryActivity.Span timing;
         final InspectorRecordingPreview preview;
 
         Card(Record request, InspectorTrack.Reader reader, List<InspectorTrack.Vertex> path) {
@@ -42,6 +43,7 @@ final class InspectorRequestReading {
             samePosition = path.size() > 1 && path.size() == used && path.stream().allMatch(v ->
                     v.point.coordinateSystem == path.get(0).point.coordinateSystem
                     && v.point.latitude == path.get(0).point.latitude && v.point.longitude == path.get(0).point.longitude);
+            timing = end>start ? new InspectorHistoryActivity.Span(start,end) : null;
             preview = new InspectorRecordingPreview(start,end,reports,path,Collections.emptyList());
         }
     }
@@ -79,6 +81,7 @@ final class InspectorRequestReading {
     final List<Record> rows = new ArrayList<>();
     final Map<String,Card> cards = new HashMap<>();
     final Map<String,Integer> matches = new HashMap<>();
+    final Long from,until;
     final boolean narrowed;
     final int total, offset;
     final Record latest;
@@ -89,6 +92,9 @@ final class InspectorRequestReading {
     InspectorRequestReading(SQLiteDatabase db, InspectorHistoryFilter f, String predicate, String[] bindings,
             long ceiling, int limit, int requested, int maxCount, long now, int revision, long retention,
             InspectorRequestReading previous, Record latest) throws JSONException {
+        boolean segment=f.focus!=null && f.focus.source==null;
+        from=segment ? Long.valueOf(Math.max(f.focus.from,f.from==null ? Long.MIN_VALUE : f.from)) : f.from;
+        until=segment ? Long.valueOf(Math.min(f.focus.until,f.until==null ? Long.MAX_VALUE : f.until)) : f.until;
         this.latest = latest;
         this.retention = retention;
         directory = previous == null ? new Directory(db,f,revision,now) : previous.directory;

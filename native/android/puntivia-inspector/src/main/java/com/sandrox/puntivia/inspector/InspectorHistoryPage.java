@@ -119,7 +119,7 @@ final class InspectorHistoryPage {
                     if(directory!=null && directory.latest!=null) open(directory.latest);
                 });
             }
-            filter=layout.text(s(query.requests ? pv_history_range : pv_history_filter_action),14,layout.u.ink,true);
+            filter=layout.text(s(query.home ? pv_history_time_filter : query.requests ? pv_history_range : pv_history_filter_action),14,layout.u.ink,true);
             filter.setGravity(Gravity.CENTER);
             filter.setMinHeight(layout.u.dp(48));
             filter.setPadding(layout.u.dp(12),0,layout.u.dp(12),0);
@@ -141,7 +141,18 @@ final class InspectorHistoryPage {
             summary=layout.text("",13,layout.u.ink,true);
             summary.setTag("puntivia.historySummary");
             summary.setPadding(0,layout.u.dp(12),0,0);
-            header.addView(summary);
+            LinearLayout conditions=layout.u.row();
+            conditions.setGravity(Gravity.CENTER_VERTICAL);
+            conditions.setBaselineAligned(false);
+            layout.flexible(conditions,summary);
+            adjust=layout.text(s(pv_history_adjust_time),13,layout.u.accent,true);
+            adjust.setGravity(Gravity.CENTER);
+            adjust.setMinHeight(layout.u.dp(44));
+            adjust.setPadding(layout.u.dp(8),layout.u.dp(8),0,0);
+            layout.tap(adjust,"historyAdjustTime",()->new InspectorHistoryFilters(layout,query,chart.selectionLabel()).adjustTime());
+            adjust.setVisibility(View.GONE);
+            conditions.addView(adjust);
+            header.addView(conditions);
             if (query.home) {
                 units = new InspectorHistoryUnits(layout,() -> choose(true),() -> choose(false));
                 header.addView(units);
@@ -150,6 +161,7 @@ final class InspectorHistoryPage {
             layout.gap(header,16);
             list=layout.surface.showList(header,adapter,footer);
         }
+        final TextView adjust;
         void choose(boolean byRequest) {
             if (query.byRequest == byRequest) return;
             query.byRequest=byRequest;
@@ -178,7 +190,10 @@ final class InspectorHistoryPage {
                 reading.setTag(latest==null ? null : "puntivia.historyLatest");
                 count.setTextColor(latest==null ? layout.u.ink : layout.u.accent);
                 if (latest!=null) {
-                    heading=s(directory.narrowed ? pv_reading_latest_hit : pv_reading_latest)+"  "+text.readingTime(latest.receivedAtMs,false);
+                    boolean today=android.text.format.DateUtils.isToday(latest.receivedAtMs);
+                    heading=s(directory.narrowed ? pv_reading_latest_hit : pv_reading_latest)+(today ? "  " : "\n")
+                            +(today ? text.readingTime(latest.receivedAtMs,false)
+                                    : InspectorHistoryActivity.date(latest.receivedAtMs,"MM/dd HH:mm:ss"));
                     android.graphics.drawable.Drawable arrow=layout.u.context.getDrawable(R.drawable.pv_chevron).mutate();
                     arrow.setBounds(0,0,layout.u.dp(11),layout.u.dp(11));
                     arrow.setTint(layout.u.accent);
@@ -203,6 +218,8 @@ final class InspectorHistoryPage {
             }
             if (!filters.contentEquals(summary.getText())) summary.setText(filters);
             summary.setVisibility(filters.isEmpty() ? View.GONE : View.VISIBLE);
+            adjust.setVisibility(query.home && query.selection!=null && query.selection.source==null
+                    && !query.page.selectionExpired ? View.VISIBLE : View.GONE);
             boolean reset = scope != null && (offset != query.listOffset() && renderedRequests == query.byRequest || !Objects.equals(scope.focus,query.selection)
                     || !Objects.equals(scope.category,query.category) || !Objects.equals(scope.from,query.from)
                     || !Objects.equals(scope.until,query.until) || !Objects.equals(scope.source,query.sourceFilter)
@@ -290,7 +307,8 @@ final class InspectorHistoryPage {
                 dayHeading.setVisibility(GONE);
             }
             if (entry!=null) {
-                entry.bind(text,directory.cards.get(r.id),directory.narrowed ? directory.matches.getOrDefault(r.id,0) : null,sameSecond,last);
+                entry.bind(text,directory.cards.get(r.id),directory.narrowed ? directory.matches.getOrDefault(r.id,0) : null,sameSecond,last,
+                        directory.from,directory.until);
                 return;
             }
             String time = text.readingTime(r.receivedAtMs, sameSecond);

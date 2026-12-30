@@ -212,6 +212,26 @@ final class InspectorHistoryDatabase implements AutoCloseable {
         });
     }
     Page read(String category,int limit,long now) throws JSONException { return read(category,limit,0,now,null); }
+    InspectorHistoryActivity activity(String category, String source, String outcome, long now) throws JSONException {
+        if (needsPruning(now)) transaction(() -> prune(now));
+        expireJournal("requests",now);
+        List<String> args=new ArrayList<>();
+        String sql="SELECT o.received,group_concat(r.request,char(10)) FROM observations o"
+                + " LEFT JOIN observation_requests r ON r.observation=o.id WHERE 1";
+        if (category!=null) { sql+=" AND o.category=?"; args.add(category); }
+        if (source!=null) { sql+=" AND o.source=?"; args.add(source); }
+        if (outcome!=null) { sql+=" AND o.outcome=?"; args.add(outcome); }
+        InspectorHistoryActivity result=new InspectorHistoryActivity(now,ageMs,!args.isEmpty());
+        try (Cursor c=database.rawQuery("SELECT payload FROM requests",null)) {
+            while(c.moveToNext()) result.request(Record.parse(c.getString(0)));
+        }
+        try (Cursor c=database.rawQuery(sql+" GROUP BY o.rowid ORDER BY o.received",args.toArray(new String[0]))) {
+            while(c.moveToNext()) result.receipt(c.getLong(0),c.getString(1));
+        }
+        result.finish();
+        return result;
+    }
+
     Page read(String category,int limit,int offset,long now) throws JSONException { return read(category,limit,offset,now,null); }
     Page read(String category,int limit,int offset,long now,String task) throws JSONException {
         return read(new InspectorHistoryFilter(category,null,null,task,null,null,null,null,false),limit,offset,now,false);
