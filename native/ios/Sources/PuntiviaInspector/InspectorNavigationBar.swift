@@ -23,7 +23,6 @@ import SwiftUI
     private var title: String {
         if let title = screen.selectionTitle { return title }
         if screen.page == .settings { return t("location_parameters") }
-        if screen.page == .history { return t("logbook_title") }
         return t(screen.page.rawValue)
     }
     private var parent: String {

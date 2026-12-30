@@ -55,6 +55,9 @@ final class InspectorHistoryDatabase implements AutoCloseable {
         final List<Record> records;
         final Map<String,Integer> counts;
         final long bytes;
+        ObservationDistribution distribution;
+        boolean selectionExpired;
+        long retentionRevision;
         long ceiling, earliest, latest; int newer, journalRevision;
         Page(List<Record> records, Map<String,Integer> counts, long bytes) {
             this.records = records; this.counts = counts; this.bytes = bytes;
@@ -67,6 +70,10 @@ final class InspectorHistoryDatabase implements AutoCloseable {
     private Map<String,Integer> counts = new LinkedHashMap<>();
     private long retainedBytes, oldest = Long.MAX_VALUE;
     private int retainedCount, journalRevision;
+    // Serialized on the history worker. No payloads or locations survive in the chart cache.
+    private ObservationDistribution overview;
+    private long retentionRevision, observationSequence;
+    private void invalidateOverview() { overview=null;retentionRevision++; }
     InspectorHistoryDatabase(File file) { this(file, 10000, 32 * 1024 * 1024, 7L * 24 * 60 * 60 * 1000); }
     InspectorHistoryDatabase(File file, int count, long bytes, long ageMs) {
         if (count <= 0 || bytes <= 0 || ageMs <= 0) throw new IllegalArgumentException("Invalid history quota");
@@ -120,6 +127,7 @@ final class InspectorHistoryDatabase implements AutoCloseable {
         database.execSQL("CREATE INDEX IF NOT EXISTS request_order ON requests(received DESC,id DESC)");
         database.execSQL("CREATE TABLE IF NOT EXISTS request_events (id TEXT PRIMARY KEY,attempt TEXT NOT NULL,received INTEGER NOT NULL,payload TEXT NOT NULL,bytes INTEGER NOT NULL)");
         database.execSQL("CREATE INDEX IF NOT EXISTS request_event_attempt ON request_events(attempt,received)");
+        observationSequence=android.database.DatabaseUtils.longForQuery(database,"SELECT COALESCE(MAX(rowid),0) FROM observations",null);
         try (Cursor cursor = database.rawQuery("SELECT category, COUNT(*), SUM(bytes), MIN(received) FROM observations GROUP BY category", null)) {
             while (cursor.moveToNext()) {
                 counts.put(cursor.getString(0), cursor.getInt(1)); retainedCount += cursor.getInt(1);
@@ -131,7 +139,7 @@ final class InspectorHistoryDatabase implements AutoCloseable {
     private interface Transaction { void run() throws JSONException; }
     private void transaction(Transaction work) throws JSONException {
         Map<String,Integer> before = new LinkedHashMap<>(counts);
-        int count = retainedCount; long bytes = retainedBytes, time = oldest;
+        int count = retainedCount; long bytes = retainedBytes, time = oldest, revision = retentionRevision;
         database.beginTransaction();
         boolean committed = false;
         try {
@@ -139,7 +147,7 @@ final class InspectorHistoryDatabase implements AutoCloseable {
             finally { database.endTransaction(); }
             committed = true;
         } finally {
-            if (!committed) { counts = before; retainedCount = count; retainedBytes = bytes; oldest = time; }
+            if (!committed) { counts = before; retainedCount = count; retainedBytes = bytes; oldest = time; retentionRevision = revision; }
         }
     }
     private boolean needsPruning(long now) {
@@ -160,6 +168,7 @@ final class InspectorHistoryDatabase implements AutoCloseable {
                 retainedCount--; retainedBytes -= cursor.getLong(2);
             }
         }
+        if(!removed.isEmpty())invalidateOverview();
         try (SQLiteStatement delete = database.compileStatement("DELETE FROM observations WHERE id = ?")) {
             for (String id : removed) { delete.bindString(1, id); delete.executeUpdateDelete(); database.delete("observation_requests","observation=?",new String[]{id}); }
         }
@@ -170,7 +179,8 @@ final class InspectorHistoryDatabase implements AutoCloseable {
             prune(now);
             try (
                 SQLiteStatement insert = database.compileStatement(
-                    "INSERT OR IGNORE INTO observations (id, received, category, bytes, payload, task, source, outcome) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")) {
+                    "INSERT OR IGNORE INTO observations (id, received, category, bytes, payload, task, source, outcome, rowid) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, MAX(?,(SELECT COALESCE(MAX(rowid),0) FROM observations))+1)")) {
                 for (Record record : records) {
                     if (record.receivedAtMs < now - ageMs) continue;
                     String payload = record.json(); int bytes = payload.getBytes(StandardCharsets.UTF_8).length;
@@ -185,7 +195,11 @@ final class InspectorHistoryDatabase implements AutoCloseable {
                     String source=record.fields.get("source");
                     if(source==null) insert.bindNull(7); else insert.bindString(7,source.toLowerCase(java.util.Locale.ROOT));
                     insert.bindString(8,record.outcome);
-                    if (insert.executeInsert() == -1) continue;
+                    // An empty retained window must not recycle IDs visible to a frozen reader.
+                    insert.bindLong(9, observationSequence);
+                    long inserted = insert.executeInsert();
+                    if (inserted == -1) continue;
+                    observationSequence = inserted;
                     String requests=record.fields.get("requestIDs");
                     if(requests!=null) for(String request:requests.split("\\n"))
                         database.execSQL("INSERT OR IGNORE INTO observation_requests(observation,request) VALUES(?,?)",new Object[]{record.id,request});
@@ -212,6 +226,31 @@ final class InspectorHistoryDatabase implements AutoCloseable {
         if(filter.request!=null&&!filter.requests){clauses.add("id IN (SELECT observation FROM observation_requests WHERE request=?)");args.add(filter.request);}
         if(filter.from!=null){clauses.add("received>=?");args.add(filter.from.toString());}
         if(filter.until!=null){clauses.add("received<?");args.add(filter.until.toString());}
+        ObservationDistribution chart=null;
+        boolean selectionExpired=false;
+        if(!metadataOnly && !filter.requests && filter.request==null && filter.task==null) {
+            ObservationDistribution.Scope scope=new ObservationDistribution.Scope(filter,ceiling);
+            if(overview==null||!overview.scope.matches(scope)) {
+                ObservationDistribution next=new ObservationDistribution(scope);
+                String where=clauses.isEmpty()?"1":String.join(" AND ",clauses);
+                try(Cursor r=database.rawQuery("SELECT received,category,outcome,source FROM observations WHERE "+where+" AND rowid<="+ceiling+" ORDER BY received",args.toArray(new String[0]))) {
+                    while (r.moveToNext()) next.add(r.getLong(0),r.getString(1),r.getString(2),r.getString(3));
+                }
+                next.finish();
+                overview=next;
+            }
+            selectionExpired=overview.detail(filter.focus)==null;
+            if(!selectionExpired)chart=overview;
+        }
+        if(filter.focus!=null && !filter.requests) {
+            if(filter.focus.source!=null){
+                if(filter.focus.source.isEmpty()) clauses.add("(source IS NULL OR source='')");
+                else { clauses.add("source=?");args.add(filter.focus.source); }
+            } else {
+                clauses.add("received>=? AND received<?");
+                args.add(Long.toString(filter.focus.from));args.add(Long.toString(filter.focus.until));
+            }
+        }
         if(filter.outcome!=null&&!filter.requests){clauses.add("outcome=?");args.add(filter.outcome);}
         String scope=clauses.isEmpty()?"1":String.join(" AND ",clauses);
         String[] bindings=args.toArray(new String[0]);
@@ -228,7 +267,10 @@ final class InspectorHistoryDatabase implements AutoCloseable {
         if(!metadataOnly) try(Cursor cursor=database.rawQuery("SELECT payload FROM "+table+" WHERE "+predicate+" AND rowid<="+ceiling+" ORDER BY received DESC,id DESC LIMIT "+Math.min(50,Math.max(1,limit))+" OFFSET "+Math.max(0,offset),bindings)) {
             while(cursor.moveToNext()) records.add(Record.parse(cursor.getString(0)));
         }
-        Page page=new Page(records,totals,bytes);page.ceiling=ceiling;page.newer=newer;page.earliest=earliest;page.latest=latest;page.journalRevision=journalRevision;return page;
+        Page page=new Page(records,totals,bytes);
+        page.selectionExpired=selectionExpired;
+        page.retentionRevision=retentionRevision;
+        page.distribution=chart;page.ceiling=ceiling;page.newer=newer;page.earliest=earliest;page.latest=latest;page.journalRevision=journalRevision;return page;
     }
     void saveRequests(List<Record> records,List<Record> events,long now) throws JSONException {
         transaction(()->{
@@ -366,6 +408,7 @@ final class InspectorHistoryDatabase implements AutoCloseable {
         database.delete("request_events",null,null);
         database.setTransactionSuccessful();
         } finally { database.endTransaction(); }
+        invalidateOverview();
         counts.clear(); retainedCount = 0; retainedBytes = 0; oldest = Long.MAX_VALUE;
         // Each reclaimed page can yield SQLITE_ROW. Android rejects those results on execSQL.
         try (Cursor pages = database.rawQuery("PRAGMA incremental_vacuum", null)) {

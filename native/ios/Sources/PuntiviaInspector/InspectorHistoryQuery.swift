@@ -14,7 +14,10 @@ import SwiftUI
     @Published private(set) var readingRevision = 0
     @Published private(set) var newer = 0
     @Published private(set) var changed = false
+    @Published private(set) var snapshotExpired = false
     private var revision = 0
+    // A successful metadata poll cannot establish that the records themselves can be read.
+    private var pageReadError: String?
     private var polling = false
     var visible = false
     func resume() {
@@ -40,6 +43,14 @@ import SwiftUI
     }
     func apply(_ filter: InspectorHistoryFilter) {
         load(filter.refreshed(at: Int64(Date().timeIntervalSince1970 * 1000)), offset: 0)
+    }
+    func focus(_ category: String?, reason: String?, selection: ObservationFocus?) {
+        guard !loading, scope.ceiling != nil else { return }
+        var next = scope
+        next.category = category
+        next.outcome = reason
+        next.focus = selection
+        load(next,offset: 0)
     }
     func movePage(_ step: Int) { jump(offset / 50 + step) }
     func jump(_ page: Int) {
@@ -71,17 +82,22 @@ import SwiftUI
             self.polling = false
             switch result {
             case .success(let page):
-                self.error = self.source.writeError
+                if !metadataOnly { self.pageReadError = nil }
+                let issue = self.pageReadError ?? self.source.writeError
+                if self.error != issue { self.error = issue }
                 if metadataOnly {
-                    self.newer = page.newer
-                    self.changed =
-                        (self.requests && page.journalRevision != self.page.journalRevision) || page.newer > 0
+                    let expired = !self.requests && page.retentionRevision != self.page.retentionRevision
+                    let changed = (self.requests && page.journalRevision != self.page.journalRevision) || page.newer > 0
+                    if self.snapshotExpired != expired { self.snapshotExpired = expired }
+                    if self.newer != page.newer { self.newer = page.newer }
+                    if self.changed != changed { self.changed = changed }
                 } else {
                     self.scope = filter
                     self.scope.ceiling = page.ceiling
                     self.page = page
                     self.offset = offset
                     self.newer = page.newer
+                    self.snapshotExpired = false
                     self.changed = false
                     self.loading = false
                     self.readingRevision += 1
@@ -89,7 +105,9 @@ import SwiftUI
                 }
             case .failure(let error):
                 self.loading = false
-                self.error = InspectorHistory.describe(error)
+                let message = InspectorHistory.describe(error)
+                if !metadataOnly { self.pageReadError = message }
+                self.error = self.pageReadError ?? message
             }
         }
     }

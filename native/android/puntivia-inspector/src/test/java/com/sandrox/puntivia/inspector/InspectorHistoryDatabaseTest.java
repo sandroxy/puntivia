@@ -381,6 +381,8 @@ public final class InspectorHistoryDatabaseTest {
             assertThrows(IllegalArgumentException.class, () -> database.append(Arrays.asList(record("3", 102), huge), 102));
             InspectorHistoryDatabase.Page after = database.read(null, 50, 102);
             assertEquals(ids(before), ids(after)); assertEquals(before.counts, after.counts); assertEquals(before.bytes, after.bytes);
+            assertEquals(before.retentionRevision, after.retentionRevision);
+            assertArrayEquals(before.distribution.counts, after.distribution.counts);
             database.append(record("3", 102), 102);
             assertEquals(Arrays.asList("3", "2"), ids(database.read(null, 50, 102)));
         }

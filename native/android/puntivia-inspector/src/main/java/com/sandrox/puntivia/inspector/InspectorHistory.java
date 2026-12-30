@@ -89,15 +89,31 @@ final class InspectorHistory implements AutoCloseable {
                 main.post(()->{
                     if(closed||query.revision!=token)return;
                     query.polling=false;
-                    query.error=writeError;
-                    if(metadataOnly){query.newer=page.newer;query.changed=(query.requests&&page.journalRevision!=query.page.journalRevision)||page.newer>0;}
+                    // Metadata only reports retention and arrivals. Only a full read can clear a page failure.
+                    if (!metadataOnly) query.pageReadError = null;
+                    query.error = query.pageReadError != null ? query.pageReadError : writeError;
+                    if(metadataOnly){
+                        query.newer=page.newer;
+                        query.snapshotExpired=!query.requests && page.retentionRevision!=query.page.retentionRevision;
+                        query.changed=(query.requests&&page.journalRevision!=query.page.journalRevision)||page.newer>0;
+                    }
                     else{
                         query.accept(filter,page,offset);
                         if(query.offset>0&&query.offset>=query.filteredCount()){query.jump(Math.max(0,(query.filteredCount()-1)/50));return;}
                     }
                     changed.run();
                 });
-            }catch(Exception error){main.post(()->{if(!closed&&query.revision==token){query.loading=false;query.polling=false;query.error=describe(error);changed.run();}});}
+            } catch (Exception error) {
+                main.post(() -> {
+                    if (closed || query.revision != token) return;
+                    query.loading = false;
+                    query.polling = false;
+                    String message = describe(error);
+                    if (!metadataOnly) query.pageReadError = message;
+                    query.error = query.pageReadError != null ? query.pageReadError : message;
+                    changed.run();
+                });
+            }
         });
     }
     void backgroundSnapshot(InspectorBackgroundTask.Run run,

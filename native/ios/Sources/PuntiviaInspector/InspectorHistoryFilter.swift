@@ -18,6 +18,7 @@ struct InspectorHistoryFilter {
         }
     }
 
+    var focus: ObservationFocus?
     var range: Range?
     var category: String?, source: String?, outcome: String?, task: String?, request: String?
     var from: Int64?, until: Int64?, ceiling: Int64?
@@ -26,6 +27,7 @@ struct InspectorHistoryFilter {
     func refreshed(at now: Int64, calendar: Calendar = .current) -> Self {
         var next = self
         next.ceiling = nil
+        next.focus = nil
         if let range { next.from = range.start(at: now, calendar: calendar) }
         return next
     }

@@ -1,0 +1,30 @@
+<resources>
+    <string name="pv_overview_no_fix">No fix</string>
+    <string name="pv_overview_older">Older sample</string>
+    <string name="pv_overview_system">System</string>
+    <string name="pv_overview_cell">Cell</string>
+    <string name="pv_overview_offline">Offline</string>
+    <string name="pv_overview_cache">Cache</string>
+    <string name="pv_overview_missing">Not recorded</string>
+    <string name="pv_overview_unknown">Unknown</string>
+    <string name="pv_overview_total">Reports</string>
+    <string name="pv_overview_reports">Location reports</string>
+    <string name="pv_overview_receipt">Receipt time</string>
+    <string name="pv_overview_relations">Sources &amp; outcomes</string>
+    <string name="pv_overview_flows">Source flows</string>
+    <string name="pv_overview_home">Overview</string>
+    <string name="pv_overview_calendar">Per day</string>
+    <string name="pv_overview_time">By receipt</string>
+    <string name="pv_overview_all">All reports</string>
+    <string name="pv_overview_used_sources">Sources of used fixes</string>
+    <string name="pv_overview_reasons">Not used</string>
+    <string name="pv_overview_selection">Chart selection</string>
+    <string name="pv_overview_remove">Clear chart selection</string>
+    <string name="pv_overview_count">%1$s reports</string>
+    <string name="pv_overview_one">%1$s report</string>
+    <string name="pv_overview_expired">History has changed. Refresh to update.</string>
+    <string name="pv_overview_range_expired">Selection has changed. Refresh to update.</string>
+    <string name="pv_overview_reset">Clear all chart filters</string>
+    <string name="pv_overview_network">Network</string>
+    <string name="pv_overview_unspecified">unspecified</string>
+</resources>

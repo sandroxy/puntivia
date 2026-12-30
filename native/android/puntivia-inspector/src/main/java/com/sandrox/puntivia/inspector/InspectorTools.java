@@ -316,7 +316,7 @@ final class InspectorTools {
         String parent = tabIndex == 0 && path.size() <= 1 ? s(pv_map)
             : path.isEmpty() ? s(embedded ? pv_return_host : pv_tools) : s(title(path.peekLast()));
         layout.surface.showNavigation(page != Page.HOME || !home || embedded || host.coldTools);
-        if (page == Page.HISTORY) title = s(pv_logbook_title);
+        if (page == Page.HISTORY) title = s(pv_history);
         String imprint = null;
         if (home && !embedded) {
             if (page == Page.HISTORY) imprint = "PUNTIVIA / LOGBOOK";

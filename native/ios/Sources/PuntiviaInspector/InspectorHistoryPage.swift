@@ -5,6 +5,7 @@ import SwiftUI
     typealias UI = InspectorToolComponents
     unowned let screen: InspectorToolsScreen
     @ObservedObject var history: InspectorHistoryQuery
+    @State private var panel = ObservationPanel.overview
     @State private var filters = false
     @State private var management = false
     @State private var pendingClear = false
@@ -83,18 +84,30 @@ import SwiftUI
             .init(id: "historyManage", title: t("history_manage"), icon: "gearshape", perform: { management = true }))
         return items
     }
+    private var selection: String {
+        if history.page.selectionExpired { return t("overview_range_expired") }
+        return history.page.distribution?.selectionLabel(t) ?? ""
+    }
+    private var updateStatus: String {
+        if history.loading { return t("history_loading") }
+        if history.snapshotExpired { return t("overview_expired") }
+        if history.newer > 0 { return String(format: t("history_new_count"), history.newer) }
+        return t(history.changed ? "history_updates" : "history_snapshot_hint")
+    }
     @ViewBuilder private var content: some View {
+        if screen.page == .history, let graph = history.page.distribution, graph.total > 0 {
+            InspectorObservationChart(history: history, data: graph, copy: t, requested: $panel)
+        }
         if let title = history.taskTitle { Text(title).font(UI.font(14, .medium)).padding(.bottom, 12) }
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(history.scope.ceiling == nil ? t("history_loading")
-                     : String(format: t("history_showing_count"), history.filteredCount))
+                     : (screen.page == .history && history.category == nil && history.scope.focus == nil && history.scope.outcome == nil && history.page.total > 0
+                          ? t("logbook_title") : String(format: t("history_showing_count"), history.filteredCount)))
                     .font(UI.font(15, .medium)).monospacedDigit()
                     .accessibilityIdentifier("puntivia.historyCount").accessibilityValue(String(history.filteredCount))
                 if history.scope.ceiling != nil {
-                    Text(history.loading ? t("history_loading")
-                         : history.newer > 0 ? String(format: t("history_new_count"), history.newer)
-                         : history.changed ? t("history_updates") : t("history_snapshot_hint"))
+                    Text(updateStatus)
                         .font(UI.font(12)).foregroundColor(UI.color(.pvSub))
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -115,7 +128,8 @@ import SwiftUI
                 .disabled(history.loading).accessibilityLabel(t("history_refresh"))
                 .accessibilityIdentifier("puntivia.historyRefresh")
         }
-        let summary = HistoryCondition.summary(history.scope, t)
+        let summary = [HistoryCondition.summary(history.scope, t), selection]
+            .filter { !$0.isEmpty }.joined(separator:"  ·  ")
         if !summary.isEmpty {
             Text(summary).font(UI.font(13, .medium)).padding(.top, 12)
                 .accessibilityIdentifier("puntivia.historySummary")
@@ -128,7 +142,7 @@ import SwiftUI
             }.padding(.bottom, 12)
         }
         if history.page.records.isEmpty && !history.loading && history.error == nil {
-            UI.row(t("history_filtered_empty")).toolPanel()
+            UI.row(t(screen.page == .history && summary.isEmpty ? "history_empty" : "history_filtered_empty")).toolPanel()
         }
         LazyVStack(spacing: 0) {
             ForEach(Array(history.page.records.enumerated()), id: \.element.id) { index, record in
@@ -196,12 +210,19 @@ private enum HistoryCondition: Int, CaseIterable {
     func select(_ index: Int, in draft: inout InspectorHistoryFilter) {
         switch self {
         case .range:
+            if self.index(draft) != index { draft.focus = nil }
             draft.range = InspectorHistoryFilter.Range.allCases[index]
             draft.from = nil
             draft.until = nil
-        case .category: draft.category = Self.categories[index]
-        case .source: draft.source = Self.sources[index]
-        case .reason: draft.outcome = Self.reasons[index]
+        case .category:
+            draft.category = Self.categories[index]
+            if draft.category != "discarded" { draft.outcome = nil }
+        case .source:
+            if draft.source != Self.sources[index] { draft.focus = nil }
+            draft.source = Self.sources[index]
+        case .reason:
+            draft.outcome = Self.reasons[index]
+            if draft.outcome != nil { draft.category = "discarded" }
         }
     }
 
@@ -238,13 +259,28 @@ private enum HistoryCondition: Int, CaseIterable {
             if history.requests {
                 options(.range)
             } else {
-                if HistoryCondition.allCases.contains(where: { $0.index(draft) != 0 }) {
+                if draft.focus != nil || HistoryCondition.allCases.contains(where: { $0.index(draft) != 0 }) {
                     Button {
+                        draft.focus = nil
                         for item in HistoryCondition.allCases { item.select(0, in: &draft) }
                         expanded = nil
                     } label: {
                         UI.command(t("history_reset_filter"), icon: "undo")
                     }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.historyResetFilter")
+                    UI.rule
+                }
+                if draft.focus != nil {
+                    let selected = history.page.distribution?.selectionLabel(t) ?? t("overview_range_expired")
+                    Button {
+                        draft.focus = nil
+                        expanded = nil
+                    } label: {
+                        HStack(spacing:12) {
+                            UI.row(t("overview_selection"),value:selected)
+                            Image(systemName:"xmark.circle.fill").font(.system(size:16)).foregroundColor(UI.color(.pvSub))
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.historyClearSelection")
+                        .accessibilityLabel(t("overview_remove") + " " + selected)
                     UI.rule
                 }
                 ForEach(HistoryCondition.allCases, id: \.self) { item in
@@ -268,6 +304,10 @@ private enum HistoryCondition: Int, CaseIterable {
 
     private func apply() {
         close()
-        history.apply(draft)
+        if let focus = draft.focus {
+            history.focus(draft.category,reason:draft.outcome,selection:focus)
+        } else {
+            history.apply(draft)
+        }
     }
 }

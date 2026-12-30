@@ -119,6 +119,56 @@ public final class InspectorWorkspaceLayoutTest {
         }
     }
 
+    @Test public void embeddedObservationOverviewKeepsSeparateTargetsInNarrowEnglishLayouts() throws Exception {
+        try (var lifecycle = Robolectric.buildActivity(Host.class).create();
+                var db = new InspectorHistoryDatabase(null)) {
+            Host host = lifecycle.get();
+            assertFalse(host.runtime.hasConsent());
+            assertFalse(host.history.persistent);
+            long time = 1704000000000L;
+            String[] labels = {"network", "network", "gnss", "wifi", "offline", "cellular", ""};
+            for (int i=0; i<labels.length; i++) {
+                db.append(new InspectorHistoryDatabase.Record("r"+i, time+i*40000L,
+                        i==1 ? "sampleOutOfOrder" : "fixAccepted", Collections.singletonMap("source", labels[i]),
+                        Collections.emptyMap(), Collections.emptyMap()), time + i*40000L);
+            }
+            var reader = new InspectorHistoryQuery(host.history,null,null,null,false);
+            reader.accept(reader.scope(),db.read(null,50,time+240000L),0);
+            assertTrue(reader.page.distribution.hasFlow);
+            var config = new android.content.res.Configuration(host.getResources().getConfiguration());
+            config.fontScale = 1.8f;
+            config.setLocale(java.util.Locale.US);
+            var ui = new InspectorViews(host.createConfigurationContext(config),host.ui.accent);
+            for (String view : new String[]{"overview","time","relations"}) {
+                var chart = new InspectorObservationChart(ui,reader);
+                chart.renderScope();
+                if (!view.equals("overview")) {
+                    assertTrue(chart.findViewWithTag("puntivia.overview."+view).performClick());
+                    org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
+                }
+                int width = ui.dp(288);
+                chart.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+                chart.layout(0,0,width,chart.getMeasuredHeight());
+                assertTrue(chart.findViewWithTag("puntivia.overview.accepted").isEnabled());
+                assertFalse(chart.findViewWithTag("puntivia.overview.error").isEnabled());
+                for (int i=1;i<chart.getChildCount();i++) {
+                    View target = chart.getChildAt(i);
+                    Rect bounds = new Rect(); target.getHitRect(bounds);
+                    assertTrue(target.getTag().toString(),new Rect(0,0,width,chart.getHeight()).contains(bounds));
+                    assertNotNull(target.getContentDescription());
+                    for(int k=1;k<i;k++) {
+                        Rect other = new Rect(); chart.getChildAt(k).getHitRect(other);
+                        assertFalse(target.getTag().toString(),Rect.intersects(bounds,other));
+                    }
+                }
+                String path = System.getenv("PUNTIVIA_REVIEW_DIR");
+                if(path!=null) export(chart,new File(path,"history-"+view+".png"));
+            }
+            assertFalse(host.runtime.hasConsent());
+        }
+    }
+
     @Test public void recordingSummaryPreservesCountsAtCompactWidths() {
         try (var lifecycle = Robolectric.buildActivity(Host.class).create()) {
             Host host = lifecycle.get();

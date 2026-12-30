@@ -78,15 +78,22 @@ final class InspectorHistoryPage {
         final ListView list;
         final RecordAdapter adapter=new RecordAdapter();
         final LinearLayout footer=layout.u.column();
+        final LinearLayout failure=layout.u.column();
         final TextView count,status,filter,summary;
         final ImageView refresh;
+        InspectorObservationChart chart;
         InspectorHistoryDatabase.Page rendered;
         boolean loading;
-        String error,scope;
+        String error;
+        InspectorHistoryFilter scope;
         int offset;
         Reader(InspectorHistoryQuery query){
             this.query=query;LinearLayout header=layout.u.column();
             if(query.taskTitle!=null){header.addView(layout.text(query.taskTitle,14,layout.u.ink,true));layout.gap(header,12);}
+            if(!query.requests && query.task==null && query.request==null){
+                chart=new InspectorObservationChart(layout.u,query);
+                header.addView(chart,new LinearLayout.LayoutParams(-1,-2));
+            }
             LinearLayout controls=layout.u.row();controls.setGravity(Gravity.CENTER_VERTICAL);header.addView(controls);
             LinearLayout reading=layout.u.column();
             layout.flexible(controls,reading);
@@ -105,7 +112,7 @@ final class InspectorHistoryPage {
             icon.setBounds(0,0,layout.u.dp(16),layout.u.dp(16));
             filter.setCompoundDrawables(icon,null,null,null);
             filter.setCompoundDrawablePadding(layout.u.dp(6));
-            layout.tap(filter,"historyFilter",()->new InspectorHistoryFilters(layout,query).show());
+            layout.tap(filter,"historyFilter",()->new InspectorHistoryFilters(layout,query,chart==null?"":chart.selectionLabel()).show());
             InspectorActionButton.style(filter,layout.u,false,false,10,InspectorActionButton.Elevation.NAVIGATION);
             controls.addView(filter);
             refresh=layout.u.icon(R.drawable.pv_refresh,layout.u.ink);
@@ -120,25 +127,50 @@ final class InspectorHistoryPage {
             summary.setTag("puntivia.historySummary");
             summary.setPadding(0,layout.u.dp(12),0,0);
             header.addView(summary);
+            header.addView(failure);
             layout.gap(header,16);
             list=layout.surface.showList(header,adapter,footer);
         }
         void update(){
-            count.setText(query.ceiling==null?s(pv_history_loading):String.format(s(pv_history_showing_count),query.filteredCount()));count.setContentDescription(count.getText());
-            String filters=InspectorHistoryFilters.summary(layout.u,query);
-            if(!filters.contentEquals(summary.getText()))summary.setText(filters);
-            summary.setVisibility(filters.isEmpty()?View.GONE:View.VISIBLE);
-            status.setVisibility(query.ceiling==null?View.GONE:View.VISIBLE);
-            status.setText(query.loading?s(pv_history_loading):query.newer>0?String.format(s(pv_history_new_count),query.newer):query.changed?s(pv_history_updates):s(pv_history_snapshot_hint));refresh.setEnabled(!query.loading);
-            if(rendered==query.page&&loading==query.loading&&Objects.equals(error,query.error))return;
-            String nextScope=query.category+"|"+query.from+"|"+query.sourceFilter+"|"+query.outcome;
-            boolean reset=rendered!=null&&(offset!=query.offset||!Objects.equals(scope,nextScope));
-            offset=query.offset;scope=nextScope;loading=query.loading;error=query.error;
+            String message = query.loading ? s(pv_history_loading)
+                    : query.snapshotExpired ? s(pv_overview_expired)
+                    : query.newer > 0 ? String.format(s(pv_history_new_count), query.newer)
+                    : s(query.changed ? pv_history_updates : pv_history_snapshot_hint);
+            if (!message.contentEquals(status.getText())) status.setText(message);
+            status.setVisibility(query.ceiling == null ? View.GONE : View.VISIBLE);
+            refresh.setEnabled(!query.loading);
+            // A metadata poll only changes the status line. Keep the chart and list header in place.
+            if (rendered == query.page && loading == query.loading && Objects.equals(error,query.error)) return;
+            String quantity = query.ceiling == null ? s(pv_history_loading)
+                    : String.format(s(pv_history_showing_count), query.filteredCount());
+            boolean all = chart != null && query.category == null && query.outcome == null
+                    && query.selection == null && query.page.total() > 0;
+            String heading = all ? s(pv_logbook_title) : quantity;
+            if (!heading.contentEquals(count.getText())) count.setText(heading);
+            count.setContentDescription(quantity);
+            if (chart != null) chart.renderScope();
+
+            String filters = InspectorHistoryFilters.summary(layout.u,query);
+            if (chart != null && query.selection != null) {
+                filters = (filters.isEmpty() ? "" : filters + "  ·  ") + chart.selectionLabel();
+            }
+            if (!filters.contentEquals(summary.getText())) summary.setText(filters);
+            summary.setVisibility(filters.isEmpty() ? View.GONE : View.VISIBLE);
+            boolean reset = scope != null && (offset != query.offset || !Objects.equals(scope.focus,query.selection)
+                    || !Objects.equals(scope.category,query.category) || !Objects.equals(scope.from,query.from)
+                    || !Objects.equals(scope.until,query.until) || !Objects.equals(scope.source,query.sourceFilter)
+                    || !Objects.equals(scope.outcome,query.outcome));
+            offset=query.offset;scope=query.scope();loading=query.loading;error=query.error;
             if(rendered!=query.page){rendered=query.page;adapter.items=query.page.records;adapter.notifyDataSetChanged();}
             if(reset)list.setSelection(0);
             footer.removeAllViews();layout.gap(footer,12);
-            if(error!=null){footer.addView(layout.text(s(pv_history_storage_failed),14,layout.u.bad,true));footer.addView(layout.text(error,12,layout.u.sub,false));}
-            if(query.page.records.isEmpty()&&!query.loading&&query.error==null)layout.row(footer,"historyEmpty",s(pv_history_filtered_empty),"",0,null);
+            failure.removeAllViews();
+            if (error != null) {
+                layout.gap(failure,12);
+                failure.addView(layout.text(s(pv_history_storage_failed),14,layout.u.bad,true));
+                failure.addView(layout.text(error,12,layout.u.sub,false));
+            }
+            if(query.page.records.isEmpty()&&!query.loading&&query.error==null)layout.row(footer,"historyEmpty",s(chart!=null && filters.isEmpty() ? pv_history_empty : pv_history_filtered_empty),"",0,null);
             if(!query.page.records.isEmpty())footer.addView(new InspectorPagination(layout,query.offset/50,query.pageCount(),query.loading,"history",query::jump));
         }
     }

@@ -27,6 +27,7 @@ final class InspectorHistoryFilter {
         }
     }
 
+    final ObservationDistribution.Focus focus;
     final Range range;
     final String category, source, outcome, task, request;
     final Long from, until, ceiling;
@@ -38,6 +39,12 @@ final class InspectorHistoryFilter {
 
     InspectorHistoryFilter(String category, String source, String outcome, String task, String request,
             Long from, Long until, Long ceiling, boolean requests, Range range) {
+        this(category,source,outcome,task,request,from,until,ceiling,requests,range,null);
+    }
+
+    InspectorHistoryFilter(String category, String source, String outcome, String task, String request,
+            Long from, Long until, Long ceiling, boolean requests, Range range, ObservationDistribution.Focus focus) {
+        this.focus=focus;
         this.range = range;
         this.category=category; this.source=source; this.outcome=outcome; this.task=task; this.request=request;
         this.from=from; this.until=until; this.ceiling=ceiling; this.requests=requests;

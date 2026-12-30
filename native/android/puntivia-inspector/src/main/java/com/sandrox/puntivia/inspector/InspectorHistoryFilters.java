@@ -21,7 +21,7 @@ final class InspectorHistoryFilters {
     private static final int[][] LABELS = {
         {pv_history_range_all, pv_history_range_hour, pv_history_range_day, pv_history_range_today, pv_history_range_week},
         {pv_history_all, pv_history_accepted, pv_history_discarded, pv_history_error},
-        {pv_history_any, pv_gnss, pv_wifi, pv_cellular, pv_network, pv_offline, pv_cache, pv_unknown},
+        {pv_history_any, pv_gnss, pv_wifi, pv_cellular, pv_track_network_unspecified, pv_offline, pv_cache, pv_unknown},
         {pv_history_any, pv_history_invalid_coordinate, pv_history_cached, pv_history_duplicate, pv_history_out_of_order}
     };
     private final InspectorToolLayout layout;
@@ -30,10 +30,14 @@ final class InspectorHistoryFilters {
     private final InspectorToolLayout.Row[] fields = new InspectorToolLayout.Row[TITLES.length];
     private final LinearLayout[] slots = new LinearLayout[TITLES.length];
     private InspectorSheet sheet;
-    private View reset;
+    private View reset, selectedRange;
+    private final String selectionLabel;
+    private boolean keepSelection;
     private int expanded = -1;
 
-    InspectorHistoryFilters(InspectorToolLayout layout, InspectorHistoryQuery query) {
+    InspectorHistoryFilters(InspectorToolLayout layout, InspectorHistoryQuery query, String selectionLabel) {
+        this.selectionLabel = selectionLabel;
+        keepSelection = !selectionLabel.isEmpty() && query.selection != null;
         this.layout = layout;
         this.query = query;
         selection = indices(query);
@@ -66,10 +70,19 @@ final class InspectorHistoryFilters {
             sheet.content.addView(resetGroup);
             layout.command(resetGroup, "historyResetFilter", layout.u.s(pv_history_reset_filter),
                     "", R.drawable.pv_undo, false, () -> {
+                        keepSelection = false;
                         Arrays.fill(selection, 0);
                         expand(-1);
                     });
             reset = resetGroup;
+            if (keepSelection) {
+                InspectorToolLayout.Row row = layout.row(sheet.content, "historyClearSelection",
+                        layout.u.s(pv_overview_selection), "", R.drawable.pv_input_clear,
+                        () -> { keepSelection=false; expand(-1); });
+                row.value(selectionLabel);
+                selectedRange=row.view;
+                selectedRange.setContentDescription(layout.u.s(pv_overview_remove) + " " + selectionLabel);
+            }
             LinearLayout conditions = layout.u.column();
             sheet.content.addView(conditions);
             for (int i = 0; i < TITLES.length; i++) {
@@ -89,7 +102,8 @@ final class InspectorHistoryFilters {
     private void expand(int index) {
         if (expanded >= 0) slots[expanded].removeAllViews();
         expanded = index;
-        boolean active = false;
+        boolean active = keepSelection;
+        if(selectedRange!=null)selectedRange.setVisibility(keepSelection ? View.VISIBLE:View.GONE);
         for (int i = 0; i < TITLES.length; i++) {
             active |= selection[i] != 0;
             fields[i].value(layout.u.s(LABELS[i][selection[i]]));
@@ -117,13 +131,18 @@ final class InspectorHistoryFilters {
                     : "historyChoice." + field + "." + i;
         }
         return new InspectorChoiceOptions(layout, names, ids, null, selection[field], index -> {
+            if ((field == 0 || field == 2) && index != selection[field]) keepSelection = false;
             selection[field] = index;
+            if(field==1 && index!=2)selection[3]=0;
+            if(field==3 && index!=0)selection[1]=2;
             if (!query.requests) expand(-1);
         });
     }
 
     private void apply() {
-        query.apply(new InspectorHistoryFilter(query.requests ? null : VALUES[1][selection[1]],
+        if (keepSelection) {
+            query.focus(VALUES[1][selection[1]], VALUES[3][selection[3]], query.selection);
+        } else query.apply(new InspectorHistoryFilter(query.requests ? null : VALUES[1][selection[1]],
                 query.requests ? null : VALUES[2][selection[2]], query.requests ? null : VALUES[3][selection[3]],
                 query.task, query.request, null, null, null, query.requests,
                 InspectorHistoryFilter.Range.values()[selection[0]]));

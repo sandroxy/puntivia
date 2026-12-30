@@ -330,6 +330,8 @@ final class InspectorHistoryDatabaseTests: XCTestCase {
         let after = try database.read(category: nil, limit: 50, now: 102)
         XCTAssertEqual(before.records.map(\.id), after.records.map(\.id))
         XCTAssertEqual(before.counts, after.counts); XCTAssertEqual(before.bytes, after.bytes)
+        XCTAssertEqual(before.retentionRevision, after.retentionRevision)
+        XCTAssertEqual(try XCTUnwrap(before.distribution).counts, try XCTUnwrap(after.distribution).counts)
         try database.append(record("3", time: 102), now: 102)
         XCTAssertEqual(try database.read(category: nil, limit: 50, now: 102).records.map(\.id), ["3", "2"])
     }

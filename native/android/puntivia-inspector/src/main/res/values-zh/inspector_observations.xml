@@ -1,0 +1,30 @@
+<resources>
+    <string name="pv_overview_no_fix">未能定位</string>
+    <string name="pv_overview_older">早于已采用的采样</string>
+    <string name="pv_overview_system">系统定位</string>
+    <string name="pv_overview_cell">基站</string>
+    <string name="pv_overview_offline">离线</string>
+    <string name="pv_overview_cache">缓存</string>
+    <string name="pv_overview_missing">未记录</string>
+    <string name="pv_overview_unknown">未知</string>
+    <string name="pv_overview_total">回包总数</string>
+    <string name="pv_overview_reports">定位回包</string>
+    <string name="pv_overview_receipt">接收时间</string>
+    <string name="pv_overview_relations">来源与处理</string>
+    <string name="pv_overview_flows">来源与处理</string>
+    <string name="pv_overview_home">总览</string>
+    <string name="pv_overview_calendar">按日统计</string>
+    <string name="pv_overview_time">按接收时间</string>
+    <string name="pv_overview_all">全部回包</string>
+    <string name="pv_overview_used_sources">采用点来源</string>
+    <string name="pv_overview_reasons">未采用原因</string>
+    <string name="pv_overview_selection">图中选择</string>
+    <string name="pv_overview_remove">移除图中选择</string>
+    <string name="pv_overview_count">%1$s 条</string>
+    <string name="pv_overview_one">%1$s 条</string>
+    <string name="pv_overview_expired">保留范围已变，请刷新</string>
+    <string name="pv_overview_range_expired">所选区间已变化，请刷新</string>
+    <string name="pv_overview_reset">清除图中的筛选条件</string>
+    <string name="pv_overview_network">网络</string>
+    <string name="pv_overview_unspecified">未细分</string>
+</resources>
