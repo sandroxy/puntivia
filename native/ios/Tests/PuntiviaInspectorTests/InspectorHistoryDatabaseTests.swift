@@ -336,6 +336,81 @@ final class InspectorHistoryDatabaseTests: XCTestCase {
         XCTAssertEqual(try database.read(category: nil, limit: 50, now: 102).records.map(\.id), ["3", "2"])
     }
 
+    func testSharedReportsKeepOneCountAndFullRequestContext() throws {
+        let db = try InspectorHistoryDatabase(url:nil)
+        var directory = [InspectorHistoryRecord]()
+        for i in 1...4 {
+            var fields = ["recordKind":"request","callbackCount": i == 1 ? "3" : i == 2 ? "1" : "0"]
+            if i != 1 { fields["endedAtMs"] = i == 4 ? "97" : "101" }
+            directory.append(record("r\(i)",time:Int64(90+i),outcome:i == 1 ? "active" : "failed",fields:fields))
+        }
+        try db.saveRequests(directory,events:[],now:102)
+        var reports = [InspectorHistoryRecord]()
+        for i in 1...3 {
+            let fields = ["session":"test","attempt":"1","sequence":String(i),"latitude":"0","longitude":"0",
+                          "coordinateSystem":"wgs84","requestIDs":i == 2 ? "r1\nr2" : "r1","source":i == 2 ? "wifi" : "gnss"]
+            reports.append(record("sample\(i)",time:Int64(99+i),outcome:i == 2 ? "sampleOutOfOrder" : "fixAccepted",fields:fields))
+        }
+        reports.append(record("unlinked",time:103))
+        try db.append(reports,now:103)
+        let page = try db.read(filter:.init(),now:104,requestOffset:0)
+        XCTAssertEqual(page.total,4)
+        XCTAssertEqual(page.reading?.total,4)
+        XCTAssertEqual(page.reading?.latest?.id,"unlinked")
+        XCTAssertEqual(page.reading?.cards["r3"]?.retained,0)
+        XCTAssertEqual(page.reading?.cards["r1"]?.samePosition,true)
+        XCTAssertEqual(page.reading?.cards["r1"]?.preview.points,1)
+        try db.saveRequests([record("r1",time:91,outcome:"completed",fields:directory[0].fields),
+                             record("new",time:104,outcome:"active",fields:directory[0].fields)],events:[],now:104)
+        try db.append(record("later",time:104,fields:reports[0].fields),now:104)
+        let f = InspectorHistoryFilter(focus:.source("wifi"),category:"discarded",outcome:"sampleOutOfOrder",ceiling:page.ceiling)
+        let focus = try db.read(filter:f,now:105,requestOffset:0,previous:page.reading)
+        XCTAssertEqual(focus.total,1)
+        XCTAssertEqual(focus.reading?.total,2)
+        XCTAssertEqual(focus.reading?.latest?.id,"sample2")
+        let card = try XCTUnwrap(focus.reading?.cards["r1"])
+        XCTAssertEqual(card.request.outcome,"active")
+        XCTAssertEqual(card.retained,3)
+        XCTAssertEqual(card.accepted,2)
+        XCTAssertEqual(focus.reading?.matches["r1"],1)
+        let resume = InspectorHistoryFilter(ceiling:page.ceiling)
+        let next = try db.read(filter:resume,limit:2,offset:2,now:105,requestOffset:2,previous:focus.reading)
+        XCTAssertEqual(next.reading?.latest?.id,"unlinked")
+        XCTAssertEqual(next.reading?.rows.first?.id,"r2")
+        XCTAssertEqual(next.reading?.total,4)
+        XCTAssertEqual(next.newer,1)
+        XCTAssertNil(try db.read(filter:resume,now:105,metadataOnly:true,requestOffset:0,previous:next.reading).reading)
+        let scope = try db.read(filter:.init(from:100,until:102),now:105,requestOffset:0)
+        XCTAssertEqual(scope.reading?.total,3)
+        XCTAssertNotNil(scope.reading?.cards["r1"])
+        XCTAssertNotNil(scope.reading?.cards["r3"])
+        XCTAssertNil(scope.reading?.cards["r4"])
+    }
+
+    func testSingleArrivalNeedsAnObservedIntervalAndUpdatesAfterRetention() throws {
+        let db = try InspectorHistoryDatabase(url:nil,limits:.init(count:1,bytes:8192,ageMs:1000))
+        let start = ["recordKind":"request","callbackCount":"1"]
+        let requests = ["100","180",nil].enumerated().map { index, end in
+            var fields = start
+            fields["endedAtMs"] = end
+            return record("r"+String(index),time:100,outcome:end == nil ? "waiting" : "completed",fields:fields)
+        }
+        try db.saveRequests(requests,events:[],now:180)
+        try db.append(record("one",time:120,fields:["requestIDs":"r0\nr1\nr2"]),now:180)
+        let page = try db.read(filter:.init(),now:180,requestOffset:0)
+        let reading = try XCTUnwrap(page.reading)
+        XCTAssertNil(reading.cards["r0"]?.arrival)
+        XCTAssertEqual(reading.cards["r1"]?.arrival,0.25)
+        XCTAssertNil(reading.cards["r2"]?.arrival)
+        try db.append(record("two",time:181),now:181)
+        let updated = try db.read(filter:.init(ceiling:page.ceiling),now:181,requestOffset:0,previous:reading)
+        let card = try XCTUnwrap(updated.reading?.cards["r1"])
+        XCTAssertEqual(card.request.fields["callbackCount"],"1")
+        XCTAssertEqual(card.retained,0)
+        XCTAssertNil(card.arrival)
+        XCTAssertNil(updated.reading?.latest)
+    }
+
     func testFrozenBoundaryFiltersAndRequestMembership() throws {
         let db = try InspectorHistoryDatabase(url:nil)
         try db.append([record("a",time:100,fields:["source":"system","requestIDs":"r1\nr2","snapshotVersion":"1","address":"captured"]),

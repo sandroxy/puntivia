@@ -60,7 +60,8 @@ final class ObservationChartFace extends View {
         return new String[] {u.s(R.string.pv_history_accepted), u.s(R.string.pv_history_discarded),
                 u.s(R.string.pv_overview_no_fix)}[i];
     }
-    String reason(String k) {
+    String reason(String k) { return label(u,k); }
+    static String label(InspectorViews u,String k) {
         if (k == null || k.isEmpty())
             return u.s(R.string.pv_overview_missing);
         switch (k) {

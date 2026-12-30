@@ -403,6 +403,94 @@ public final class InspectorHistoryDatabaseTest {
         }
     }
 
+    @Test public void requestReadingCountsSharedReportsOnceAndPreservesContext() throws Exception {
+        try (InspectorHistoryDatabase db = new InspectorHistoryDatabase(null)) {
+            List<InspectorHistoryDatabase.Record> directory = new ArrayList<>();
+            for (int i=1;i<=4;i++) {
+                Map<String,String> fields = new HashMap<>();
+                fields.put("recordKind","request");
+                fields.put("callbackCount",i==1 ? "3" : i==2 ? "1" : "0");
+                if (i!=1) fields.put("endedAtMs",i==4 ? "97" : "101");
+                directory.add(record("r"+i,90+i,i==1 ? "active" : "failed",fields));
+            }
+            db.saveRequests(directory,Collections.emptyList(),102);
+            List<InspectorHistoryDatabase.Record> reports = new ArrayList<>();
+            for (int i=1;i<=3;i++) {
+                Map<String,String> fields = new HashMap<>();
+                fields.put("session","test"); fields.put("attempt","1"); fields.put("sequence",""+i);
+                fields.put("latitude","0"); fields.put("longitude","0"); fields.put("coordinateSystem","wgs84");
+                fields.put("requestIDs",i==2 ? "r1\nr2" : "r1");
+                fields.put("source",i==2 ? "wifi" : "gnss");
+                reports.add(record("sample"+i,99+i,i==2 ? "sampleOutOfOrder" : "fixAccepted",fields));
+            }
+            reports.add(record("unlinked",103));
+            db.append(reports,103);
+            InspectorHistoryFilter all = new InspectorHistoryFilter(null,null,null,null,null,null,null,null,false);
+            InspectorHistoryDatabase.Page page = db.read(all,50,0,104,false,0,null);
+            assertEquals(4,page.total());
+            assertEquals(4,page.reading.total);
+            assertEquals("unlinked",page.reading.latest.id);
+            assertEquals(0,page.reading.cards.get("r3").retained);
+            assertTrue(page.reading.cards.get("r1").samePosition);
+            assertEquals(1,page.reading.cards.get("r1").preview.points());
+            db.saveRequests(Arrays.asList(record("r1",91,"completed",directory.get(0).fields),
+                    record("new",104,"active",directory.get(0).fields)),Collections.emptyList(),104);
+            db.append(record("later",104,"fixAccepted",reports.get(0).fields),104);
+            InspectorHistoryFilter selected = new InspectorHistoryFilter("discarded",null,"sampleOutOfOrder",null,null,
+                    null,null,page.ceiling,false,null,new ObservationDistribution.Focus("wifi"));
+            InspectorHistoryDatabase.Page focused = db.read(selected,50,0,105,false,0,page.reading);
+            assertEquals(1,focused.total());
+            assertEquals(2,focused.reading.total);
+            assertEquals("sample2",focused.reading.latest.id);
+            InspectorRequestReading.Card card = focused.reading.cards.get("r1");
+            assertEquals("active",card.request.outcome);
+            assertEquals(3,card.retained);
+            assertEquals(2,card.accepted);
+            assertEquals(Integer.valueOf(1),focused.reading.matches.get("r1"));
+            InspectorHistoryFilter resume = new InspectorHistoryFilter(null,null,null,null,null,null,null,page.ceiling,false);
+            InspectorHistoryDatabase.Page next = db.read(resume,2,2,105,false,2,focused.reading);
+            assertEquals("unlinked",next.reading.latest.id);
+            assertEquals("r2",next.reading.rows.get(0).id);
+            assertEquals(4,next.reading.total);
+            assertEquals(1,next.newer);
+            assertNull(db.read(resume,50,0,105,true,0,next.reading).reading);
+            InspectorHistoryFilter range = new InspectorHistoryFilter(null,null,null,null,null,100L,102L,null,false);
+            InspectorRequestReading scoped = db.read(range,50,0,105,false,0,null).reading;
+            assertEquals(3,scoped.total);
+            assertTrue(scoped.cards.containsKey("r1"));
+            assertTrue(scoped.cards.containsKey("r3"));
+            assertFalse(scoped.cards.containsKey("r4"));
+        }
+    }
+
+    @Test public void singleArrivalNeedsAnObservedIntervalAndUpdatesAfterRetention() throws Exception {
+        try (InspectorHistoryDatabase db = new InspectorHistoryDatabase(null,1,8192,1000)) {
+            List<InspectorHistoryDatabase.Record> requests = new ArrayList<>();
+            for (String end : new String[]{"100","180",null}) {
+                Map<String,String> fields = new HashMap<>();
+                fields.put("recordKind","request");
+                fields.put("callbackCount","1");
+                if (end!=null) fields.put("endedAtMs",end);
+                requests.add(record("r"+requests.size(),100,end==null ? "waiting" : "completed",fields));
+            }
+            db.saveRequests(requests,Collections.emptyList(),180);
+            db.append(record("one",120,"fixAccepted",Collections.singletonMap("requestIDs","r0\nr1\nr2")),180);
+            InspectorHistoryFilter all = new InspectorHistoryFilter(null,null,null,null,null,null,null,null,false);
+            InspectorHistoryDatabase.Page page = db.read(all,50,0,180,false,0,null);
+            assertNull(page.reading.cards.get("r0").arrival);
+            assertEquals(Double.valueOf(0.25),page.reading.cards.get("r1").arrival);
+            assertNull(page.reading.cards.get("r2").arrival);
+            db.append(record("two",181),181);
+            InspectorHistoryFilter resume = new InspectorHistoryFilter(null,null,null,null,null,null,null,page.ceiling,false);
+            InspectorRequestReading updated = db.read(resume,50,0,181,false,0,page.reading).reading;
+            InspectorRequestReading.Card card = updated.cards.get("r1");
+            assertEquals("1",card.request.fields.get("callbackCount"));
+            assertEquals(0,card.retained);
+            assertNull(card.arrival);
+            assertNull(updated.latest);
+        }
+    }
+
     @Test public void frozenBoundaryFiltersAndRequestMembership() throws Exception {
         try(InspectorHistoryDatabase db=new InspectorHistoryDatabase(null)) {
             Map<String,String> fields=new HashMap<>();fields.put("source","system");fields.put("requestIDs","r1\nr2");fields.put("address","captured");

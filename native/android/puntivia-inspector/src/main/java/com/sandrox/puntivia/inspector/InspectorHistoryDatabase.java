@@ -55,6 +55,7 @@ final class InspectorHistoryDatabase implements AutoCloseable {
         final List<Record> records;
         final Map<String,Integer> counts;
         final long bytes;
+        InspectorRequestReading reading;
         ObservationDistribution distribution;
         boolean selectionExpired;
         long retentionRevision;
@@ -216,8 +217,12 @@ final class InspectorHistoryDatabase implements AutoCloseable {
         return read(new InspectorHistoryFilter(category,null,null,task,null,null,null,null,false),limit,offset,now,false);
     }
     Page read(InspectorHistoryFilter filter,int limit,int offset,long now,boolean metadataOnly) throws JSONException {
+        return read(filter,limit,offset,now,metadataOnly,null,null);
+    }
+    Page read(InspectorHistoryFilter filter,int limit,int offset,long now,boolean metadataOnly,
+              Integer requestOffset,InspectorRequestReading previous) throws JSONException {
         if(needsPruning(now)) transaction(()->prune(now));
-        if(filter.requests)expireJournal("requests",now);
+        if(filter.requests || requestOffset != null && !metadataOnly)expireJournal("requests",now);
         String table=filter.requests?"requests":"observations";
         long ceiling=filter.ceiling==null?android.database.DatabaseUtils.longForQuery(database,"SELECT COALESCE(MAX(rowid),0) FROM "+table,null):filter.ceiling;
         List<String> clauses=new ArrayList<>(),args=new ArrayList<>();
@@ -268,6 +273,18 @@ final class InspectorHistoryDatabase implements AutoCloseable {
             while(cursor.moveToNext()) records.add(Record.parse(cursor.getString(0)));
         }
         Page page=new Page(records,totals,bytes);
+        if (requestOffset != null && !metadataOnly) {
+            Record latestReport = records.isEmpty() ? null : records.get(0);
+            if (offset > 0) {
+                try (Cursor c = database.rawQuery("SELECT payload FROM observations WHERE "+predicate
+                        +" AND rowid<="+ceiling+" ORDER BY received DESC,id DESC LIMIT 1", bindings)) {
+                    latestReport = c.moveToFirst() ? Record.parse(c.getString(0)) : null;
+                }
+            }
+            page.reading = new InspectorRequestReading(database,filter,predicate,bindings,ceiling,
+                    Math.min(50,Math.max(1,limit)),requestOffset,maxCount,now,journalRevision,retentionRevision,
+                    filter.ceiling == null ? null : previous,latestReport);
+        }
         page.selectionExpired=selectionExpired;
         page.retentionRevision=retentionRevision;
         page.distribution=chart;page.ceiling=ceiling;page.newer=newer;page.earliest=earliest;page.latest=latest;page.journalRevision=journalRevision;return page;

@@ -101,17 +101,33 @@ import SwiftUI
         if let title = history.taskTitle { Text(title).font(UI.font(14, .medium)).padding(.bottom, 12) }
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(history.scope.ceiling == nil ? t("history_loading")
-                     : (screen.page == .history && history.category == nil && history.scope.focus == nil && history.scope.outcome == nil && history.page.total > 0
-                          ? t("logbook_title") : String(format: t("history_showing_count"), history.filteredCount)))
-                    .font(UI.font(15, .medium)).monospacedDigit()
-                    .accessibilityIdentifier("puntivia.historyCount").accessibilityValue(String(history.filteredCount))
-                if history.scope.ceiling != nil {
-                    Text(updateStatus)
-                        .font(UI.font(12)).foregroundColor(UI.color(.pvSub))
-                        .fixedSize(horizontal: false, vertical: true)
+                if let reading = history.page.reading, let latest = reading.latest {
+                    Button { screen.openHistory(latest) } label: {
+                        VStack(alignment:.leading,spacing:3) {
+                            HStack(spacing:5) {
+                                Text(t(reading.narrowed ? "reading_latest_hit" : "reading_latest")).font(UI.font(13,.medium))
+                                Text(text.readingTime(latest.receivedAtMs,precise:false)).font(UI.numericSerif(17))
+                                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
+                                Image(systemName:"chevron.right").font(.system(size:10,weight:.medium))
+                            }.foregroundColor(UI.color(.pvAccent))
+                            Text(updateStatus).font(UI.font(12)).foregroundColor(UI.color(.pvSub))
+                                .fixedSize(horizontal:false,vertical:true)
+                        }.multilineTextAlignment(.leading).frame(maxWidth:.infinity,minHeight:48,alignment:.leading)
+                         .contentShape(Rectangle())
+                    }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.historyLatest")
+                        .accessibilityValue(text.date(latest.receivedAtMs,precise:true))
+                } else {
+                    Text(history.scope.ceiling == nil ? t("history_loading")
+                         : history.home ? t("logbook_title") : String(format: t("history_showing_count"), history.filteredCount))
+                        .font(UI.font(15,.medium)).monospacedDigit()
+                    if history.scope.ceiling != nil {
+                        Text(updateStatus).font(UI.font(12)).foregroundColor(UI.color(.pvSub))
+                            .fixedSize(horizontal:false,vertical:true)
+                    }
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children:.contain)
+                .accessibilityIdentifier("puntivia.historyCount").accessibilityValue(String(history.filteredCount))
             Button { filters = true } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "line.3.horizontal.decrease").font(.system(size: 16, weight: .medium))
@@ -134,6 +150,7 @@ import SwiftUI
             Text(summary).font(UI.font(13, .medium)).padding(.top, 12)
                 .accessibilityIdentifier("puntivia.historySummary")
         }
+        if history.home { InspectorHistoryUnits(t:t,history:history) }
         Color.clear.frame(height: 16)
         if let error = history.error {
             VStack(alignment: .leading, spacing: 6) {
@@ -141,13 +158,20 @@ import SwiftUI
                 Text(error).font(UI.font(12)).textSelection(.enabled)
             }.padding(.bottom, 12)
         }
-        if history.page.records.isEmpty && !history.loading && history.error == nil {
-            UI.row(t(screen.page == .history && summary.isEmpty ? "history_empty" : "history_filtered_empty")).toolPanel()
+        let directory = history.byRequest ? history.page.reading : nil
+        let rows = directory?.rows ?? history.page.records
+        if let directory, rows.count < min(50,directory.total-directory.offset) {
+            Text(t("reading_no_link")).font(UI.font(13,.medium)).foregroundColor(UI.color(.pvSub))
+        } else if rows.isEmpty && !history.loading && history.error == nil {
+            let empty = history.home && summary.isEmpty ? "history_empty" : "history_filtered_empty"
+            let reason = directory != nil && history.filteredCount > 0 ? "reading_none" :
+                history.home && !history.byRequest && (history.page.reading?.total ?? 0) > 0 ? "reading_replies_empty" : empty
+            UI.row(t(reason)).toolPanel()
         }
         LazyVStack(spacing: 0) {
-            ForEach(Array(history.page.records.enumerated()), id: \.element.id) { index, record in
-                let previous = index > 0 ? history.page.records[index - 1] : nil
-                let next = index + 1 < history.page.records.count ? history.page.records[index + 1] : nil
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, record in
+                let previous = index > 0 ? rows[index - 1] : nil
+                let next = index + 1 < rows.count ? rows[index + 1] : nil
                 let first = previous.map { text.date($0.receivedAtMs) != text.date(record.receivedAtMs) } ?? true
                 let last = next.map { text.date($0.receivedAtMs) != text.date(record.receivedAtMs) } ?? true
                 if first {
@@ -161,13 +185,20 @@ import SwiftUI
                     let second = record.receivedAtMs / 1000
                     let sameSecond = previous.map { $0.receivedAtMs / 1000 == second } == true
                         || next.map { $0.receivedAtMs / 1000 == second } == true
-                    InspectorLogEntry(t: t, record: record, first: first, last: last, sameSecond: sameSecond)
-                }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.historyRecord." + record.id)
+                    if let card = directory?.cards[record.id] {
+                        InspectorRequestEntry(t:t,card:card,
+                                              matched:directory?.narrowed == true ? directory?.matches[record.id] ?? 0 : nil,
+                                              sameSecond:sameSecond,last:last)
+                    } else {
+                        InspectorLogEntry(t: t, record: record, first: first, last: last, sameSecond: sameSecond)
+                    }
+                }.buttonStyle(InspectorRowStyle())
+                    .accessibilityIdentifier((directory == nil ? "puntivia.historyRecord." : "puntivia.historyRequest.") + record.id)
             }
         }
-        if !history.page.records.isEmpty {
+        if !rows.isEmpty {
             InspectorPagination(
-                t: t, page: history.offset / 50, pages: history.pageCount, loading: history.loading, jump: history.jump
+                t: t, page: history.listOffset / 50, pages: history.pageCount, loading: history.loading, jump: history.jump
             ).padding(.top, 14)
         }
     }

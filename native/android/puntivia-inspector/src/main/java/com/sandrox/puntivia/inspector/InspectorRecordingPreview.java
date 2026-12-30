@@ -18,24 +18,29 @@ final class InspectorRecordingPreview {
     }
 
     InspectorRecordingPreview(InspectorRecording.Capture capture) {
-        distance = capture.distance();
+        this(capture.started, capture.frozen, capture.reports, capture.path, capture.pauses);
+    }
+
+    InspectorRecordingPreview(long started, long until, List<InspectorTrackReports.Entry> reports,
+            List<InspectorTrack.Vertex> path, List<long[]> pauses) {
+        distance = path.isEmpty() ? null : path.get(path.size()-1).distance;
         byte[] ticks = new byte[BINS*2];
-        long span = Math.max(1,capture.frozen-capture.started);
-        for (InspectorTrackReports.Entry report : capture.reports) {
-            int i = bin(report.received-capture.started,span)*2;
+        long span = Math.max(1,until-started);
+        for (InspectorTrackReports.Entry report : reports) {
+            int i = bin(report.received-started,span)*2;
             if ("accepted".equals(report.category)) {
                 if ((ticks[i]&63) < 63) ticks[i]++;
             } else if ("discarded".equals(report.category)) {
                 if ((ticks[i+1]&255) < 255) ticks[i+1]++;
             } else ticks[i] |= ERROR;
         }
-        for (long[] pause : capture.pauses) {
-            int end = bin(pause[1]-capture.started,span);
-            for (int i=bin(pause[0]-capture.started,span); i<=end; i++) ticks[i*2] |= PAUSE;
+        for (long[] pause : pauses) {
+            int end = bin(pause[1]-started,span);
+            for (int i=bin(pause[0]-started,span); i<=end; i++) ticks[i*2] |= PAUSE;
         }
         ByteArrayOutputStream output = new ByteArrayOutputStream(ticks.length + 64);
         output.write(ticks,0,ticks.length);
-        sketch(capture.path,output);
+        sketch(path,output);
         data = output.toByteArray();
     }
 

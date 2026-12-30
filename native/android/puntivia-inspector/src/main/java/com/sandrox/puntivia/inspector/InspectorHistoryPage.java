@@ -54,7 +54,11 @@ final class InspectorHistoryPage {
         if(renderedUI!=layout.u){readers.clear();renderedUI=layout.u;}
         current=readers.get(query);
         if(current==null){current=new Reader(query);readers.put(query,current);if(readers.size()>6)readers.remove(readers.keySet().iterator().next());}
-        current.query.visible=true;current.query.poll();layout.surface.showList(current.list);current.update();
+        query.visible=true;
+        if (query.home && query.ceiling==null && !query.loading) query.reload();
+        else query.poll();
+        layout.surface.showList(current.list);
+        current.update();
     }
     void update(){
         if(renderedConsent!=host.runtime.hasConsent()){tools.replace(tools.page);return;}
@@ -82,6 +86,9 @@ final class InspectorHistoryPage {
         final TextView count,status,filter,summary;
         final ImageView refresh;
         InspectorObservationChart chart;
+        InspectorHistoryUnits units;
+        final LinearLayout reading;
+        boolean renderedRequests;
         InspectorHistoryDatabase.Page rendered;
         boolean loading;
         String error;
@@ -95,15 +102,23 @@ final class InspectorHistoryPage {
                 header.addView(chart,new LinearLayout.LayoutParams(-1,-2));
             }
             LinearLayout controls=layout.u.row();controls.setGravity(Gravity.CENTER_VERTICAL);header.addView(controls);
-            LinearLayout reading=layout.u.column();
+            reading=layout.u.column();
             layout.flexible(controls,reading);
             count=layout.text("",15,layout.u.ink,true);
             count.setTag("puntivia.historyCount");
             count.setFontFeatureSettings("tnum");
-            reading.addView(count);
+            reading.addView(count,new LinearLayout.LayoutParams(-2,-2));
             status=layout.text("",12,layout.u.sub,false);
             status.setPadding(0,layout.u.dp(3),layout.u.dp(6),0);
             reading.addView(status);
+            if (query.home) {
+                reading.setMinimumHeight(layout.u.dp(48));
+                reading.setGravity(Gravity.CENTER_VERTICAL);
+                layout.tap(reading,"historyLatest",() -> {
+                    InspectorRequestReading directory=query.page.reading;
+                    if(directory!=null && directory.latest!=null) open(directory.latest);
+                });
+            }
             filter=layout.text(s(query.requests ? pv_history_range : pv_history_filter_action),14,layout.u.ink,true);
             filter.setGravity(Gravity.CENTER);
             filter.setMinHeight(layout.u.dp(48));
@@ -127,9 +142,18 @@ final class InspectorHistoryPage {
             summary.setTag("puntivia.historySummary");
             summary.setPadding(0,layout.u.dp(12),0,0);
             header.addView(summary);
+            if (query.home) {
+                units = new InspectorHistoryUnits(layout,() -> choose(true),() -> choose(false));
+                header.addView(units);
+            }
             header.addView(failure);
             layout.gap(header,16);
             list=layout.surface.showList(header,adapter,footer);
+        }
+        void choose(boolean byRequest) {
+            if (query.byRequest == byRequest) return;
+            query.byRequest=byRequest;
+            update();
         }
         void update(){
             String message = query.loading ? s(pv_history_loading)
@@ -140,12 +164,35 @@ final class InspectorHistoryPage {
             status.setVisibility(query.ceiling == null ? View.GONE : View.VISIBLE);
             refresh.setEnabled(!query.loading);
             // A metadata poll only changes the status line. Keep the chart and list header in place.
-            if (rendered == query.page && loading == query.loading && Objects.equals(error,query.error)) return;
+            if (rendered == query.page && renderedRequests == query.byRequest && loading == query.loading && Objects.equals(error,query.error)) return;
             String quantity = query.ceiling == null ? s(pv_history_loading)
                     : String.format(s(pv_history_showing_count), query.filteredCount());
             boolean all = chart != null && query.category == null && query.outcome == null
                     && query.selection == null && query.page.total() > 0;
             String heading = all ? s(pv_logbook_title) : quantity;
+            if (query.home) {
+                InspectorRequestReading directory=query.page.reading;
+                InspectorHistoryDatabase.Record latest=directory==null ? null : directory.latest;
+                reading.setClickable(latest!=null);
+                reading.setFocusable(latest!=null);
+                reading.setTag(latest==null ? null : "puntivia.historyLatest");
+                count.setTextColor(latest==null ? layout.u.ink : layout.u.accent);
+                if (latest!=null) {
+                    heading=s(directory.narrowed ? pv_reading_latest_hit : pv_reading_latest)+"  "+text.readingTime(latest.receivedAtMs,false);
+                    android.graphics.drawable.Drawable arrow=layout.u.context.getDrawable(R.drawable.pv_chevron).mutate();
+                    arrow.setBounds(0,0,layout.u.dp(11),layout.u.dp(11));
+                    arrow.setTint(layout.u.accent);
+                    count.setCompoundDrawables(null,null,arrow,null);
+                    count.setCompoundDrawablePadding(layout.u.dp(4));
+                    count.setTextSize(14);
+                    reading.setContentDescription(heading+" · "+text.date(latest.receivedAtMs,true));
+                } else {
+                    count.setCompoundDrawables(null,null,null,null);
+                    reading.setContentDescription(null);
+                    if (query.ceiling!=null) heading=s(pv_logbook_title);
+                }
+                units.update(query);
+            }
             if (!heading.contentEquals(count.getText())) count.setText(heading);
             count.setContentDescription(quantity);
             if (chart != null) chart.renderScope();
@@ -156,12 +203,18 @@ final class InspectorHistoryPage {
             }
             if (!filters.contentEquals(summary.getText())) summary.setText(filters);
             summary.setVisibility(filters.isEmpty() ? View.GONE : View.VISIBLE);
-            boolean reset = scope != null && (offset != query.offset || !Objects.equals(scope.focus,query.selection)
+            boolean reset = scope != null && (offset != query.listOffset() && renderedRequests == query.byRequest || !Objects.equals(scope.focus,query.selection)
                     || !Objects.equals(scope.category,query.category) || !Objects.equals(scope.from,query.from)
                     || !Objects.equals(scope.until,query.until) || !Objects.equals(scope.source,query.sourceFilter)
                     || !Objects.equals(scope.outcome,query.outcome));
-            offset=query.offset;scope=query.scope();loading=query.loading;error=query.error;
-            if(rendered!=query.page){rendered=query.page;adapter.items=query.page.records;adapter.notifyDataSetChanged();}
+            offset=query.listOffset();scope=query.scope();loading=query.loading;error=query.error;
+            if(rendered!=query.page || renderedRequests!=query.byRequest) {
+                rendered=query.page;
+                renderedRequests=query.byRequest;
+                adapter.directory=query.byRequest ? query.page.reading : null;
+                adapter.items=adapter.directory==null ? query.page.records : adapter.directory.rows;
+                adapter.notifyDataSetChanged();
+            }
             if(reset)list.setSelection(0);
             footer.removeAllViews();layout.gap(footer,12);
             failure.removeAllViews();
@@ -170,24 +223,35 @@ final class InspectorHistoryPage {
                 failure.addView(layout.text(s(pv_history_storage_failed),14,layout.u.bad,true));
                 failure.addView(layout.text(error,12,layout.u.sub,false));
             }
-            if(query.page.records.isEmpty()&&!query.loading&&query.error==null)layout.row(footer,"historyEmpty",s(chart!=null && filters.isEmpty() ? pv_history_empty : pv_history_filtered_empty),"",0,null);
-            if(!query.page.records.isEmpty())footer.addView(new InspectorPagination(layout,query.offset/50,query.pageCount(),query.loading,"history",query::jump));
+            if (adapter.directory!=null && adapter.items.size()<Math.min(50,adapter.directory.total-adapter.directory.offset))
+                failure.addView(layout.text(s(pv_reading_no_link),13,layout.u.sub,true));
+            else if(adapter.items.isEmpty()&&!query.loading&&query.error==null) {
+                int empty = chart!=null && filters.isEmpty() ? pv_history_empty : pv_history_filtered_empty;
+                if(adapter.directory!=null && query.filteredCount()>0) empty=pv_reading_none;
+                else if(!query.byRequest && query.page.reading!=null && query.page.reading.total>0) empty=pv_reading_replies_empty;
+                layout.row(footer,"historyEmpty",s(empty),"",0,null);
+            }
+            if(!adapter.items.isEmpty()) footer.addView(new InspectorPagination(layout,query.listOffset()/50,query.pageCount(),query.loading,"history",query::jump));
         }
     }
     private final class RecordAdapter extends BaseAdapter {
+        InspectorRequestReading directory;
+        public int getViewTypeCount(){return 2;}
+        public int getItemViewType(int position){return directory==null?0:1;}
         List<InspectorHistoryDatabase.Record> items=Collections.emptyList();
         public int getCount(){return items.size();}
         public Object getItem(int i){return items.get(i);}
         public long getItemId(int i){return i;}
         public View getView(int i,View reusable,ViewGroup parent){
-            RecordRow row=reusable instanceof RecordRow?(RecordRow)reusable:new RecordRow();
+            RecordRow row=reusable instanceof RecordRow && (((RecordRow)reusable).entry!=null)==(directory!=null)
+                    ? (RecordRow)reusable : new RecordRow(directory!=null);
             String day=text.date(items.get(i).receivedAtMs,false);
             boolean first = i == 0 || !day.equals(text.date(items.get(i-1).receivedAtMs, false));
             boolean last = i == items.size()-1 || !day.equals(text.date(items.get(i+1).receivedAtMs, false));
             long second = items.get(i).receivedAtMs / 1000;
             boolean sameSecond = !first && items.get(i-1).receivedAtMs / 1000 == second
                     || !last && items.get(i+1).receivedAtMs / 1000 == second;
-            row.bind(items.get(i), first ? day : null, last, i == 0, sameSecond);
+            row.bind(items.get(i), directory, first ? day : null, last, i == 0, sameSecond);
             return row;
         }
     }
@@ -195,15 +259,18 @@ final class InspectorHistoryPage {
         private TextView day;
         private LinearLayout dayHeading;
         final InspectorLogEntry body;
+        final InspectorRequestEntry entry;
         InspectorHistoryDatabase.Record record;
-        RecordRow() {
+        RecordRow(boolean request) {
             super(layout.u.context);
             setOrientation(VERTICAL);
-            body = new InspectorLogEntry(layout);
-            addView(body, new LayoutParams(-1,-2));
-            layout.tap(body,"",() -> open(record));
+            body = request ? null : new InspectorLogEntry(layout);
+            entry = request ? new InspectorRequestEntry(layout) : null;
+            View target = request ? entry : body;
+            addView(target, new LayoutParams(-1,-2));
+            layout.tap(target,"",() -> open(record));
         }
-        void bind(InspectorHistoryDatabase.Record r,String heading,boolean last,boolean firstPage,boolean sameSecond) {
+        void bind(InspectorHistoryDatabase.Record r,InspectorRequestReading directory,String heading,boolean last,boolean firstPage,boolean sameSecond) {
             record = r;
             boolean first = heading != null;
             if (first) {
@@ -221,6 +288,10 @@ final class InspectorHistoryPage {
                 dayHeading.setPadding(0,firstPage ? 0 : layout.u.dp(18),0,layout.u.dp(8));
             } else if (dayHeading != null) {
                 dayHeading.setVisibility(GONE);
+            }
+            if (entry!=null) {
+                entry.bind(text,directory.cards.get(r.id),directory.narrowed ? directory.matches.getOrDefault(r.id,0) : null,sameSecond,last);
+                return;
             }
             String time = text.readingTime(r.receivedAtMs, sameSecond);
             String delivered = r.fields.get("deliveredCount");

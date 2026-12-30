@@ -16,13 +16,19 @@ struct InspectorRecordingPreview {
     }
 
     init(_ capture: InspectorRecording.Capture) {
-        distance = capture.path.last?.distance
+        self.init(started: capture.started, until: capture.frozen, reports: capture.reports,
+                  path: capture.path, pauses: capture.pauses)
+    }
+
+    init(started: Int64, until: Int64, reports: [InspectorTrackReports.Entry],
+         path: [InspectorTrack.Vertex], pauses: [ClosedRange<Int64>] = []) {
+        distance = path.last?.distance
         var bytes = [UInt8](repeating:0,count:Self.bins*2)
-        let span = max(1,capture.frozen-capture.started)
+        let span = max(1,until-started)
         func bin(_ time: Int64) -> Int {
-            min(Self.bins-1,Int(Double(Self.bins)*Double(max(0,time-capture.started))/Double(span)))
+            min(Self.bins-1,Int(Double(Self.bins)*Double(max(0,time-started))/Double(span)))
         }
-        for report in capture.reports {
+        for report in reports {
             let i = bin(report.received)*2
             switch report.category {
             case "accepted": if bytes[i] & 63 < 63 { bytes[i] += 1 }
@@ -30,10 +36,10 @@ struct InspectorRecordingPreview {
             default: bytes[i] |= Self.error
             }
         }
-        for pause in capture.pauses {
+        for pause in pauses {
             for i in bin(pause.lowerBound)...bin(pause.upperBound) { bytes[2*i] |= Self.pause }
         }
-        Self.sketch(capture.path, into:&bytes)
+        Self.sketch(path, into:&bytes)
         data = bytes
     }
 

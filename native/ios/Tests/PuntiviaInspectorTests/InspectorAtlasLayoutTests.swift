@@ -108,6 +108,33 @@ final class InspectorAtlasLayoutTests: XCTestCase {
     }
 
     @available(iOS 16, *)
+    @MainActor func testRequestRowsFitPreciseTimesAndLongCounts() throws {
+        let request = InspectorHistoryRecord(id:"r", receivedAtMs:1000, outcome:"completed",
+            fields:["recordKind":"request","endedAtMs":"386100000","callbackCount":"10000"],arguments:[:],actual:[:])
+        var reader = try InspectorTrack.Reader(capacity:10000)
+        var cards = [InspectorRequestReading.Card]()
+        for count in [0,1,10000] {
+            for index in reader.entries.count..<count {
+                try reader.accept(.init(id:"s"+String(index),receivedAtMs:1001+Int64(index),outcome:"providerFailed",
+                                        fields:[:],arguments:[:],actual:[:]))
+            }
+            cards.append(.init(request,reader:reader,path:[]))
+        }
+        for language in ["zh-Hans","en"] {
+            let t = InspectorText(locale:Locale(identifier:language))
+            let reading = VStack(spacing:0) {
+                ForEach(cards.indices,id:\.self) { index in
+                    InspectorRequestEntry(t:t,card:cards[index],matched:cards[index].retained,sameSecond:true,last:false)
+                    InspectorRequestEntry(t:t,card:cards[index],matched:nil,sameSecond:false,last:false)
+                }
+            }
+            for dark in [true,false] {
+                try render(reading,width:320,dark:dark,name:"requests",t:t)
+            }
+        }
+    }
+
+    @available(iOS 16, *)
     @MainActor private func render<V: View>(_ content: V, width: CGFloat, dark: Bool, name: String, t: InspectorText) throws {
         let style: UIUserInterfaceStyle = dark ? .dark : .light
         let view = content.padding(.horizontal,24).padding(.vertical,20)

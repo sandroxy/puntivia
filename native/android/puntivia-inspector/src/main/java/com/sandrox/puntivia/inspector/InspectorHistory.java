@@ -64,7 +64,9 @@ final class InspectorHistory implements AutoCloseable {
         InspectorHistoryQuery query = new InspectorHistoryQuery(this, task, title,request,requests);
         readers.removeIf(reader -> reader.get() == null);
         readers.add(new java.lang.ref.WeakReference<>(query));
-        query.reload();
+        // History home is constructed with the map. Defer its projection until the first visit.
+        if (query.home) query.loading=false;
+        else query.reload();
         return query;
     }
     void clear() {
@@ -77,15 +79,20 @@ final class InspectorHistory implements AutoCloseable {
         perform(db -> db.clear());
     }
     void read(InspectorHistoryQuery query,InspectorHistoryFilter filter,int offset,boolean metadataOnly) {
+        read(query,filter,offset,metadataOnly,0);
+    }
+    void read(InspectorHistoryQuery query,InspectorHistoryFilter filter,int offset,boolean metadataOnly,int requestOffset) {
         if(closed)return;
         if(metadataOnly&&query.polling)return;
+        Integer directoryOffset = query.home ? requestOffset : null;
+        InspectorRequestReading previous = query.page.reading;
         query.polling=metadataOnly;
         long token=++query.revision;
         if(!metadataOnly){query.loading=true;main.post(() -> { if (!closed) changed.run(); });}
         worker.execute(()->{
             try{
                 if(database==null)database=new InspectorHistoryDatabase(file);
-                InspectorHistoryDatabase.Page page=database.read(filter,50,offset,System.currentTimeMillis(),metadataOnly);
+                InspectorHistoryDatabase.Page page=database.read(filter,50,offset,System.currentTimeMillis(),metadataOnly,directoryOffset,previous);
                 main.post(()->{
                     if(closed||query.revision!=token)return;
                     query.polling=false;
@@ -95,11 +102,12 @@ final class InspectorHistory implements AutoCloseable {
                     if(metadataOnly){
                         query.newer=page.newer;
                         query.snapshotExpired=!query.requests && page.retentionRevision!=query.page.retentionRevision;
-                        query.changed=(query.requests&&page.journalRevision!=query.page.journalRevision)||page.newer>0;
+                        query.changed=(query.requests&&page.journalRevision!=query.page.journalRevision)
+                                || (previous != null && previous.revision()!=page.journalRevision) || page.newer>0;
                     }
                     else{
                         query.accept(filter,page,offset);
-                        if(query.offset>0&&query.offset>=query.filteredCount()){query.jump(Math.max(0,(query.filteredCount()-1)/50));return;}
+                        if(query.offset>0&&query.offset>=query.filteredCount()){query.repairOffset();return;}
                     }
                     changed.run();
                 });

@@ -65,10 +65,12 @@ private final class InspectorHistoryWorker: @unchecked Sendable {
         readers.forEach { $0.value?.resetPage() }
         perform { try $0.clear() }
     }
-    func read(filter: InspectorHistoryFilter,offset: Int,metadataOnly: Bool,completion: @escaping (Result<InspectorHistoryDatabase.Page,Error>) -> Void) {
+    func read(filter: InspectorHistoryFilter,offset: Int,metadataOnly: Bool,requestOffset: Int?,
+              previous: InspectorRequestReading?,completion: @escaping (Result<InspectorHistoryDatabase.Page,Error>) -> Void) {
         guard !closed else { return }; let worker = worker
         worker.queue.async { [weak self] in
-            let result = Result { try worker.open().read(filter: filter,offset: offset,now: Self.now(),metadataOnly: metadataOnly) }
+            let result = Result { try worker.open().read(filter: filter,offset: offset,now: Self.now(),metadataOnly: metadataOnly,
+                                                      requestOffset: requestOffset,previous: previous) }
             DispatchQueue.main.async { guard let self, !self.closed else { return }; completion(result) }
         }
     }

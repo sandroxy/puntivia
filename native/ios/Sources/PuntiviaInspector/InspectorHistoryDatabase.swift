@@ -33,6 +33,7 @@ final class InspectorHistoryDatabase {
         let bytes: Int
         var ceiling: Int64 = 0, earliest: Int64 = 0, latest: Int64 = 0
         var newer = 0
+        var reading: InspectorRequestReading?
         var distribution: ObservationDistribution?
         var selectionExpired=false
         var retentionRevision:Int64=0
@@ -239,9 +240,10 @@ final class InspectorHistoryDatabase {
     func read(category: String?, limit: Int, offset: Int = 0, now: Int64, task: String? = nil) throws -> Page {
         try read(filter: InspectorHistoryFilter(category: category, task: task), limit: limit, offset: offset, now: now)
     }
-    func read(filter: InspectorHistoryFilter, limit: Int = 50, offset: Int = 0, now: Int64, metadataOnly: Bool = false) throws -> Page {
+    func read(filter: InspectorHistoryFilter, limit: Int = 50, offset: Int = 0, now: Int64, metadataOnly: Bool = false,
+              requestOffset: Int? = nil, previous: InspectorRequestReading? = nil) throws -> Page {
         if needsPruning(now: now) { try transaction { try prune(now: now) } }
-        if filter.requests { try expireJournal("requests", now: now) }
+        if filter.requests || (requestOffset != nil && !metadataOnly) { try expireJournal("requests", now: now) }
         let table = filter.requests ? "requests" : "observations"
         let ceiling = try filter.ceiling ?? Int64(scalar("SELECT COALESCE(MAX(rowid),0) FROM \(table)"))
         var clauses = [String](), bindings = [String]()
@@ -314,8 +316,102 @@ final class InspectorHistoryDatabase {
             }
             guard code == SQLITE_DONE else { throw failure(code) }
         }
-        return Page(records: records,counts: counts,bytes: bytes,ceiling: ceiling,earliest: earliest,latest: latest,newer: newer,distribution: distribution,selectionExpired:selectionExpired,retentionRevision:retentionRevision,journalRevision: journalRevision)
+        var reading: InspectorRequestReading?
+        if let requestOffset, !metadataOnly {
+            var latestReport = records.first
+            if offset > 0 {
+                let q = try query("SELECT payload FROM observations WHERE \(predicate) AND rowid<=\(ceiling) ORDER BY received DESC,id DESC LIMIT 1")
+                defer { sqlite3_finalize(q) }
+                code = sqlite3_step(q)
+                if code == SQLITE_ROW {
+                    latestReport = try JSONDecoder().decode(InspectorHistoryRecord.self,from: Data(String(cString: sqlite3_column_text(q,0)).utf8))
+                } else if code != SQLITE_DONE { throw failure(code) }
+            }
+            reading = try requestReading(filter, predicate: predicate, bindings: bindings, ceiling: ceiling,
+                                         limit: min(50,max(1,limit)), requested: requestOffset, now: now,
+                                         previous: filter.ceiling == nil ? nil : previous, latest: latestReport)
+        }
+        return Page(records: records,counts: counts,bytes: bytes,ceiling: ceiling,earliest: earliest,latest: latest,newer: newer,reading: reading,distribution: distribution,selectionExpired:selectionExpired,retentionRevision:retentionRevision,journalRevision: journalRevision)
     }
+
+    private func requestReading(_ f: InspectorHistoryFilter, predicate: String, bindings: [String],
+                                ceiling: Int64, limit: Int, requested: Int, now: Int64,
+                                previous: InspectorRequestReading?, latest: InspectorHistoryRecord?) throws -> InspectorRequestReading {
+        let decoder = JSONDecoder()
+        func read(_ sql: String, _ args: [String], _ each: (OpaquePointer) throws -> Void) throws {
+            let q = try statement(sql)
+            defer { sqlite3_finalize(q) }
+            for (index, arg) in args.enumerated() { sqlite3_bind_text(q,Int32(index+1),arg,-1,transient) }
+            var code = sqlite3_step(q)
+            while code == SQLITE_ROW { try each(q); code = sqlite3_step(q) }
+            guard code == SQLITE_DONE else { throw failure(code) }
+        }
+        func decode(_ q: OpaquePointer, _ i: Int32) throws -> InspectorHistoryRecord {
+            try decoder.decode(InspectorHistoryRecord.self,from: Data(bytes: sqlite3_column_blob(q,i),count: Int(sqlite3_column_bytes(q,i))))
+        }
+        var directory = previous?.directory ?? InspectorRequestReading.Directory(revision: journalRevision)
+        if previous == nil {
+            let lower = f.from ?? Int64.min
+            try read("""
+                SELECT id,received,CASE WHEN category IN ('waiting','active') OR received<? THEN payload END
+                FROM requests ORDER BY received DESC,id DESC
+                """,[String(lower)]) { q in
+                let id = String(cString:sqlite3_column_text(q,0)), start = sqlite3_column_int64(q,1)
+                directory.ordered.append(id)
+                if let until = f.until, start >= until { directory.outside.insert(id) }
+                if sqlite3_column_type(q,2) != SQLITE_NULL {
+                    let r = try decode(q,2)
+                    let end = r.fields["endedAtMs"].flatMap(Int64.init)
+                    if end == nil { directory.open[id] = r }
+                    if start < lower {
+                        if let end { if end < lower { directory.outside.insert(id) } }
+                        else if r.fields["session"] != InspectorHistory.session || now < lower { directory.outside.insert(id) }
+                    }
+                }
+            }
+        }
+        let byReport = f.category != nil || f.source != nil || f.outcome != nil || f.focus != nil
+        let narrowed = byReport || f.from != nil || f.until != nil
+        var matches = [String: Int]()
+        if narrowed {
+            try read("""
+                SELECT request,COUNT(*) FROM observation_requests WHERE observation IN
+                (SELECT id FROM observations WHERE \(predicate) AND rowid<=\(ceiling)) GROUP BY request
+                """,bindings) { q in
+                matches[String(cString: sqlite3_column_text(q,0))] = Int(sqlite3_column_int64(q,1))
+            }
+        }
+        // Receipts are direct evidence even when the process never wrote an end time.
+        let ids = directory.ordered.filter { matches[$0] != nil || (!byReport && !directory.outside.contains($0)) }
+        let offset = min(requested,max(0,ids.count-1)/limit*limit)
+        var result = InspectorRequestReading(matches: matches, narrowed: narrowed, total: ids.count, offset: offset,
+                                             latest: latest, directory: directory, retention: retentionRevision)
+        guard !ids.isEmpty else { return result }
+        let slice = Array(ids.dropFirst(offset).prefix(limit))
+        let slots = Array(repeating: "?",count: slice.count).joined(separator: ",")
+        try read("SELECT id,payload FROM requests WHERE id IN (\(slots)) ORDER BY received DESC,id DESC",slice) { q in
+            let key = String(cString:sqlite3_column_text(q,0))
+            result.rows.append(try directory.open[key] ?? decode(q,1))
+        }
+        for request in result.rows {
+            if let previous, previous.retention == retentionRevision, let card = previous.cards[request.id] {
+                result.cards[request.id] = card
+                continue
+            }
+            // All retained observations, even when only one of them matched the chart.
+            var reader = try InspectorTrack.Reader(capacity: limits.count)
+            var path = [InspectorTrack.Vertex]()
+            try read("""
+                SELECT o.payload FROM observations o JOIN observation_requests r ON r.observation=o.id
+                WHERE r.request=? AND o.rowid<=? ORDER BY o.rowid
+                """,[request.id,String(ceiling)]) { q in
+                _ = try reader.append(decode(q,0),to: &path)
+            }
+            result.cards[request.id] = .init(request,reader: reader,path: path)
+        }
+        return result
+    }
+
     func saveRequests(_ requests: [InspectorHistoryRecord], events: [InspectorHistoryRecord], now: Int64) throws {
         try transaction {
             let encoder = JSONEncoder()

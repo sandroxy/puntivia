@@ -5,6 +5,8 @@ import SwiftUI
     private unowned let source: InspectorHistory
     let task: String?, taskTitle: String?, request: String?
     let requests: Bool
+    let home: Bool
+    @Published var byRequest: Bool
     var persistent: Bool { source.persistent }
     @Published private(set) var page = InspectorHistoryDatabase.Page(records: [], counts: [:], bytes: 0)
     @Published private(set) var error: String?
@@ -27,8 +29,14 @@ import SwiftUI
     func suspend() { visible = false }
     var category: String? { scope.category }
     var filteredCount: Int { category.map { page.counts[$0] ?? 0 } ?? page.total }
-    var pageCount: Int { max(1, (filteredCount + 49) / 50) }
+    var listOffset: Int { byRequest ? page.reading?.offset ?? 0 : offset }
+    var pageCount: Int {
+        let count = byRequest ? page.reading?.total ?? 0 : filteredCount
+        return max(1, (count + 49) / 50)
+    }
     init(source: InspectorHistory, task: String?, title: String?, request: String? = nil, requests: Bool = false) {
+        home = !requests && task == nil && request == nil
+        byRequest = home
         self.source = source
         self.task = task
         taskTitle = title
@@ -52,10 +60,11 @@ import SwiftUI
         next.focus = selection
         load(next,offset: 0)
     }
-    func movePage(_ step: Int) { jump(offset / 50 + step) }
+    func movePage(_ step: Int) { jump(listOffset / 50 + step) }
     func jump(_ page: Int) {
         guard !loading else { return }
-        load(scope, offset: max(0, min(pageCount - 1, page)) * 50)
+        let start = max(0, min(pageCount - 1, page)) * 50
+        load(scope, offset: byRequest ? offset : start, requestOffset: byRequest ? start : self.page.reading?.offset ?? 0)
     }
     func resetPage() {
         offset = 0
@@ -65,19 +74,20 @@ import SwiftUI
         guard task == nil && request == nil else { return }
         source.clear()
     }
-    func reload() { if scope.ceiling == nil || page.total == 0 { refresh() } else { load(scope, offset: offset) } }
+    func reload() { if scope.ceiling == nil || page.total == 0 { refresh() } else { load(scope, offset: offset, requestOffset: page.reading?.offset ?? 0) } }
     func refresh() { apply(scope) }
     func poll() {
         guard visible, !loading, scope.ceiling != nil else { return }
         load(scope, offset: offset, metadataOnly: true)
     }
-    private func load(_ filter: InspectorHistoryFilter, offset: Int, metadataOnly: Bool = false) {
+    private func load(_ filter: InspectorHistoryFilter, offset: Int, metadataOnly: Bool = false, requestOffset: Int = 0) {
         if metadataOnly && polling { return }
         polling = metadataOnly
         revision += 1
         let token = revision
         if !metadataOnly { loading = true }
-        source.read(filter: filter, offset: offset, metadataOnly: metadataOnly) { [weak self] result in
+        source.read(filter: filter, offset: offset, metadataOnly: metadataOnly,
+                    requestOffset: home ? requestOffset : nil, previous: page.reading) { [weak self] result in
             guard let self, self.revision == token else { return }
             self.polling = false
             switch result {
@@ -87,7 +97,8 @@ import SwiftUI
                 if self.error != issue { self.error = issue }
                 if metadataOnly {
                     let expired = !self.requests && page.retentionRevision != self.page.retentionRevision
-                    let changed = (self.requests && page.journalRevision != self.page.journalRevision) || page.newer > 0
+                    let journal = self.page.reading?.directory.revision ?? self.page.journalRevision
+                    let changed = ((self.requests || self.home) && page.journalRevision != journal) || page.newer > 0
                     if self.snapshotExpired != expired { self.snapshotExpired = expired }
                     if self.newer != page.newer { self.newer = page.newer }
                     if self.changed != changed { self.changed = changed }
@@ -101,7 +112,7 @@ import SwiftUI
                     self.changed = false
                     self.loading = false
                     self.readingRevision += 1
-                    if offset > 0 && offset >= self.filteredCount { self.jump(max(0, (self.filteredCount - 1) / 50)) }
+                    if offset > 0 && offset >= self.filteredCount { self.load(self.scope,offset: max(0,self.filteredCount-1)/50*50,requestOffset: page.reading?.offset ?? 0) }
                 }
             case .failure(let error):
                 self.loading = false
