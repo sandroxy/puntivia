@@ -117,6 +117,32 @@ import PuntiviaLocation
     private let palette: InspectorPalette
     private var comparison: InspectorTrackComparison?
     private var mode = 0
+    private var rangeBar: InspectorPeriodBar?
+
+    struct LocalReading {
+        let track: InspectorTrack
+        let scope: InspectorReviewScope
+        let reading: InspectorReviewMark.Position
+        let speed: Int
+        let following: Bool
+    }
+
+    var currentReading: InspectorReviewMark? {
+        guard timer == nil, mode != 2 else { return nil }
+        return mode == 1 ? analysis.mark : .replay(track,at:index,frame:estimated ? at : nil)
+    }
+
+    func checkpoint() -> LocalReading? {
+        guard let focus = currentReading?.resolve(in:track) else { return nil }
+        let reading = InspectorReviewMark.Position(point:index,frame:estimated ? at : nil,focus:focus.focus)
+        return .init(track:track,scope:reviewScope,reading:reading,speed:speed,following:following)
+    }
+
+    func rangeFailure(_ issue: Error? = nil) {
+        let alert = UIAlertController(title:t("track_review"),message:issue.map(reason) ?? t("review_no_match"),preferredStyle:.alert)
+        alert.addAction(.init(title:t("close"),style:.default))
+        present(alert,animated:true)
+    }
     private lazy var analysis = InspectorTrackAnalysis(track:track,duration:player.durationMs,t:t)
     private let stamp = UILabel(), length = UILabel(), clock = UILabel(), distance = UILabel()
     private let readout: InspectorTrackReadout
@@ -142,7 +168,7 @@ import PuntiviaLocation
         reviewScope = scope
         self.start = start
         if let id = scope.savedID { markContext = .init(.init(owner,.init(id:id,recording:false))) }
-        else if let id = track.recording?.id, !scope.local { markContext = .init(.init(owner,.init(id:id,recording:true))) }
+        else if let id = track.recording?.id, !scope.local || track.recording?.period != nil { markContext = .init(.init(owner,.init(id:id,recording:true))) }
         else if let request { markContext = .init(owner,request:request) }
         else { markContext = nil }
         player = playback
@@ -179,15 +205,29 @@ import PuntiviaLocation
         traitCollection.userInterfaceStyle == .dark ? .lightContent : .darkContent
     }
     /// The recording owns the map and consent observer for the full presentation.
-    func attach(to summary: InspectorRecordingScreen, on map: InspectorTrackMap) {
+    func attach(to summary: InspectorRecordingScreen, on map: InspectorTrackMap, replacing prior: LocalReading? = nil) {
         self.summary = summary
         summary.addChild(self)
         view.frame = summary.view.bounds
         view.autoresizingMask = [.flexibleWidth,.flexibleHeight]
         summary.view.addSubview(view)
+        if let (data,selection) = summary.returnPeriod, let selection,
+           let key = InspectorPeriodKey(data.periods[selection]) {
+            let bar = InspectorPeriodBar(parent:self,data:data,index:selection,period:key,local:reviewScope.local,t:t)
+            rangeBar = bar
+            bar.activate = { [weak self] in
+                guard let self else { return }
+                self.pause()
+                self.summary?.compareInterval(self)
+            }
+        }
         configure(shared:map)
         didMove(toParent:summary)
-        if let ruler { summary.transition(view,panel:face,ruler,received:track.reports[track.stops[index].report].received) }
+        if let prior {
+            speed = prior.speed
+            updateSpeed()
+            if reviewScope.local && prior.following { follow(true) }
+        } else if let ruler { summary.transition(view,panel:face,ruler,received:track.reports[track.stops[index].report].received) }
     }
 
     func detach() {
@@ -293,6 +333,7 @@ import PuntiviaLocation
         analysis.chooseMetric = { [weak self] in self?.chooseMetric() }
         analysis.inspect = { [weak self] direct in self?.comparisonDetails(direct:direct) }
         panel.addSubview(analysis)
+        if let rangeBar { panel.addSubview(rangeBar) }
         for label in [length,distance] { label.textAlignment = .right }
         stamp.textColor = .pvEtch
         stamp.font = InspectorStyle.text(12,.semibold)
@@ -325,13 +366,14 @@ import PuntiviaLocation
         }
         let wide = safe.width > safe.height && safe.width >= 550
         let panelWidth = wide ? min(395,max(300,safe.width/2)) : safe.width-20
-        let panelHeight = min(282,safe.height-16)
+        let extra = rangeBar?.height(width:panelWidth-32) ?? 0
+        let panelHeight = extra == 0 ? min(282,safe.height-16) : min(282+extra,max(200,safe.height-190))
         let base = CGRect(x: wide ? safe.maxX-panelWidth-10 : safe.minX+10,
                           y: wide ? safe.minY+8 : safe.maxY-panelHeight-8,
                           width: panelWidth,height: wide ? safe.height-16 : panelHeight)
         face.frame = base
         panel.frame = base
-        panel.contentSize = CGSize(width: panelWidth,height: 282)
+        panel.contentSize = CGSize(width: panelWidth,height: 282+extra)
         canvas.frame = CGRect(x: safe.minX,y: safe.minY,width: wide ? base.minX-safe.minX-10 : safe.width,
                               height: wide ? safe.height : base.minY-safe.minY)
         let width = canvas.bounds.width
@@ -345,7 +387,8 @@ import PuntiviaLocation
             follow: target.frame.offsetBy(dx: canvas.frame.minX, dy: canvas.frame.minY), landscape: wide))
         surface.frame = view.bounds
         mapError.frame = canvas.bounds.insetBy(dx: 18,dy: max(0,(canvas.bounds.height-100)/2))
-        let w = panelWidth-32, top = max(0,(base.height-282)/2)
+        let w = panelWidth-32, top = extra+max(0,(base.height-282-extra)/2)
+        rangeBar?.frame = CGRect(x:16,y:top-extra,width:w,height:extra)
         analysis.frame = CGRect(x:16,y:top+14,width:w,height:254)
         comparison?.frame = analysis.frame
         let right = min(w*0.35,max(76,length.intrinsicContentSize.width))
@@ -400,6 +443,7 @@ import PuntiviaLocation
         }
         let prior = mode
         mode = destination
+        rangeBar?.showAction(mode != 2)
         configureMode(mode)
         for item in [stamp,length,clock,distance,info,previous,play,nextPoint,rate,ruler,readout] as [UIView] {
             item.isHidden = mode != 0

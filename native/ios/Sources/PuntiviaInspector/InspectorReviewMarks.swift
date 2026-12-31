@@ -76,7 +76,8 @@ struct InspectorMarkEditing: PreferenceKey {
                     }.buttonStyle(InspectorPressStyle()).accessibilityIdentifier("puntivia.reviewMarkRemove")
                 }
             } else if loaded {
-                let add = mark.first == mark.last || mark.frame != nil ? "review_add" : "review_pair"
+                let add = mark.reading == .period ? "review_mark_interval" :
+                    mark.first == mark.last || mark.frame != nil ? "review_add" : "review_pair"
                 let key = archiving ? "review_archive" : existing != nil ? "review_rename" : previous != nil ? "review_edit" : add
                 Button {
                     name = previous?.name ?? ""
@@ -163,23 +164,42 @@ struct InspectorMarkEditing: PreferenceKey {
     let track: InspectorTrack
     let close: () -> Void
     let open: (InspectorReviewMark.Position) -> Void
+    var capture: InspectorRecording.Capture?
+    var openPeriod: ((InspectorBackgroundSnapshot,Int,InspectorTrack?,InspectorReviewMark.Position?) -> Void)?
+    @State private var intervals: InspectorMarkedPeriods?
     @State private var items: [InspectorReviewMark] = []
     @State private var selection: UUID?
     @State private var error: String?
     private var t: InspectorText { context.t }
 
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
     var body: some View {
-        InspectorSheet(t:t,title:t("review_marks"),close:close,tallReading:true) {
-            if let error {
-                Text(error).foregroundColor(UI.color(.pvBad))
-                Button(t("retry"),action:load)
-            } else {
-                LazyVStack(alignment:.leading,spacing:0) {
-                    ForEach(items) { item in
-                        InspectorMarkRow(context:context,track:track,item:item,expanded:selection == item.id,
-                                         toggle:{ selection = selection == item.id ? nil : item.id },
-                                         changed:load,open:open)
-                        if item.id != items.last?.id { UI.rule }
+        ScrollViewReader { proxy in
+            InspectorSheet(t:t,title:t("review_marks"),close:close,tallReading:true) {
+                if let error {
+                    Text(error).foregroundColor(UI.color(.pvBad))
+                    Button(t("retry"),action:load)
+                } else {
+                    LazyVStack(alignment:.leading,spacing:0) {
+                        ForEach(items) { item in
+                            InspectorMarkRow(context:context,track:intervals?.track(item) ?? track,item:item,
+                                             intervals:intervals,expanded:selection == item.id,
+                                             toggle:{ selection = selection == item.id ? nil : item.id },
+                                             changed:load,open:open,openPeriod:openPeriod)
+                                .id(item.id)
+                            if item.id != items.last?.id { UI.rule }
+                        }
+                    }
+                }
+            }
+            .onChange(of:selection) { selected in
+                guard let selected, items.first(where:{ $0.id == selected })?.period != nil else { return }
+                // Keep the origin and its actions together when a late row grows the sheet.
+                DispatchQueue.main.async {
+                    guard selection == selected else { return }
+                    withAnimation(reduced ? nil : .easeInOut(duration:0.35)) {
+                        proxy.scrollTo(selected,anchor:.top)
                     }
                 }
             }
@@ -188,11 +208,18 @@ struct InspectorMarkEditing: PreferenceKey {
 
     private func load() {
         guard context.runtime.hasConsent else { return }
-        context.archive.access({ try $0.marks(context.target) }) { result in
+        context.archive.access({ db in
+            let marks = try db.marks(context.target)
+            let periods = try capture.flatMap { source in
+                marks.contains(where:{ $0.period != nil }) ? try InspectorMarkedPeriods(db,source,marks:marks) : nil
+            }
+            return (marks, periods)
+        }) { result in
             guard context.runtime.hasConsent else { return }
             switch result {
             case .failure(let issue): error = issue.localizedDescription
-            case .success(let marks):
+            case .success(let (marks,periods)):
+                intervals = periods
                 error = nil
                 items = marks
                 if marks.isEmpty { close() }
@@ -206,9 +233,11 @@ struct InspectorMarkEditing: PreferenceKey {
     let context: InspectorReviewContext
     let track: InspectorTrack
     let item: InspectorReviewMark
+    let intervals: InspectorMarkedPeriods?
     let expanded: Bool
     let toggle, changed: () -> Void
     let open: (InspectorReviewMark.Position) -> Void
+    let openPeriod: ((InspectorBackgroundSnapshot,Int,InspectorTrack?,InspectorReviewMark.Position?) -> Void)?
     @Environment(\.accessibilityReduceMotion) private var reduced
     private var t: InspectorText { context.t }
     private var label: String {
@@ -254,13 +283,21 @@ struct InspectorMarkEditing: PreferenceKey {
         return text+"  ·  "+t(receipt ? "track_receipt_clock" : "track_sample_clock")+" "+stamp
     }
 
+    private func fullNumbers(_ period: InspectorPeriodKey) -> String {
+        let a = period.range.lowerBound+item.first, b = period.range.lowerBound+item.last
+        return a == b ? "#\(a)" : "#\(a) → #\(b)"
+    }
+
     private var identifier: String {
         let key = "puntivia.reviewMarkRow.\(item.first).\(item.last).\(item.reading.rawValue)"
-        return item.frame.map { key+".\($0)" } ?? key
+        let reading = item.frame.map { key+".\($0)" } ?? key
+        return intervals?.index(item).map { reading+".interval.\($0)" } ?? reading
     }
 
     var body: some View {
         let position = item.resolve(in:track)
+        let index = intervals?.index(item)
+        let periodOnly = item.reading == .period && index != nil
         VStack(alignment:.leading,spacing:0) {
             Button(action:toggle) {
                 VStack(alignment:.leading,spacing:5) {
@@ -277,7 +314,20 @@ struct InspectorMarkEditing: PreferenceKey {
                             .font(.system(size:13,weight:.medium)).foregroundColor(UI.color(.pvSub))
                     }
                     if !item.name.isEmpty { Text(label).font(UI.font(13,.medium)).foregroundColor(UI.color(.pvEtch)) }
-                    if let position {
+                    if let intervals, let index, let period = item.period, periodOnly || position != nil {
+                        Text(period.caption(t)).font(UI.font(13,.semibold)).foregroundColor(UI.color(.pvEtch))
+                            .multilineTextAlignment(.leading)
+                        Text(t("review_receipt_axis")).font(UI.font(12)).foregroundColor(UI.color(.pvSub))
+                        InspectorBackgroundDistribution.Framed(data:intervals.data,index:index,
+                            focus:periodOnly ? nil : item.span,expanded:expanded)
+                        if periodOnly {
+                            Text(String(format:t("review_period_count"),period.range.count))
+                                .font(UI.font(13)).foregroundColor(UI.color(.pvSub))
+                        } else if let position {
+                            Text(summary(position)).font(UI.font(13)).foregroundColor(UI.color(.pvSub))
+                                .multilineTextAlignment(.leading)
+                        }
+                    } else if let position {
                         Text(summary(position)).font(UI.font(13)).foregroundColor(UI.color(.pvSub)).multilineTextAlignment(.leading)
                         InspectorReportFlow(reports:track.reports,focus:item.span,pose:expanded ? 1 : 0,marked:true)
                             .animation(reduced ? nil : .easeOut(duration:0.44),value:expanded)
@@ -285,17 +335,44 @@ struct InspectorMarkEditing: PreferenceKey {
                 }.padding(.top,14).padding(.bottom,4).contentShape(Rectangle())
             }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier(identifier)
             if expanded {
-                if let position {
+                if let period = item.period, position != nil {
+                    Text(t("review_local_order")+"  ·  "+t("review_full_number")+" "+fullNumbers(period))
+                        .font(UI.font(12,.medium)).foregroundColor(UI.color(.pvSub)).padding(.top,8)
+                    InspectorIntervalReports(reports:track.reports,span:item.span)
+                }
+                if position != nil {
                     Text(item.evidence(track.reports,t)).font(UI.font(13,.medium)).foregroundColor(UI.color(.pvSub))
                         .fixedSize(horizontal:false,vertical:true).padding(.bottom,12)
                         .accessibilityIdentifier("puntivia.reviewMarkSpan")
-                    Button { if context.runtime.hasConsent { open(position) } } label: {
-                        UI.primary(t("review_open"))
+                }
+                if position != nil || periodOnly {
+                    Button {
+                        guard context.runtime.hasConsent else { return }
+                        if let index, let intervals {
+                            openPeriod?(intervals.data,index,periodOnly ? nil : track,position)
+                        } else if let position { open(position) }
+                    } label: {
+                        UI.primary(t(periodOnly ? "review_open_interval" : "review_open"))
                     }.buttonStyle(InspectorPressStyle()).accessibilityIdentifier("puntivia.reviewMarkOpen")
                 }
                 InspectorMarkEditor(context:.init(context),mark:item,existing:item,changed:changed).padding(.vertical,10)
             }
         }.monospacedDigit()
+    }
+}
+
+private struct InspectorIntervalReports: View {
+    let reports: InspectorTrackReports
+    let span: ClosedRange<Int>
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var opened = false
+
+    var body: some View {
+        InspectorReportFlow(reports:reports,focus:span,pose:opened ? 1 : 0,marked:true)
+            .onAppear {
+                if reduced { opened = true }
+                else { withAnimation(.easeOut(duration:0.4).delay(0.24)) { opened = true } }
+            }
     }
 }
 

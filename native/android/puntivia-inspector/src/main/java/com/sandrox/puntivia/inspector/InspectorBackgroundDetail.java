@@ -44,6 +44,13 @@ final class InspectorBackgroundDetail {
         final String id;
         final InspectorBackgroundSnapshot data;
         final int selected;
+        InspectorTrackPlayer.Session localPlayback;
+
+        Reading(InspectorBackgroundSnapshot data,int selected) {
+            this.id=data.id;
+            this.data=data;
+            this.selected=selected;
+        }
 
         Reading(InspectorBackgroundDetail page) {
             id = page.id;
@@ -342,6 +349,7 @@ final class InspectorBackgroundDetail {
         fact(pv_background_longest_gap, part.longest);
         fact(pv_background_first_wait, part.firstWait);
         fact(pv_background_last_wait, part.lastWait);
+        if (archive!=null && selected>=0) InspectorMarkEditor.interval(host,summary,data,selected);
         if (part.count() > 0) investigations(part);
         else if (!data.complete) note(pv_background_no_retained);
     }

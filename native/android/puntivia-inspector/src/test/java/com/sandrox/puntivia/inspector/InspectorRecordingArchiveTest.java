@@ -129,6 +129,93 @@ public final class InspectorRecordingArchiveTest {
         }
     }
 
+    @Test public void anIntervalFrameCannotSwitchClocksEvenWithEqualTimestamps() throws Exception {
+        try (var db=new InspectorRecordingArchive(null,MAX_BYTES)) {
+            var opening=new InspectorHistoryDatabase.Record("r",500,"open",
+                    Map.of("continueInBackground","true"),Map.of(),Map.of());
+            var events=new ArrayList<Event>();
+            events.add(new Event(Kind.OPEN,500,0,opening,false));
+            events.add(report(1,"fixAccepted","a"));
+            events.add(new Event(Kind.ENTER_BACKGROUND,1500,1000,null,false));
+            for(int i=2;i<=3;i++) {
+                var row=report(i,"fixAccepted","a").row;
+                var fields=new HashMap<>(row.fields);
+                fields.put("sampledAtMs",Long.toString(row.receivedAtMs));
+                var timed=new InspectorHistoryDatabase.Record(row.id,row.receivedAtMs,row.outcome,fields,row.arguments,row.actual);
+                events.add(new Event(Kind.REPORT,row.receivedAtMs,row.receivedAtMs-500,timed,false));
+            }
+            events.add(new Event(Kind.END,3600,3100,null,false));
+            db.append("walk",events);
+            var capture=db.read("walk");
+            var full=capture.review(db);
+            var local=capture.review(db,capture.distribution(db).periods.get(1));
+            assertTrue(full.receiptTimeline);
+            assertFalse(local.receiptTimeline);
+            var frame=InspectorReviewMark.replay(local,0,500);
+            assertNotNull(frame.resolve(local));
+            assertNull(frame.inRecording(local,full));
+            assertEquals(1,InspectorReviewMark.replay(local,0,-1).inRecording(local,full).point);
+        }
+    }
+
+    @Test public void intervalMarksStayWithinTheirSealedRecording() throws Exception {
+        try (InspectorRecordingArchive db=new InspectorRecordingArchive(null,MAX_BYTES)) {
+            var opening=new InspectorHistoryDatabase.Record("r",500,"open",
+                    Map.of("continueInBackground","true"),Map.of(),Map.of());
+            db.append("walk",Arrays.asList(new Event(Kind.OPEN,500,0,opening,false),
+                    report(1,"fixAccepted","a"),report(2,"fixAccepted","a"),
+                    new Event(Kind.ENTER_BACKGROUND,2500,2000,null,false),
+                    report(3,"fixAccepted","a"),report(4,"sampleOutOfOrder","a"),
+                    report(5,"fixAccepted","a"),new Event(Kind.RETURN_FOREGROUND,6000,5500,null,false),
+                    report(6,"fixAccepted","a"),new Event(Kind.ENTER_BACKGROUND,6500,6000,null,false),
+                    new Event(Kind.RETURN_FOREGROUND,10500,10000,null,false),
+                    report(11,"fixAccepted","a"),new Event(Kind.END,11500,11000,null,false)));
+            var target=new InspectorReviewMark.Target("walk",true);
+            var capture=db.read("walk");
+            var data=capture.distribution(db);
+            var full=capture.review(db);
+            var front=capture.review(db,data.periods.get(0));
+            var local=capture.review(db,data.periods.get(1));
+            var focus=new InspectorTrackProfile.Focus(local);
+            focus.compare(InspectorTrackProfile.Filter.ALL,1);
+            var pair=InspectorReviewMark.analysis(focus);
+            assertEquals(1,pair.first);
+            assertEquals(3,pair.last);
+            assertNull(pair.resolve(full));
+            assertNull(pair.resolve(front));
+            assertEquals(3,pair.inRecording(local,full).point);
+            var frame=InspectorReviewMark.replay(local,0,500);
+            assertEquals(2500,frame.inRecording(local,full).frame);
+            var gap=InspectorReviewMark.interval(data,3);
+            assertNotNull(gap);
+            assertEquals(0,gap.period.limit-gap.period.first);
+            assertNull(gap.resolve(full));
+            var all=List.of(pair,frame,gap,InspectorReviewMark.interval(data,1),
+                    InspectorReviewMark.replay(full,0,-1),InspectorReviewMark.replay(front,0,-1),
+                    InspectorReviewMark.replay(local,0,-1),InspectorReviewMark.replay(full,2,-1));
+            for(var item:all) db.marks.edit(target,item,null,"",null);
+            var items=db.marks.read(target);
+            assertEquals(all.size(),items.size());
+            assertEquals(2,items.get(2).receiptOffset());
+            assertEquals(InspectorReviewMark.Reading.PERIOD,items.get(2).reading);
+            assertTrue(gap.matches(items.get(items.size()-1)));
+            var directory=new InspectorMarkedPeriods(db,db.read("walk"),items);
+            for(var item:items) {
+                assertTrue(all.stream().anyMatch(item::matches));
+                if(item.period==null) assertNotNull(item.resolve(full));
+                else if(item.reading==InspectorReviewMark.Reading.PERIOD) assertTrue(directory.index(item)>=0);
+                else assertNotNull(item.resolve(directory.track(item)));
+            }
+            var wrong=new InspectorReviewMark("wrong",pair.reading,1,3,"id3","other",-1,"",pair.period);
+            assertNull(wrong.inRecording(local,full));
+            assertFalse(db.pins.pinned("walk",true));
+            db.marks.edit(target,gap,gap,null,null);
+            assertEquals(items.size()-1,db.marks.read(target).size());
+            db.delete("walk",13,null);
+            assertTrue(db.marks.read(target).isEmpty());
+        }
+    }
+
     @Test public void summaryIntervalsKeepReceiptOrderAndArchiveAddresses() throws Exception {
         try (InspectorRecordingArchive db=new InspectorRecordingArchive(null,MAX_BYTES)) {
             InspectorHistoryDatabase.Record opening=new InspectorHistoryDatabase.Record("r",500,"open",
@@ -184,6 +271,7 @@ public final class InspectorRecordingArchiveTest {
                     new Event(Kind.END,3000,2500,null,false)));
             InspectorBackgroundSnapshot reversed = db.read("reversed").distribution(db);
             assertFalse(reversed.ordered);
+            assertNull(InspectorReviewMark.interval(reversed,0));
             assertTrue(reversed.periods.isEmpty());
             assertNull(reversed.entire.longest);
             assertEquals(2,reversed.entire.accepted);
@@ -224,6 +312,8 @@ public final class InspectorRecordingArchiveTest {
             assertNull(legacy.backgroundDuration);
             assertEquals(InspectorBackgroundSnapshot.Phase.UNKNOWN,legacy.periods.get(0).phase);
             assertEquals(InspectorBackgroundSnapshot.Phase.AUTOMATIC_PAUSE,legacy.periods.get(1).phase);
+            assertNull(InspectorReviewMark.interval(legacy,0));
+            assertNull(InspectorReviewMark.interval(legacy,1));
             assertFalse(old.backgroundAllowed);
             assertTrue(old.backgroundSpans.isEmpty());
             assertEquals(1,old.pauseCount);

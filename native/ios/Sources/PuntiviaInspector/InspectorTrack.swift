@@ -228,7 +228,8 @@ struct InspectorTrack {
 
         // Rebuild within the selected receipts. A fix that was playable only with an outside
         // neighbour must remain a singleton. Map vertices still refer to the full summary.
-        func slice(_ span: Range<Int>, recording: InspectorRecordingIndex) throws -> InspectorTrack {
+        func slice(_ part: InspectorBackgroundSnapshot.Period, recording: InspectorRecordingIndex) throws -> InspectorTrack {
+            let span = part.range
             var reader = try Reader(capacity:capacity)
             reader.entries = Array(entries[span])
             let base = fixes.prefix { $0.report <= span.lowerBound }.count
@@ -238,7 +239,9 @@ struct InspectorTrack {
                 reader.fixes.append(Fix(coordinate:fix.coordinate, sampled:fix.sampled, report:fix.report-span.lowerBound,
                     received:fix.received, source:fix.source, building:fix.building, floor:fix.floor, accuracy:fix.accuracy, link:fix.link))
             }
-            return try reader.finish(recording:recording.slice(span,vertexBase:base))
+            var selection = recording.slice(span,vertexBase:base)
+            selection.period = InspectorPeriodKey(part)
+            return try reader.finish(recording:selection)
         }
 
         func finish(recording: InspectorRecordingIndex? = nil) throws -> InspectorTrack {

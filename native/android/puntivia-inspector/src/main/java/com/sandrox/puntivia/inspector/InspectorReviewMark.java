@@ -8,7 +8,7 @@ import static com.sandrox.puntivia.inspector.R.string.*;
 /** Receipt identity and ordinal must both agree, even across stops that share a playback time. */
 final class InspectorReviewMark {
     enum Reading {
-        REPLAY(pv_track_replay), SPACING(pv_track_pair), CHANGED(pv_track_pair), SAME(pv_track_pair),
+        PERIOD(pv_review_interval), REPLAY(pv_track_replay), SPACING(pv_track_pair), CHANGED(pv_track_pair), SAME(pv_track_pair),
         ACCURACY(pv_track_accuracy_info), SAMPLED(pv_track_sample_delta), RECEIVED(pv_track_receipt_delta),
         REPORTED(pv_track_reported_speed), BETWEEN(pv_track_between_speed), SOURCES(pv_track_sources),
         ISOLATED(pv_track_sources);
@@ -27,8 +27,15 @@ final class InspectorReviewMark {
     final Reading reading;
     // Only an interpolated frame has a clock. Its computed coordinates never become a receipt.
     final long frame;
+    final InspectorPeriodKey period;
 
     InspectorReviewMark(String id,Reading reading,int first,int last,String startID,String endID,long frame,String name) {
+        this(id,reading,first,last,startID,endID,frame,name,null);
+    }
+
+    InspectorReviewMark(String id,Reading reading,int first,int last,String startID,String endID,long frame,String name,
+                        InspectorPeriodKey period) {
+        this.period=period;
         this.id=id;
         this.reading=reading;
         this.first=first;
@@ -37,6 +44,21 @@ final class InspectorReviewMark {
         this.endID=endID;
         this.frame=frame;
         this.name=name;
+    }
+
+    // Order the directory by the full receipt sequence. A period starts just before its
+    // first receipt, even when the period itself has no receipts.
+    long receiptOffset() { return (period==null ? 0L : period.first)+Math.max(0L,(long)first-1); }
+
+    String readingKey() { return reading.name()+(period==null ? "" : "/"+period.key()); }
+
+    static InspectorReviewMark interval(InspectorBackgroundSnapshot data,int index) {
+        if(!data.complete || !data.ordered || index<0 || index>=data.periods.size()) return null;
+        InspectorPeriodKey key=InspectorPeriodKey.of(data.periods.get(index));
+        if(key==null) return null;
+        boolean empty=key.first==key.limit;
+        return new InspectorReviewMark(UUID.randomUUID().toString(),Reading.PERIOD,0,0,
+                empty ? "" : data.rows.get(key.first).id,empty ? "" : data.rows.get(key.limit-1).id,-1,"",key);
     }
 
     String evidence(InspectorViews u,InspectorTrackReports reports) {
@@ -54,14 +76,14 @@ final class InspectorReviewMark {
     }
 
     boolean matches(InspectorReviewMark other) {
-        return other!=null && reading==other.reading && first==other.first && last==other.last && frame==other.frame &&
+        return other!=null && java.util.Objects.equals(period,other.period) && reading==other.reading && first==other.first && last==other.last && frame==other.frame &&
                 startID.equals(other.startID) && endID.equals(other.endID);
     }
 
     private static InspectorReviewMark anchor(InspectorTrack track,Reading reading,int from,int to,long frame) {
         int a=track.stops.get(from).report,b=track.stops.get(to).report;
         return new InspectorReviewMark(UUID.randomUUID().toString(),reading,a,b,track.reports.at(a).id,
-                track.reports.at(b).id,frame,"");
+                track.reports.at(b).id,frame,"",track.recording==null ? null : track.recording.period);
     }
 
     static InspectorReviewMark replay(InspectorTrack track,int index,long frame) {
@@ -103,8 +125,27 @@ final class InspectorReviewMark {
         Position(int point,long frame,Focus focus) { this.point=point; this.frame=frame; this.focus=focus; }
     }
 
+    /** Rebase by receipt offset. An estimated frame additionally requires the original clock and times. */
+    Position inRecording(InspectorTrack local,InspectorTrack full) {
+        if(period==null || local.recording==null || full.recording==null || full.recording.period!=null ||
+                !local.recording.id.equals(full.recording.id) || period.limit>full.reports.all.last) return null;
+        Position source=resolve(local);
+        if(source==null) return null;
+        int a=period.first+first,b=period.first+last;
+        long progress=-1;
+        if(frame>=0) {
+            int i=full.reports.stop(a),j=full.reports.stop(b);
+            if(local.receiptTimeline!=full.receiptTimeline || i<0 || j!=i+1 ||
+                    full.stops.get(i).timeMs!=local.stops.get(source.point).timeMs ||
+                    full.stops.get(j).timeMs!=local.stops.get(source.point+1).timeMs) return null;
+            progress=full.stops.get(i).progressMs+(frame-local.stops.get(source.point).progressMs);
+        }
+        return new InspectorReviewMark(id,reading,a,b,startID,endID,progress,name).resolve(full);
+    }
+
     /** A nearby edge or a new maximum cannot stand in for the original reading. */
     Position resolve(InspectorTrack track) {
+        if(!java.util.Objects.equals(period,track.recording==null ? null : track.recording.period)) return null;
         if(first<1 || last<first || last>track.reports.all.last || !startID.equals(track.reports.at(first).id)
                 || !endID.equals(track.reports.at(last).id)) return null;
         int a=track.reports.stop(first),b=track.reports.stop(last);

@@ -77,6 +77,17 @@
     <string name="pv_review_archive">Save &amp; mark</string>
     <string name="pv_review_snapshot">Request snapshot · %d reports</string>
     <string name="pv_review_cutoff">Only the reports available when you opened this review will be saved.</string>
+    <string name="pv_review_interval">Recording interval</string>
+    <string name="pv_review_mark_interval">Mark interval</string>
+    <string name="pv_review_open_interval">View marked interval</string>
+    <string name="pv_review_whole">View full recording</string>
+    <string name="pv_review_local">Back to interval</string>
+    <string name="pv_review_whole_label">Full recording</string>
+    <string name="pv_review_receipt_axis">Full recording · Arrival time</string>
+    <string name="pv_review_local_order">Interval · Report order</string>
+    <string name="pv_review_no_match">This reading has no exact match in the full recording. The interval is unchanged.</string>
+    <string name="pv_review_period_count">Reports in interval · %1$d</string>
+    <string name="pv_review_full_number">Full recording · Reports</string>
     <string name="pv_review_add">Mark this point</string>
     <string name="pv_review_pair">Mark this pair</string>
     <string name="pv_review_edit">Marked</string>

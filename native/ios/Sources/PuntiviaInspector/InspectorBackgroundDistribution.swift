@@ -78,6 +78,27 @@ struct InspectorBackgroundDistribution: View {
         }
     }
 
+    /// The upper scale never moves. Only receipt time is encoded here, including the quiet
+    /// edges of an interval. The separate report flow below it uses arrival order.
+    struct Framed: View {
+        let data: Snapshot
+        let index: Int
+        var focus: ClosedRange<Int>?
+        var expanded = false
+        @Environment(\.accessibilityReduceMotion) private var reduced
+
+        var body: some View {
+            GeometryReader { proxy in
+                let part = data.periods[index]
+                let count = max(2,Int((proxy.size.width-10)/3))
+                Plot(data:data,upper:data.columns(in:data.entire,count:count),lower:data.columns(in:part,count:count),
+                     part:nil,progress:expanded ? 1 : 0,compact:true,framed:part,focus:focus)
+            }.frame(height:expanded ? 98 : 30)
+                .animation(reduced ? nil : .easeInOut(duration:0.38),value:expanded)
+                .accessibilityHidden(true)
+        }
+    }
+
     private struct Plot: View, Animatable {
         let data: Snapshot
         let upper, lower: [InspectorBackgroundTimeline.Column]
@@ -85,6 +106,8 @@ struct InspectorBackgroundDistribution: View {
         var progress: CGFloat
         var compact = false
         var highlight: Int64?
+        var framed: Snapshot.Period?
+        var focus: ClosedRange<Int>?
         var animatableData: CGFloat {
             get { progress }
             set { progress = newValue }
@@ -104,7 +127,8 @@ struct InspectorBackgroundDistribution: View {
                 }
                 context.translateBy(x: 5, y: 0)
                 if compact {
-                    miniature(context, w, size.height / 2)
+                    miniature(context, w, framed == nil ? size.height / 2 : 15)
+                    if let framed { interval(context,w,framed,x(framed.start),x(framed.end)) }
                     return
                 }
                 for p in data.periods {
@@ -165,6 +189,43 @@ struct InspectorBackgroundDistribution: View {
             }
         }
 
+        private func interval(_ c: GraphicsContext, _ w: CGFloat, _ p: Snapshot.Period, _ a: CGFloat, _ b: CGFloat) {
+            let edge = Color(uiColor:.pvEtch), foot = min(5,(b-a)/2)
+            for (x,direction) in [(a,CGFloat(1)), (b,CGFloat(-1))] {
+                line(c,x,2,x,28,1.45,edge)
+                for y: CGFloat in [2,28] { line(c,x,y,x+direction*foot,y,1.45,edge) }
+            }
+            guard progress > 0 else { return }
+            let left = a*(1-progress), right = b+(w-b)*progress, y = 28+progress*32
+            var layer = c
+            layer.opacity = Double(progress)
+            var path = Path()
+            path.move(to:.init(x:a,y:28))
+            path.addCurve(to:.init(x:left,y:y),control1:.init(x:a,y:28+progress*16),
+                          control2:.init(x:left,y:y-progress*15))
+            path.addLine(to:.init(x:right,y:y))
+            path.addCurve(to:.init(x:b,y:28),control1:.init(x:right,y:y-progress*15),
+                          control2:.init(x:b,y:28+progress*16))
+            let tint = p.phase == .background ? rim : InspectorBackgroundStrip.acceptedColor(dark)
+            layer.fill(path,with:gradient(tint,28,y,0.24,0.04))
+            layer.stroke(path,with:.color(tint.opacity(0.62)),lineWidth:0.9)
+            layer.translateBy(x:left,y:0)
+            let width = right-left
+            self.ruler(layer,lower,width,y+18,scale:0.58)
+            guard let focus else { return }
+            let blue = InspectorRequestDistribution.blue
+            var previous: CGFloat = -12
+            for number in [focus.lowerBound,focus.upperBound] {
+                let time = data.rows[p.range.lowerBound+number-1].time
+                let x = width*CGFloat(time-p.start)/CGFloat(max(1,p.duration))
+                guard x-previous > 5 else { continue }
+                line(layer,x,y+3,x,y+33,1.4,blue)
+                dot(layer,x,y+18,6,blue.opacity(0.22))
+                dot(layer,x,y+18,3,blue)
+                previous = x
+            }
+        }
+
         private func miniature(_ c: GraphicsContext, _ w: CGFloat, _ mid: CGFloat) {
             let scope = part ?? data.entire
             func x(_ time: Int64) -> CGFloat {
@@ -189,7 +250,7 @@ struct InspectorBackgroundDistribution: View {
                 dot(layer, at, mid, 4 + 5 * progress, InspectorBackgroundStrip.acceptedColor(dark).opacity(0.18 + 0.18 * progress))
                 dot(layer, at, mid, 2.4, color)
             }
-            ruler(c, upper, w, mid, scale: (mid - 5) / 25 + 0.16 * progress)
+            ruler(c, upper, w, mid, scale: (mid - 5) / 25 + (framed == nil ? 0.16 * progress : 0))
         }
 
         private func gradient(_ color: Color, _ a: CGFloat, _ b: CGFloat, _ from: Double, _ to: Double)

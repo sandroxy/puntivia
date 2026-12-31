@@ -318,7 +318,8 @@ final class InspectorTrack {
         }
 
         // Re-evaluate continuity without outside neighbours. The map still owns the full vertex array.
-        InspectorTrack slice(int first, int limit, InspectorRecordingIndex recording) {
+        InspectorTrack slice(InspectorBackgroundSnapshot.Period part, InspectorRecordingIndex recording) {
+            int first=part.first,limit=part.limit;
             Reader selected = new Reader(capacity);
             selected.entries.addAll(entries.subList(first,limit));
             int base = 0;
@@ -328,7 +329,9 @@ final class InspectorTrack {
                 if (fix.sampled == null) selected.receiptTimeline = true;
                 selected.fixes.add(new Fix(fix,first));
             }
-            return selected.finish(recording.slice(first,limit,base));
+            InspectorRecordingIndex scope=recording.slice(first,limit,base);
+            scope.period=InspectorPeriodKey.of(part);
+            return selected.finish(scope);
         }
 
         InspectorTrack finish() { return finish(null); }

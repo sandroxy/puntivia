@@ -131,6 +131,85 @@ final class InspectorRecordingArchiveTests: XCTestCase {
         XCTAssertNil(latest)
     }
 
+    func testIntervalFrameCannotSwitchClocksEvenWithEqualTimestamps() throws {
+        let db = try InspectorRecordingArchive(url:nil), id = UUID()
+        let opening = InspectorHistoryRecord(id:"r",receivedAtMs:500,outcome:"open",
+            fields:["continueInBackground":"true"],arguments:[:],actual:[:])
+        var events = [Event(.open,500,0,opening),report(1),Event(.enterBackground,1500,1000)]
+        for i in 2...3 {
+            let row = try XCTUnwrap(report(i).row)
+            var fields = row.fields
+            fields["sampledAtMs"] = String(row.receivedAtMs)
+            let timed = InspectorHistoryRecord(id:row.id,receivedAtMs:row.receivedAtMs,outcome:row.outcome,
+                                               fields:fields,arguments:row.arguments,actual:row.actual)
+            events.append(Event(.report,row.receivedAtMs,row.receivedAtMs-500,timed))
+        }
+        try db.append(id,events+[Event(.end,3600,3100)])
+        let capture = try db.read(id)
+        let full = try capture.review(db)
+        let local = try capture.review(db,period:capture.distribution(db).periods[1])
+        XCTAssertTrue(full.receiptTimeline)
+        XCTAssertFalse(local.receiptTimeline)
+        let frame = try XCTUnwrap(InspectorReviewMark.replay(local,at:0,frame:500))
+        XCTAssertNotNil(frame.resolve(in:local))
+        XCTAssertNil(frame.inRecording(from:local,to:full))
+        XCTAssertEqual(InspectorReviewMark.replay(local,at:0,frame:nil)?.inRecording(from:local,to:full)?.point,1)
+    }
+
+    func testIntervalMarksStayWithinTheirSealedRecording() throws {
+        let db = try InspectorRecordingArchive(url:nil), id = UUID()
+        let opening = InspectorHistoryRecord(id:"r",receivedAtMs:500,outcome:"open",
+            fields:["continueInBackground":"true"],arguments:[:],actual:[:])
+        try db.append(id,[Event(.open,500,0,opening),report(1),report(2),Event(.enterBackground,2500,2000),
+            report(3),report(4,"sampleOutOfOrder"),report(5),Event(.returnForeground,6000,5500),
+            report(6),Event(.enterBackground,6500,6000),Event(.returnForeground,10500,10000),
+            report(11),Event(.end,11500,11000)])
+        let target = InspectorReviewMark.Target(id:id,recording:true)
+        let capture = try db.read(id)
+        let data = try capture.distribution(db)
+        let full = try capture.review(db)
+        let front = try capture.review(db,period:data.periods[0])
+        let local = try capture.review(db,period:data.periods[1])
+        var focus = InspectorTrackProfile.Focus(track:local)
+        focus.compare(.all,at:1)
+        let pair = try XCTUnwrap(InspectorReviewMark.analysis(focus))
+        XCTAssertEqual(pair.span,1...3)
+        XCTAssertNil(pair.resolve(in:full))
+        XCTAssertNil(pair.resolve(in:front))
+        XCTAssertEqual(pair.inRecording(from:local,to:full)?.point,3)
+        let frame = try XCTUnwrap(InspectorReviewMark.replay(local,at:0,frame:500))
+        XCTAssertEqual(frame.inRecording(from:local,to:full)?.frame,2500)
+        let gap = try XCTUnwrap(InspectorReviewMark.interval(data,index:3))
+        XCTAssertEqual(gap.period?.range.count,0)
+        XCTAssertNil(gap.resolve(in:full))
+        let marks = [pair,frame,gap,try XCTUnwrap(InspectorReviewMark.interval(data,index:1)),
+            try XCTUnwrap(InspectorReviewMark.replay(full,at:0,frame:nil)),
+            try XCTUnwrap(InspectorReviewMark.replay(front,at:0,frame:nil)),
+            try XCTUnwrap(InspectorReviewMark.replay(local,at:0,frame:nil)),
+            try XCTUnwrap(InspectorReviewMark.replay(full,at:2,frame:nil))]
+        for mark in marks { try db.editMark(target,mark,replacing:nil,name:"",protecting:nil) }
+        let items = try db.marks(target)
+        XCTAssertEqual(items.count,marks.count)
+        XCTAssertEqual(items[2].directoryPosition.0,2)
+        XCTAssertEqual(items[2].reading,.period)
+        XCTAssertTrue(gap.matches(try XCTUnwrap(items.last)))
+        let directory = try InspectorMarkedPeriods(db,db.read(id),marks:items)
+        for item in items {
+            XCTAssertTrue(marks.contains(where:item.matches))
+            if item.period == nil { XCTAssertNotNil(item.resolve(in:full)) }
+            else if item.reading == .period { XCTAssertNotNil(directory.index(item)) }
+            else { XCTAssertNotNil(item.resolve(in:try XCTUnwrap(directory.track(item)))) }
+        }
+        let wrong = InspectorReviewMark(id:UUID(),reading:pair.reading,first:1,last:3,
+            startID:"id3",endID:"other",frame:nil,name:"",period:pair.period)
+        XCTAssertNil(wrong.inRecording(from:local,to:full))
+        XCTAssertFalse(try db.pinned(id,recording:true))
+        try db.editMark(target,gap,replacing:gap,name:nil,protecting:nil)
+        XCTAssertEqual(try db.marks(target).count,items.count-1)
+        try db.delete(id,entries:13,protecting:nil)
+        XCTAssertTrue(try db.marks(target).isEmpty)
+    }
+
     func testSummaryIntervalsKeepReceiptOrderAndArchiveAddresses() throws {
         let db = try InspectorRecordingArchive(url:nil)
         let id = UUID()
@@ -184,6 +263,7 @@ final class InspectorRecordingArchiveTests: XCTestCase {
         try db.append(other,[open,report(2),report(1),Event(.end,3000,2500)])
         let reversed = try db.read(other).distribution(db)
         XCTAssertFalse(reversed.ordered)
+        XCTAssertNil(InspectorReviewMark.interval(reversed,index:0))
         XCTAssertTrue(reversed.periods.isEmpty)
         XCTAssertNil(reversed.entire.longest)
         XCTAssertEqual(reversed.entire.accepted,2)
@@ -218,6 +298,8 @@ final class InspectorRecordingArchiveTests: XCTestCase {
         let partial = try old.distribution(db)
         XCTAssertNil(partial.backgroundDuration)
         XCTAssertEqual(partial.periods.map(\.phase),[.unknown,.automaticPause])
+        XCTAssertNil(InspectorReviewMark.interval(partial,index:0))
+        XCTAssertNil(InspectorReviewMark.interval(partial,index:1))
         XCTAssertFalse(old.backgroundAllowed)
         XCTAssertTrue(old.backgroundSpans.isEmpty)
         XCTAssertEqual(old.pauseCount,1)

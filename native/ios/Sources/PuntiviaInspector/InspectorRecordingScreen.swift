@@ -557,7 +557,54 @@ import PuntiviaLocation
         }.buttonStyle(InspectorPressStyle()).accessibilityIdentifier("puntivia."+id)
     }
 
-    private var returnPeriod: (InspectorBackgroundSnapshot, Int?)?
+    private(set) var returnPeriod: (InspectorBackgroundSnapshot, Int?)?
+    private var localReading: InspectorTrackPlayer.LocalReading?
+
+    func compareInterval(_ source: InspectorTrackPlayer) {
+        guard player === source, let owner, let capture = recording.capture, runtime.hasConsent else { return }
+        if let local = localReading {
+            replacePlayer(source,track:local.track,scope:local.scope,start:local.reading,prior:local)
+            return
+        }
+        guard let mark = source.currentReading, mark.period != nil else { source.rangeFailure(); return }
+        if let review { compare(source,mark:mark,full:review); return }
+        owner.recording.access({ try capture.review($0) }) { [weak self,weak source] result in
+            guard let self, let source, self.player === source, self.runtime.hasConsent,
+                  capture === self.recording.capture else { return }
+            switch result {
+            case .failure(let error): source.rangeFailure(error)
+            case .success(let full):
+                self.review = full
+                if let current = source.currentReading, mark.matches(current) {
+                    self.compare(source,mark:mark,full:full)
+                }
+            }
+        }
+    }
+
+    private func compare(_ source: InspectorTrackPlayer,mark: InspectorReviewMark,full: InspectorTrack) {
+        guard let local = source.checkpoint(), let position = mark.inRecording(from:local.track,to:full),
+              let (data,_) = returnPeriod else { source.rangeFailure(); return }
+        let scope = InspectorReviewScope(data:data,selection:nil,recording:true,name:recordingTitle,t:t)
+        replacePlayer(source,track:full,scope:scope,start:position,prior:local)
+    }
+
+    private func replacePlayer(_ source: InspectorTrackPlayer,track: InspectorTrack,scope: InspectorReviewScope,
+                               start: InspectorReviewMark.Position,prior: InspectorTrackPlayer.LocalReading) {
+        guard let owner, let playback = track.playback, let distance = track.distanceMeters else {
+            source.rangeFailure()
+            return
+        }
+        do { try surface.beginPlayback(track) }
+        catch { source.rangeFailure(error); return }
+        handoff?.finish()
+        handoff = nil
+        source.detach()
+        localReading = scope.local ? nil : prior
+        let next = InspectorTrackPlayer(owner:owner,track:track,scope:scope,playback:playback,distance:distance,start:start)
+        player = next
+        next.attach(to:self,on:surface,replacing:prior)
+    }
 
     private func readPeriods(_ time: Int64?) {
         guard !reading, ended, !recording.saving, recording.storageError == nil,
@@ -590,8 +637,9 @@ import PuntiviaLocation
     func playPeriod(_ track: InspectorTrack, scope: InspectorReviewScope, data: InspectorBackgroundSnapshot, selection: Int?) {
         dismiss(animated: true) { [weak self] in
             guard let self, self.visible, self.runtime.hasConsent else { return }
+            self.returnPeriod = (data, selection)
             self.showReview(track, reports: false, scope: scope)
-            if self.player != nil { self.returnPeriod = (data, selection) }
+            if self.player == nil { self.returnPeriod = nil }
         }
     }
 
@@ -624,6 +672,15 @@ import PuntiviaLocation
                 self?.dismiss(animated:true) {
                     guard let self, self.runtime.hasConsent, self.recording.capture?.id == id else { return }
                     self.showReview(track,reports:false,start:position)
+                }
+            },capture:recording.capture,openPeriod:{ [weak self] data, index, local, position in
+                self?.dismiss(animated:true) {
+                    guard let self, self.runtime.hasConsent, self.recording.capture?.id == id else { return }
+                    guard let local else { self.presentPeriods(data,selection:index,returning:false); return }
+                    let scope = InspectorReviewScope(data:data,selection:index,recording:true,name:self.recordingTitle,t:self.t)
+                    self.returnPeriod = (data,index)
+                    self.showReview(local,reports:false,scope:scope,start:position)
+                    if self.player == nil { self.returnPeriod = nil }
                 }
             })
         presentTrackSheet(sheet,reading:true)
@@ -689,6 +746,7 @@ import PuntiviaLocation
         handoff = nil
         player?.detach()
         player = nil
+        localReading = nil
         surface.gesture = { [weak self] in self?.follow(false) }
         surface.failure = { [weak self] error in self?.showError(error) }
         surface.endPlayback()

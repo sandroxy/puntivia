@@ -57,7 +57,7 @@ import PuntiviaLocation
 
         func review(_ archive: InspectorRecordingArchive, period: InspectorBackgroundSnapshot.Period? = nil) throws -> InspectorTrack {
             try archive.verify(index)
-            if let period { return try reader.slice(period.range,recording:index) }
+            if let period { return try reader.slice(period,recording:index) }
             return try reader.finish(recording:index)
         }
         private(set) var pauses = [ClosedRange<Int64>]()

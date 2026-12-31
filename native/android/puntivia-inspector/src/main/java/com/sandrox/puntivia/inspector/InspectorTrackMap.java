@@ -108,13 +108,16 @@ final class InspectorTrackMap extends FrameLayout {
     Camera summaryCamera() { return summaryCamera; }
 
     boolean canPlay(InspectorTrack data) {
-        return map!=null && !data.stops.isEmpty() && data.stops.get(data.measured-1).vertex<points.size();
+        return map!=null && !data.stops.isEmpty() && data.stops.get(data.measured-1).vertex<(summaryPoints==null ? points : summaryPoints).size();
     }
 
     void beginPlayback(InspectorTrack data,Camera previous) {
-        summaryCamera = camera();
-        summaryFrame = framing;
-        summaryPoints = points;
+        // Scope changes replace the playback trace on the same map. Capture the summary once.
+        if(summaryPoints==null) {
+            summaryCamera = camera();
+            summaryFrame = framing;
+            summaryPoints = points;
+        }
         points = new ArrayList<>(data.measured);
         for (InspectorTrack.Stop stop:data.stops) points.add(summaryPoints.get(stop.vertex));
         switchTrace(data,previous);

@@ -4,10 +4,11 @@ import Foundation
 /// when multiple observations share a coordinate, a timestamp, or a playback instant.
 struct InspectorReviewMark: Identifiable, Equatable {
     enum Reading: String {
-        case replay, spacing, changed, same, accuracy, sampled, received, reported, between, sources, isolated
+        case period, replay, spacing, changed, same, accuracy, sampled, received, reported, between, sources, isolated
 
         var title: String {
             switch self {
+            case .period: return "review_interval"
             case .replay: return "track_replay"
             case .spacing, .changed, .same: return "track_pair"
             case .accuracy: return "track_accuracy_info"
@@ -32,10 +33,30 @@ struct InspectorReviewMark: Identifiable, Equatable {
     // Only an interpolated replay frame needs a clock. Never persist its computed coordinate.
     let frame: Int64?
     var name: String
+    var period: InspectorPeriodKey?
+    /// Place an interval before its first receipt. Consecutive empty intervals share the
+    /// same offset and stay in wall-clock order, even if they were marked in reverse.
+    var directoryPosition: (Int,Int64) {
+        let base = period?.range.lowerBound ?? 0
+        let offset = first > 0 ? first-1 : 0
+        let position = base <= Int.max-offset ? base+offset : Int.max
+        return (position,reading == .period ? period?.start ?? .max : .max)
+    }
+
+    var readingKey: String { reading.rawValue + (period.map { "/"+$0.key } ?? "") }
+
+    static func interval(_ data: InspectorBackgroundSnapshot, index: Int) -> Self? {
+        guard data.complete, data.ordered, data.periods.indices.contains(index),
+              let key = InspectorPeriodKey(data.periods[index]) else { return nil }
+        let rows = data.rows[key.range]
+        return .init(id:UUID(),reading:.period,first:0,last:0,startID:rows.first?.id ?? "",
+                     endID:rows.last?.id ?? "",frame:nil,name:"",period:key)
+    }
+
     var span: ClosedRange<Int> { first...last }
 
     func matches(_ other: Self) -> Bool {
-        reading == other.reading && first == other.first && last == other.last && frame == other.frame &&
+        period == other.period && reading == other.reading && first == other.first && last == other.last && frame == other.frame &&
             startID == other.startID && endID == other.endID
     }
 
@@ -43,7 +64,7 @@ struct InspectorReviewMark: Identifiable, Equatable {
                                frame: Int64? = nil) -> Self {
         let a = track.stops[from].report, b = track.stops[to].report
         return Self(id:UUID(),reading:reading,first:a,last:b,startID:track.reports[a].id,
-                    endID:track.reports[b].id,frame:frame,name:"")
+                    endID:track.reports[b].id,frame:frame,name:"",period:track.recording?.period)
     }
 
     static func replay(_ track: InspectorTrack, at index: Int, frame: Int64?) -> Self? {
@@ -76,9 +97,27 @@ struct InspectorReviewMark: Identifiable, Equatable {
         let focus: InspectorTrackProfile.Focus?
     }
 
+    /// Offset by receipt order, not journal event number. Rebase an estimated frame only on
+    /// exactly the same clock and endpoints. Re-resolve the metric against the full profile.
+    func inRecording(from local: InspectorTrack, to full: InspectorTrack) -> Position? {
+        guard let period, let source = local.recording, let destination = full.recording,
+              source.id == destination.id, destination.period == nil, let position = resolve(in:local),
+              period.range.upperBound <= full.reports.count else { return nil }
+        let a = period.range.lowerBound+first, b = period.range.lowerBound+last
+        var progress: Int64?
+        if let frame {
+            guard local.receiptTimeline == full.receiptTimeline, let i = full.reports.stop(a),
+                  let j = full.reports.stop(b), j == i+1, full.stops[i].timeMs == local.stops[position.point].timeMs,
+                  full.stops[j].timeMs == local.stops[position.point+1].timeMs else { return nil }
+            progress = full.stops[i].progressMs + (frame-local.stops[position.point].progressMs)
+        }
+        return Self(id:id,reading:reading,first:a,last:b,startID:startID,endID:endID,frame:progress,name:name)
+            .resolve(in:full)
+    }
+
     /// Never substitute a nearby pair, a new maximum, or the same clock in another segment.
     func resolve(in track: InspectorTrack) -> Position? {
-        guard first > 0, last >= first, last <= track.reports.count,
+        guard period == track.recording?.period, first > 0, last >= first, last <= track.reports.count,
               track.reports[first].id == startID, track.reports[last].id == endID,
               let a = track.reports.stop(first), let b = track.reports.stop(last) else { return nil }
         if reading == .replay {
@@ -99,7 +138,7 @@ struct InspectorReviewMark: Identifiable, Equatable {
         case .sources, .isolated:
             focus.metric = .sources
             focus.isolated = reading == .isolated
-        case .replay: return nil
+        case .period, .replay: return nil
         }
         if focus.singlePoint { focus.select(b) }
         guard let restored = Self.analysis(focus), matches(restored) else { return nil }

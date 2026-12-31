@@ -32,6 +32,16 @@ final class InspectorBackgroundDistribution extends View {
     private Period compact;
     private Long highlight;
     private boolean trace;
+    private Period framed;
+    private InspectorReviewMark reading;
+
+    static InspectorBackgroundDistribution framed(InspectorViews ui, InspectorBackgroundSnapshot data,
+                                                   Period part, InspectorReviewMark reading) {
+        InspectorBackgroundDistribution view=miniature(ui,data,data.entire,false,null);
+        view.framed=part;
+        view.reading=reading;
+        return view;
+    }
     private float settling;
 
     /** Keep absolute receipt positions when the interval ruler settles into the report header. */
@@ -129,7 +139,7 @@ final class InspectorBackgroundDistribution extends View {
     }
 
     @Override protected void onMeasure(int w, int h) {
-        setMeasuredDimension(MeasureSpec.getSize(w), Math.round((compact == null ? 77 + 103 * progress : trace ? 48 : 30) * density));
+        setMeasuredDimension(MeasureSpec.getSize(w), Math.round((compact == null ? 77 + 103 * progress : framed!=null ? 30+68*progress : trace ? 48 : 30) * density));
     }
 
     @Override protected void onSizeChanged(int w, int h, int oldWidth, int oldHeight) {
@@ -149,6 +159,7 @@ final class InspectorBackgroundDistribution extends View {
         c.translate(5, 0);
         if (compact != null) {
             drawMiniature(c);
+            if(framed!=null) drawInterval(c);
             c.restore();
             return;
         }
@@ -166,6 +177,51 @@ final class InspectorBackgroundDistribution extends View {
         if (!data.complete) hatch(c, 0, width, 8);
         ruler(c, upper, 0, width, 40, 1);
         if (part != null && progress > 0) expansion(c);
+        c.restore();
+    }
+
+    // Both rulers are in receipt time. Waits before the first and after the last report stay visible.
+    private void drawInterval(Canvas c) {
+        float a=x(framed.start), b=x(framed.end), foot=Math.min(5,(b-a)*.5f);
+        int edge=InspectorOptics.etch(ui);
+        for(int side=0;side<2;side++) {
+            float x=side==0 ? a : b, tip=side==0 ? x+foot : x-foot;
+            line(c,x,2,x,28,1.45f,edge);
+            line(c,x,2,tip,2,1.45f,edge);
+            line(c,x,28,tip,28,1.45f,edge);
+        }
+        if(progress<=0 || lower==null) return;
+        float left=a*(1-progress),right=b+(width-b)*progress, y=28+32*progress;
+        int tint=framed.phase==Phase.BACKGROUND ? rim : used;
+        c.saveLayerAlpha(-5,26,width+5,y+38,(int)(255*progress));
+        path.rewind();
+        path.moveTo(a,28);
+        path.cubicTo(a,28+progress*16,left,y-progress*15,left,y);
+        path.lineTo(right,y);
+        path.cubicTo(right,y-progress*15,b,28+progress*16,b,28);
+        paint.setShader(wash(28,y,tint,61,10));
+        c.drawPath(path,paint);
+        paint.setShader(null);
+        paint.setColor(alpha(tint,158));
+        paint.setStrokeWidth(.9f);
+        paint.setStyle(Paint.Style.STROKE);
+        c.drawPath(path,paint);
+        paint.setStyle(Paint.Style.FILL);
+        ruler(c,lower,left,right-left,y+18,.58f);
+        if(reading!=null) {
+            int blue=InspectorRequestDistribution.blue(ui);
+            float previous=-12;
+            for(int side=0;side<2;side++) {
+                int number=side==0 ? reading.first : reading.last;
+                long time=data.rows.get(framed.first+number-1).time;
+                float x=left+(right-left)*(time-framed.start)/Math.max(1,framed.duration());
+                if(x-previous<=5) continue;
+                line(c,x,y+3,x,y+33,1.4f,blue);
+                dot(c,x,y+18,6,alpha(blue,56));
+                dot(c,x,y+18,3,blue);
+                previous=x;
+            }
+        }
         c.restore();
     }
 

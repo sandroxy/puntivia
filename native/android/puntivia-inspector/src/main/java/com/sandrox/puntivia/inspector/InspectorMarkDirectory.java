@@ -19,6 +19,9 @@ final class InspectorMarkDirectory {
     private final InspectorSheet sheet;
     private final InspectorHistoryText history;
     private InspectorReviewMark.Position destination;
+    private InspectorRecordingScreen recording;
+    private InspectorMarkedPeriods periods;
+    private Row intervalDestination;
     private Row selected;
     private String expanded;
 
@@ -65,12 +68,20 @@ final class InspectorMarkDirectory {
         history=new InspectorHistoryText(host);
     }
 
+    InspectorSheet showRecording(InspectorRecordingScreen screen, Consumer<InspectorReviewMark.Position> open,Runnable closed) {
+        recording=screen;
+        return show(open,closed);
+    }
+
     InspectorSheet show(Consumer<InspectorReviewMark.Position> open,Runnable closed) {
         Subscription consent=host.runtime.onConsentWithdrawn(sheet.dialog::dismiss);
         sheet.onDismiss(()->{
             consent.close();
             if(!host.runtime.hasConsent()) return;
-            if(destination!=null) open.accept(destination);
+            if(intervalDestination!=null) {
+                Row row=intervalDestination;
+                recording.openInterval(periods.data,row.interval,row.position==null ? null : row.source,row.position);
+            } else if(destination!=null) open.accept(destination);
             else if(closed!=null) closed.run();
         });
         sheet.show();
@@ -79,7 +90,18 @@ final class InspectorMarkDirectory {
     }
 
     private void load() {
-        host.recording.access(db->db.marks.read(target),(items,error)->{
+        InspectorRecording.Capture capture=recording==null ? null : recording.recording.capture;
+        host.recording.access(db->{
+            java.util.List<InspectorReviewMark> items=db.marks.read(target);
+            InspectorMarkedPeriods scopes=null;
+            if(capture!=null && capture.id.equals(target.id)) {
+                for(InspectorReviewMark item:items) if(item.period!=null) {
+                    scopes=new InspectorMarkedPeriods(db,capture,items);
+                    break;
+                }
+            }
+            return new android.util.Pair<>(items,scopes);
+        },(result,error)->{
             if(!host.runtime.hasConsent() || !sheet.dialog.isShowing()) return;
             LinearLayout list=sheet.content;
             list.removeAllViews();
@@ -89,6 +111,8 @@ final class InspectorMarkDirectory {
                 list.addView(u.button(pv_retry,"reviewMarkRetry",this::load));
                 return;
             }
+            periods=result.second;
+            java.util.List<InspectorReviewMark> items=result.first;
             if(items.isEmpty()) { sheet.requestDismiss(); return; }
             for(InspectorReviewMark item:items) {
                 if(list.getChildCount()>0) {
@@ -109,6 +133,7 @@ final class InspectorMarkDirectory {
     }
 
     private String value(InspectorTrackProfile.Focus focus) {
+        InspectorTrack track=focus.track;
         String missing=u.s(pv_track_report_missing);
         switch(focus.metric) {
             case SPACING: return InspectorTrackAnalysis.distance(focus.pair().meters);
@@ -127,7 +152,7 @@ final class InspectorMarkDirectory {
         }
     }
 
-    private String summary(InspectorReviewMark item) {
+    private String summary(InspectorReviewMark item,InspectorTrack track) {
         int first=track.reports.stop(item.first)+1,last=track.reports.stop(item.last)+1;
         String text=first==last ? u.s(pv_review_point)+" "+first : u.s(pv_review_points)+" "+first+" → "+last;
         if(item.frame>=0) {
@@ -157,14 +182,23 @@ final class InspectorMarkDirectory {
         final InspectorReviewMark.Position position;
         final LinearLayout header=u.column(),actions=u.column();
         final android.widget.ImageView arrow=u.icon(R.drawable.pv_down,u.sub);
+        final InspectorTrack source;
+        final int interval;
+        final boolean periodOnly;
+        InspectorBackgroundDistribution distribution;
         InspectorReportFlow flow;
 
         Row(InspectorReviewMark item,LinearLayout list) {
             this.item=item;
-            position=item.resolve(track);
+            interval=periods==null ? -1 : periods.index(item);
+            periodOnly=interval>=0 && item.reading==InspectorReviewMark.Reading.PERIOD;
+            source=interval<0 ? track : periods.track(item);
+            position=source==null ? null : item.resolve(source);
             header.setPadding(0,u.dp(14),0,u.dp(4));
             String key="reviewMarkRow."+item.first+"."+item.last+"."+item.reading.name().toLowerCase(Locale.ROOT);
-            u.makeAction(header,item.frame>=0 ? key+"."+item.frame : key,10,android.graphics.Color.TRANSPARENT);
+            if(item.frame>=0) key+="."+item.frame;
+            if(interval>=0) key+=".interval."+interval;
+            u.makeAction(header,key,10,android.graphics.Color.TRANSPARENT);
             LinearLayout row=u.row();
             row.setGravity(Gravity.CENTER_VERTICAL);
             TextView title=label(item.name.isEmpty() ? caption(item) : item.name,17,u.ink,true);
@@ -180,8 +214,22 @@ final class InspectorMarkDirectory {
             row.addView(arrow,u.square(18));
             header.addView(row);
             if(!item.name.isEmpty()) header.addView(label(caption(item),13,InspectorOptics.etch(u),true));
-            if(position!=null) {
-                TextView detail=label(summary(item),13,u.sub,false);
+            if(interval>=0 && (periodOnly || position!=null)) {
+                TextView intervalTitle=label(item.period.caption(u,history),13,InspectorOptics.etch(u),true);
+                intervalTitle.setPadding(0,u.dp(5),0,u.dp(3));
+                header.addView(intervalTitle);
+                TextView axis=label(u.s(pv_review_receipt_axis),12,u.sub,false);
+                axis.setPadding(0,0,0,u.dp(3));
+                header.addView(axis);
+                distribution=InspectorBackgroundDistribution.framed(u,periods.data,periods.data.periods.get(interval),
+                        periodOnly ? null : item);
+                header.addView(distribution,new LinearLayout.LayoutParams(-1,-2));
+                String text=periodOnly ? u.s(pv_review_period_count,item.period.limit-item.period.first) : summary(item,source);
+                TextView caption=label(text,13,u.sub,false);
+                caption.setPadding(0,u.dp(4),0,u.dp(3));
+                header.addView(caption);
+            } else if(position!=null) {
+                TextView detail=label(summary(item,source),13,u.sub,false);
                 detail.setPadding(0,u.dp(5),0,0);
                 header.addView(detail);
                 flow=InspectorReportFlow.marked(u,track.reports,item);
@@ -201,6 +249,7 @@ final class InspectorMarkDirectory {
             actions.removeAllViews();
             header.setSelected(false);
             arrow.setImageResource(R.drawable.pv_down);
+            if(distribution!=null) distribution.focus(null,true);
             if(flow!=null) flow.unfold(false);
             selected=null;
             expanded=null;
@@ -211,14 +260,28 @@ final class InspectorMarkDirectory {
             expanded=item.id;
             header.setSelected(true);
             arrow.setImageResource(R.drawable.pv_up);
+            if(distribution!=null) distribution.focus(periods.data.periods.get(interval),true);
             if(position!=null) {
-                flow.unfold(true);
-                TextView text=label(item.evidence(u,track.reports),13,u.sub,false);
+                if(interval>=0) {
+                    int a=item.period.first+item.first,b=item.period.first+item.last;
+                    String numbers="#"+a+(a==b ? "" : " → #"+b);
+                    TextView axis=label(u.s(pv_review_local_order)+"  ·  "+u.s(pv_review_full_number)+" "+numbers,12,u.sub,false);
+                    axis.setPadding(0,u.dp(8),0,0);
+                    actions.addView(axis);
+                    InspectorReportFlow reports=InspectorReportFlow.marked(u,source.reports,item);
+                    actions.addView(reports,new LinearLayout.LayoutParams(-1,u.dp(38)));
+                    reports.postDelayed(()->{ if(reports.isAttachedToWindow()) reports.unfold(true); },
+                            android.os.Build.VERSION.SDK_INT<26 || android.animation.ValueAnimator.areAnimatorsEnabled() ? 240 : 0);
+                } else flow.unfold(true);
+                TextView text=label(item.evidence(u,source.reports),13,u.sub,false);
                 text.setTag("puntivia.reviewMarkSpan");
                 text.setPadding(0,0,0,u.dp(12));
                 actions.addView(text);
-                TextView view=u.button(pv_review_open,"reviewMarkOpen",()->{
-                    destination=position;
+            }
+            if(periodOnly || position!=null) {
+                TextView view=u.button(periodOnly ? pv_review_open_interval : pv_review_open,"reviewMarkOpen",()->{
+                    if(interval>=0) intervalDestination=this;
+                    else destination=position;
                     sheet.requestDismiss();
                 });
                 InspectorActionButton.style(view,u,true,false,10,InspectorActionButton.Elevation.NAVIGATION);
@@ -226,6 +289,14 @@ final class InspectorMarkDirectory {
             }
             new InspectorMarkEditor(host,actions,target,item,InspectorMarkDirectory.this::load);
             actions.setPadding(0,0,0,u.dp(6));
+            if(distribution!=null) {
+                int offset=sheet.readingOffset();
+                actions.postDelayed(()->{
+                    if(selected!=this || !actions.isAttachedToWindow() || offset!=sheet.readingOffset()) return;
+                    int height=Math.min(sheet.readingHeight(),actions.getBottom()-header.getTop());
+                    header.requestRectangleOnScreen(new android.graphics.Rect(0,0,header.getWidth(),height),false);
+                },android.os.Build.VERSION.SDK_INT<26 || android.animation.ValueAnimator.areAnimatorsEnabled() ? 360 : 0);
+            }
         }
     }
 }

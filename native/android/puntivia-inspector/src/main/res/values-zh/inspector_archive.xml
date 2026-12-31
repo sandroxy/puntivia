@@ -77,6 +77,17 @@
     <string name="pv_review_archive">保存并标记</string>
     <string name="pv_review_snapshot">请求快照 · %d 条回包</string>
     <string name="pv_review_cutoff">仅保存打开回看时的资料，不追加后续回包。</string>
+    <string name="pv_review_interval">记录时段</string>
+    <string name="pv_review_mark_interval">标记本段</string>
+    <string name="pv_review_open_interval">查看标记时段</string>
+    <string name="pv_review_whole">在全程中查看</string>
+    <string name="pv_review_local">回到本段</string>
+    <string name="pv_review_whole_label">全程</string>
+    <string name="pv_review_receipt_axis">全程 · 接收时间</string>
+    <string name="pv_review_local_order">本段 · 回包顺序</string>
+    <string name="pv_review_no_match">全程中没有相同读数，已保留本段位置。</string>
+    <string name="pv_review_period_count">本段 %1$d 条回包</string>
+    <string name="pv_review_full_number">全程回包</string>
     <string name="pv_review_add">标记此处</string>
     <string name="pv_review_pair">标记这组数据</string>
     <string name="pv_review_edit">已标记</string>

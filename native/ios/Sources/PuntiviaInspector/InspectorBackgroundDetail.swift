@@ -201,6 +201,12 @@ import SwiftUI
                 UI.rule
                 UI.fact(t("background_last_wait"), value: duration(tail))
             }
+            if let summary = archive?.summary, let owner = summary.owner, let selected = selection,
+               let key = summary.recording.capture?.id, data.id == key.uuidString,
+               let mark = InspectorReviewMark.interval(data,index:selected) {
+                InspectorMarkEditor(context:.init(.init(owner,.init(id:key,recording:true))),mark:mark)
+                    .id(mark.readingKey).padding(.vertical,8)
+            }
             if p.count > 0 {
                 investigations(data, p)
             } else if !data.complete {

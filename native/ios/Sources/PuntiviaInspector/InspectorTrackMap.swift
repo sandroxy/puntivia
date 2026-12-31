@@ -227,13 +227,17 @@ import PuntiviaMap
 
     // Keep the SDK map attached. A stop references a fix, not a report or a screen pixel.
     func beginPlayback(_ data: InspectorTrack) throws {
-        guard map != nil, data.stops.allSatisfy({ points.indices.contains($0.vertex) }) else {
+        let original = summaryPoints ?? points
+        guard map != nil, data.stops.allSatisfy({ original.indices.contains($0.vertex) }) else {
             throw LocationProblem("mapUnavailable",stage:"recording")
         }
-        rememberCamera()
-        summaryCamera = reframing
-        summaryPoints = points
-        points = data.stops.map { points[$0.vertex] }
+        // Replacing one review scope with another must not replace the recording's vertices or camera.
+        if summaryPoints == nil {
+            rememberCamera()
+            summaryCamera = reframing
+            summaryPoints = points
+        }
+        points = data.stops.map { original[$0.vertex] }
         switchTrace(data)
         reframing = nil
     }

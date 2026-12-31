@@ -2,6 +2,7 @@ package com.sandrox.puntivia.inspector;
 
 import android.app.AlertDialog;
 import android.app.Dialog;
+import android.content.DialogInterface;
 import android.graphics.*;
 import android.os.Build;
 import android.os.SystemClock;
@@ -34,6 +35,7 @@ final class InspectorTrackPlayer implements Runnable {
     private InspectorTrackAnalysis analysis;
     private InspectorTrackComparison comparison;
     private int mode;
+    private TextView switchRange;
     private LinearLayout controls;
     private ImageView play, previous, next, follow;
     private InspectorTrackMap surface;
@@ -106,7 +108,7 @@ final class InspectorTrackPlayer implements Runnable {
         InspectorBackgroundDetail.Reading reading = summary.returnPeriod;
         InspectorReviewScope scope = session != null ? session.scope :
                 reading == null ? InspectorReviewScope.recording(summary.recordingTitle()) :
-                InspectorReviewScope.interval(reading.data, reading.selected < 0 ? reading.data.entire :
+                InspectorReviewScope.interval(reading.data, reading.selected < 0 || reading.localPlayback!=null ? reading.data.entire :
                         reading.data.periods.get(reading.selected),summary.recordingTitle());
         InspectorTrackPlayer player = new InspectorTrackPlayer(summary.host,summary,scope);
         summary.host.trackPlayer = player;
@@ -174,6 +176,61 @@ final class InspectorTrackPlayer implements Runnable {
         u.markAction(image,id);
         image.setOnClickListener(v -> action.run());
         return image;
+    }
+
+    InspectorReviewMark currentReading() {
+        if(playing || mode==2) return null;
+        return mode==1 ? InspectorReviewMark.analysis(analysis.selection()) :
+                InspectorReviewMark.replay(track,index,estimated ? at : -1);
+    }
+
+    void unavailable() { readFailure(u.s(pv_review_no_match)); }
+
+    void readFailure(String message) {
+        if(host.trackPlayer!=this) return;
+        InspectorDialog error=new InspectorDialog(u);
+        error.setTitle(pv_track_review);
+        error.setMessage(message);
+        error.setButton(DialogInterface.BUTTON_POSITIVE,u.s(pv_close),false,(dialog,which)->{});
+        error.show();
+    }
+
+    private void rangeBar(LinearLayout stack,InspectorBackgroundDetail.Reading reading) {
+        InspectorBackgroundSnapshot.Period period=reading.data.periods.get(reading.selected);
+        InspectorPeriodKey key=InspectorPeriodKey.of(period);
+        if(key==null) return;
+        LinearLayout row=u.row();
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(u.dp(16),u.dp(8),u.dp(14),0);
+        LinearLayout left=u.column();
+        TextView title=label(12,InspectorOptics.etch(u),true);
+        title.setGravity(Gravity.START);
+        title.setText(scope.local ? u.s(key.background ? pv_review_phase_back : pv_review_phase_front) :
+                u.s(pv_review_whole_label)+"  ·  "+u.s(key.background ? pv_background_phase_back : pv_background_phase_front));
+        left.addView(title);
+        TextView times=label(12,u.sub,false);
+        times.setGravity(Gravity.START);
+        times.setFontFeatureSettings("tnum");
+        times.setText(key.rangeText(history));
+        left.addView(times);
+        left.addView(InspectorBackgroundDistribution.framed(u,reading.data,period,null),new LinearLayout.LayoutParams(-1,-2));
+        row.addView(left,new LinearLayout.LayoutParams(0,-2,1));
+        switchRange=u.button(scope.local ? pv_review_whole : pv_review_local,"reviewSwitchRange",()->{
+            pause();
+            summary.compareInterval(this,currentReading());
+        });
+        InspectorActionButton.style(switchRange,u,false,false,13,InspectorActionButton.Elevation.ON_FACE);
+        switchRange.setMinHeight(u.dp(44));
+        switchRange.setTextSize(13);
+        switchRange.setGravity(Gravity.CENTER);
+        switchRange.setPadding(u.dp(12),u.dp(6),u.dp(12),u.dp(6));
+        // Keep the receipt scale at the same width when the action changes direction.
+        float widest=Math.max(switchRange.getPaint().measureText(u.s(pv_review_whole)),
+                switchRange.getPaint().measureText(u.s(pv_review_local)));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(Math.min(u.dp(126),(int)Math.ceil(widest)+u.dp(26)),-2);
+        lp.leftMargin=u.dp(10);
+        row.addView(switchRange,lp);
+        stack.addView(row);
     }
 
     private void present(InspectorTrack data, Session session, InspectorReviewMark.Position mark) {
@@ -265,7 +322,13 @@ final class InspectorTrackPlayer implements Runnable {
         lp.setMargins(u.dp(10),wide ? margin : 0,u.dp(10),margin);
         frame.addView(panel,lp);
         FrameLayout content = new FrameLayout(u.context);
-        panel.addView(content,new FrameLayout.LayoutParams(-1,-2));
+        if(summary!=null && summary.returnPeriod!=null && summary.returnPeriod.selected>=0 &&
+                (scope.local && track.recording.period!=null || summary.returnPeriod.localPlayback!=null)) {
+            LinearLayout stack=u.column();
+            rangeBar(stack,summary.returnPeriod);
+            stack.addView(content,new LinearLayout.LayoutParams(-1,-2,1));
+            panel.addView(stack,new FrameLayout.LayoutParams(-1,-2));
+        } else panel.addView(content,new FrameLayout.LayoutParams(-1,-2));
         controls = u.column();
         controls.setGravity(Gravity.CENTER_VERTICAL);
         controls.setPadding(u.dp(16),u.dp(compact ? 4 : 15),u.dp(16),u.dp(compact ? 4 : 16));
@@ -339,7 +402,9 @@ final class InspectorTrackPlayer implements Runnable {
             if(mark!=null && mark.frame>=0) seek(mark.frame);
             else sample(mark==null ? 0 : mark.point);
             if(mark!=null && mark.focus!=null) showMode(1,null,mark.focus);
-            if (summary!=null) summary.transition(frame,panel,ruler,track.reports.at(track.stops.get(index).report).received);
+            if(summary!=null && summary.returnPeriod!=null && summary.returnPeriod.localPlayback!=null) {
+                setSpeed(summary.returnPeriod.localPlayback.speed);
+            } else if (summary!=null) summary.transition(frame,panel,ruler,track.reports.at(track.stops.get(index).report).received);
             else if (host.tools.page == InspectorTools.Page.BACKGROUND_DETAIL) ruler.markArrival();
             return;
         }
@@ -396,6 +461,7 @@ final class InspectorTrackPlayer implements Runnable {
         analysis.setVisibility(mode==1 ? View.VISIBLE : View.INVISIBLE);
         if (comparison!=null && mode!=2) comparison.suspend();
         if (comparison!=null) comparison.setVisibility(mode==2 ? View.VISIBLE : View.INVISIBLE);
+        if(switchRange!=null) switchRange.setVisibility(mode==2 ? View.INVISIBLE : View.VISIBLE);
         if (session!=null) {
             analysis.restore(session.focus,mode==1);
             if (saved!=null) comparison.restore(saved,mode==2);

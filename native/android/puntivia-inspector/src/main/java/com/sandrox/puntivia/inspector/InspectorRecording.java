@@ -63,7 +63,7 @@ final class InspectorRecording {
 
         InspectorTrack review(InspectorRecordingArchive archive, InspectorBackgroundSnapshot.Period part) throws java.io.IOException {
             archive.verify(index);
-            return reader.slice(part.first,part.limit,index);
+            return reader.slice(part,index);
         }
 
         // The caller checks for a sealed summary before dispatching to the archive worker.

@@ -529,6 +529,15 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         else showPeriods(reading.data, reading.selected, true);
     }
 
+    void openInterval(InspectorBackgroundSnapshot data,int index,InspectorTrack local,InspectorReviewMark.Position mark) {
+        if(!isShowing() || !host.runtime.hasConsent() || recording.capture==null ||
+                !data.id.equals(recording.capture.id) || host.trackPlayer!=null) return;
+        if(local==null) { showPeriods(data,index,false); return; }
+        returnPeriod=new InspectorBackgroundDetail.Reading(data,index);
+        presentReview(local,null,mark);
+        if(host.trackPlayer==null) returnPeriod=null;
+    }
+
     void playPeriod(InspectorTrack track) {
         if (periods == null || sheet == null) return;
         returnPeriod = new InspectorBackgroundDetail.Reading(periods);
@@ -581,7 +590,7 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
     private void showReview(boolean reports,boolean directory) {
         if(directory) {
             String id=review.recording.id;
-            sheet=new InspectorMarkDirectory(host,new InspectorReviewMark.Target(id,true),review).show(mark->{
+            sheet=new InspectorMarkDirectory(host,new InspectorReviewMark.Target(id,true),review).showRecording(this,mark->{
                 if(isShowing() && recording.capture!=null && id.equals(recording.capture.id)) presentReview(review,null,mark);
             },()->{ if(isShowing()) render(); });
             return;
@@ -607,6 +616,42 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         scale.stopTransition();
         if (session!=null) frame.setVisibility(View.INVISIBLE);
         InspectorTrackPlayer.open(this,data,session,mark);
+    }
+
+    void compareInterval(InspectorTrackPlayer player,InspectorReviewMark mark) {
+        if(returnPeriod==null || !host.runtime.hasConsent() || player!=host.trackPlayer) return;
+        if(returnPeriod.localPlayback!=null) {
+            InspectorTrackPlayer.Session prior=returnPeriod.localPlayback;
+            if(!surface.canPlay(prior.focus.track)) { player.unavailable(); return; }
+            returnPeriod.localPlayback=null;
+            replacePlayer(player,prior.focus.track,prior,null);
+            return;
+        }
+        if(mark==null || mark.period==null) { player.unavailable(); return; }
+        if(review!=null) { compareInterval(player,mark,review); return; }
+        InspectorRecording.Capture data=recording.capture;
+        host.recording.access(data::review,(full,error)->{
+            if(!isShowing() || !host.runtime.hasConsent() || player!=host.trackPlayer || data!=recording.capture) return;
+            if(error!=null) { player.readFailure(InspectorHistory.describe(error)); return; }
+            review=full;
+            if(mark.matches(player.currentReading())) compareInterval(player,mark,full);
+        });
+    }
+
+    private void compareInterval(InspectorTrackPlayer player,InspectorReviewMark mark,InspectorTrack full) {
+        InspectorTrackPlayer.Session local=new InspectorTrackPlayer.Session(player);
+        InspectorReviewMark.Position mapped=mark.inRecording(local.focus.track,full);
+        if(mapped==null || full.playback==null || !surface.canPlay(full)) { player.unavailable(); return; }
+        returnPeriod.localPlayback=local;
+        replacePlayer(player,full,null,mapped);
+    }
+
+    private void replacePlayer(InspectorTrackPlayer player,InspectorTrack track,InspectorTrackPlayer.Session prior,
+                               InspectorReviewMark.Position position) {
+        if(handoff!=null) handoff.finish();
+        handoff=null;
+        player.release();
+        presentReview(track,prior,position);
     }
 
     void transition(LinearLayout next,ScrollView destination,InspectorTrackRuler ruler,long received) {

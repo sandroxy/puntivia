@@ -21,6 +21,7 @@ struct InspectorRecordingIndex {
     }
     // Only lifecycle edges are stored here. Receipt times decide visibility within each subscription.
     private(set) var edges = [Edge]()
+    var period: InspectorPeriodKey?
     private(set) var vertexBase = 0
     let id: UUID
     private(set) var count = 0

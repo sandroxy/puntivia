@@ -39,22 +39,32 @@ final class InspectorReviewMarks {
         try(Cursor c=db.rawQuery(sql,new String[]{target.id})) {
             while(c.moveToNext()) {
                 InspectorReviewMark.Reading reading;
-                try { reading=InspectorReviewMark.Reading.valueOf(c.getString(1)); }
+                InspectorPeriodKey period;
+                try {
+                    String[] key=c.getString(1).split("/",2);
+                    reading=InspectorReviewMark.Reading.valueOf(key[0]);
+                    period=key.length==1 ? null : InspectorPeriodKey.parse(key[1]);
+                    if(period!=null && !target.recording || period==null && reading==InspectorReviewMark.Reading.PERIOD)
+                        throw new IOException("Invalid recording interval");
+                }
                 catch(IllegalArgumentException e) { throw new IOException("Unrecognized review mark",e); }
                 items.add(new InspectorReviewMark(c.getString(0),reading,c.getInt(2),c.getInt(3),
-                        c.getString(4),c.getString(5),c.getLong(6),c.getString(7)));
+                        c.getString(4),c.getString(5),c.getLong(6),c.getString(7),period));
             }
         }
+        if(target.recording) items.sort(java.util.Comparator.comparingLong(InspectorReviewMark::receiptOffset)
+                .thenComparingLong(item->item.reading==InspectorReviewMark.Reading.PERIOD ? item.period.start : Long.MAX_VALUE));
         return items;
     }
 
     /** The caller owns the transaction, including the snapshot when it is new. */
     static void insert(SQLiteDatabase db,Target target,InspectorReviewMark mark,String name) {
+        if(!target.recording && mark.period!=null) throw new IllegalArgumentException("Unexpected recording interval");
         String table=(target.recording ? "main." : "saved.")+"review_marks";
         db.execSQL("CREATE TABLE IF NOT EXISTS "+table+"(target TEXT NOT NULL,id TEXT PRIMARY KEY,"+
                 "reading TEXT NOT NULL,first INTEGER NOT NULL,last INTEGER NOT NULL,start_id TEXT NOT NULL,"+
                 "end_id TEXT NOT NULL,frame INTEGER NOT NULL,name TEXT NOT NULL,UNIQUE(target,first,last,reading,frame))");
-        db.execSQL("INSERT INTO "+table+" VALUES(?,?,?,?,?,?,?,?,?)",new Object[]{target.id,mark.id,mark.reading.name(),
+        db.execSQL("INSERT INTO "+table+" VALUES(?,?,?,?,?,?,?,?,?)",new Object[]{target.id,mark.id,mark.readingKey(),
                 mark.first,mark.last,mark.startID,mark.endID,mark.frame,name.trim()});
     }
 

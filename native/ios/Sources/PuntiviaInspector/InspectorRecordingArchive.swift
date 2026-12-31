@@ -993,15 +993,21 @@ extension InspectorRecordingArchive {
         var result = [InspectorReviewMark]()
         while true {
             let status = sqlite3_step(q)
-            if status == SQLITE_DONE { return result }
+            if status == SQLITE_DONE {
+                return target.recording ? result.sorted { $0.directoryPosition < $1.directoryPosition } : result
+            }
             guard status == SQLITE_ROW else { throw failure(status) }
             func text(_ i: Int32) -> String { String(cString:sqlite3_column_text(q,i)) }
-            guard let id = UUID(uuidString:text(0)), let reading = InspectorReviewMark.Reading(rawValue:text(1)) else {
+            let key = text(1).split(separator:"/",maxSplits:1,omittingEmptySubsequences:false)
+            let period = key.count == 2 ? InspectorPeriodKey(key:String(key[1])) : nil
+            guard let id = UUID(uuidString:text(0)), let raw = key.first,
+                  let reading = InspectorReviewMark.Reading(rawValue:String(raw)),
+                  key.count == 1 ? reading != .period : (target.recording && period != nil) else {
                 throw CocoaError(.fileReadCorruptFile)
             }
             let frame = sqlite3_column_int64(q,6)
             result.append(.init(id:id,reading:reading,first:Int(sqlite3_column_int64(q,2)),last:Int(sqlite3_column_int64(q,3)),
-                                startID:text(4),endID:text(5),frame:frame == -1 ? nil : frame,name:text(7)))
+                                startID:text(4),endID:text(5),frame:frame == -1 ? nil : frame,name:text(7),period:period))
         }
     }
 
@@ -1029,6 +1035,7 @@ extension InspectorRecordingArchive {
 
     /// Share the caller's transaction with a newly archived request.
     private func insertMark(_ target: InspectorReviewMark.Target,_ mark: InspectorReviewMark,name: String) throws {
+        guard target.recording || mark.period == nil else { throw CocoaError(.fileWriteUnknown) }
         let table = (target.recording ? "main" : "saved")+".review_marks"
         let title = name.trimmingCharacters(in:.whitespacesAndNewlines)
         try run("""
@@ -1038,7 +1045,7 @@ extension InspectorRecordingArchive {
             UNIQUE(target,first,last,reading,frame))
             """)
         try write("INSERT INTO \(table) VALUES(?,?,?,?,?,?,?,?,?)",
-                  [target.id.uuidString,mark.id.uuidString,mark.reading.rawValue,String(mark.first),
+                  [target.id.uuidString,mark.id.uuidString,mark.readingKey,String(mark.first),
                    String(mark.last),mark.startID,mark.endID,String(mark.frame ?? -1),title])
     }
 }

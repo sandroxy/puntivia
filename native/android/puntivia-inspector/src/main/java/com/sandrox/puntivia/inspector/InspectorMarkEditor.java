@@ -21,7 +21,7 @@ final class InspectorMarkEditor {
 
     static void add(PuntiviaInspectorActivity host,LinearLayout parent,InspectorTrack track,
                     InspectorReviewScope scope,InspectorReviewMark mark) {
-        if(mark==null || scope.local || !host.runtime.hasConsent()) return;
+        if(mark==null || scope.local && mark.period==null || !host.runtime.hasConsent()) return;
         InspectorReviewMark.Target target;
         if(scope.savedID!=null) target=new InspectorReviewMark.Target(scope.savedID,false);
         else if(track.recording!=null) target=new InspectorReviewMark.Target(track.recording.id,true);
@@ -31,6 +31,12 @@ final class InspectorMarkEditor {
         editor.request=scope.request;
         editor.reports=track.reports;
         editor.load();
+    }
+
+    static void interval(PuntiviaInspectorActivity host,LinearLayout parent,InspectorBackgroundSnapshot data,int selected) {
+        InspectorReviewMark mark=InspectorReviewMark.interval(data,selected);
+        if(mark!=null && host.runtime.hasConsent())
+            new InspectorMarkEditor(host,parent,new InspectorReviewMark.Target(data.id,true),mark,null).load();
     }
 
     InspectorMarkEditor(PuntiviaInspectorActivity host,LinearLayout parent,InspectorReviewMark.Target target,
@@ -96,6 +102,7 @@ final class InspectorMarkEditor {
         body.removeAllViews();
         body.setPadding(0,u.dp(10),0,u.dp(6));
         int key=target==null ? pv_review_archive : changed!=null ? pv_review_rename : previous!=null ? pv_review_edit :
+                mark.reading==InspectorReviewMark.Reading.PERIOD ? pv_review_mark_interval :
                 mark.frame>=0 || mark.first==mark.last ? pv_review_add : pv_review_pair;
         TextView view=button(key,"reviewMark",false,this::edit);
         if(changed==null && previous!=null && !previous.name.isEmpty()) {

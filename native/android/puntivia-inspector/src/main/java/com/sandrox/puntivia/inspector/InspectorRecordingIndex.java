@@ -36,6 +36,7 @@ final class InspectorRecordingIndex {
         Edge(Kind kind, long time, int after) { this.kind=kind; this.time=time; this.after=after; }
     }
     final List<Edge> edges = new ArrayList<>();
+    InspectorPeriodKey period;
     int vertexBase;
     final String id;
     private final List<Address> rows = new ArrayList<>();
