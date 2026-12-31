@@ -15,14 +15,16 @@ final class InspectorArchiveDetail {
     private final InspectorHistoryPage.Visit visit;
     private final InspectorViews u;
     private boolean writing;
+    private final InspectorArchiveLinks links;
 
-    InspectorArchiveDetail(PuntiviaInspectorActivity host,InspectorToolLayout layout,InspectorHistoryText text,
+    InspectorArchiveDetail(PuntiviaInspectorActivity host,InspectorTools tools,InspectorToolLayout layout,InspectorHistoryText text,
                            InspectorHistoryPage.Visit visit) {
         this.host=host;
         this.layout=layout;
         this.text=text;
         this.visit=visit;
         u=layout.u;
+        links=new InspectorArchiveLinks(host,tools,layout,text,visit);
     }
 
     void heading() {
@@ -50,6 +52,7 @@ final class InspectorArchiveDetail {
         header.addView(save,layout.lp(-2,-2));
         layout.page.addView(header);
         layout.gap(layout.page,14);
+        links.attach();
     }
 
     private void sheet() {
@@ -72,7 +75,11 @@ final class InspectorArchiveDetail {
         layout.gap(body,14);
         body.addView(layout.text(u.s(data.request ? pv_archive_whole : pv_archive_one),14,u.ink,true));
         if(data.ongoing) hint(body,u.s(pv_archive_fixed),InspectorOptics.etch(u));
-        if(data.incomplete()) hint(body,u.s(pv_archive_partial,data.total),u.bad);
+        if(data.incomplete()) {
+            layout.gap(body,12);
+            body.addView(layout.text(u.s(pv_archive_available,data.count,data.total),17,u.ink,true));
+            hint(body,u.s(pv_archive_lost,data.total-data.count),u.bad);
+        }
         else if(data.request && data.total==null) hint(body,u.s(pv_archive_unknown),u.sub);
         layout.gap(body,14);
         InspectorInputField name=new InspectorInputField(u,u.s(pv_archive_name),u.s(pv_archive_name)).withoutLabel();
@@ -97,14 +104,15 @@ final class InspectorArchiveDetail {
                     writing=false;
                     if(!sheet.dialog.isShowing() || !host.runtime.hasConsent()) return;
                     if(error!=null) { failed(sheet,name,warning,error); return; }
-                    sheet.dialog.dismiss();
-                    host.notification.show(layout.surface.navigation,result.created ? InspectorNotification.Kind.SUCCESS :
-                            InspectorNotification.Kind.INFO,u.s(result.created ? pv_archive_after : pv_archive_duplicate));
+                    links.saved(result);
+                    sample.setPivotX(0);
+                    sample.animate().scaleX(0.82f).scaleY(0.82f).alpha(0.35f).setDuration(200).start();
+                    sheet.requestDismiss();
                 });
             });
         });
         Subscription withdrawal=host.runtime.onConsentWithdrawn(sheet.dialog::dismiss);
-        sheet.onDismiss(withdrawal::close);
+        sheet.onDismiss(()->{ withdrawal.close(); links.closed(); });
         sheet.show();
     }
 
@@ -138,16 +146,28 @@ final class InspectorArchiveDetail {
         layout.gap(page,8);
         TextView time=layout.text(u.s(pv_archive_time)+" · "+text.date(saved.item.updated,true),12,u.sub,false);
         time.setTag("puntivia.savedHistory");
-        page.addView(time);
-        if(info.incomplete()) hint(page,u.s(pv_archive_partial,info.total),u.bad);
+        LinearLayout stamp=u.row();
+        stamp.setGravity(Gravity.CENTER_VERTICAL);
+        layout.flexible(stamp,time);
+        ImageView edit=u.icon(R.drawable.pv_edit,u.ink);
+        edit.setContentDescription(u.s(pv_archive_edit));
+        edit.setTag("puntivia.archiveRename");
+        InspectorActionButton.style(edit,u,false,false,10,InspectorActionButton.Elevation.NAVIGATION);
+        int inset=u.dp(12);
+        edit.setPadding(inset,inset,inset,inset);
+        edit.setOnClickListener(v->rename(saved,entry));
+        stamp.addView(edit,layout.lp(44,44));
+        page.addView(stamp);
+        if(info.incomplete()) hint(page,u.s(pv_archive_retained,info.count,info.total)+" · "+
+                u.s(pv_archive_lost,info.total-info.count),u.bad);
+        else if(info.request && info.total==null) hint(page,u.s(pv_archive_unknown),u.sub);
         if(saved.track!=null) {
-            InspectorReviewScope scope=InspectorReviewScope.saved(saved);
             LinearLayout actions=u.row();
             layout.gap(page,14);
             page.addView(actions);
             if(!info.single && saved.track.playback!=null) {
                 TextView play=action(pv_track_review,"trackReview",true,()->{
-                    if(host.runtime.hasConsent() && host.trackPlayer==null) InspectorTrackPlayer.open(host,saved.track,scope);
+                    if(host.runtime.hasConsent() && host.trackPlayer==null) InspectorTrackPlayer.open(host,saved.track,InspectorReviewScope.saved(saved));
                 });
                 layout.flexible(actions,play);
                 actions.addView(new View(u.context),layout.lp(8,1));
@@ -155,16 +175,51 @@ final class InspectorArchiveDetail {
             layout.flexible(actions,action(pv_archive_see,"savedReports",false,()->{
                 if(!host.runtime.hasConsent()) return;
                 InspectorSheet sheet=new InspectorSheet(u,u.s(pv_track_reports));
-                new InspectorReportSheet(host,saved.track,scope,sheet,null).timeline();
+                new InspectorReportSheet(host,saved.track,InspectorReviewScope.saved(saved),sheet,null).timeline();
                 Subscription withdrawal=host.runtime.onConsentWithdrawn(sheet.dialog::dismiss);
                 sheet.onDismiss(withdrawal::close);
                 sheet.show();
             }));
         }
+        links.attach();
         if(!info.request) {
             layout.gap(page,16);
             layout.line(page,0);
         }
+    }
+
+    private void rename(InspectorSavedHistory saved,InspectorArchiveEntry entry) {
+        if(writing || !host.runtime.hasConsent()) return;
+        InspectorSheet sheet=new InspectorSheet(u,u.s(pv_archive_edit));
+        InspectorRecordingArchive.Item item=saved.item;
+        InspectorInputField name=new InspectorInputField(u,u.s(pv_archive_name),
+                InspectorArchiveSearch.caption(item.saved,host.fmt)).withoutLabel();
+        name.edit.setTag("puntivia.archiveName");
+        name.edit.setText(item.name);
+        layout.gap(sheet.content,12);
+        sheet.content.addView(name);
+        TextView warning=layout.text("",13,u.bad,false);
+        warning.setVisibility(View.GONE);
+        sheet.content.addView(warning);
+        layout.gap(sheet.content,12);
+        sheet.confirmAction(()->{
+            if(writing || !host.runtime.hasConsent()) return;
+            String value=name.edit.getText().toString().trim();
+            writing=true;
+            lock(sheet,name,true);
+            host.recording.access(db->{ db.snapshots.rename(item.id,value); return true; },(ok,error)->{
+                writing=false;
+                if(!sheet.dialog.isShowing() || !host.runtime.hasConsent()) return;
+                if(error!=null) { failed(sheet,name,warning,error); return; }
+                item.name=value.isEmpty() ? null : value;
+                entry.show(item.saved,item.started,item.name);
+                links.reload();
+                sheet.requestDismiss();
+            });
+        });
+        Subscription withdrawal=host.runtime.onConsentWithdrawn(sheet.dialog::dismiss);
+        sheet.onDismiss(withdrawal::close);
+        sheet.show();
     }
 
     private TextView action(int title,String id,boolean primary,Runnable command) {

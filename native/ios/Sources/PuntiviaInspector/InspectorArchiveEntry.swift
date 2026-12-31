@@ -9,6 +9,7 @@ import SwiftUI
     var name: String?
     var navigable = false
     var busy = false
+    var match: String?
     @Environment(\.sizeCategory) private var sizeCategory
     private var text: InspectorHistoryText { .init(t:t) }
     private var compact: Bool { sizeCategory > .large || UIScreen.main.bounds.width < 365 }
@@ -28,16 +29,7 @@ import SwiftUI
         return text.readingTime(start,precise:precise)+" – "+prefix+text.readingTime(end,precise:precise)
     }
 
-    private var title: String {
-        if let name { return name }
-        if !summary.request {
-            return summary.category == "error" ? t.eventName(summary.outcome) :
-                summary.category == "discarded" ? t.historyOutcome(summary.outcome) : text.source(summary.source)
-        }
-        if failed { return t("history_failed") }
-        if summary.interrupted { return t("history_interrupted") }
-        return t(summary.single ? "profile_once":"profile_watch")
-    }
+    private var title: String { name ?? summary.caption(t) }
 
     private var breakdown: Bool { summary.request && summary.skipped > 0 && summary.skipped >= summary.used }
     private var count: String { String(format:t(summary.count == 1 ? "archive_one_count":"archive_count"),summary.count) }
@@ -94,13 +86,16 @@ import SwiftUI
                     Text(facts).font(UI.font(13,.medium)).monospacedDigit().foregroundColor(failed ? tone : UI.color(.pvInk))
                         .fixedSize(horizontal:false,vertical:true)
                 }
+                if let match, !title.contains(match), !facts.contains(match) {
+                    Text(match).font(UI.font(12,.semibold)).foregroundColor(UI.color(.pvEtch))
+                }
             }.frame(maxWidth:.infinity,alignment:.leading)
         }.multilineTextAlignment(.leading).padding(.vertical,navigable ? 16 : 4)
             .contentShape(Rectangle()).accessibilityElement(children:.combine)
     }
 }
 
-@MainActor private struct ArchiveMark: View {
+@MainActor struct ArchiveMark: View {
     typealias UI = InspectorToolComponents
     let summary: InspectorSavedHistory.Summary
     let t: InspectorText

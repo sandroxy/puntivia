@@ -67,6 +67,44 @@ public final class InspectorBackNavigationTest {
         assertTrue(host.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK)));
     }
 
+    @Test
+    @Config(instrumentedPackages={"com.baidu.location.LocationClientOption","com.baidu.location.LocationClient"})
+    public void switchingSavedCopiesReturnsStraightToTheOriginalRequest() throws Exception {
+        try(var lifecycle=Robolectric.buildActivity(Embedded.class).create();
+            var history=new InspectorHistoryDatabase(null);
+            var store=new InspectorRecordingArchive(null,1024*1024)) {
+            Embedded host=lifecycle.get();
+            var filter=new InspectorHistoryFilter(null,null,null,null,null,null,null,null,false);
+            var link=new InspectorRequestEvidence.Link(filter,java.util.Map.of(),null);
+            var request=new InspectorHistoryDatabase.Record("s:r",1,"active",
+                    java.util.Map.of("recordKind","request","profile","watch","session","s","callbackCount","1"),
+                    java.util.Map.of(),java.util.Map.of());
+            history.saveRequests(java.util.List.of(request),java.util.List.of(),10);
+            for(int n=0;n<=1;n++) {
+                if(n>0) history.append(new InspectorHistoryDatabase.Record("r",2,"sampleOutOfOrder",
+                        java.util.Map.of("requestIDs",request.id),java.util.Map.of(),java.util.Map.of()),10);
+                var draft=new InspectorSavedHistory.Draft(request,history.evidence(request,link,10).get(0),false);
+                store.snapshots.save(history.collect(draft,10),"same",10+n);
+            }
+            var copies=store.snapshots.related(request);
+            assertEquals(2,copies.size());
+            host.runtime.setConsent(true);
+            try {
+                host.ui.tab[2].performClick();
+                host.tools.openHistory(request,link);
+                for(var item:copies) {
+                    host.tools.openSavedHistory(store.snapshots.read(item));
+                    assertNotNull(host.ui.root.findViewWithTag("puntivia.savedHistory"));
+                }
+                host.tools.back();
+                assertNotNull(host.ui.root.findViewWithTag("puntivia.archiveSave"));
+                assertNull(host.ui.root.findViewWithTag("puntivia.savedHistory"));
+                host.tools.back();
+                assertTrue(host.tools.atRoot());
+            } finally { host.runtime.setConsent(false); }
+        }
+    }
+
     @Test public void mapChildrenAndOtherTabsReturnToMapBeforeSystemExit() {
         Back back;
         try (var lifecycle = Robolectric.buildActivity(Standalone.class).create()) {

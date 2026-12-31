@@ -42,6 +42,12 @@ final class InspectorFormat {
                 ? s(pv_unknown)
                 : String.format(Locale.getDefault(), "± %.0f m", fix.horizontalAccuracyMeters);
     }
+    String historySource(String raw) {
+        if(raw==null) return s(pv_unknown);
+        if(raw.equalsIgnoreCase("system")) return s(pv_service);
+        try { return source(LocationDetails.Source.valueOf(raw.toUpperCase(Locale.ROOT))); }
+        catch(IllegalArgumentException error) { return s(pv_unknown); }
+    }
     String source(LocationDetails d) { return source(d.source); }
     String source(LocationDetails.Source kind) {
         int source;

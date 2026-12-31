@@ -194,7 +194,8 @@ final class InspectorRecordingLibrary {
         }
         updateNote();
         InspectorSavedHistory.Section section=reading.section;
-        recording.access(db -> db.page(protectedID,term,from,until,index,section),(result,error) -> {
+        InspectorFormat format=new InspectorFormat(ui.context);
+        recording.access(db -> db.page(protectedID,term,from,until,index,section,format),(result,error) -> {
             if (closed || token!=generation || !host.runtime.hasConsent()) return;
             if (error!=null) { showFailure(error); return; }
             loading=false;
@@ -504,7 +505,7 @@ final class InspectorRecordingLibrary {
                 }
                 saved.setTag("puntivia.savedEntry."+item.id);
                 saved.setVisibility(VISIBLE);
-                saved.show(value.saved,item.started,item.name);
+                saved.show(value.saved,item.started,item.name,item.match);
                 return;
             }
             if(saved!=null) { saved.setVisibility(GONE); saved.setTag(null); }

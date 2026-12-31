@@ -140,7 +140,8 @@ import SwiftUI
                     } else { UI.separator(inset:0) }
                     Button { open(item) } label: {
                         if let summary = item.saved {
-                            InspectorArchiveEntry(t:t,summary:summary,start:item.started,name:item.name,navigable:true,busy:opening == item.id)
+                            InspectorArchiveEntry(t:t,summary:summary,start:item.started,name:item.name,navigable:true,
+                                                  busy:opening == item.id,match:item.match)
                         } else {
                             RecordingEntry(t:t,item:item,recording:recording,busy:opening == item.id)
                         }
@@ -181,13 +182,13 @@ import SwiftUI
             return
         }
         loading = true
-        let active = recording.protectedID, search = query, selected = section
+        let active = recording.protectedID, search = query, selected = section, labels = t
         let from = dates.map { Int64($0.lowerBound.timeIntervalSince1970*1000) } ?? 0
         let until = dates.flatMap { Calendar.current.date(byAdding:.day,value:1,to:$0.upperBound) }
             .map { Int64($0.timeIntervalSince1970*1000) } ?? Int64.max
         DispatchQueue.main.asyncAfter(deadline:.now()+delay) { [weak screen] in
             guard let screen, token == key,screen.owner.runtime.hasConsent else { return }
-            recording.access({ try $0.page(excluding:active,search:search,from:from,until:until,page:index,section:selected) }) {
+            recording.access({ try $0.page(excluding:active,search:search,from:from,until:until,page:index,section:selected,t:labels) }) {
                 [weak screen] result in
                 guard let screen, token == key,screen.owner.runtime.hasConsent else { return }
                 loading = false
@@ -214,11 +215,7 @@ import SwiftUI
                 opening = nil
                 switch result {
                 case .success(let data):
-                    let next = InspectorToolsScreen(owner:screen.owner,page:.historyRecord)
-                    next.historyRecord = data.record
-                    next.savedHistory = data
-                    next.selectionTitle = t(data.record.isRequest ? "archive_projection" : "archive_receipt")
-                    screen.navigationController?.pushViewController(next,animated:true)
+                    screen.openSavedHistory(data)
                 case .failure(let error): failure = error.localizedDescription
                 }
             }

@@ -5,6 +5,8 @@ import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteStatement;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -415,8 +417,14 @@ final class InspectorHistoryDatabase implements AutoCloseable {
             }
         }
         if(batch.reports.size()!=source.identities.size()) throw new ReceiptsChanged();
-        for(InspectorServiceRun run:runs(row,source.link.open,now)) {
+        // Revalidate the exact event identities from the same read as the displayed reports.
+        // A later stop or a new peer must not rewrite what was visible before confirmation.
+        Map<String,Record> current=new HashMap<>();
+        for(InspectorServiceRun live:runs(row,source.link.open,now))
+            for(Record event:live.events) current.put(event.id,event);
+        for(InspectorServiceRun run:source.runs) {
             for(Record event:run.events) {
+                if(!event.sameContents(current.get(event.id))) throw new ReceiptsChanged();
                 Map<String,String> safe=new LinkedHashMap<>(event.fields);
                 safe.keySet().retainAll(java.util.Arrays.asList("attemptKey","attempt","elapsedMs","failure","nativeCode","errorCode"));
                 batch.events.add(new Record(event.id,event.receivedAtMs,event.outcome,safe,
@@ -502,7 +510,8 @@ final class InspectorHistoryDatabase implements AutoCloseable {
                 }
             }
             result.add(new InspectorRequestEvidence(request,link,receipts,
-                    reader==null ? null : new InspectorRequestReading.Card(request,reader,path),identities));
+                    reader==null ? null : new InspectorRequestReading.Card(request,reader,path),identities,
+                    record.isRequest() ? runs(request,link.open,now) : Collections.emptyList()));
         }
         return result;
     }

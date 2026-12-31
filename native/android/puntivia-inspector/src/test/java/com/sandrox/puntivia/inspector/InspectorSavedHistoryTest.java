@@ -37,7 +37,8 @@ public final class InspectorSavedHistoryTest {
             }
             source.append(row("p",102,"sampleOutOfOrder","session","s","requestIDs","s:w"),104);
             InspectorSavedHistory.Draft next=new InspectorSavedHistory.Draft(watch,source.evidence(watch,link,104).get(0),false);
-            assertTrue(store.snapshots.save(source.collect(next,104),"test").created);
+            InspectorSavedHistory.Batch captured=source.collect(next,104);
+            assertTrue(store.snapshots.save(captured,"test").created);
             source.clear();
             List<InspectorRecordingArchive.Item> files=store.page(null,"",0,200,0).items;
             assertEquals(3,files.size());
@@ -45,6 +46,25 @@ public final class InspectorSavedHistoryTest {
             assertNull(store.snapshots.read(files.get(0)).track);
             assertEquals(1,files.get(1).saved.skipped);
             assertEquals(0,files.get(2).saved.count);
+            List<InspectorRecordingArchive.Item> siblings=store.snapshots.related(watch);
+            assertEquals(2,siblings.size());
+            assertEquals(files.get(1).id,siblings.get(0).id);
+            assertEquals(Long.valueOf(102),store.snapshots.timelines(siblings).get(0).last);
+            assertNull(store.snapshots.timelines(siblings).get(1).last);
+            assertEquals(1,store.page(null,"506",0,200,0).items.size());
+            store.snapshots.rename(siblings.get(0).id,"  日常  ");
+            var first=store.page(null,"日常",0,200,0).items.get(0);
+            assertEquals("日常",first.name);
+            assertEquals(siblings.get(0).updated,first.updated);
+            assertTrue(store.snapshots.related(row(watch.id,100,"fixAccepted")).isEmpty());
+            InspectorSavedStore.Result duplicate=store.snapshots.save(captured,"changed");
+            assertFalse(duplicate.created);
+            assertEquals(first.id,duplicate.id);
+            assertEquals("日常",store.snapshots.related(watch).get(0).name);
+            assertEquals("test",store.snapshots.related(watch).get(1).name);
+            store.snapshots.rename(first.id,"  ");
+            assertNull(store.snapshots.related(watch).get(0).name);
+            assertThrows(FileNotFoundException.class,()->store.snapshots.rename("missing","x"));
             assertTrue(files.get(2).saved.incomplete());
         }
     }
@@ -53,7 +73,7 @@ public final class InspectorSavedHistoryTest {
         File file=new File(directory.getRoot(),"records");
         Record request=row("s:a",100,"active","recordKind","request","session","s","attemptKeys","s:1","callbackCount","3");
         Record peer=row("s:b",100,"active","recordKind","request","session","s","attemptKeys","s:1");
-        Record event=row("e",101,"providerStarted","attemptKey","s:1");
+        Record event=row("e",101,"providerStarted","attemptKey","s:1","details","unrelated");
         List<Record> data=new ArrayList<>();
         for(int i=1;i<=4;i++) data.add(row("p"+i,100+i,i==2 ? "sampleOutOfOrder" : "fixAccepted",
                 "session","s","attempt","1","sequence",""+i,"requestIDs","s:a\ns:b","longitude","0","latitude","0","coordinateSystem","wgs84"));
@@ -66,9 +86,13 @@ public final class InspectorSavedHistoryTest {
             InspectorRequestEvidence view=source.evidence(request,new InspectorRequestEvidence.Link(f,Collections.emptyMap(),null),104).get(0);
             InspectorSavedHistory.Draft draft=new InspectorSavedHistory.Draft(request,view,false);
             source.append(data.get(3),104);
+            source.saveRequests(Collections.emptyList(),Collections.singletonList(
+                    row("late",104,"providerStopped","attemptKey","s:1")),104);
             InspectorSavedHistory.Batch batch=source.collect(draft,104);
             assertEquals(Collections.singletonList("s:1"),batch.shared);
+            assertEquals(1,batch.events.size());
             assertEquals(event.id,batch.events.get(0).id);
+            assertEquals(Collections.singletonMap("attemptKey","s:1"),batch.events.get(0).fields);
             id=store.snapshots.save(batch," case ").id;
             InspectorSavedStore.Result again=store.snapshots.save(batch,"other");
             assertFalse(again.created);

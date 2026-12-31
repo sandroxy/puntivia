@@ -28,6 +28,16 @@ struct InspectorSavedHistory {
         let end: Int64?
         var incomplete: Bool { request && total.map { $0 > count } == true }
 
+        func caption(_ t: InspectorText) -> String {
+            if !request {
+                if category == "error" { return t.eventName(outcome) }
+                return category == "discarded" ? t.historyOutcome(outcome) : InspectorHistoryText(t:t).source(source)
+            }
+            if outcome == "failed" { return t("history_failed") }
+            if interrupted { return t("history_interrupted") }
+            return t(single ? "profile_once":"profile_watch")
+        }
+
         init(_ row: Record, evidence: InspectorRequestEvidence?, interrupted: Bool) {
             let card = evidence?.card
             let fields = row.fields
@@ -69,7 +79,7 @@ struct InspectorSavedHistory {
         let shared: [String]
     }
 
-    let item: InspectorRecordingArchive.Item
+    var item: InspectorRecordingArchive.Item
     let record: Record
     let events: [Record]
     let shared: [String]

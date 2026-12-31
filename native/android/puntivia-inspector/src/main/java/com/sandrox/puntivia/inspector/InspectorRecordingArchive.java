@@ -123,7 +123,8 @@ final class InspectorRecordingArchive implements AutoCloseable {
     static final int PAGE_SIZE=24;
 
     static final class Item {
-        final String id, name;
+        final String id;
+        String name, match;
         final long started, updated, active;
         final int entries;
         final Kind kind;
@@ -161,16 +162,39 @@ final class InspectorRecordingArchive implements AutoCloseable {
     }
 
     Page page(String excluded,String search,long from,long until,int requested,InspectorSavedHistory.Section section) {
+        return page(excluded,search,from,until,requested,section,null);
+    }
+
+    Page page(String excluded,String search,long from,long until,int requested,InspectorSavedHistory.Section section,
+              InspectorFormat format) {
         snapshots.attach();
         String where=" FROM (SELECT id,started,updated,active,name,state,entries,NULL AS summary,1 AS section,rowid AS ordinal "
                 +"FROM recordings UNION ALL SELECT id,started,stored,0,name,NULL,entries,summary,section,rowid FROM saved.files) "
-                +"WHERE id<>? AND started>=? AND started<? AND ("+section.code+"=0 OR section="+section.code+") AND " +
-                "instr(lower(coalesce(name,strftime('%Y-%m-%d %H:%M:%S',started/1000,'unixepoch','localtime'))),lower(?))>0";
-        String[] args={excluded==null ? "" : excluded,Long.toString(from),Long.toString(until),search.trim()};
+                +"WHERE id<>? AND started>=? AND started<? AND ("+section.code+"=0 OR section="+section.code+")";
+        String[] args={excluded==null ? "" : excluded,Long.toString(from),Long.toString(until)};
+        String query="SELECT id,started,updated,active,name,state,entries,summary"+where+
+                " ORDER BY started DESC,ordinal DESC,id DESC";
+        if(!search.trim().isEmpty()) {
+            InspectorArchiveSearch match=new InspectorArchiveSearch(format,search.trim());
+            List<Item> chosen=new ArrayList<>(), tail=new ArrayList<>();
+            int count=0,target=Math.max(0,requested);
+            try(Cursor c=database.rawQuery(query,args)) {
+                while(c.moveToNext()) {
+                    Item item=new Item(c);
+                    if(!match.matches(item)) continue;
+                    if(count%PAGE_SIZE==0) tail.clear();
+                    tail.add(item);
+                    if(count/PAGE_SIZE==target) chosen.add(item);
+                    count++;
+                }
+            }
+            Page result=new Page(target,count,usedBytes(),maxBytes,snapshots.usage());
+            result.items.addAll(target==result.index ? chosen : tail);
+            return result;
+        }
         int count=(int)DatabaseUtils.longForQuery(database,"SELECT count(*)"+where,args);
         Page page=new Page(requested,count,usedBytes(),maxBytes,snapshots.usage());
-        try (Cursor c=database.rawQuery("SELECT id,started,updated,active,name,state,entries,summary"+where+
-                " ORDER BY started DESC,ordinal DESC,id DESC LIMIT "+PAGE_SIZE+" OFFSET "+page.index*PAGE_SIZE,args)) {
+        try (Cursor c=database.rawQuery(query+" LIMIT "+PAGE_SIZE+" OFFSET "+page.index*PAGE_SIZE,args)) {
             while (c.moveToNext()) page.items.add(new Item(c));
         }
         return page;

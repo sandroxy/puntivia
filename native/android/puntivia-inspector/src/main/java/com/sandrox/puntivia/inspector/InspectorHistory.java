@@ -166,6 +166,7 @@ final class InspectorHistory implements AutoCloseable {
 
     void evidence(InspectorHistoryDatabase.Record record, InspectorRequestEvidence.Link link,
             java.util.function.BiConsumer<List<InspectorRequestEvidence>,Exception> done) {
+        if(journalScheduled) { main.removeCallbacks(flushJournal); flushJournal(); }
         lookup(db -> db.evidence(record,link,System.currentTimeMillis()),done);
     }
     void collect(InspectorSavedHistory.Draft draft,java.util.function.BiConsumer<InspectorSavedHistory.Batch,Exception> done) {
@@ -198,11 +199,6 @@ final class InspectorHistory implements AutoCloseable {
         });
     }
 
-    void runs(InspectorHistoryDatabase.Record request,Map<String,InspectorHistoryDatabase.Record> open,
-              java.util.function.BiConsumer<List<InspectorServiceRun>,Exception> done) {
-        if(journalScheduled) { main.removeCallbacks(flushJournal); flushJournal(); }
-        lookup(db -> db.runs(request,open,System.currentTimeMillis()),done);
-    }
 
     void journal(java.util.function.BiConsumer<InspectorEventJournal,Exception> done) {
         if(journalScheduled) { main.removeCallbacks(flushJournal); flushJournal(); }

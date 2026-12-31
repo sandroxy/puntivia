@@ -6,6 +6,9 @@ import SQLite3
     unowned let screen: InspectorToolsScreen
     let draft: InspectorSavedHistory.Draft
     let close: () -> Void
+    let didSave: (InspectorRecordingArchive.SavedResult) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var folded = false
     @State private var name = ""
     @State private var busy = false
     @State private var failure: String?
@@ -16,11 +19,13 @@ import SQLite3
             VStack(alignment:.leading,spacing:14) {
                 let item = draft.summary
                 InspectorArchiveEntry(t:t,summary:item,start:draft.record.receivedAtMs)
+                    .scaleEffect(folded ? 0.82 : 1,anchor:.leading)
                 UI.separator(inset:0)
                 Text(t(item.request ? "archive_whole" : "archive_one")).font(UI.font(14,.medium))
                 if item.ongoing { Text(t("archive_fixed")).foregroundColor(UI.color(.pvEtch)) }
                 if item.incomplete, let total = item.total {
-                    Text(String(format:t("archive_partial"),total)).foregroundColor(UI.color(.pvBad))
+                    Text(String(format:t("archive_available"),item.count,total)).font(UI.font(17,.semibold)).monospacedDigit()
+                    Text(String(format:t("archive_lost"),total-item.count)).foregroundColor(UI.color(.pvBad))
                 } else if item.request && item.total == nil { Text(t("archive_unknown")) }
                 InspectorInputField(t:t,title:t("archive_name"),placeholder:t("archive_name"),id:"archiveName",
                                     text:$name,showsLabel:false)
@@ -29,6 +34,7 @@ import SQLite3
                 if busy { ProgressView().frame(maxWidth:.infinity) }
                 if let failure { Text(failure).foregroundColor(UI.color(.pvBad)).textSelection(.enabled) }
             }.padding(.vertical,8).font(UI.font(13))
+                .opacity(folded ? 0.35 : 1)
         }.disabled(busy).interactiveDismissDisabled(busy)
     }
 
@@ -52,8 +58,9 @@ import SQLite3
                         let issue = error as NSError
                         failure = issue.domain == "SQLite" && issue.code == SQLITE_FULL ? t("archive_full") : issue.localizedDescription
                     case .success(let result):
+                        didSave(result)
+                        if !reduceMotion { withAnimation(.easeOut(duration:0.20)) { folded = true } }
                         close()
-                        screen.notification.show(t(result.created ? "archive_after":"archive_duplicate"),kind:result.created ? .success:.info)
                     }
                 }
             }
@@ -64,7 +71,16 @@ import SQLite3
 @MainActor struct InspectorArchiveActions: View {
     typealias UI = InspectorToolComponents
     unowned let screen: InspectorToolsScreen
-    let saved: InspectorSavedHistory
+    @State private var editing = false
+    @State private var saved: InspectorSavedHistory
+
+    let renamed: () -> Void
+
+    init(screen: InspectorToolsScreen, saved: InspectorSavedHistory, renamed: @escaping () -> Void) {
+        self.renamed = renamed
+        self.screen = screen
+        _saved = State(initialValue:saved)
+    }
     private var t: InspectorText { screen.t }
     private var text: InspectorHistoryText { .init(t:t) }
     @State private var inspecting = false
@@ -72,11 +88,32 @@ import SQLite3
     var body: some View {
         if let item = saved.item.saved {
             InspectorArchiveEntry(t:t,summary:item,start:saved.item.started,name:saved.item.name)
-            Text(t("archive_time")+" · "+text.date(saved.item.updated,precise:true))
-                .font(UI.font(12)).foregroundColor(UI.color(.pvSub)).monospacedDigit().padding(.vertical,8)
-                .accessibilityIdentifier("puntivia.savedHistory")
+            HStack {
+                Text(t("archive_time")+" · "+text.date(saved.item.updated,precise:true))
+                    .font(UI.font(12)).foregroundColor(UI.color(.pvSub)).monospacedDigit()
+                    .accessibilityIdentifier("puntivia.savedHistory")
+                    .frame(maxWidth:.infinity,alignment:.leading)
+                Button { editing = true } label: {
+                    Image(systemName:"pencil").font(.system(size:17,weight:.medium)).frame(width:44,height:44)
+                        .modifier(InspectorButtonSurface(elevation:.navigation))
+                }.buttonStyle(InspectorPressStyle()).accessibilityLabel(t("archive_edit"))
+                    .accessibilityIdentifier("puntivia.archiveRename")
+            }.padding(.top,4)
+            .sheet(isPresented:$editing) {
+                InspectorArchiveName(screen:screen,item:saved.item,close:{ editing = false }) { value in
+                    var updated = saved
+                    updated.item.name = value
+                    screen.savedHistory = updated
+                    saved = updated
+                    renamed()
+                }
+            }
             if item.incomplete, let total = item.total {
-                Text(String(format:t("archive_partial"),total)).font(UI.font(13)).foregroundColor(UI.color(.pvBad))
+                Text(String(format:t("archive_retained"),item.count,total)+" · " +
+                     String(format:t("archive_lost"),total-item.count))
+                    .font(UI.font(13)).foregroundColor(UI.color(.pvBad)).padding(.vertical,6)
+            } else if item.request && item.total == nil {
+                Text(t("archive_unknown")).font(UI.font(13)).foregroundColor(UI.color(.pvSub))
             }
             if let data = saved.track {
                 let scope = InspectorReviewScope(saved:saved,t:t)
@@ -103,33 +140,38 @@ import SQLite3
     }
 }
 
-@MainActor struct InspectorArchiveEvents: View {
-    typealias UI = InspectorToolComponents
-    let t: InspectorText
-    let saved: InspectorSavedHistory
+@MainActor private struct InspectorArchiveName: View {
+    unowned let screen: InspectorToolsScreen
+    let item: InspectorRecordingArchive.Item
+    let close: () -> Void
+    let changed: (String?) -> Void
+    @State private var name = ""
+    @State private var busy = false
+    @State private var failure: String?
+    private var t: InspectorText { screen.t }
 
     var body: some View {
-        UI.section(t("archive_events"))
-        if !saved.shared.isEmpty {
-            Text(t("archive_shared")).font(UI.font(13)).foregroundColor(UI.color(.pvSub)).padding(.bottom,8)
-        }
-        if saved.events.isEmpty {
-            Text(t("archive_events_empty")).font(UI.font(13)).foregroundColor(UI.color(.pvSub))
-        } else {
-            DisclosureGroup {
-                LazyVStack(alignment:.leading,spacing:12) {
-                    ForEach(saved.events) { event in
-                        let code = event.fields["nativeCode"].map { " · "+$0 } ?? ""
-                        VStack(alignment:.leading,spacing:3) {
-                            Text(t.serviceEvent(event.outcome)+code)
-                                .foregroundColor(UI.color(InspectorServiceRun.failed(event) ? .pvBad : .pvInk))
-                            Text(InspectorHistoryText(t:t).date(event.receivedAtMs,precise:true))
-                                .monospacedDigit().foregroundColor(UI.color(.pvSub))
-                        }
-                    }
-                }.padding(.top,12)
-            } label: { Text(t("run_section")+"  ·  "+String(saved.events.count)) }
-                .font(UI.font(14,.medium)).padding(14).toolPanel()
+        InspectorSheet(t:t,title:t("archive_edit"),close:close,confirm:save) {
+            VStack(alignment:.leading,spacing:12) {
+                InspectorInputField(t:t,title:t("archive_name"),placeholder:item.saved?.caption(t) ?? t("archive_name"),
+                                    id:"archiveName",text:$name,showsLabel:false)
+                if let failure { Text(failure).foregroundColor(Color(uiColor:.pvBad)) }
+                if busy { ProgressView() }
+            }.padding(.vertical,12)
+        }.onAppear { name = item.name ?? "" }.disabled(busy).interactiveDismissDisabled(busy)
+    }
+
+    private func save() {
+        guard !busy, screen.owner.runtime.hasConsent else { return }
+        let value = name.trimmingCharacters(in:.whitespacesAndNewlines), key = item.id
+        busy = true
+        screen.owner.recording.access({ try $0.renameSaved(key,name:value) }) { [weak screen] result in
+            guard let screen, screen.owner.runtime.hasConsent else { return }
+            busy = false
+            switch result {
+            case .success: changed(value.isEmpty ? nil:value); close()
+            case .failure(let issue): failure = issue.localizedDescription
+            }
         }
     }
 }

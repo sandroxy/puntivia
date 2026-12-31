@@ -192,10 +192,11 @@ final class InspectorRecordingArchive {
     struct Item: Identifiable {
         let id: UUID
         let started, updated, active: Int64
-        let name: String?
+        var name: String?
         let kind: Kind?
         let entries: Int
         var saved: InspectorSavedHistory.Summary?
+        var match: String?
     }
     struct Page {
         let items: [Item]
@@ -205,22 +206,44 @@ final class InspectorRecordingArchive {
 
     /// Search headers only. An unfinished recording owned by this session is never an interrupted archive.
     func page(excluding id: UUID?, search: String, from: Int64, until: Int64, page: Int,
-              section: InspectorSavedHistory.Section = .all) throws -> Page {
+              section: InspectorSavedHistory.Section = .all, t: InspectorText = .init(locale:nil)) throws -> Page {
         try attachHistory()
         let filter = """
              FROM (
                SELECT id,started,updated,active,name,state,entries,NULL AS summary,1 AS section,rowid AS ordinal FROM recordings
                UNION ALL
                SELECT id,started,stored,0,name,NULL,entries,summary,section,rowid FROM saved.files
-            ) WHERE id<>? AND started>=? AND started<? AND (\(section.rawValue)=0 OR section=\(section.rawValue)) AND
-            instr(lower(coalesce(name,strftime('%Y-%m-%d %H:%M:%S',started/1000,'unixepoch','localtime'))),lower(?))>0
+            ) WHERE id<>? AND started>=? AND started<? AND (\(section.rawValue)=0 OR section=\(section.rawValue))
             """
-        let args = [id?.uuidString ?? "",String(from),String(until),search.trimmingCharacters(in:.whitespacesAndNewlines)]
+        let args = [id?.uuidString ?? "",String(from),String(until)]
+        let sql = "SELECT id,started,updated,active,name,state,entries,summary"+filter+" ORDER BY started DESC,ordinal DESC,id DESC"
+        let term = search.trimmingCharacters(in:.whitespacesAndNewlines)
+        if !term.isEmpty {
+            let matcher = InspectorArchiveSearch(term,t:t)
+            let q = try statement(sql,args)
+            defer { sqlite3_finalize(q) }
+            var count = 0, chosen = [Item](), tail = [Item]()
+            let target = max(0,page)
+            while true {
+                let rc = sqlite3_step(q)
+                if rc == SQLITE_DONE { break }
+                guard rc == SQLITE_ROW else { throw failure(rc) }
+                var item = try sqlite3_column_type(q,7) == SQLITE_NULL ? header(q) : savedHeader(q)
+                guard matcher.matches(&item) else { continue }
+                if count.isMultiple(of:Self.pageSize) { tail.removeAll(keepingCapacity:true) }
+                tail.append(item)
+                if count/Self.pageSize == target { chosen.append(item) }
+                count += 1
+            }
+            let pages = (count+Self.pageSize-1)/Self.pageSize
+            let index = max(0,min(target,pages-1))
+            return Page(items:target == index ? chosen:tail,index:index,pages:pages,used:try usedBytes(),
+                        capacity:capacity,savedBytes:try savedUsage())
+        }
         let total = try scalar("SELECT count(*)"+filter,args)
         let pages = (total+Self.pageSize-1)/Self.pageSize
         let index = max(0,min(page,pages-1))
-        let query = try statement("SELECT id,started,updated,active,name,state,entries,summary"+filter +
-            " ORDER BY started DESC,ordinal DESC,id DESC LIMIT \(Self.pageSize) OFFSET \(index*Self.pageSize)",args)
+        let query = try statement(sql+" LIMIT \(Self.pageSize) OFFSET \(index*Self.pageSize)",args)
         defer { sqlite3_finalize(query) }
         var items = [Item]()
         while true {
@@ -230,11 +253,7 @@ final class InspectorRecordingArchive {
             if sqlite3_column_type(query,7) == SQLITE_NULL {
                 items.append(try header(query))
             } else {
-                guard let uuid = UUID(uuidString:String(cString:sqlite3_column_text(query,0))) else { throw CocoaError(.fileReadCorruptFile) }
-                let summary = try JSONDecoder().decode(InspectorSavedHistory.Summary.self,from:bytes(query,7))
-                items.append(Item(id:uuid,started:sqlite3_column_int64(query,1),updated:sqlite3_column_int64(query,2),
-                                  active:0,name:sqlite3_column_text(query,4).map { String(cString:$0) },kind:nil,
-                                  entries:Int(sqlite3_column_int64(query,6)),saved:summary))
+                items.append(try savedHeader(query))
             }
         }
         return Page(items:items,index:index,pages:pages,used:try usedBytes(),capacity:capacity,savedBytes:try savedUsage())
@@ -550,7 +569,8 @@ extension InspectorRecordingArchive {
     }
 
     /// Name is user metadata, never an identity. Compare the entire retained prefix, including skipped reports.
-    func save(_ batch: InspectorSavedHistory.Batch, name: String) throws -> SavedResult {
+    func save(_ batch: InspectorSavedHistory.Batch, name: String,
+              stored: Int64 = Int64(Date().timeIntervalSince1970*1000)) throws -> SavedResult {
         try attachHistory()
         let row = batch.draft.record, summary = batch.draft.summary
         let encoder = JSONEncoder()
@@ -578,7 +598,7 @@ extension InspectorRecordingArchive {
             let id = UUID(), section: InspectorSavedHistory.Section = row.isRequest ? .requests : .receipts
             let insert = try statement("INSERT INTO saved.files VALUES(?,?,?,?,?,NULLIF(?,''),?,?,?)",
                                        [id.uuidString,row.id,String(section.rawValue),String(row.receivedAtMs),
-                                        String(Int64(Date().timeIntervalSince1970*1000)),
+                                        String(stored),
                                         name.trimmingCharacters(in:.whitespacesAndNewlines),String(count)])
             defer { sqlite3_finalize(insert) }
             try bind(descriptor,insert,8)
@@ -641,6 +661,70 @@ extension InspectorRecordingArchive {
         let row = try JSONDecoder().decode(InspectorHistoryRecord.self,from:bytes(q,0))
         guard row.id == expected else { throw CocoaError(.fileReadCorruptFile) }
         return row
+    }
+
+    private func savedHeader(_ q: OpaquePointer) throws -> Item {
+        guard let id = UUID(uuidString:String(cString:sqlite3_column_text(q,0))) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        return Item(id:id,started:sqlite3_column_int64(q,1),updated:sqlite3_column_int64(q,2),active:0,
+                    name:sqlite3_column_text(q,4).map { String(cString:$0) },kind:nil,
+                    entries:Int(sqlite3_column_int64(q,6)),
+                    saved:try JSONDecoder().decode(InspectorSavedHistory.Summary.self,from:bytes(q,7)))
+    }
+
+    func renameSaved(_ id: UUID, name: String) throws {
+        try attachHistory()
+        try write("UPDATE saved.files SET name=NULLIF(?,'') WHERE id=?",
+                  [name.trimmingCharacters(in:.whitespacesAndNewlines),id.uuidString])
+        guard sqlite3_changes(db) == 1 else { throw CocoaError(.fileNoSuchFile) }
+    }
+
+    func related(_ row: InspectorHistoryRecord) throws -> [Item] {
+        try attachHistory()
+        let section: InspectorSavedHistory.Section = row.isRequest ? .requests : .receipts
+        let q = try statement("""
+            SELECT id,started,stored,0,name,NULL,entries,summary FROM saved.files
+            WHERE source=? AND section=? ORDER BY stored DESC,rowid DESC
+            """,[row.id,String(section.rawValue)])
+        defer { sqlite3_finalize(q) }
+        var files = [Item]()
+        while true {
+            let rc = sqlite3_step(q)
+            if rc == SQLITE_DONE { return files }
+            guard rc == SQLITE_ROW else { throw failure(rc) }
+            files.append(try savedHeader(q))
+        }
+    }
+
+    /// Shared bin boundaries require the receipt clocks, not the independently scaled thumbnails.
+    func timelines(_ files: [Item]) throws -> [InspectorSnapshotTimeline] {
+        struct Clock: Decodable { let receivedAtMs: Int64; let outcome: String }
+        try attachHistory()
+        var start = Int64.max, end = Int64.min
+        let decoder = JSONDecoder()
+        let groups = try files.map { item -> [InspectorRequestEvidence.Receipt] in
+            start = min(start,item.started)
+            end = max(end,item.started,item.saved?.end ?? item.started)
+            let q = try statement("SELECT ordinal,payload FROM saved.receipts WHERE file=? AND ordinal>0 ORDER BY ordinal",
+                                  [item.id.uuidString])
+            defer { sqlite3_finalize(q) }
+            var reports = [InspectorRequestEvidence.Receipt]()
+            while true {
+                let rc = sqlite3_step(q)
+                if rc == SQLITE_DONE { break }
+                guard rc == SQLITE_ROW else { throw failure(rc) }
+                guard sqlite3_column_int64(q,0) == reports.count+1 else { throw CocoaError(.fileReadCorruptFile) }
+                let value = try decoder.decode(Clock.self,from:bytes(q,1))
+                start = min(start,value.receivedAtMs)
+                end = max(end,value.receivedAtMs)
+                reports.append(.init(time:value.receivedAtMs,kind:InspectorHistoryRecord.observationCategory(value.outcome),
+                                     match:false,anchor:false))
+            }
+            guard reports.count == item.entries else { throw CocoaError(.fileReadCorruptFile) }
+            return reports
+        }
+        return zip(files,groups).map { InspectorSnapshotTimeline($0,$1,from:start,until:end) }
     }
 
     func deleteSaved(_ id: UUID) throws {

@@ -21,6 +21,9 @@ final class InspectorHistoryPage {
         final InspectorHistoryDatabase.Record record;
         final InspectorRequestEvidence.Link link;
         List<InspectorRequestEvidence> evidence;
+        String snapshot;
+        boolean comparing;
+        int snapshotPage;
         InspectorSavedHistory saved;
         final InspectorRequestRuns.State runs=new InspectorRequestRuns.State();
         Visit(InspectorHistoryDatabase.Record record, InspectorRequestEvidence.Link link) {

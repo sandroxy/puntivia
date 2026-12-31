@@ -1,4 +1,5 @@
 import XCTest
+import PuntiviaLocation
 @testable import PuntiviaInspector
 
 final class InspectorSavedHistoryTests: XCTestCase {
@@ -22,7 +23,8 @@ final class InspectorSavedHistoryTests: XCTestCase {
         try source.append(row("p",102,"sampleOutOfOrder",["session":"s","requestIDs":"s:w"]),now:104)
         let next = try source.evidence(watch,link:.init(.init()),now:104)[0]
         let draft = InspectorSavedHistory.Draft(watch,evidence:next,interrupted:false)
-        XCTAssertTrue(try store.save(source.collect(draft,now:104),name:"test").created)
+        let captured = try source.collect(draft,now:104)
+        XCTAssertTrue(try store.save(captured,name:"test").created)
         try source.clear()
         let files = try store.page(excluding:nil,search:"",from:0,until:200,page:0).items
         XCTAssertEqual(files.count,3)
@@ -31,7 +33,56 @@ final class InspectorSavedHistoryTests: XCTestCase {
         XCTAssertNil(try store.saved(files[0]).track)
         XCTAssertEqual(files[1].saved?.skipped,1)
         XCTAssertEqual(files[2].saved?.count,0)
+        let siblings = try store.related(watch)
+        XCTAssertEqual(siblings.count,2)
+        XCTAssertEqual(siblings[0].id,files[1].id)
+        XCTAssertEqual(try store.timelines(siblings)[0].last,102)
+        XCTAssertNil(try store.timelines(siblings)[1].last)
+        XCTAssertEqual(try store.page(excluding:nil,search:"506",from:0,until:200,page:0).items.count,1)
+        try store.renameSaved(siblings[0].id,name:"  日常  ")
+        let first = try XCTUnwrap(store.page(excluding:nil,search:"日常",from:0,until:200,page:0).items.first)
+        XCTAssertEqual(first.name,"日常")
+        XCTAssertEqual(first.updated,siblings[0].updated)
+        XCTAssertTrue(try store.related(row(watch.id,100,"fixAccepted",[:])).isEmpty)
+        let duplicate = try store.save(captured,name:"changed")
+        XCTAssertFalse(duplicate.created)
+        XCTAssertEqual(duplicate.id,first.id)
+        XCTAssertEqual(try store.related(watch)[0].name,"日常")
+        XCTAssertEqual(try store.related(watch)[1].name,"test")
+        try store.renameSaved(first.id,name:"  ")
+        XCTAssertNil(try store.related(watch)[0].name)
+        XCTAssertThrowsError(try store.renameSaved(UUID(),name:"x"))
         XCTAssertEqual(files[2].saved?.incomplete,true)
+    }
+
+    @MainActor func testSwitchingSavedCopiesReturnsStraightToTheOriginalRequest() throws {
+        let source = try InspectorHistoryDatabase(url:nil)
+        let store = try InspectorRecordingArchive(url:nil)
+        let r = row("s:r",1,"active",["recordKind":"request","profile":"watch","session":"s","callbackCount":"1"])
+        try source.saveRequests([r],events:[],now:10)
+        for n in 0...1 {
+            if n > 0 { try source.append(row("r",2,"sampleOutOfOrder",["requestIDs":r.id]),now:10) }
+            let view = try source.evidence(r,link:.init(.init()),now:10)[0]
+            _ = try store.save(source.collect(.init(r,evidence:view,interrupted:false),now:10),name:"same",stored:10+Int64(n))
+        }
+        let files = try store.related(r)
+        XCTAssertEqual(files.count,2)
+        let runtime = try PuntiviaLocation.configure()
+        let owner = PuntiviaInspectorController(runtime:runtime)
+        let original = InspectorToolsScreen(owner:owner,page:.historyRecord)
+        original.historyRecord = r
+        let navigation = UINavigationController(rootViewController:original)
+        let prior = runtime.hasConsent
+        runtime.setConsent(true)
+        defer { runtime.setConsent(prior); owner.disconnect() }
+        for item in files {
+            let screen = try XCTUnwrap(navigation.topViewController as? InspectorToolsScreen)
+            screen.openSavedHistory(try store.saved(item))
+            XCTAssertEqual(navigation.viewControllers.count,2)
+            XCTAssertEqual((navigation.topViewController as? InspectorToolsScreen)?.savedHistory?.item.id,item.id)
+        }
+        navigation.popViewController(animated:false)
+        XCTAssertTrue(navigation.topViewController === original)
     }
 
     func testFullFrozenRequestAndOneReceiptSurviveOrdinaryEvictionIndependently() throws {
@@ -40,7 +91,7 @@ final class InspectorSavedHistoryTests: XCTestCase {
         let source = try InspectorHistoryDatabase(url:nil)
         let r = row("s:a",100,"active",["recordKind":"request","session":"s","attemptKeys":"s:1","callbackCount":"3"])
         let peer = row("s:b",101,"active",r.fields)
-        let event = row("e",101,"providerStarted",["attemptKey":"s:1"])
+        let event = row("e",101,"providerStarted",["attemptKey":"s:1","details":"unrelated"])
         try source.saveRequests([r,peer],events:[event],now:104)
         let data = (1...4).map { i in
             row("p\(i)",100+Int64(i),i == 2 ? "sampleOutOfOrder" : "fixAccepted",
@@ -51,9 +102,11 @@ final class InspectorSavedHistoryTests: XCTestCase {
         let view = try source.evidence(r,link:.init(.init(category:"discarded")),now:104)[0]
         let all = InspectorSavedHistory.Draft(r,evidence:view,interrupted:false)
         try source.append(data[3],now:104)
+        try source.saveRequests([],events:[row("late",104,"providerStopped",["attemptKey":"s:1"])],now:104)
         let batch = try source.collect(all,now:104)
         XCTAssertEqual(batch.shared,["s:1"])
         XCTAssertEqual(batch.events.map(\.id),[event.id])
+        XCTAssertEqual(batch.events.first?.fields,["attemptKey":"s:1"])
         XCTAssertEqual(batch.events.first?.arguments,[:])
         let file = url.appendingPathComponent("records")
         let id: UUID

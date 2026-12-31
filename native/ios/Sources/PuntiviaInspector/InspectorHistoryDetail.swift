@@ -7,6 +7,8 @@ import SwiftUI
     let record: InspectorHistoryRecord
     let scroll: ScrollViewProxy
     @State private var saving = false
+    @State private var receipt: InspectorRecordingArchive.SavedResult?
+    @State private var savedRevision = 0
     @State private var mapProblem: LocationProblem?
     @State private var relations: [InspectorRequestEvidence]?
     @State private var reading = false
@@ -30,7 +32,9 @@ import SwiftUI
             UI.row(t("history_consent"))
         } else {
             if let saved = screen.savedHistory {
-                InspectorArchiveActions(screen:screen,saved:saved)
+                InspectorArchiveActions(screen:screen,saved:saved) {
+                    savedRevision += 1
+                }.id(saved.item.id)
             } else {
                 HStack(spacing:8) {
                     VStack(alignment:.leading,spacing:6) {
@@ -51,11 +55,16 @@ import SwiftUI
                         .accessibilityIdentifier("puntivia.archiveSave")
                 }.padding(.bottom,14).onAppear(perform:loadEvidence)
                     .onReceive(screen.owner.recording.$revision) { version in loadCaptures(version) }
+                    .onDisappear { if !saving { receipt = nil } }
                     .sheet(isPresented:$saving) {
                         InspectorArchiveSheet(screen:screen,draft:.init(record,evidence:relations?.first,
-                            interrupted:text.interrupted(record)),close:{ saving = false })
+                            interrupted:text.interrupted(record)),close:{ saving = false }) { result in
+                                receipt = result
+                                savedRevision += 1
+                            }
                     }
             }
+            InspectorArchiveLinks(screen:screen,record:record,confirmation:receipt,revision:savedRevision)
             if record.isRequest { request } else { observation }
             if let lookupError {
                 note(t("capture_read_error")+" · "+lookupError,error:true)
@@ -264,12 +273,20 @@ import SwiftUI
         if let code = fields["errorCode"] {
             note(t.eventName(code) + (fields["nativeCode"].map { " · " + $0 } ?? ""), error: true)
         }
-        if let saved = screen.savedHistory { InspectorArchiveEvents(t:t,saved:saved) }
-        else {
+        if let saved = screen.savedHistory {
+            UI.section(t("archive_events"))
+            if !saved.shared.isEmpty { note(t("archive_shared")) }
+            if saved.events.isEmpty { note(t("archive_events_empty")) }
+            else {
+                InspectorRequestRuns(screen:screen,runs:InspectorServiceRun.group(record,peers:[],events:saved.events),
+                                     scope:screen.historyLink,scroll:scroll)
+            }
+        } else if let evidence = relations?.first {
             UI.section(t("run_section"))
-            InspectorRequestRuns(screen:screen,record:record,scope:relations?.first?.link ?? screen.historyLink,scroll:scroll)
+            InspectorRequestRuns(screen:screen,runs:evidence.runs,scope:evidence.link,scroll:scroll)
         }
     }
+
     @ViewBuilder private var configuration: some View {
         UI.section(t("history_actual"))
         note(t("history_config_hint"))

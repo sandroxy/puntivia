@@ -4,62 +4,40 @@ import SwiftUI
 @MainActor struct InspectorRequestRuns: View {
     typealias UI = InspectorToolComponents
     unowned let screen: InspectorToolsScreen
-    let record: InspectorHistoryRecord
+    let runs: [InspectorServiceRun]
     let scope: InspectorHistoryLink
     let scroll: ScrollViewProxy
     @Environment(\.accessibilityReduceMotion) private var reduced
-    @State private var runs: [InspectorServiceRun]?
-    @State private var loading = false
-    @State private var error: String?
     @State private var page = 0
     @State private var expanded = Set<String>()
     private var t: InspectorText { screen.t }
 
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
-            if let runs {
-                if runs.isEmpty {
-                    Text(t("run_absent")).font(UI.font(14)).foregroundColor(UI.color(.pvSub))
-                } else {
-                    ForEach(runs.indices.dropFirst(page*6).prefix(6),id:\.self) { i in
-                        InspectorRunDisclosure(t:t,run:runs[i],index:i,numbered:runs.count > 1,
-                            expanded:Binding(get:{ expanded.contains(runs[i].id) },set:{ show in
-                                if show { expanded.insert(runs[i].id) } else { expanded.remove(runs[i].id) }
-                            }),canReturn:{ screen.historyParent($0) != nil }) { peer in
-                            screen.openHistory(peer,link:InspectorHistoryLink(scope.filter,open:scope.open))
-                        }
-                        .padding(.top,expanded.contains(runs[i].id) ? 12 : 0)
-                        .id(runs[i].id)
-                        .onChange(of:expanded.contains(runs[i].id)) { visible in
-                            if visible {
-                                withAnimation(reduced ? nil : .easeInOut(duration:0.3)) {
-                                    scroll.scrollTo(runs[i].id,anchor:.top)
-                                }
+            if runs.isEmpty {
+                Text(t("run_absent")).font(UI.font(14)).foregroundColor(UI.color(.pvSub))
+            } else {
+                ForEach(runs.indices.dropFirst(page*6).prefix(6),id:\.self) { i in
+                    InspectorRunDisclosure(t:t,run:runs[i],index:i,numbered:runs.count > 1,
+                        archivedShared:screen.savedHistory?.shared.contains(runs[i].id) == true,
+                        expanded:Binding(get:{ expanded.contains(runs[i].id) },set:{ show in
+                            if show { expanded.insert(runs[i].id) } else { expanded.remove(runs[i].id) }
+                        }),canReturn:{ screen.historyParent($0) != nil }) { peer in
+                        screen.openHistory(peer,link:InspectorHistoryLink(scope.filter,open:scope.open))
+                    }
+                    .padding(.top,expanded.contains(runs[i].id) ? 12 : 0)
+                    .id(runs[i].id)
+                    .onChange(of:expanded.contains(runs[i].id)) { visible in
+                        if visible {
+                            withAnimation(reduced ? nil : .easeInOut(duration:0.3)) {
+                                scroll.scrollTo(runs[i].id,anchor:.top)
                             }
                         }
                     }
-                    if runs.count > 6 {
-                        InspectorPagination(t:t,page:page,pages:(runs.count+5)/6,id:"serviceRuns") { page = $0 }
-                    }
                 }
-            } else if let error {
-                UI.row(t("history_storage_failed"),hint:error)
-                Button(t("history_refresh"),action:load).frame(minHeight:44)
-            } else {
-                ProgressView().frame(minHeight:44)
-            }
-        }.onAppear { if error == nil { load() } }
-    }
-    private func load() {
-        guard runs == nil, !loading, screen.owner.runtime.hasConsent else { return }
-        loading = true
-        error = nil
-        screen.owner.history.runs(record,open:scope.open) { [weak screen] result in
-            guard let screen, screen.owner.runtime.hasConsent else { return }
-            loading = false
-            switch result {
-            case .success(let values): runs = values
-            case .failure(let failure): error = InspectorHistory.describe(failure)
+                if runs.count > 6 {
+                    InspectorPagination(t:t,page:page,pages:(runs.count+5)/6,id:"serviceRuns") { page = $0 }
+                }
             }
         }
     }
@@ -72,6 +50,7 @@ import SwiftUI
     let run: InspectorServiceRun
     let index: Int
     let numbered: Bool
+    var archivedShared = false
     @Binding var expanded: Bool
     let canReturn: (String) -> Bool
     let open: (Record) -> Void
@@ -92,6 +71,7 @@ import SwiftUI
     }
     private var title: String {
         let prefix = numbered ? "#" + String(run.id.split(separator:":").last ?? "") + "  " : ""
+        if archivedShared { return prefix + t("archive_shared_run") }
         return prefix + (shared ? String(format:t("run_shared"),run.requests.count) : t("run_one"))
     }
     private var count: String {

@@ -181,6 +181,66 @@ final class InspectorAtlasLayoutTests: XCTestCase {
     }
 
     @available(iOS 16, *)
+    @MainActor func testSnapshotsOfOneRequestUseActualClocksAcrossAQuietInterval() throws {
+        let db = try InspectorHistoryDatabase(url:nil), archive = try InspectorRecordingArchive(url:nil)
+        let start: Int64 = 1798525290000
+        var previous = 0
+        var request: InspectorHistoryRecord?
+        for (n,name) in [(18,"出站前"),(56,"进入开阔区域"),(82,"回到办公室")] {
+            var rows = [InspectorHistoryRecord]()
+            for i in (previous+1)...n {
+                let time = start+Int64(i*1500)+(i > 24 ? 12000:0)
+                rows.append(.init(id:"r\(i)",receivedAtMs:time,
+                                  outcome:i%7 == 0 || (20...38).contains(i) ? "sampleOutOfOrder":"fixAccepted",
+                                  fields:["session":"s","attempt":"1","sequence":String(i),"requestIDs":"watch","source":"wifi",
+                                          "latitude":"31","longitude":"120","coordinateSystem":"wgs84"],arguments:[:],actual:[:]))
+            }
+            previous = n
+            let watch = InspectorHistoryRecord(id:"watch",receivedAtMs:start,outcome:"active",
+                fields:["recordKind":"request","profile":"watch","session":"s","callbackCount":String(n)],arguments:[:],actual:[:])
+            request = watch
+            let now = try XCTUnwrap(rows.last).receivedAtMs+4621
+            try db.saveRequests([watch],events:[],now:now)
+            try db.append(rows,now:now)
+            let view = try db.evidence(watch,link:.init(.init()),now:now)[0]
+            let draft = InspectorSavedHistory.Draft(watch,evidence:view,interrupted:false)
+            _ = try archive.save(db.collect(draft,now:now),name:name,stored:now)
+        }
+        let files = try archive.related(XCTUnwrap(request))
+        XCTAssertEqual(files.count,3)
+        for language in ["zh-Hans","en"] {
+            let t = InspectorText(locale:Locale(identifier:language))
+            for query in ["Wi-Fi",t("profile_watch")] {
+                XCTAssertEqual(try archive.page(excluding:nil,search:query,from:0,until:Int64.max,page:0,
+                                                section:.requests,t:t).items.count,3)
+            }
+            var items = files
+            if !t.usesChineseLabels {
+                let titles = ["Return to the office","Out in the open","At the station"]
+                for i in items.indices { items[i].name = titles[i] }
+            }
+            let bars = try archive.timelines(items)
+            XCTAssertEqual(bars[0].bins.prefix(15).map(\.time),bars[2].bins.prefix(15).map(\.time))
+            XCTAssertEqual(try InspectorSnapshotTimeline.fraction(XCTUnwrap(bars[2].last),start,XCTUnwrap(bars[0].last)),
+                           0.2,accuracy:0.001)
+            XCTAssertEqual(InspectorSnapshotTimeline.fraction(5,5,5),0.5)
+            let content = VStack(spacing:10) {
+                InspectorArchiveReceipt(t:t,item:items[0],total:3,status:nil,expanded:true)
+                InspectorSnapshotList(t:t,rows:bars,current:nil,open:{ _ in })
+            }
+            let saved = VStack(spacing:10) {
+                InspectorSnapshotDisclosure(t:t,total:items.count,expanded:true)
+                InspectorSnapshotList(t:t,rows:bars,current:items[1].id,open:{ _ in })
+            }
+            for dark in [true,false] {
+                let width: CGFloat = t.usesChineseLabels ? 390:320
+                try render(content,width:width,dark:dark,name:"snapshots",t:t)
+                try render(saved,width:width,dark:dark,name:"siblings",t:t)
+            }
+        }
+    }
+
+    @available(iOS 16, *)
     @MainActor func testServiceRunCardsUseTheSameWidthInBothLanguages() throws {
         func request(_ id: String, _ a: Int64, _ b: Int64, _ keys: String) -> InspectorHistoryRecord {
             .init(id:"app:request:"+id,receivedAtMs:a,outcome:"completed",

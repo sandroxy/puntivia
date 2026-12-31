@@ -192,6 +192,103 @@ public final class InspectorRequestEntryTest {
         }
     }
 
+    @Test public void snapshotsOfOneRequestUseActualClocksAcrossAQuietInterval() throws Exception {
+        try(var lifecycle=Robolectric.buildActivity(Host.class);var db=new InspectorHistoryDatabase(null);
+            var archive=new InspectorRecordingArchive(null,1024*1024)) {
+            var host=lifecycle.get();
+            long start=1798525290000L;
+            int[] sizes={18,56,82};
+            String[] names={"出站前","进入开阔区域","回到办公室"};
+            InspectorHistoryDatabase.Record request=null;
+            int previous=0;
+            for(int k=0;k<sizes.length;k++) {
+                var rows=new ArrayList<InspectorHistoryDatabase.Record>();
+                for(int i=previous+1;i<=sizes[k];i++) {
+                    rows.add(new InspectorHistoryDatabase.Record("r"+i,start+i*1500+(i>24 ? 12000:0),
+                            i%7==0 || i>=20 && i<=38 ? "sampleOutOfOrder":"fixAccepted",
+                            Map.of("session","s","attempt","1","sequence",""+i,"requestIDs","watch",
+                                    "source","wifi","latitude","31","longitude","120","coordinateSystem","wgs84"),Map.of(),Map.of()));
+                }
+                previous=sizes[k];
+                request=new InspectorHistoryDatabase.Record("watch",start,"active",Map.of("recordKind","request",
+                        "session","s","profile","watch","callbackCount",""+previous),Map.of(),Map.of());
+                long now=rows.get(rows.size()-1).receivedAtMs+4621;
+                db.saveRequests(List.of(request),List.of(),now);
+                db.append(rows,now);
+                var filter=new InspectorHistoryFilter(null,null,null,null,null,null,null,null,false);
+                var view=db.evidence(request,new InspectorRequestEvidence.Link(filter,Map.of(),null),now).get(0);
+                var draft=new InspectorSavedHistory.Draft(request,view,false);
+                archive.snapshots.save(db.collect(draft,now),names[k],now);
+            }
+            var files=archive.snapshots.related(request);
+            assertEquals(3,files.size());
+            var bars=archive.snapshots.timelines(files);
+            for(int i=0;i<15;i++) assertEquals(bars.get(0).times[i],bars.get(2).times[i]);
+            assertEquals(0.2,InspectorSnapshotTimeline.fraction(bars.get(2).last,start,bars.get(0).last),0.001);
+            assertEquals(0.5,InspectorSnapshotTimeline.fraction(5,5,5),0.001);
+            for(Locale language:new Locale[]{Locale.US,Locale.SIMPLIFIED_CHINESE}) for(boolean dark:new boolean[]{false,true}) {
+                boolean english=language.equals(Locale.US);
+                Configuration traits=new Configuration(host.getResources().getConfiguration());
+                traits.setLocale(language);
+                traits.uiMode=(traits.uiMode & ~Configuration.UI_MODE_NIGHT_MASK)
+                        | (dark ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO);
+                traits.fontScale=english ? 1.3f:1;
+                Context context=host.createConfigurationContext(traits);
+                context.setTheme(android.R.style.Theme_Material_Light_NoActionBar);
+                InspectorViews ui=new InspectorViews(context,InspectorDisplay.swatch("gold",dark));
+                host.ui=ui;
+                host.fmt=new InspectorFormat(context);
+                assertEquals(3,archive.page(null,"Wi-Fi",0,Long.MAX_VALUE,0,InspectorSavedHistory.Section.REQUESTS,host.fmt).items.size());
+                assertEquals(3,archive.page(null,ui.s(R.string.pv_profile_watch),0,Long.MAX_VALUE,0,
+                        InspectorSavedHistory.Section.REQUESTS,host.fmt).items.size());
+                if(english) {
+                    String[] titles={"Return to the office","Out in the open","At the station"};
+                    for(int i=0;i<3;i++) files.get(i).name=titles[i];
+                } else for(int i=0;i<3;i++) files.get(i).name=names[2-i];
+                var text=new InspectorHistoryText(host);
+                var slot=ui.column();
+                var layout=new InspectorToolLayout(ui,slot);
+                slot.addView(InspectorArchiveLinks.receipt(layout,text,files.get(0),3,null,true));
+                layout.gap(slot,10);
+                List<String> chosen=new ArrayList<>();
+                var stack=new InspectorSnapshotList(layout,text,bars,null,item->chosen.add(item.id),false);
+                slot.addView(stack);
+                slot.measure(View.MeasureSpec.makeMeasureSpec(ui.dp(english ? 272:342),View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+                slot.layout(0,0,slot.getMeasuredWidth(),slot.getMeasuredHeight());
+                for(int i:new int[]{2,0,1}) {
+                    String id=files.get(i).id;
+                    assertTrue(stack.findViewWithTag("puntivia.snapshot."+id).performClick());
+                    assertEquals(id,chosen.remove(0));
+                }
+                var saved=ui.column();
+                saved.addView(InspectorArchiveLinks.disclosure(layout,files.size(),true));
+                layout.gap(saved,10);
+                saved.addView(new InspectorSnapshotList(layout,text,bars,files.get(1).id,item->chosen.add(item.id),false));
+                saved.measure(View.MeasureSpec.makeMeasureSpec(slot.getMeasuredWidth(),View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+                saved.layout(0,0,saved.getMeasuredWidth(),saved.getMeasuredHeight());
+                checkArchive(saved);
+                assertNull(saved.findViewWithTag("puntivia.snapshot."+files.get(1).id));
+                assertTrue(saved.findViewWithTag("puntivia.snapshot."+files.get(2).id).performClick());
+                assertEquals(files.get(2).id,chosen.remove(0));
+                checkArchive(stack);
+                String directory=System.getenv("PUNTIVIA_REVIEW_DIR");
+                if(directory!=null) {
+                    Bitmap image=Bitmap.createBitmap(slot.getWidth(),slot.getHeight(),Bitmap.Config.ARGB_8888);
+                    image.eraseColor(ui.canvas);
+                    slot.draw(new Canvas(image));
+                    String name="snapshots-"+language+(dark ? "-dark" : "-light")+".png";
+                    try(var out=new java.io.FileOutputStream(new java.io.File(directory,name))) {
+                        image.compress(Bitmap.CompressFormat.PNG,100,out);
+                    }
+                    image.recycle();
+                }
+                ui.dockSurface.close();
+            }
+        }
+    }
+
     private static void checkArchive(View node) {
         if(node instanceof TextView) {
             TextView label=(TextView)node;
@@ -242,7 +339,7 @@ public final class InspectorRequestEntryTest {
                 var state=new InspectorRunDisclosure.State(run.current);
                 List<String> opened=new ArrayList<>();
                 new InspectorRunDisclosure(new InspectorToolLayout(ui,slot),new InspectorHistoryText(host),run,state,0,
-                        id->false,r->opened.add(r.id)).show(slot,false);
+                        id->false,r->opened.add(r.id)).show(slot,false,false);
                 View header=slot.findViewWithTag("puntivia.serviceRun.0");
                 header.performClick();
                 assertTrue(state.expanded);
@@ -360,7 +457,7 @@ public final class InspectorRequestEntryTest {
             var slot=ui.column();
             var state=new InspectorRunDisclosure.State(run.current);
             new InspectorRunDisclosure(new InspectorToolLayout(ui,slot),new InspectorHistoryText(host),run,state,0,
-                    id->false,r->fail("Paging should not open a request")).show(slot,false);
+                    id->false,r->fail("Paging should not open a request")).show(slot,false,false);
             slot.findViewWithTag("puntivia.serviceRun.0").performClick();
             assertTrue(slot.findViewWithTag("puntivia.runRequest.0.8").isSelected());
             assertNull(slot.findViewWithTag("puntivia.runRequest.0.0"));

@@ -128,6 +128,7 @@ private final class InspectorHistoryWorker: @unchecked Sendable {
 
     func evidence(_ record: InspectorHistoryRecord, link: InspectorHistoryLink,
                   completion: @escaping (Result<[InspectorRequestEvidence],Error>) -> Void) {
+        if let work = journalWork { work.cancel(); flushJournal() }
         readSnapshot({ try $0.evidence(record,link:link,now:$1) },completion)
     }
 
@@ -139,12 +140,6 @@ private final class InspectorHistoryWorker: @unchecked Sendable {
             DispatchQueue.main.async { guard let self, !self.closed else { return }; completion(result) }
         }
     }
-    func runs(_ request: InspectorHistoryRecord, open: [String:InspectorHistoryRecord],
-              completion: @escaping (Result<[InspectorServiceRun],Error>) -> Void) {
-        if let work = journalWork { work.cancel(); flushJournal() }
-        readSnapshot({ try $0.runs(request,open:open,now:$1) }, completion)
-    }
-
     func journal(_ completion: @escaping (Result<InspectorEventJournal,Error>) -> Void) {
         if let work = journalWork { work.cancel(); flushJournal() }
         readSnapshot({ try $0.journal(now:$1) },completion)

@@ -12,7 +12,6 @@
     <string name="pv_archive_name">Name (optional)</string>
     <string name="pv_archive_no_reports">No reports</string>
     <string name="pv_archive_no_details">No retained reports</string>
-    <string name="pv_archive_partial">Only the remaining reports are included. Original count: %d.</string>
     <string name="pv_archive_unknown">The original report count is unknown.</string>
     <string name="pv_archive_fixed">The request stays open. New reports will not be added to this copy.</string>
     <string name="pv_archive_open_at_save">Open at capture</string>
@@ -21,7 +20,6 @@
     <string name="pv_archive_one">Includes this report and its settings. Other reports from the request stay in history.</string>
     <string name="pv_archive_persistence">Kept on this device even after ordinary history is cleared.</string>
     <string name="pv_archive_after">Saved to archive</string>
-    <string name="pv_archive_duplicate">Already archived. The original name was kept.</string>
     <string name="pv_archive_near_capacity">Saved requests and reports are nearing their storage limit.</string>
     <string name="pv_archive_full">Storage is full. Manage saved requests and reports to free up space.</string>
     <string name="pv_archive_changed">The history changed or expired. Reopen the details to review it.</string>
@@ -41,4 +39,14 @@
     <string name="pv_archive_projection">Saved request</string>
     <string name="pv_archive_accuracy">Accuracy</string>
     <string name="pv_archive_one_count">%d report</string>
+    <string name="pv_archive_shared_run">Shared service run</string>
+    <string name="pv_archive_available">Available reports  %1$d of %2$d</string>
+    <string name="pv_archive_lost">No longer retained · %d</string>
+    <string name="pv_archive_retained">Retained reports  %1$d of %2$d</string>
+    <string name="pv_archive_links">Same request · %d snapshots</string>
+    <string name="pv_archive_current">Viewing</string>
+    <string name="pv_archive_last">Last report</string>
+    <string name="pv_archive_edit">Rename archive entry</string>
+    <string name="pv_archive_done">Linked archive</string>
+    <string name="pv_archive_existing">Already saved</string>
 </resources>

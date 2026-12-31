@@ -698,7 +698,8 @@ extension InspectorHistoryDatabase {
                 }
             }
             return InspectorRequestEvidence(request,context,receipts:receipts,
-                card:record.isRequest ? .init(request,reader:reader,path:path) : nil, identities:identities)
+                card:record.isRequest ? .init(request,reader:reader,path:path) : nil, identities:identities,
+                runs:record.isRequest ? try runs(request,open:context.open,now:now) : [])
         }
     }
 }
@@ -726,7 +727,13 @@ extension InspectorHistoryDatabase {
             reports.append(Data(bytes:sqlite3_column_blob(q,1),count:Int(sqlite3_column_bytes(q,1))))
         }
         guard reports.count == source.identities.count else { throw ReceiptsChanged() }
-        let attempts = try runs(row,open:source.link.open,now:now)
+        // A sheet may stay open across service changes. Only retain the events from the
+        // displayed read, and fail if any of that evidence has since been evicted.
+        let attempts = source.runs
+        let live = try runs(row,open:source.link.open,now:now)
+        let current = Dictionary(uniqueKeysWithValues:live.flatMap(\.events).map { ($0.id,$0) })
+        guard attempts.allSatisfy({ $0.events.allSatisfy { current[$0.id] == $0 } })
+        else { throw ReceiptsChanged() }
         let allowed = Set(["attemptKey","attempt","elapsedMs","failure","nativeCode","errorCode"])
         let events = attempts.flatMap(\.events).map { event in
             InspectorHistoryRecord(id:event.id,receivedAtMs:event.receivedAtMs,outcome:event.outcome,

@@ -68,7 +68,7 @@
     <string name="pv_recording_held">Session only</string>
     <string name="pv_recording_summary_hint">Ticks show receipt times and group close arrivals. Blue marks time in the background. Gray marks pauses and interruptions.</string>
     <string name="pv_recording_library">Record archive</string>
-    <string name="pv_library_search">Search by name</string>
+    <string name="pv_library_search">Name, time, source or reason</string>
     <string name="pv_library_dates">Dates</string>
     <string name="pv_library_start_date">From</string>
     <string name="pv_library_end_date">Through</string>

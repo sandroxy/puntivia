@@ -140,11 +140,17 @@ final class InspectorTools {
         return historyPage.visit==visit && (page==Page.HISTORY_REQUEST || page==Page.HISTORY_RECORD);
     }
     void openSavedHistory(InspectorSavedHistory saved) {
-        if(!host.runtime.hasConsent() || library==null) return;
-        historySteps.put(path.size(),new HistoryStep(this));
+        if(!host.runtime.hasConsent()) return;
+        InspectorHistoryPage.Visit current=historyPage.visit;
+        boolean linked=current!=null && showing(current) && current.record.id.equals(saved.record.id);
+        if(library==null && !linked) return;
+        boolean sibling=linked && current.saved!=null;
+        if(!sibling) historySteps.put(path.size(),new HistoryStep(this));
         historyPage.visit=new InspectorHistoryPage.Visit(saved.record,null);
         historyPage.visit.saved=saved;
-        open(saved.record.isRequest() ? Page.HISTORY_REQUEST : Page.HISTORY_RECORD);
+        Page next=saved.record.isRequest() ? Page.HISTORY_REQUEST : Page.HISTORY_RECORD;
+        if(sibling) positions.remove(next);
+        navigate(next,!sibling);
     }
     void openHistory(InspectorHistoryDatabase.Record record, InspectorRequestEvidence.Link link) {
         if(!host.runtime.hasConsent()) return;
@@ -348,8 +354,8 @@ final class InspectorTools {
             path.removeLast();
             push = false;
         }
-        // Two requests sharing a service are separate visits even though both use the same page.
-        if (selected != page || (push && selected == Page.HISTORY_REQUEST)) {
+        // Each visit owns its reading position, including original → saved views of the same row.
+        if (selected != page || (push && (selected == Page.HISTORY_REQUEST || selected == Page.HISTORY_RECORD))) {
             positions.put(page, layout.surface.position());
             if (push) {
                 path.addLast(page);

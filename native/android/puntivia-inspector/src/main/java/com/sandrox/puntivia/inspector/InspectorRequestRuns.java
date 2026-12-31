@@ -29,25 +29,11 @@ final class InspectorRequestRuns {
         state=visit.runs;
         slot=layout.u.column();
     }
-    void show() {
-        layout.page.addView(slot);
-        if(state.runs==null) load();
-        else render(state.page);
-    }
-    private void load() {
-        slot.removeAllViews();
-        slot.addView(layout.text(layout.u.s(pv_history_loading),13,layout.u.sub,false));
-        text.host.history.runs(visit.record,visit.link.open,(runs,error)->{
-            if(slot.getParent()!=layout.page || !text.host.runtime.hasConsent()) return;
-            slot.removeAllViews();
-            if(error!=null) {
-                layout.row(slot,"historyRunsRetry",layout.u.s(pv_history_refresh),
-                        layout.u.s(pv_history_storage_failed)+" · "+InspectorHistory.describe(error),R.drawable.pv_refresh,this::load);
-                return;
-            }
-            state.runs=runs;
-            render(0);
-        });
+    void attach() { layout.page.addView(slot); }
+
+    void show(List<InspectorServiceRun> runs) {
+        state.runs=runs;
+        render(state.page);
     }
     private void render(int page) {
         state.page=page;
@@ -61,7 +47,7 @@ final class InspectorRequestRuns {
             InspectorServiceRun run=state.runs.get(i);
             InspectorRunDisclosure.State entry=state.disclosures.computeIfAbsent(run.key,k->new InspectorRunDisclosure.State(run.current));
             new InspectorRunDisclosure(layout,text,run,entry,i,tools::hasHistoryParent,this::open)
-                    .show(slot,state.runs.size()>1);
+                    .show(slot,state.runs.size()>1,visit.saved!=null && visit.saved.shared.contains(run.key));
         }
         if(state.runs.size()>6) {
             layout.gap(slot,12);

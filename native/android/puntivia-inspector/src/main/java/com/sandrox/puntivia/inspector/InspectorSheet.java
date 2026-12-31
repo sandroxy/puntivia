@@ -181,7 +181,7 @@ final class InspectorSheet {
         notification.show(header, kind, message);
     }
     void onDismissRequest(Runnable action) { dismissRequest = action; }
-    private void requestDismiss() { if (!closing) dismissRequest.run(); }
+    void requestDismiss() { if (!closing) dismissRequest.run(); }
     void confirmAction(Runnable confirm) {
         titleView.setTextSize(17); titleView.setGravity(Gravity.CENTER);
         TextView cancel = headerAction(ui.s(R.string.pv_cancel), "sheetCancel", false, dialog::dismiss);

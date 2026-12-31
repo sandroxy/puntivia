@@ -54,11 +54,7 @@ final class InspectorHistoryText {
     String reason(InspectorHistoryDatabase.Record r){
         return r.category().equals("error")?host.fmt.eventName(r.outcome)+(r.fields.containsKey("nativeCode")?" · "+r.fields.get("nativeCode"):""):host.fmt.historyOutcome(r.outcome);
     }
-    String source(String raw){
-        if(raw==null)return s(pv_unknown);
-        if(raw.equalsIgnoreCase("system"))return s(pv_service);
-        try{return host.fmt.source(com.sandrox.puntivia.location.LocationDetails.Source.valueOf(raw.toUpperCase(Locale.ROOT)));}catch(IllegalArgumentException error){return s(pv_unknown);}
-    }
+    String source(String raw){ return host.fmt.historySource(raw); }
     String number(InspectorHistoryDatabase.Record r,String key,String unit,int decimals){
         String value=r.fields.get(key);if(value==null)return s(r.fields.containsKey("snapshotVersion")?pv_field_absent:pv_history_not_recorded);
         try{double n=Double.parseDouble(value);if(!Double.isFinite(n))return s(pv_field_absent);return String.format(locale,"%."+decimals+"f",n)+unit;}catch(NumberFormatException error){return s(pv_field_absent);}

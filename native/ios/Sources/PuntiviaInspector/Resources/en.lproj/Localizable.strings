@@ -2063,7 +2063,7 @@
 "recording_edge" = "Last";
 "recording_follow" = "Follow the latest fix";
 "recording_library" = "Record archive";
-"library_search" = "Search by name";
+"library_search" = "Name, time, source or reason";
 "library_dates" = "Dates";
 "library_start_date" = "From";
 "library_end_date" = "Through";
@@ -2207,7 +2207,6 @@
 "archive_name" = "Name (optional)";
 "archive_no_reports" = "No reports";
 "archive_no_details" = "No retained reports";
-"archive_partial" = "Only the remaining reports are included. Original count: %d.";
 "archive_unknown" = "The original report count is unknown.";
 "archive_fixed" = "The request stays open. New reports will not be added to this copy.";
 "archive_open_at_save" = "Open at capture";
@@ -2216,7 +2215,6 @@
 "archive_one" = "Includes this report and its settings. Other reports from the request stay in history.";
 "archive_persistence" = "Kept on this device even after ordinary history is cleared.";
 "archive_after" = "Saved to archive";
-"archive_duplicate" = "Already archived. The original name was kept.";
 "archive_near_capacity" = "Saved requests and reports are nearing their storage limit.";
 "archive_full" = "Storage is full. Manage saved requests and reports to free up space.";
 "archive_changed" = "The history changed or expired. Reopen the details to review it.";
@@ -2225,6 +2223,16 @@
 "archive_remove_hint" = "Deletes only this item and its contents. Ordinary history and other saved items are unaffected.";
 "archive_time" = "Saved";
 "archive_events" = "Saved service events";
+"archive_shared_run" = "Shared service run";
+"archive_available" = "Available reports  %d of %d";
+"archive_lost" = "No longer retained · %d";
+"archive_retained" = "Retained reports  %d of %d";
+"archive_links" = "Same request · %d snapshots";
+"archive_current" = "Viewing";
+"archive_last" = "Last report";
+"archive_edit" = "Rename archive entry";
+"archive_done" = "Linked archive";
+"archive_existing" = "Already saved";
 "archive_shared" = "Includes shared service events. Other requests are not included.";
 "archive_events_empty" = "No linked service events were retained";
 "archive_limits" = "Requests and reports";

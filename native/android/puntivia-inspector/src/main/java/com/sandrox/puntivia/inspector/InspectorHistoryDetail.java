@@ -18,7 +18,7 @@ final class InspectorHistoryDetail {
     void show(InspectorHistoryPage.Visit visit) {
         InspectorHistoryDatabase.Record r=visit==null ? null : visit.record;
         if(r==null){note(s(pv_history_not_recorded));return;}
-        InspectorArchiveDetail archive=new InspectorArchiveDetail(host,layout,text,visit);
+        InspectorArchiveDetail archive=new InspectorArchiveDetail(host,tools,layout,text,visit);
         if(visit.saved==null) archive.heading();
         else archive.opened();
         if(r.isRequest())request(r,visit);else observation(r,visit);
@@ -27,14 +27,17 @@ final class InspectorHistoryDetail {
         if(visit.saved!=null) { archive.removeButton(); return; }
         Map<String,String> extras=host.history.extras(r.id);if(!extras.isEmpty())rawFields(s(pv_history_transient_extras),extras,s(pv_history_extras_hint));
     }
-    private void links(InspectorHistoryPage.Visit visit) {
+    private void links(InspectorHistoryPage.Visit visit) { links(visit,null); }
+    private void links(InspectorHistoryPage.Visit visit,InspectorRequestRuns runs) {
         if(visit.saved!=null) return;
         LinearLayout slot=layout.u.column();
         layout.page.addView(slot);
-        if(visit.evidence!=null) render(slot,visit,false);
-        else load(slot,visit);
+        if(visit.evidence!=null) {
+            render(slot,visit,false);
+            if(runs!=null) runs.show(visit.evidence.get(0).runs);
+        } else load(slot,visit,runs);
     }
-    private void load(LinearLayout slot,InspectorHistoryPage.Visit visit) {
+    private void load(LinearLayout slot,InspectorHistoryPage.Visit visit,InspectorRequestRuns runs) {
         slot.removeAllViews();
         slot.addView(layout.text(s(pv_history_loading),13,layout.u.sub,false));
         host.history.evidence(visit.record,visit.link,(evidence,error)->{
@@ -42,11 +45,12 @@ final class InspectorHistoryDetail {
             slot.removeAllViews();
             if(error!=null) {
                 layout.row(slot,"historyEvidenceRetry",s(pv_history_refresh),
-                        s(pv_history_storage_failed)+" · "+InspectorHistory.describe(error),R.drawable.pv_refresh,()->load(slot,visit));
+                        s(pv_history_storage_failed)+" · "+InspectorHistory.describe(error),R.drawable.pv_refresh,()->load(slot,visit,runs));
                 return;
             }
             visit.evidence=evidence;
             render(slot,visit,true);
+            if(runs!=null) runs.show(evidence.get(0).runs);
         });
     }
     private void render(LinearLayout slot,InspectorHistoryPage.Visit visit,boolean animate) {
@@ -113,7 +117,8 @@ final class InspectorHistoryDetail {
     private void request(InspectorHistoryDatabase.Record r,InspectorHistoryPage.Visit visit){
         InspectorSavedHistory.Summary snapshot=visit.saved==null ? null : visit.saved.item.saved;
         if(snapshot==null ? text.interrupted(r) : snapshot.interrupted) note(s(pv_history_interrupted_hint));
-        links(visit);
+        InspectorRequestRuns runs=new InspectorRequestRuns(tools,layout,text,visit);
+        links(visit,runs);
         String state=snapshot==null ? "" : snapshot.ongoing ? s(pv_archive_open_at_save) : text.status(r);
         layout.section(s(pv_history_request_state),state);
         LinearLayout status=layout.panel();
@@ -129,18 +134,10 @@ final class InspectorHistoryDetail {
             InspectorSavedHistory data=visit.saved;
             layout.section(pv_archive_events);
             if(!data.shared.isEmpty()) note(s(pv_archive_shared));
-            if(data.events.isEmpty()) note(s(pv_archive_events_empty));
-            else disclosure(s(pv_run_section)+"  ·  "+data.events.size(),column -> {
-                for(InspectorHistoryDatabase.Record event:data.events) {
-                    String code=event.fields.get("nativeCode");
-                    String label=host.fmt.serviceEvent(event.outcome)+(code==null ? "" : " · "+code);
-                    layout.row(column,"savedEvent."+event.id,label,text.date(event.receivedAtMs,true),0,null);
-                }
-            });
-            return;
-        }
-        layout.section(pv_run_section);
-        new InspectorRequestRuns(tools,layout,text,visit).show();
+            if(data.events.isEmpty()) { note(s(pv_archive_events_empty)); return; }
+            runs.show(InspectorServiceRun.group(data.record,Collections.emptyList(),data.events));
+        } else layout.section(pv_run_section);
+        runs.attach();
     }
     private void review(InspectorToolLayout.Row row, InspectorRequestEvidence evidence, LinearLayout reports) {
         reports.removeAllViews();

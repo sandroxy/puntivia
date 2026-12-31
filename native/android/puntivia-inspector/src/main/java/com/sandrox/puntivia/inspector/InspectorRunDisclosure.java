@@ -80,7 +80,7 @@ final class InspectorRunDisclosure {
         layout.tap(target,id,action);
     }
 
-    void show(LinearLayout parent,boolean numbered) {
+    void show(LinearLayout parent,boolean numbered,boolean archivedShared) {
         LinearLayout face=layout.panel(parent);
         layout.readingFace(face);
         LinearLayout header=ui.column();
@@ -88,7 +88,7 @@ final class InspectorRunDisclosure {
         layout.pad(header,0,3);
         LinearLayout title=row(header);
         String prefix=numbered ? "#"+run.key.substring(run.key.lastIndexOf(':')+1)+"  " : "";
-        String name=run.requests.size()>1 ? ui.s(pv_run_shared,run.requests.size()) : s(pv_run_one);
+        String name=archivedShared ? s(pv_archive_shared_run) : run.requests.size()>1 ? ui.s(pv_run_shared,run.requests.size()) : s(pv_run_one);
         layout.flexible(title,layout.text(prefix+name,16,ui.ink,true));
         if(run.requests.size()==1 && run.events.isEmpty()) {
             layout.gap(header,6);

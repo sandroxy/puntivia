@@ -64,6 +64,7 @@ final class InspectorRequestEvidence {
     }
     // Only a full request detail can launch playback. Retain its ordered identities, not raw payloads.
     final List<String> identities;
+    final List<InspectorServiceRun> runs;
     final Record request;
     final Link link;
     final InspectorRequestReading.Card card;
@@ -84,11 +85,12 @@ final class InspectorRequestEvidence {
     }
 
     InspectorRequestEvidence(Record request, Link link, List<Receipt> receipts, InspectorRequestReading.Card card) {
-        this(request,link,receipts,card,Collections.emptyList());
+        this(request,link,receipts,card,Collections.emptyList(),Collections.emptyList());
     }
 
     InspectorRequestEvidence(Record request, Link link, List<Receipt> receipts, InspectorRequestReading.Card card,
-                             List<String> identities) {
+                             List<String> identities,List<InspectorServiceRun> runs) {
+        this.runs=Collections.unmodifiableList(runs);
         this.identities=Collections.unmodifiableList(identities);
         this.request=request;
         this.link=link;

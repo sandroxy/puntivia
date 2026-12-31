@@ -12,7 +12,6 @@
     <string name="pv_archive_name">名称（可选）</string>
     <string name="pv_archive_no_reports">零回包</string>
     <string name="pv_archive_no_details">没有留存的回包明细</string>
-    <string name="pv_archive_partial">仅包含仍留存的回包，原请求共 %d 条。</string>
     <string name="pv_archive_unknown">原始回包总数未记录。</string>
     <string name="pv_archive_fixed">只保存此刻显示的请求和留存回包。定位继续运行，后续回包不会追加。</string>
     <string name="pv_archive_open_at_save">保存时尚未结束</string>
@@ -21,7 +20,6 @@
     <string name="pv_archive_one">仅保存这条回包与当时的参数，不包含同一次请求的其他回包。</string>
     <string name="pv_archive_persistence">保留在本机，清空普通历史后仍可查看。</string>
     <string name="pv_archive_after">已保存到记录存档</string>
-    <string name="pv_archive_duplicate">存档中已有这份记录，已保留原名称</string>
     <string name="pv_archive_near_capacity">请求与单条回包的存档空间即将用尽。</string>
     <string name="pv_archive_full">存档空间不足，请先整理已保存的请求和回包。</string>
     <string name="pv_archive_changed">原始记录已变化或过期，请重新打开详情核对。</string>
@@ -41,4 +39,14 @@
     <string name="pv_archive_projection">存档请求</string>
     <string name="pv_archive_accuracy">精度</string>
     <string name="pv_archive_one_count">%d 条回包</string>
+    <string name="pv_archive_shared_run">共享运行</string>
+    <string name="pv_archive_available">可保存回包  %1$d / %2$d</string>
+    <string name="pv_archive_lost">已有 %d 条回包未留存</string>
+    <string name="pv_archive_retained">留存回包  %1$d / %2$d</string>
+    <string name="pv_archive_links">同一请求 · %d 份存档</string>
+    <string name="pv_archive_current">正在查看</string>
+    <string name="pv_archive_last">末次回包</string>
+    <string name="pv_archive_edit">修改存档名称</string>
+    <string name="pv_archive_done">关联存档</string>
+    <string name="pv_archive_existing">相同内容已存档</string>
 </resources>

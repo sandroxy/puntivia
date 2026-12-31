@@ -55,6 +55,7 @@ struct InspectorRequestEvidence: Identifiable {
     }
     // Retain the ordered identities of a playable snapshot, without duplicating its raw payloads.
     let identities: [String]
+    let runs: [InspectorServiceRun]
     let request: InspectorHistoryRecord
     let link: InspectorHistoryLink
     let card: InspectorRequestReading.Card?
@@ -73,7 +74,8 @@ struct InspectorRequestEvidence: Identifiable {
         end > start ? max(0,min(1,Double(time-start)/Double(end-start))) : 0.5
     }
     init(_ request: InspectorHistoryRecord, _ link: InspectorHistoryLink, receipts: [Receipt],
-         card: InspectorRequestReading.Card?, identities: [String] = []) {
+         card: InspectorRequestReading.Card?, identities: [String] = [], runs: [InspectorServiceRun] = []) {
+        self.runs = runs
         self.identities = identities
         self.request = request
         self.link = link

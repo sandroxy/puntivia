@@ -2063,7 +2063,7 @@
 "recording_edge" = "截止";
 "recording_follow" = "跟随最新位置";
 "recording_library" = "记录存档";
-"library_search" = "搜索存档名称";
+"library_search" = "名称、时间、来源或原因";
 "library_dates" = "日期";
 "library_start_date" = "开始日期";
 "library_end_date" = "结束日期";
@@ -2207,7 +2207,6 @@
 "archive_name" = "名称（可选）";
 "archive_no_reports" = "零回包";
 "archive_no_details" = "没有留存的回包明细";
-"archive_partial" = "仅包含仍留存的回包，原请求共 %d 条。";
 "archive_unknown" = "原始回包总数未记录。";
 "archive_fixed" = "只保存此刻显示的请求和留存回包。定位继续运行，后续回包不会追加。";
 "archive_open_at_save" = "保存时尚未结束";
@@ -2216,7 +2215,6 @@
 "archive_one" = "仅保存这条回包与当时的参数，不包含同一次请求的其他回包。";
 "archive_persistence" = "保留在本机，清空普通历史后仍可查看。";
 "archive_after" = "已保存到记录存档";
-"archive_duplicate" = "存档中已有这份记录，已保留原名称";
 "archive_near_capacity" = "请求与单条回包的存档空间即将用尽。";
 "archive_full" = "存档空间不足，请先整理已保存的请求和回包。";
 "archive_changed" = "原始记录已变化或过期，请重新打开详情核对。";
@@ -2225,6 +2223,16 @@
 "archive_remove_hint" = "仅删除这份存档及其内容。普通历史和其他存档不受影响。";
 "archive_time" = "保存时间";
 "archive_events" = "留存的运行事件";
+"archive_shared_run" = "共享运行";
+"archive_available" = "可保存回包  %d / %d";
+"archive_lost" = "已有 %d 条回包未留存";
+"archive_retained" = "留存回包  %d / %d";
+"archive_links" = "同一请求 · %d 份存档";
+"archive_current" = "正在查看";
+"archive_last" = "末次回包";
+"archive_edit" = "修改存档名称";
+"archive_done" = "关联存档";
+"archive_existing" = "相同内容已存档";
 "archive_shared" = "含共享运行事件，其他请求未一同保存。";
 "archive_events_empty" = "没有留存的关联运行事件";
 "archive_limits" = "请求与单条回包";

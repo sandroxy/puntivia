@@ -69,6 +69,10 @@ final class InspectorSavedStore {
     }
 
     Result save(InspectorSavedHistory.Batch batch,String name) throws IOException,JSONException {
+        return save(batch,name,System.currentTimeMillis());
+    }
+
+    Result save(InspectorSavedHistory.Batch batch,String name,long stored) throws IOException,JSONException {
         attach();
         Record row=batch.draft.record;
         String root=row.json(), shared=String.join("\n",batch.shared), summary=batch.draft.summary.json();
@@ -90,7 +94,7 @@ final class InspectorSavedStore {
             String id=UUID.randomUUID().toString();
             int section=(row.isRequest() ? InspectorSavedHistory.Section.REQUESTS : InspectorSavedHistory.Section.RECEIPTS).code;
             db.execSQL("INSERT INTO saved.files VALUES(?,?,?,?,?,NULLIF(?,''),?,?,?,?,?)",
-                    new Object[]{id,row.id,section,row.receivedAtMs,System.currentTimeMillis(),name.trim(),count,summary,root,shared,events});
+                    new Object[]{id,row.id,section,row.receivedAtMs,stored,name.trim(),count,summary,root,shared,events});
             try(SQLiteStatement insert=db.compileStatement("INSERT INTO saved.receipts VALUES(?,?,?)")) {
                 insert.bindString(1,id);
                 for(int i=-events;i<=count;i++) {
@@ -103,6 +107,54 @@ final class InspectorSavedStore {
             db.setTransactionSuccessful();
             return new Result(id,true);
         } finally { db.endTransaction(); }
+    }
+
+    void rename(String id,String name) throws IOException {
+        attach();
+        try(SQLiteStatement change=db.compileStatement("UPDATE saved.files SET name=NULLIF(?,'') WHERE id=?")) {
+            change.bindString(1,name.trim());
+            change.bindString(2,id);
+            if(change.executeUpdateDelete()!=1) throw new FileNotFoundException("Snapshot is unavailable");
+        }
+    }
+
+    List<InspectorRecordingArchive.Item> related(Record row) {
+        attach();
+        int section=(row.isRequest() ? InspectorSavedHistory.Section.REQUESTS : InspectorSavedHistory.Section.RECEIPTS).code;
+        List<InspectorRecordingArchive.Item> files=new ArrayList<>();
+        try(Cursor c=db.rawQuery("SELECT id,started,stored,0,name,NULL,entries,summary FROM saved.files "
+                +"WHERE source=? AND section=? ORDER BY stored DESC,rowid DESC",new String[]{row.id,String.valueOf(section)})) {
+            while(c.moveToNext()) files.add(new InspectorRecordingArchive.Item(c));
+        }
+        return files;
+    }
+
+    // Only the visible page is projected. Anonymous ticks never consult today's journal.
+    List<InspectorSnapshotTimeline> timelines(List<InspectorRecordingArchive.Item> files) throws IOException,JSONException {
+        attach();
+        long start=Long.MAX_VALUE,end=Long.MIN_VALUE;
+        List<List<InspectorRequestEvidence.Receipt>> groups=new ArrayList<>();
+        for(InspectorRecordingArchive.Item item:files) {
+            start=Math.min(start,item.started);
+            end=Math.max(end,item.saved.end==null ? item.started : Math.max(item.started,item.saved.end));
+            List<InspectorRequestEvidence.Receipt> reports=new ArrayList<>();
+            try(Cursor c=db.rawQuery("SELECT ordinal,payload FROM saved.receipts WHERE file=? AND ordinal>0 ORDER BY ordinal",
+                    new String[]{item.id})) {
+                while(c.moveToNext()) {
+                    if(c.getInt(0)!=reports.size()+1) throw new IOException("Invalid snapshot ordinal");
+                    org.json.JSONObject row=new org.json.JSONObject(c.getString(1));
+                    long time=row.getLong("receivedAtMs");
+                    start=Math.min(start,time);
+                    end=Math.max(end,time);
+                    reports.add(new InspectorRequestEvidence.Receipt(time,Record.observationCategory(row.getString("outcome")),false,false));
+                }
+            }
+            if(reports.size()!=item.entries) throw new IOException("Incomplete snapshot");
+            groups.add(reports);
+        }
+        List<InspectorSnapshotTimeline> result=new ArrayList<>();
+        for(int i=0;i<files.size();i++) result.add(new InspectorSnapshotTimeline(files.get(i),groups.get(i),start,end));
+        return result;
     }
 
     InspectorSavedHistory read(InspectorRecordingArchive.Item item) throws IOException,JSONException {
