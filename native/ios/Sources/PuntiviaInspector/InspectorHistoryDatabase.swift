@@ -583,6 +583,27 @@ final class InspectorHistoryDatabase {
         return try reader.finish()
     }
 
+    // The request ID prefix is process-local. Only the explicit attempt keys establish membership.
+    func runs(_ request: InspectorHistoryRecord, open: [String:InspectorHistoryRecord], now: Int64) throws -> [InspectorServiceRun] {
+        let keys = InspectorServiceRun.keys(request)
+        guard !keys.isEmpty, let session = request.fields["session"] else { return [] }
+        try expireJournal("requests",now:now)
+        try expireJournal("request_events",now:now)
+        var peers = [InspectorHistoryRecord](), log = [InspectorHistoryRecord]()
+        try readRows("SELECT id,payload FROM requests WHERE id>=? AND id<?",[session+":",session+";"]) { row in
+            let id = String(cString:sqlite3_column_text(row,0))
+            if id != request.id { peers.append(try open[id] ?? decodeRecord(row,1)) }
+        }
+        for i in stride(from:0,to:keys.count,by:256) {
+            let slice = Array(keys[i..<min(i+256,keys.count)])
+            let slots = Array(repeating:"?",count:slice.count).joined(separator:",")
+            try readRows("SELECT payload FROM request_events WHERE attempt IN (\(slots)) ORDER BY received,rowid",slice) {
+                log.append(try decodeRecord($0,0))
+            }
+        }
+        return InspectorServiceRun.group(request,peers:peers,events:log)
+    }
+
     func events(attemptKey: String?, now: Int64) throws -> [InspectorHistoryRecord] {
         try expireJournal("request_events", now: now)
         let query = try statement("SELECT payload FROM request_events" + (attemptKey == nil ? "" : " WHERE attempt=?") + " ORDER BY received DESC,id DESC LIMIT 2000")

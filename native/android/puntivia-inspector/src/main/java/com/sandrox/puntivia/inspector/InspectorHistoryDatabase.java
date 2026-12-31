@@ -489,6 +489,33 @@ final class InspectorHistoryDatabase implements AutoCloseable {
         return false;
     }
 
+    // Processes reuse attempt numbers. Limit the reverse lookup to this journal namespace,
+    // then require an explicit binding; neither time overlap nor the numeric suffix establishes a link.
+    List<InspectorServiceRun> runs(Record request, Map<String,Record> open, long now) throws JSONException {
+        List<String> keys=InspectorServiceRun.keys(request);
+        if(keys.isEmpty()) return new ArrayList<>();
+        expireJournal("requests",now);
+        expireJournal("request_events",now);
+        String session=request.fields.get("session");
+        List<Record> peers=new ArrayList<>(), log=new ArrayList<>();
+        try(Cursor rows=database.rawQuery("SELECT id,payload FROM requests WHERE id>=? AND id<?",
+                new String[]{session+":",session+";"})) {
+            while(rows.moveToNext()) {
+                String id=rows.getString(0);
+                if(!request.id.equals(id)) peers.add(open.containsKey(id) ? open.get(id) : Record.parse(rows.getString(1)));
+            }
+        }
+        for(int i=0;i<keys.size();i+=256) {
+            List<String> slice=keys.subList(i,Math.min(i+256,keys.size()));
+            String slots=String.join(",",java.util.Collections.nCopies(slice.size(),"?"));
+            try(Cursor rows=database.rawQuery("SELECT payload FROM request_events WHERE attempt IN ("+slots
+                    +") ORDER BY received,rowid",slice.toArray(new String[0]))) {
+                while(rows.moveToNext()) log.add(Record.parse(rows.getString(0)));
+            }
+        }
+        return InspectorServiceRun.group(request,peers,log);
+    }
+
     List<Record> events(String attemptKey,long now) throws JSONException {
         expireJournal("request_events",now);
         List<Record> result=new ArrayList<>();

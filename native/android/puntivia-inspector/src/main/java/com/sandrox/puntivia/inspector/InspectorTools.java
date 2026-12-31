@@ -334,7 +334,8 @@ final class InspectorTools {
             path.removeLast();
             push = false;
         }
-        if (selected != page) {
+        // Two requests sharing a service are separate visits even though both use the same page.
+        if (selected != page || (push && selected == Page.HISTORY_REQUEST)) {
             positions.put(page, layout.surface.position());
             if (push) {
                 path.addLast(page);

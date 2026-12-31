@@ -497,4 +497,21 @@
     <string name="pv_track_label_note">Filters compare recorded source labels. A label change alone cannot establish a switch in positioning method or explain drift. Pairs without comparable labels appear only in All pairs.</string>
     <string name="pv_track_share_note">All percentages use the total line length within segments. This length can include drift and does not measure actual travel.</string>
     <string name="pv_track_all_equal">All pairs share coordinates</string>
+    <string name="pv_run_section">Service activity</string>
+    <string name="pv_run_absent">No service link was recorded for this request.</string>
+    <string name="pv_run_shared">Shared by %d requests</string>
+    <string name="pv_run_one">Location service</string>
+    <string name="pv_run_process">Service events</string>
+    <string name="pv_run_current">This request</string>
+    <string name="pv_run_events">%d events</string>
+    <string name="pv_run_event">1 event</string>
+    <string name="pv_run_errors">Errors: %d</string>
+    <string name="pv_run_unknown">Incomplete service timing</string>
+    <string name="pv_run_unscaled">Interval unavailable</string>
+    <string name="pv_run_notes">Only retained requests are shown. Events describe the service as a whole.</string>
+    <string name="pv_run_switch">Open request</string>
+    <string name="pv_run_joined">A request joined the service</string>
+    <string name="pv_run_cancelled">A request stopped</string>
+    <string name="pv_run_elapsed">Service elapsed time</string>
+    <string name="pv_run_multiple">Request across runs</string>
 </resources>

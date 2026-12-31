@@ -5,6 +5,7 @@ import SwiftUI
     typealias UI = InspectorToolComponents
     unowned let screen: InspectorToolsScreen
     let record: InspectorHistoryRecord
+    let scroll: ScrollViewProxy
     @State private var mapProblem: LocationProblem?
     @State private var relations: [InspectorRequestEvidence]?
     @State private var reading = false
@@ -205,9 +206,8 @@ import SwiftUI
         if let code = fields["errorCode"] {
             note(t.eventName(code) + (fields["nativeCode"].map { " · " + $0 } ?? ""), error: true)
         }
-        UI.section(t("history_events"))
-        InspectorHistoryEventList(
-            screen: screen, attempts: Set((fields["attemptKeys"] ?? "").split(separator: "\n").map(String.init)))
+        UI.section(t("run_section"))
+        InspectorRequestRuns(screen:screen,record:record,scope:relations?.first?.link ?? screen.historyLink,scroll:scroll)
     }
     @ViewBuilder private var configuration: some View {
         UI.section(t("history_actual"))
@@ -285,7 +285,6 @@ import SwiftUI
 @MainActor struct InspectorHistoryEventList: View {
     typealias UI = InspectorToolComponents
     unowned let screen: InspectorToolsScreen
-    var attempts: Set<String>? = nil
     @State private var records = [InspectorHistoryRecord]()
     @State private var error: String?
     @State private var loaded = false
@@ -307,7 +306,7 @@ import SwiftUI
                         .accessibilityElement(children: .combine).accessibilityIdentifier("puntivia.historyEvent." + record.id)
                         .padding(.leading, 22)
                         .inspectorTimeline(first: record.id == visible.first?.id, last: record.id == visible.last?.id,
-                                           ink: UI.color(record.category == "error" || record.outcome == "failed" ? .pvBad : .pvSub))
+                                           ink: UI.color(InspectorServiceRun.failed(record) ? .pvBad : .pvSub))
                 }
             }.toolPanel()
             if records.count > 50 {
@@ -322,7 +321,7 @@ import SwiftUI
                 loaded = true
                 switch result {
                 case .success(let values):
-                    records = values.filter { attempts == nil || attempts!.contains($0.fields["attemptKey"] ?? "") }
+                    records = values
                 case .failure(let problem): error = InspectorHistory.describe(problem)
                 }
             }

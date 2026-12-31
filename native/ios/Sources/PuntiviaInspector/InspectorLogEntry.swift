@@ -24,7 +24,7 @@ private struct HistoryTimeAnchor: PreferenceKey {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 5) {
                 Text(timestamp).font(UI.numericSerif(20)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
-                    .anchorPreference(key: HistoryTimeAnchor.self, value: .bounds) { $0 }
+                    .inspectorTimelineTime()
                 Text(text.status(record) + "  ·  " + text.summary(record))
                     .font(UI.font(13)).foregroundColor(UI.color(.pvSub)).lineLimit(2)
             }.frame(maxWidth: .infinity,alignment: .leading)
@@ -44,6 +44,9 @@ private struct HistoryTimeAnchor: PreferenceKey {
 }
 
 extension View {
+    func inspectorTimelineTime() -> some View {
+        anchorPreference(key: HistoryTimeAnchor.self, value: .bounds) { $0 }
+    }
     /// The node follows the timestamp even when minimum heights add space around a short row.
     func inspectorTimeline(first: Bool, last: Bool, ink: Color) -> some View {
         backgroundPreferenceValue(HistoryTimeAnchor.self) { time in

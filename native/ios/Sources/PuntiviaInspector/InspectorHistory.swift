@@ -135,6 +135,11 @@ private final class InspectorHistoryWorker: @unchecked Sendable {
             DispatchQueue.main.async { guard let self, !self.closed else { return }; completion(result) }
         }
     }
+    func runs(_ request: InspectorHistoryRecord, open: [String:InspectorHistoryRecord],
+              completion: @escaping (Result<[InspectorServiceRun],Error>) -> Void) {
+        readSnapshot({ try $0.runs(request,open:open,now:$1) }, completion)
+    }
+
     func events(attemptKey: String?,completion: @escaping (Result<[InspectorHistoryRecord],Error>) -> Void) {
         let worker = worker
         worker.queue.async { [weak self] in

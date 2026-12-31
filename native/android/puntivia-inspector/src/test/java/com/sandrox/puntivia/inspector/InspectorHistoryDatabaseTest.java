@@ -224,6 +224,80 @@ public final class InspectorHistoryDatabaseTest {
             assertEquals(60,database.track("a:request:1",101).retained);
         }
     }
+    @Test public void serviceEventsBelongToTheExactRunAcrossSharedAndRestartedRequests() throws Exception {
+        try (var db = new InspectorHistoryDatabase(new File(directory.newFolder(),"history.sqlite"))) {
+            var current = record("a:request:2",125,"completed",Map.of("recordKind","request","session","a",
+                    "attemptKeys","a:1","startedAtMs","125","endedAtMs","126"));
+            var restarting = record("a:request:1",99,"cancelled",Map.of("recordKind","request","session","a",
+                    "attemptKeys","a:11\na:1\na:1","startedAtMs","99","endedAtMs","251"));
+            var other = record("b:request:2",125,"completed",Map.of("recordKind","request","session","b","attemptKeys","b:1"));
+            var wrong = record("a:request:9",125,"completed",Map.of("recordKind","request","session","a","attemptKeys","a:10"));
+            var start = record("start",100,"initializing",Map.of("attemptKey","a:1","failure","false"));
+            var stop = record("stop",200,"providerStopped",Map.of("attemptKey","a:1"));
+            var failure = record("problem",120,"firstFixTimeout",Map.of("attemptKey","a:1","failure","true"));
+            var independent = record("global",125,"authenticationFailed",Map.of("attemptKey","a:0","failure","true"));
+            var retry = record("retry",250,"providerStopped",Map.of("attemptKey","a:11"));
+            db.saveRequests(Arrays.asList(other,wrong,current,restarting),Arrays.asList(stop,failure,start,independent,retry),260);
+            var runs = db.runs(current,Collections.emptyMap(),261);
+            assertEquals(1,runs.size());
+            var run = runs.get(0);
+            assertEquals(2,run.requests.size());
+            assertEquals(1,run.current);
+            assertEquals(3,run.events.size());
+            assertEquals("start",run.events.get(0).id);
+            assertEquals("stop",run.events.get(2).id);
+            assertEquals(1,run.failures);
+            assertEquals(.25,run.span(current).from,.00001);
+            assertEquals(.26,run.span(current).to,.00001);
+            assertNull(run.span(restarting));
+            assertEquals(5,db.events(null,261).size());
+            runs=db.runs(restarting,Collections.emptyMap(),261);
+            assertEquals(2,runs.size());
+            assertEquals("a:1",runs.get(0).key);
+            assertEquals("a:11",runs.get(1).key);
+            assertFalse(runs.get(1).timed());
+            assertEquals(1,runs.get(1).events.size());
+            assertTrue(db.runs(independent,Collections.emptyMap(),261).isEmpty());
+            var known = db.runs(current,Map.of(restarting.id,record(restarting.id,99,"active",
+                    Map.of("recordKind","request","session","a","attemptKeys","a:1","startedAtMs","99"))),261).get(0);
+            assertEquals("active",known.requests.get(0).outcome);
+            assertNull(known.span(known.requests.get(0)));
+            var expired = db.runs(current,Collections.emptyMap(),800000000).get(0);
+            assertFalse(expired.timed());
+            assertEquals(1,expired.requests.size());
+            assertTrue(expired.events.isEmpty());
+        }
+    }
+
+    @Test public void recoveryAttemptsStaySeparateAcrossBatchesAndAmbiguousClocksAreNotScaled() throws Exception {
+        try (var db = new InspectorHistoryDatabase(null)) {
+            var keys = new ArrayList<String>();
+            for(int i=257;i>=1;i--) keys.add("a:"+i);
+            keys.addAll(List.of("a:0","a:01","b:1","a:1"));
+            var request = record("a:request:1",1,"cancelled",Map.of("session","a","recordKind","request",
+                    "startedAtMs","1","endedAtMs","400","attemptKeys",String.join("\n",keys)));
+            var peer = record("a:request:2",100,"completed",Map.of("session","a","recordKind","request",
+                    "startedAtMs","100","endedAtMs","120","attemptKeys","a:257"));
+            var events = new ArrayList<InspectorHistoryDatabase.Record>();
+            for(int i=0;i<16;i++) {
+                String stage=i<2 ? "initializing" : i==15 ? "providerStopped" : "joinedProvider";
+                events.add(record("step"+i,90+3*i,stage,Map.of("attemptKey","a:257","failure","false")));
+            }
+            db.saveRequests(List.of(request,peer),events,401);
+            var runs=db.runs(request,Map.of(),402);
+            assertEquals(257,runs.size());
+            assertEquals("a:1",runs.get(0).key);
+            assertTrue(runs.get(0).events.isEmpty());
+            var last=runs.get(256);
+            assertEquals("a:257",last.key);
+            assertEquals(16,last.events.size());
+            assertEquals("step15",last.events.get(15).id);
+            assertEquals(2,last.requests.size());
+            assertNull(last.start);
+            assertNull(last.span(peer));
+        }
+    }
+
     @Rule public TemporaryFolder directory = new TemporaryFolder();
     private InspectorHistoryDatabase.Record record(String id, long time, String outcome, Map<String,String> fields) {
         return new InspectorHistoryDatabase.Record(id, time, outcome, fields,

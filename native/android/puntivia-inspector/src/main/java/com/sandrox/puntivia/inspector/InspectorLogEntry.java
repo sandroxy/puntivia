@@ -2,7 +2,9 @@ package com.sandrox.puntivia.inspector;
 
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -62,11 +64,20 @@ final class InspectorLogEntry extends LinearLayout {
     }
 
     static LinearLayout event(InspectorViews views, boolean first, boolean last, boolean failed) {
+        return event(views,first,last,failed,null);
+    }
+
+    static LinearLayout event(InspectorViews views, boolean first, boolean last, boolean failed, View time) {
         LinearLayout container = new LinearLayout(views.context) {
+            private final Rect bounds = new Rect();
             private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
             @Override protected void onDraw(Canvas canvas) {
                 super.onDraw(canvas);
-                drawAxis(canvas, stroke, views, getHeight() / 2f, getHeight(), first, last,
+                if (time != null) {
+                    time.getDrawingRect(bounds);
+                    offsetDescendantRectToMyCoords(time,bounds);
+                }
+                drawAxis(canvas, stroke, views, time == null ? getHeight()/2f : bounds.exactCenterY(), getHeight(), first, last,
                         failed ? views.bad : views.sub);
             }
         };

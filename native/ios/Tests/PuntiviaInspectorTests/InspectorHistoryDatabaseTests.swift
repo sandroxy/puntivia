@@ -525,6 +525,72 @@ final class InspectorHistoryDatabaseTests: XCTestCase {
         XCTAssertEqual(filtered.records.map(\.id),["b"])
         XCTAssertTrue(try db.read(filter:InspectorHistoryFilter(request:"missing"),now:103).records.isEmpty)
     }
+    func testServiceEventsStayWithTheirExactRunAcrossSharedAndRestartedRequests() throws {
+        let db = try InspectorHistoryDatabase(url:nil)
+        let current = record("a:request:2",time:125,outcome:"completed",fields:["recordKind":"request","session":"a",
+            "attemptKeys":"a:1","startedAtMs":"125","endedAtMs":"126"])
+        let restarting = record("a:request:1",time:99,outcome:"cancelled",fields:["recordKind":"request","session":"a",
+            "attemptKeys":"a:11\na:1\na:1","startedAtMs":"99","endedAtMs":"251"])
+        let other = record("b:request:2",time:125,outcome:"completed",fields:["recordKind":"request","session":"b","attemptKeys":"b:1"])
+        let wrong = record("a:request:9",time:125,outcome:"completed",fields:["recordKind":"request","session":"a","attemptKeys":"a:10"])
+        let start = record("start",time:100,outcome:"checkingPermission",fields:["attemptKey":"a:1","failure":"false"])
+        let stop = record("stop",time:200,outcome:"providerStopped",fields:["attemptKey":"a:1"])
+        let failure = record("problem",time:120,outcome:"firstFixTimeout",fields:["attemptKey":"a:1","failure":"true"])
+        let independent = record("global",time:125,outcome:"authenticationFailed",fields:["attemptKey":"a:0","failure":"true"])
+        let retry = record("retry",time:250,outcome:"providerStopped",fields:["attemptKey":"a:11"])
+        try db.saveRequests([other,wrong,current,restarting],events:[stop,failure,start,independent,retry],now:260)
+        let runs = try db.runs(current,open:[:],now:261)
+        XCTAssertEqual(runs.count,1)
+        let run = try XCTUnwrap(runs.first)
+        XCTAssertEqual(run.requests.map(\.id),[restarting.id,current.id])
+        XCTAssertEqual(run.current,1)
+        XCTAssertEqual(run.events.map(\.id),["start","problem","stop"])
+        XCTAssertEqual(run.failures,1)
+        XCTAssertEqual(run.span(current),0.25...0.26)
+        XCTAssertNil(run.span(restarting))
+        XCTAssertEqual(try db.events(attemptKey:nil,now:261).count,5)
+        let second = try db.runs(restarting,open:[:],now:261)
+        XCTAssertEqual(second.map(\.id),["a:1","a:11"])
+        XCTAssertNil(second.last?.duration)
+        XCTAssertEqual(second.last?.events.map(\.id),["retry"])
+        XCTAssertTrue(try db.runs(independent,open:[:],now:261).isEmpty)
+        let active = record(restarting.id,time:99,outcome:"active",fields:["recordKind":"request","session":"a",
+            "attemptKeys":"a:1","startedAtMs":"99"])
+        let known = try XCTUnwrap(db.runs(current,open:[active.id:active],now:261).first)
+        XCTAssertEqual(known.requests.first?.outcome,"active")
+        XCTAssertNil(known.span(active))
+        let expired = try XCTUnwrap(db.runs(current,open:[:],now:800000000).first)
+        XCTAssertNil(expired.duration)
+        XCTAssertEqual(expired.requests.count,1)
+        XCTAssertTrue(expired.events.isEmpty)
+    }
+
+    func testRecoveryAttemptsStaySeparateAcrossBatchesAndAmbiguousClocksAreNotScaled() throws {
+        let db = try InspectorHistoryDatabase(url:nil)
+        let keys = (1...257).reversed().map { "a:\($0)" } + ["a:0","a:01","b:1","a:1"]
+        let request = record("a:request:1",time:1,outcome:"cancelled",fields:["session":"a","recordKind":"request",
+            "startedAtMs":"1","endedAtMs":"400","attemptKeys":keys.joined(separator:"\n")])
+        let peer = record("a:request:2",time:100,outcome:"completed",fields:["session":"a","recordKind":"request",
+            "startedAtMs":"100","endedAtMs":"120","attemptKeys":"a:257"])
+        var events = [InspectorHistoryRecord]()
+        for i in 0..<16 {
+            let stage = i < 2 ? "checkingPermission" : i == 15 ? "providerStopped" : "joinedProvider"
+            events.append(record("step\(i)",time:Int64(90+3*i),outcome:stage,fields:["attemptKey":"a:257","failure":"false"]))
+        }
+        try db.saveRequests([request,peer],events:events,now:401)
+        let runs = try db.runs(request,open:[:],now:402)
+        XCTAssertEqual(runs.count,257)
+        XCTAssertEqual(runs.first?.id,"a:1")
+        XCTAssertEqual(runs.first?.events.count,0)
+        let last = try XCTUnwrap(runs.last)
+        XCTAssertEqual(last.id,"a:257")
+        XCTAssertEqual(last.events.count,16)
+        XCTAssertEqual(last.events.last?.id,"step15")
+        XCTAssertEqual(last.requests.count,2)
+        XCTAssertNil(last.start)
+        XCTAssertNil(last.span(peer))
+    }
+
     func testRequestUpdateKeepsBoundaryAndTimeoutWithoutCallback() throws {
         let db = try InspectorHistoryDatabase(url:nil)
         func request(_ state:String)->InspectorHistoryRecord {

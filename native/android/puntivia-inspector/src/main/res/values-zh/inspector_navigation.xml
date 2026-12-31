@@ -158,7 +158,7 @@
     <string name="pv_history_interrupted">结束情况未记录</string>
     <string name="pv_history_interrupted_hint">这是上次进程留下的未结束请求，无法确定实际结束时间。</string>
     <string name="pv_history_map_request">地图定位</string>
-    <string name="pv_history_caller_request">主动请求</string>
+    <string name="pv_history_caller_request">调用方请求</string>
     <string name="pv_history_request_start">开始时间</string>
     <string name="pv_history_request_end">结束时间</string>
     <string name="pv_request_detail">请求详情</string>
@@ -497,4 +497,21 @@
     <string name="pv_track_label_note">只比较记录中的来源标签。标签变化不能证明定位方式切换，也不能解释漂移原因。缺少可比标签的点对只计入「全部」。</string>
     <string name="pv_track_share_note">占比以各段内的全部连线总长为准。段间不连线，累计长度可能包含漂移，不代表实际行程。</string>
     <string name="pv_track_all_equal">相邻点坐标均相同</string>
+    <string name="pv_run_section">关联运行</string>
+    <string name="pv_run_absent">没有记录与本次请求关联的定位服务。</string>
+    <string name="pv_run_shared">%d 次请求共用</string>
+    <string name="pv_run_one">定位服务</string>
+    <string name="pv_run_process">运行事件</string>
+    <string name="pv_run_current">本次请求</string>
+    <string name="pv_run_events">%d 个事件</string>
+    <string name="pv_run_event">1 个事件</string>
+    <string name="pv_run_errors">异常 %d</string>
+    <string name="pv_run_unknown">运行起止不完整</string>
+    <string name="pv_run_unscaled">未记录独立区间</string>
+    <string name="pv_run_notes">仅列出留存的请求。以下事件属于共用的定位服务。</string>
+    <string name="pv_run_switch">查看请求</string>
+    <string name="pv_run_joined">有请求加入定位服务</string>
+    <string name="pv_run_cancelled">有请求停止</string>
+    <string name="pv_run_elapsed">运行计时</string>
+    <string name="pv_run_multiple">本次请求跨多次运行</string>
 </resources>

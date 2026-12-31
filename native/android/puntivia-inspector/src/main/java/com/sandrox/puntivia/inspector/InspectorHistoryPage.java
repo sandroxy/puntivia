@@ -20,6 +20,7 @@ final class InspectorHistoryPage {
         final InspectorHistoryDatabase.Record record;
         final InspectorRequestEvidence.Link link;
         List<InspectorRequestEvidence> evidence;
+        final InspectorRequestRuns.State runs=new InspectorRequestRuns.State();
         Visit(InspectorHistoryDatabase.Record record, InspectorRequestEvidence.Link link) {
             this.record=record;
             this.link=link;
@@ -39,7 +40,7 @@ final class InspectorHistoryPage {
             detail.show(visit);
             return;
         }
-        if(tools.page==InspectorTools.Page.HISTORY_EVENTS){detail.events(layout.page,null);return;}
+        if(tools.page==InspectorTools.Page.HISTORY_EVENTS){detail.events(layout.page);return;}
         InspectorHistoryQuery query=tools.historyQuery();
         if(query.task==null&&query.request==null){
             layout.surface.toolbarActions.add(query.requests?pv_history_events:pv_history_diagnostics,query.requests?"historyEvents":"historyDiagnostics",false,

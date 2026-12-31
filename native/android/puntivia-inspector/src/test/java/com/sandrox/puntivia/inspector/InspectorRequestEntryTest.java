@@ -125,6 +125,106 @@ public final class InspectorRequestEntryTest {
         }
     }
 
+    @Test public void sharedRequestsUnfoldAtTheSameWidthAndKeepShortIntervalsSelectable() throws Exception {
+        var current=new InspectorHistoryDatabase.Record("app:request:2",150000,"completed",Map.of(
+                "recordKind","request","origin","map","profile","single","session","app","attemptKeys","app:1",
+                "startedAtMs","150000","endedAtMs","150001","callbackCount","0"),Map.of(),Map.of());
+        var peer=new InspectorHistoryDatabase.Record("app:request:1",99999,"completed",Map.of(
+                "recordKind","request","origin","caller","profile","watch","session","app","attemptKeys","app:1",
+                "startedAtMs","99999","endedAtMs","160001","callbackCount","12000"),Map.of(),Map.of());
+        var retry=new InspectorHistoryDatabase.Record("app:request:3",150000,"completed",Map.of(
+                "recordKind","request","origin","caller","profile","watch","session","app","attemptKeys","app:1\napp:2",
+                "startedAtMs","150000","endedAtMs","180000"),Map.of(),Map.of());
+        var log=new ArrayList<InspectorHistoryDatabase.Record>();
+        for(String stage:new String[]{"initializing","joinedProvider","firstFixTimeout","providerStopped"}) {
+            log.add(new InspectorHistoryDatabase.Record(stage,100000+log.size()*20000,stage,
+                    Map.of("attemptKey","app:1","failure",Boolean.toString(stage.equals("firstFixTimeout"))),Map.of(),Map.of()));
+        }
+        var run=InspectorServiceRun.group(current,List.of(peer,retry),log).get(0);
+        try (var lifecycle=Robolectric.buildActivity(Host.class)) {
+            Host host=lifecycle.get();
+            for(Locale language:new Locale[]{Locale.US,Locale.SIMPLIFIED_CHINESE}) for(boolean dark:new boolean[]{false,true}) {
+                Configuration traits=new Configuration(host.getResources().getConfiguration());
+                traits.setLocale(language);
+                traits.uiMode=(traits.uiMode & ~Configuration.UI_MODE_NIGHT_MASK)
+                        | (dark ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO);
+                traits.fontScale=1.3f;
+                Context context=host.createConfigurationContext(traits);
+                context.setTheme(android.R.style.Theme_Material_Light_NoActionBar);
+                InspectorViews ui=new InspectorViews(context,InspectorDisplay.swatch("gold",dark));
+                host.ui=ui;
+                host.fmt=new InspectorFormat(context);
+                var slot=ui.column();
+                var state=new InspectorRunDisclosure.State(run.current);
+                List<String> opened=new ArrayList<>();
+                new InspectorRunDisclosure(new InspectorToolLayout(ui,slot),new InspectorHistoryText(host),run,state,0,
+                        id->false,r->opened.add(r.id)).show(slot,false);
+                View header=slot.findViewWithTag("puntivia.serviceRun.0");
+                header.performClick();
+                assertTrue(state.expanded);
+                slot.findViewWithTag("puntivia.runRequest.0.0").performClick();
+                slot.findViewWithTag("puntivia.runOpen.0").performClick();
+                assertEquals(List.of(peer.id),opened);
+                slot.measure(View.MeasureSpec.makeMeasureSpec(ui.dp(272),View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+                slot.layout(0,0,slot.getMeasuredWidth(),slot.getMeasuredHeight());
+                View lane=slot.findViewWithTag("puntivia.runRequest.0.1");
+                assertTrue(lane.getHeight()>=ui.dp(44));
+                assertEquals(header.getWidth(),lane.getWidth());
+                assertTrue(slot.findViewWithTag("puntivia.runRequest.0.0").isSelected());
+                assertNotNull(slot.findViewWithTag("puntivia.runEvent.0.3"));
+                Bitmap image=Bitmap.createBitmap(slot.getWidth(),slot.getHeight(),Bitmap.Config.ARGB_8888);
+                image.eraseColor(ui.surface);
+                slot.draw(new Canvas(image));
+                String directory=System.getenv("PUNTIVIA_REVIEW_DIR");
+                if(directory!=null) {
+                    String name="service-"+language+(dark ? "-dark" : "-light")+".png";
+                    try(var out=new java.io.FileOutputStream(new java.io.File(directory,name))) {
+                        image.compress(Bitmap.CompressFormat.PNG,100,out);
+                    }
+                }
+                image.recycle();
+                header.performClick();
+                assertFalse(state.expanded);
+                ui.dockSurface.close();
+            }
+        }
+    }
+
+    @Test public void requestAndEventPagesNavigateIndependentlyWithinOneServiceRun() {
+        try (var lifecycle=Robolectric.buildActivity(Host.class)) {
+            Host host=lifecycle.get();
+            InspectorViews ui=new InspectorViews(host,InspectorDisplay.swatch("gold",false));
+            host.ui=ui;
+            host.fmt=new InspectorFormat(host);
+            var peers=new ArrayList<InspectorHistoryDatabase.Record>();
+            var events=new ArrayList<InspectorHistoryDatabase.Record>();
+            for(int i=0;i<15;i++) {
+                peers.add(new InspectorHistoryDatabase.Record("a:request:"+i,100+i,"completed",
+                        Map.of("recordKind","request","origin","caller","session","a","attemptKeys","a:1",
+                                "startedAtMs",Integer.toString(100+i),"endedAtMs","115"),Map.of(),Map.of()));
+                events.add(new InspectorHistoryDatabase.Record("e"+i,100+i,"joinedProvider",
+                        Map.of("attemptKey","a:1"),Map.of(),Map.of()));
+            }
+            var run=InspectorServiceRun.group(peers.get(8),peers,events).get(0);
+            var slot=ui.column();
+            var state=new InspectorRunDisclosure.State(run.current);
+            new InspectorRunDisclosure(new InspectorToolLayout(ui,slot),new InspectorHistoryText(host),run,state,0,
+                    id->false,r->fail("Paging should not open a request")).show(slot,false);
+            slot.findViewWithTag("puntivia.serviceRun.0").performClick();
+            assertTrue(slot.findViewWithTag("puntivia.runRequest.0.8").isSelected());
+            assertNull(slot.findViewWithTag("puntivia.runRequest.0.0"));
+            slot.findViewWithTag("puntivia.runEvents.0Next").performClick();
+            assertNotNull(slot.findViewWithTag("puntivia.runEvent.0.14"));
+            assertNull(slot.findViewWithTag("puntivia.runEvent.0.0"));
+            assertTrue(slot.findViewWithTag("puntivia.runRequest.0.8").isSelected());
+            slot.findViewWithTag("puntivia.runRequests.0Previous").performClick();
+            assertTrue(slot.findViewWithTag("puntivia.runRequest.0.0").isSelected());
+            assertNotNull(slot.findViewWithTag("puntivia.runEvent.0.14"));
+            ui.dockSurface.close();
+        }
+    }
+
     @Test public void dateRailKeepsShortIntervalsAndFullDaysReachableOnNarrowScreens() {
         long day=InspectorHistoryFilter.Range.TODAY.start(1_765_789_000_000L);
         long start=day+48_000_000;

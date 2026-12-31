@@ -140,6 +140,31 @@ final class InspectorAtlasLayoutTests: XCTestCase {
     }
 
     @available(iOS 16, *)
+    @MainActor func testServiceRunCardsUseTheSameWidthInBothLanguages() throws {
+        func request(_ id: String, _ a: Int64, _ b: Int64, _ keys: String) -> InspectorHistoryRecord {
+            .init(id:"app:request:"+id,receivedAtMs:a,outcome:"completed",
+                  fields:["recordKind":"request","session":"app","attemptKeys":keys,"profile":"watch","origin":"caller",
+                          "startedAtMs":String(a),"endedAtMs":String(b),"callbackCount":"12000"],arguments:[:],actual:[:])
+        }
+        let current = request("2",150000,150001,"app:1")
+        let peers = [request("1",99999,160001,"app:1"), request("3",150000,180000,"app:1\napp:2")]
+        let events = ["checkingPermission","joinedProvider","firstFixTimeout","providerStopped"].enumerated().map { i, name in
+            InspectorHistoryRecord(id:"e"+String(i),receivedAtMs:Int64(100000+20000*i),outcome:name,
+                fields:["attemptKey":"app:1","failure":String(i==2)],arguments:[:],actual:[:])
+        }
+        let run = try XCTUnwrap(InspectorServiceRun.group(current,peers:peers,events:events).first)
+        let partial = try XCTUnwrap(InspectorServiceRun.group(peers[1],peers:[],events:[]).last)
+        for language in ["zh-Hans","en"] {
+            let t = InspectorText(locale:Locale(identifier:language))
+            let content = VStack(spacing:12) {
+                InspectorRunDisclosure(t:t,run:run,index:0,numbered:false,expanded:.constant(true),canReturn:{ _ in false }) { _ in }
+                InspectorRunDisclosure(t:t,run:partial,index:1,numbered:true,expanded:.constant(true),canReturn:{ _ in false }) { _ in }
+            }
+            for dark in [true,false] { try render(content,width:320,dark:dark,name:"service",t:t) }
+        }
+    }
+
+    @available(iOS 16, *)
     @MainActor func testRequestRowsFitPreciseTimesAndLongCounts() throws {
         let request = InspectorHistoryRecord(id:"r", receivedAtMs:1000, outcome:"completed",
             fields:["recordKind":"request","endedAtMs":"386100000","callbackCount":"10000"],arguments:[:],actual:[:])
