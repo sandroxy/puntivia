@@ -1,3 +1,4 @@
+import SQLite3
 import XCTest
 import PuntiviaLocation
 @testable import PuntiviaInspector
@@ -18,7 +19,7 @@ final class InspectorSavedHistoryTests: XCTestCase {
             let draft = InspectorSavedHistory.Draft(r,evidence:view,interrupted:false)
             XCTAssertEqual(draft.summary.incomplete,r == watch)
             XCTAssertEqual(draft.summary.ongoing,r == watch)
-            XCTAssertTrue(try store.save(source.collect(draft,now:104),name:"test").created)
+            XCTAssertTrue(try store.save(source.collect(draft,now:104),name:"test",pin:r == watch).created)
         }
         try source.append(row("p",102,"sampleOutOfOrder",["session":"s","requestIDs":"s:w"]),now:104)
         let next = try source.evidence(watch,link:.init(.init()),now:104)[0]
@@ -35,6 +36,9 @@ final class InspectorSavedHistoryTests: XCTestCase {
         XCTAssertEqual(files[2].saved?.count,0)
         let siblings = try store.related(watch)
         XCTAssertEqual(siblings.count,2)
+        XCTAssertFalse(siblings[0].pinned)
+        XCTAssertTrue(siblings[1].pinned)
+        XCTAssertEqual(try store.pins(page:0,excluding:nil).items.first?.id,siblings[1].id)
         XCTAssertEqual(siblings[0].id,files[1].id)
         XCTAssertEqual(try store.timelines(siblings)[0].last,102)
         XCTAssertNil(try store.timelines(siblings)[1].last)
@@ -83,6 +87,71 @@ final class InspectorSavedHistoryTests: XCTestCase {
         }
         navigation.popViewController(animated:false)
         XCTAssertTrue(navigation.topViewController === original)
+    }
+
+    func testFailingToAttachAPinRollsBackOnlyTheNewSnapshot() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString,isDirectory:true)
+        defer { try? FileManager.default.removeItem(at:dir) }
+        let file = dir.appendingPathComponent("rollback")
+        let source = try InspectorHistoryDatabase(url:nil)
+        let prior = row("p",100,"sampleOutOfOrder",[:]), next = row("q",102,"sampleOutOfOrder",[:])
+        try source.append([prior,next],now:105)
+        let old = try source.collect(.init(prior,evidence:nil,interrupted:false),now:105)
+        let data = try source.collect(.init(next,evidence:nil,interrupted:false),now:105)
+        let key = try InspectorRecordingArchive(url:file).save(old,name:"old",pin:true).id
+        var connection: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(file.appendingPathExtension("saved").path,&connection),SQLITE_OK)
+        let sql = "CREATE TRIGGER reject_pin BEFORE INSERT ON home_pins BEGIN SELECT RAISE(ABORT,'busy'); END"
+        XCTAssertEqual(sqlite3_exec(connection,sql,nil,nil,nil),SQLITE_OK)
+        XCTAssertEqual(sqlite3_close(connection),SQLITE_OK)
+        let store = try InspectorRecordingArchive(url:file)
+        XCTAssertThrowsError(try store.save(data,name:"new",pin:true))
+        XCTAssertEqual(try store.page(excluding:nil,search:"",from:0,until:200,page:0).items.count,1)
+        XCTAssertEqual(try store.pins(page:0,excluding:nil).items.first?.id,key)
+        XCTAssertTrue(try store.save(data,name:"new").created)
+    }
+
+    func testHomePinsFollowSpecificCopiesWithoutResortingTheArchive() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString,isDirectory:true)
+        defer { try? FileManager.default.removeItem(at:url) }
+        let file = url.appendingPathComponent("records"), trip = UUID()
+        let source = try InspectorHistoryDatabase(url:nil)
+        var ids = [UUID]()
+        do {
+            let store = try InspectorRecordingArchive(url:file)
+            XCTAssertEqual(try store.pins(page:0,excluding:nil).total,0)
+            try store.append(trip,[.init(.open,1,0),.init(.end,2,1)])
+            XCTAssertThrowsError(try store.setPin(trip,recording:true,pinned:true,protecting:trip))
+            for i in 0..<4 {
+                let report = row("p\(i)",100+Int64(i),"sampleOutOfOrder",[:])
+                try source.append(report,now:105)
+                let data = try source.collect(.init(report,evidence:nil,interrupted:false),now:105)
+                let id = try store.save(data,name:"same",stored:110).id
+                XCTAssertFalse(try store.pinned(id,recording:false))
+                XCTAssertEqual(try store.save(data,name:"unused",stored:110,pin:true).id,id)
+                XCTAssertFalse(try store.save(data,name:"same",stored:111).created)
+                XCTAssertTrue(try store.pinned(id,recording:false))
+                ids.append(id)
+            }
+            try store.setPin(trip,recording:true,pinned:true,protecting:nil)
+            try store.setPin(ids[0],recording:false,pinned:true,protecting:nil)
+            XCTAssertEqual(try store.pins(page:0,excluding:trip).total,4)
+            XCTAssertEqual(try store.pins(page:0,excluding:nil).items.map(\.id),[trip,ids[3],ids[2]])
+            XCTAssertEqual(try store.pins(page:1,excluding:nil).items.map(\.id),[ids[1],ids[0]])
+            XCTAssertEqual(try store.page(excluding:nil,search:"",from:0,until:200,page:0).items.first?.id,ids[3])
+            try store.renameSaved(ids[0],name:"retained")
+            try source.clear()
+        }
+        let store = try InspectorRecordingArchive(url:file)
+        XCTAssertEqual(try store.pins(page:1,excluding:nil).items.last?.name,"retained")
+        try store.deleteSaved(ids[3])
+        try store.delete(trip,entries:2,protecting:nil)
+        XCTAssertEqual(try store.pins(page:1,excluding:nil).total,3)
+        XCTAssertEqual(try store.pins(page:1,excluding:nil).index,0)
+        try store.setPin(ids[0],recording:false,pinned:false,protecting:nil)
+        XCTAssertEqual(try store.pins(page:0,excluding:nil).total,2)
+        XCTAssertEqual(try store.page(excluding:nil,search:"",from:0,until:200,page:0).items.count,3)
+        XCTAssertThrowsError(try store.setPin(UUID(),recording:false,pinned:true,protecting:nil))
     }
 
     func testFullFrozenRequestAndOneReceiptSurviveOrdinaryEvictionIndependently() throws {

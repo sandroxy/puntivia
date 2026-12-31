@@ -143,7 +143,7 @@ final class InspectorTools {
         if(!host.runtime.hasConsent()) return;
         InspectorHistoryPage.Visit current=historyPage.visit;
         boolean linked=current!=null && showing(current) && current.record.id.equals(saved.record.id);
-        if(library==null && !linked) return;
+        if(library==null && !linked && page!=Page.HISTORY) return;
         boolean sibling=linked && current.saved!=null;
         if(!sibling) historySteps.put(path.size(),new HistoryStep(this));
         historyPage.visit=new InspectorHistoryPage.Visit(saved.record,null);

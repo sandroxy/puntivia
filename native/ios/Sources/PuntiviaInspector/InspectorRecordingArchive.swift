@@ -197,6 +197,7 @@ final class InspectorRecordingArchive {
         let entries: Int
         var saved: InspectorSavedHistory.Summary?
         var match: String?
+        var pinned = false
     }
     struct Page {
         let items: [Item]
@@ -237,7 +238,7 @@ final class InspectorRecordingArchive {
             }
             let pages = (count+Self.pageSize-1)/Self.pageSize
             let index = max(0,min(target,pages-1))
-            return Page(items:target == index ? chosen:tail,index:index,pages:pages,used:try usedBytes(),
+            return Page(items:try markPins(target == index ? chosen:tail),index:index,pages:pages,used:try usedBytes(),
                         capacity:capacity,savedBytes:try savedUsage())
         }
         let total = try scalar("SELECT count(*)"+filter,args)
@@ -256,7 +257,7 @@ final class InspectorRecordingArchive {
                 items.append(try savedHeader(query))
             }
         }
-        return Page(items:items,index:index,pages:pages,used:try usedBytes(),capacity:capacity,savedBytes:try savedUsage())
+        return Page(items:try markPins(items),index:index,pages:pages,used:try usedBytes(),capacity:capacity,savedBytes:try savedUsage())
     }
 
     private var boundaries = [UUID:InspectorCaptureLinks.Index]()
@@ -351,6 +352,10 @@ final class InspectorRecordingArchive {
     }
 
     func preview(_ item: Item) throws -> InspectorRecordingPreview {
+        try cachedPreview(item) ?? index(read(item.id))
+    }
+
+    func cachedPreview(_ item: Item) throws -> InspectorRecordingPreview? {
         if try hasIndex() {
             let query = try statement("SELECT distance,marks FROM previews WHERE id=? AND entries=?",
                                       [item.id.uuidString,String(item.entries)])
@@ -365,7 +370,7 @@ final class InspectorRecordingArchive {
             }
             guard code == SQLITE_DONE else { throw failure(code) }
         }
-        return try index(read(item.id))
+        return nil
     }
 
     func index(_ capture: InspectorRecording.Capture) throws -> InspectorRecordingPreview {
@@ -395,6 +400,7 @@ final class InspectorRecordingArchive {
         do {
             try write("DELETE FROM recordings WHERE id=? AND entries=?", [id.uuidString,String(entries)])
             guard sqlite3_changes(db) == 1 else { throw CocoaError(.fileNoSuchFile) }
+            try removePin(id,recording:true)
             try write("DELETE FROM events WHERE recording=?", [id.uuidString])
             if try hasIndex() { try write("DELETE FROM previews WHERE id=?", [id.uuidString]) }
             let near = try nearLimit()
@@ -570,7 +576,7 @@ extension InspectorRecordingArchive {
 
     /// Name is user metadata, never an identity. Compare the entire retained prefix, including skipped reports.
     func save(_ batch: InspectorSavedHistory.Batch, name: String,
-              stored: Int64 = Int64(Date().timeIntervalSince1970*1000)) throws -> SavedResult {
+              stored: Int64 = Int64(Date().timeIntervalSince1970*1000), pin: Bool = false) throws -> SavedResult {
         try attachHistory()
         let row = batch.draft.record, summary = batch.draft.summary
         let encoder = JSONEncoder()
@@ -591,6 +597,7 @@ extension InspectorRecordingArchive {
                 let key = String(cString:sqlite3_column_text(candidates,0))
                 if try bytes(candidates,1) == root, try bytes(candidates,2) == descriptor,
                    try matches(key,batch.reports), let id = UUID(uuidString:key) {
+                    if pin { try addPin(id,recording:false) }
                     try run("COMMIT")
                     return .init(id:id,created:false)
                 }
@@ -613,6 +620,7 @@ extension InspectorRecordingArchive {
                 try bind(data,q,3)
                 try step(q)
             }
+            if pin { try addPin(id,recording:false) }
             try run("COMMIT")
             return .init(id:id,created:true)
         } catch {
@@ -691,7 +699,7 @@ extension InspectorRecordingArchive {
         var files = [Item]()
         while true {
             let rc = sqlite3_step(q)
-            if rc == SQLITE_DONE { return files }
+            if rc == SQLITE_DONE { return try markPins(files) }
             guard rc == SQLITE_ROW else { throw failure(rc) }
             files.append(try savedHeader(q))
         }
@@ -733,11 +741,119 @@ extension InspectorRecordingArchive {
         do {
             try write("DELETE FROM saved.files WHERE id=?",[id.uuidString])
             guard sqlite3_changes(db) == 1 else { throw CocoaError(.fileNoSuchFile) }
+            try removePin(id,recording:false)
             try write("DELETE FROM saved.receipts WHERE file=?",[id.uuidString])
             try run("COMMIT")
         } catch {
             if sqlite3_get_autocommit(db) == 0 { try run("ROLLBACK") }
             throw error
+        }
+    }
+}
+
+extension InspectorRecordingArchive {
+    /// Store each reference with its target. An older, full archive remains readable without migration.
+    private func hasPins(_ recording: Bool) throws -> Bool {
+        let file = recording ? "main" : "saved"
+        return try scalar("SELECT count(*) FROM \(file).sqlite_master WHERE type='table' AND name='home_pins'") != 0
+    }
+
+    private func containsPin(_ id: UUID, recording: Bool) throws -> Bool {
+        let file = recording ? "main" : "saved"
+        return try scalar("SELECT count(*) FROM \(file).home_pins WHERE target=?",[id.uuidString]) != 0
+    }
+
+    func pinned(_ id: UUID, recording: Bool) throws -> Bool {
+        if !recording { try attachHistory() }
+        return try hasPins(recording) && containsPin(id,recording:recording)
+    }
+
+    private func markPins(_ items: [Item]) throws -> [Item] {
+        guard !items.isEmpty else { return [] }
+        let records = try hasPins(true), files = try hasPins(false)
+        return try items.map { value in
+            var item = value
+            let recording = item.saved == nil
+            if recording ? records : files {
+                item.pinned = try containsPin(item.id,recording:recording)
+            }
+            return item
+        }
+    }
+
+    private func removePin(_ id: UUID, recording: Bool) throws {
+        guard try hasPins(recording) else { return }
+        let file = recording ? "main" : "saved"
+        try write("DELETE FROM \(file).home_pins WHERE target=?",[id.uuidString])
+    }
+
+    /// Positions are allocated by the single archive writer, independent of wall-clock changes.
+    private func addPin(_ id: UUID, recording: Bool) throws {
+        let file = recording ? "main" : "saved"
+        try run("CREATE TABLE IF NOT EXISTS \(file).home_pins(position INTEGER PRIMARY KEY,target TEXT NOT NULL UNIQUE)")
+        if try containsPin(id,recording:recording) { return }
+        let records = try hasPins(true) ? try scalar("SELECT coalesce(max(position),0) FROM main.home_pins") : 0
+        let files = try hasPins(false) ? try scalar("SELECT coalesce(max(position),0) FROM saved.home_pins") : 0
+        let latest = max(records,files)
+        guard latest < Int.max else { throw CocoaError(.fileWriteOutOfSpace) }
+        try write("INSERT INTO \(file).home_pins(position,target) VALUES(?,?)",[String(latest+1),id.uuidString])
+    }
+
+    func setPin(_ id: UUID, recording: Bool, pinned: Bool, protecting active: UUID?) throws {
+        guard !recording || id != active else { throw CocoaError(.fileWriteNoPermission) }
+        try attachHistory()
+        let source = recording ? "recordings" : "saved.files"
+        try run("BEGIN IMMEDIATE")
+        do {
+            guard try scalar("SELECT count(*) FROM \(source) WHERE id=?",[id.uuidString]) == 1
+            else { throw CocoaError(.fileNoSuchFile) }
+            if pinned { try addPin(id,recording:recording) }
+            else { try removePin(id,recording:recording) }
+            try run("COMMIT")
+        } catch {
+            if sqlite3_get_autocommit(db) == 0 { try run("ROLLBACK") }
+            throw error
+        }
+    }
+
+    struct PinnedPage {
+        let items: [Item]
+        let total, index: Int
+        var pages: Int { (total+2)/3 }
+    }
+
+    /// Limit before looking up headers. Only the visible items need thumbnails.
+    func pins(page: Int, excluding active: UUID?) throws -> PinnedPage {
+        try attachHistory()
+        var sources = [String](), args = [String]()
+        if try hasPins(true) {
+            sources.append("SELECT position,target,1 FROM main.home_pins WHERE target<>?")
+            args.append(active?.uuidString ?? "")
+        }
+        if try hasPins(false) { sources.append("SELECT position,target,0 FROM saved.home_pins") }
+        guard !sources.isEmpty else { return .init(items:[],total:0,index:0) }
+        let sql = sources.joined(separator:" UNION ALL ")
+        let count = try scalar("SELECT count(*) FROM ("+sql+")",args)
+        let index = max(0,min(page,(count-1)/3))
+        let query = try statement(sql+" ORDER BY position DESC LIMIT 3 OFFSET \(index*3)",args)
+        defer { sqlite3_finalize(query) }
+        var items = [Item]()
+        while true {
+            let rc = sqlite3_step(query)
+            if rc == SQLITE_DONE { return .init(items:items,total:count,index:index) }
+            guard rc == SQLITE_ROW else { throw failure(rc) }
+            let recording = sqlite3_column_int(query,2) != 0
+            let target = String(cString:sqlite3_column_text(query,1))
+            let lookup = recording ? "SELECT id,started,updated,active,name,state,entries,NULL FROM recordings WHERE id=?"
+                : "SELECT id,started,stored,0,name,NULL,entries,summary FROM saved.files WHERE id=?"
+            let row = try statement(lookup,[target])
+            defer { sqlite3_finalize(row) }
+            let found = sqlite3_step(row)
+            guard found != SQLITE_DONE else { throw CocoaError(.fileNoSuchFile) }
+            guard found == SQLITE_ROW else { throw failure(found) }
+            var item = try recording ? header(row) : savedHeader(row)
+            item.pinned = true
+            items.append(item)
         }
     }
 }

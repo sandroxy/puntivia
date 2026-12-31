@@ -49,4 +49,12 @@
     <string name="pv_archive_edit">修改存档名称</string>
     <string name="pv_archive_done">关联存档</string>
     <string name="pv_archive_existing">相同内容已存档</string>
+    <string name="pv_archive_pin">固定到历史首页</string>
+    <string name="pv_archive_pinned">已固定</string>
+    <string name="pv_archive_unpin">取消固定</string>
+    <string name="pv_archive_pin_count">已固定 %d 份</string>
+    <string name="pv_archive_pins_show">展开其他固定记录</string>
+    <string name="pv_archive_pins_hide">收起固定记录</string>
+    <string name="pv_archive_unlinked">已取消固定，存档仍保留</string>
+    <string name="pv_archive_remove_pin">如已固定，历史首页的对应入口也将移除。</string>
 </resources>

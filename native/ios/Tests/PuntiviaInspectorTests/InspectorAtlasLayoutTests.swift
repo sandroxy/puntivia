@@ -146,6 +146,38 @@ final class InspectorAtlasLayoutTests: XCTestCase {
     }
 
     @available(iOS 16, *)
+    @MainActor func testPinsKeepBothSnapshotClocksInACompactHeader() throws {
+        let history = try InspectorHistoryDatabase(url:nil)
+        let archive = try InspectorRecordingArchive(url:nil)
+        for i in 0..<4 {
+            let request = i >= 2
+            let fields = request ? ["recordKind":"request","profile":"single","callbackCount":"0","nativeCode":"506"]
+                                 : ["accuracyMeters":"118.5"]
+            let report = InspectorHistoryRecord(id:"r\(i)",receivedAtMs:1000,outcome:request ? "failed":"sampleOutOfOrder",
+                                                fields:fields,arguments:[:],actual:[:])
+            if request { try history.saveRequests([report],events:[],now:1100) }
+            else { try history.append(report,now:1100) }
+            let view = request ? try history.evidence(report,link:.init(.init()),now:1100)[0] : nil
+            let batch = try history.collect(.init(report,evidence:view,interrupted:false),now:1100)
+            _ = try archive.save(batch,name:request ? "Site A":"Walk",stored:1120+Int64(i),pin:true)
+        }
+        let page = try archive.pins(page:0,excluding:nil)
+        XCTAssertEqual(page.total,4)
+        for language in ["zh-Hans","en"] {
+            let t = InspectorText(locale:Locale(identifier:language))
+            let view = VStack(spacing:12) {
+                InspectorPinnedStrip(t:t,page:.init(items:[page.items[2]],total:1,index:0),previews:[:],
+                    expanded:false,open:{ _ in },toggle:{},jump:{ _ in })
+                ForEach([false,true],id:\.self) { expanded in
+                    InspectorPinnedStrip(t:t,page:page,previews:[:],expanded:expanded,
+                        open:{ _ in },toggle:{},jump:{ _ in })
+                }
+            }
+            for dark in [true,false] { try render(view,width:320,dark:dark,name:"pins",t:t) }
+        }
+    }
+
+    @available(iOS 16, *)
     @MainActor func testArchiveDistinguishesFailureAndMixedReceiptsAtCompactWidth() throws {
         let history = try InspectorHistoryDatabase(url:nil)
         let request = InspectorHistoryRecord(id:"watch",receivedAtMs:1000,outcome:"cancelled",

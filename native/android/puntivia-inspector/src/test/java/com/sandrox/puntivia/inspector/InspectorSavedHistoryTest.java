@@ -33,7 +33,7 @@ public final class InspectorSavedHistoryTest {
                 InspectorSavedHistory.Draft draft=new InspectorSavedHistory.Draft(request,view,false);
                 assertEquals(request==watch,draft.summary.incomplete());
                 assertEquals(request==watch,draft.summary.ongoing);
-                assertTrue(store.snapshots.save(source.collect(draft,104),"test").created);
+                assertTrue(store.snapshots.save(source.collect(draft,104),"test",104,request==watch).created);
             }
             source.append(row("p",102,"sampleOutOfOrder","session","s","requestIDs","s:w"),104);
             InspectorSavedHistory.Draft next=new InspectorSavedHistory.Draft(watch,source.evidence(watch,link,104).get(0),false);
@@ -48,6 +48,9 @@ public final class InspectorSavedHistoryTest {
             assertEquals(0,files.get(2).saved.count);
             List<InspectorRecordingArchive.Item> siblings=store.snapshots.related(watch);
             assertEquals(2,siblings.size());
+            assertFalse(siblings.get(0).pinned);
+            assertTrue(siblings.get(1).pinned);
+            assertEquals(siblings.get(1).id,store.pins.page(0,null).items.get(0).id);
             assertEquals(files.get(1).id,siblings.get(0).id);
             assertEquals(Long.valueOf(102),store.snapshots.timelines(siblings).get(0).last);
             assertNull(store.snapshots.timelines(siblings).get(1).last);
@@ -66,6 +69,75 @@ public final class InspectorSavedHistoryTest {
             assertNull(store.snapshots.related(watch).get(0).name);
             assertThrows(FileNotFoundException.class,()->store.snapshots.rename("missing","x"));
             assertTrue(files.get(2).saved.incomplete());
+        }
+    }
+
+    @Test public void failingToAttachAPinRollsBackOnlyTheNewSnapshot() throws Exception {
+        File file=new File(directory.getRoot(),"rollback");
+        try(InspectorHistoryDatabase source=new InspectorHistoryDatabase(null)) {
+            Record prior=row("p",100,"sampleOutOfOrder"), next=row("q",102,"sampleOutOfOrder");
+            source.append(prior,105);
+            source.append(next,105);
+            var old=source.collect(new InspectorSavedHistory.Draft(prior,null,false),105);
+            var data=source.collect(new InspectorSavedHistory.Draft(next,null,false),105);
+            String key;
+            try(var store=new InspectorRecordingArchive(file,1024*1024)) {
+                key=store.snapshots.save(old,"old",110,true).id;
+            }
+            try(var db=android.database.sqlite.SQLiteDatabase.openDatabase(file.getPath()+".saved",null,0)) {
+                db.execSQL("CREATE TRIGGER reject_pin BEFORE INSERT ON home_pins BEGIN SELECT RAISE(ABORT,'busy'); END");
+            }
+            try(var store=new InspectorRecordingArchive(file,1024*1024)) {
+                assertThrows(android.database.SQLException.class,()->store.snapshots.save(data,"new",111,true));
+                assertEquals(1,store.page(null,"",0,200,0).items.size());
+                assertEquals(key,store.pins.page(0,null).items.get(0).id);
+                assertTrue(store.snapshots.save(data,"new").created);
+            }
+        }
+    }
+
+    @Test public void homePinsFollowSpecificCopiesWithoutResortingTheArchive() throws Exception {
+        File file=new File(directory.getRoot(),"archive");
+        String first=null,last=null;
+        try(InspectorRecordingArchive store=new InspectorRecordingArchive(file,1024*1024);
+            InspectorHistoryDatabase source=new InspectorHistoryDatabase(null)) {
+            assertEquals(0,store.pins.page(0,null).total);
+            store.append("trip",Arrays.asList(new InspectorRecordingArchive.Event(InspectorRecordingArchive.Kind.OPEN,1,0,null,false),
+                    new InspectorRecordingArchive.Event(InspectorRecordingArchive.Kind.END,2,1,null,false)));
+            assertThrows(IOException.class,()->store.pins.set("trip",true,true,"trip"));
+            for(int i=0;i<4;i++) {
+                Record report=row("p"+i,100+i,"sampleOutOfOrder");
+                source.append(report,105);
+                var data=source.collect(new InspectorSavedHistory.Draft(report,null,false),105);
+                String id=store.snapshots.save(data,"same",110,false).id;
+                assertFalse(store.pins.pinned(id,false));
+                assertEquals(id,store.snapshots.save(data,"unused",110,true).id);
+                assertFalse(store.snapshots.save(data,"same",111,false).created);
+                assertTrue(store.pins.pinned(id,false));
+                if(i==0) first=id;
+                last=id;
+            }
+            store.pins.set("trip",true,true,null);
+            store.pins.set(first,false,true,null);
+            assertEquals(4,store.pins.page(0,"trip").total);
+            assertEquals(5,store.pins.page(0,null).total);
+            assertEquals("trip",store.pins.page(0,null).items.get(0).id);
+            assertEquals(last,store.pins.page(0,null).items.get(1).id);
+            assertEquals(first,store.pins.page(1,null).items.get(1).id);
+            assertEquals(last,store.page(null,"",0,200,0).items.get(0).id);
+            store.snapshots.rename(first,"retained");
+            source.clear();
+        }
+        try(InspectorRecordingArchive store=new InspectorRecordingArchive(file,1024*1024)) {
+            assertEquals("retained",store.pins.page(1,null).items.get(1).name);
+            store.snapshots.delete(last);
+            store.delete("trip",2,null);
+            assertEquals(3,store.pins.page(1,null).total);
+            assertEquals(0,store.pins.page(1,null).index);
+            store.pins.set(first,false,false,null);
+            assertEquals(2,store.pins.page(0,null).total);
+            assertEquals(3,store.page(null,"",0,200,0).items.size());
+            assertThrows(FileNotFoundException.class,()->store.pins.set("missing",false,true,null));
         }
     }
 

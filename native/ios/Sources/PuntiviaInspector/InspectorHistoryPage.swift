@@ -121,6 +121,9 @@ import SwiftUI
         }.foregroundColor(UI.color(.pvAccent))
     }
     @ViewBuilder private var content: some View {
+        if screen.page == .history {
+            InspectorHistoryPins(screen:screen,recording:screen.owner.recording)
+        }
         if screen.page == .history, let graph = history.page.distribution, graph.total > 0 {
             InspectorObservationChart(history: history, data: graph, copy: t, requested: $panel)
         }

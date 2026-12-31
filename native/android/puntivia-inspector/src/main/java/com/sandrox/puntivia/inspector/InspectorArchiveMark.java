@@ -20,6 +20,10 @@ final class InspectorArchiveMark extends FrameLayout {
     }
 
     void display(InspectorSavedHistory.Summary s,boolean failed) {
+        display(s,failed,false);
+    }
+
+    void display(InspectorSavedHistory.Summary s,boolean failed,boolean compact) {
         removeAllViews();
         if(s.preview!=null && s.count>0) {
             boolean signal=s.skipped>0 && s.skipped>=s.used;
@@ -33,24 +37,24 @@ final class InspectorArchiveMark extends FrameLayout {
         int color=failed ? ui.bad : used;
         LinearLayout measure=ui.column();
         measure.setGravity(Gravity.CENTER);
-        TextView value=ui.text(26,color,false);
+        TextView value=ui.text(compact ? 16:26,color,false);
         value.setTypeface(ui.numericSerif);
         value.setGravity(Gravity.CENTER);
         value.setMaxLines(1);
-        if(android.os.Build.VERSION.SDK_INT>=26) value.setAutoSizeTextTypeUniformWithConfiguration(12,28,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        if(android.os.Build.VERSION.SDK_INT>=26) value.setAutoSizeTextTypeUniformWithConfiguration(compact ? 10:12,compact ? 18:28,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         boolean accuracy=s.accuracy!=null && !(failed && s.code!=null);
         value.setText(failed && s.code!=null ? s.code : accuracy ? String.format(Locale.ROOT,"±%.1f",s.accuracy)
                 : s.request && s.total!=null && s.total==0 ? "0" : "—");
-        measure.addView(value,new LinearLayout.LayoutParams(-1,ui.dp(38)));
+        measure.addView(value,new LinearLayout.LayoutParams(-1,ui.dp(compact ? 24:38)));
         if(accuracy) {
-            TextView unit=ui.text(11,color,true);
+            TextView unit=ui.text(compact ? 10:11,color,true);
             unit.setGravity(Gravity.CENTER);
             unit.setMaxLines(1);
             if(android.os.Build.VERSION.SDK_INT>=26) {
                 unit.setAutoSizeTextTypeUniformWithConfiguration(8,11,1,android.util.TypedValue.COMPLEX_UNIT_SP);
             }
-            unit.setText(ui.s(pv_archive_accuracy)+" · m");
-            measure.addView(unit,new LinearLayout.LayoutParams(-1,ui.dp(21)));
+            unit.setText(compact && !InspectorOptics.chinese(ui) ? "m" : ui.s(pv_archive_accuracy)+" · m");
+            measure.addView(unit,new LinearLayout.LayoutParams(-1,ui.dp(compact ? 16:21)));
         }
         addView(measure);
     }

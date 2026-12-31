@@ -16,6 +16,8 @@ final class InspectorArchiveEntry extends LinearLayout {
     private final InspectorArchiveMark mark;
     private final int used,skip;
 
+    void pinned(boolean value) { InspectorArchivePin.indicate(kind,ui,value); }
+
     InspectorArchiveEntry(InspectorToolLayout layout, InspectorHistoryText text, boolean navigable) {
         super(layout.u.context);
         ui=layout.u;

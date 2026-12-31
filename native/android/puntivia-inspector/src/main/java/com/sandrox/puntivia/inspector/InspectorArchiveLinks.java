@@ -151,6 +151,7 @@ final class InspectorArchiveLinks {
         layout.flexible(row,labels);
         String title=total>1 ? ui.s(pv_archive_links,total) : ui.s(pv_archive_done);
         if(status!=null) title=total>1 ? status+" · "+title : status;
+        if(item.pinned) title+=" · "+ui.s(pv_archive_pinned);
         labels.addView(layout.text(title,12,InspectorOptics.etch(ui),true));
         layout.gap(labels,3);
         TextView name=layout.text(item.name==null ? InspectorArchiveSearch.caption(item.saved,text.host.fmt) : item.name,15,ui.ink,true);

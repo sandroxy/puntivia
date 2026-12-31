@@ -2200,6 +2200,14 @@
 "archive_requests" = "Requests";
 "archive_receipts" = "Reports";
 "archive_receipt" = "Single report";
+"archive_pin" = "Pin to History";
+"archive_pinned" = "Pinned";
+"archive_unpin" = "Unpin";
+"archive_pin_count" = "%d pinned items";
+"archive_pins_show" = "Show other pinned items";
+"archive_pins_hide" = "Collapse pinned items";
+"archive_unlinked" = "Unpinned. The item is still in the archive.";
+"archive_remove_pin" = "If pinned, its shortcut will also be removed from History.";
 "archive_request" = "Request";
 "archive_save_request" = "Save request";
 "archive_save_receipt" = "Save report";

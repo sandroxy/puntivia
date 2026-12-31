@@ -460,6 +460,11 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
     private void manage() {
         if (reading || !ended() || !management.isEnabled()) return;
         sheet=new InspectorSheet(u,u.s(pv_recording_manage));
+        if (!recording.saving && recording.storageError==null) {
+            LinearLayout.LayoutParams pin=new LinearLayout.LayoutParams(-1,-2);
+            pin.topMargin=u.dp(10);
+            sheet.content.addView(InspectorArchivePin.action(host,u,recording.capture.id,true),pin);
+        }
         manageAction(pv_recording_rename,"recordingRename",this::editName,false);
         if (recording.browsing()) manageAction(pv_library_delete,"libraryDelete",this::confirmDelete,true);
         else if (playable()) manageAction(pv_recording_reports,"recordingReports",() -> read(true),false);
@@ -605,7 +610,7 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         confirm=new InspectorDialog(u);
         confirm.setTitle(pv_library_delete_title);
         String identity=data.name==null ? stamp : data.name+"\n"+stamp;
-        confirm.setMessage(identity+"\n\n"+u.s(pv_library_delete_body));
+        confirm.setMessage(identity+"\n\n"+u.s(pv_library_delete_body)+"\n"+u.s(pv_archive_remove_pin));
         confirm.setButton(DialogInterface.BUTTON_NEGATIVE,u.s(pv_cancel),false,null);
         confirm.setButton(DialogInterface.BUTTON_POSITIVE,u.s(pv_library_delete),true,(d,w) -> {
             if (!host.runtime.hasConsent()) return;

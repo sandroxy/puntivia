@@ -33,6 +33,7 @@ final class InspectorRecordingArchive implements AutoCloseable {
     private final SQLiteDatabase database;
     private final long maxBytes;
     final InspectorSavedStore snapshots;
+    final InspectorArchivePins pins;
 
     InspectorRecordingArchive(File file, long bytes) throws IOException {
         if (file != null && !file.getParentFile().isDirectory() && !file.getParentFile().mkdirs())
@@ -40,6 +41,7 @@ final class InspectorRecordingArchive implements AutoCloseable {
         database = file == null ? SQLiteDatabase.create(null) : SQLiteDatabase.openOrCreateDatabase(file,null);
         try {
             snapshots = new InspectorSavedStore(database,file);
+            pins = new InspectorArchivePins(database,snapshots);
             maxBytes = database.setMaximumSize(bytes);
             database.execSQL("PRAGMA auto_vacuum=INCREMENTAL");
             database.execSQL("CREATE TABLE IF NOT EXISTS recordings(id TEXT PRIMARY KEY,started INTEGER NOT NULL,name TEXT," +
@@ -125,6 +127,7 @@ final class InspectorRecordingArchive implements AutoCloseable {
     static final class Item {
         final String id;
         String name, match;
+        boolean pinned;
         final long started, updated, active;
         final int entries;
         final Kind kind;
@@ -190,6 +193,7 @@ final class InspectorRecordingArchive implements AutoCloseable {
             }
             Page result=new Page(target,count,usedBytes(),maxBytes,snapshots.usage());
             result.items.addAll(target==result.index ? chosen : tail);
+            pins.mark(result.items);
             return result;
         }
         int count=(int)DatabaseUtils.longForQuery(database,"SELECT count(*)"+where,args);
@@ -197,6 +201,7 @@ final class InspectorRecordingArchive implements AutoCloseable {
         try (Cursor c=database.rawQuery(query+" LIMIT "+PAGE_SIZE+" OFFSET "+page.index*PAGE_SIZE,args)) {
             while (c.moveToNext()) page.items.add(new Item(c));
         }
+        pins.mark(page.items);
         return page;
     }
 
@@ -271,13 +276,18 @@ final class InspectorRecordingArchive implements AutoCloseable {
     }
 
     InspectorRecordingPreview preview(Item item) throws IOException, JSONException {
+        InspectorRecordingPreview cached=cachedPreview(item);
+        return cached!=null ? cached : index(read(item.id));
+    }
+
+    InspectorRecordingPreview cachedPreview(Item item) throws IOException {
         if (hasIndex()) {
             try (Cursor c=database.rawQuery("SELECT distance,marks FROM previews WHERE id=? AND entries=?",
                     new String[]{item.id,Integer.toString(item.entries)})) {
                 if (c.moveToFirst()) return new InspectorRecordingPreview(c.isNull(0)?null:c.getDouble(0),c.getBlob(1));
             }
         }
-        return index(read(item.id));
+        return null;
     }
 
     InspectorRecordingPreview index(InspectorRecording.Capture capture) {
@@ -300,6 +310,7 @@ final class InspectorRecordingArchive implements AutoCloseable {
         try {
             if (database.delete("recordings","id=? AND entries=?",new String[]{id,Integer.toString(entries)})!=1)
                 throw new IOException("Recording missing or changed");
+            InspectorArchivePins.remove(database,id,true);
             database.delete("events","recording=?",new String[]{id});
             if (hasIndex()) database.delete("previews","id=?",new String[]{id});
             near = nearLimit();

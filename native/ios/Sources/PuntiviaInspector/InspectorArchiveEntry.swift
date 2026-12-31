@@ -9,6 +9,7 @@ import SwiftUI
     var name: String?
     var navigable = false
     var busy = false
+    var pinned = false
     var match: String?
     @Environment(\.sizeCategory) private var sizeCategory
     private var text: InspectorHistoryText { .init(t:t) }
@@ -58,6 +59,7 @@ import SwiftUI
             VStack(alignment:.leading,spacing:5) {
                 HStack {
                     Text(kind).font(UI.font(12,.semibold)).foregroundColor(tone).tracking(0.6)
+                    if pinned { InspectorPinSymbol(t:t) }
                     Spacer(minLength:6)
                     if !navigable || breakdown {
                         Text(navigable ? count : text.date(start)).monospacedDigit().font(UI.font(12,.medium))
@@ -99,6 +101,7 @@ import SwiftUI
     typealias UI = InspectorToolComponents
     let summary: InspectorSavedHistory.Summary
     let t: InspectorText
+    var compact = false
     var body: some View {
         if let marks = summary.marks, marks.count >= 128, summary.count > 0 {
             if summary.skipped > 0 && summary.skipped >= summary.used {
@@ -116,20 +119,21 @@ import SwiftUI
             let ink = failed ? UI.color(.pvBad) : RequestSignal.used
             VStack(spacing:3) {
                 if let code = summary.code, failed {
-                    Text(code).font(UI.numericSerif(30)).lineLimit(1).minimumScaleFactor(0.5)
+                    Text(code).font(UI.numericSerif(compact ? 18:30)).lineLimit(1).minimumScaleFactor(0.5)
                 } else if let accuracy = summary.accuracy {
-                    Text("±"+String(format:"%.1f",accuracy)).font(UI.numericSerif(25)).lineLimit(1).minimumScaleFactor(0.6)
-                    Text(t("archive_accuracy")+" · m").font(UI.font(11,.medium))
+                    Text("±"+String(format:"%.1f",accuracy)).font(UI.numericSerif(compact ? 17:25)).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(compact && !t.usesChineseLabels ? "m":t("archive_accuracy")+" · m")
+                        .font(UI.font(compact ? 10:11,.medium))
                         .lineLimit(1).minimumScaleFactor(0.75)
                 } else if summary.request && summary.total == 0 {
-                    Text("0").font(UI.numericSerif(34))
+                    Text("0").font(UI.numericSerif(compact ? 21:34))
                 } else {
                     Image(systemName:failed ? "exclamationmark.circle":"waveform.path")
                         .font(.system(size:24,weight:.regular))
                 }
             }.foregroundColor(ink).background(
-                RadialGradient(colors:[ink.opacity(0.11),.clear],center:.center,startRadius:0,endRadius:36)
-                    .frame(width:76,height:76))
+                RadialGradient(colors:[ink.opacity(0.11),.clear],center:.center,startRadius:0,endRadius:compact ? 24:36)
+                    .frame(width:compact ? 48:76,height:compact ? 44:76))
         }
     }
 

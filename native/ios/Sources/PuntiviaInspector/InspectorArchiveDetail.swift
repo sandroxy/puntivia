@@ -8,6 +8,7 @@ import SQLite3
     let close: () -> Void
     let didSave: (InspectorRecordingArchive.SavedResult) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pin = false
     @State private var folded = false
     @State private var name = ""
     @State private var busy = false
@@ -29,6 +30,7 @@ import SQLite3
                 } else if item.request && item.total == nil { Text(t("archive_unknown")) }
                 InspectorInputField(t:t,title:t("archive_name"),placeholder:t("archive_name"),id:"archiveName",
                                     text:$name,showsLabel:false)
+                InspectorToggleRow(title:t("archive_pin"),id:"archivePinOnSave",isOn:$pin)
                 Text(t(screen.owner.recording.persistent ? "archive_persistence":"library_storage_memory"))
                     .foregroundColor(UI.color(.pvSub))
                 if busy { ProgressView().frame(maxWidth:.infinity) }
@@ -42,7 +44,7 @@ import SQLite3
         guard !busy, screen.owner.runtime.hasConsent else { return }
         busy = true
         failure = nil
-        let title = name
+        let title = name, pinToHome = pin
         screen.owner.history.collect(draft) { [weak screen] result in
             guard let screen, screen.owner.runtime.hasConsent else { return }
             switch result {
@@ -50,7 +52,7 @@ import SQLite3
                 busy = false
                 failure = error is InspectorHistoryDatabase.ReceiptsChanged ? t("archive_changed") : InspectorHistory.describe(error)
             case .success(let batch):
-                screen.owner.recording.access({ try $0.save(batch,name:title) }) { [weak screen] saved in
+                screen.owner.recording.access({ try $0.save(batch,name:title,pin:pinToHome) }) { [weak screen] saved in
                     guard let screen, screen.owner.runtime.hasConsent else { return }
                     busy = false
                     switch saved {
@@ -58,6 +60,7 @@ import SQLite3
                         let issue = error as NSError
                         failure = issue.domain == "SQLite" && issue.code == SQLITE_FULL ? t("archive_full") : issue.localizedDescription
                     case .success(let result):
+                        screen.owner.recording.libraryChanged()
                         didSave(result)
                         if !reduceMotion { withAnimation(.easeOut(duration:0.20)) { folded = true } }
                         close()
@@ -93,6 +96,7 @@ import SQLite3
                     .font(UI.font(12)).foregroundColor(UI.color(.pvSub)).monospacedDigit()
                     .accessibilityIdentifier("puntivia.savedHistory")
                     .frame(maxWidth:.infinity,alignment:.leading)
+                InspectorArchivePin(owner:screen.owner,t:t,id:saved.item.id,recording:false)
                 Button { editing = true } label: {
                     Image(systemName:"pencil").font(.system(size:17,weight:.medium)).frame(width:44,height:44)
                         .modifier(InspectorButtonSurface(elevation:.navigation))
@@ -169,7 +173,10 @@ import SQLite3
             guard let screen, screen.owner.runtime.hasConsent else { return }
             busy = false
             switch result {
-            case .success: changed(value.isEmpty ? nil:value); close()
+            case .success:
+                screen.owner.recording.libraryChanged()
+                changed(value.isEmpty ? nil:value)
+                close()
             case .failure(let issue): failure = issue.localizedDescription
             }
         }
@@ -191,7 +198,7 @@ import SQLite3
             .alert(t("archive_remove_title"),isPresented:$confirmation) {
                 Button(t("cancel"),role:.cancel) {}
                 Button(t("archive_remove"),role:.destructive,action:remove)
-            } message: { Text(t("archive_remove_hint")) }
+            } message: { Text(t("archive_remove_hint")+"\n"+t("archive_remove_pin")) }
     }
 
     private func remove() {
@@ -202,7 +209,9 @@ import SQLite3
             removing = false
             switch result {
             case .failure(let issue): screen.notification.show(issue.localizedDescription,kind:.error)
-            case .success: screen.navigationController?.popViewController(animated:true)
+            case .success:
+                screen.owner.recording.libraryChanged()
+                screen.navigationController?.popViewController(animated:true)
             }
         }
     }

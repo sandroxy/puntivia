@@ -276,21 +276,30 @@ final class InspectorRecordingLibrary {
         resign();
         opening=item.id;
         int token=generation;
+        openArchive(host,item,()->!closed && token==generation && host.tools.library==this,
+                list,error->{ opening=null; if(error!=null) showFailure(error); });
+    }
+
+    /** The home shortcut uses the directory route without changing its search or inserting a back step. */
+    static void openArchive(PuntiviaInspectorActivity host,Item item,java.util.function.BooleanSupplier valid,
+                            View origin,java.util.function.Consumer<Exception> finish) {
+        InspectorRecording recording=host.recording;
+        InspectorTools tools=host.tools;
+        InspectorTools.Page page=tools.page;
         if(item.saved!=null) {
             recording.access(db -> db.snapshots.read(item),(data,error)->{
-                if(closed || token!=generation || !host.runtime.hasConsent()) return;
-                opening=null;
-                if(error!=null) { showFailure(error); return; }
-                if(list.hasWindowFocus() && list.isShown() && host.tools.library==this)
-                    host.tools.openSavedHistory(data);
+                if(!valid.getAsBoolean() || !host.runtime.hasConsent()) return;
+                finish.accept(error);
+                if(error==null && host.tools==tools && tools.page==page && origin.hasWindowFocus() && origin.isShown())
+                    tools.openSavedHistory(data);
             });
             return;
         }
         recording.access(db -> db.read(item.id),(data,error) -> {
-            if (closed || token!=generation || !host.runtime.hasConsent()) return;
-            opening=null;
-            if (error!=null) { showFailure(error); return; }
-            if (list.hasWindowFocus() && list.isShown() && host.tools.library==this)
+            if(!valid.getAsBoolean() || !host.runtime.hasConsent()) return;
+            finish.accept(error);
+            if(error==null && host.tools==tools && tools.page==page && origin.hasWindowFocus()
+                    && origin.isShown() && !item.id.equals(recording.protectedID()))
                 InspectorRecordingScreen.open(host,null,false,recording.snapshot(item,data));
         });
     }
@@ -407,7 +416,7 @@ final class InspectorRecordingLibrary {
     }
 
     private final class Row extends LinearLayout {
-        private final TextView day,title,when,status,length,active,issue;
+        private final TextView day,type,title,when,status,length,active,issue;
         private final LinearLayout heading,body;
         private final View divider;
         private InspectorArchiveEntry saved;
@@ -436,7 +445,7 @@ final class InspectorRecordingLibrary {
             body.addView(sketch,box);
             LinearLayout column=ui.column();
             layout.flexible(body,column);
-            TextView type=layout.text(ui.s(pv_archive_recordings),12,ui.dark ? 0xff9aeaf3 : 0xff006878,true);
+            type=layout.text(ui.s(pv_archive_recordings),12,ui.dark ? 0xff9aeaf3 : 0xff006878,true);
             type.setLetterSpacing(0.045f);
             column.addView(type);
             layout.gap(column,5);
@@ -505,11 +514,13 @@ final class InspectorRecordingLibrary {
                 }
                 saved.setTag("puntivia.savedEntry."+item.id);
                 saved.setVisibility(VISIBLE);
+                saved.pinned(item.pinned);
                 saved.show(value.saved,item.started,item.name,item.match);
                 return;
             }
             if(saved!=null) { saved.setVisibility(GONE); saved.setTag(null); }
             body.setVisibility(VISIBLE);
+            InspectorArchivePin.indicate(type,ui,item.pinned);
             String span=interval(item);
             title.setText(item.name==null ? span : item.name);
             title.setTextSize(item.name==null ? 15 : 17);

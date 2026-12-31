@@ -2200,6 +2200,14 @@
 "archive_requests" = "定位请求";
 "archive_receipts" = "单条回包";
 "archive_receipt" = "单条回包";
+"archive_pin" = "固定到历史首页";
+"archive_pinned" = "已固定";
+"archive_unpin" = "取消固定";
+"archive_pin_count" = "已固定 %d 份";
+"archive_pins_show" = "展开其他固定记录";
+"archive_pins_hide" = "收起固定记录";
+"archive_unlinked" = "已取消固定，存档仍保留";
+"archive_remove_pin" = "如已固定，历史首页的对应入口也将移除。";
 "archive_request" = "定位请求";
 "archive_save_request" = "保存这次请求";
 "archive_save_receipt" = "保存这条回包";

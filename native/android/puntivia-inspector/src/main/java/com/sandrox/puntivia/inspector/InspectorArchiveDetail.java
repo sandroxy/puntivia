@@ -85,6 +85,7 @@ final class InspectorArchiveDetail {
         InspectorInputField name=new InspectorInputField(u,u.s(pv_archive_name),u.s(pv_archive_name)).withoutLabel();
         name.edit.setTag("puntivia.archiveName");
         body.addView(name);
+        Switch pin=layout.toggle(body,u.s(pv_archive_pin),"","archivePinOnSave",false,checked->{});
         hint(body,u.s(host.recording.persistent ? pv_archive_persistence : pv_library_storage_memory),u.sub);
         TextView warning=layout.text("",13,u.bad,false);
         warning.setVisibility(View.GONE);
@@ -93,6 +94,7 @@ final class InspectorArchiveDetail {
         layout.gap(body,8);
         sheet.confirmAction(()->{
             if(writing || !host.runtime.hasConsent()) return;
+            boolean pinToHome=pin.isChecked();
             String title=name.edit.getText().toString();
             writing=true;
             warning.setVisibility(View.GONE);
@@ -100,10 +102,11 @@ final class InspectorArchiveDetail {
             host.history.collect(draft,(batch,issue)->{
                 if(!sheet.dialog.isShowing() || !host.runtime.hasConsent()) { writing=false; return; }
                 if(issue!=null) { failed(sheet,name,warning,issue); return; }
-                host.recording.access(db->db.snapshots.save(batch,title),(result,error)->{
+                host.recording.access(db->db.snapshots.save(batch,title,System.currentTimeMillis(),pinToHome),(result,error)->{
                     writing=false;
                     if(!sheet.dialog.isShowing() || !host.runtime.hasConsent()) return;
                     if(error!=null) { failed(sheet,name,warning,error); return; }
+                    host.recording.libraryChanged();
                     links.saved(result);
                     sample.setPivotX(0);
                     sample.animate().scaleX(0.82f).scaleY(0.82f).alpha(0.35f).setDuration(200).start();
@@ -124,6 +127,8 @@ final class InspectorArchiveDetail {
     private void lock(InspectorSheet sheet,InspectorInputField name,boolean busy) {
         for(String id:new String[]{"sheetCancel","sheetConfirm"})
             sheet.dialog.getWindow().getDecorView().findViewWithTag("puntivia."+id).setEnabled(!busy);
+        View pin=sheet.content.findViewWithTag("puntivia.archivePinOnSave");
+        if(pin!=null) pin.setEnabled(!busy);
         sheet.dialog.setCancelable(!busy);
         name.edit.setEnabled(!busy);
     }
@@ -149,6 +154,9 @@ final class InspectorArchiveDetail {
         LinearLayout stamp=u.row();
         stamp.setGravity(Gravity.CENTER_VERTICAL);
         layout.flexible(stamp,time);
+        LinearLayout.LayoutParams key=layout.lp(44,44);
+        key.rightMargin=u.dp(8);
+        stamp.addView(InspectorArchivePin.action(host,u,saved.item.id,false),key);
         ImageView edit=u.icon(R.drawable.pv_edit,u.ink);
         edit.setContentDescription(u.s(pv_archive_edit));
         edit.setTag("puntivia.archiveRename");
@@ -211,6 +219,7 @@ final class InspectorArchiveDetail {
                 writing=false;
                 if(!sheet.dialog.isShowing() || !host.runtime.hasConsent()) return;
                 if(error!=null) { failed(sheet,name,warning,error); return; }
+                host.recording.libraryChanged();
                 item.name=value.isEmpty() ? null : value;
                 entry.show(item.saved,item.started,item.name);
                 links.reload();
@@ -236,7 +245,7 @@ final class InspectorArchiveDetail {
         layout.button(layout.page,pv_archive_remove,"archiveRemove",0,()->{
             InspectorDialog confirm=new InspectorDialog(u);
             confirm.setTitle(pv_archive_remove_title);
-            confirm.setMessage(u.s(pv_archive_remove_hint));
+            confirm.setMessage(u.s(pv_archive_remove_hint)+"\n"+u.s(pv_archive_remove_pin));
             confirm.setButton(DialogInterface.BUTTON_NEGATIVE,u.s(pv_cancel),false,null);
             confirm.setButton(DialogInterface.BUTTON_POSITIVE,u.s(pv_archive_remove),true,(d,w)->{
                 if(!host.runtime.hasConsent() || writing) return;
@@ -244,7 +253,7 @@ final class InspectorArchiveDetail {
                 host.recording.access(db->{ db.snapshots.delete(visit.saved.item.id); return true; },(result,error)->{
                     writing=false;
                     if(!host.runtime.hasConsent() || !host.tools.showing(visit)) return;
-                    if(error==null) host.tools.back();
+                    if(error==null) { host.recording.libraryChanged(); host.tools.back(); }
                     else host.notification.show(layout.surface.navigation,InspectorNotification.Kind.ERROR,InspectorHistory.describe(error));
                 });
             });

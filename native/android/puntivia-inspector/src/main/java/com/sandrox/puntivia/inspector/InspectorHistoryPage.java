@@ -116,6 +116,7 @@ final class InspectorHistoryPage {
         int offset;
         Reader(InspectorHistoryQuery query){
             this.query=query;LinearLayout header=layout.u.column();
+            if(query.home) header.addView(new InspectorHistoryPins(host,tools,layout),layout.lp(-1,-2));
             if(query.taskTitle!=null){header.addView(layout.text(query.taskTitle,14,layout.u.ink,true));layout.gap(header,12);}
             if(!query.requests && query.task==null && query.request==null){
                 chart=new InspectorObservationChart(layout.u,query);

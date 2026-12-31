@@ -40,6 +40,10 @@ Standalone history uses the app's no-backup directory and a serial worker. Reten
 
 **History → Archive** sorts items newest first by their original time. Recordings and requests use their start time. Individual reports use receipt time. Names can repeat. The save time appears separately. Recordings keep their identity and subscription spans. Archiving history starts no location work and does not change the totals in History.
 
+A pin refers to one saved item. Pinning is off by default when saving. If you turn it on, the save and the pin succeed or roll back together. Saving identical content reuses the existing item and preserves any pin. A new snapshot of the same request needs its own pin.
+
+History shows the most recently pinned item first. Expand the list to browse up to three items per page. History filters and reading modes have no effect on pins. Opening, renaming or pinning the same item again leaves its order unchanged. Unpinning removes only the shortcut. Deleting the item removes its shortcut as well. The standalone app keeps pins on the device. An embedded Inspector keeps them for the current session only.
+
 Search reads archive summaries only. It matches names, default titles, original dates and times, sources, reasons for skipped reports and error codes. A request’s source describes its last accepted report in the summary. Renaming changes only the display name. Clear the name to restore the default title.
 
 The detail view reads the related service runs alongside the request. Reports and events received after that read stay outside the snapshot. Each comparison page shows up to four snapshots of the same request on a shared receipt-time axis. A snapshot with no retained reports has no marker. Matching names or start times cannot link two different requests.

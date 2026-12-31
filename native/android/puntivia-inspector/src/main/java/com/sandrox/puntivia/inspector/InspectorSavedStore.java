@@ -69,10 +69,14 @@ final class InspectorSavedStore {
     }
 
     Result save(InspectorSavedHistory.Batch batch,String name) throws IOException,JSONException {
-        return save(batch,name,System.currentTimeMillis());
+        return save(batch,name,System.currentTimeMillis(),false);
     }
 
     Result save(InspectorSavedHistory.Batch batch,String name,long stored) throws IOException,JSONException {
+        return save(batch,name,stored,false);
+    }
+
+    Result save(InspectorSavedHistory.Batch batch,String name,long stored,boolean pin) throws IOException,JSONException {
         attach();
         Record row=batch.draft.record;
         String root=row.json(), shared=String.join("\n",batch.shared), summary=batch.draft.summary.json();
@@ -86,6 +90,7 @@ final class InspectorSavedStore {
                     String id=c.getString(0);
                     if(root.equals(c.getString(1)) && summary.equals(c.getString(2)) && shared.equals(c.getString(3))
                             && matches(id,batch)) {
+                        if(pin) InspectorArchivePins.add(db,id,false);
                         db.setTransactionSuccessful();
                         return new Result(id,false);
                     }
@@ -104,6 +109,7 @@ final class InspectorSavedStore {
                     insert.executeInsert();
                 }
             }
+            if(pin) InspectorArchivePins.add(db,id,false);
             db.setTransactionSuccessful();
             return new Result(id,true);
         } finally { db.endTransaction(); }
@@ -125,6 +131,9 @@ final class InspectorSavedStore {
         try(Cursor c=db.rawQuery("SELECT id,started,stored,0,name,NULL,entries,summary FROM saved.files "
                 +"WHERE source=? AND section=? ORDER BY stored DESC,rowid DESC",new String[]{row.id,String.valueOf(section)})) {
             while(c.moveToNext()) files.add(new InspectorRecordingArchive.Item(c));
+        }
+        if(InspectorArchivePins.exists(db,false)) {
+            for(InspectorRecordingArchive.Item item:files) item.pinned=InspectorArchivePins.contains(db,item.id,false);
         }
         return files;
     }
@@ -201,6 +210,7 @@ final class InspectorSavedStore {
         db.beginTransaction();
         try {
             if(db.delete("saved.files","id=?",new String[]{id})!=1) throw new IOException("Missing snapshot");
+            InspectorArchivePins.remove(db,id,false);
             db.delete("saved.receipts","file=?",new String[]{id});
             db.setTransactionSuccessful();
         } finally { db.endTransaction(); }

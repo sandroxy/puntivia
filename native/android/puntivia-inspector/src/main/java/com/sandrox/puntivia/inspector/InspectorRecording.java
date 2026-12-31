@@ -251,7 +251,9 @@ final class InspectorRecording {
         });
     }
 
-    private void libraryChanged() {
+    long libraryRevision;
+    void libraryChanged() {
+        libraryRevision++;
         for (Runnable reader : new ArrayList<>(libraryReaders)) reader.run();
     }
 

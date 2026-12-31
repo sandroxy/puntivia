@@ -141,7 +141,7 @@ import SwiftUI
                     Button { open(item) } label: {
                         if let summary = item.saved {
                             InspectorArchiveEntry(t:t,summary:summary,start:item.started,name:item.name,navigable:true,
-                                                  busy:opening == item.id,match:item.match)
+                                                  busy:opening == item.id,pinned:item.pinned,match:item.match)
                         } else {
                             RecordingEntry(t:t,item:item,recording:recording,busy:opening == item.id)
                         }
@@ -208,27 +208,43 @@ import SwiftUI
         let key = UUID()
         token = key
         opening = item.id
+        screen.openArchive(item,valid:{ token == key }) { error in
+            opening = nil
+            failure = error?.localizedDescription
+        }
+    }
+}
+
+extension InspectorToolsScreen {
+    /// Both the directory and History open the same immutable archive directly.
+    func openArchive(_ item: InspectorRecordingArchive.Item, valid: @escaping () -> Bool,
+                     finished: @escaping (Error?) -> Void) {
+        let recording = owner.recording
+        func canOpen(_ screen: InspectorToolsScreen) -> Bool {
+            valid() && screen.owner.runtime.hasConsent && screen.viewIfLoaded?.window != nil &&
+                screen.navigationController?.topViewController === screen && screen.presentedViewController == nil
+        }
         if item.saved != nil {
-            recording.access({ try $0.saved(item) }) { [weak screen] result in
-                guard let screen, token == key, screen.owner.runtime.hasConsent,
-                      screen.navigationController?.topViewController === screen else { return }
-                opening = nil
+            recording.access({ try $0.saved(item) }) { [weak self] result in
+                guard let self, valid() else { return }
                 switch result {
                 case .success(let data):
-                    screen.openSavedHistory(data)
-                case .failure(let error): failure = error.localizedDescription
+                    finished(nil)
+                    if canOpen(self) { openSavedHistory(data) }
+                case .failure(let error): finished(error)
                 }
             }
-            return
-        }
-        recording.access({ try $0.read(item.id) }) { [weak screen] result in
-            guard let screen, token == key, screen.owner.runtime.hasConsent,
-                  screen.viewIfLoaded?.window != nil, screen.navigationController?.topViewController === screen else { return }
-            opening = nil
-            switch result {
-            case .success(let data):
-                InspectorRecordingScreen.open(screen,archive:recording.snapshot(item,data:data))
-            case .failure(let error): failure = error.localizedDescription
+        } else {
+            recording.access({ try $0.read(item.id) }) { [weak self] result in
+                guard let self, valid() else { return }
+                switch result {
+                case .success(let data):
+                    finished(nil)
+                    if canOpen(self), recording.protectedID != item.id {
+                        InspectorRecordingScreen.open(self,archive:recording.snapshot(item,data:data))
+                    }
+                case .failure(let error): finished(error)
+                }
             }
         }
     }
@@ -287,6 +303,7 @@ import SwiftUI
                     Text(t("archive_recordings")).font(UI.font(12,.semibold)).tracking(0.6)
                         .foregroundColor(Color(uiColor:.themed(0x006878,0x9aeaf3)))
 
+                    if item.pinned { InspectorPinSymbol(t:t) }
                     Spacer(minLength:0)
                     if busy { ProgressView() }
                     else { Image(systemName:"chevron.right").font(.system(size:12,weight:.medium)).foregroundColor(UI.color(.pvSub)) }

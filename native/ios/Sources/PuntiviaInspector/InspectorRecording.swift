@@ -252,7 +252,7 @@ import PuntiviaLocation
         }
     }
 
-    private func libraryChanged() {
+    func libraryChanged() {
         revision += 1
     }
 

@@ -177,7 +177,8 @@ struct InspectorArchiveReceipt: View {
                     .scaleEffect(0.69).frame(width:56,height:50).accessibilityHidden(true)
                 VStack(alignment:.leading,spacing:3) {
                     let title = total > 1 ? String(format:t("archive_links"),total) : t("archive_done")
-                    Text(status.map { total > 1 ? $0+" · "+title : $0 } ?? title)
+                    let receipt = status.map { total > 1 ? $0+" · "+title : $0 } ?? title
+                    Text(item.pinned ? receipt+" · "+t("archive_pinned") : receipt)
                         .foregroundColor(UI.color(.pvEtch)).font(UI.font(12,.semibold))
                     Text(item.name ?? summary.caption(t)).font(UI.font(15,.semibold))
                         .lineLimit(2).fixedSize(horizontal:false,vertical:true)

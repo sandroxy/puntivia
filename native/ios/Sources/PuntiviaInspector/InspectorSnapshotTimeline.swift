@@ -85,6 +85,7 @@ struct InspectorSnapshotTimeline: Identifiable {
                 HStack(spacing:8) {
                     Text(row.item.name ?? s.caption(t)).font(UI.font(15,.semibold))
                         .foregroundColor(UI.color(.pvInk)).lineLimit(2).frame(maxWidth:.infinity,alignment:.leading)
+                    if !here && row.item.pinned { InspectorPinSymbol(t:t) }
                     Text(String(format:t(s.count == 1 ? "archive_one_count":"archive_count"),s.count))
                         .font(UI.font(13,.semibold)).monospacedDigit().layoutPriority(1)
                         .foregroundColor(UI.color(.pvEtch))

@@ -46,6 +46,7 @@ final class InspectorSnapshotList extends LinearLayout {
                     15,ui.ink,true);
             title.setMaxLines(2);
             title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            if(!here) InspectorArchivePin.indicate(title,ui,item.pinned);
             layout.flexible(head,title);
             TextView count=layout.text(ui.s(summary.count==1 ? pv_archive_one_count : pv_archive_count,summary.count),13,ink,true);
             layout.pad(count,8,0);

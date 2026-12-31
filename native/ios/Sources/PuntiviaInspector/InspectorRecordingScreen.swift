@@ -521,6 +521,9 @@ import PuntiviaLocation
     private func manage() {
         guard ended, management.isEnabled, !reading else { return }
         let actions = VStack(spacing:10) {
+                if let owner, let data = recording.capture, !recording.saving, recording.storageError == nil {
+                    InspectorArchivePin(owner:owner,t:t,id:data.id,recording:true)
+                }
                 managementAction("recording_rename","recordingRename") { $0.editName() }
                 if recording.browsing {
                     managementAction("library_delete","libraryDelete",destructive:true) { $0.confirmDelete() }
@@ -661,7 +664,7 @@ import PuntiviaLocation
         guard runtime.hasConsent, !recording.saving, let data = recording.capture else { return }
         let stamp = InspectorHistoryText(t:t).date(data.started,precise:true)
         let identity = data.name.map { $0+"\n"+stamp } ?? stamp
-        let message = identity+"\n\n"+t("library_delete_body")
+        let message = identity+"\n\n"+t("library_delete_body")+"\n"+t("archive_remove_pin")
         let alert = UIAlertController(title:t("library_delete_title"),message:message,preferredStyle:.alert)
         alert.addAction(UIAlertAction(title:t("cancel"),style:.cancel))
         alert.addAction(UIAlertAction(title:t("library_delete"),style:.destructive) { [weak self] _ in

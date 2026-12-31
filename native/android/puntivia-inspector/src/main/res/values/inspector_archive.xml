@@ -49,4 +49,12 @@
     <string name="pv_archive_edit">Rename archive entry</string>
     <string name="pv_archive_done">Linked archive</string>
     <string name="pv_archive_existing">Already saved</string>
+    <string name="pv_archive_pin">Pin to History</string>
+    <string name="pv_archive_pinned">Pinned</string>
+    <string name="pv_archive_unpin">Unpin</string>
+    <string name="pv_archive_pin_count">%d pinned items</string>
+    <string name="pv_archive_pins_show">Show other pinned items</string>
+    <string name="pv_archive_pins_hide">Collapse pinned items</string>
+    <string name="pv_archive_unlinked">Unpinned. The item is still in the archive.</string>
+    <string name="pv_archive_remove_pin">If pinned, its shortcut will also be removed from History.</string>
 </resources>
