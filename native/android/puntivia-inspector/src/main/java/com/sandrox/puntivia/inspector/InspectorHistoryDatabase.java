@@ -544,14 +544,12 @@ final class InspectorHistoryDatabase implements AutoCloseable {
 
     // Automatic recovery is logged on the outgoing attempt. A new attempt alone proves nothing.
     private boolean recoveredBetween(Record before, Record after) throws JSONException {
-        String session = before.fields.get("session");
-        String run = before.fields.get("attempt"), next = after.fields.get("attempt");
-        if (session == null || !session.equals(after.fields.get("session")) || run == null || next == null
-                || run.equals(next) || Long.parseLong(next) - 1 != Long.parseLong(run)) return false;
+        String key=InspectorServiceRun.recoveryKey(before,after);
+        if(key==null) return false;
         try (Cursor events = database.rawQuery("SELECT payload FROM request_events WHERE attempt=? AND received BETWEEN ? AND ?",
-                new String[]{session + ":" + run, Long.toString(before.receivedAtMs), Long.toString(after.receivedAtMs)})) {
+                new String[]{key, Long.toString(before.receivedAtMs), Long.toString(after.receivedAtMs)})) {
             while (events.moveToNext()) {
-                if ("recoveryRestart".equals(Record.parse(events.getString(0)).outcome)) return true;
+                if (InspectorServiceRun.confirmsRecovery(key,Record.parse(events.getString(0)),before,after)) return true;
             }
         }
         return false;

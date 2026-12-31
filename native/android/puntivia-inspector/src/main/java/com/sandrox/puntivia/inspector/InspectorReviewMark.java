@@ -39,6 +39,20 @@ final class InspectorReviewMark {
         this.name=name;
     }
 
+    String evidence(InspectorViews u,InspectorTrackReports reports) {
+        if(first==last) return u.s(pv_review_report)+" #"+first;
+        String text=u.s(pv_review_reports)+" #"+first+" → #"+last;
+        if(last-first>1) {
+            InspectorTrackReports.Counts counts=reports.counts(new InspectorTrackReports.Span(first+1,last-1));
+            java.util.ArrayList<String> between=new java.util.ArrayList<>(3);
+            if(counts.accepted>0) between.add(u.s(pv_review_used,counts.accepted));
+            if(counts.discarded>0) between.add(u.s(pv_review_skipped,counts.discarded));
+            if(counts.failed>0) between.add(u.s(pv_review_failed,counts.failed));
+            text+="  ·  "+u.s(pv_review_span,android.text.TextUtils.join(" · ",between));
+        }
+        return text;
+    }
+
     boolean matches(InspectorReviewMark other) {
         return other!=null && reading==other.reading && first==other.first && last==other.last && frame==other.frame &&
                 startID.equals(other.startID) && endID.equals(other.endID);

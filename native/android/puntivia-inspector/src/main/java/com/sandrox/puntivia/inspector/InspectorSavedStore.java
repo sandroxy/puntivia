@@ -76,43 +76,70 @@ final class InspectorSavedStore {
         return save(batch,name,stored,false);
     }
 
-    Result save(InspectorSavedHistory.Batch batch,String name,long stored,boolean pin) throws IOException,JSONException {
+    String matching(InspectorSavedHistory.Batch batch) throws IOException,JSONException {
         attach();
         Record row=batch.draft.record;
         String root=row.json(), shared=String.join("\n",batch.shared), summary=batch.draft.summary.json();
         int count=batch.reports.size(), events=batch.events.size();
         if(count!=batch.draft.summary.count) throw new IOException("Incomplete snapshot");
+        try(Cursor c=db.rawQuery("SELECT id,root,summary,shared FROM saved.files WHERE source=? AND entries=? AND events=?",
+                new String[]{row.id,Integer.toString(count),Integer.toString(events)})) {
+            while(c.moveToNext()) {
+                String id=c.getString(0);
+                if(root.equals(c.getString(1)) && summary.equals(c.getString(2)) && shared.equals(c.getString(3))
+                        && matches(id,batch)) return id;
+            }
+        }
+        return null;
+    }
+
+    Result save(InspectorSavedHistory.Batch batch,String name,long stored,boolean pin) throws IOException,JSONException {
+        return save(batch,name,stored,pin,null);
+    }
+
+    Result saveMarked(InspectorSavedHistory.Batch batch,InspectorReviewMark mark,String title)
+            throws IOException,JSONException,InspectorHistoryDatabase.ReceiptsChanged {
+        List<String> ids=batch.draft.evidence==null ? Collections.emptyList() : batch.draft.evidence.identities;
+        if(mark.first<1 || mark.last<mark.first || mark.last>ids.size() ||
+                !mark.startID.equals(ids.get(mark.first-1)) || !mark.endID.equals(ids.get(mark.last-1)))
+            throw new InspectorHistoryDatabase.ReceiptsChanged();
+        InspectorReviewMark named=new InspectorReviewMark(mark.id,mark.reading,mark.first,mark.last,
+                mark.startID,mark.endID,mark.frame,title);
+        return save(batch,"",System.currentTimeMillis(),false,named);
+    }
+
+    private Result save(InspectorSavedHistory.Batch batch,String name,long stored,boolean pin,InspectorReviewMark mark)
+            throws IOException,JSONException {
+        attach();
         db.beginTransaction();
         try {
-            try(Cursor c=db.rawQuery("SELECT id,root,summary,shared FROM saved.files WHERE source=? AND entries=? AND events=?",
-                    new String[]{row.id,Integer.toString(count),Integer.toString(events)})) {
-                while(c.moveToNext()) {
-                    String id=c.getString(0);
-                    if(root.equals(c.getString(1)) && summary.equals(c.getString(2)) && shared.equals(c.getString(3))
-                            && matches(id,batch)) {
-                        if(pin) InspectorArchivePins.add(db,id,false);
-                        db.setTransactionSuccessful();
-                        return new Result(id,false);
-                    }
-                }
-            }
-            String id=UUID.randomUUID().toString();
-            int section=(row.isRequest() ? InspectorSavedHistory.Section.REQUESTS : InspectorSavedHistory.Section.RECEIPTS).code;
-            db.execSQL("INSERT INTO saved.files VALUES(?,?,?,?,?,NULLIF(?,''),?,?,?,?,?)",
-                    new Object[]{id,row.id,section,row.receivedAtMs,stored,name.trim(),count,summary,root,shared,events});
-            try(SQLiteStatement insert=db.compileStatement("INSERT INTO saved.receipts VALUES(?,?,?)")) {
-                insert.bindString(1,id);
-                for(int i=-events;i<=count;i++) {
-                    if(i==0) continue;
-                    insert.bindLong(2,i);
-                    insert.bindString(3,i<0 ? batch.events.get(events+i).json() : batch.reports.get(i-1));
-                    insert.executeInsert();
-                }
-            }
+            String existing=matching(batch);
+            String id=existing!=null ? existing : insert(batch,name,stored);
             if(pin) InspectorArchivePins.add(db,id,false);
+            if(mark!=null) InspectorReviewMarks.insert(db,new InspectorReviewMark.Target(id,false),mark,mark.name);
             db.setTransactionSuccessful();
-            return new Result(id,true);
+            return new Result(id,existing==null);
         } finally { db.endTransaction(); }
+    }
+
+    private String insert(InspectorSavedHistory.Batch batch,String name,long stored) throws JSONException {
+        Record row=batch.draft.record;
+        String root=row.json(), shared=String.join("\n",batch.shared), summary=batch.draft.summary.json();
+        int count=batch.reports.size(), events=batch.events.size();
+        String id=UUID.randomUUID().toString();
+        int section=(row.isRequest() ? InspectorSavedHistory.Section.REQUESTS : InspectorSavedHistory.Section.RECEIPTS).code;
+        db.execSQL("INSERT INTO saved.files VALUES(?,?,?,?,?,NULLIF(?,''),?,?,?,?,?)",
+                new Object[]{id,row.id,section,row.receivedAtMs,stored,name.trim(),count,summary,root,shared,events});
+        try(SQLiteStatement insert=db.compileStatement("INSERT INTO saved.receipts VALUES(?,?,?)")) {
+            insert.bindString(1,id);
+            for(int i=-events;i<=count;i++) {
+                if(i==0) continue;
+                insert.bindLong(2,i);
+                insert.bindString(3,i<0 ? batch.events.get(events+i).json() : batch.reports.get(i-1));
+                insert.executeInsert();
+            }
+        }
+        return id;
     }
 
     void rename(String id,String name) throws IOException {
@@ -181,13 +208,27 @@ final class InspectorSavedStore {
         if(item.saved==null || root.isRequest()!=item.saved.request || item.saved.count!=item.entries)
             throw new IOException("Inconsistent snapshot");
         List<Record> events=new ArrayList<>();
+        Map<String,List<Record>> restarts=new HashMap<>();
+        Record previous=null;
         InspectorTrack.Reader reader=new InspectorTrack.Reader(Math.max(1,item.entries));
         try(Cursor c=db.rawQuery("SELECT ordinal,payload FROM saved.receipts WHERE file=? ORDER BY ordinal",new String[]{item.id})) {
             for(int i=-eventCount;i<=item.entries;i++) {
                 if(i==0) continue;
                 if(!c.moveToNext() || c.getInt(0)!=i) throw new IOException("Incomplete snapshot");
                 Record r=Record.parse(c.getString(1));
-                if(i<0) events.add(r); else reader.accept(r);
+                if(i<0) {
+                    events.add(r);
+                    if("recoveryRestart".equals(r.outcome))
+                        restarts.computeIfAbsent(InspectorServiceRun.eventKey(r),k->new ArrayList<>()).add(r);
+                    continue;
+                }
+                String key=InspectorServiceRun.recoveryKey(previous,r);
+                boolean recovered=false;
+                if(key!=null) for(Record event:restarts.getOrDefault(key,Collections.emptyList())) {
+                    if(InspectorServiceRun.confirmsRecovery(key,event,previous,r)) { recovered=true; break; }
+                }
+                reader.accept(r,recovered);
+                previous=r;
             }
             if(c.moveToNext()) throw new IOException("Unexpected snapshot rows");
         }

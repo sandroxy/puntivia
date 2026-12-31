@@ -613,6 +613,7 @@ final class InspectorTrackPlayer implements Runnable {
         String source = estimated ? u.s(group == null ? pv_track_interpolation_note : pv_track_same_note)
             : history.source(sample.source) + (sample.accuracy == null ? "" : " · ± " + host.fmt.distance(sample.accuracy));
         InspectorSheet sheet = new InspectorSheet(u,u.s(pv_track_details));
+        sheet.tallReading(scope.request!=null);
         int etch = InspectorOptics.etch(u);
         LinearLayout heading = u.row();
         TextView kind = u.text(13,etch,true);

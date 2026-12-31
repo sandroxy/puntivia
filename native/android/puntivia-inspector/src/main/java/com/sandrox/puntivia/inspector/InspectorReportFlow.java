@@ -21,7 +21,7 @@ final class InspectorReportFlow extends View {
     private final int total;
     private final List<Mark> marks = new ArrayList<>();
     private final float destination;
-    private boolean marked;
+    private boolean marked, archiving;
     private float pose;
     private ValueAnimator motion;
 
@@ -64,6 +64,12 @@ final class InspectorReportFlow extends View {
         return flow;
     }
 
+    static InspectorReportFlow archiving(InspectorViews ui,InspectorTrackReports reports,InspectorReviewMark item) {
+        InspectorReportFlow flow=new InspectorReportFlow(ui,reports,new Span(item.first,item.last),true,0);
+        flow.archiving=true;
+        return flow;
+    }
+
     void unfold(boolean open) {
         if(motion!=null) motion.cancel();
         motion=ValueAnimator.ofFloat(pose,open ? 1f : 0f);
@@ -95,7 +101,7 @@ final class InspectorReportFlow extends View {
         super.onAttachedToWindow();
         if (marked || pose==destination) return;
         motion = ValueAnimator.ofFloat(pose,destination);
-        motion.setDuration(pose<0 ? 420 : 380);
+        motion.setDuration(archiving ? 520 : pose<0 ? 420 : 380);
         motion.setInterpolator(new DecelerateInterpolator(1.35f));
         motion.addUpdateListener(a -> {
             pose = (float)a.getAnimatedValue();
@@ -205,13 +211,58 @@ final class InspectorReportFlow extends View {
         if(z-x>=10) pin(c,z,y);
     }
 
+    /** Keep the selected reports legible while the rest of the request opens around them. */
+    private void drawArchive(Canvas c,float w,float d) {
+        boolean single=focus.count()==1;
+        float half=single ? 0 : Math.min(d/2,Math.max(d*.27f,9*(focus.count()-1)));
+        float a=w/2-half,b=w/2+half,step=2*half/Math.max(1,focus.count()-1);
+        float unit=d/Math.max(1,total-1),x=16+unit*(focus.first-1),z=16+unit*(focus.last-1);
+        float left=a+(x-a)*pose,right=b+(z-b)*pose,top=16,y=top+48*pose,mid=(top+y)/2;
+        if(pose>0) {
+            lens.rewind();
+            lens.moveTo(a,top);
+            lens.cubicTo(a,mid,left,mid,left,y);
+            if(!single) {
+                lens.lineTo(right,y);
+                lens.cubicTo(right,mid,b,mid,b,top);
+                fill(blue);
+                pen.setShader(wash);
+                pen.setAlpha(Math.round(255*pose));
+                c.drawPath(lens,pen);
+            }
+            fill(alpha(blue,Math.round(155*pose)));
+            pen.setStyle(Paint.Style.STROKE);
+            pen.setStrokeWidth(1);
+            c.drawPath(lens,pen);
+            fill(alpha(blue,Math.round(76*pose)));
+            c.drawRect(left-(left-16)*pose,y-.5f,right+(w-16-right)*pose,y+.5f,pen);
+            for(Mark m:marks) {
+                float target=16+(m.middle-1)*unit;
+                float cx=target<x ? left-(x-target)*pose : target>z ? right+(target-z)*pose :
+                        left+(right-left)*(m.middle-focus.first)/Math.max(1,focus.count()-1);
+                float visible=Math.min(1,Math.max(0,(Math.min(Math.abs(cx-left),Math.abs(cx-right))-5)/4));
+                if(visible>0) mark(c,cx,y,m.counts,pose*visible*(m.inside ? .85f : .58f),true);
+            }
+            pin(c,right-left<10 ? (left+right)/2 : left,y);
+            if(right-left>=10) pin(c,right,y);
+        }
+        fill(alpha(blue,134));
+        c.drawRect(a,top-.5f,b,top+.5f,pen);
+        for(Mark m:marks) if(m.inside) {
+            float cx=a+step*(m.middle-focus.first);
+            mark(c,cx,top,m.counts,Math.min(1,Math.max(0,(Math.min(cx-a,b-cx)-5)/4)),step<12);
+        }
+        pin(c,a,top);
+        if(!single) pin(c,b,top);
+    }
+
     @Override protected void onDraw(Canvas c) {
         float w = getWidth()/density, d = w-32;
         if (d<=0) return;
         c.save();
         c.scale(density,density);
-        if (marked) {
-            drawMarked(c,w,d);
+        if (marked || archiving) {
+            if(archiving) drawArchive(c,w,d); else drawMarked(c,w,d);
             c.restore();
             return;
         }

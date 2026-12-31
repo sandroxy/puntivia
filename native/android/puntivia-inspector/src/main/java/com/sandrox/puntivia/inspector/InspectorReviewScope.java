@@ -11,17 +11,20 @@ final class InspectorReviewScope {
     private final Period period;
     final boolean local, partial;
     final String savedID;
+    final InspectorRequestReview request;
 
     private InspectorReviewScope(int origin, String name, Long requestStart, Period period, boolean local, boolean partial) {
-        this(origin,name,requestStart,period,local,partial,null);
+        this(origin,name,requestStart,period,local,partial,null,null);
     }
 
     static InspectorReviewScope saved(InspectorSavedHistory saved) {
         return new InspectorReviewScope(pv_archive_projection,saved.item.name,saved.item.started,
-                null,false,saved.item.saved.incomplete(),saved.item.id);
+                null,false,saved.item.saved.incomplete(),saved.item.id,null);
     }
 
-    private InspectorReviewScope(int origin,String name,Long requestStart,Period period,boolean local,boolean partial,String savedID) {
+    private InspectorReviewScope(int origin,String name,Long requestStart,Period period,boolean local,boolean partial,
+                                 String savedID,InspectorRequestReview request) {
+        this.request=request;
         this.savedID=savedID;
         this.origin = origin;
         this.name = name;
@@ -31,8 +34,9 @@ final class InspectorReviewScope {
         this.partial = partial;
     }
 
-    static InspectorReviewScope request(long start) {
-        return new InspectorReviewScope(pv_review_request, null, start, null, false, false);
+    static InspectorReviewScope request(long start,InspectorRequestReview request) {
+        return new InspectorReviewScope(pv_review_request,null,start,null,false,
+                request!=null && request.draft.summary.incomplete(),null,request);
     }
 
     static InspectorReviewScope recording(String name) {

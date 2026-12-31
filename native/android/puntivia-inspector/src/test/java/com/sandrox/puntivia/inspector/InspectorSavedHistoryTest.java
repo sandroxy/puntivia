@@ -206,6 +206,74 @@ public final class InspectorSavedHistoryTest {
         }
     }
 
+    @Test public void archiveUsesOnlyMatchingRecoveryEventsBetweenReports() throws Exception {
+        try(var source=new InspectorHistoryDatabase(null);var store=new InspectorRecordingArchive(null,1024*1024)) {
+            var all=new InspectorHistoryFilter(null,null,null,null,null,null,null,null,false);
+            for(int n=0;n<3;n++) {
+                String session="sample"+n, key=session+":w", run=session+":1";
+                Record request=row(key,100,"stopped","recordKind","request","profile","watch","session",session,
+                        "callbackCount","4","attemptKeys",run+"\n"+session+":2");
+                Record restart=row("restart"+n,n==2 ? 125 : 115,"recoveryRestart","attemptKey",n==0 ? session+":2" : run);
+                source.saveRequests(List.of(request),List.of(restart),160);
+                for(int i=1;i<=4;i++) source.append(row(key+i,100+10*i,"fixAccepted","session",session,
+                        "attempt",i<=2?"1":"2","sequence",""+i,"requestIDs",key,"coordinateSystem","wgs84",
+                        "latitude","31.23","longitude","121.47"+i),160);
+                var view=source.evidence(request,new InspectorRequestEvidence.Link(all,Collections.emptyMap(),null),160).get(0);
+                var batch=source.collect(new InspectorSavedHistory.Draft(request,view,false),160);
+                assertEquals(n==2,source.track(view,160).stops.get(2).gapBefore);
+                store.snapshots.save(batch,"");
+                var copy=store.snapshots.read(store.snapshots.related(request).get(0));
+                assertEquals(1,copy.events.size());
+                assertEquals(n==2,copy.track.stops.get(2).gapBefore);
+            }
+        }
+    }
+
+    @Test public void savingFromReviewFreezesTheDisplayedPrefixAndCommitsTheMarkWithIt() throws Exception {
+        try(var source=new InspectorHistoryDatabase(null);var store=new InspectorRecordingArchive(null,1024*1024)) {
+            Record request=row("s:w",100,"active","recordKind","request","session","s","profile","watch","callbackCount","4");
+            source.saveRequests(List.of(request),List.of(),180);
+            for(int i=1;i<=4;i++) source.append(row("o"+i,100+10*i,i==2?"sampleOutOfOrder":"fixAccepted",
+                    "session","s","attempt","1","sequence",""+i,"requestIDs",request.id,"coordinateSystem","wgs84",
+                    "latitude","31.23","longitude","121.47"+i),180);
+            var all=new InspectorHistoryFilter(null,null,null,null,null,null,null,null,false);
+            var link=new InspectorRequestEvidence.Link(all,Collections.emptyMap(),null);
+            var view=source.evidence(request,link,180).get(0);
+            var draft=new InspectorSavedHistory.Draft(request,view,false);
+            var track=source.track(view,180);
+            var focus=new InspectorTrackProfile.Focus(track);
+            focus.compare(InspectorTrackProfile.Filter.ALL,1);
+            var pair=InspectorReviewMark.analysis(focus);
+            source.append(row("late",190,"providerUnavailable","session","s","requestIDs",request.id),200);
+            var batch=source.collect(draft,200);
+            assertEquals(4,batch.reports.size());
+            var wrong=new InspectorReviewMark(pair.id,pair.reading,pair.first,pair.last,pair.startID,"other",
+                    pair.frame,"");
+            assertThrows(InspectorHistoryDatabase.ReceiptsChanged.class,()->store.snapshots.saveMarked(batch,wrong,""));
+            assertNull(store.snapshots.matching(batch));
+            var result=store.snapshots.saveMarked(batch,pair,"  jump  ");
+            assertTrue(result.created);
+            assertEquals(result.id,store.snapshots.matching(batch));
+            assertFalse(store.pins.pinned(result.id,false));
+            var target=new InspectorReviewMark.Target(result.id,false);
+            assertEquals("jump",store.marks.read(target).get(0).name);
+            var point=InspectorReviewMark.replay(track,0,-1);
+            assertFalse(store.snapshots.saveMarked(batch,point,"").created);
+            assertEquals(2,store.marks.read(target).size());
+            var more=source.evidence(request,link,200).get(0);
+            var next=source.collect(new InspectorSavedHistory.Draft(request,more,false),200);
+            // Reusing the mark ID forces an insert failure after the new snapshot has been written.
+            assertThrows(android.database.sqlite.SQLiteConstraintException.class,()->store.snapshots.saveMarked(next,pair,"later"));
+            assertNull(store.snapshots.matching(next));
+            assertEquals(1,store.snapshots.related(request).size());
+            source.clear();
+            assertThrows(InspectorHistoryDatabase.ReceiptsChanged.class,()->source.collect(draft,200));
+            var copy=store.snapshots.read(store.snapshots.related(request).get(0));
+            assertEquals(4,copy.track.retained);
+            assertNotNull(pair.resolve(copy.track));
+        }
+    }
+
     @Test public void markedPairReopensFromFrozenReportsRegardlessOfPinAndPlaybackPosition() throws Exception {
         File file=new File(directory.getRoot(),"records");
         long time=1798693200000L,now=time+900000;

@@ -66,7 +66,7 @@ final class InspectorHistoryDetail {
             InspectorToolLayout.Row row=layout.row(layout.panel(slot),"trackReview",s(pv_track_review),"",R.drawable.pv_chevron,null);
             LinearLayout reports=layout.u.column();
             slot.addView(reports);
-            layout.tap(row.view,"trackReview",()->review(row,evidence,reports));
+            layout.tap(row.view,"trackReview",()->review(row,visit,evidence,reports));
         }
         LinearLayout origin=layout.u.column();
         slot.addView(origin);
@@ -139,14 +139,16 @@ final class InspectorHistoryDetail {
         } else layout.section(pv_run_section);
         runs.attach();
     }
-    private void review(InspectorToolLayout.Row row, InspectorRequestEvidence evidence, LinearLayout reports) {
+    private void review(InspectorToolLayout.Row row, InspectorHistoryPage.Visit visit,
+                        InspectorRequestEvidence evidence, LinearLayout reports) {
         reports.removeAllViews();
         if (!row.view.isClickable() || !host.runtime.hasConsent() || host.trackPlayer != null) return;
         row.view.setClickable(false);
         row.hint("");
         Runnable loading = () -> row.status(s(pv_history_loading));
         row.view.postDelayed(loading,180);
-        InspectorReviewScope scope = InspectorReviewScope.request(evidence.request.receivedAtMs);
+        InspectorSavedHistory.Draft draft=new InspectorSavedHistory.Draft(evidence.request,evidence,text.interrupted(evidence.request));
+        InspectorReviewScope scope=InspectorReviewScope.request(evidence.request.receivedAtMs,new InspectorRequestReview(draft,visit));
         host.history.track(evidence,(track,error) -> {
             row.view.removeCallbacks(loading);
             row.view.setClickable(true);

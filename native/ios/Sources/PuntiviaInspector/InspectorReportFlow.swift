@@ -10,14 +10,15 @@ struct InspectorReportFlow: View, Animatable {
     private let focus: ClosedRange<Int>
     private let total: Int
     private let marks: [Mark]
-    private let marked: Bool
+    private let marked, archiving: Bool
     private var pose: CGFloat
     var animatableData: CGFloat {
         get { pose }
         set { pose = newValue }
     }
 
-    init(reports: InspectorTrackReports, focus: ClosedRange<Int>, pose: CGFloat, marked: Bool = false) {
+    init(reports: InspectorTrackReports, focus: ClosedRange<Int>, pose: CGFloat, marked: Bool = false, archiving: Bool = false) {
+        self.archiving = archiving
         self.marked = marked
         self.focus = focus
         total = reports.count
@@ -41,6 +42,10 @@ struct InspectorReportFlow: View, Animatable {
         Canvas { context, size in
             let w = size.width, d = w-32
             guard d > 0 else { return }
+            if archiving {
+                revealRequest(in:&context,width:w)
+                return
+            }
             if marked {
                 unfold(in:&context,width:w)
                 return
@@ -88,7 +93,56 @@ struct InspectorReportFlow: View, Animatable {
             }
             Self.pin(in:&context,x:right-left<10 ? (left+right)*0.5 : left,y:y)
             if right-left>=10 { Self.pin(in:&context,x:right,y:y) }
-        }.frame(height:marked ? 38+(focus.count == 1 ? 0 : pose*56) : 51).accessibilityHidden(true)
+        }.frame(height:archiving ? 80 : marked ? 38+(focus.count == 1 ? 0 : pose*56) : 51).accessibilityHidden(true)
+    }
+
+    /// Keep the selected reports legible while the rest of the request opens around them.
+    private func revealRequest(in context: inout GraphicsContext,width: CGFloat) {
+        let amount = max(0,min(1,pose)), d = width-32
+        let single = focus.count == 1, intervals = CGFloat(max(1,focus.count-1))
+        let half: CGFloat = single ? 0 : min(d/2,max(d*0.27,9*intervals))
+        let a = width/2-half, b = width/2+half, step = 2*half/intervals
+        let unit = d/CGFloat(max(1,total-1))
+        let x = 16+unit*CGFloat(focus.lowerBound-1), z = 16+unit*CGFloat(focus.upperBound-1)
+        let left = a+(x-a)*amount, right = b+(z-b)*amount
+        let top: CGFloat = 16, y = top+48*amount, mid = (top+y)/2
+        let blue = InspectorRequestDistribution.blue
+        if amount > 0 {
+            var band = Path()
+            band.move(to:.init(x:a,y:top))
+            band.addCurve(to:.init(x:left,y:y),control1:.init(x:a,y:mid),control2:.init(x:left,y:mid))
+            if !single {
+                band.addLine(to:.init(x:right,y:y))
+                band.addCurve(to:.init(x:b,y:top),control1:.init(x:right,y:mid),control2:.init(x:b,y:mid))
+                context.fill(band,with:.linearGradient(Gradient(colors:[blue.opacity(0.04*amount),blue.opacity(0.17*amount)]),
+                                                       startPoint:.init(x:0,y:top),endPoint:.init(x:0,y:y)))
+            }
+            context.stroke(band,with:.color(blue.opacity(0.61*amount)),lineWidth:1)
+            let start = left-(left-16)*amount, end = right+(width-16-right)*amount
+            context.fill(Path(CGRect(x:start,y:y-0.5,width:end-start,height:1)),with:.color(blue.opacity(0.3*amount)))
+            for mark in marks {
+                let target = 16+(mark.middle-1)*unit
+                let cx: CGFloat
+                if target<x { cx = left-(x-target)*amount }
+                else if target>z { cx = right+(target-z)*amount }
+                else { cx = left+(right-left)*(mark.middle-CGFloat(focus.lowerBound))/intervals }
+                let visible = min(1,max(0,(min(abs(cx-left),abs(cx-right))-5)/4))
+                var ink = context
+                ink.opacity = amount*visible*(mark.inside ? 0.85 : 0.58)
+                Self.draw(mark.counts,in:&ink,x:cx,y:y,dense:true)
+            }
+            Self.pin(in:&context,x:right-left<10 ? (left+right)/2 : left,y:y)
+            if right-left>=10 { Self.pin(in:&context,x:right,y:y) }
+        }
+        context.fill(Path(CGRect(x:a,y:top-0.5,width:b-a,height:1)),with:.color(blue.opacity(0.53)))
+        for mark in marks where mark.inside {
+            let cx = a+step*(mark.middle-CGFloat(focus.lowerBound))
+            var ink = context
+            ink.opacity = min(1,max(0,(min(cx-a,b-cx)-5)/4))
+            Self.draw(mark.counts,in:&ink,x:cx,y:top,dense:step<12)
+        }
+        Self.pin(in:&context,x:a,y:top)
+        if !single { Self.pin(in:&context,x:b,y:top) }
     }
 
     /// Keep the complete distribution stationary. Only the selected interval opens below it.

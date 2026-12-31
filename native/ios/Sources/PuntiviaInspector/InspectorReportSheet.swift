@@ -89,8 +89,11 @@ import SwiftUI
 
     var body: some View {
         ScrollViewReader { reader in
-            InspectorSheet(t:t,title:title,close:close,readingSection:section,readingBack:navigateBack,tallReading:browsing) {
+            InspectorSheet(t:t,title:title,close:close,readingSection:section,readingBack:navigateBack,
+                           tallReading:browsing || editor?.context.request != nil) {
                 reading
+            }.onPreferenceChange(InspectorMarkEditing.self) { editing in
+                if !editing && current == nil { reader.scrollTo("reportHeader",anchor:.top) }
             }.onChange(of:jump) { n in
                 guard let n else { return }
                 if n==0 { reader.scrollTo("reportHeader",anchor:.top) }
@@ -129,6 +132,7 @@ import SwiftUI
     private var comparison: some View {
         VStack(alignment:.leading,spacing:10) {
             Text(origin.title).font(UI.font(13,.semibold)).foregroundColor(UI.color(.pvSub))
+                .id("reportHeader").accessibilityIdentifier("puntivia.trackReviewScope")
             ForEach(readings.indices,id:\.self) { i in
                 let row = readings[i]
                 switch row.kind {

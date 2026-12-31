@@ -1821,7 +1821,7 @@
 "track_pair_newer" = "下一对";
 "track_pair_seek" = "点距时间尺";
 "track_pair_selected" = "当前点对";
-"track_pair_records" = "快照内回包";
+"track_pair_records" = "回包序号";
 "track_pair_total" = "累计连线";
 "track_pair_unknown" = "标签不可比";
 "track_receipt_delta" = "接收间隔";
@@ -2270,6 +2270,9 @@
 "archive_one_count" = "%d 条回包";
 
 "review_marks" = "回看标记";
+"review_archive" = "保存并标记";
+"review_snapshot" = "请求快照 · %d 条回包";
+"review_cutoff" = "仅保存打开回看时的资料，不追加后续回包。";
 "review_add" = "标记此处";
 "review_pair" = "标记这组数据";
 "review_edit" = "已标记";

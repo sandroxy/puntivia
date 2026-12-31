@@ -509,7 +509,7 @@
     <string name="pv_track_pair_newer">Next pair</string>
     <string name="pv_track_pair_seek">Point spacing over time</string>
     <string name="pv_track_pair_selected">Pair</string>
-    <string name="pv_track_pair_records">Snapshot reports</string>
+    <string name="pv_track_pair_records">Report numbers</string>
     <string name="pv_track_pair_total">Total length</string>
     <string name="pv_track_pair_unknown">No comparison</string>
     <string name="pv_track_receipt_delta">Receipt interval</string>

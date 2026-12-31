@@ -5,6 +5,7 @@ import PuntiviaLocation
     unowned let screen: InspectorToolsScreen
     let evidence: InspectorRequestEvidence
     let scope: InspectorReviewScope
+    let didSave: (InspectorRecordingArchive.SavedResult) -> Void
 
     @State private var token: UUID?
     @State private var hint: String?
@@ -55,7 +56,10 @@ import PuntiviaLocation
                     hint = screen.t(data.retained == 0 ? "track_empty" : "track_untimed")
                     return
                 }
-                InspectorTrackPlayer.open(screen, track: data, scope: scope, playback: playback, distance: distance)
+                let draft = InspectorSavedHistory.Draft(evidence.request,evidence:evidence,
+                    interrupted:InspectorHistoryText(t:screen.t).interrupted(evidence.request))
+                let request = InspectorMarkSession.Request(history:screen.owner.history,draft:draft,reports:data.reports,saved:didSave)
+                InspectorTrackPlayer.open(screen,track:data,scope:scope,playback:playback,distance:distance,request:request)
             case .failure(let error):
                 if error is InspectorHistoryDatabase.ReceiptsChanged { hint = screen.t("capture_changed"); return }
                 let reason = (error as? LocationProblem).map(screen.t.problem) ?? error.localizedDescription
@@ -68,8 +72,8 @@ import PuntiviaLocation
 /// The clock is scoped to the presentation. No live location subscription is required.
 @MainActor final class InspectorTrackPlayer: UIViewController {
     static func open(_ screen: InspectorToolsScreen, track: InspectorTrack, scope: InspectorReviewScope, playback: TrackPlayback, distance: Double,
-                     start: InspectorReviewMark.Position? = nil) {
-        let player = InspectorTrackPlayer(owner: screen.owner, track: track, scope: scope, playback: playback, distance: distance, start:start)
+                     start: InspectorReviewMark.Position? = nil, request: InspectorMarkSession.Request? = nil) {
+        let player = InspectorTrackPlayer(owner: screen.owner, track: track, scope: scope, playback: playback, distance: distance, start:start, request:request)
         player.modalPresentationStyle = .fullScreen
         player.view.tintColor = screen.owner.display.accent
         screen.present(player, animated: true) { [weak player] in
@@ -78,7 +82,7 @@ import PuntiviaLocation
     }
 
     private let start: InspectorReviewMark.Position?
-    private let markContext: InspectorReviewContext?
+    private let markContext: InspectorMarkSession?
     private let reviewScope: InspectorReviewScope
     private var stampKind = ""
     private let player: TrackPlayback
@@ -133,12 +137,13 @@ import PuntiviaLocation
     private lazy var rate = action("Rate","track_rate",nil) { $0.changeSpeed() }
 
     init(owner: PuntiviaInspectorController, track: InspectorTrack, scope: InspectorReviewScope, playback: TrackPlayback, distance: Double,
-         start: InspectorReviewMark.Position? = nil) {
+         start: InspectorReviewMark.Position? = nil, request: InspectorMarkSession.Request? = nil) {
         self.track = track
         reviewScope = scope
         self.start = start
-        if let id = scope.savedID { markContext = .init(owner,.init(id:id,recording:false)) }
-        else if let id = track.recording?.id, !scope.local { markContext = .init(owner,.init(id:id,recording:true)) }
+        if let id = scope.savedID { markContext = .init(.init(owner,.init(id:id,recording:false))) }
+        else if let id = track.recording?.id, !scope.local { markContext = .init(.init(owner,.init(id:id,recording:true))) }
+        else if let request { markContext = .init(owner,request:request) }
         else { markContext = nil }
         player = playback
         readout = InspectorTrackReadout(duration: playback.durationMs, t: owner.copy)
@@ -642,13 +647,14 @@ import PuntiviaLocation
         } else { interval = nil }
         let editor = markEditor(.replay(track,at:index,frame:estimated ? at : nil))
         let span = t("track_elapsed") + "  " + readout.durationText
-        let sheet = InspectorSheet(t: t,title: t("track_details"), close: { [weak self] in self?.dismiss(animated: true) }) {
+        let sheet = InspectorSheet(t: t,title: t("track_details"), close: { [weak self] in self?.dismiss(animated: true) },
+                                   tallReading: editor?.context.request != nil) {
             VStack(alignment: .leading,spacing: 8) {
                 HStack {
                     Text(mode)
                     Spacer()
                     Text(system)
-                }.font(InspectorToolComponents.font(13,.semibold)).foregroundColor(Color(UIColor.pvEtch))
+                }.id("playbackReading").font(InspectorToolComponents.font(13,.semibold)).foregroundColor(Color(UIColor.pvEtch))
                 Text(title).font(InspectorToolComponents.font(14,.medium)).foregroundColor(Color(UIColor.pvSub))
                 VStack(alignment: .leading, spacing: 4) {
                     Self.coordinate(t, t("longitude"),longitude)
@@ -673,7 +679,12 @@ import PuntiviaLocation
                 if hasGaps { Text(t("track_gap_note")).foregroundColor(Color(UIColor.pvSub)) }
             }.frame(maxWidth: .infinity,alignment: .leading).font(InspectorToolComponents.font(14)).monospacedDigit()
         }
-        presentTrackSheet(sheet)
+        let reading = ScrollViewReader { proxy in
+            sheet.onPreferenceChange(InspectorMarkEditing.self) { editing in
+                if !editing { proxy.scrollTo("playbackReading",anchor:.top) }
+            }
+        }
+        presentTrackSheet(reading,reading:editor != nil)
     }
 
     private static func coordinate(_ t: InspectorText, _ label: String, _ value: String) -> some View {

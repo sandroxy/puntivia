@@ -74,6 +74,9 @@
     <string name="pv_archive_unlinked">已取消固定，存档仍保留</string>
     <string name="pv_archive_remove_pin">资料中的标记和对应的首页固定入口将一并移除。</string>
     <string name="pv_review_marks">回看标记</string>
+    <string name="pv_review_archive">保存并标记</string>
+    <string name="pv_review_snapshot">请求快照 · %d 条回包</string>
+    <string name="pv_review_cutoff">仅保存打开回看时的资料，不追加后续回包。</string>
     <string name="pv_review_add">标记此处</string>
     <string name="pv_review_pair">标记这组数据</string>
     <string name="pv_review_edit">已标记</string>

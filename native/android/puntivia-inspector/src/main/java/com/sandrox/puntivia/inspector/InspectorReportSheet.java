@@ -93,7 +93,7 @@ final class InspectorReportSheet {
 
     void comparison(InspectorTrackAnalysis analysis) {
         sheet.content.removeAllViews();
-        comparisonTitle(analysis.detailsTitle(),false);
+        comparisonTitle(analysis.detailsTitle(),origin.request!=null);
         selectScope(analysis);
         analysis.readings(text -> line(text,15,etch,true),text -> line(text,14,u.ink,false),
                 text -> line(text,14,u.sub,false),() -> {

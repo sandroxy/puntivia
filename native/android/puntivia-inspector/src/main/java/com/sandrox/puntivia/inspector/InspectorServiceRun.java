@@ -11,6 +11,21 @@ final class InspectorServiceRun {
     final int current;
     final int failures;
 
+    // Only the immediately preceding attempt can explain a restart. The receipt times
+    // bound the evidence even when several requests share an attempt.
+    static String recoveryKey(Record before, Record after) {
+        if(before==null) return null;
+        String session=before.fields.get("session");
+        Long run=number(before.fields.get("attempt")), next=number(after.fields.get("attempt"));
+        return session!=null && session.equals(after.fields.get("session")) && run!=null && run>0
+                && next!=null && next-1==run ? session+":"+run : null;
+    }
+
+    static boolean confirmsRecovery(String key,Record event,Record before,Record after) {
+        return "recoveryRestart".equals(event.outcome) && key.equals(eventKey(event))
+                && before.receivedAtMs<=event.receivedAtMs && event.receivedAtMs<=after.receivedAtMs;
+    }
+
     static List<String> keys(Record request) {
         String session=request.fields.get("session"), raw=request.fields.get("attemptKeys");
         if(session==null || session.isEmpty() || raw==null) return Collections.emptyList();

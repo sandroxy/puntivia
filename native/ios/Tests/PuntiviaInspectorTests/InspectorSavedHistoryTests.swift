@@ -215,6 +215,54 @@ final class InspectorSavedHistoryTests: XCTestCase {
         XCTAssertEqual(try reopened.pins(page:0,excluding:nil).total,49)
     }
 
+    func testSavingFromReviewFreezesTheDisplayedPrefixAndCommitsTheMarkWithIt() throws {
+        let source = try InspectorHistoryDatabase(url:nil)
+        let store = try InspectorRecordingArchive(url:nil)
+        let request = row("s:w",100,"active",["recordKind":"request","profile":"watch","session":"s","callbackCount":"4"])
+        try source.saveRequests([request],events:[],now:180)
+        for i in 1...4 {
+            let f = ["session":"s","attempt":"1","sequence":String(i),"requestIDs":request.id,
+                     "coordinateSystem":"wgs84","latitude":"31.23","longitude":"121.47"+String(i)]
+            try source.append(row("o"+String(i),100+10*Int64(i),i==2 ? "sampleOutOfOrder":"fixAccepted",f),now:180)
+        }
+        let view = try source.evidence(request,link:.init(.init()),now:180)[0]
+        let draft = InspectorSavedHistory.Draft(request,evidence:view,interrupted:false)
+        let track = try source.track(view,now:180)
+        var focus = InspectorTrackProfile.Focus(track:track)
+        focus.compare(.all,at:1)
+        var pair = try XCTUnwrap(InspectorReviewMark.analysis(focus))
+        pair.name = "  jump  "
+        try source.append(row("late",190,"providerUnavailable",["session":"s","requestIDs":request.id]),now:200)
+        let batch = try source.collect(draft,now:200)
+        XCTAssertEqual(batch.reports.count,4)
+        let wrong = InspectorReviewMark(id:pair.id,reading:pair.reading,first:pair.first,last:pair.last,
+                                        startID:pair.startID,endID:"other",frame:pair.frame,name:"")
+        XCTAssertThrowsError(try store.save(batch,name:"",mark:wrong)) { error in
+            XCTAssertTrue(error is InspectorHistoryDatabase.ReceiptsChanged)
+        }
+        XCTAssertNil(try store.matching(batch))
+        let result = try store.save(batch,name:"",mark:pair)
+        XCTAssertTrue(result.created)
+        XCTAssertEqual(try store.matching(batch),result.id)
+        XCTAssertEqual(try store.pins(page:0,excluding:nil).total,0)
+        let target = InspectorReviewMark.Target(id:result.id,recording:false)
+        XCTAssertEqual(try store.marks(target).first?.name,"jump")
+        let point = try XCTUnwrap(InspectorReviewMark.replay(track,at:0,frame:nil))
+        XCTAssertFalse(try store.save(batch,name:"",mark:point).created)
+        XCTAssertEqual(try store.marks(target).count,2)
+        let more = try source.evidence(request,link:.init(.init()),now:200)[0]
+        let next = try source.collect(.init(request,evidence:more,interrupted:false),now:200)
+        // The duplicate mark ID forces an insert failure after writing the second snapshot.
+        XCTAssertThrowsError(try store.save(next,name:"",mark:pair))
+        XCTAssertNil(try store.matching(next))
+        XCTAssertEqual(try store.related(request).count,1)
+        try source.clear()
+        XCTAssertThrowsError(try source.collect(draft,now:200))
+        let copy = try XCTUnwrap(store.saved(store.related(request)[0]).track)
+        XCTAssertEqual(copy.retained,4)
+        XCTAssertNotNil(pair.resolve(in:copy))
+    }
+
     func testMarkedPairReopensFromFrozenReportsRegardlessOfPinAndPlaybackPosition() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString,isDirectory:true)
         defer { try? FileManager.default.removeItem(at:folder) }

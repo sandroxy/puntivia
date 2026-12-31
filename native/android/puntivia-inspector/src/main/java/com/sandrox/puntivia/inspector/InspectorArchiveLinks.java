@@ -35,6 +35,15 @@ final class InspectorArchiveLinks {
     }
 
     void attach() {
+        if(visit.saved==null && visit.record.isRequest()) {
+            slot.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                final Runnable refresh=()->{
+                    if(visit.snapshot!=null && items.stream().noneMatch(item->visit.snapshot.equals(item.id))) reload();
+                };
+                public void onViewAttachedToWindow(View v) { host.recording.libraryReaders.add(refresh); }
+                public void onViewDetachedFromWindow(View v) { host.recording.libraryReaders.remove(refresh); }
+            });
+        }
         layout.page.addView(slot);
         reload();
     }

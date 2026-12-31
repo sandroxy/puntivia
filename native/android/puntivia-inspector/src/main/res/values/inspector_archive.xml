@@ -74,6 +74,9 @@
     <string name="pv_archive_unlinked">Unpinned. The item is still in the archive.</string>
     <string name="pv_archive_remove_pin">Any review marks and History shortcut for this item will also be removed.</string>
     <string name="pv_review_marks">Review marks</string>
+    <string name="pv_review_archive">Save &amp; mark</string>
+    <string name="pv_review_snapshot">Request snapshot · %d reports</string>
+    <string name="pv_review_cutoff">Only the reports available when you opened this review will be saved.</string>
     <string name="pv_review_add">Mark this point</string>
     <string name="pv_review_pair">Mark this pair</string>
     <string name="pv_review_edit">Marked</string>

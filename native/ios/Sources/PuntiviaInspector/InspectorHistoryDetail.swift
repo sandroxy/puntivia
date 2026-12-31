@@ -253,7 +253,10 @@ import SwiftUI
         if snapshot?.interrupted ?? text.interrupted(record) { note(t("history_interrupted_hint")) }
         if snapshot == nil { evidence }
         if fields["profile"] == "watch", let current = relations?.first {
-            InspectorTrackReview(screen:screen,evidence:current,scope:.init(requestStart:record.receivedAtMs,t:t)).id(record.id)
+            InspectorTrackReview(screen:screen,evidence:current,scope:.init(requestStart:record.receivedAtMs,t:t)) { result in
+                receipt = result
+                savedRevision += 1
+            }.id(record.id)
             InspectorCaptureContext(screen:screen,request:record.id,match:captures[record.id])
         }
         let state: String? = snapshot.map { $0.ongoing ? t("archive_open_at_save") : text.status(record) }

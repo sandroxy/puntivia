@@ -39,7 +39,7 @@ public final class InspectorBackgroundSnapshotTest {
         InspectorReviewScope period = InspectorReviewScope.interval(data,data.periods.get(1),"Walk");
         assertTrue(period.local);
         assertTrue(period.partial);
-        assertFalse(InspectorReviewScope.request(1000).local);
+        assertFalse(InspectorReviewScope.request(1000,null).local);
         assertFalse(InspectorReviewScope.recording("Walk").local);
     }
 

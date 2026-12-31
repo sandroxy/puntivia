@@ -1821,7 +1821,7 @@
 "track_pair_newer" = "Next pair";
 "track_pair_seek" = "Point spacing over time";
 "track_pair_selected" = "Pair";
-"track_pair_records" = "Snapshot reports";
+"track_pair_records" = "Report numbers";
 "track_pair_total" = "Total length";
 "track_pair_unknown" = "No comparison";
 "track_receipt_delta" = "Receipt interval";
@@ -2270,6 +2270,9 @@
 "archive_one_count" = "%d report";
 
 "review_marks" = "Review marks";
+"review_archive" = "Save & mark";
+"review_snapshot" = "Request snapshot · %d reports";
+"review_cutoff" = "Only the reports available when you opened this review will be saved.";
 "review_add" = "Mark this point";
 "review_pair" = "Mark this pair";
 "review_edit" = "Marked";

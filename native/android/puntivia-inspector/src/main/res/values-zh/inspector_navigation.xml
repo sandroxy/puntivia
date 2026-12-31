@@ -509,7 +509,7 @@
     <string name="pv_track_pair_newer">下一对</string>
     <string name="pv_track_pair_seek">点距时间尺</string>
     <string name="pv_track_pair_selected">当前点对</string>
-    <string name="pv_track_pair_records">快照内回包</string>
+    <string name="pv_track_pair_records">回包序号</string>
     <string name="pv_track_pair_total">累计连线</string>
     <string name="pv_track_pair_unknown">标签不可比</string>
     <string name="pv_track_receipt_delta">接收间隔</string>

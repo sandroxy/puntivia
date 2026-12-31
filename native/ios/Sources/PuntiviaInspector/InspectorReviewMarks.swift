@@ -1,4 +1,5 @@
 import SwiftUI
+import SQLite3
 import PuntiviaLocation
 
 /// The target is fixed by the archive that opened the player, never by the active tab.
@@ -16,9 +17,31 @@ import PuntiviaLocation
     }
 }
 
+extension InspectorReviewMark {
+    func evidence(_ reports: InspectorTrackReports,_ t: InspectorText) -> String {
+        let single = first == last
+        var parts = [single ? t("review_report")+" #\(first)" : t("review_reports")+" #\(first) → #\(last)"]
+        if last-first>1 {
+            let counts = reports.counts((first+1)...(last-1))
+            var between = [String]()
+            for (n,key) in [(counts.accepted,"used"),(counts.discarded,"skipped"),(counts.failed,"failed")] where n>0 {
+                between.append(String(format:t("review_"+key),n))
+            }
+            parts.append(String(format:t("review_span"),between.joined(separator:" · ")))
+        }
+        return parts.joined(separator:"  ·  ")
+    }
+}
+
+/// Let the enclosing reading restore its heading after the keyboard scrolled it offscreen.
+struct InspectorMarkEditing: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool,nextValue: () -> Bool) { value = value || nextValue() }
+}
+
 @MainActor struct InspectorMarkEditor: View {
     typealias UI = InspectorToolComponents
-    let context: InspectorReviewContext
+    let context: InspectorMarkSession
     let mark: InspectorReviewMark
     var existing: InspectorReviewMark?
     var changed: (() -> Void)?
@@ -31,14 +54,18 @@ import PuntiviaLocation
     @State private var error: String?
     private var t: InspectorText { context.t }
 
+    private var archiving: Bool { context.target == nil }
     var body: some View {
         VStack(alignment:.leading,spacing:8) {
             if editing {
+                if archiving, let source = context.request {
+                    InspectorMarkPreview(source:source,mark:mark,t:t,persistent:context.archive.persistent)
+                }
                 InspectorInputField(t:t,title:t("review_name"),placeholder:t("review_name"),id:"reviewMarkName",
                                     text:$name,showsLabel:false)
                 HStack(spacing:8) {
                     action("cancel","reviewMarkCancel") { editing = false; error = nil }
-                    action("review_saved","reviewMarkSave",primary:true) { update(name) }
+                    action(archiving ? "review_archive":"review_saved","reviewMarkSave",primary:true) { update(name) }
                 }
                 if previous != nil {
                     Button {
@@ -50,7 +77,7 @@ import PuntiviaLocation
                 }
             } else if loaded {
                 let add = mark.first == mark.last || mark.frame != nil ? "review_add" : "review_pair"
-                let key = existing != nil ? "review_rename" : previous != nil ? "review_edit" : add
+                let key = archiving ? "review_archive" : existing != nil ? "review_rename" : previous != nil ? "review_edit" : add
                 Button {
                     name = previous?.name ?? ""
                     removing = false
@@ -71,7 +98,8 @@ import PuntiviaLocation
                 action("retry","reviewMarkRetry",perform:load)
             }
             if let error { Text(error).font(UI.font(13)).foregroundColor(UI.color(.pvBad)) }
-        }.disabled(busy).onAppear { if !loaded && !busy { load() } }
+        }.disabled(busy).preference(key:InspectorMarkEditing.self,value:editing)
+            .onAppear { if !loaded && !busy { load() } }
     }
 
     private func action(_ key: String, _ id: String, primary: Bool = false,
@@ -86,7 +114,7 @@ import PuntiviaLocation
         guard context.runtime.hasConsent else { return }
         if let existing { previous = existing; loaded = true; return }
         busy = true
-        context.archive.access({ try $0.marks(context.target) }) { result in
+        context.load { result in
             guard context.runtime.hasConsent else { return }
             busy = false
             switch result {
@@ -94,22 +122,26 @@ import PuntiviaLocation
                 previous = marks.first(where:mark.matches)
                 error = nil
                 loaded = true
-            case .failure(let issue): error = issue.localizedDescription
+            case .failure(let issue): error = describe(issue)
             }
         }
     }
 
+    private func describe(_ issue: Error) -> String {
+        if issue is InspectorHistoryDatabase.ReceiptsChanged { return t("archive_changed") }
+        let fault = issue as NSError
+        return fault.domain == "SQLite" && fault.code == SQLITE_FULL ? t("archive_full") : issue.localizedDescription
+    }
+
     private func update(_ value: String?) {
         guard !busy, context.runtime.hasConsent else { return }
-        let old = previous, active = context.archive.protectedID, target = context.target, reading = mark
+        let old = previous
         busy = true
-        context.archive.access({ db in
-            try db.editMark(target,reading,replacing:old,name:value,protecting:active)
-        }) { result in
+        context.write(mark,replacing:old,name:value) { result in
             guard context.runtime.hasConsent else { return }
             busy = false
             switch result {
-            case .failure(let issue): error = issue.localizedDescription
+            case .failure(let issue): error = describe(issue)
             case .success:
                 error = nil
                 editing = false
@@ -227,20 +259,6 @@ import PuntiviaLocation
         return item.frame.map { key+".\($0)" } ?? key
     }
 
-    private var evidence: String {
-        let single = item.first == item.last
-        var parts = [single ? t("review_report")+" #\(item.first)" : t("review_reports")+" #\(item.first) → #\(item.last)"]
-        if item.last-item.first>1 {
-            let counts = track.reports.counts((item.first+1)...(item.last-1))
-            var between = [String]()
-            for (n,key) in [(counts.accepted,"used"),(counts.discarded,"skipped"),(counts.failed,"failed")] where n>0 {
-                between.append(String(format:t("review_"+key),n))
-            }
-            parts.append(String(format:t("review_span"),between.joined(separator:" · ")))
-        }
-        return parts.joined(separator:"  ·  ")
-    }
-
     var body: some View {
         let position = item.resolve(in:track)
         VStack(alignment:.leading,spacing:0) {
@@ -268,14 +286,14 @@ import PuntiviaLocation
             }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier(identifier)
             if expanded {
                 if let position {
-                    Text(evidence).font(UI.font(13,.medium)).foregroundColor(UI.color(.pvSub))
+                    Text(item.evidence(track.reports,t)).font(UI.font(13,.medium)).foregroundColor(UI.color(.pvSub))
                         .fixedSize(horizontal:false,vertical:true).padding(.bottom,12)
                         .accessibilityIdentifier("puntivia.reviewMarkSpan")
                     Button { if context.runtime.hasConsent { open(position) } } label: {
                         UI.primary(t("review_open"))
                     }.buttonStyle(InspectorPressStyle()).accessibilityIdentifier("puntivia.reviewMarkOpen")
                 }
-                InspectorMarkEditor(context:context,mark:item,existing:item,changed:changed).padding(.vertical,10)
+                InspectorMarkEditor(context:.init(context),mark:item,existing:item,changed:changed).padding(.vertical,10)
             }
         }.monospacedDigit()
     }

@@ -578,55 +578,84 @@ extension InspectorRecordingArchive {
         let created: Bool
     }
 
-    /// Name is user metadata, never an identity. Compare the entire retained prefix, including skipped reports.
-    func save(_ batch: InspectorSavedHistory.Batch, name: String,
-              stored: Int64 = Int64(Date().timeIntervalSince1970*1000), pin: Bool = false) throws -> SavedResult {
+    /// Name is user metadata. Compare all reports, including skipped ones, and the original run evidence.
+    private struct Snapshot {
+        let root, descriptor: Data
+        let batch: InspectorSavedHistory.Batch
+
+        init(_ batch: InspectorSavedHistory.Batch) throws {
+            guard batch.reports.count == batch.draft.summary.count else { throw InspectorHistoryDatabase.ReceiptsChanged() }
+            self.batch = batch
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = .sortedKeys
+            root = try encoder.encode(Root(record:batch.draft.record,events:batch.events,shared:batch.shared))
+            descriptor = try encoder.encode(batch.draft.summary)
+        }
+    }
+
+    func matching(_ batch: InspectorSavedHistory.Batch) throws -> UUID? {
         try attachHistory()
-        let row = batch.draft.record, summary = batch.draft.summary
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = .sortedKeys
-        let root = try encoder.encode(Root(record:row,events:batch.events,shared:batch.shared))
-        let descriptor = try encoder.encode(summary)
-        let count = batch.reports.count
-        guard count == summary.count else { throw InspectorHistoryDatabase.ReceiptsChanged() }
+        return try matching(Snapshot(batch))
+    }
+
+    private func matching(_ snapshot: Snapshot) throws -> UUID? {
+        let batch = snapshot.batch, row = batch.draft.record, count = batch.reports.count
+        let root = snapshot.root, descriptor = snapshot.descriptor
+        let candidates = try statement("SELECT id,root,summary FROM saved.files WHERE source=? AND entries=?",
+                                       [row.id,String(count)])
+        defer { sqlite3_finalize(candidates) }
+        while true {
+            let rc = sqlite3_step(candidates)
+            if rc == SQLITE_DONE { break }
+            guard rc == SQLITE_ROW else { throw failure(rc) }
+            let key = String(cString:sqlite3_column_text(candidates,0))
+            if try bytes(candidates,1) == root, try bytes(candidates,2) == descriptor,
+               try matches(key,batch.reports), let id = UUID(uuidString:key) {
+                return id
+            }
+        }
+        return nil
+    }
+
+    func save(_ batch: InspectorSavedHistory.Batch, name: String,
+              stored: Int64 = Int64(Date().timeIntervalSince1970*1000), pin: Bool = false,
+              mark: InspectorReviewMark? = nil) throws -> SavedResult {
+        try attachHistory()
+        if let mark {
+            guard let ids = batch.draft.evidence?.identities, mark.first > 0, mark.last >= mark.first,
+                  mark.last <= ids.count, ids[mark.first-1] == mark.startID, ids[mark.last-1] == mark.endID
+            else { throw InspectorHistoryDatabase.ReceiptsChanged() }
+        }
+        let snapshot = try Snapshot(batch)
+        let row = batch.draft.record, count = batch.reports.count
         try run("BEGIN IMMEDIATE")
         do {
-            let candidates = try statement("SELECT id,root,summary FROM saved.files WHERE source=? AND entries=?",
-                                           [row.id,String(count)])
-            defer { sqlite3_finalize(candidates) }
-            while true {
-                let rc = sqlite3_step(candidates)
-                if rc == SQLITE_DONE { break }
-                guard rc == SQLITE_ROW else { throw failure(rc) }
-                let key = String(cString:sqlite3_column_text(candidates,0))
-                if try bytes(candidates,1) == root, try bytes(candidates,2) == descriptor,
-                   try matches(key,batch.reports), let id = UUID(uuidString:key) {
-                    if pin { try addPin(id,recording:false) }
-                    try run("COMMIT")
-                    return .init(id:id,created:false)
+            let existing = try matching(snapshot)
+            let id = existing ?? UUID()
+            if existing == nil {
+                let section: InspectorSavedHistory.Section = row.isRequest ? .requests : .receipts
+                let insert = try statement("INSERT INTO saved.files VALUES(?,?,?,?,?,NULLIF(?,''),?,?,?)",
+                                           [id.uuidString,row.id,String(section.rawValue),String(row.receivedAtMs),
+                                            String(stored),
+                                            name.trimmingCharacters(in:.whitespacesAndNewlines),String(count)])
+                defer { sqlite3_finalize(insert) }
+                try bind(snapshot.descriptor,insert,8)
+                try bind(snapshot.root,insert,9)
+                try step(insert)
+                let q = try statement("INSERT INTO saved.receipts VALUES(?,?,?)",[id.uuidString])
+                defer { sqlite3_finalize(q) }
+                for (i,data) in batch.reports.enumerated() {
+                    sqlite3_reset(q)
+                    let rc = sqlite3_bind_int(q,2,Int32(i+1))
+                    guard rc == SQLITE_OK else { throw failure(rc) }
+                    try bind(data,q,3)
+                    try step(q)
                 }
             }
-            let id = UUID(), section: InspectorSavedHistory.Section = row.isRequest ? .requests : .receipts
-            let insert = try statement("INSERT INTO saved.files VALUES(?,?,?,?,?,NULLIF(?,''),?,?,?)",
-                                       [id.uuidString,row.id,String(section.rawValue),String(row.receivedAtMs),
-                                        String(stored),
-                                        name.trimmingCharacters(in:.whitespacesAndNewlines),String(count)])
-            defer { sqlite3_finalize(insert) }
-            try bind(descriptor,insert,8)
-            try bind(root,insert,9)
-            try step(insert)
-            let q = try statement("INSERT INTO saved.receipts VALUES(?,?,?)",[id.uuidString])
-            defer { sqlite3_finalize(q) }
-            for (i,data) in batch.reports.enumerated() {
-                sqlite3_reset(q)
-                let rc = sqlite3_bind_int(q,2,Int32(i+1))
-                guard rc == SQLITE_OK else { throw failure(rc) }
-                try bind(data,q,3)
-                try step(q)
-            }
             if pin { try addPin(id,recording:false) }
+            if let mark { try insertMark(.init(id:id,recording:false),mark,name:mark.name) }
             try run("COMMIT")
-            return .init(id:id,created:true)
+            return .init(id:id,created:existing == nil)
         } catch {
             if sqlite3_get_autocommit(db) == 0 { try run("ROLLBACK") }
             throw error
@@ -994,15 +1023,22 @@ extension InspectorRecordingArchive {
                 return
             }
             guard let title else { throw CocoaError(.fileNoSuchFile) }
-            try run("""
-                CREATE TABLE IF NOT EXISTS \(table)(
-                target TEXT NOT NULL,id TEXT PRIMARY KEY,reading TEXT NOT NULL,first INTEGER NOT NULL,last INTEGER NOT NULL,
-                start_id TEXT NOT NULL,end_id TEXT NOT NULL,frame INTEGER NOT NULL,name TEXT NOT NULL,
-                UNIQUE(target,first,last,reading,frame))
-                """)
-            try write("INSERT INTO \(table) VALUES(?,?,?,?,?,?,?,?,?)",
-                      [target.id.uuidString,mark.id.uuidString,mark.reading.rawValue,String(mark.first),
-                       String(mark.last),mark.startID,mark.endID,String(mark.frame ?? -1),title])
+            try insertMark(target,mark,name:title)
         }
+    }
+
+    /// Share the caller's transaction with a newly archived request.
+    private func insertMark(_ target: InspectorReviewMark.Target,_ mark: InspectorReviewMark,name: String) throws {
+        let table = (target.recording ? "main" : "saved")+".review_marks"
+        let title = name.trimmingCharacters(in:.whitespacesAndNewlines)
+        try run("""
+            CREATE TABLE IF NOT EXISTS \(table)(
+            target TEXT NOT NULL,id TEXT PRIMARY KEY,reading TEXT NOT NULL,first INTEGER NOT NULL,last INTEGER NOT NULL,
+            start_id TEXT NOT NULL,end_id TEXT NOT NULL,frame INTEGER NOT NULL,name TEXT NOT NULL,
+            UNIQUE(target,first,last,reading,frame))
+            """)
+        try write("INSERT INTO \(table) VALUES(?,?,?,?,?,?,?,?,?)",
+                  [target.id.uuidString,mark.id.uuidString,mark.reading.rawValue,String(mark.first),
+                   String(mark.last),mark.startID,mark.endID,String(mark.frame ?? -1),title])
     }
 }

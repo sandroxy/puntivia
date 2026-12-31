@@ -6,7 +6,6 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import com.sandrox.puntivia.location.Subscription;
-import java.util.ArrayList;
 import java.util.Locale;
 import java.util.function.Consumer;
 import static com.sandrox.puntivia.inspector.R.string.*;
@@ -107,20 +106,6 @@ final class InspectorMarkDirectory {
         line.setText(value);
         line.setFontFeatureSettings("tnum");
         return line;
-    }
-
-    private String evidence(InspectorReviewMark item) {
-        if(item.first==item.last) return u.s(pv_review_report)+" #"+item.first;
-        String text=u.s(pv_review_reports)+" #"+item.first+" → #"+item.last;
-        if(item.last-item.first>1) {
-            InspectorTrackReports.Counts counts=track.reports.counts(new InspectorTrackReports.Span(item.first+1,item.last-1));
-            ArrayList<String> between=new ArrayList<>(3);
-            if(counts.accepted>0) between.add(u.s(pv_review_used,counts.accepted));
-            if(counts.discarded>0) between.add(u.s(pv_review_skipped,counts.discarded));
-            if(counts.failed>0) between.add(u.s(pv_review_failed,counts.failed));
-            text+="  ·  "+u.s(pv_review_span,android.text.TextUtils.join(" · ",between));
-        }
-        return text;
     }
 
     private String value(InspectorTrackProfile.Focus focus) {
@@ -228,7 +213,7 @@ final class InspectorMarkDirectory {
             arrow.setImageResource(R.drawable.pv_up);
             if(position!=null) {
                 flow.unfold(true);
-                TextView text=label(evidence(item),13,u.sub,false);
+                TextView text=label(item.evidence(u,track.reports),13,u.sub,false);
                 text.setTag("puntivia.reviewMarkSpan");
                 text.setPadding(0,0,0,u.dp(12));
                 actions.addView(text);
