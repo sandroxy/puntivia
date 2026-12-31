@@ -5,6 +5,12 @@ import java.util.Collections;
 /** One reader owns filters, page and a stable snapshot while collection continues independently. */
 final class InspectorHistoryQuery {
     private final InspectorHistory source;
+    java.util.Map<String,InspectorHistoryDatabase.Record> openRequests=Collections.emptyMap();
+
+    InspectorRequestEvidence.Link link(InspectorHistoryDatabase.Record record) {
+        return new InspectorRequestEvidence.Link(scope(),page.reading==null ? openRequests : page.reading.openRequests(),
+                record.isRequest() ? null : record.id);
+    }
     final String task, taskTitle, request;
     final boolean persistent, requests, home;
     boolean byRequest;
@@ -28,14 +34,24 @@ final class InspectorHistoryQuery {
         private final InspectorHistoryDatabase.Page page;
         private final int offset;
         private final boolean byRequest;
-        private final String error, pageReadError;
+        private final String error, pageReadError, title;
+        private final java.util.Map<String,InspectorHistoryDatabase.Record> open;
         Position(InspectorHistoryQuery query) {
+            title=query.taskTitle;
+            open=query.openRequests;
             byRequest=query.byRequest;
             filter=query.scope();
             page=query.page;
             offset=query.offset;
             error=query.error;
             pageReadError=query.pageReadError;
+        }
+        InspectorHistoryQuery restore(InspectorHistory history) {
+            InspectorHistoryQuery query=history.reader(filter.task,title,filter.request,filter.requests);
+            query.openRequests=open;
+            restore(query);
+            if(filter.ceiling==null) history.read(query,filter,offset,false);
+            return query;
         }
         void restore(InspectorHistoryQuery query) {
             // Discard the new reader's initial unfiltered load. Its next poll checks for newer records.
@@ -59,7 +75,16 @@ final class InspectorHistoryQuery {
         source.activity(category,sourceFilter,outcome,done);
     }
     void filter(String value){apply(new InspectorHistoryFilter(value,sourceFilter,outcome,task,request,from,until,null,requests,range));}
-    void apply(InspectorHistoryFilter filter){source.read(this,filter.refreshed(System.currentTimeMillis()),0,false);}
+    void apply(InspectorHistoryFilter filter) {
+        InspectorHistoryFilter next=filter.refreshed(System.currentTimeMillis());
+        if(request!=null && ceiling!=null) {
+            // Editing a child list must not advance the parent request's reading boundary.
+            Long start=next.range!=null && next.range==range ? from : next.from;
+            next=new InspectorHistoryFilter(next.category,next.source,next.outcome,task,request,
+                    start,next.until,ceiling,false,next.range);
+        }
+        source.read(this,next,0,false);
+    }
     void focus(String kind,String reason,ObservationDistribution.Focus focus) {
         if (!loading && ceiling!=null) source.read(this,new InspectorHistoryFilter(kind,sourceFilter,reason,task,request,from,until,ceiling,requests,range,focus),0,false);
     }
@@ -71,7 +96,7 @@ final class InspectorHistoryQuery {
     }
     void repairOffset(){source.read(this,scope(),Math.max(0,filteredCount()-1)/50*50,false,requestOffset());}
     void reload(){if(ceiling==null||page.total()==0)refresh();else source.read(this,scope(),offset,false,requestOffset());}
-    void refresh(){apply(scope());}
+    void refresh(){source.read(this,scope().refreshed(System.currentTimeMillis()),0,false);}
     void poll(){if(visible&&!loading&&ceiling!=null)source.read(this,scope(),offset,true);}
     void clear(){if(task==null&&request==null)source.clear();}
     void accept(InspectorHistoryFilter filter,InspectorHistoryDatabase.Page value,int requestedOffset){

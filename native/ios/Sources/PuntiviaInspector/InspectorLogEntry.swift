@@ -29,7 +29,7 @@ private struct HistoryTimeAnchor: PreferenceKey {
                     .font(UI.font(13)).foregroundColor(UI.color(.pvSub)).lineLimit(2)
             }.frame(maxWidth: .infinity,alignment: .leading)
             if record.isRequest, let count = record.fields["deliveredCount"] {
-                Text(t("history_fixes") + " " + count).font(UI.numericSerif(14)).monospacedDigit()
+                Text(String(format:t("history_fixes"),count)).font(UI.numericSerif(14)).monospacedDigit()
                     .foregroundColor(UI.color(.pvSub))
             } else if !record.isRequest, let value = text.accuracy(record) {
                 Text(value).font(UI.numericSerif(17)).foregroundColor(ink).monospacedDigit()

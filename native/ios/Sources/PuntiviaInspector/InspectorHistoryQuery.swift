@@ -7,6 +7,12 @@ import SwiftUI
     let requests: Bool
     let home: Bool
     @Published var byRequest: Bool
+    var openRequests: [String:InspectorHistoryRecord] = [:]
+    func link(to record: InspectorHistoryRecord) -> InspectorHistoryLink {
+        InspectorHistoryLink(scope,open:page.reading?.directory.open ?? openRequests,
+                             anchor:record.isRequest ? nil : record.id)
+    }
+    func begin(_ filter: InspectorHistoryFilter) { load(filter,offset:0) }
     var persistent: Bool { source.persistent }
     @Published private(set) var page = InspectorHistoryDatabase.Page(records: [], counts: [:], bytes: 0)
     @Published private(set) var error: String?
@@ -53,7 +59,13 @@ import SwiftUI
         apply(f)
     }
     func apply(_ filter: InspectorHistoryFilter) {
-        load(filter.refreshed(at: Int64(Date().timeIntervalSince1970 * 1000)), offset: 0)
+        var next = filter.refreshed(at:Int64(Date().timeIntervalSince1970 * 1000))
+        if request != nil, let ceiling = scope.ceiling {
+            // Editing a child list must not advance the parent request's reading boundary.
+            next.ceiling = ceiling
+            if next.range != nil && next.range == scope.range { next.from = scope.from }
+        }
+        load(next,offset:0)
     }
     func focus(_ category: String?, reason: String?, selection: ObservationFocus?) {
         guard !loading, scope.ceiling != nil else { return }
@@ -78,7 +90,7 @@ import SwiftUI
         source.clear()
     }
     func reload() { if scope.ceiling == nil || page.total == 0 { refresh() } else { load(scope, offset: offset, requestOffset: page.reading?.offset ?? 0) } }
-    func refresh() { apply(scope) }
+    func refresh() { load(scope.refreshed(at:Int64(Date().timeIntervalSince1970 * 1000)),offset:0) }
     func poll() {
         guard visible, !loading, scope.ceiling != nil else { return }
         load(scope, offset: offset, metadataOnly: true)

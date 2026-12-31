@@ -7,6 +7,7 @@ import com.sandrox.puntivia.location.*;
 import java.io.File;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -61,12 +62,16 @@ final class InspectorHistory implements AutoCloseable {
         return query(task,title,null,false);
     }
     InspectorHistoryQuery query(String task,String title,String request,boolean requests) {
-        InspectorHistoryQuery query = new InspectorHistoryQuery(this, task, title,request,requests);
-        readers.removeIf(reader -> reader.get() == null);
-        readers.add(new java.lang.ref.WeakReference<>(query));
+        InspectorHistoryQuery query=reader(task,title,request,requests);
         // History home is constructed with the map. Defer its projection until the first visit.
         if (query.home) query.loading=false;
         else query.reload();
+        return query;
+    }
+    InspectorHistoryQuery reader(String task,String title,String request,boolean requests) {
+        InspectorHistoryQuery query = new InspectorHistoryQuery(this, task, title,request,requests);
+        readers.removeIf(reader -> reader.get() == null);
+        readers.add(new java.lang.ref.WeakReference<>(query));
         return query;
     }
     void clear() {
@@ -159,8 +164,12 @@ final class InspectorHistory implements AutoCloseable {
         lookup(db -> db.activity(category,source,outcome,System.currentTimeMillis()),done);
     }
 
-    void track(String request, java.util.function.BiConsumer<InspectorTrack,Exception> done) {
-        lookup(db -> db.track(request,System.currentTimeMillis()),done);
+    void evidence(InspectorHistoryDatabase.Record record, InspectorRequestEvidence.Link link,
+            java.util.function.BiConsumer<List<InspectorRequestEvidence>,Exception> done) {
+        lookup(db -> db.evidence(record,link,System.currentTimeMillis()),done);
+    }
+    void track(String request, Long ceiling, java.util.function.BiConsumer<InspectorTrack,Exception> done) {
+        lookup(db -> db.track(request,System.currentTimeMillis(),ceiling),done);
     }
 
     void observation(String id, java.util.function.BiConsumer<InspectorHistoryDatabase.Record,Exception> done) {

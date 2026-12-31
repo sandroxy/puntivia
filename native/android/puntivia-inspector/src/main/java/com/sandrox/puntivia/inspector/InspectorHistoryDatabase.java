@@ -232,6 +232,27 @@ final class InspectorHistoryDatabase implements AutoCloseable {
         return result;
     }
 
+    // Shared by the home page, request evidence and the scoped log.
+    private static void conditions(InspectorHistoryFilter filter,List<String> clauses,List<String> args) {
+        if(filter.task!=null&&!filter.requests){clauses.add("task=?");args.add(filter.task);}
+        if(filter.source!=null&&!filter.requests){clauses.add("source=?");args.add(filter.source);}
+        if(filter.request!=null&&!filter.requests){clauses.add("id IN (SELECT observation FROM observation_requests WHERE request=?)");args.add(filter.request);}
+        if(filter.from!=null){clauses.add("received>=?");args.add(filter.from.toString());}
+        if(filter.until!=null){clauses.add("received<?");args.add(filter.until.toString());}
+    }
+    private static void selection(InspectorHistoryFilter filter,List<String> clauses,List<String> args) {
+        if(filter.focus!=null && !filter.requests) {
+            if(filter.focus.source!=null){
+                if(filter.focus.source.isEmpty()) clauses.add("(source IS NULL OR source='')");
+                else { clauses.add("source=?");args.add(filter.focus.source); }
+            } else {
+                clauses.add("received>=? AND received<?");
+                args.add(Long.toString(filter.focus.from));args.add(Long.toString(filter.focus.until));
+            }
+        }
+        if(filter.outcome!=null&&!filter.requests){clauses.add("outcome=?");args.add(filter.outcome);}
+    }
+
     Page read(String category,int limit,int offset,long now) throws JSONException { return read(category,limit,offset,now,null); }
     Page read(String category,int limit,int offset,long now,String task) throws JSONException {
         return read(new InspectorHistoryFilter(category,null,null,task,null,null,null,null,false),limit,offset,now,false);
@@ -246,11 +267,7 @@ final class InspectorHistoryDatabase implements AutoCloseable {
         String table=filter.requests?"requests":"observations";
         long ceiling=filter.ceiling==null?android.database.DatabaseUtils.longForQuery(database,"SELECT COALESCE(MAX(rowid),0) FROM "+table,null):filter.ceiling;
         List<String> clauses=new ArrayList<>(),args=new ArrayList<>();
-        if(filter.task!=null&&!filter.requests){clauses.add("task=?");args.add(filter.task);}
-        if(filter.source!=null&&!filter.requests){clauses.add("source=?");args.add(filter.source);}
-        if(filter.request!=null&&!filter.requests){clauses.add("id IN (SELECT observation FROM observation_requests WHERE request=?)");args.add(filter.request);}
-        if(filter.from!=null){clauses.add("received>=?");args.add(filter.from.toString());}
-        if(filter.until!=null){clauses.add("received<?");args.add(filter.until.toString());}
+        conditions(filter,clauses,args);
         ObservationDistribution chart=null;
         boolean selectionExpired=false;
         if(!metadataOnly && !filter.requests && filter.request==null && filter.task==null) {
@@ -267,16 +284,7 @@ final class InspectorHistoryDatabase implements AutoCloseable {
             selectionExpired=overview.detail(filter.focus)==null;
             if(!selectionExpired)chart=overview;
         }
-        if(filter.focus!=null && !filter.requests) {
-            if(filter.focus.source!=null){
-                if(filter.focus.source.isEmpty()) clauses.add("(source IS NULL OR source='')");
-                else { clauses.add("source=?");args.add(filter.focus.source); }
-            } else {
-                clauses.add("received>=? AND received<?");
-                args.add(Long.toString(filter.focus.from));args.add(Long.toString(filter.focus.until));
-            }
-        }
-        if(filter.outcome!=null&&!filter.requests){clauses.add("outcome=?");args.add(filter.outcome);}
+        selection(filter,clauses,args);
         String scope=clauses.isEmpty()?"1":String.join(" AND ",clauses);
         String[] bindings=args.toArray(new String[0]);
         Map<String,Integer> totals=new LinkedHashMap<>(); long bytes=0,earliest=0,latest=0;
@@ -398,11 +406,64 @@ final class InspectorHistoryDatabase implements AutoCloseable {
         return reader.finish();
     }
 
+    List<InspectorRequestEvidence> evidence(Record record, InspectorRequestEvidence.Link link, long now) throws JSONException {
+        if(needsPruning(now)) transaction(()->prune(now));
+        expireJournal("requests",now);
+        InspectorHistoryFilter f=link.filter;
+        if(f.ceiling==null) {
+            long ceiling=android.database.DatabaseUtils.longForQuery(database,"SELECT COALESCE(MAX(rowid),0) FROM observations",null);
+            f=new InspectorHistoryFilter(f.category,f.source,f.outcome,f.task,null,f.from,f.until,ceiling,false,f.range,f.focus);
+            link=new InspectorRequestEvidence.Link(f,link.open,link.anchor);
+        }
+        List<Record> requests=new ArrayList<>();
+        if(record.isRequest()) requests.add(record);
+        else try(Cursor c=database.rawQuery("SELECT id,payload FROM requests WHERE id IN "
+                +"(SELECT request FROM observation_requests WHERE observation=?) ORDER BY received DESC,id DESC",
+                new String[]{record.id})) {
+            while(c.moveToNext()) {
+                Record open=link.open.get(c.getString(0));
+                requests.add(open==null ? Record.parse(c.getString(1)) : open);
+            }
+        }
+        List<String> terms=new ArrayList<>(), args=new ArrayList<>();
+        conditions(f,terms,args);
+        selection(f,terms,args);
+        if(f.category!=null) { terms.add("category=?"); args.add(f.category); }
+        String predicate=terms.isEmpty() ? "1" : String.join(" AND ",terms);
+        // A reverse lookup draws small distributions from indexed fields. Decode position data only for the open request.
+        String sql="SELECT o.received,o.category,o.id,("+predicate+")"+(record.isRequest() ? ",o.payload" : "")
+                +" FROM observations o JOIN observation_requests r ON r.observation=o.id"
+                +" WHERE r.request=? AND o.rowid<=? ORDER BY o.rowid";
+        String[] bindings=args.toArray(new String[args.size()+2]);
+        bindings[args.size()+1]=f.ceiling.toString();
+        String anchor=record.isRequest() ? link.anchor : record.id;
+        List<InspectorRequestEvidence> result=new ArrayList<>();
+        for(Record request:requests) {
+            bindings[args.size()]=request.id;
+            List<InspectorRequestEvidence.Receipt> receipts=new ArrayList<>();
+            List<InspectorTrack.Vertex> path=new ArrayList<>();
+            InspectorTrack.Reader reader=record.isRequest() ? new InspectorTrack.Reader(maxCount) : null;
+            try(Cursor c=database.rawQuery(sql,bindings)) {
+                while(c.moveToNext()) {
+                    receipts.add(new InspectorRequestEvidence.Receipt(c.getLong(0),c.getString(1),
+                            c.getInt(3)==1,c.getString(2).equals(anchor)));
+                    if(reader!=null) reader.append(Record.parse(c.getString(4)),path,false);
+                }
+            }
+            result.add(new InspectorRequestEvidence(request,link,receipts,
+                    reader==null ? null : new InspectorRequestReading.Card(request,reader,path)));
+        }
+        return result;
+    }
+
     InspectorTrack track(String request, long now) throws JSONException {
+        return track(request,now,null);
+    }
+    InspectorTrack track(String request, long now, Long ceiling) throws JSONException {
         InspectorTrack.Reader reader = new InspectorTrack.Reader(maxCount);
         try (Cursor rows = database.rawQuery("SELECT o.payload FROM observations o JOIN observation_requests r"
-                + " ON r.observation=o.id WHERE r.request=? AND o.received>=? ORDER BY o.rowid",
-                new String[]{request, Long.toString(now - ageMs)})) {
+                + " ON r.observation=o.id WHERE r.request=? AND o.received>=? AND o.rowid<=? ORDER BY o.rowid",
+                new String[]{request, Long.toString(now - ageMs),Long.toString(ceiling==null ? Long.MAX_VALUE : ceiling)})) {
             Record last = null;
             while (rows.moveToNext()) {
                 Record row = Record.parse(rows.getString(0));

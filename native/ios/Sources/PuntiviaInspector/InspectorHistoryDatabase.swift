@@ -237,6 +237,30 @@ final class InspectorHistoryDatabase {
             }
         }
     }
+    // Overview, request evidence and drill-down must agree even for unknown sources and sub-second intervals.
+    private func conditions(_ filter: InspectorHistoryFilter, includeSelection: Bool) -> ([String],[String]) {
+        var clauses = [String](), bindings = [String]()
+        if let task = filter.task, !filter.requests { clauses.append("task=?"); bindings.append(task) }
+        if let source = filter.source, !filter.requests { clauses.append("source=?"); bindings.append(source) }
+        if let request = filter.request, !filter.requests { clauses.append("id IN (SELECT observation FROM observation_requests WHERE request=?)"); bindings.append(request) }
+        if let from = filter.from { clauses.append("received>=?"); bindings.append(String(from)) }
+        if let until = filter.until { clauses.append("received<?"); bindings.append(String(until)) }
+
+        guard includeSelection else { return (clauses,bindings) }
+        if let focus = filter.focus, !filter.requests {
+            switch focus {
+            case .source(let key):
+                if key.isEmpty { clauses.append("(source IS NULL OR source='')") }
+                else { clauses.append("source=?"); bindings.append(key) }
+            case .interval(let from, let until):
+                clauses.append("received>=? AND received<?")
+                bindings += [String(from),String(until)]
+            }
+        }
+        if let outcome = filter.outcome, !filter.requests { clauses.append("outcome=?"); bindings.append(outcome) }
+        return (clauses,bindings)
+    }
+
     func read(category: String?, limit: Int, offset: Int = 0, now: Int64, task: String? = nil) throws -> Page {
         try read(filter: InspectorHistoryFilter(category: category, task: task), limit: limit, offset: offset, now: now)
     }
@@ -246,13 +270,7 @@ final class InspectorHistoryDatabase {
         if filter.requests || (requestOffset != nil && !metadataOnly) { try expireJournal("requests", now: now) }
         let table = filter.requests ? "requests" : "observations"
         let ceiling = try filter.ceiling ?? Int64(scalar("SELECT COALESCE(MAX(rowid),0) FROM \(table)"))
-        var clauses = [String](), bindings = [String]()
-        if let task = filter.task, !filter.requests { clauses.append("task=?"); bindings.append(task) }
-        if let source = filter.source, !filter.requests { clauses.append("source=?"); bindings.append(source) }
-        if let request = filter.request, !filter.requests { clauses.append("id IN (SELECT observation FROM observation_requests WHERE request=?)"); bindings.append(request) }
-        if let from = filter.from { clauses.append("received>=?"); bindings.append(String(from)) }
-        if let until = filter.until { clauses.append("received<?"); bindings.append(String(until)) }
-
+        var (clauses,bindings) = conditions(filter, includeSelection: false)
         func query(_ sql: String) throws -> OpaquePointer {
             let q = try statement(sql)
             for (index,value) in bindings.enumerated() { sqlite3_bind_text(q,Int32(index+1),value,-1,transient) }
@@ -280,17 +298,7 @@ final class InspectorHistoryDatabase {
             distribution=overview?.distribution.selecting(filter.focus)
             selectionExpired=distribution==nil && filter.focus != nil
         }
-        if let focus = filter.focus, !filter.requests {
-            switch focus {
-            case .source(let key):
-                if key.isEmpty { clauses.append("(source IS NULL OR source='')") }
-                else { clauses.append("source=?"); bindings.append(key) }
-            case .interval(let from, let until):
-                clauses.append("received>=? AND received<?")
-                bindings += [String(from),String(until)]
-            }
-        }
-        if let outcome = filter.outcome, !filter.requests { clauses.append("outcome=?"); bindings.append(outcome) }
+        (clauses,bindings) = conditions(filter, includeSelection: true)
         let scope = clauses.isEmpty ? "1" : clauses.joined(separator: " AND ")
         let summary = try query("SELECT category,COUNT(*),SUM(bytes),MIN(received),MAX(received) FROM \(table) WHERE \(scope) AND rowid<=\(ceiling) GROUP BY category")
         var counts = [String:Int](), bytes = 0, earliest: Int64 = 0, latest: Int64 = 0
@@ -554,14 +562,15 @@ final class InspectorHistoryDatabase {
         return try reader.finish()
     }
 
-    func track(request: String, now: Int64) throws -> InspectorTrack {
+    func track(request: String, now: Int64, ceiling: Int64? = nil) throws -> InspectorTrack {
         let query = try statement("""
             SELECT o.payload FROM observations o JOIN observation_requests r ON r.observation=o.id
-            WHERE r.request=? AND o.received>=? ORDER BY o.rowid
+            WHERE r.request=? AND o.received>=? AND o.rowid<=? ORDER BY o.rowid
             """)
         defer { sqlite3_finalize(query) }
         sqlite3_bind_text(query, 1, request, -1, transient)
         sqlite3_bind_int64(query, 2, now - limits.ageMs)
+        sqlite3_bind_int64(query, 3, ceiling ?? Int64.max)
         var reader = try InspectorTrack.Reader(capacity: limits.count)
         let decoder = JSONDecoder()
         var code = sqlite3_step(query)
@@ -596,5 +605,52 @@ final class InspectorHistoryDatabase {
         invalidateOverview()
         counts.removeAll(); retainedCount = 0; retainedBytes = 0; oldest = .max
         try execute("PRAGMA incremental_vacuum")
+    }
+}
+
+extension InspectorHistoryDatabase {
+    /// Read a single request or the exact requests captured on a receipt. Reverse links only need indexed fields.
+    func evidence(_ record: InspectorHistoryRecord, link: InspectorHistoryLink, now: Int64) throws -> [InspectorRequestEvidence] {
+        if needsPruning(now:now) { try transaction { try prune(now:now) } }
+        try expireJournal("requests",now:now)
+        let ceiling = try link.filter.ceiling ?? Int64(scalar("SELECT COALESCE(MAX(rowid),0) FROM observations"))
+        var frozen = link.filter
+        frozen.ceiling = ceiling
+        let context = InspectorHistoryLink(frozen,open:link.open,anchor:link.anchor)
+        var requests = [InspectorHistoryRecord]()
+        if record.isRequest {
+            requests.append(record)
+        } else {
+            try readRows("""
+                SELECT id,payload FROM requests WHERE id IN
+                (SELECT request FROM observation_requests WHERE observation=?)
+                ORDER BY received DESC,id DESC
+                """,[record.id]) { row in
+                let key = String(cString:sqlite3_column_text(row,0))
+                requests.append(try link.open[key] ?? decodeRecord(row,1))
+            }
+        }
+        var (terms,args) = conditions(frozen,includeSelection:true)
+        if let category = frozen.category { terms.append("category=?"); args.append(category) }
+        let predicate = terms.isEmpty ? "1" : terms.joined(separator:" AND ")
+        let fields = record.isRequest ? ",o.payload" : ""
+        let anchor = record.isRequest ? link.anchor : record.id
+        return try requests.map { request in
+            var receipts = [InspectorRequestEvidence.Receipt]()
+            var reader = try InspectorTrack.Reader(capacity:record.isRequest ? limits.count : 1)
+            var path = [InspectorTrack.Vertex]()
+            try readRows("""
+                SELECT o.received,o.category,o.id,( \(predicate) ) \(fields)
+                FROM observations o JOIN observation_requests r ON r.observation=o.id
+                WHERE r.request=? AND o.rowid<=? ORDER BY o.rowid
+                """,args+[request.id,String(ceiling)]) { row in
+                let id = String(cString:sqlite3_column_text(row,2))
+                receipts.append(.init(time:sqlite3_column_int64(row,0),kind:String(cString:sqlite3_column_text(row,1)),
+                                      match:sqlite3_column_int(row,3) == 1,anchor:id == anchor))
+                if record.isRequest { _ = try reader.append(decodeRecord(row,4),to:&path) }
+            }
+            return InspectorRequestEvidence(request,context,receipts:receipts,
+                card:record.isRequest ? .init(request,reader:reader,path:path) : nil)
+        }
     }
 }

@@ -54,10 +54,12 @@ private final class InspectorHistoryWorker: @unchecked Sendable {
         if runtime.hasConsent { runtime.requestHistory.forEach(capture); capture(runtime.recentDiagnostics) }
     }
     /// Independent readers share one connection, retention policy and observation subscription.
-    func query(task: String? = nil, title: String? = nil, request: String? = nil, requests: Bool = false) -> InspectorHistoryQuery {
+    func query(task: String? = nil, title: String? = nil, request: String? = nil, requests: Bool = false,
+               initial: InspectorHistoryFilter? = nil) -> InspectorHistoryQuery {
         let reader = InspectorHistoryQuery(source: self, task: task, title: title,request: request,requests: requests)
         readers.removeAll { $0.value == nil }
-        readers.append(Reader(value: reader)); reader.reload()
+        readers.append(Reader(value: reader))
+        if let initial { reader.begin(initial) } else { reader.reload() }
         return reader
     }
     func clear() {
@@ -120,11 +122,16 @@ private final class InspectorHistoryWorker: @unchecked Sendable {
         }
     }
 
-    func track(request: String, completion: @escaping (Result<InspectorTrack,Error>) -> Void) {
+    func evidence(_ record: InspectorHistoryRecord, link: InspectorHistoryLink,
+                  completion: @escaping (Result<[InspectorRequestEvidence],Error>) -> Void) {
+        readSnapshot({ try $0.evidence(record,link:link,now:$1) },completion)
+    }
+
+    func track(request: String, ceiling: Int64? = nil, completion: @escaping (Result<InspectorTrack,Error>) -> Void) {
         guard !closed else { return }
         let worker = worker
         worker.queue.async { [weak self] in
-            let result = Result { try worker.open().track(request: request, now: Self.now()) }
+            let result = Result { try worker.open().track(request: request, now: Self.now(), ceiling: ceiling) }
             DispatchQueue.main.async { guard let self, !self.closed else { return }; completion(result) }
         }
     }

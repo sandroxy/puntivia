@@ -128,7 +128,7 @@ import SwiftUI
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 3) {
                 if let reading = history.page.reading, let latest = reading.latest {
-                    Button { screen.openHistory(latest) } label: {
+                    Button { screen.openHistory(latest,link:history.link(to:latest)) } label: {
                         VStack(alignment:.leading,spacing:3) {
                             latestTitle(latest.receivedAtMs,narrowed:reading.narrowed)
                             Text(updateStatus).font(UI.font(12)).foregroundColor(UI.color(.pvSub))
@@ -166,7 +166,9 @@ import SwiftUI
                 .disabled(history.loading).accessibilityLabel(t("history_refresh"))
                 .accessibilityIdentifier("puntivia.historyRefresh")
         }
-        let summary = [HistoryCondition.summary(history.scope, t), selection]
+        let missingSource = history.request != nil && history.scope.focus == .source("") ? t("request_no_source") : ""
+        let task = history.task != nil && history.request != nil ? t("request_task_scope") : ""
+        let summary = [HistoryCondition.summary(history.scope, t), selection, missingSource, task]
             .filter { !$0.isEmpty }.joined(separator:"  ·  ")
         if !summary.isEmpty {
             HStack(spacing:8) {
@@ -212,7 +214,7 @@ import SwiftUI
                         UI.separator(inset: 0)
                     }.padding(.top, index == 0 ? 0 : 18).padding(.bottom, 8)
                 }
-                Button { screen.openHistory(record) } label: {
+                Button { screen.openHistory(record,link:history.link(to:record)) } label: {
                     let second = record.receivedAtMs / 1000
                     let sameSecond = previous.map { $0.receivedAtMs / 1000 == second } == true
                         || next.map { $0.receivedAtMs / 1000 == second } == true
@@ -235,7 +237,7 @@ import SwiftUI
     }
 }
 
-private enum HistoryCondition: Int, CaseIterable {
+enum HistoryCondition: Int, CaseIterable {
     case range, category, source, reason
 
     var title: String {
@@ -298,7 +300,7 @@ private enum HistoryCondition: Int, CaseIterable {
             if item == .range, let a = scope.from, let b = scope.until, a < b {
                 return InspectorHistoryActivity.Span(a,b).label
             }
-            if item == .range, scope.task == nil, scope.request == nil, !scope.requests,
+            if item == .range, !scope.requests,
                let from = scope.from, let range = scope.range, let duration = range.duration, duration <= 3_600_000 {
                 let times = InspectorHistoryActivity.date(from,"HH:mm:ss") + " – "
                     + InspectorHistoryActivity.date(from+duration,"HH:mm:ss")
@@ -363,7 +365,8 @@ private enum HistoryCondition: Int, CaseIterable {
                     UI.rule
                 }
                 if draft.focus != nil {
-                    let selected = history.page.distribution?.selectionLabel(t) ?? t("overview_range_expired")
+                    let selected = history.request != nil && draft.focus == .source("")
+                        ? t("request_no_source") : history.page.distribution?.selectionLabel(t) ?? t("overview_range_expired")
                     Button {
                         draft.focus = nil
                         expanded = nil

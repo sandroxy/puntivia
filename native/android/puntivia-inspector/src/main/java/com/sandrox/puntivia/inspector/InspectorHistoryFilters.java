@@ -44,25 +44,29 @@ final class InspectorHistoryFilters {
     private int expanded = -1;
 
     InspectorHistoryFilters(InspectorToolLayout layout, InspectorHistoryQuery query, String selectionLabel) {
-        this.selectionLabel = selectionLabel;
-        keepSelection = !selectionLabel.isEmpty() && query.selection != null;
+        this.selectionLabel = query.request!=null && query.selection!=null && "".equals(query.selection.source)
+                ? layout.u.s(pv_request_no_source) : selectionLabel;
+        keepSelection = !this.selectionLabel.isEmpty() && query.selection != null;
         this.layout = layout;
         this.query = query;
-        selection = indices(query);
-        if (query.home && query.from!=null && query.until!=null && query.from<query.until)
+        selection = indices(query.scope());
+        if (query.from!=null && query.until!=null && query.from<query.until)
             span=new Span(query.from,query.until);
     }
 
-    private static int[] indices(InspectorHistoryQuery query) {
+    private static int[] indices(InspectorHistoryFilter query) {
         return new int[] {
             query.range == null ? 0 : query.range.ordinal(),
             Math.max(0, Arrays.asList(VALUES[1]).indexOf(query.category)),
-            Math.max(0, Arrays.asList(VALUES[2]).indexOf(query.sourceFilter)),
+            Math.max(0, Arrays.asList(VALUES[2]).indexOf(query.source)),
             Math.max(0, Arrays.asList(VALUES[3]).indexOf(query.outcome))
         };
     }
 
     static String summary(InspectorViews ui, InspectorHistoryQuery query) {
+        return summary(ui,query.scope());
+    }
+    static String summary(InspectorViews ui, InspectorHistoryFilter query) {
         int[] indices = indices(query);
         List<String> labels = new ArrayList<>();
         if (query.from!=null && query.until!=null && query.from<query.until)
@@ -70,12 +74,14 @@ final class InspectorHistoryFilters {
         for (int i = 0; i < indices.length; i++) {
             if (indices[i] > 0) {
                 labels.add(ui.s(LABELS[i][indices[i]]));
-                if (i==0 && query.home && query.from!=null && query.range.duration>0 && query.range.duration<=3_600_000L) {
+                if (i==0 && !query.requests && query.from!=null && query.range.duration>0 && query.range.duration<=3_600_000L) {
                     labels.add(InspectorHistoryActivity.date(query.from,"HH:mm:ss")+" – "
                             +InspectorHistoryActivity.date(query.from+query.range.duration,"HH:mm:ss"));
                 }
             }
         }
+        if(query.request!=null && query.task!=null) labels.add(ui.s(pv_request_task_scope));
+        if(query.request!=null && query.focus!=null && "".equals(query.focus.source)) labels.add(ui.s(pv_request_no_source));
         return android.text.TextUtils.join("  ·  ", labels);
     }
 
@@ -130,7 +136,7 @@ final class InspectorHistoryFilters {
         }
         sheet.confirmAction(this::apply);
         sheet.show();
-        if(span!=null) openDates();
+        if(span!=null && calendar!=null) openDates();
     }
 
     private void shortcuts() {

@@ -64,6 +64,67 @@ public final class InspectorRequestEntryTest {
         }
     }
 
+    @Test public void linkedRequestsKeepBothBranchesAndTheTimeWindowOnNarrowScreens() throws Exception {
+        try (var lifecycle=Robolectric.buildActivity(Host.class); var db=new InspectorHistoryDatabase(null)) {
+            var map=new InspectorHistoryDatabase.Record("map",100000,"cancelled",
+                    Map.of("recordKind","request","origin","map","endedAtMs","160000"),Map.of(),Map.of());
+            var caller=new InspectorHistoryDatabase.Record("watch",125000,"cancelled",
+                    Map.of("recordKind","request","origin","caller","endedAtMs","147000"),Map.of(),Map.of());
+            db.saveRequests(Arrays.asList(map,caller),List.of(),160000);
+            var data=new ArrayList<InspectorHistoryDatabase.Record>();
+            for(int i=0;i<60;i++) {
+                var fields=Map.of("requestIDs",i>=25 && i<47 ? "map\nwatch" : "map","sequence",Integer.toString(i+1),
+                        "session","test","attempt","1","coordinateSystem","wgs84","latitude","1","longitude","1");
+                data.add(new InspectorHistoryDatabase.Record("s"+i,100000+i*1000L,
+                        i%3==0 ? "sampleOutOfOrder" : "fixAccepted",fields,Map.of(),Map.of()));
+            }
+            db.append(data,160000);
+            var window=new InspectorHistoryFilter(null,null,null,null,null,121000L,141000L,null,false);
+            var link=new InspectorRequestEvidence.Link(window,Map.of(),"s30");
+            var parents=db.evidence(data.get(30),link,160001);
+            var detail=db.evidence(map,link,160001).get(0);
+            Host host=lifecycle.get();
+            for(Locale language:new Locale[]{Locale.US,Locale.SIMPLIFIED_CHINESE}) for(boolean dark:new boolean[]{false,true}) {
+                Configuration traits=new Configuration(host.getResources().getConfiguration());
+                traits.setLocale(language);
+                traits.uiMode=(traits.uiMode & ~Configuration.UI_MODE_NIGHT_MASK)
+                        | (dark ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO);
+                traits.fontScale=1.3f;
+                Context context=host.createConfigurationContext(traits);
+                context.setTheme(android.R.style.Theme_Material_Light_NoActionBar);
+                InspectorViews ui=new InspectorViews(context,InspectorDisplay.swatch("gold",dark));
+                host.ui=ui;
+                InspectorTools tools=new InspectorTools(host,InspectorTools.Page.HISTORY,2);
+                var slot=ui.column();
+                var face=new InspectorRequestContext(tools,new InspectorToolLayout(ui,slot),new InspectorHistoryText(host));
+                face.parents(slot,data.get(30),parents);
+                face.request(slot,detail,false);
+                slot.measure(View.MeasureSpec.makeMeasureSpec(ui.dp(272),View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+                slot.layout(0,0,slot.getMeasuredWidth(),slot.getMeasuredHeight());
+                for(String tag:List.of("historyParent.map","historyParent.watch","historyRequestMatches","historyRequestSamples")) {
+                    View action=slot.findViewWithTag("puntivia."+tag);
+                    assertTrue(tag,action.isClickable() && action.getHeight()>=ui.dp(44));
+                    assertTrue(tag,action.getRight()<=slot.getWidth());
+                }
+                assertEquals("20",((TextView)slot.findViewWithTag("puntivia.historyRequestMatchesCount")).getText().toString());
+                assertEquals("60",((TextView)slot.findViewWithTag("puntivia.historyRequestSamplesCount")).getText().toString());
+                Bitmap image=Bitmap.createBitmap(slot.getWidth(),slot.getHeight(),Bitmap.Config.ARGB_8888);
+                image.eraseColor(ui.surface);
+                slot.draw(new Canvas(image));
+                String directory=System.getenv("PUNTIVIA_REVIEW_DIR");
+                if(directory!=null) {
+                    String name="links-"+language+(dark ? "-dark" : "-light")+".png";
+                    try(var out=new java.io.FileOutputStream(new java.io.File(directory,name))) {
+                        image.compress(Bitmap.CompressFormat.PNG,100,out);
+                    }
+                }
+                image.recycle();
+                ui.dockSurface.close();
+            }
+        }
+    }
+
     @Test public void dateRailKeepsShortIntervalsAndFullDaysReachableOnNarrowScreens() {
         long day=InspectorHistoryFilter.Range.TODAY.start(1_765_789_000_000L);
         long start=day+48_000_000;

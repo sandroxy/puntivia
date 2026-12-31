@@ -6,6 +6,10 @@ import SwiftUI
     unowned let screen: InspectorToolsScreen
     let record: InspectorHistoryRecord
     @State private var mapProblem: LocationProblem?
+    @State private var relations: [InspectorRequestEvidence]?
+    @State private var reading = false
+    @State private var readError: String?
+    private var accepted: Bool { record.category == "accepted" }
     private var t: InspectorText { screen.t }
     private var text: InspectorHistoryText { .init(t: t) }
     private var fields: [String: String] { record.fields }
@@ -23,8 +27,9 @@ import SwiftUI
                 Text(text.status(record)).font(record.isRequest ? UI.font(23, .semibold) : Font(InspectorStyle.display(30, chinese: t.usesChineseLabels))).accessibilityIdentifier("puntivia.historyDetail")
                 Text(text.date(record.receivedAtMs, precise: true)).font(UI.font(13)).monospacedDigit().foregroundColor(
                     UI.color(.pvSub))
-            }.padding(.bottom, 14)
+            }.padding(.bottom, 14).onAppear(perform:loadEvidence)
             if record.isRequest { request } else { observation }
+
             configuration
             rawFields(
                 t("history_raw_snapshot"),
@@ -36,11 +41,53 @@ import SwiftUI
             }
         }
     }
+    private func loadEvidence() {
+        guard !reading, relations == nil, screen.owner.runtime.hasConsent else { return }
+        readError = nil
+        reading = true
+        screen.owner.history.evidence(record,link:screen.historyLink) { [weak screen] result in
+            guard let screen, screen.owner.runtime.hasConsent else { return }
+            reading = false
+            switch result {
+            case .success(let value): relations = value
+            case .failure(let error): readError = InspectorHistory.describe(error)
+            }
+        }
+    }
+    @ViewBuilder private var evidence: some View {
+        if let relations {
+            if record.isRequest, let detail = relations.first {
+                InspectorRequestContext(t:t,evidence:detail,animate:true) { matching in
+                    screen.openRequestHistory(detail,matching:matching)
+                }
+            } else if !record.isRequest {
+                InspectorReceiptParents(t:t,record:record,parents:relations,
+                    canReturn:{ screen.historyParent($0) != nil }) { parent in
+                    screen.openHistory(parent.request,link:parent.link)
+                }
+            }
+        } else if let readError {
+            note(t("history_storage_failed")+" · "+readError,error:true)
+            Button(t("history_refresh"),action:loadEvidence).frame(minHeight:44)
+        } else {
+            note(t("history_loading"))
+        }
+    }
     @ViewBuilder private var observation: some View {
         if record.category != "accepted" {
             UI.row(t("history_reason"), hint: text.reason(record)).toolPanel().padding(.bottom, 12)
         }
         if fields["snapshotVersion"] == nil { note(t("history_legacy_hint")) }
+        if !accepted { times }
+        if record.category == "error" { evidence }
+        position
+        if record.category != "error" { evidence }
+        UI.section(t("history_observations"))
+        facts(observationFacts)
+        if fields["provider.mockProbability"] != nil { note(t("location_risk_hint")) }
+        if accepted { times }
+    }
+    @ViewBuilder private var position: some View {
         UI.section(t("history_position"))
         VStack(spacing: 0) {
             if let address = fields["address"], !address.isEmpty {
@@ -84,9 +131,8 @@ import SwiftUI
             }
         }.modifier(InspectorPositionSurface(hasPoint: point != nil))
         if let mapProblem { note(t("history_map_unavailable") + " · " + t.problem(mapProblem), error: true) }
-        UI.section(t("history_observations"))
-        facts(observationFacts)
-        if fields["provider.mockProbability"] != nil { note(t("location_risk_hint")) }
+    }
+    @ViewBuilder private var times: some View {
         UI.section(t("history_times"))
         facts(
             [
@@ -139,6 +185,10 @@ import SwiftUI
     }
     @ViewBuilder private var request: some View {
         if text.interrupted(record) { note(t("history_interrupted_hint")) }
+        evidence
+        if fields["profile"] == "watch", let current = relations?.first {
+            InspectorTrackReview(screen:screen,request:record.id,ceiling:current.link.filter.ceiling).id(record.id)
+        }
         UI.section(t("history_request_state"))
         facts([
             ("configuration_scope", t(fields["profile"] == "single" ? "profile_once" : "profile_watch")),
@@ -147,21 +197,14 @@ import SwiftUI
                 "history_first_fix",
                 fields["deliveredCount"] == "0" ? t("history_no_accepted") : time(fields["firstAcceptedAtMs"])
             ),
-            ("history_request_end", time(fields["endedAtMs"])),
+            ("history_request_end", fields["endedAtMs"] == nil && !text.interrupted(record)
+                && ["waiting","active"].contains(record.outcome) ? t("request_ongoing") : time(fields["endedAtMs"])),
             ("history_callbacks_count", fields["callbackCount"] ?? t("history_not_recorded")),
             ("history_delivered_count", fields["deliveredCount"] ?? t("history_not_recorded")),
         ])
         if let code = fields["errorCode"] {
             note(t.eventName(code) + (fields["nativeCode"].map { " · " + $0 } ?? ""), error: true)
         }
-        Button {
-            screen.openRequestHistory(record)
-        } label: {
-            UI.row(t("history_request_samples"), icon: "chevron")
-        }
-        .buttonStyle(InspectorRowStyle()).toolPanel().padding(.top, 12).accessibilityIdentifier(
-            "puntivia.historyRequestSamples")
-        if fields["profile"] == "watch" { InspectorTrackReview(screen: screen, request: record.id).id(record.id) }
         UI.section(t("history_events"))
         InspectorHistoryEventList(
             screen: screen, attempts: Set((fields["attemptKeys"] ?? "").split(separator: "\n").map(String.init)))

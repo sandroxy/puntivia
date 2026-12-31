@@ -87,6 +87,7 @@ final class InspectorRequestReading {
     final Record latest;
     private final Directory directory;
     private final long retention;
+    Map<String,Record> openRequests() { return directory.open; }
     int revision() { return directory.revision; }
 
     InspectorRequestReading(SQLiteDatabase db, InspectorHistoryFilter f, String predicate, String[] bindings,

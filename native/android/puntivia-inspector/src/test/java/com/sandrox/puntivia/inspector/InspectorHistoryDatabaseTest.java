@@ -528,6 +528,38 @@ public final class InspectorHistoryDatabaseTest {
             assertEquals(3,card.retained);
             assertEquals(2,card.accepted);
             assertEquals(Integer.valueOf(1),focused.reading.matches.get("r1"));
+            InspectorRequestEvidence.Link link=new InspectorRequestEvidence.Link(selected,page.reading.openRequests(),"sample2");
+            List<InspectorRequestEvidence> parents=db.evidence(reports.get(1),link,105);
+            assertEquals(2,parents.size());
+            assertEquals("r2",parents.get(0).request.id);
+            assertEquals("r1",parents.get(1).request.id);
+            assertEquals("active",parents.get(1).request.outcome);
+            assertEquals(1,parents.get(0).total.count());
+            assertEquals(3,parents.get(1).total.count());
+            for(InspectorRequestEvidence parent:parents) assertEquals(101,parent.anchorTime);
+            InspectorRequestEvidence detail=db.evidence(card.request,link,105).get(0);
+            assertEquals("discarded",detail.anchorKind);
+            assertEquals(Long.valueOf(101),parents.get(0).onlyTime);
+            assertTrue(detail.hasDistribution());
+            var single=new InspectorRequestEvidence(card.request,link,
+                    Collections.singletonList(new InspectorRequestEvidence.Receipt(101,"discarded",true,true)),null);
+            assertFalse(single.hasDistribution());
+            assertEquals(Long.valueOf(101),single.onlyTime);
+            assertEquals(3,detail.card.retained);
+            assertEquals(1,detail.hits.count());
+            assertEquals(1,detail.hits.skipped);
+            assertEquals(1,Arrays.stream(detail.matches).mapToInt(bin->bin.count()).sum());
+            assertEquals(Collections.singletonList("sample2"),ids(db.read(link.reports("r1",true),50,0,105,false)));
+            assertEquals(3,db.read(link.reports("r1",false),50,0,105,false).total());
+            assertEquals(3,db.track("r1",105,page.ceiling).retained);
+            assertTrue(db.evidence(reports.get(3),link,105).isEmpty());
+            assertEquals(0,db.evidence(directory.get(2),link,105).get(0).total.count());
+            InspectorHistoryFilter segment=new InspectorHistoryFilter(null,null,null,null,null,101L,104L,page.ceiling,
+                    false,null,new ObservationDistribution.Focus(100L,102L));
+            InspectorRequestEvidence.Link period=new InspectorRequestEvidence.Link(segment,Collections.emptyMap(),null);
+            assertEquals(1,db.evidence(card.request,period,105).get(0).hits.count());
+            assertEquals(Collections.singletonList("sample2"),ids(db.read(period.reports("r1",true),50,0,105,false)));
+
             InspectorHistoryFilter resume = new InspectorHistoryFilter(null,null,null,null,null,null,null,page.ceiling,false);
             InspectorHistoryDatabase.Page next = db.read(resume,2,2,105,false,2,focused.reading);
             assertEquals("unlinked",next.reading.latest.id);

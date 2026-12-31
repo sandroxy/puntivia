@@ -177,7 +177,7 @@ import SwiftUI
 
 /// A single receipt is located within its known lifetime. Multiple receipts share a clock;
 /// used and unused samples grow on opposite sides, with no interpolation across empty bins.
-private struct RequestSignal: View {
+struct RequestSignal: View {
     let card: InspectorRequestReading.Card
     let compact: Bool
     let from, until: Int64?

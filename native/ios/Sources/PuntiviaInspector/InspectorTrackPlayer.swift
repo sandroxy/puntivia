@@ -4,6 +4,7 @@ import PuntiviaLocation
 @MainActor struct InspectorTrackReview: View {
     unowned let screen: InspectorToolsScreen
     let request: String
+    var ceiling: Int64?
 
     @State private var token: UUID?
     @State private var hint: String?
@@ -41,7 +42,7 @@ import PuntiviaLocation
         hint = nil
         unplayable = nil
         DispatchQueue.main.asyncAfter(deadline: .now()+0.18) { if token == id { loading = true } }
-        screen.owner.history.track(request: request) { [weak screen] result in
+        screen.owner.history.track(request: request, ceiling: ceiling) { [weak screen] result in
             guard token == id else { return }
             token = nil
             loading = false

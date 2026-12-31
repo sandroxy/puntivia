@@ -16,8 +16,16 @@ final class InspectorHistoryPage {
     private Reader current;
     private InspectorViews renderedUI;
     private boolean renderedConsent;
-    private InspectorHistoryDatabase.Record selected;
-    InspectorHistoryDatabase.Record selectedRequest;
+    static final class Visit {
+        final InspectorHistoryDatabase.Record record;
+        final InspectorRequestEvidence.Link link;
+        List<InspectorRequestEvidence> evidence;
+        Visit(InspectorHistoryDatabase.Record record, InspectorRequestEvidence.Link link) {
+            this.record=record;
+            this.link=link;
+        }
+    }
+    Visit visit;
     InspectorHistoryPage(PuntiviaInspectorActivity host,InspectorTools tools,InspectorToolLayout layout){
         this.host=host;this.tools=tools;this.layout=layout;text=new InspectorHistoryText(host);detail=new InspectorHistoryDetail(host,tools,layout);
     }
@@ -27,8 +35,10 @@ final class InspectorHistoryPage {
         suspend();
         renderedConsent=host.runtime.hasConsent();
         if(!renderedConsent){layout.note(s(pv_history_consent));layout.button(layout.page,pv_grant,"historyGrant",0,host::accessAction,false);return;}
-        if(tools.page==InspectorTools.Page.HISTORY_RECORD){detail.show(selected);return;}
-        if(tools.page==InspectorTools.Page.HISTORY_REQUEST){detail.show(selectedRequest);return;}
+        if(tools.page==InspectorTools.Page.HISTORY_RECORD || tools.page==InspectorTools.Page.HISTORY_REQUEST){
+            detail.show(visit);
+            return;
+        }
         if(tools.page==InspectorTools.Page.HISTORY_EVENTS){detail.events(layout.page,null);return;}
         InspectorHistoryQuery query=tools.historyQuery();
         if(query.task==null&&query.request==null){
@@ -64,9 +74,8 @@ final class InspectorHistoryPage {
         if(renderedConsent!=host.runtime.hasConsent()){tools.replace(tools.page);return;}
         if(current!=null && (tools.page==InspectorTools.Page.HISTORY || tools.page==InspectorTools.Page.BACKGROUND_RECORDS || tools.page==InspectorTools.Page.HISTORY_DIAGNOSTICS))current.update();
     }
-    private void open(InspectorHistoryDatabase.Record record){
-        if(record.isRequest()){selectedRequest=record;tools.open(InspectorTools.Page.HISTORY_REQUEST);}
-        else{selected=record;tools.open(InspectorTools.Page.HISTORY_RECORD);}
+    private void open(InspectorHistoryDatabase.Record record) {
+        if(current!=null) tools.openHistory(record,current.query.link(record));
     }
     private void manage(InspectorHistoryQuery query){
         InspectorSheet sheet=new InspectorSheet(layout.u,s(pv_history_manage));
@@ -314,7 +323,7 @@ final class InspectorHistoryPage {
             String time = text.readingTime(r.receivedAtMs, sameSecond);
             String delivered = r.fields.get("deliveredCount");
             String reading = !r.isRequest() ? text.accuracy(r)
-                    : delivered == null ? null : s(pv_history_fixes) + " " + delivered;
+                    : delivered == null ? null : String.format(s(pv_history_fixes),delivered);
             body.bind(r,first,last,time,text.status(r),text.summary(r),reading);
         }
     }

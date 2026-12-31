@@ -15,18 +15,57 @@ final class InspectorHistoryDetail {
     private final InspectorHistoryText text;
     InspectorHistoryDetail(PuntiviaInspectorActivity h,InspectorTools t,InspectorToolLayout l){host=h;tools=t;layout=l;text=new InspectorHistoryText(h);}
     private String s(int id){return layout.u.s(id);}
-    void show(InspectorHistoryDatabase.Record r){
+    void show(InspectorHistoryPage.Visit visit) {
+        InspectorHistoryDatabase.Record r=visit==null ? null : visit.record;
         if(r==null){note(s(pv_history_not_recorded));return;}
         TextView title = r.isRequest() ? layout.text(text.status(r),23,layout.u.ink,true) : InspectorOptics.title(layout.u,text.status(r),30);title.setTag("puntivia.historyDetail");layout.page.addView(title);layout.gap(layout.page,6);layout.note(text.date(r.receivedAtMs,true));layout.gap(layout.page,14);
-        if(r.isRequest())request(r);else observation(r);
+        if(r.isRequest())request(r,visit);else observation(r,visit);
         configuration(r);
         Map<String,String> raw=new TreeMap<>(r.fields);raw.put("outcome",r.outcome);raw.put("recordID",r.id);rawFields(s(pv_history_raw_snapshot),raw,null);
         Map<String,String> extras=host.history.extras(r.id);if(!extras.isEmpty())rawFields(s(pv_history_transient_extras),extras,s(pv_history_extras_hint));
     }
-    private void observation(InspectorHistoryDatabase.Record r){
+    private void links(InspectorHistoryPage.Visit visit) {
+        LinearLayout slot=layout.u.column();
+        layout.page.addView(slot);
+        if(visit.evidence!=null) render(slot,visit,false);
+        else load(slot,visit);
+    }
+    private void load(LinearLayout slot,InspectorHistoryPage.Visit visit) {
+        slot.removeAllViews();
+        slot.addView(layout.text(s(pv_history_loading),13,layout.u.sub,false));
+        host.history.evidence(visit.record,visit.link,(evidence,error)->{
+            if(slot.getParent()!=layout.page || !host.runtime.hasConsent())return;
+            slot.removeAllViews();
+            if(error!=null) {
+                layout.row(slot,"historyEvidenceRetry",s(pv_history_refresh),
+                        s(pv_history_storage_failed)+" · "+InspectorHistory.describe(error),R.drawable.pv_refresh,()->load(slot,visit));
+                return;
+            }
+            visit.evidence=evidence;
+            render(slot,visit,true);
+        });
+    }
+    private void render(LinearLayout slot,InspectorHistoryPage.Visit visit,boolean animate) {
+        InspectorRequestContext context=new InspectorRequestContext(tools,layout,text);
+        if(!visit.record.isRequest()) { context.parents(slot,visit.record,visit.evidence); return; }
+        InspectorRequestEvidence evidence=visit.evidence.get(0);
+        context.request(slot,evidence,animate);
+        if("watch".equals(visit.record.fields.get("profile"))) {
+            layout.gap(slot,12);
+            InspectorToolLayout.Row row=layout.row(layout.panel(slot),"trackReview",s(pv_track_review),"",R.drawable.pv_chevron,null);
+            LinearLayout reports=layout.u.column();
+            slot.addView(reports);
+            layout.tap(row.view,"trackReview",()->review(row,evidence,reports));
+        }
+    }
+
+    private void observation(InspectorHistoryDatabase.Record r, InspectorHistoryPage.Visit visit){
+        boolean accepted=r.category().equals("accepted");
         Map<String,String> f=r.fields;
         if(!r.category().equals("accepted")){layout.row(layout.panel(),"historyReason",s(pv_history_reason),text.reason(r),0,null);layout.gap(layout.page,12);}
         if(!f.containsKey("snapshotVersion"))note(s(pv_history_legacy_hint));
+        if(!accepted) times(r);
+        if(r.category().equals("error")) links(visit);
         layout.section(pv_history_position);LinearLayout position=layout.panel();
         String address=f.get("address");if(address!=null&&!address.isEmpty())layout.row(position,"historyAddress",address,"",0,null);
         String point=f.containsKey("latitude")&&f.containsKey("longitude")?f.get("longitude")+","+f.get("latitude"):null;
@@ -42,6 +81,7 @@ final class InspectorHistoryDetail {
                 try{host.showHistory(r);}catch(LocationProblem error){host.notification.show(layout.surface.navigation,InspectorNotification.Kind.ERROR,s(pv_history_map_unavailable)+" · "+host.fmt.problem(error));}
             });
         }
+        if(!r.category().equals("error")) links(visit);
         layout.section(pv_history_observations);LinearLayout measures=layout.panel();fact(measures,pv_history_accuracy,text.accuracy(r)==null?s(pv_field_absent):text.accuracy(r));fact(measures,pv_source,text.source(f.get("source")));
         String permission=f.getOrDefault("permission","").toLowerCase(Locale.ROOT);fact(measures,pv_history_permission,s(permission.equals("precise")?pv_precise:permission.equals("approximate")||permission.equals("reduced")?pv_approx:permission.equals("denied")?pv_denied:pv_field_absent));
         String[] keys={"altitudeMeters","speedMetersPerSecond","courseDegrees","satellites"},units={" m"," m/s","°",""};int[] labels={pv_altitude,pv_speed,pv_course,pv_satellites};
@@ -51,36 +91,36 @@ final class InspectorHistoryDetail {
         if(f.containsKey("provider.mockGnssProbability")){fact(measures,pv_location_mock_risk,f.get("provider.mockGnssProbability"));note(s(pv_location_risk_hint));}
         if(f.containsKey("floor"))fact(measures,pv_floor,f.get("floor"));
         if(f.containsKey("environment")&&!f.get("environment").equals("unknown"))fact(measures,pv_environment,s(f.get("environment").equals("indoor")?pv_indoor:f.get("environment").equals("outdoor")?pv_outdoor:pv_undetermined));
+        if(accepted) times(r);
+    }
+    private void times(InspectorHistoryDatabase.Record r) {
+        Map<String,String> f=r.fields;
         layout.section(pv_history_times);LinearLayout times=layout.panel();fact(times,pv_history_sampled,time(f.get("sampledAtMs")));
         if(f.containsKey("provider.networkTime")) fact(times,pv_history_network_time,f.get("provider.networkTime"));
         fact(times,pv_history_received,text.date(r.receivedAtMs,true));
         if(f.containsKey("sampledAtMs")){fact(times,pv_history_delta,String.format(Locale.getDefault(),"%.3f s",(r.receivedAtMs-Long.parseLong(f.get("sampledAtMs")))/1000.0));note(s(pv_history_delta_hint));}
     }
-    private void request(InspectorHistoryDatabase.Record r){
+    private void request(InspectorHistoryDatabase.Record r,InspectorHistoryPage.Visit visit){
         if(text.interrupted(r))note(s(pv_history_interrupted_hint));
+        links(visit);
         layout.section(pv_history_request_state);LinearLayout status=layout.panel();Map<String,String> f=r.fields;
         fact(status,pv_configuration_scope,s("single".equals(f.get("profile"))?pv_profile_once:pv_profile_watch));
-        fact(status,pv_history_request_start,time(f.get("startedAtMs")));fact(status,pv_history_first_fix,"0".equals(f.get("deliveredCount"))?s(pv_history_no_accepted):time(f.get("firstAcceptedAtMs")));fact(status,pv_history_request_end,time(f.get("endedAtMs")));
+        fact(status,pv_history_request_start,time(f.get("startedAtMs")));fact(status,pv_history_first_fix,"0".equals(f.get("deliveredCount"))?s(pv_history_no_accepted):time(f.get("firstAcceptedAtMs")));
+        boolean ongoing=!f.containsKey("endedAtMs") && !text.interrupted(r)
+                && ("waiting".equals(r.outcome) || "active".equals(r.outcome));
+        fact(status,pv_history_request_end,ongoing ? s(pv_request_ongoing) : time(f.get("endedAtMs")));
         fact(status,pv_history_callbacks_count,f.getOrDefault("callbackCount",s(pv_history_not_recorded)));fact(status,pv_history_delivered_count,f.getOrDefault("deliveredCount",s(pv_history_not_recorded)));
         if(f.containsKey("errorCode"))note(host.fmt.eventName(f.get("errorCode"))+(f.containsKey("nativeCode")?" · "+f.get("nativeCode"):""));
-        layout.gap(layout.page,12);layout.row(layout.panel(),"historyRequestSamples",s(pv_history_request_samples),"",R.drawable.pv_chevron,()->tools.openRequestHistory(r));
-        if ("watch".equals(f.get("profile"))) {
-            layout.gap(layout.page,12);
-            InspectorToolLayout.Row row = layout.row(layout.panel(),"trackReview",s(pv_track_review),"",R.drawable.pv_chevron,null);
-            LinearLayout reports = layout.u.column();
-            layout.page.addView(reports);
-            layout.tap(row.view,"trackReview",() -> review(row,r.id,reports));
-        }
         layout.section(pv_history_events);events(layout.page,new HashSet<>(Arrays.asList(f.getOrDefault("attemptKeys","").split("\n"))));
     }
-    private void review(InspectorToolLayout.Row row, String request, LinearLayout reports) {
+    private void review(InspectorToolLayout.Row row, InspectorRequestEvidence evidence, LinearLayout reports) {
         reports.removeAllViews();
         if (!row.view.isClickable() || !host.runtime.hasConsent() || host.trackPlayer != null) return;
         row.view.setClickable(false);
         row.hint("");
         Runnable loading = () -> row.status(s(pv_history_loading));
         row.view.postDelayed(loading,180);
-        host.history.track(request,(track,error) -> {
+        host.history.track(evidence.request.id,evidence.link.filter.ceiling,(track,error) -> {
             row.view.removeCallbacks(loading);
             row.view.setClickable(true);
             row.status("");

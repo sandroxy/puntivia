@@ -36,6 +36,7 @@ final class ToolUpdates: ObservableObject {}
   var queryPreset = ""
   var geometry: InspectorDrawing.Shape?
   var historyRecord: InspectorHistoryRecord?
+  var historyLink = InspectorHistoryLink(InspectorHistoryFilter())
   var backgroundID: String?
   var taskHistory: InspectorHistoryQuery?
   let backToMap: Bool
@@ -138,16 +139,31 @@ final class ToolUpdates: ObservableObject {}
     next.selectionTitle = title; next.placeSelection = choose
     navigationController?.pushViewController(next, animated: true)
   }
-  func openHistory(_ record: InspectorHistoryRecord) {
+  func historyParent(_ id: String) -> InspectorToolsScreen? {
+    navigationController?.viewControllers.compactMap { $0 as? InspectorToolsScreen }
+        .first { $0.historyRecord?.id == id }
+  }
+  func openHistory(_ record: InspectorHistoryRecord, link: InspectorHistoryLink) {
+    guard owner.runtime.hasConsent else { return }
+    if record.isRequest, let parent = historyParent(record.id) {
+      navigationController?.popToViewController(parent, animated:true)
+      return
+    }
     let next = InspectorToolsScreen(owner: owner, page: .historyRecord)
     next.historyRecord = record
-    if record.isRequest { next.selectionTitle = t("history_diagnostics") }
+    next.historyLink = link
+    next.selectionTitle = t(record.isRequest ? "request_detail" : "receipt_detail")
     navigationController?.pushViewController(next, animated: true)
   }
-  func openRequestHistory(_ record: InspectorHistoryRecord) {
+  func openRequestHistory(_ evidence: InspectorRequestEvidence, matching: Bool) {
+    guard owner.runtime.hasConsent else { return }
     let next = InspectorToolsScreen(owner: owner, page: .backgroundRecords)
+    let filter = evidence.link.reports(for:evidence.id,matching:matching)
+    let text = InspectorHistoryText(t:t)
     next.selectionTitle = t("history_request_samples")
-    next.taskHistory = owner.history.query(title: t("history_request_samples") + " · " + t.time(record.receivedAtMs), request: record.id)
+    let title = text.summary(evidence.request) + " · " + text.date(evidence.request.receivedAtMs,precise:true)
+    next.taskHistory = owner.history.query(task:filter.task,title:title,request:evidence.id,initial:filter)
+    next.taskHistory?.openRequests = evidence.link.open
     navigationController?.pushViewController(next, animated: true)
   }
   func openBackgroundDetail(_ run: InspectorBackgroundTask.Run) {

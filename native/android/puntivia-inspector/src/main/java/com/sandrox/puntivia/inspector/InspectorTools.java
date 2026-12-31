@@ -103,9 +103,58 @@ final class InspectorTools {
     InspectorHistoryQuery historyQuery() {
         return page == Page.BACKGROUND_RECORDS ? taskHistory : page == Page.HISTORY_DIAGNOSTICS ? host.history.requests() : host.history.all;
     }
-    void openRequestHistory(InspectorHistoryDatabase.Record record) {
-        taskHistory = host.history.query(null, s(pv_history_request_samples) + " · " + host.fmt.clock(record.receivedAtMs), record.id, false);
-        positions.remove(Page.BACKGROUND_RECORDS);
+    // Page alone does not identify a reader: adjacent requests can share a receipt.
+    private static final class HistoryStep {
+        final InspectorHistoryPage.Visit visit;
+        final InspectorHistoryQuery.Position list;
+        final InspectorToolSurface.ReadingPosition position;
+        HistoryStep(InspectorTools tools) {
+            boolean records=tools.page==Page.BACKGROUND_RECORDS;
+            list=records ? new InspectorHistoryQuery.Position(tools.taskHistory) : null;
+            visit=records ? null : tools.historyPage.visit;
+            position=tools.layout.surface.position();
+        }
+        void restore(InspectorTools tools, Page page) {
+            tools.historyPage.visit=visit;
+            if(list!=null) tools.taskHistory=list.restore(tools.host.history);
+            tools.positions.put(page,position);
+        }
+    }
+    private final TreeMap<Integer,HistoryStep> historySteps=new TreeMap<>();
+    private void rememberHistoryStep() {
+        if(page==Page.HISTORY_REQUEST || page==Page.HISTORY_RECORD || page==Page.BACKGROUND_RECORDS)
+            historySteps.put(path.size(),new HistoryStep(this));
+    }
+    private Integer historyParent(String id) {
+        for(Map.Entry<Integer,HistoryStep> entry:historySteps.entrySet()) {
+            InspectorHistoryPage.Visit visit=entry.getValue().visit;
+            if(visit!=null && visit.record.id.equals(id)) return entry.getKey();
+        }
+        return null;
+    }
+    boolean hasHistoryParent(String id) { return historyParent(id)!=null; }
+    void openHistory(InspectorHistoryDatabase.Record record, InspectorRequestEvidence.Link link) {
+        if(!host.runtime.hasConsent()) return;
+        Integer target=record.isRequest() ? historyParent(record.id) : null;
+        if(target!=null) {
+            while(path.size()>target+1) path.removeLast();
+            historySteps.tailMap(target,false).clear();
+            back();
+            return;
+        }
+        rememberHistoryStep();
+        historyPage.visit=new InspectorHistoryPage.Visit(record,link);
+        open(record.isRequest()?Page.HISTORY_REQUEST:Page.HISTORY_RECORD);
+    }
+    void openRequestHistory(InspectorRequestEvidence evidence, boolean matching) {
+        if(!host.runtime.hasConsent()) return;
+        rememberHistoryStep();
+        InspectorHistoryFilter f=evidence.link.reports(evidence.request.id,matching);
+        InspectorHistoryText text=new InspectorHistoryText(host);
+        String title=text.summary(evidence.request)+" · "+text.date(evidence.request.receivedAtMs,true);
+        taskHistory=host.history.reader(f.task,title,f.request,false);
+        taskHistory.openRequests=evidence.link.open;
+        host.history.read(taskHistory,f,0,false);
         open(Page.BACKGROUND_RECORDS);
     }
     private InspectorBackgroundDetail backgroundDetail;
@@ -251,6 +300,8 @@ final class InspectorTools {
         }
         boolean fromMap = page == Page.NEARBY;
         Page parent = path.removeLast();
+        HistoryStep step=historySteps.remove(path.size());
+        if(step!=null) step.restore(this,parent);
         navigate(parent, false);
         if (backToMap && (path.isEmpty() || fromMap)) {
             backToMap = false;
@@ -259,6 +310,8 @@ final class InspectorTools {
     }
     void home() {
         path.clear();
+        historySteps.clear();
+        historyPage.visit=null;
         positions.clear();
         backToMap = false;
         navigate(rootPage, false);
@@ -428,13 +481,15 @@ final class InspectorTools {
     }
     boolean atRoot() { return path.isEmpty(); }
     static final class RequestPath {
-        private final InspectorHistoryDatabase.Record request;
+        private final InspectorHistoryPage.Visit request;
+        private final TreeMap<Integer,HistoryStep> steps;
         private final Deque<Page> path;
         private final EnumMap<Page,InspectorToolSurface.ReadingPosition> positions;
         private final InspectorHistoryQuery.Position history, requests;
         RequestPath(InspectorTools tools) {
             tools.rememberScroll();
-            request=tools.historyPage.selectedRequest;
+            request=tools.historyPage.visit;
+            steps=new TreeMap<>(tools.historySteps);
             path=new ArrayDeque<>(tools.path);
             positions=new EnumMap<>(tools.positions);
             history=new InspectorHistoryQuery.Position(tools.host.history.all);
@@ -443,7 +498,9 @@ final class InspectorTools {
         void restore(InspectorTools tools) {
             history.restore(tools.host.history.all);
             requests.restore(tools.host.history.requests());
-            tools.historyPage.selectedRequest=request;
+            tools.historyPage.visit=request;
+            tools.historySteps.clear();
+            tools.historySteps.putAll(steps);
             tools.path.clear();
             tools.path.addAll(path);
             tools.positions.clear();
@@ -513,8 +570,8 @@ final class InspectorTools {
             : page == Page.HISTORY             ? pv_history
             : page == Page.HISTORY_DIAGNOSTICS ? pv_history_diagnostics
             : page == Page.HISTORY_EVENTS      ? pv_history_events
-            : page == Page.HISTORY_REQUEST     ? pv_history_diagnostics
-            : page == Page.HISTORY_RECORD      ? pv_history_record
+            : page == Page.HISTORY_REQUEST     ? pv_request_detail
+            : page == Page.HISTORY_RECORD      ? pv_receipt_detail
             : page == Page.APPLICATION         ? pv_application
             : page == Page.ACCESS              ? pv_access_tab
             : page == Page.HOME                ? pv_tools

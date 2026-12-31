@@ -108,6 +108,38 @@ final class InspectorAtlasLayoutTests: XCTestCase {
     }
 
     @available(iOS 16, *)
+    @MainActor func testSharedReportLinksAndRequestWindowOnNarrowScreens() throws {
+        let db = try InspectorHistoryDatabase(url:nil)
+        let map = InspectorHistoryRecord(id:"map",receivedAtMs:100000,outcome:"cancelled",
+            fields:["recordKind":"request","origin":"map","endedAtMs":"160000"],arguments:[:],actual:[:])
+        let caller = InspectorHistoryRecord(id:"watch",receivedAtMs:125000,outcome:"cancelled",
+            fields:["recordKind":"request","origin":"caller","endedAtMs":"147000"],arguments:[:],actual:[:])
+        try db.saveRequests([map,caller],events:[],now:160000)
+        var data = [InspectorHistoryRecord]()
+        for i in 0..<60 {
+            let fields = ["requestIDs":(25..<47).contains(i) ? "map\nwatch" : "map","sequence":String(i+1),
+                "session":"test","attempt":"1","coordinateSystem":"wgs84","latitude":"1","longitude":"1"]
+            data.append(.init(id:"s"+String(i),receivedAtMs:100000+Int64(i)*1000,
+                outcome:i%3 == 0 ? "sampleOutOfOrder" : "fixAccepted",fields:fields,arguments:[:],actual:[:]))
+        }
+        try db.append(data,now:160000)
+        let link = InspectorHistoryLink(.init(from:121000,until:141000),anchor:"s30")
+        let parents = try db.evidence(data[30],link:link,now:160001)
+        let detail = try XCTUnwrap(db.evidence(map,link:link,now:160001).first)
+        XCTAssertEqual(parents.count,2)
+        XCTAssertEqual(detail.total.count,60)
+        XCTAssertEqual(detail.hits.count,20)
+        for language in ["zh-Hans","en"] {
+            let t = InspectorText(locale:Locale(identifier:language))
+            let reading = VStack(alignment:.leading,spacing:12) {
+                InspectorReceiptParents(t:t,record:data[30],parents:parents,canReturn:{ $0 == "watch" }) { _ in }
+                InspectorRequestContext(t:t,evidence:detail,animate:false) { _ in }
+            }
+            for dark in [true,false] { try render(reading,width:320,dark:dark,name:"links",t:t) }
+        }
+    }
+
+    @available(iOS 16, *)
     @MainActor func testRequestRowsFitPreciseTimesAndLongCounts() throws {
         let request = InspectorHistoryRecord(id:"r", receivedAtMs:1000, outcome:"completed",
             fields:["recordKind":"request","endedAtMs":"386100000","callbackCount":"10000"],arguments:[:],actual:[:])
