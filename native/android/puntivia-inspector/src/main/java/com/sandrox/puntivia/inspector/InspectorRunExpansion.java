@@ -55,7 +55,9 @@ final class InspectorRunExpansion implements View.OnAttachStateChangeListener {
             parent.getDrawingRect(bounds);
             scroll.offsetDescendantRectToMyCoords(parent,bounds);
             startY=lastY=scroll.getScrollY();
-            targetY=Math.max(0,bounds.top-scroll.getChildAt(0).getPaddingTop());
+            // Journal brackets have their own inset. A second inset exposes the bottom of the preceding date.
+            targetY=parent instanceof InspectorRunBracket ? bounds.top
+                    : Math.max(0,bounds.top-scroll.getChildAt(0).getPaddingTop());
             origin=progress;
         }
         if(Build.VERSION.SDK_INT>=26 && !ValueAnimator.areAnimatorsEnabled()) {
@@ -73,6 +75,8 @@ final class InspectorRunExpansion implements View.OnAttachStateChangeListener {
         progress=amount;
         boolean done=amount==(expanded ? 1 : 0);
         arrow.setRotation(-180*amount);
+        if(content.getParent() instanceof InspectorRunBracket)
+            ((InspectorRunBracket)content.getParent()).progress(amount);
         if(axis!=null) axis.fold(1-amount);
         content.setVisibility(done && !expanded ? View.GONE : View.VISIBLE);
         content.setAlpha(Math.min(1,amount*2));

@@ -192,12 +192,13 @@ final class InspectorHistory implements AutoCloseable {
 
     void runs(InspectorHistoryDatabase.Record request,Map<String,InspectorHistoryDatabase.Record> open,
               java.util.function.BiConsumer<List<InspectorServiceRun>,Exception> done) {
+        if(journalScheduled) { main.removeCallbacks(flushJournal); flushJournal(); }
         lookup(db -> db.runs(request,open,System.currentTimeMillis()),done);
     }
 
-    void events(String attempt,java.util.function.BiConsumer<java.util.List<InspectorHistoryDatabase.Record>,Exception> done){
-        worker.execute(()->{try{if(database==null)database=new InspectorHistoryDatabase(file);java.util.List<InspectorHistoryDatabase.Record> result=database.events(attempt,System.currentTimeMillis());main.post(()->{if(!closed)done.accept(result,null);});}
-            catch(Exception error){main.post(()->{if(!closed)done.accept(null,error);});}});
+    void journal(java.util.function.BiConsumer<InspectorEventJournal,Exception> done) {
+        if(journalScheduled) { main.removeCallbacks(flushJournal); flushJournal(); }
+        lookup(db -> db.journal(System.currentTimeMillis()),done);
     }
     private interface Work {
         void run(InspectorHistoryDatabase database) throws Exception;

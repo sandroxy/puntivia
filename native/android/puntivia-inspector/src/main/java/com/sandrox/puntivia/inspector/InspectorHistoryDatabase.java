@@ -516,6 +516,15 @@ final class InspectorHistoryDatabase implements AutoCloseable {
         return InspectorServiceRun.group(request,peers,log);
     }
 
+    InspectorEventJournal journal(long now) throws JSONException {
+        expireJournal("requests",now);
+        List<Record> requests=new ArrayList<>();
+        try(Cursor rows=database.rawQuery("SELECT payload FROM requests",null)) {
+            while(rows.moveToNext()) requests.add(Record.parse(rows.getString(0)));
+        }
+        return new InspectorEventJournal(events(null,now),requests,now,ageMs);
+    }
+
     List<Record> events(String attemptKey,long now) throws JSONException {
         expireJournal("request_events",now);
         List<Record> result=new ArrayList<>();

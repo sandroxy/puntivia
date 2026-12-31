@@ -17,7 +17,7 @@ final class InspectorHistoryDates extends LinearLayout {
     private final InspectorToolLayout layout;
     private final InspectorViews ui;
     private final InspectorHistoryActivity activity;
-    private final boolean filtered;
+    private final boolean filtered, journal;
     private final Consumer<Span> change;
     private final List<LinearLayout> days=new ArrayList<>();
     private final List<InspectorHistoryRail> signals=new ArrayList<>();
@@ -33,7 +33,13 @@ final class InspectorHistoryDates extends LinearLayout {
 
     InspectorHistoryDates(InspectorToolLayout layout, InspectorHistoryActivity activity, boolean filtered,
                           Span selected, Consumer<Span> change) {
+        this(layout,activity,filtered,selected,change,false);
+    }
+
+    InspectorHistoryDates(InspectorToolLayout layout, InspectorHistoryActivity activity, boolean filtered,
+                          Span selected, Consumer<Span> change, boolean journal) {
         super(layout.u.context);
+        this.journal=journal;
         this.ui=layout.u;
         this.layout=layout;
         this.activity=activity;
@@ -92,7 +98,7 @@ final class InspectorHistoryDates extends LinearLayout {
         LinearLayout hours=ui.row();
         layout.flexible(header,hours);
         axis(hours,null);
-        TextView totals=layout.text(ui.s(pv_history_day_reports),11,ui.sub,true);
+        TextView totals=layout.text(ui.s(journal ? pv_journal_event_unit : pv_history_day_reports),11,ui.sub,true);
         totals.setGravity(Gravity.END);
         header.addView(totals,layout.lp(50,-2));
         long low=Long.MAX_VALUE,high=Long.MIN_VALUE;
@@ -103,7 +109,7 @@ final class InspectorHistoryDates extends LinearLayout {
                 high=Math.max(high,day.bounds.until);
             }
         }
-        TextView note=layout.text(ui.s(pv_history_dates_hint),12,ui.sub,false);
+        TextView note=layout.text(ui.s(journal ? pv_journal_range_hint : pv_history_dates_hint),12,ui.sub,false);
         layout.pad(note,0,10);
         addView(note);
         if(filtered) {
@@ -209,7 +215,7 @@ final class InspectorHistoryDates extends LinearLayout {
         // InsetDrawable also reports padding. Only inset the fill and ripple, never the row contents.
         row.setPadding(0,0,0,0);
         layout.tap(row,"historyDay."+i,()->choose(day));
-        row.setContentDescription(title+" "+ui.s(pv_history_span_total,day.requests,day.reports));
+        row.setContentDescription(title+" "+ui.s(journal ? pv_journal_span : pv_history_span_total,day.requests,day.reports));
     }
     private void choose(Strip day) {
         Span next=day.bounds;
@@ -260,7 +266,7 @@ final class InspectorHistoryDates extends LinearLayout {
         across.setBackground(ui.shape(tint(ui.accent,extending ? 36 : 0),10,false));
         rail.select(strip,selected);
         Count result=activity.count(selected);
-        count.setText(result.reports+result.requests>0 ? ui.s(pv_history_span_total,result.requests,result.reports)
+        count.setText(result.reports+result.requests>0 ? ui.s(journal ? pv_journal_span : pv_history_span_total,result.requests,result.reports)
                 : ui.s(filtered ? pv_history_span_nomatch : pv_history_span_empty));
         hint.setVisibility(extending || selected.from<activity.earliest ? VISIBLE : GONE);
         hint.setText(ui.s(extending ? pv_history_span_other : pv_history_span_cut));

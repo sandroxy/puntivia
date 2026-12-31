@@ -224,6 +224,69 @@ public final class InspectorHistoryDatabaseTest {
             assertEquals(60,database.track("a:request:1",101).retained);
         }
     }
+    @Test public void journalKeepsAttemptsIntactAcrossPagesAndNeverJoinsIndependentFailures() throws Exception {
+        try(var db=new InspectorHistoryDatabase(new File(directory.newFolder(),"history.sqlite"))) {
+            var a=record("a:request:1",100,"cancelled",Map.of("recordKind","request","session","a","attemptKeys","a:1\na:2"));
+            var b=record("a:request:2",120,"failed",Map.of("recordKind","request","session","a","attemptKeys","a:1","callbackCount","0"));
+            var events=new ArrayList<InspectorHistoryDatabase.Record>();
+            Map<String,String> key=Map.of("attemptKey","a:1","attempt","1");
+            events.add(record("start",100,"initializing",key));
+            for(int i=0;i<52;i++) events.add(record("retry"+i,130+i,"recoveryRequest",key));
+            events.add(record("timeout",200,"firstFixTimeout",Map.of("attemptKey","a:1","attempt","1","failure","true","nativeCode","506")));
+            events.add(record("restart",240,"recoveryRestart",key));
+            events.add(record("stop",240,"providerStopped",key));
+            events.add(record("again",250,"initializing",Map.of("attemptKey","a:2","attempt","2")));
+            events.add(record("stale",300,"watchStale",Map.of("attemptKey","b:1","attempt","1")));
+            for(int i=0;i<2;i++) events.add(record("geo"+i,301+i,"mapAuthentication",
+                    Map.of("attemptKey","a:0","attempt","0","nativeCode","1506","failure","true")));
+            db.saveRequests(List.of(a,b),events,310);
+            var journal=db.journal(320);
+            var f=new InspectorEventJournal.Filter();
+            var all=journal.select(f,e->e.outcome);
+            assertEquals(5,all.groups.size());
+            assertEquals(2,all.independent);
+            assertEquals(3,all.failures);
+            assertNull(InspectorServiceRun.eventKey(record("bad",100,"initializing",Map.of("attemptKey","a:1","attempt","2"))));
+            assertEquals(60,all.events.size());
+            assertTrue(all.groups.get(2).entry.run.requests.isEmpty());
+            var run=all.groups.get(4).entry.run;
+            assertEquals(56,run.events.size());
+            assertEquals(-1,run.current);
+            assertTrue(run.simultaneous(55));
+            assertEquals("restart",run.events.get(54).id);
+            assertEquals(2,run.requests.size());
+            assertEquals(all.groupByEvent.get("start"),all.groupByEvent.get("stop"));
+            f.kind=InspectorEventJournal.Kind.SHARED;
+            assertEquals(1,journal.select(f,e->e.outcome).groups.size());
+            f.kind=InspectorEventJournal.Kind.RETRY;
+            assertEquals(53,journal.select(f,e->e.outcome).events.size());
+            f.kind=InspectorEventJournal.Kind.INCOMPLETE;
+            assertEquals(2,journal.select(f,e->e.outcome).groups.size());
+            f.kind=InspectorEventJournal.Kind.STALE;
+            assertEquals(1,journal.select(f,e->e.outcome).events.size());
+            f.kind=InspectorEventJournal.Kind.FAILURE;
+            f.search="506";
+            var found=journal.select(f,e->e.outcome);
+            assertEquals(1,found.events.size());
+            assertEquals(56,found.groups.get(0).entry.events.size());
+            f.kind=InspectorEventJournal.Kind.ALL;
+            f.search="FiRsTFiX";
+            assertEquals("timeout",journal.select(f,e->e.outcome).events.get(0).id);
+            f.search="";
+            f.dates=new InspectorHistoryActivity.Span(190,200);
+            var gap=journal.select(f,e->e.outcome);
+            assertEquals(1,gap.groups.size());
+            assertTrue(gap.events.isEmpty());
+            assertEquals(1,journal.activity.count(f.dates).requests);
+            f.kind=InspectorEventJournal.Kind.FAILURE;
+            assertTrue(journal.select(f,e->e.outcome).groups.isEmpty());
+            f.dates=new InspectorHistoryActivity.Span(200,240);
+            assertEquals(1,journal.select(f,e->e.outcome).events.size());
+            assertTrue(db.journal(800000000).entries.isEmpty());
+            assertEquals(5,journal.entries.size());
+        }
+    }
+
     @Test public void serviceEventsBelongToTheExactRunAcrossSharedAndRestartedRequests() throws Exception {
         try (var db = new InspectorHistoryDatabase(new File(directory.newFolder(),"history.sqlite"))) {
             var current = record("a:request:2",125,"completed",Map.of("recordKind","request","session","a",

@@ -525,6 +525,71 @@ final class InspectorHistoryDatabaseTests: XCTestCase {
         XCTAssertEqual(filtered.records.map(\.id),["b"])
         XCTAssertTrue(try db.read(filter:InspectorHistoryFilter(request:"missing"),now:103).records.isEmpty)
     }
+    func testJournalKeepsRunsWholeAndSeparatesIndependentEventsFromSharedRequests() throws {
+        let db = try InspectorHistoryDatabase(url:nil)
+        let a = record("a:request:1",time:100,outcome:"cancelled",fields:["recordKind":"request","session":"a","attemptKeys":"a:1\na:2"])
+        let b = record("a:request:2",time:120,outcome:"failed",fields:["recordKind":"request","session":"a","attemptKeys":"a:1","callbackCount":"0"])
+        let key = ["attemptKey":"a:1","attempt":"1"]
+        var events = [record("start",time:100,outcome:"checkingPermission",fields:key)]
+        for i in 0..<52 { events.append(record("retry\(i)",time:130+Int64(i),outcome:"singleRetry",fields:key)) }
+        events.append(record("timeout",time:200,outcome:"firstFixTimeout",fields:["attemptKey":"a:1","attempt":"1","failure":"true","nativeCode":"506"]))
+        events.append(record("stop",time:240,outcome:"providerStopped",fields:key))
+        events.append(record("cancel",time:240,outcome:"requestCancelled",fields:key))
+        events.append(record("again",time:250,outcome:"checkingPermission",fields:["attemptKey":"a:2","attempt":"2"]))
+        events.append(record("stale",time:300,outcome:"watchStale",fields:["attemptKey":"b:1","attempt":"1"]))
+        for i in 0..<2 {
+            events.append(record("map\(i)",time:301+Int64(i),outcome:"mapAuthentication",
+                fields:["attemptKey":"a:0","attempt":"0","nativeCode":"1506","failure":"true"]))
+        }
+        try db.saveRequests([a,b],events:events,now:310)
+        let journal = try db.journal(now:320)
+        var f = InspectorEventJournal.Filter()
+        func select() -> InspectorEventJournal.Selection { journal.select(f) { $0.outcome } }
+        let all = select()
+        XCTAssertEqual(all.groups.count,5)
+        XCTAssertEqual(all.independent,2)
+        XCTAssertEqual(all.failures,3)
+        XCTAssertNil(InspectorServiceRun.eventKey(record("bad",time:100,outcome:"checkingPermission",
+                                                         fields:["attemptKey":"a:1","attempt":"2"])))
+        XCTAssertEqual(all.events.count,60)
+        XCTAssertEqual(all.groups[2].entry.run?.requests.count,0)
+        let run = try XCTUnwrap(all.groups.last?.entry.run)
+        XCTAssertEqual(run.events.count,56)
+        XCTAssertEqual(run.current,-1)
+        XCTAssertTrue(run.simultaneous(55))
+        XCTAssertEqual(run.events[54].id,"cancel")
+        XCTAssertEqual(run.requests.count,2)
+        XCTAssertEqual(all.groupByEvent["start"],all.groupByEvent["stop"])
+        f.kind = .shared
+        XCTAssertEqual(select().groups.count,1)
+        f.kind = .retry
+        XCTAssertEqual(select().events.count,52)
+        f.kind = .incomplete
+        XCTAssertEqual(select().groups.count,2)
+        f.kind = .stale
+        XCTAssertEqual(select().events.count,1)
+        f.kind = .failure
+        f.search = "506"
+        XCTAssertEqual(select().events.count,1)
+        XCTAssertEqual(select().groups.first?.entry.events.count,56)
+        f.kind = .all
+        f.search = "FiRsTFiX"
+        XCTAssertEqual(select().events.first?.id,"timeout")
+        f.search = ""
+        f.time.from = 190
+        f.time.until = 200
+        XCTAssertEqual(select().groups.count,1)
+        XCTAssertTrue(select().events.isEmpty)
+        XCTAssertEqual(journal.activity.count(.init(190,200)).requests,1)
+        f.kind = .failure
+        XCTAssertTrue(select().groups.isEmpty)
+        f.time.from = 200
+        f.time.until = 240
+        XCTAssertEqual(select().events.count,1)
+        XCTAssertTrue(try db.journal(now:800000000).entries.isEmpty)
+        XCTAssertEqual(journal.entries.count,5)
+    }
+
     func testServiceEventsStayWithTheirExactRunAcrossSharedAndRestartedRequests() throws {
         let db = try InspectorHistoryDatabase(url:nil)
         let current = record("a:request:2",time:125,outcome:"completed",fields:["recordKind":"request","session":"a",

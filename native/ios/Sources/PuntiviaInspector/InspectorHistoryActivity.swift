@@ -67,7 +67,7 @@ struct InspectorHistoryActivity {
         var reports = 0, requests = 0
         func bin(_ time: Int64) -> Int { min(bins-1,Int(bounds.fraction(time)*Double(bins))) }
     }
-    private var runs = [(start:Int64,last:Int64)]()
+    private var runs = [(start:Int64,last:Int64)?]()
     private var indices = [String:Int]()
     private var times = [Int64]()
     private var links = [[Int]]()
@@ -86,6 +86,11 @@ struct InspectorHistoryActivity {
             ?? (r.fields["session"] == InspectorHistory.session ? captured : start)
         indices[r.id] = runs.count
         runs.append((start,max(start,last)))
+    }
+    mutating func service(_ run: InspectorServiceRun) {
+        indices[run.id] = runs.count
+        if let a = run.start, let b = run.stop, b > a { runs.append((a,b)) }
+        else { runs.append(nil) }
     }
     mutating func receipt(_ time: Int64, requests: String?) {
         times.append(time)
@@ -129,6 +134,10 @@ struct InspectorHistoryActivity {
         }
         var requests = 0
         for (i,r) in runs.enumerated() {
+            guard let r else {
+                if hits[i] { requests += 1 }
+                continue
+            }
             let intersects = r.start < span.until && r.last >= span.from
             if hits[i] || (!byReport && intersects) {
                 requests += 1

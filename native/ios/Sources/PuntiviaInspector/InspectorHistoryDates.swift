@@ -8,6 +8,7 @@ import SwiftUI
     let t: InspectorText
     let activity: Activity
     @Binding var draft: InspectorHistoryFilter
+    var journal = false
     @State private var extending = false
     @State private var editing: Bool?
     @State private var calendarBounds: Span?
@@ -29,13 +30,13 @@ import SwiftUI
                 Text(t("history_dates_title")).font(UI.font(12,.semibold)).foregroundColor(UI.color(.pvSub))
                     .frame(width:108,alignment:.leading)
                 axis(nil)
-                Text(t("history_day_reports")).font(UI.font(11,.medium)).foregroundColor(UI.color(.pvSub))
+                Text(t(journal ? "journal_event_unit" : "history_day_reports")).font(UI.font(11,.medium)).foregroundColor(UI.color(.pvSub))
                     .lineLimit(1).minimumScaleFactor(0.75).frame(width:50,alignment:.trailing)
             }.padding(.top,12).padding(.bottom,3)
             ForEach(Array(activity.days.enumerated()), id:\.element.id) { index,day in
                 dayRow(day,index)
             }
-            Text(t("history_dates_hint")).font(UI.font(12)).foregroundColor(UI.color(.pvSub))
+            Text(t(journal ? "journal_range_hint" : "history_dates_hint")).font(UI.font(12)).foregroundColor(UI.color(.pvSub))
                 .fixedSize(horizontal:false,vertical:true).padding(.vertical,10)
             if filtered {
                 Text(t("history_dates_filtered")).font(UI.font(12,.medium)).foregroundColor(UI.color(.pvAccent))
@@ -55,7 +56,7 @@ import SwiftUI
     }
 
     private func counts(_ requests: Int,_ reports: Int) -> String {
-        String(format:t("history_span_total"),requests,reports)
+        String(format:t(journal ? "journal_span" : "history_span_total"),requests,reports)
     }
     private func dayRow(_ day: Activity.Strip,_ index: Int) -> some View {
         let lo = day.bounds.from

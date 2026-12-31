@@ -200,6 +200,18 @@ final class InspectorFormat {
     static String problem(LocationProblem error) {
         return error.stage + " · " + error.code + (error.nativeCode == null ? "" : " · " + error.nativeCode);
     }
+    String serviceEvent(String stage) {
+        switch(stage) {
+            case "joinedProvider": return s(pv_run_joined);
+            case "requestCancelled": return s(pv_run_cancelled);
+            case "mapAuthentication": return s(pv_journal_map_auth);
+            case "offlineMap": return s(pv_journal_offline);
+            case "mapUtilities": return s(pv_journal_utilities);
+            case "reverseGeocodeAuthentication": return s(pv_journal_geocode);
+            case "sdkDiagnostic": return s(pv_journal_diagnostic);
+            default: return eventName(stage);
+        }
+    }
     String eventName(String stage) {
         switch (stage) {
             case "providerFailed": return s(pv_history_event_failure);

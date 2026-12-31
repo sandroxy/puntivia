@@ -137,15 +137,13 @@ private final class InspectorHistoryWorker: @unchecked Sendable {
     }
     func runs(_ request: InspectorHistoryRecord, open: [String:InspectorHistoryRecord],
               completion: @escaping (Result<[InspectorServiceRun],Error>) -> Void) {
+        if let work = journalWork { work.cancel(); flushJournal() }
         readSnapshot({ try $0.runs(request,open:open,now:$1) }, completion)
     }
 
-    func events(attemptKey: String?,completion: @escaping (Result<[InspectorHistoryRecord],Error>) -> Void) {
-        let worker = worker
-        worker.queue.async { [weak self] in
-            let result = Result { try worker.open().events(attemptKey: attemptKey,now: Self.now()) }
-            DispatchQueue.main.async { guard let self, !self.closed else { return }; completion(result) }
-        }
+    func journal(_ completion: @escaping (Result<InspectorEventJournal,Error>) -> Void) {
+        if let work = journalWork { work.cancel(); flushJournal() }
+        readSnapshot({ try $0.journal(now:$1) },completion)
     }
     static func observationFields(_ sample: ProviderObservation) -> [String: String] {
         var fields = ["attempt": String(sample.attempt), "sequence": String(sample.sequence),

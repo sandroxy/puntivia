@@ -22,6 +22,12 @@ import SwiftUI
     VStack(spacing: 0) {
       if screen.page == .history {
         InspectorHistoryPage(screen: screen, history: owner.history.all)
+      } else if screen.page == .historyEvents {
+        ScrollViewReader { proxy in
+          InspectorReadingView(screen:screen) {
+            InspectorHistoryEvents(screen:screen,scroll:proxy)
+          } action: { EmptyView() }
+        }
       } else if screen.page == .historyRecord, let record = screen.historyRecord {
         ScrollViewReader { proxy in
           InspectorReadingView(screen:screen) {
@@ -58,7 +64,6 @@ import SwiftUI
               DispatchQueue.main.async { watching = owner.backgroundTask.active }
             }
           case .geocoding, .reverseGeocoding, .coordinateConversion: InspectorCoordinateToolsPage(screen: screen)
-          case .historyEvents: InspectorHistoryEvents(screen: screen)
           case .application: application
           case .access: InspectorAccessPage(screen: screen, state: screen.locationTools)
           case .nearby: nearby

@@ -21,6 +21,14 @@ struct InspectorServiceRun: Identifiable {
         return Set(numbers).sorted().map { prefix + String($0) }
     }
 
+    static func eventKey(_ event: Record) -> String? {
+        guard let key = event.fields["attemptKey"], let colon = key.firstIndex(of:":"), colon != key.startIndex else { return nil }
+        let suffix = key[key.index(after:colon)...]
+        guard let n = Int(suffix), n > 0, suffix == String(n) else { return nil }
+        if let reported = event.fields["attempt"], reported != suffix { return nil }
+        return key
+    }
+
     static func group(_ selected: Record, peers: [Record], events: [Record]) -> [Self] {
         let attempts = keys(selected)
         var members = Dictionary(uniqueKeysWithValues:attempts.map { ($0,[selected]) })
@@ -29,18 +37,28 @@ struct InspectorServiceRun: Identifiable {
         }
         var logs: [String: [Record]] = [:]
         for event in events {
-            if let key = event.fields["attemptKey"], members[key] != nil { logs[key,default:[]].append(event) }
+            if let key = eventKey(event), members[key] != nil { logs[key,default:[]].append(event) }
         }
         return attempts.map { key in
-            let rows = members[key]!.sorted { ($0.receivedAtMs,$0.id) < ($1.receivedAtMs,$1.id) }
-            let log = logs[key] ?? []
-            let starts = log.filter { $0.outcome == "checkingPermission" }
-            let stops = log.filter { $0.outcome == "providerStopped" }
-            return Self(id:key,requests:rows,events:log,current:rows.firstIndex { $0.id == selected.id }!,
-                        start:starts.count == 1 ? starts[0].receivedAtMs : nil,
-                        stop:stops.count == 1 ? stops[0].receivedAtMs : nil,
-                        failures:log.filter(Self.failed).count)
+            Self(key:key, members:members[key]!, events:logs[key] ?? [], focus:selected.id)
         }
+    }
+
+    init(key: String, members: [Record], events: [Record], focus: String? = nil) {
+        id = key
+        requests = members.sorted { ($0.receivedAtMs,$0.id) < ($1.receivedAtMs,$1.id) }
+        current = requests.firstIndex { $0.id == focus } ?? -1
+        // This is a stable display order, not evidence of precedence within a millisecond.
+        self.events = events.sorted { ($0.receivedAtMs,$0.id) < ($1.receivedAtMs,$1.id) }
+        let starts = events.filter { $0.outcome == "checkingPermission" }
+        let stops = events.filter { $0.outcome == "providerStopped" }
+        start = starts.count == 1 ? starts[0].receivedAtMs : nil
+        stop = stops.count == 1 ? stops[0].receivedAtMs : nil
+        failures = events.filter(Self.failed).count
+    }
+    func simultaneous(_ i: Int) -> Bool {
+        let time = events[i].receivedAtMs
+        return (i > 0 && events[i-1].receivedAtMs == time) || (i+1 < events.count && events[i+1].receivedAtMs == time)
     }
     static func failed(_ event: Record) -> Bool { event.fields["failure"] == "true" }
     var duration: Int64? {

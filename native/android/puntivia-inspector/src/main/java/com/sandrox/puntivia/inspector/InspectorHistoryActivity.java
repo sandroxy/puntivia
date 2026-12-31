@@ -100,6 +100,10 @@ final class InspectorHistoryActivity {
         indices.put(request.id,runs.size());
         runs.add(new Run(start,Math.max(start,last)));
     }
+    void service(InspectorServiceRun run) {
+        indices.put(run.key,runs.size());
+        runs.add(run.timed() ? new Run(run.start,run.stop) : null);
+    }
     void receipt(long time, String requests) {
         times.add(time);
         if (requests==null) { links.add(null); return; }
@@ -147,6 +151,10 @@ final class InspectorHistoryActivity {
         }
         for(int i=0;i<runs.size();i++) {
             Run r=runs.get(i);
+            if(r==null) {
+                if(hits.get(i)) count.requests++;
+                continue;
+            }
             boolean intersects=r.start<span.until && r.last>=span.from;
             if(hits.get(i) || (!byReport && intersects)) {
                 count.requests++;

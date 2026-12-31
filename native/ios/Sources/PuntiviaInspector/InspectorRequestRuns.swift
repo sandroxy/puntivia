@@ -86,9 +86,10 @@ import SwiftUI
     private var ink: Color { UI.color(.pvInk) }
     private var sub: Color { UI.color(.pvSub) }
     private var shared: Bool { run.requests.count > 1 }
-    private var selected: Int { selection ?? run.current }
-    private var page: Int { requestPage ?? run.current/6 }
-    private var visible: Range<Int> { (page*6)..<min(run.requests.count,page*6+6) }
+    private var visible: Range<Int> {
+        let first = (requestPage ?? max(0,run.current)/6)*6
+        return first..<min(first+6,run.requests.count)
+    }
     private var title: String {
         let prefix = numbered ? "#" + String(run.id.split(separator:":").last ?? "") + "  " : ""
         return prefix + (shared ? String(format:t("run_shared"),run.requests.count) : t("run_one"))
@@ -99,20 +100,8 @@ import SwiftUI
     private func clock(_ ms: Int64, precise: Bool = false) -> String {
         text.readingTime(ms,precise:precise)
     }
-    private func duration(_ ms: Int64) -> String {
-        if ms < 60000 { return String(format:"%.3f s",locale:t.locale,Double(ms)/1000) }
-        return String(format:"%02lld:%02lld.%03lld",ms/60000,ms/1000%60,ms%1000)
-    }
-    private func duration(_ r: Record) -> String {
-        if let a = r.fields["startedAtMs"].flatMap(Int64.init), let b = r.fields["endedAtMs"].flatMap(Int64.init), b >= a {
-            return duration(b-a)
-        }
-        if !text.interrupted(r), ["waiting","active"].contains(r.outcome) { return t("request_ongoing") }
-        return t("run_unscaled")
-    }
-    private func role(_ r: Record) -> String {
-        t(r.fields["origin"] == "map" ? "reading_map" : "reading_caller")
-    }
+    private func duration(_ ms: Int64) -> String { InspectorRunMembers.duration(ms,t:t) }
+    private func duration(_ r: Record) -> String { InspectorRunMembers.duration(r,t:t) }
     var body: some View {
         VStack(alignment:.leading,spacing:0) {
             if !shared && run.events.isEmpty {
@@ -134,16 +123,8 @@ import SwiftUI
             .accessibilityIdentifier("puntivia.serviceRun.\(index)")
         if expanded {
             if shared {
-                VStack(alignment:.leading,spacing:0) {
-                    ForEach(visible,id:\.self) { i in lane(i) }
-                    if run.requests.count > 6 {
-                        InspectorPagination(t:t,page:page,pages:(run.requests.count+5)/6,id:"runRequests.\(index)") { next in
-                            requestPage = next
-                            selection = next*6
-                        }.padding(.vertical,8)
-                    }
-                    focus(run.requests[selected])
-                }.transition(.opacity)
+                InspectorRunMembers(t:t,run:run,index:index,lanes:lanes,selection:$selection,requestPage:$requestPage,
+                                    canReturn:canReturn,open:open)
             }
             log.transition(.opacity)
         }
@@ -198,6 +179,105 @@ import SwiftUI
             }.foregroundColor(blue)
         }.foregroundColor(sub).padding(.bottom,expanded ? 10 : 3)
     }
+    private var log: some View {
+        VStack(alignment:.leading,spacing:0) {
+            Text(t("run_process")).font(UI.font(15,.semibold)).padding(.bottom,6)
+            if run.events.isEmpty {
+                Text(t("history_no_events")).foregroundColor(sub).font(UI.font(13))
+            } else {
+                if shared {
+                    Text(t("run_notes")).font(UI.font(12)).foregroundColor(sub)
+                        .fixedSize(horizontal:false,vertical:true).padding(.bottom,6)
+                }
+                let group = run.events.indices.dropFirst(eventPage*12).prefix(12)
+                ForEach(group,id:\.self) { i in
+                    event(run.events[i],i:i,first:i == group.first,last:i == group.last)
+                }
+                if run.events.count > 12 {
+                    InspectorPagination(t:t,page:eventPage,pages:(run.events.count+11)/12,id:"runEvents.\(index)") {
+                        eventPage = $0
+                        eventID = nil
+                    }.padding(.top,8)
+                }
+            }
+        }.padding(.top,12)
+    }
+    private func event(_ r: Record,i: Int,first: Bool,last: Bool) -> some View {
+        let active = eventID == r.id
+        let failed = InspectorServiceRun.failed(r)
+        let name = t.serviceEvent(r.outcome)+(run.simultaneous(i) ? " · "+t("journal_same") : "")
+        let code = r.fields["nativeCode"].map { " · "+$0 } ?? ""
+        return Button { eventID = active ? nil : r.id } label: {
+            VStack(alignment:.leading,spacing:5) {
+                HStack(spacing:6) {
+                    Text(name+code).foregroundColor(failed ? UI.color(.pvBad) : ink)
+                    Spacer(minLength:0)
+                    Text(clock(r.receivedAtMs,precise:true)).monospacedDigit().font(UI.font(12)).layoutPriority(1)
+                        .inspectorTimelineTime()
+                    UI.icon(active ? "up" : "down",11)
+                }
+                if active {
+                    Text(text.date(r.receivedAtMs)+"  ·  "+r.outcome).monospacedDigit()
+                    if run.simultaneous(i) { Text(t("journal_concurrent")) }
+                    if let ms = r.fields["elapsedMs"] { Text(t("run_elapsed")+" "+ms+" ms") }
+                    if let message = r.fields["diagnosticMessage"] { Text(message) }
+                }
+            }.font(UI.font(13)).foregroundColor(sub).padding(.vertical,6)
+                .frame(maxWidth:.infinity,minHeight:46,alignment:.leading).contentShape(Rectangle())
+        }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.runEvent.\(index).\(i)")
+            .padding(.leading,20).inspectorTimeline(first:first,last:last,ink:failed ? UI.color(.pvBad) : sub)
+    }
+}
+
+
+/// The service directory has no originating request. Leave every lane neutral until the reader selects one.
+@MainActor struct InspectorRunMembers: View {
+    typealias UI = InspectorToolComponents
+    typealias Record = InspectorHistoryRecord
+    let t: InspectorText
+    let run: InspectorServiceRun
+    let index: Int
+    let lanes: Namespace.ID
+    @Binding var selection: Int?
+    @Binding var requestPage: Int?
+    let canReturn: (String) -> Bool
+    let open: (Record) -> Void
+    private var text: InspectorHistoryText { .init(t:t) }
+    private var blue: Color { InspectorRequestDistribution.blue }
+    private var ink: Color { UI.color(.pvInk) }
+    private var sub: Color { UI.color(.pvSub) }
+    private var selected: Int { selection ?? run.current }
+    private var page: Int { requestPage ?? max(0,run.current)/6 }
+    private var visible: Range<Int> { (page*6)..<min(run.requests.count,page*6+6) }
+    private func clock(_ ms: Int64, precise: Bool = false) -> String {
+        text.readingTime(ms,precise:precise)
+    }
+    static func duration(_ ms: Int64,t:InspectorText) -> String {
+        if ms < 60000 { return String(format:"%.3f s",locale:t.locale,Double(ms)/1000) }
+        return String(format:"%02lld:%02lld.%03lld",ms/60000,ms/1000%60,ms%1000)
+    }
+    static func duration(_ r: Record,t:InspectorText) -> String {
+        if let a = r.fields["startedAtMs"].flatMap(Int64.init), let b = r.fields["endedAtMs"].flatMap(Int64.init), b >= a {
+            return duration(b-a,t:t)
+        }
+        if !InspectorHistoryText(t:t).interrupted(r), ["waiting","active"].contains(r.outcome) { return t("request_ongoing") }
+        return t("run_unscaled")
+    }
+    private func role(_ r: Record) -> String {
+        t(r.fields["origin"] == "map" ? "reading_map" : "reading_caller")
+    }
+    var body: some View {
+        VStack(alignment:.leading,spacing:0) {
+            ForEach(visible,id:\.self) { i in lane(i) }
+            if run.requests.count > 6 {
+                InspectorPagination(t:t,page:page,pages:(run.requests.count+5)/6,id:"runRequests.\(index)") { next in
+                    requestPage = next
+                    selection = run.current < 0 ? nil : next*6
+                }.padding(.vertical,8)
+            }
+            if selected >= 0 { focus(run.requests[selected]) }
+        }.transition(.opacity)
+    }
     private func lane(_ i: Int) -> some View {
         let r = run.requests[i]
         let color = i == run.current ? blue : i == selected ? UI.color(.pvAccent) : sub
@@ -209,7 +289,7 @@ import SwiftUI
                     Text(i == run.current ? t("run_current") : role(r)).font(UI.font(13,.semibold))
                     if let a = r.fields["startedAtMs"].flatMap(Int64.init) { Text(clock(a)) }
                     Spacer(minLength:0)
-                    Text(duration(r)).font(UI.font(12,.medium))
+                    Text(Self.duration(r,t:t)).font(UI.font(12,.medium))
                 }.font(UI.font(12)).monospacedDigit()
                 if let span = run.span(r) {
                     InspectorRunRail(span:span,color:color,axis:false)
@@ -245,54 +325,6 @@ import SwiftUI
                 }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.runOpen.\(index)")
             }
         }.padding(.top,6)
-    }
-    private var log: some View {
-        VStack(alignment:.leading,spacing:0) {
-            Text(t("run_process")).font(UI.font(15,.semibold)).padding(.bottom,6)
-            if run.events.isEmpty {
-                Text(t("history_no_events")).foregroundColor(sub).font(UI.font(13))
-            } else {
-                if shared {
-                    Text(t("run_notes")).font(UI.font(12)).foregroundColor(sub)
-                        .fixedSize(horizontal:false,vertical:true).padding(.bottom,6)
-                }
-                let group = run.events.indices.dropFirst(eventPage*12).prefix(12)
-                ForEach(group,id:\.self) { i in
-                    event(run.events[i],i:i,first:i == group.first,last:i == group.last)
-                }
-                if run.events.count > 12 {
-                    InspectorPagination(t:t,page:eventPage,pages:(run.events.count+11)/12,id:"runEvents.\(index)") {
-                        eventPage = $0
-                        eventID = nil
-                    }.padding(.top,8)
-                }
-            }
-        }.padding(.top,12)
-    }
-    private func event(_ r: Record,i: Int,first: Bool,last: Bool) -> some View {
-        let active = eventID == r.id
-        let failed = InspectorServiceRun.failed(r)
-        let name = r.outcome == "joinedProvider" ? t("run_joined") :
-            r.outcome == "requestCancelled" ? t("run_cancelled") : t.eventName(r.outcome)
-        let code = r.fields["nativeCode"].map { " · "+$0 } ?? ""
-        return Button { eventID = active ? nil : r.id } label: {
-            VStack(alignment:.leading,spacing:5) {
-                HStack(spacing:6) {
-                    Text(name+code).foregroundColor(failed ? UI.color(.pvBad) : ink)
-                    Spacer(minLength:0)
-                    Text(clock(r.receivedAtMs,precise:true)).monospacedDigit().font(UI.font(12)).layoutPriority(1)
-                        .inspectorTimelineTime()
-                    UI.icon(active ? "up" : "down",11)
-                }
-                if active {
-                    Text(text.date(r.receivedAtMs)+"  ·  "+r.outcome).monospacedDigit()
-                    if let ms = r.fields["elapsedMs"] { Text(t("run_elapsed")+" "+ms+" ms") }
-                    if let message = r.fields["diagnosticMessage"] { Text(message) }
-                }
-            }.font(UI.font(13)).foregroundColor(sub).padding(.vertical,6)
-                .frame(maxWidth:.infinity,minHeight:46,alignment:.leading).contentShape(Rectangle())
-        }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.runEvent.\(index).\(i)")
-            .padding(.leading,20).inspectorTimeline(first:first,last:last,ink:failed ? UI.color(.pvBad) : sub)
     }
 }
 

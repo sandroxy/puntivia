@@ -14,6 +14,7 @@ final class InspectorHistoryPage {
     private final InspectorHistoryDetail detail;
     private final LinkedHashMap<InspectorHistoryQuery,Reader> readers=new LinkedHashMap<>();
     private Reader current;
+    private InspectorHistoryEvents journal;
     private InspectorViews renderedUI;
     private boolean renderedConsent;
     static final class Visit {
@@ -35,12 +36,17 @@ final class InspectorHistoryPage {
     void show(){
         suspend();
         renderedConsent=host.runtime.hasConsent();
-        if(!renderedConsent){layout.note(s(pv_history_consent));layout.button(layout.page,pv_grant,"historyGrant",0,host::accessAction,false);return;}
+        if(!renderedConsent){journal=null;layout.note(s(pv_history_consent));layout.button(layout.page,pv_grant,"historyGrant",0,host::accessAction,false);return;}
         if(tools.page==InspectorTools.Page.HISTORY_RECORD || tools.page==InspectorTools.Page.HISTORY_REQUEST){
             detail.show(visit);
             return;
         }
-        if(tools.page==InspectorTools.Page.HISTORY_EVENTS){detail.events(layout.page);return;}
+        if(tools.page==InspectorTools.Page.HISTORY_EVENTS) {
+            if(journal==null) journal=new InspectorHistoryEvents(tools,layout,text);
+            journal.show();
+            return;
+        }
+        if(tools.page==InspectorTools.Page.HISTORY_DIAGNOSTICS || tools.page==InspectorTools.Page.HISTORY) journal=null;
         InspectorHistoryQuery query=tools.historyQuery();
         if(query.task==null&&query.request==null){
             layout.surface.toolbarActions.add(query.requests?pv_history_events:pv_history_diagnostics,query.requests?"historyEvents":"historyDiagnostics",false,

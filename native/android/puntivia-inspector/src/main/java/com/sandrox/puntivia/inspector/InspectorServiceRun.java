@@ -29,6 +29,17 @@ final class InspectorServiceRun {
         catch(NumberFormatException invalid) { return null; }
     }
 
+    static String eventKey(Record event) {
+        String key=event.fields.get("attemptKey");
+        if(key==null) return null;
+        int colon=key.indexOf(':');
+        if(colon<=0) return null;
+        String suffix=key.substring(colon+1), reported=event.fields.get("attempt");
+        Long n=number(suffix);
+        if(n==null || n<=0 || !suffix.equals(n.toString())) return null;
+        return reported==null || reported.equals(suffix) ? key : null;
+    }
+
     static List<InspectorServiceRun> group(Record selected,List<Record> peers,List<Record> events) {
         Map<String,List<Record>> members=new LinkedHashMap<>(), logs=new HashMap<>();
         for(String key:keys(selected)) {
@@ -43,7 +54,7 @@ final class InspectorServiceRun {
             }
         }
         for(Record event:events) {
-            List<Record> list=logs.get(event.fields.get("attemptKey"));
+            List<Record> list=logs.get(eventKey(event));
             if(list!=null) list.add(event);
         }
         List<InspectorServiceRun> result=new ArrayList<>();
@@ -51,10 +62,12 @@ final class InspectorServiceRun {
         return result;
     }
 
-    private InspectorServiceRun(String key,Record selected,List<Record> members,List<Record> log) {
+    InspectorServiceRun(String key,Record selected,List<Record> members,List<Record> log) {
         this.key=key;
         members.sort(Comparator.comparingLong((Record r)->r.receivedAtMs).thenComparing(r->r.id));
-        current=members.indexOf(selected);
+        current=selected==null ? -1 : members.indexOf(selected);
+        // The ID only breaks ties for display. It cannot establish causality within a millisecond.
+        log.sort(Comparator.comparingLong((Record r)->r.receivedAtMs).thenComparing(r->r.id));
         requests=Collections.unmodifiableList(members);
         events=Collections.unmodifiableList(log);
         Long first=null,last=null;
@@ -67,6 +80,10 @@ final class InspectorServiceRun {
         failures=errors;
         start=starts==1 ? first : null;
         stop=stops==1 ? last : null;
+    }
+    boolean simultaneous(int i) {
+        long time=events.get(i).receivedAtMs;
+        return (i>0 && events.get(i-1).receivedAtMs==time) || (i+1<events.size() && events.get(i+1).receivedAtMs==time);
     }
     static boolean failed(Record event) { return "true".equals(event.fields.get("failure")); }
     boolean timed() { return start!=null && stop!=null && stop>start; }

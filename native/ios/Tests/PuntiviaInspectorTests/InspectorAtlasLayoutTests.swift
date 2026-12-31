@@ -165,6 +165,34 @@ final class InspectorAtlasLayoutTests: XCTestCase {
     }
 
     @available(iOS 16, *)
+    @MainActor func testEventJournalBracketsKeepTiedEventsAndNeutralRequestsReadable() throws {
+        let requests = ["map","caller"].enumerated().map { i, origin in
+            InspectorHistoryRecord(id:"app:request:"+String(i),receivedAtMs:100000,outcome:"completed",
+                fields:["recordKind":"request","session":"app","attemptKeys":"app:1","profile":"watch","origin":origin,
+                        "startedAtMs":"100000","endedAtMs":"150000","callbackCount":"0"],arguments:[:],actual:[:])
+        }
+        let events = ["checkingPermission","joinedProvider","firstFixTimeout","providerStopped","mapAuthentication"].enumerated().map { i, name in
+            InspectorHistoryRecord(id:"e"+String(i),receivedAtMs:100000+Int64(min(i,2)*25000),outcome:name,
+                fields:["attemptKey":i==4 ? "app:0" : "app:1","attempt":i==4 ? "0" : "1",
+                        "elapsedMs":i==4 ? "0" : String(min(i,2)*25000),"failure":String(i==2 || i==4)],arguments:[:],actual:[:])
+        }
+        let journal = InspectorEventJournal(events:events,requests:requests,now:200000,age:604800000)
+        let matches = journal.select(.init()) { $0.outcome }.groups
+        let run = try XCTUnwrap(matches.first { $0.entry.run != nil })
+        let independent = try XCTUnwrap(matches.first { $0.entry.run == nil })
+        for language in ["zh-Hans","en"] {
+            let t = InspectorText(locale:Locale(identifier:language))
+            let content = VStack(spacing:12) {
+                InspectorJournalRow(t:t,match:run,index:0,filtered:false,
+                                    state:.constant(.init(expanded:true,members:true,eventID:"e2"))) { _ in }
+                InspectorJournalRow(t:t,match:independent,index:1,filtered:false,
+                                    state:.constant(.init(expanded:true))) { _ in }
+            }
+            for dark in [true,false] { try render(content,width:320,dark:dark,name:"journal",t:t) }
+        }
+    }
+
+    @available(iOS 16, *)
     @MainActor func testRequestRowsFitPreciseTimesAndLongCounts() throws {
         let request = InspectorHistoryRecord(id:"r", receivedAtMs:1000, outcome:"completed",
             fields:["recordKind":"request","endedAtMs":"386100000","callbackCount":"10000"],arguments:[:],actual:[:])

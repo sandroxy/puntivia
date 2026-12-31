@@ -17,7 +17,7 @@ final class InspectorRunDisclosure {
         int selected,requestPage,eventPage;
         String eventID;
         boolean expanded;
-        State(int current) { selected=current;requestPage=current/6; }
+        State(int current) { selected=current;requestPage=Math.max(0,current)/6; }
     }
 
     private final InspectorToolLayout layout;
@@ -52,13 +52,13 @@ final class InspectorRunDisclosure {
 
     private String s(int id) { return ui.s(id); }
     private String clock(long ms,boolean precise) { return text.readingTime(ms,precise); }
-    private String duration(long ms) {
+    static String duration(InspectorViews ui,long ms) {
         if(ms<60000) return String.format(ui.context.getResources().getConfiguration().getLocales().get(0),"%.3f s",ms/1000d);
         return String.format(Locale.ROOT,"%02d:%02d.%03d",ms/60000,ms/1000%60,ms%1000);
     }
     private String duration(Record r) {
         Long a=InspectorServiceRun.number(r.fields.get("startedAtMs")),b=InspectorServiceRun.number(r.fields.get("endedAtMs"));
-        if(a!=null && b!=null && b>=a) return duration(b-a);
+        if(a!=null && b!=null && b>=a) return duration(ui,b-a);
         boolean active=!text.interrupted(r) && ("waiting".equals(r.outcome) || "active".equals(r.outcome));
         return s(active ? pv_request_ongoing : pv_run_unscaled);
     }
@@ -110,7 +110,7 @@ final class InspectorRunDisclosure {
             counts.addView(layout.text(ui.s(pv_run_errors,run.failures),13,ui.bad,false));
         }
         if(run.timed()) {
-            TextView length=value(duration(run.stop-run.start),21,ui.ink);
+            TextView length=value(duration(ui,run.stop-run.start),21,ui.ink);
             length.setTypeface(ui.numericSerif);
             subtitle.addView(length);
             layout.gap(header,11);
@@ -149,19 +149,24 @@ final class InspectorRunDisclosure {
         disclosure.setText(s(state.expanded ? pv_collapse_short : pv_expand_short));
         if(Build.VERSION.SDK_INT>=30) header.setStateDescription(disclosure.getText());
     }
+    LinearLayout members() {
+        populate();
+        return content;
+    }
     private void populate() {
         content.removeAllViews();
         tracks.clear();
-        if(run.requests.size()>1) {
+        if(run.current<0 || run.requests.size()>1) {
             layout.gap(content,8);
             int from=state.requestPage*6;
             for(int i=from;i<Math.min(from+6,run.requests.size());i++) lane(i);
             if(run.requests.size()>6) {
                 content.addView(new InspectorPagination(layout,state.requestPage,(run.requests.size()+5)/6,false,
-                        "runRequests."+index,next->{ state.requestPage=next;state.selected=next*6;populate(); }));
+                        "runRequests."+index,next->{ state.requestPage=next;state.selected=run.current<0 ? -1 : next*6;populate(); }));
             }
-            focus(run.requests.get(state.selected));
+            if(state.selected>=0) focus(run.requests.get(state.selected));
         }
+        if(run.current<0) return;
         layout.gap(content,14);
         content.addView(layout.text(s(pv_run_process),15,ui.ink,true));
         layout.gap(content,6);
@@ -253,8 +258,8 @@ final class InspectorRunDisclosure {
         layout.pad(entry,0,6);
         item.addView(entry);
         LinearLayout caption=row(entry);
-        String name="joinedProvider".equals(r.outcome) ? s(pv_run_joined)
-                : "requestCancelled".equals(r.outcome) ? s(pv_run_cancelled) : text.host.fmt.eventName(r.outcome);
+        String name=text.host.fmt.serviceEvent(r.outcome);
+        if(run.simultaneous(i)) name+=" · "+s(pv_journal_same);
         if(r.fields.containsKey("nativeCode")) name+=" · "+r.fields.get("nativeCode");
         layout.flexible(caption,layout.text(name,13,failed ? ui.bad : ui.ink,false));
         gap(caption,6);
@@ -264,6 +269,7 @@ final class InspectorRunDisclosure {
         if(active) {
             layout.gap(entry,5);
             entry.addView(layout.text(text.date(r.receivedAtMs,false)+"  ·  "+r.outcome,13,ui.sub,false));
+            if(run.simultaneous(i)) entry.addView(layout.text(s(pv_journal_concurrent),12,ui.sub,false));
             List<String> detail=new ArrayList<>();
             if(r.fields.containsKey("elapsedMs")) detail.add(s(pv_run_elapsed)+" "+r.fields.get("elapsedMs")+" ms");
             if(r.fields.containsKey("diagnosticType")) detail.add(s(pv_history_diagnostic_type)+" "+r.fields.get("diagnosticType"));

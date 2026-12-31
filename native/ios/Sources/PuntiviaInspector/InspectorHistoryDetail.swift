@@ -277,64 +277,6 @@ import SwiftUI
     }
 }
 
-@MainActor struct InspectorHistoryEvents: View {
-    unowned let screen: InspectorToolsScreen
-    var body: some View { InspectorHistoryEventList(screen: screen) }
-}
-
-@MainActor struct InspectorHistoryEventList: View {
-    typealias UI = InspectorToolComponents
-    unowned let screen: InspectorToolsScreen
-    @State private var records = [InspectorHistoryRecord]()
-    @State private var error: String?
-    @State private var loaded = false
-    @State private var page = 0
-    private var t: InspectorText { screen.t }
-    var body: some View {
-        Text(t("history_events_hint")).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.bottom, 12)
-        if !loaded {
-            ProgressView().padding(.vertical, 16)
-        } else if let error {
-            UI.row(t("history_storage_failed"), hint: error).toolPanel()
-        } else if records.isEmpty {
-            UI.row(t("history_no_events")).toolPanel().accessibilityIdentifier("puntivia.historyNoEvents")
-        } else {
-            let visible = records.dropFirst(page * 50).prefix(50)
-            LazyVStack(spacing: 0) {
-                ForEach(visible) { record in
-                    UI.row(t.eventName(record.outcome), value: t.time(record.receivedAtMs), hint: details(record))
-                        .accessibilityElement(children: .combine).accessibilityIdentifier("puntivia.historyEvent." + record.id)
-                        .padding(.leading, 22)
-                        .inspectorTimeline(first: record.id == visible.first?.id, last: record.id == visible.last?.id,
-                                           ink: UI.color(InspectorServiceRun.failed(record) ? .pvBad : .pvSub))
-                }
-            }.toolPanel()
-            if records.count > 50 {
-                InspectorPagination(t: t, page: page, pages: (records.count + 49) / 50, id: "historyEvents") {
-                    page = $0
-                }.padding(.top, 12)
-            }
-        }
-        Color.clear.frame(height: 0).onAppear {
-            guard !loaded else { return }
-            screen.owner.history.events(attemptKey: nil) { result in
-                loaded = true
-                switch result {
-                case .success(let values):
-                    records = values
-                case .failure(let problem): error = InspectorHistory.describe(problem)
-                }
-            }
-        }
-    }
-    private func details(_ r: InspectorHistoryRecord) -> String {
-        [
-            r.outcome, r.fields["attempt"].map { "#" + $0 }, r.fields["elapsedMs"].map { "+" + $0 + " ms" },
-            r.fields["nativeCode"], r.fields["diagnosticMessage"],
-        ].compactMap { $0 }.joined(separator: " · ")
-    }
-}
-
 private struct InspectorPositionSurface: ViewModifier {
     let hasPoint: Bool
     @ViewBuilder func body(content: Content) -> some View {

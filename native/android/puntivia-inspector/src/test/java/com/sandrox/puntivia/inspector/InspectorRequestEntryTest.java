@@ -191,6 +191,72 @@ public final class InspectorRequestEntryTest {
         }
     }
 
+    @Test public void journalBracketsKeepTiedEventsAndNeutralRequestsReadable() throws Exception {
+        var requests=new ArrayList<InspectorHistoryDatabase.Record>();
+        for(String origin:new String[]{"map","caller"}) {
+            requests.add(new InspectorHistoryDatabase.Record("app:request:"+requests.size(),100000,"completed",Map.of(
+                    "recordKind","request","origin",origin,"profile","watch","session","app","attemptKeys","app:1",
+                    "startedAtMs","100000","endedAtMs","150000","callbackCount","0"),Map.of(),Map.of()));
+        }
+        var events=new ArrayList<InspectorHistoryDatabase.Record>();
+        for(String stage:new String[]{"initializing","joinedProvider","firstFixTimeout","providerStopped","mapAuthentication"}) {
+            int i=events.size();
+            events.add(new InspectorHistoryDatabase.Record("e"+i,100000+Math.min(i,2)*25000,stage,
+                    Map.of("attemptKey",i==4 ? "app:0" : "app:1","failure",Boolean.toString(i==2 || i==4)),Map.of(),Map.of()));
+        }
+        var journal=new InspectorEventJournal(events,requests,200000,604800000);
+        var groups=journal.select(new InspectorEventJournal.Filter(),e->e.outcome).groups;
+        assertNull(groups.get(0).entry.run);
+        assertEquals(-1,groups.get(1).entry.run.current);
+        try (var lifecycle=Robolectric.buildActivity(Host.class)) {
+            Host host=lifecycle.get();
+            for(Locale language:new Locale[]{Locale.US,Locale.SIMPLIFIED_CHINESE}) for(boolean dark:new boolean[]{false,true}) {
+                Configuration traits=new Configuration(host.getResources().getConfiguration());
+                traits.setLocale(language);
+                traits.uiMode=(traits.uiMode & ~Configuration.UI_MODE_NIGHT_MASK)
+                        | (dark ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO);
+                traits.fontScale=1.3f;
+                Context context=host.createConfigurationContext(traits);
+                context.setTheme(android.R.style.Theme_Material_Light_NoActionBar);
+                InspectorViews ui=new InspectorViews(context,InspectorDisplay.swatch("gold",dark));
+                host.ui=ui;
+                host.fmt=new InspectorFormat(context);
+                var slot=ui.column();
+                var layout=new InspectorToolLayout(ui,slot);
+                var state=new InspectorJournalRow.State();
+                state.expanded=true;
+                state.members=true;
+                var text=new InspectorHistoryText(host);
+                new InspectorJournalRow(layout,text,groups.get(1),0,state,false,r->fail()).show(slot);
+                new InspectorJournalRow(layout,text,groups.get(0),1,new InspectorJournalRow.State(),false,r->fail()).show(slot);
+                assertNull(slot.findViewWithTag("puntivia.runOpen.0"));
+                assertFalse(slot.findViewWithTag("puntivia.runRequest.0.0").isSelected());
+                slot.measure(View.MeasureSpec.makeMeasureSpec(ui.dp(272),View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+                slot.layout(0,0,slot.getMeasuredWidth(),slot.getMeasuredHeight());
+                for(int i=0;i<4;i++) {
+                    View step=slot.findViewWithTag("puntivia.journalStep.0."+i);
+                    assertTrue(step.getHeight()>=ui.dp(44));
+                    assertEquals(ui.dp(272)-ui.dp(40),step.getWidth());
+                }
+                Bitmap image=Bitmap.createBitmap(slot.getWidth(),slot.getHeight(),Bitmap.Config.ARGB_8888);
+                image.eraseColor(ui.surface);
+                slot.draw(new Canvas(image));
+                String directory=System.getenv("PUNTIVIA_REVIEW_DIR");
+                if(directory!=null) {
+                    String name="journal-"+language+(dark ? "-dark" : "-light")+".png";
+                    try(var out=new java.io.FileOutputStream(new java.io.File(directory,name))) {
+                        image.compress(Bitmap.CompressFormat.PNG,100,out);
+                    }
+                }
+                image.recycle();
+                slot.findViewWithTag("puntivia.journalRun.0").performClick();
+                assertFalse(state.expanded);
+                ui.dockSurface.close();
+            }
+        }
+    }
+
     @Test public void requestAndEventPagesNavigateIndependentlyWithinOneServiceRun() {
         try (var lifecycle=Robolectric.buildActivity(Host.class)) {
             Host host=lifecycle.get();

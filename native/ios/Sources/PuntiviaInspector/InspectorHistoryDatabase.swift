@@ -604,6 +604,13 @@ final class InspectorHistoryDatabase {
         return InspectorServiceRun.group(request,peers:peers,events:log)
     }
 
+    func journal(now: Int64) throws -> InspectorEventJournal {
+        try expireJournal("requests",now:now)
+        var requests: [InspectorHistoryRecord] = []
+        try readRows("SELECT payload FROM requests",[]) { q in requests.append(try decodeRecord(q,0)) }
+        return InspectorEventJournal(events:try events(attemptKey:nil,now:now),requests:requests,now:now,age:limits.ageMs)
+    }
+
     func events(attemptKey: String?, now: Int64) throws -> [InspectorHistoryRecord] {
         try expireJournal("request_events", now: now)
         let query = try statement("SELECT payload FROM request_events" + (attemptKey == nil ? "" : " WHERE attempt=?") + " ORDER BY received DESC,id DESC LIMIT 2000")

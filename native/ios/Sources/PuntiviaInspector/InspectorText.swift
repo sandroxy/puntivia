@@ -120,6 +120,18 @@ struct InspectorText {
         ([p.stage, p.code] + [p.nativeDomain, p.nativeCode.map(String.init)].compactMap { $0 }).joined(
             separator: " · ")
     }
+    func serviceEvent(_ stage:String) -> String {
+        switch stage {
+        case "joinedProvider": return self("run_joined")
+        case "requestCancelled": return self("run_cancelled")
+        case "mapAuthentication": return self("journal_map_auth")
+        case "offlineMap": return self("journal_offline")
+        case "mapUtilities": return self("journal_utilities")
+        case "reverseGeocodeAuthentication": return self("journal_geocode")
+        case "sdkDiagnostic": return self("journal_diagnostic")
+        default: return eventName(stage)
+        }
+    }
     func eventName(_ stage: String) -> String {
         let names = ["providerFailed":"history_event_failure","permissionDenied":"history_event_denied","servicesDisabled":"history_event_services","consentRequired":"history_event_consent","missingKey":"history_event_key","providerCallback":"history_event_callback","configurationConflict":"history_event_conflict","backgroundModeMissing":"history_event_background","invalidTimeout":"history_event_timeout_invalid","timeout":"first_timeout","coordinateSystemUnavailable":"attempt_rejected","sampleTimeRepeated":"history_duplicate","sampleOutOfOrder":"history_out_of_order","networkCacheReplay":"history_cached","checkingPermission":"history_event_permission","authenticationResult":"history_event_auth","requestCancelled":"history_event_cancel","joinedProvider":"history_event_join","watchStale":"history_event_stale","watchRecovered":"history_event_recovered","recoveryRestart":"history_event_restart","recoveryRequest":"history_event_retry","singleRetry":"history_event_single_retry","indoorRequested":"history_event_indoor","invalidFix":"history_event_invalid","supplementUnavailable":"history_event_supplement",
                      "initializing": "attempt_init", "coordinateRejected": "attempt_rejected",

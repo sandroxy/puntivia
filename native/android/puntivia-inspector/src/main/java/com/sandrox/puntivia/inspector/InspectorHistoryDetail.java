@@ -184,31 +184,4 @@ final class InspectorHistoryDetail {
         InspectorToolLayout.Row row=layout.row(group,"historyDisclosure."+title,title,"",R.drawable.pv_down,()->{});
         row.view.setOnClickListener(v->{boolean show=body.getVisibility()!=View.VISIBLE;if(show&&!created[0]){created[0]=true;fill.accept(body);}body.setVisibility(show?View.VISIBLE:View.GONE);row.icon.setImageResource(show?R.drawable.pv_up:R.drawable.pv_down);});body.setVisibility(View.GONE);group.addView(body);
     }
-    void events(LinearLayout parent){
-        TextView hint=layout.text(s(pv_history_events_hint),12,layout.u.sub,false);parent.addView(hint);layout.gap(parent,12);
-        LinearLayout content=layout.u.column();parent.addView(content);content.addView(layout.text(s(pv_history_loading),13,layout.u.sub,false));
-        host.history.events(null,(rows,error)->{
-            content.removeAllViews();if(error!=null){layout.row(content,"historyEventsError",s(pv_history_storage_failed),InspectorHistory.describe(error),0,null);return;}
-            if(rows.isEmpty()){layout.row(content,"historyNoEvents",s(pv_history_no_events),"",0,null);return;}
-            renderEvents(content,rows,0);
-        });
-    }
-    private void renderEvents(LinearLayout content,List<InspectorHistoryDatabase.Record> records,int page){
-        content.removeAllViews();LinearLayout group=layout.u.column();content.addView(group);
-        int end = Math.min(records.size(), page * 50 + 50);
-        for(int i=page*50;i<end;i++){
-            InspectorHistoryDatabase.Record r=records.get(i);List<String> detail=new ArrayList<>();String attempt=r.fields.get("attempt"),elapsed=r.fields.get("elapsedMs");if(attempt!=null)detail.add("#"+attempt);if(elapsed!=null)detail.add("+"+elapsed+" ms");
-            detail.add(r.outcome);if(r.fields.containsKey("diagnosticType"))detail.add(s(pv_history_diagnostic_type)+" "+r.fields.get("diagnosticType"));
-            String message=host.history.diagnosticMessage(r.id);if(message!=null)detail.add(message+" · "+s(pv_history_memory_only));
-            if(r.fields.containsKey("nativeCode"))detail.add(r.fields.get("nativeCode"));if(r.fields.containsKey("diagnosticMessage"))detail.add(r.fields.get("diagnosticMessage"));
-            LinearLayout item = InspectorLogEntry.event(layout.u, i == page * 50, i == end - 1,
-                    InspectorServiceRun.failed(r));
-            group.addView(item);
-            InspectorToolLayout.Row row = layout.row(item, "historyEvent." + r.id,
-                    host.fmt.eventName(r.outcome), String.join(" · ", detail), 0, null);
-            row.value(text.clock(r.receivedAtMs));
-            row.value.setFontFeatureSettings("tnum");
-        }
-        if(records.size()>50){layout.gap(content,12);content.addView(new InspectorPagination(layout,page,(records.size()+49)/50,false,"historyEvents",n->renderEvents(content,records,n)));}
-    }
 }
