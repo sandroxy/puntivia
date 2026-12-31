@@ -101,10 +101,12 @@ final class InspectorSavedStore {
             throws IOException,JSONException,InspectorHistoryDatabase.ReceiptsChanged {
         List<String> ids=batch.draft.evidence==null ? Collections.emptyList() : batch.draft.evidence.identities;
         if(mark.first<1 || mark.last<mark.first || mark.last>ids.size() ||
+                mark.period!=null || mark.trial!=null && (mark.trial.report<mark.first || mark.trial.report>mark.last ||
+                !mark.trial.identity.equals(ids.get(mark.trial.report-1))) ||
                 !mark.startID.equals(ids.get(mark.first-1)) || !mark.endID.equals(ids.get(mark.last-1)))
             throw new InspectorHistoryDatabase.ReceiptsChanged();
         InspectorReviewMark named=new InspectorReviewMark(mark.id,mark.reading,mark.first,mark.last,
-                mark.startID,mark.endID,mark.frame,title);
+                mark.startID,mark.endID,mark.frame,title,null,mark.trial);
         return save(batch,"",System.currentTimeMillis(),false,named);
     }
 

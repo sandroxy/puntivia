@@ -402,6 +402,7 @@ final class InspectorTrackPlayer implements Runnable {
             if(mark!=null && mark.frame>=0) seek(mark.frame);
             else sample(mark==null ? 0 : mark.point);
             if(mark!=null && mark.focus!=null) showMode(1,null,mark.focus);
+            if(mark!=null && mark.calculation!=null) showMode(2,null,null,mark.calculation);
             if(summary!=null && summary.returnPeriod!=null && summary.returnPeriod.localPlayback!=null) {
                 setSpeed(summary.returnPeriod.localPlayback.speed);
             } else if (summary!=null) summary.transition(frame,panel,ruler,track.reports.at(track.stops.get(index).report).received);
@@ -430,15 +431,20 @@ final class InspectorTrackPlayer implements Runnable {
     }
 
     private void showMode(int destination, Session session, InspectorTrackProfile.Focus reading) {
+        showMode(destination,session,reading,null);
+    }
+
+    private void showMode(int destination,Session session,InspectorTrackProfile.Focus reading,InspectorTrial.Calculation calculation) {
         pause();
         InspectorTrackComparison.Selection saved=session==null ? null : session.processing;
         if ((destination==2 || saved!=null) && comparison==null) {
             try {
-                comparison=new InspectorTrackComparison(u,saved==null ? new InspectorTrackProcessing(track) : saved.data,history,
+                comparison=new InspectorTrackComparison(u,calculation!=null ? calculation.data : saved==null ? new InspectorTrackProcessing(track) : saved.data,history,
                         (data,layer,point,seek) -> {
                             if (seek) sample(point);
                             surface.processing(data,layer,point);
                         },this::editRules,this::decision);
+                if(calculation!=null && calculation.line!=null) comparison.restoreLine(calculation.line);
                 if (compact) comparison.setPadding(u.dp(16),u.dp(4),u.dp(16),u.dp(4));
                 comparison.chooseMethod=this::chooseMethod;
                 comparison.input=this::editTolerance;

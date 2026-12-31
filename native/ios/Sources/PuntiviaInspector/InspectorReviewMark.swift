@@ -4,10 +4,12 @@ import Foundation
 /// when multiple observations share a coordinate, a timestamp, or a playback instant.
 struct InspectorReviewMark: Identifiable, Equatable {
     enum Reading: String {
-        case period, replay, spacing, changed, same, accuracy, sampled, received, reported, between, sources, isolated
+        case period, replay, spacing, changed, same, accuracy, sampled, received, reported, between, sources, isolated, rules, line
 
         var title: String {
             switch self {
+            case .rules: return "track_rule_view"
+            case .line: return "track_line"
             case .period: return "review_interval"
             case .replay: return "track_replay"
             case .spacing, .changed, .same: return "track_pair"
@@ -34,6 +36,7 @@ struct InspectorReviewMark: Identifiable, Equatable {
     let frame: Int64?
     var name: String
     var period: InspectorPeriodKey?
+    var trial: InspectorTrial?
     /// Place an interval before its first receipt. Consecutive empty intervals share the
     /// same offset and stay in wall-clock order, even if they were marked in reverse.
     var directoryPosition: (Int,Int64) {
@@ -43,7 +46,7 @@ struct InspectorReviewMark: Identifiable, Equatable {
         return (position,reading == .period ? period?.start ?? .max : .max)
     }
 
-    var readingKey: String { reading.rawValue + (period.map { "/"+$0.key } ?? "") }
+    var readingKey: String { reading.rawValue + (trial.map { "@"+$0.key } ?? "") + (period.map { "/"+$0.key } ?? "") }
 
     static func interval(_ data: InspectorBackgroundSnapshot, index: Int) -> Self? {
         guard data.complete, data.ordered, data.periods.indices.contains(index),
@@ -56,7 +59,10 @@ struct InspectorReviewMark: Identifiable, Equatable {
     var span: ClosedRange<Int> { first...last }
 
     func matches(_ other: Self) -> Bool {
-        period == other.period && reading == other.reading && first == other.first && last == other.last && frame == other.frame &&
+        if trial != nil || other.trial != nil {
+            return readingKey == other.readingKey && trial?.identity == other.trial?.identity
+        }
+        return period == other.period && reading == other.reading && first == other.first && last == other.last && frame == other.frame &&
             startID == other.startID && endID == other.endID
     }
 
@@ -95,12 +101,13 @@ struct InspectorReviewMark: Identifiable, Equatable {
         let point: Int
         let frame: Int64?
         let focus: InspectorTrackProfile.Focus?
+        var calculation: InspectorTrial.Calculation?
     }
 
     /// Offset by receipt order, not journal event number. Rebase an estimated frame only on
     /// exactly the same clock and endpoints. Re-resolve the metric against the full profile.
     func inRecording(from local: InspectorTrack, to full: InspectorTrack) -> Position? {
-        guard let period, let source = local.recording, let destination = full.recording,
+        guard trial == nil, let period, let source = local.recording, let destination = full.recording,
               source.id == destination.id, destination.period == nil, let position = resolve(in:local),
               period.range.upperBound <= full.reports.count else { return nil }
         let a = period.range.lowerBound+first, b = period.range.lowerBound+last
@@ -120,6 +127,10 @@ struct InspectorReviewMark: Identifiable, Equatable {
         guard period == track.recording?.period, first > 0, last >= first, last <= track.reports.count,
               track.reports[first].id == startID, track.reports[last].id == endID,
               let a = track.reports.stop(first), let b = track.reports.stop(last) else { return nil }
+        if let trial {
+            guard trial.valid(track,span:span), let point = track.reports.stop(trial.report) else { return nil }
+            return .init(point:point,frame:nil,focus:nil)
+        }
         if reading == .replay {
             guard let restored = Self.replay(track,at:a,frame:frame), matches(restored) else { return nil }
             return .init(point:a,frame:frame,focus:nil)
@@ -138,7 +149,7 @@ struct InspectorReviewMark: Identifiable, Equatable {
         case .sources, .isolated:
             focus.metric = .sources
             focus.isolated = reading == .isolated
-        case .period, .replay: return nil
+        case .period, .replay, .rules, .line: return nil
         }
         if focus.singlePoint { focus.select(b) }
         guard let restored = Self.analysis(focus), matches(restored) else { return nil }

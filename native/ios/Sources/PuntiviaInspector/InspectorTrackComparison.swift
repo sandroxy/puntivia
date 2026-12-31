@@ -178,6 +178,11 @@ import UIKit
         }
     }
 
+    func restoreLine(_ result: InspectorTrackLine) {
+        line = result
+        engine = .init(result.source,coordinates:data.track.stops.map(\.coordinate))
+    }
+
     func enter(at i: Int) {
         point = i
         update()

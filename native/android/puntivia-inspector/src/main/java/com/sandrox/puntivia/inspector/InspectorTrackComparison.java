@@ -248,6 +248,12 @@ final class InspectorTrackComparison extends LinearLayout {
     int methodIndex() { return line==null ? 0 : line.source.processed ? 2 : 1; }
     InspectorTrackLine line() { return line; }
 
+    void restoreLine(InspectorTrackLine result) {
+        line=result;
+        requested=line.tolerance;
+        engine=new InspectorTrackLine.Engine(line.source,data.track);
+    }
+
     void switchMethod(int index) {
         if (index==methodIndex()) return;
         suspend();

@@ -102,7 +102,7 @@ final class InspectorMarkEditor {
         body.removeAllViews();
         body.setPadding(0,u.dp(10),0,u.dp(6));
         int key=target==null ? pv_review_archive : changed!=null ? pv_review_rename : previous!=null ? pv_review_edit :
-                mark.reading==InspectorReviewMark.Reading.PERIOD ? pv_review_mark_interval :
+                mark.trial!=null ? pv_trial_add : mark.reading==InspectorReviewMark.Reading.PERIOD ? pv_review_mark_interval :
                 mark.frame>=0 || mark.first==mark.last ? pv_review_add : pv_review_pair;
         TextView view=button(key,"reviewMark",false,this::edit);
         if(changed==null && previous!=null && !previous.name.isEmpty()) {
@@ -127,6 +127,7 @@ final class InspectorMarkEditor {
     private void preview() {
         InspectorSavedHistory.Draft draft=request.draft;
         InspectorSavedHistory.Summary data=draft.summary;
+        if(mark.trial!=null) caption(mark.trial.caption(u,reports.stop(mark.trial.report)),13,u.sub,true);
         caption(mark.evidence(u,reports),13,InspectorRequestDistribution.blue(u),true);
         InspectorReportFlow flow=InspectorReportFlow.archiving(u,reports,mark);
         flow.setTag("puntivia.reviewMarkFlow");

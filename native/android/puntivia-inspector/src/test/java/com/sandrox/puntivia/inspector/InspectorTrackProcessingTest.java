@@ -99,6 +99,8 @@ public final class InspectorTrackProcessingTest {
         assertEquals(Effect.GAP,result.effects[3]);
         assertTrue(result.unchecked(1));
         assertTrue(result.unchecked(2));
+        assertEquals(InspectorTrial.Decision.UNCHECKED,InspectorTrial.mark(result,null,1).trial.decision);
+        assertEquals(InspectorTrial.Decision.GAP,InspectorTrial.mark(result,null,3).trial.decision);
         assertArrayEquals(new int[]{-1,0,1,-1,3},result.from);
         assertEquals(2,result.sections);
         assertEquals(1650,result.durationMs.longValue());
@@ -182,6 +184,9 @@ public final class InspectorTrackProcessingTest {
         assertNull(line.spans[4]);
         assertTrue(line.kept[7]);
         assertNull(line.spans[7]);
+        assertEquals(InspectorTrial.Decision.OUTSIDE,InspectorTrial.mark(data,line,1).trial.decision);
+        assertEquals(InspectorTrial.Decision.ISOLATED,InspectorTrial.mark(data,line,7).trial.decision);
+        assertArrayEquals(new int[]{1,3,4},InspectorTrial.mark(data,line,2).trial.samples);
         assertEquals(2,data.sections);
         assertEquals(8,new InspectorTrackLine.Source(data,false).count);
     }
@@ -208,5 +213,10 @@ public final class InspectorTrackProcessingTest {
         assertEquals(0,loose.groups.get(0)[0]);
         assertEquals(999,loose.groups.get(0)[loose.count-1]);
         assertArrayEquals(source.groups.get(0),engine.render(0).groups.get(0));
+        var overview=InspectorTrial.mark(new InspectorTrackProcessing(track),engine.render(1000),521);
+        assertEquals(998,overview.trial.skipped);
+        assertTrue(overview.trial.samples.length<=99);
+        assertEquals(521,overview.resolve(track).point);
+        assertTrue(overview.trial.sameResult(overview.trial.calculate(track).current.trial));
     }
 }

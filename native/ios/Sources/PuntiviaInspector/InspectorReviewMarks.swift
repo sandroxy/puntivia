@@ -76,7 +76,7 @@ struct InspectorMarkEditing: PreferenceKey {
                     }.buttonStyle(InspectorPressStyle()).accessibilityIdentifier("puntivia.reviewMarkRemove")
                 }
             } else if loaded {
-                let add = mark.reading == .period ? "review_mark_interval" :
+                let add = mark.trial != nil ? "trial_add" : mark.reading == .period ? "review_mark_interval" :
                     mark.first == mark.last || mark.frame != nil ? "review_add" : "review_pair"
                 let key = archiving ? "review_archive" : existing != nil ? "review_rename" : previous != nil ? "review_edit" : add
                 Button {
@@ -194,7 +194,7 @@ struct InspectorMarkEditing: PreferenceKey {
                 }
             }
             .onChange(of:selection) { selected in
-                guard let selected, items.first(where:{ $0.id == selected })?.period != nil else { return }
+                guard let selected, let row = items.first(where:{ $0.id == selected }), row.period != nil || row.trial != nil else { return }
                 // Keep the origin and its actions together when a late row grows the sheet.
                 DispatchQueue.main.async {
                     guard selection == selected else { return }
@@ -240,6 +240,55 @@ struct InspectorMarkEditing: PreferenceKey {
     let openPeriod: ((InspectorBackgroundSnapshot,Int,InspectorTrack?,InspectorReviewMark.Position?) -> Void)?
     @Environment(\.accessibilityReduceMotion) private var reduced
     private var t: InspectorText { context.t }
+    @State private var job: Task<Void,Never>?
+    @State private var revision: InspectorTrial.Calculation?
+    @State private var problem: String?
+
+    private var action: String {
+        if job != nil { return "trial_running" }
+        if revision != nil { return "trial_show" }
+        if item.trial != nil { return "trial_run" }
+        return item.reading == .period ? "review_open_interval" : "review_open"
+    }
+
+    private func enter(_ position: InspectorReviewMark.Position?, _ index: Int?) {
+        guard context.runtime.hasConsent else { return }
+        if let index, let intervals {
+            openPeriod?(intervals.data,index,position == nil ? nil : track,position)
+        } else if let position { open(position) }
+    }
+
+    private func activate(_ position: InspectorReviewMark.Position?,_ index: Int?) {
+        guard context.runtime.hasConsent, job == nil else { return }
+        guard let trial = item.trial, var target = position else { enter(position,index); return }
+        if let revision {
+            target.calculation = revision
+            enter(target,index)
+            return
+        }
+        problem = nil
+        job = Task {
+            do {
+                let result = try await trial.calculate(track)
+                guard !Task.isCancelled, context.runtime.hasConsent else { return }
+                job = nil
+                if trial != result.current.trial || item.span != result.current.span { revision = result }
+                else { target.calculation = result; enter(target,index) }
+            } catch {
+                guard !Task.isCancelled else { return }
+                job = nil
+                problem = error.localizedDescription
+            }
+        }
+    }
+
+    private func cancel() {
+        job?.cancel()
+        job = nil
+        revision = nil
+        problem = nil
+    }
+
     private var label: String {
         var text = t(item.reading.title)
         switch item.reading {
@@ -267,6 +316,7 @@ struct InspectorMarkEditing: PreferenceKey {
     }
 
     private func summary(_ position: InspectorReviewMark.Position) -> String {
+        if let trial = item.trial { return trial.caption(point:position.point,t:t) }
         let first = (track.reports.stop(item.first) ?? position.point)+1
         let last = (track.reports.stop(item.last) ?? position.point)+1
         let text = first == last ? t("review_point")+" \(first)" : t("review_points")+" \(first) → \(last)"
@@ -306,7 +356,10 @@ struct InspectorMarkEditing: PreferenceKey {
                         Text(item.name.isEmpty ? label : item.name).font(UI.font(17,.semibold))
                             .multilineTextAlignment(.leading).foregroundColor(UI.color(.pvInk))
                         Spacer(minLength:4)
-                        if let focus = position?.focus {
+                        if let trial = item.trial, position != nil {
+                            Text(t(trial.decision.title)).font(UI.font(14,.semibold)).foregroundColor(InspectorRequestDistribution.blue)
+                                .multilineTextAlignment(.trailing).frame(maxWidth:136,alignment:.trailing)
+                        } else if let focus = position?.focus {
                             Text(value(focus)).font(UI.font(15,.semibold)).foregroundColor(InspectorRequestDistribution.blue)
                                 .multilineTextAlignment(.trailing).fixedSize(horizontal:false,vertical:true)
                         }
@@ -329,7 +382,7 @@ struct InspectorMarkEditing: PreferenceKey {
                         }
                     } else if let position {
                         Text(summary(position)).font(UI.font(13)).foregroundColor(UI.color(.pvSub)).multilineTextAlignment(.leading)
-                        InspectorReportFlow(reports:track.reports,focus:item.span,pose:expanded ? 1 : 0,marked:true)
+                        InspectorReportFlow(reports:track.reports,focus:item.span,pose:expanded && item.trial == nil ? 1 : 0,marked:true)
                             .animation(reduced ? nil : .easeOut(duration:0.44),value:expanded)
                     } else { Text(t("review_inactive")).foregroundColor(UI.color(.pvBad)) }
                 }.padding(.top,14).padding(.bottom,4).contentShape(Rectangle())
@@ -338,6 +391,10 @@ struct InspectorMarkEditing: PreferenceKey {
                 if let period = item.period, position != nil {
                     Text(t("review_local_order")+"  ·  "+t("review_full_number")+" "+fullNumbers(period))
                         .font(UI.font(12,.medium)).foregroundColor(UI.color(.pvSub)).padding(.top,8)
+                }
+                if let trial = item.trial, position != nil {
+                    InspectorTrialDetail(trial:trial,track:track,t:t)
+                } else if item.period != nil, position != nil {
                     InspectorIntervalReports(reports:track.reports,span:item.span)
                 }
                 if position != nil {
@@ -346,18 +403,20 @@ struct InspectorMarkEditing: PreferenceKey {
                         .accessibilityIdentifier("puntivia.reviewMarkSpan")
                 }
                 if position != nil || periodOnly {
-                    Button {
-                        guard context.runtime.hasConsent else { return }
-                        if let index, let intervals {
-                            openPeriod?(intervals.data,index,periodOnly ? nil : track,position)
-                        } else if let position { open(position) }
-                    } label: {
-                        UI.primary(t(periodOnly ? "review_open_interval" : "review_open"))
-                    }.buttonStyle(InspectorPressStyle()).accessibilityIdentifier("puntivia.reviewMarkOpen")
+                    if let problem { Text(problem).font(UI.font(14)).foregroundColor(UI.color(.pvBad)).padding(.bottom,10) }
+                    if let trial = revision?.current.trial {
+                        Text(t("trial_changed")+"\n"+t("trial_new")+"  ·  "+t(trial.decision.title)+"  ·  \(trial.baseline) → \(trial.result)")
+                            .font(UI.font(14,.semibold)).foregroundColor(UI.color(.pvEtch)).padding(.bottom,10)
+                            .accessibilityIdentifier("puntivia.trialMessage")
+                    }
+                    Button { activate(position,index) } label: {
+                        UI.primary(t(action))
+                    }.buttonStyle(InspectorPressStyle()).disabled(job != nil).accessibilityIdentifier("puntivia.reviewMarkOpen")
                 }
                 InspectorMarkEditor(context:.init(context),mark:item,existing:item,changed:changed).padding(.vertical,10)
             }
-        }.monospacedDigit()
+        }.monospacedDigit().onDisappear(perform:cancel)
+            .onChange(of:expanded) { if !$0 { cancel() } }
     }
 }
 

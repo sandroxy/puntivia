@@ -13,7 +13,7 @@ import static com.sandrox.puntivia.inspector.R.string.*;
 final class InspectorTrackRules {
     private final PuntiviaInspectorActivity host;
     private final InspectorViews u;
-    private final InspectorTrackProcessing data;
+    final InspectorTrackProcessing data;
 
     InspectorTrackRules(PuntiviaInspectorActivity host,InspectorTrackProcessing data) {
         this.host=host;

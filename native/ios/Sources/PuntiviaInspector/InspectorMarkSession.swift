@@ -101,6 +101,9 @@ import PuntiviaLocation
     var body: some View {
         let data = source.draft.summary
         VStack(alignment:.leading,spacing:4) {
+            if let trial = mark.trial, let point = source.reports.stop(trial.report) {
+                Text(trial.caption(point:point,t:t)).font(UI.font(13,.semibold))
+            }
             Text(mark.evidence(source.reports,t)).font(UI.font(13,.semibold)).foregroundColor(InspectorRequestDistribution.blue)
             InspectorReportFlow(reports:source.reports,focus:mark.span,pose:expanded || reduced ? 1 : 0,archiving:true)
                 .onAppear { withAnimation(reduced ? nil : .easeOut(duration:0.52)) { expanded = true } }

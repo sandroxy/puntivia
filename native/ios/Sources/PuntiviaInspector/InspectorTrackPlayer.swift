@@ -353,6 +353,7 @@ import PuntiviaLocation
         if shared == nil { surface.open() }
         if let frame = start?.frame { seek(frame) } else { sample(start?.point ?? 0) }
         if let focus = start?.focus { showMode(1, reading:focus) }
+        if let calculation = start?.calculation { showMode(2,calculation:calculation) }
     }
 
     override func viewDidLayoutSubviews() {
@@ -416,13 +417,14 @@ import PuntiviaLocation
                           selected:index,palette:palette,singleRow:true)
     }
 
-    private func showMode(_ destination: Int, reading: InspectorTrackProfile.Focus? = nil) {
+    private func showMode(_ destination: Int, reading: InspectorTrackProfile.Focus? = nil, calculation: InspectorTrial.Calculation? = nil) {
         guard let ruler, destination != mode else { return }
         pause()
         if destination == 2, comparison == nil {
             do {
-                let data = try InspectorTrackProcessing(track)
+                let data = try calculation?.data ?? InspectorTrackProcessing(track)
                 let instrument = InspectorTrackComparison(data,t:t)
+                if let line = calculation?.line { instrument.restoreLine(line) }
                 instrument.frame = analysis.frame
                 instrument.change = { [weak self] result,layer,point,seek in
                     if seek { self?.sample(point) }
@@ -512,7 +514,8 @@ import PuntiviaLocation
         let rows = line?.readings(point,data:data,t:t) ?? data.readings(at:point,t:t)
         let sheet = InspectorReportSheet(track:track,origin:reviewScope,pair:nil,evidence:scope,
             comparisonTitle:line == nil ? "track_processing_info" : "track_line_inspect",readings:rows,journal:journal,t:t,
-            close:{ [weak self] in self?.dismiss(animated:true) },reveal:{ [weak self] in self?.reveal($0) })
+            close:{ [weak self] in self?.dismiss(animated:true) },reveal:{ [weak self] in self?.reveal($0) },
+            editor:markEditor(InspectorTrial.mark(data,line,point)))
         presentTrackSheet(sheet,reading:true)
     }
 

@@ -107,4 +107,26 @@
     <string name="pv_review_saved">Save mark</string>
     <string name="pv_review_rename">Edit mark</string>
     <string name="pv_review_frame">Estimated position</string>
+    <string name="pv_trial_add">Mark this trial</string>
+    <string name="pv_trial_run">Recalculate with saved settings</string>
+    <string name="pv_trial_running">Recalculating…</string>
+    <string name="pv_trial_changed">New result differs. The saved result is unchanged.</string>
+    <string name="pv_trial_show">View new result</string>
+    <string name="pv_trial_saved">At the time of marking</string>
+    <string name="pv_trial_before">Original</string>
+    <string name="pv_trial_after">Result</string>
+    <string name="pv_trial_kept">Retained</string>
+    <string name="pv_trial_simplified">Simplified edge</string>
+    <string name="pv_trial_excluded">No points retained. Only the original track can be shown.</string>
+    <string name="pv_trial_coincident">Same location · shown in order</string>
+    <string name="pv_trial_joined">Bypass</string>
+    <string name="pv_trial_broken">Link broken · this point stays</string>
+    <string name="pv_trial_raw">Original points</string>
+    <string name="pv_trial_basis">After rules</string>
+    <string name="pv_trial_line">Vertices</string>
+    <string name="pv_trial_new">Now</string>
+    <string name="pv_trial_sampled">Detail sampled for display</string>
+    <string name="pv_trial_unchecked">Time unchecked</string>
+    <string name="pv_trial_link">Points %1$d → %2$d  ·  Point %3$d skipped</string>
+    <string name="pv_trial_removed">Excluded from the result · no shortcut</string>
 </resources>

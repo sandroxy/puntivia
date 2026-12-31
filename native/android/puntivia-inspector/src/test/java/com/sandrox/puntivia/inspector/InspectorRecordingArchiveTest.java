@@ -393,6 +393,89 @@ public final class InspectorRecordingArchiveTest {
         }
     }
 
+    // Fifteen fixes on an arc, one isolated excursion and two unused reports.
+    static void appendCurve(InspectorRecordingArchive db) throws Exception {
+        List<Event> events=new ArrayList<>();
+        var open=new InspectorHistoryDatabase.Record("r",500,"open",Map.of("continueInBackground","true"),Map.of(),Map.of());
+        events.add(new Event(Kind.OPEN,500,0,open,false));
+        events.add(new Event(Kind.ENTER_BACKGROUND,750,250,null,false));
+        for(int i=1;i<=17;i++) {
+            long ms=i*1000L;
+            double lat=31.23+0.000235*Math.sin(Math.PI*(i-1)/16)+(i==8 ? .002 : 0);
+            var row=new InspectorHistoryDatabase.Record("report"+i,ms,
+                    i==7 || i==9 ? "sampleOutOfOrder" : "fixAccepted",
+                    Map.of("session","walk","attempt","1","sequence",""+i,"sampledAtMs",""+ms,"accuracyMeters","12",
+                            "coordinateSystem","wgs84","latitude",""+lat,"longitude",""+(121.47+i*.000076)),
+                    Map.of(),Map.of());
+            events.add(new Event(Kind.REPORT,ms,ms-500,row,false));
+        }
+        events.add(new Event(Kind.RETURN_FOREGROUND,17250,16750,null,false));
+        events.add(new Event(Kind.END,17500,17000,null,false));
+        db.append("walk",events);
+    }
+
+    @Test public void trialFocusAndRecipeSurviveReopeningWithoutChangingTheArchive() throws Exception {
+        File file=new File(directory.newFolder(),"curve.sqlite");
+        var target=new InspectorReviewMark.Target("walk",true);
+        try(var db=new InspectorRecordingArchive(file,MAX_BYTES)) {
+            appendCurve(db);
+            var capture=db.read("walk");
+            var track=capture.review(db);
+            var playback=InspectorReviewMark.replay(track,6,-1);
+            db.marks.edit(target,playback,null,"original",null);
+            assertNull(InspectorTrial.mark(new InspectorTrackProcessing(track),null,6));
+            var data=new InspectorTrackProcessing(track,new InspectorTrackProcessing.Rules("","","30"));
+            var jump=InspectorTrial.mark(data,null,6);
+            var join=InspectorTrial.mark(data,null,7);
+            assertEquals(6,jump.first);
+            assertEquals(10,jump.last);
+            assertEquals(jump.first,join.first);
+            assertEquals(jump.last,join.last);
+            assertEquals(InspectorTrial.Decision.SPIKE,jump.trial.decision);
+            assertEquals(InspectorTrial.Decision.JOIN,join.trial.decision);
+            assertFalse(jump.matches(join));
+            var same=new InspectorTrackProcessing(track,new InspectorTrackProcessing.Rules("","","30.00"));
+            assertTrue(jump.matches(InspectorTrial.mark(same,null,6)));
+            db.marks.edit(target,jump,null,"excluded",null);
+            db.marks.edit(target,join,null,"link",null);
+            var edge=new InspectorTrackLine.Engine(new InspectorTrackLine.Source(data,true),track).render(36);
+            var sketch=InspectorTrial.mark(data,edge,7);
+            assertEquals(14,sketch.trial.baseline);
+            assertEquals(2,sketch.trial.result);
+            assertEquals(12,sketch.trial.skipped);
+            assertEquals(1,sketch.first);
+            assertEquals(17,sketch.last);
+            assertTrue(Arrays.binarySearch(sketch.trial.samples,8)<0);
+            db.marks.edit(target,sketch,null,"arc",null);
+            var local=capture.review(db,capture.distribution(db).periods.get(1));
+            var part=InspectorTrial.mark(new InspectorTrackProcessing(local,data.rules),null,6);
+            assertNull(part.resolve(track));
+            assertNull(part.inRecording(local,track));
+            db.marks.edit(target,part,null,"local",null);
+        }
+        try(var db=new InspectorRecordingArchive(file,MAX_BYTES)) {
+            var marks=db.marks.read(target);
+            assertEquals(5,marks.size());
+            var capture=db.read("walk");
+            var directory=new InspectorMarkedPeriods(db,capture,marks);
+            var full=capture.review(db);
+            for(var mark:marks) {
+                var track=mark.period==null ? full : directory.track(mark);
+                var position=mark.resolve(track);
+                assertNotNull(position);
+                if(mark.trial==null) continue;
+                assertEquals("report"+mark.trial.report,mark.trial.identity);
+                assertEquals(mark.trial.report,track.stops.get(position.point).report);
+                var current=mark.trial.calculate(track).current;
+                assertTrue(mark.matches(current));
+                assertTrue(mark.trial.sameResult(current.trial));
+                db.marks.edit(target,mark,mark,null,null);
+            }
+            assertEquals(1,db.marks.read(target).size());
+            assertFalse(db.pins.pinned("walk",true));
+        }
+    }
+
     @Test public void marksOnCoincidentStopsPreserveBothSidesOfAPause() throws Exception {
         try(var db=new InspectorRecordingArchive(null,MAX_BYTES)) {
             var target=new InspectorReviewMark.Target("walk",true);

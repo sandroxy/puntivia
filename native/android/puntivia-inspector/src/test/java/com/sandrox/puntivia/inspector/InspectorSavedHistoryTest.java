@@ -260,6 +260,18 @@ public final class InspectorSavedHistoryTest {
             var point=InspectorReviewMark.replay(track,0,-1);
             assertFalse(store.snapshots.saveMarked(batch,point,"").created);
             assertEquals(2,store.marks.read(target).size());
+            var excluded=new InspectorTrackProcessing(track,new InspectorTrackProcessing.Rules("","10",""));
+            var rule=InspectorTrial.mark(excluded,null,1);
+            assertEquals(InspectorTrial.Decision.ACCURACY_UNKNOWN,rule.trial.decision);
+            assertEquals(0,rule.trial.result);
+            assertFalse(store.snapshots.saveMarked(batch,rule,"unknown accuracy").created);
+            var original=new InspectorTrackProcessing(track);
+            var raw=new InspectorTrackLine.Engine(new InspectorTrackLine.Source(original,false),track).render(0);
+            var rawMark=InspectorTrial.mark(excluded,raw,1);
+            assertEquals(InspectorTrial.Base.RAW,rawMark.trial.base);
+            assertEquals(0,rawMark.trial.rules.count());
+            assertFalse(store.snapshots.saveMarked(batch,rawMark,"full resolution").created);
+            assertEquals(4,store.marks.read(target).size());
             var more=source.evidence(request,link,200).get(0);
             var next=source.collect(new InspectorSavedHistory.Draft(request,more,false),200);
             // Reusing the mark ID forces an insert failure after the new snapshot has been written.
@@ -271,6 +283,12 @@ public final class InspectorSavedHistoryTest {
             var copy=store.snapshots.read(store.snapshots.related(request).get(0));
             assertEquals(4,copy.track.retained);
             assertNotNull(pair.resolve(copy.track));
+            for(var saved:store.marks.read(target)) {
+                assertNotNull(saved.resolve(copy.track));
+                if(saved.trial==null) continue;
+                assertTrue(saved.matches(saved.trial.calculate(copy.track).current));
+            }
+            assertFalse(store.pins.pinned(result.id,false));
         }
     }
 

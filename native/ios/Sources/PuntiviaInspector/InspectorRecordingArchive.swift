@@ -623,7 +623,9 @@ extension InspectorRecordingArchive {
         try attachHistory()
         if let mark {
             guard let ids = batch.draft.evidence?.identities, mark.first > 0, mark.last >= mark.first,
-                  mark.last <= ids.count, ids[mark.first-1] == mark.startID, ids[mark.last-1] == mark.endID
+                  mark.last <= ids.count, mark.period == nil,
+                  mark.trial.map({ mark.span.contains($0.report) && ids[$0.report-1] == $0.identity }) ?? true,
+                  ids[mark.first-1] == mark.startID, ids[mark.last-1] == mark.endID
             else { throw InspectorHistoryDatabase.ReceiptsChanged() }
         }
         let snapshot = try Snapshot(batch)
@@ -981,12 +983,24 @@ extension InspectorRecordingArchive {
         }
     }
 
+    private func hasTrialColumn(_ file: String) throws -> Bool {
+        let q = try statement("PRAGMA \(file).table_info(review_marks)")
+        defer { sqlite3_finalize(q) }
+        while true {
+            let status = sqlite3_step(q)
+            if status == SQLITE_DONE { return false }
+            guard status == SQLITE_ROW else { throw failure(status) }
+            if String(cString:sqlite3_column_text(q,1)) == "trial" { return true }
+        }
+    }
+
     func marks(_ target: InspectorReviewMark.Target) throws -> [InspectorReviewMark] {
         if !target.recording { try attachHistory() }
         let file = target.recording ? "main" : "saved"
         guard try hasMarks(file) else { return [] }
+        let payload = try hasTrialColumn(file) ? "trial" : "NULL"
         let q = try statement("""
-            SELECT id,reading,first,last,start_id,end_id,frame,name FROM \(file).review_marks
+            SELECT id,reading,first,last,start_id,end_id,frame,name,\(payload) FROM \(file).review_marks
             WHERE target=? ORDER BY first,last,rowid
             """,[target.id.uuidString])
         defer { sqlite3_finalize(q) }
@@ -1001,13 +1015,21 @@ extension InspectorRecordingArchive {
             let key = text(1).split(separator:"/",maxSplits:1,omittingEmptySubsequences:false)
             let period = key.count == 2 ? InspectorPeriodKey(key:String(key[1])) : nil
             guard let id = UUID(uuidString:text(0)), let raw = key.first,
-                  let reading = InspectorReviewMark.Reading(rawValue:String(raw)),
+                  let kind = raw.split(separator:"@",maxSplits:1).first,
+                  let reading = InspectorReviewMark.Reading(rawValue:String(kind)),
                   key.count == 1 ? reading != .period : (target.recording && period != nil) else {
                 throw CocoaError(.fileReadCorruptFile)
             }
             let frame = sqlite3_column_int64(q,6)
-            result.append(.init(id:id,reading:reading,first:Int(sqlite3_column_int64(q,2)),last:Int(sqlite3_column_int64(q,3)),
-                                startID:text(4),endID:text(5),frame:frame == -1 ? nil : frame,name:text(7),period:period))
+            let trial = try sqlite3_column_type(q,8) == SQLITE_NULL ? nil :
+                JSONDecoder().decode(InspectorTrial.self,from:Data(text(8).utf8))
+            if let trial { _ = try trial.rules.policy() }
+            let item = InspectorReviewMark(id:id,reading:reading,first:Int(sqlite3_column_int64(q,2)),last:Int(sqlite3_column_int64(q,3)),
+                                           startID:text(4),endID:text(5),frame:frame == -1 ? nil : frame,name:text(7),period:period,trial:trial)
+            guard item.readingKey == text(1), (reading == .rules || reading == .line) == (trial != nil) else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            result.append(item)
         }
     }
 
@@ -1044,8 +1066,17 @@ extension InspectorRecordingArchive {
             start_id TEXT NOT NULL,end_id TEXT NOT NULL,frame INTEGER NOT NULL,name TEXT NOT NULL,
             UNIQUE(target,first,last,reading,frame))
             """)
-        try write("INSERT INTO \(table) VALUES(?,?,?,?,?,?,?,?,?)",
-                  [target.id.uuidString,mark.id.uuidString,mark.readingKey,String(mark.first),
-                   String(mark.last),mark.startID,mark.endID,String(mark.frame ?? -1),title])
+        var fields = "target,id,reading,first,last,start_id,end_id,frame,name"
+        var args = [target.id.uuidString,mark.id.uuidString,mark.readingKey,String(mark.first),
+                    String(mark.last),mark.startID,mark.endID,String(mark.frame ?? -1),title]
+        if let trial = mark.trial {
+            if try !hasTrialColumn(target.recording ? "main" : "saved") {
+                try run("ALTER TABLE \(table) ADD COLUMN trial TEXT")
+            }
+            fields += ",trial"
+            args.append(String(decoding:try JSONEncoder().encode(trial),as:UTF8.self))
+        }
+        let values = Array(repeating:"?",count:args.count).joined(separator:",")
+        try write("INSERT INTO \(table)(\(fields)) VALUES(\(values))",args)
     }
 }

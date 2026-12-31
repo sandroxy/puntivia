@@ -107,4 +107,26 @@
     <string name="pv_review_saved">保存标记</string>
     <string name="pv_review_rename">编辑标记</string>
     <string name="pv_review_frame">估算位置</string>
+    <string name="pv_trial_add">标记本次试算</string>
+    <string name="pv_trial_run">按原条件复算</string>
+    <string name="pv_trial_running">正在复算…</string>
+    <string name="pv_trial_changed">复算结果有变化，已保留标记时的结果。</string>
+    <string name="pv_trial_show">查看本次结果</string>
+    <string name="pv_trial_saved">标记时</string>
+    <string name="pv_trial_before">原始</string>
+    <string name="pv_trial_after">处理后</string>
+    <string name="pv_trial_kept">保留点</string>
+    <string name="pv_trial_simplified">抽稀线段</string>
+    <string name="pv_trial_excluded">没有保留点，只能显示原始轨迹。</string>
+    <string name="pv_trial_coincident">位置重合 · 按观测顺序显示</string>
+    <string name="pv_trial_joined">跳点直连</string>
+    <string name="pv_trial_broken">此处断线 · 当前点保留</string>
+    <string name="pv_trial_raw">原始点</string>
+    <string name="pv_trial_basis">规则保留</string>
+    <string name="pv_trial_line">绘线顶点</string>
+    <string name="pv_trial_new">本次</string>
+    <string name="pv_trial_sampled">线稿按抽样点展示</string>
+    <string name="pv_trial_unchecked">未校验时间</string>
+    <string name="pv_trial_link">点 %1$d → %2$d  ·  跳过点 %3$d</string>
+    <string name="pv_trial_removed">排除此点 · 前后不直连</string>
 </resources>

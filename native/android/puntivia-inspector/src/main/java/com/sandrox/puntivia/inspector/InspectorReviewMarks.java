@@ -24,6 +24,13 @@ final class InspectorReviewMarks {
                 "sqlite_master WHERE type='table' AND name='review_marks'",null)>0;
     }
 
+    private static boolean hasTrial(SQLiteDatabase db,String file) {
+        try(Cursor fields=db.rawQuery("PRAGMA "+file+"table_info(review_marks)",null)) {
+            while(fields.moveToNext()) if("trial".equals(fields.getString(1))) return true;
+        }
+        return false;
+    }
+
     static void clear(SQLiteDatabase db,String id,boolean recording) {
         String file=recording ? "main." : "saved.";
         if(exists(db,file)) db.delete(file+"review_marks","target=?",new String[]{id});
@@ -34,7 +41,8 @@ final class InspectorReviewMarks {
         String file=target.recording ? "main." : "saved.";
         List<InspectorReviewMark> items=new ArrayList<>();
         if(!exists(db,file)) return items;
-        String sql="SELECT id,reading,first,last,start_id,end_id,frame,name FROM "+file+
+        String sql="SELECT id,reading,first,last,start_id,end_id,frame,name,"+
+                (hasTrial(db,file) ? "trial" : "NULL")+" FROM "+file+
                 "review_marks WHERE target=? ORDER BY first,last,rowid";
         try(Cursor c=db.rawQuery(sql,new String[]{target.id})) {
             while(c.moveToNext()) {
@@ -42,14 +50,19 @@ final class InspectorReviewMarks {
                 InspectorPeriodKey period;
                 try {
                     String[] key=c.getString(1).split("/",2);
-                    reading=InspectorReviewMark.Reading.valueOf(key[0]);
+                    reading=InspectorReviewMark.Reading.valueOf(key[0].split("@",2)[0]);
                     period=key.length==1 ? null : InspectorPeriodKey.parse(key[1]);
                     if(period!=null && !target.recording || period==null && reading==InspectorReviewMark.Reading.PERIOD)
                         throw new IOException("Invalid recording interval");
                 }
                 catch(IllegalArgumentException e) { throw new IOException("Unrecognized review mark",e); }
-                items.add(new InspectorReviewMark(c.getString(0),reading,c.getInt(2),c.getInt(3),
-                        c.getString(4),c.getString(5),c.getLong(6),c.getString(7),period));
+                InspectorTrial trial=c.isNull(8) ? null : InspectorTrial.decode(c.getString(8));
+                InspectorReviewMark item=new InspectorReviewMark(c.getString(0),reading,c.getInt(2),c.getInt(3),
+                        c.getString(4),c.getString(5),c.getLong(6),c.getString(7),period,trial);
+                if(!item.readingKey().equals(c.getString(1)) ||
+                        (reading==InspectorReviewMark.Reading.LINE || reading==InspectorReviewMark.Reading.RULES)!=(trial!=null))
+                    throw new IOException("Invalid trial identity");
+                items.add(item);
             }
         }
         if(target.recording) items.sort(java.util.Comparator.comparingLong(InspectorReviewMark::receiptOffset)
@@ -64,8 +77,16 @@ final class InspectorReviewMarks {
         db.execSQL("CREATE TABLE IF NOT EXISTS "+table+"(target TEXT NOT NULL,id TEXT PRIMARY KEY,"+
                 "reading TEXT NOT NULL,first INTEGER NOT NULL,last INTEGER NOT NULL,start_id TEXT NOT NULL,"+
                 "end_id TEXT NOT NULL,frame INTEGER NOT NULL,name TEXT NOT NULL,UNIQUE(target,first,last,reading,frame))");
-        db.execSQL("INSERT INTO "+table+" VALUES(?,?,?,?,?,?,?,?,?)",new Object[]{target.id,mark.id,mark.readingKey(),
-                mark.first,mark.last,mark.startID,mark.endID,mark.frame,name.trim()});
+        String fields="target,id,reading,first,last,start_id,end_id,frame,name";
+        if(mark.trial!=null && !hasTrial(db,target.recording ? "main." : "saved."))
+            db.execSQL("ALTER TABLE "+table+" ADD COLUMN trial TEXT");
+        Object[] args={target.id,mark.id,mark.readingKey(),mark.first,mark.last,mark.startID,mark.endID,mark.frame,name.trim()};
+        if(mark.trial!=null) {
+            args=java.util.Arrays.copyOf(args,10);
+            args[9]=mark.trial.encode();
+            fields+=",trial";
+        }
+        db.execSQL("INSERT INTO "+table+"("+fields+") VALUES(?,?,?,?,?,?,?,?,?"+(mark.trial==null ? "" : ",?")+")",args);
     }
 
     void edit(Target target,InspectorReviewMark mark,InspectorReviewMark previous,String name,String active) throws IOException {

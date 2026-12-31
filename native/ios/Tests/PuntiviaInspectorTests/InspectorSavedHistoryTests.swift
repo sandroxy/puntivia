@@ -215,7 +215,7 @@ final class InspectorSavedHistoryTests: XCTestCase {
         XCTAssertEqual(try reopened.pins(page:0,excluding:nil).total,49)
     }
 
-    func testSavingFromReviewFreezesTheDisplayedPrefixAndCommitsTheMarkWithIt() throws {
+    func testSavingFromReviewFreezesTheDisplayedPrefixAndCommitsTheMarkWithIt() async throws {
         let source = try InspectorHistoryDatabase(url:nil)
         let store = try InspectorRecordingArchive(url:nil)
         let request = row("s:w",100,"active",["recordKind":"request","profile":"watch","session":"s","callbackCount":"4"])
@@ -250,6 +250,18 @@ final class InspectorSavedHistoryTests: XCTestCase {
         let point = try XCTUnwrap(InspectorReviewMark.replay(track,at:0,frame:nil))
         XCTAssertFalse(try store.save(batch,name:"",mark:point).created)
         XCTAssertEqual(try store.marks(target).count,2)
+        let excluded = try InspectorTrackProcessing(track,rules:.init(accuracy:"10"))
+        let rule = try XCTUnwrap(InspectorTrial.mark(excluded,nil,1))
+        XCTAssertEqual(rule.trial?.decision,.accuracyUnknown)
+        XCTAssertEqual(rule.trial?.result,0)
+        XCTAssertFalse(try store.save(batch,name:"",mark:rule).created)
+        let sourceLine = InspectorLineSource(try InspectorTrackProcessing(track),processed:false)
+        let raw = try await InspectorTrackLine.Engine(sourceLine,coordinates:track.stops.map(\.coordinate)).render(0)
+        let rawMark = try XCTUnwrap(InspectorTrial.mark(excluded,raw,1))
+        XCTAssertEqual(rawMark.trial?.base,.raw)
+        XCTAssertEqual(rawMark.trial?.rules.count,0)
+        XCTAssertFalse(try store.save(batch,name:"",mark:rawMark).created)
+        XCTAssertEqual(try store.marks(target).count,4)
         let more = try source.evidence(request,link:.init(.init()),now:200)[0]
         let next = try source.collect(.init(request,evidence:more,interrupted:false),now:200)
         // The duplicate mark ID forces an insert failure after writing the second snapshot.
@@ -261,6 +273,13 @@ final class InspectorSavedHistoryTests: XCTestCase {
         let copy = try XCTUnwrap(store.saved(store.related(request)[0]).track)
         XCTAssertEqual(copy.retained,4)
         XCTAssertNotNil(pair.resolve(in:copy))
+        for saved in try store.marks(target) {
+            XCTAssertNotNil(saved.resolve(in:copy))
+            guard let trial = saved.trial else { continue }
+            let current = try await trial.calculate(copy).current
+            XCTAssertTrue(saved.matches(current))
+        }
+        XCTAssertEqual(try store.pins(page:0,excluding:nil).total,0)
     }
 
     func testMarkedPairReopensFromFrozenReportsRegardlessOfPinAndPlaybackPosition() throws {

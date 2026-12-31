@@ -93,6 +93,8 @@ final class InspectorTrackProcessingTests: XCTestCase {
         XCTAssertEqual(result.effects[3],.gap)
         XCTAssertTrue(result.unchecked(1))
         XCTAssertTrue(result.unchecked(2))
+        XCTAssertEqual(InspectorTrial.mark(result,nil,1)?.trial?.decision,.unchecked)
+        XCTAssertEqual(InspectorTrial.mark(result,nil,3)?.trial?.decision,.gap)
         XCTAssertEqual(result.from,[nil,0,1,nil,3])
         XCTAssertEqual(result.sections,2)
         XCTAssertEqual(result.durationMs,1650)
@@ -224,6 +226,9 @@ final class InspectorTrackProcessingTests: XCTestCase {
         XCTAssertNil(line.spans[4])
         XCTAssertTrue(line.kept[7])
         XCTAssertNil(line.spans[7])
+        XCTAssertEqual(InspectorTrial.mark(data,line,1)?.trial?.decision,.outside)
+        XCTAssertEqual(InspectorTrial.mark(data,line,7)?.trial?.decision,.isolated)
+        XCTAssertEqual(InspectorTrial.mark(data,line,2)?.trial?.samples,[1,3,4])
         XCTAssertEqual(data.sections,2)
         XCTAssertEqual(InspectorLineSource(data,processed:false).count,8)
     }
@@ -296,5 +301,13 @@ final class InspectorTrackProcessingTests: XCTestCase {
         let complete = try await engine.render(0)
         XCTAssertEqual(complete.count,1000)
         XCTAssertEqual(complete.groups,source.groups)
+        let edge = try await engine.render(1000)
+        let overview = try XCTUnwrap(InspectorTrial.mark(data,edge,521))
+        let trial = try XCTUnwrap(overview.trial)
+        XCTAssertEqual(trial.skipped,998)
+        XCTAssertLessThanOrEqual(trial.samples.count,99)
+        XCTAssertEqual(overview.resolve(in:track)?.point,521)
+        let restored = try await trial.calculate(track)
+        XCTAssertEqual(trial,restored.current.trial)
     }
 }

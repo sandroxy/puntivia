@@ -30,7 +30,7 @@ final class InspectorTrackProcessing {
         }
     }
 
-    struct Rules {
+    struct Rules: Codable, Equatable {
         var gap = "", accuracy = "", speed = ""
         subscript(_ rule: Rule) -> String {
             get { switch rule { case .gap: return gap; case .accuracy: return accuracy; case .speed: return speed } }

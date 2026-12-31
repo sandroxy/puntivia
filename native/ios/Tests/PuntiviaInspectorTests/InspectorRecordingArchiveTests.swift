@@ -376,6 +376,85 @@ final class InspectorRecordingArchiveTests: XCTestCase {
         XCTAssertThrowsError(try db.observation(index,number:2,expected:"id3"))
     }
 
+    // Fifteen fixes on an arc, one isolated excursion and two unused reports.
+    static func appendCurve(_ db: InspectorRecordingArchive,_ id: UUID) throws {
+        let open = InspectorHistoryRecord(id:"r",receivedAtMs:500,outcome:"open",fields:["continueInBackground":"true"],
+                                          arguments:[:],actual:[:])
+        var events = [Event(.open,500,0,open), Event(.enterBackground,750,250)]
+        for i in 1...17 {
+            let ms = Int64(i)*1000
+            let lat = 31.23+0.000235*sin(Double.pi*Double(i-1)/16)+(i == 8 ? 0.002 : 0.0)
+            let fields = ["session":"walk","attempt":"1","sequence":String(i),"sampledAtMs":String(ms),
+                          "accuracyMeters":"12","coordinateSystem":"wgs84","latitude":String(lat),
+                          "longitude":String(121.47+Double(i)*0.000076)]
+            let row = InspectorHistoryRecord(id:"report\(i)",receivedAtMs:ms,
+                outcome:i == 7 || i == 9 ? "sampleOutOfOrder" : "fixAccepted",fields:fields,arguments:[:],actual:[:])
+            events.append(Event(.report,ms,ms-500,row))
+        }
+        events += [Event(.returnForeground,17250,16750),Event(.end,17500,17000)]
+        try db.append(id,events)
+    }
+
+    func testTrialFocusAndRecipeSurviveReopeningWithoutChangingTheArchive() async throws {
+        let id = UUID(), target = InspectorReviewMark.Target(id:id,recording:true)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(id.uuidString)
+        try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+        defer { try? FileManager.default.removeItem(at:folder) }
+        let file = folder.appendingPathComponent("curve.sqlite")
+        do {
+            let db = try InspectorRecordingArchive(url:file)
+            try Self.appendCurve(db,id)
+            let capture = try db.read(id), track = try capture.review(db)
+            let play = try XCTUnwrap(InspectorReviewMark.replay(track,at:6,frame:nil))
+            try db.editMark(target,play,replacing:nil,name:"original",protecting:nil)
+            XCTAssertNil(InspectorTrial.mark(try InspectorTrackProcessing(track),nil,6))
+            let data = try InspectorTrackProcessing(track,rules:.init(speed:"30"))
+            let jump = try XCTUnwrap(InspectorTrial.mark(data,nil,6))
+            let join = try XCTUnwrap(InspectorTrial.mark(data,nil,7))
+            XCTAssertEqual(jump.span,6...10)
+            XCTAssertEqual(jump.span,join.span)
+            XCTAssertEqual(jump.trial?.decision,.spike)
+            XCTAssertEqual(join.trial?.decision,.join)
+            XCTAssertFalse(jump.matches(join))
+            let same = try InspectorTrackProcessing(track,rules:.init(speed:"30.00"))
+            XCTAssertTrue(jump.matches(try XCTUnwrap(InspectorTrial.mark(same,nil,6))))
+            try db.editMark(target,jump,replacing:nil,name:"excluded",protecting:nil)
+            try db.editMark(target,join,replacing:nil,name:"link",protecting:nil)
+            let source = InspectorLineSource(data,processed:true)
+            let edge = try await InspectorTrackLine.Engine(source,coordinates:track.stops.map(\.coordinate)).render(36)
+            let sketch = try XCTUnwrap(InspectorTrial.mark(data,edge,7))
+            XCTAssertEqual(sketch.trial?.baseline,14)
+            XCTAssertEqual(sketch.trial?.result,2)
+            XCTAssertEqual(sketch.trial?.skipped,12)
+            XCTAssertEqual(sketch.span,1...17)
+            XCTAssertFalse(try XCTUnwrap(sketch.trial).samples.contains(8))
+            try db.editMark(target,sketch,replacing:nil,name:"arc",protecting:nil)
+            let local = try capture.review(db,period:capture.distribution(db).periods[1])
+            let part = try XCTUnwrap(InspectorTrial.mark(try InspectorTrackProcessing(local,rules:data.rules),nil,6))
+            XCTAssertNil(part.resolve(in:track))
+            XCTAssertNil(part.inRecording(from:local,to:track))
+            try db.editMark(target,part,replacing:nil,name:"local",protecting:nil)
+        }
+        let db = try InspectorRecordingArchive(url:file)
+        let marks = try db.marks(target)
+        XCTAssertEqual(marks.count,5)
+        let capture = try db.read(id), full = try capture.review(db)
+        let directory = try InspectorMarkedPeriods(db,capture,marks:marks)
+        for mark in marks {
+            let track = directory.track(mark) ?? full
+            let position = try XCTUnwrap(mark.resolve(in:track))
+            guard let trial = mark.trial else { continue }
+            XCTAssertEqual(trial.identity,"report\(trial.report)")
+            XCTAssertEqual(trial.report,track.stops[position.point].report)
+            let current = try await trial.calculate(track).current
+            XCTAssertTrue(mark.matches(current))
+            XCTAssertEqual(trial,current.trial)
+            try db.editMark(target,mark,replacing:mark,name:nil,protecting:nil)
+        }
+        XCTAssertEqual(try db.marks(target).count,1)
+        XCTAssertFalse(try db.pinned(id,recording:true))
+    }
+
     func testMarksOnCoincidentStopsPreserveBothSidesOfAPause() throws {
         let db = try InspectorRecordingArchive(url:nil)
         let id = UUID(), target = InspectorReviewMark.Target(id:id,recording:true)

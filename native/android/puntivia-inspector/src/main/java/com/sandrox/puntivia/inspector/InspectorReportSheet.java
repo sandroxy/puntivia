@@ -105,16 +105,21 @@ final class InspectorReportSheet {
     void processing(InspectorTrackRules rules,int point) {
         sheet.content.removeAllViews();
         comparisonTitle(pv_track_processing_info,true);
+        readingMark=InspectorTrial.mark(rules.data,null,point);
         focus=rules.scope(point);
         focusTitle=pv_track_processing_info;
         rules.readings(point,text -> line(text,15,etch,true),text -> line(text,14,u.ink,false),
-                text -> line(text,14,u.sub,false),() -> traceButton(() -> processing(rules,point)));
+                text -> line(text,14,u.sub,false),() -> {
+                    InspectorMarkEditor.add(host,sheet.content,track,origin,readingMark);
+                    traceButton(() -> processing(rules,point));
+                });
     }
 
     void vertices(InspectorTrackLine geometry,InspectorTrackProcessing data,int i) {
         sheet.content.removeAllViews();
         focusTitle=pv_track_line_inspect;
         comparisonTitle(focusTitle,true);
+        readingMark=InspectorTrial.mark(data,geometry,i);
         InspectorTrackLine.Span span=geometry.spans[i];
         focus=new Span(track.stops.get(span==null ? i : span.start).report,track.stops.get(span==null ? i : span.end).report);
         int state=geometry.source.rank[i]<0 ? pv_track_line_outside : !geometry.kept[i] ? pv_track_line_skipped :
@@ -125,6 +130,7 @@ final class InspectorReportSheet {
         if (span!=null) line(u.s(pv_track_line_span)+"    "+(span.start+1)+" → "+(span.end+1)+"    ·    "+
                 u.s(pv_track_line_omitted,span.skipped),14,u.ink,false);
         line(u.s(pv_track_line_guide),14,u.sub,false);
+        InspectorMarkEditor.add(host,sheet.content,track,origin,readingMark);
         traceButton(()->vertices(geometry,data,i));
         line(u.s(pv_track_line_base)+"   ·   "+u.s(geometry.source.processed ? pv_track_line_result : pv_track_line_raw),15,etch,true);
         line(u.s(pv_track_line_tolerance)+"    "+InspectorLineTolerance.decimal(geometry.tolerance)+" m",14,u.ink,false);
