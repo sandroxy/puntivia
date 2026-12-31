@@ -579,7 +579,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     @Override
     protected void onDestroy() {
         recording.limitReached = null;
-        recording.libraryChanged = null;
+        recording.libraryReaders.clear();
         if (!isChangingConfigurations()) recording.clear();
         if (recordingScreen != null) recordingScreen.dismiss();
         if (trackPlayer != null) trackPlayer.dismiss();

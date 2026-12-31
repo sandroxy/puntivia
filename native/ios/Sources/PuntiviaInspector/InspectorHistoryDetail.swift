@@ -9,6 +9,10 @@ import SwiftUI
     @State private var mapProblem: LocationProblem?
     @State private var relations: [InspectorRequestEvidence]?
     @State private var reading = false
+    @State private var captures = [String:InspectorCaptureLinks.Match]()
+    @State private var lookupError: String?
+    @State private var revision: Int?
+    @State private var lookup: UUID?
     @State private var readError: String?
     private var accepted: Bool { record.category == "accepted" }
     private var t: InspectorText { screen.t }
@@ -29,7 +33,12 @@ import SwiftUI
                 Text(text.date(record.receivedAtMs, precise: true)).font(UI.font(13)).monospacedDigit().foregroundColor(
                     UI.color(.pvSub))
             }.padding(.bottom, 14).onAppear(perform:loadEvidence)
+                .onReceive(screen.owner.recording.$revision) { version in loadCaptures(version) }
             if record.isRequest { request } else { observation }
+            if let lookupError {
+                note(t("capture_read_error")+" · "+lookupError,error:true)
+                Button(t("retry")) { revision = nil; loadCaptures() }.frame(minHeight:44)
+            }
 
             configuration
             rawFields(
@@ -39,6 +48,27 @@ import SwiftUI
                 rawFields(
                     t("history_transient_extras"), screen.owner.history.extras(record.id),
                     hint: t("history_extras_hint"))
+            }
+        }
+    }
+    private func loadCaptures(_ version: Int? = nil) {
+        let model = screen.owner.recording
+        let expected = version ?? model.revision
+        guard screen.owner.runtime.hasConsent, revision != expected else { return }
+        let keys: Set<String> = record.isRequest ? [record.id] :
+            Set((fields["requestIDs"] ?? "").split(separator:"\n").map(String.init))
+        guard !keys.isEmpty else { return }
+        let token = UUID(), receipt = record.isRequest ? nil : record.id
+        lookup = token
+        revision = expected
+        lookupError = nil
+        model.access({ try $0.associations(keys,receipt:receipt) }) { [weak screen] result in
+            guard let screen, screen.owner.runtime.hasConsent, lookup == token else { return }
+            switch result {
+            case .success(let value): captures = value
+            case .failure(let error):
+                captures = [:]
+                lookupError = error.localizedDescription
             }
         }
     }
@@ -62,7 +92,8 @@ import SwiftUI
                     screen.openRequestHistory(detail,matching:matching)
                 }
             } else if !record.isRequest {
-                InspectorReceiptParents(t:t,record:record,parents:relations,
+                InspectorReceiptParents(t:t,record:record,parents:relations,captures:captures,
+                    tasks:screen.owner.backgroundTask.runs,
                     canReturn:{ screen.historyParent($0) != nil }) { parent in
                     screen.openHistory(parent.request,link:parent.link)
                 }
@@ -188,7 +219,8 @@ import SwiftUI
         if text.interrupted(record) { note(t("history_interrupted_hint")) }
         evidence
         if fields["profile"] == "watch", let current = relations?.first {
-            InspectorTrackReview(screen:screen,request:record.id,scope:.init(requestStart:record.receivedAtMs,t:t),ceiling:current.link.filter.ceiling).id(record.id)
+            InspectorTrackReview(screen:screen,evidence:current,scope:.init(requestStart:record.receivedAtMs,t:t)).id(record.id)
+            InspectorCaptureContext(screen:screen,request:record.id,match:captures[record.id])
         }
         UI.section(t("history_request_state"))
         facts([

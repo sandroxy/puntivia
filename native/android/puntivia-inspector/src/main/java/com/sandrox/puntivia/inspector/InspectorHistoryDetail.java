@@ -47,7 +47,10 @@ final class InspectorHistoryDetail {
     }
     private void render(LinearLayout slot,InspectorHistoryPage.Visit visit,boolean animate) {
         InspectorRequestContext context=new InspectorRequestContext(tools,layout,text);
-        if(!visit.record.isRequest()) { context.parents(slot,visit.record,visit.evidence); return; }
+        if(!visit.record.isRequest()) {
+            context.capture(slot,visit.record,visit.evidence,animate);
+            return;
+        }
         InspectorRequestEvidence evidence=visit.evidence.get(0);
         context.request(slot,evidence,animate);
         if("watch".equals(visit.record.fields.get("profile"))) {
@@ -57,6 +60,9 @@ final class InspectorHistoryDetail {
             slot.addView(reports);
             layout.tap(row.view,"trackReview",()->review(row,evidence,reports));
         }
+        LinearLayout origin=layout.u.column();
+        slot.addView(origin);
+        context.capture(origin,visit.record,null,animate);
     }
 
     private void observation(InspectorHistoryDatabase.Record r, InspectorHistoryPage.Visit visit){
@@ -122,14 +128,15 @@ final class InspectorHistoryDetail {
         Runnable loading = () -> row.status(s(pv_history_loading));
         row.view.postDelayed(loading,180);
         InspectorReviewScope scope = InspectorReviewScope.request(evidence.request.receivedAtMs);
-        host.history.track(evidence.request.id,evidence.link.filter.ceiling,(track,error) -> {
+        host.history.track(evidence,(track,error) -> {
             row.view.removeCallbacks(loading);
             row.view.setClickable(true);
             row.status("");
             if (!row.view.isAttachedToWindow() || !host.runtime.hasConsent()) return;
             if (error != null) {
                 row.hint.setTag("puntivia.trackReadError");
-                row.hint(s(pv_history_storage_failed)+" · "+InspectorHistory.describe(error));
+                row.hint(error instanceof InspectorHistoryDatabase.ReceiptsChanged ? s(pv_capture_changed) :
+                        s(pv_history_storage_failed)+" · "+InspectorHistory.describe(error));
             } else if (track.playback == null) {
                 row.hint.setTag("puntivia.trackUnavailable");
                 row.hint(track.retained == 0 ? s(pv_track_empty) : s(pv_track_untimed));

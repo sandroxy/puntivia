@@ -3,9 +3,8 @@ import PuntiviaLocation
 
 @MainActor struct InspectorTrackReview: View {
     unowned let screen: InspectorToolsScreen
-    let request: String
+    let evidence: InspectorRequestEvidence
     let scope: InspectorReviewScope
-    var ceiling: Int64?
 
     @State private var token: UUID?
     @State private var hint: String?
@@ -43,7 +42,7 @@ import PuntiviaLocation
         hint = nil
         unplayable = nil
         DispatchQueue.main.asyncAfter(deadline: .now()+0.18) { if token == id { loading = true } }
-        screen.owner.history.track(request: request, ceiling: ceiling) { [weak screen] result in
+        screen.owner.history.track(evidence) { [weak screen] result in
             guard token == id else { return }
             token = nil
             loading = false
@@ -58,6 +57,7 @@ import PuntiviaLocation
                 }
                 InspectorTrackPlayer.open(screen, track: data, scope: scope, playback: playback, distance: distance)
             case .failure(let error):
+                if error is InspectorHistoryDatabase.ReceiptsChanged { hint = screen.t("capture_changed"); return }
                 let reason = (error as? LocationProblem).map(screen.t.problem) ?? error.localizedDescription
                 hint = screen.t("history_storage_failed") + " · " + reason
             }

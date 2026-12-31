@@ -216,15 +216,91 @@ final class InspectorRecordingArchive {
             let code = sqlite3_step(query)
             if code == SQLITE_DONE { break }
             guard code == SQLITE_ROW else { throw failure(code) }
-            guard let uuid = UUID(uuidString:String(cString:sqlite3_column_text(query,0))),
-                let state = Kind(rawValue:String(cString:sqlite3_column_text(query,5))) else {
-                throw CocoaError(.fileReadCorruptFile)
-            }
-            items.append(Item(id:uuid,started:sqlite3_column_int64(query,1),updated:sqlite3_column_int64(query,2),
-                active:sqlite3_column_int64(query,3),name:sqlite3_column_text(query,4).map { String(cString:$0) },
-                kind:state,entries:Int(sqlite3_column_int64(query,6))))
+            items.append(try header(query))
         }
         return Page(items:items,index:index,pages:pages,used:try usedBytes(),capacity:capacity)
+    }
+
+    private var boundaries = [UUID:InspectorCaptureLinks.Index]()
+
+    private func header(_ query: OpaquePointer) throws -> Item {
+        guard let id = UUID(uuidString:String(cString:sqlite3_column_text(query,0))),
+              let kind = Kind(rawValue:String(cString:sqlite3_column_text(query,5))) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        return Item(id:id,started:sqlite3_column_int64(query,1),updated:sqlite3_column_int64(query,2),
+                    active:sqlite3_column_int64(query,3),name:sqlite3_column_text(query,4).map { String(cString:$0) },
+                    kind:kind,entries:Int(sqlite3_column_int64(query,6)))
+    }
+
+    private func captureLinks(_ item: Item) throws -> InspectorCaptureLinks {
+        var index = boundaries[item.id] ?? .init()
+        if index.checked > item.entries { index = .init() }
+        if index.checked < item.entries {
+            let query = try statement("""
+                SELECT ordinal,payload FROM events WHERE recording=? AND ordinal>?
+                AND json_extract(CAST(payload AS TEXT),'$.kind') IS NOT 'report' ORDER BY ordinal
+                """,[item.id.uuidString,String(index.checked)])
+            defer { sqlite3_finalize(query) }
+            let decoder = JSONDecoder()
+            while true {
+                let code = sqlite3_step(query)
+                if code == SQLITE_DONE { break }
+                guard code == SQLITE_ROW else { throw failure(code) }
+                let payload = Data(bytes:sqlite3_column_blob(query,1),count:Int(sqlite3_column_bytes(query,1)))
+                try index.add(decoder.decode(Event.self,from:payload),ordinal:Int(sqlite3_column_int64(query,0)))
+            }
+            index.checked = item.entries
+            boundaries[item.id] = index
+        }
+        return try index.snapshot(item)
+    }
+
+    private static let headers = "SELECT id,started,updated,active,name,state,entries FROM recordings"
+
+    func captureLinks(_ id: UUID) throws -> InspectorCaptureLinks {
+        let query = try statement(Self.headers+" WHERE id=?",[id.uuidString])
+        defer { sqlite3_finalize(query) }
+        let code = sqlite3_step(query)
+        if code == SQLITE_DONE { throw CocoaError(.fileNoSuchFile) }
+        guard code == SQLITE_ROW else { throw failure(code) }
+        return try captureLinks(header(query))
+    }
+
+    func associations(_ requests: Set<String>, receipt: String?) throws -> [String: InspectorCaptureLinks.Match] {
+        guard !requests.isEmpty else { return [:] }
+        var result = [String:InspectorCaptureLinks.Match]()
+        let query = try statement(Self.headers)
+        defer { sqlite3_finalize(query) }
+        while true {
+            let code = sqlite3_step(query)
+            if code == SQLITE_DONE { break }
+            guard code == SQLITE_ROW else { throw failure(code) }
+            let links = try captureLinks(header(query))
+            for (i, part) in links.parts.enumerated() {
+                guard let key = part.request, requests.contains(key) else { continue }
+                guard result[key] == nil else { throw CocoaError(.fileReadCorruptFile) }
+                var retained = false
+                if let receipt { retained = try contains(links.item.id,part,receipt) }
+                result[key] = .init(capture:links,index:i,retained:retained)
+            }
+        }
+        return result
+    }
+
+    private func contains(_ id: UUID, _ part: InspectorCaptureLinks.Part, _ receipt: String) throws -> Bool {
+        guard let key = part.request else { return false }
+        let query = try statement("""
+            SELECT 1 FROM events WHERE recording=? AND ordinal>? AND ordinal<?
+              AND json_extract(CAST(payload AS TEXT),'$.kind')='report'
+              AND json_extract(CAST(payload AS TEXT),'$.row.id')=?
+              AND instr(char(10)||json_extract(CAST(payload AS TEXT),'$.row.fields.requestIDs')||char(10),char(10)||?||char(10))>0 LIMIT 1
+            """,[id.uuidString,String(part.ordinal),String(part.limit),receipt,key])
+        defer { sqlite3_finalize(query) }
+        let code = sqlite3_step(query)
+        if code == SQLITE_DONE { return false }
+        guard code == SQLITE_ROW else { throw failure(code) }
+        return true
     }
 
     // Full archives must remain readable and manageable even with no room for a new index.
@@ -285,6 +361,7 @@ final class InspectorRecordingArchive {
             if try hasIndex() { try write("DELETE FROM previews WHERE id=?", [id.uuidString]) }
             let near = try nearLimit()
             try run("COMMIT")
+            boundaries[id] = nil
             if lastID == id { lastID = nil; lastReport = nil }
             return near
         } catch {

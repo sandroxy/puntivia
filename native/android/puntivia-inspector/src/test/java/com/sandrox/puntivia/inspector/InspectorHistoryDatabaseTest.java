@@ -710,6 +710,12 @@ public final class InspectorHistoryDatabaseTest {
             assertTrue(scoped.cards.containsKey("r1"));
             assertTrue(scoped.cards.containsKey("r3"));
             assertFalse(scoped.cards.containsKey("r4"));
+            assertEquals(3,db.track(detail,105).retained);
+            assertEquals("completed",db.requestSummary("r1",105).outcome);
+            assertNull(db.requestSummary("r1",2_000_000_000L));
+            db.clear();
+            assertNull(db.requestSummary("r1",105));
+            assertThrows(InspectorHistoryDatabase.ReceiptsChanged.class,()->db.track(detail,105));
         }
     }
 

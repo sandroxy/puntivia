@@ -88,6 +88,10 @@ private final class InspectorHistoryWorker: @unchecked Sendable {
             DispatchQueue.main.async { guard let self, !self.closed else { return }; completion(result) }
         }
     }
+    func requestSummary(_ id: String, completion: @escaping (Result<InspectorHistoryRecord?,Error>) -> Void) {
+        readSnapshot({ try $0.requestSummary(id,now:$1) },completion)
+    }
+
     func backgroundSnapshot(_ run: InspectorBackgroundTask.Run,
                             completion: @escaping (Result<InspectorBackgroundSnapshot, Error>) -> Void) {
         readSnapshot({ try $0.backgroundSnapshot(run, captured: $1) }, completion)
@@ -127,11 +131,11 @@ private final class InspectorHistoryWorker: @unchecked Sendable {
         readSnapshot({ try $0.evidence(record,link:link,now:$1) },completion)
     }
 
-    func track(request: String, ceiling: Int64? = nil, completion: @escaping (Result<InspectorTrack,Error>) -> Void) {
+    func track(_ evidence: InspectorRequestEvidence, completion: @escaping (Result<InspectorTrack,Error>) -> Void) {
         guard !closed else { return }
         let worker = worker
         worker.queue.async { [weak self] in
-            let result = Result { try worker.open().track(request: request, now: Self.now(), ceiling: ceiling) }
+            let result = Result { try worker.open().track(evidence, now: Self.now()) }
             DispatchQueue.main.async { guard let self, !self.closed else { return }; completion(result) }
         }
     }

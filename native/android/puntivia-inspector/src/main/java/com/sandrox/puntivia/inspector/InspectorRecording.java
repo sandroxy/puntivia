@@ -211,7 +211,9 @@ final class InspectorRecording {
     // The library never replaces the active recorder's capture.
     private InspectorRecording libraryOwner;
     private Item archived;
-    Runnable libraryChanged;
+    // Navigation context only. Never narrow the capture or its playback.
+    InspectorCaptureLinks.Match sourceSection;
+    final Set<Runnable> libraryReaders = new LinkedHashSet<>();
 
     InspectorRecording snapshot(Item item, Capture result) {
         InspectorRecording model = new InspectorRecording(file);
@@ -250,7 +252,7 @@ final class InspectorRecording {
     }
 
     private void libraryChanged() {
-        if (libraryChanged!=null) libraryChanged.run();
+        for (Runnable reader : new ArrayList<>(libraryReaders)) reader.run();
     }
 
     // The result belongs to the retained summary, even if Android replaces its window mid-write.

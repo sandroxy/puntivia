@@ -32,6 +32,9 @@ import SwiftUI
                         Text(t(evidence.request.fields["callbackCount"] == "0" ? "request_no_reports" : "reading_no_detail"))
                             .font(UI.font(15,.medium)).padding(.vertical,6)
                     }
+                    if let total = evidence.request.fields["callbackCount"].flatMap(Int.init), total > count {
+                        Text(String(format:t("capture_partial"),total,count)).font(UI.font(12)).foregroundColor(sub)
+                    }
                     if evidence.card?.samePosition == true { Text(t("reading_same")).font(UI.font(12)).foregroundColor(sub) }
                 }.frame(maxWidth:.infinity,alignment:.leading)
                 if let card = evidence.card, card.preview.points > 1 {
@@ -106,6 +109,10 @@ import SwiftUI
     let t: InspectorText
     let record: InspectorHistoryRecord
     let parents: [InspectorRequestEvidence]
+    let captures: [String:InspectorCaptureLinks.Match]
+    let tasks: [InspectorBackgroundTask.Run]
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var joined = false
     let canReturn: (String) -> Bool
     let openParent: (InspectorRequestEvidence) -> Void
     private var text: InspectorHistoryText { .init(t:t) }
@@ -121,10 +128,12 @@ import SwiftUI
             } else {
                 ForEach(parents) { parent in
                     let returning = canReturn(parent.id)
+                    let link = captures[parent.id]
+                    let task = tasks.first(where:{ $0.request == parent.id })
                     Button { openParent(parent) } label: {
                         VStack(alignment:.leading,spacing:5) {
                             HStack(spacing:8) {
-                                Text(text.summary(parent.request)).font(UI.font(15,.medium))
+                                Text(title(parent,link,task)).font(UI.font(15,.semibold))
                                     .frame(maxWidth:.infinity,alignment:.leading)
                                 if returning {
                                     Text(t("request_return")).font(UI.font(12,.medium))
@@ -136,13 +145,23 @@ import SwiftUI
                             }
                             Text(text.date(parent.request.receivedAtMs,precise:true) + " · " + text.status(parent.request))
                                 .font(UI.font(12)).monospacedDigit().foregroundColor(UI.color(.pvSub))
+                            if let link {
+                                let role = link.capture.parts.count > 1 ? link.capture.label(link.index,t)+" · " : ""
+                                Text(role + t(link.retained ? "capture_saved" : "capture_unverified"))
+                                    .font(UI.font(13,.medium)).foregroundColor(UI.color(.pvEtch))
+                                    .accessibilityIdentifier("puntivia.captureOwner")
+                            }
+                            if let task, task.id == record.fields["backgroundTaskID"] {
+                                Text(receiptPhase(task)).font(UI.font(13,.medium)).foregroundColor(UI.color(.pvEtch))
+                                    .accessibilityIdentifier("puntivia.captureTaskOwner")
+                            }
                             if parent.hasDistribution {
-                                InspectorRequestDistribution(evidence:parent,compact:true,animate:false)
+                                InspectorRequestDistribution(evidence:parent,compact:true,animate:multiple,connected:multiple)
                             }
                         }.padding(.vertical,11).frame(minHeight:56)
                          .padding(.leading,multiple ? 26 : 0).contentShape(Rectangle())
                          .background(alignment:.leading) {
-                             if multiple { branch(first:parent.id == parents.first?.id,last:parent.id == parents.last?.id) }
+                             if multiple { branch(first:parent.id == parents.first?.id,last:parent.id == parents.last?.id,plot:parent.hasDistribution) }
                          }
                     }.buttonStyle(InspectorRowStyle()).multilineTextAlignment(.leading)
                         .accessibilityIdentifier("puntivia.historyParent."+parent.id)
@@ -151,20 +170,47 @@ import SwiftUI
                     Text(t("request_link_lost")).font(UI.font(12)).foregroundColor(UI.color(.pvSub))
                 }
             }
+            ForEach(captures.keys.sorted().filter { key in !parents.contains(where:{ $0.id == key }) },id:\.self) { key in
+                if let match = captures[key], match.retained {
+                    Text(String(format:t("capture_in_archive"),match.capture.name(t))+" · "+t("capture_saved"))
+                        .font(UI.font(13,.medium)).foregroundColor(UI.color(.pvEtch))
+                }
+            }
+        }.onAppear {
+            if !reduced { withAnimation(.easeOut(duration:0.36)) { joined = true } }
         }
     }
 
-    private func branch(first: Bool,last: Bool) -> some View {
+    private func title(_ parent: InspectorRequestEvidence,_ link: InspectorCaptureLinks.Match?,
+                       _ task: InspectorBackgroundTask.Run?) -> String {
+        if let link {
+            if let name = link.capture.item.name { return String(format:t("capture_in_archive"),name) }
+            return t("recording_title")
+        }
+        return task == nil ? text.summary(parent.request) : t("access_background_title")
+    }
+
+    private func receiptPhase(_ task: InspectorBackgroundTask.Run) -> String {
+        let time = record.receivedAtMs
+        guard let visibility = task.visibility, visibility.knownFrom <= time, Int64(task.started) <= time,
+              task.ended.map({ Double(time) <= $0 }) ?? true else { return t("capture_in_task") }
+        return t(visibility.hidden(at:time) ? "capture_receipt_back" : "capture_receipt_front")
+    }
+
+    private func branch(first: Bool,last: Bool,plot: Bool) -> some View {
         Canvas { c,size in
-            let y = size.height/2
+            // The compact signal is centered 16 pt above its 11 pt bottom inset.
+            let y = plot ? size.height-27 : size.height/2
             let ink = InspectorRequestDistribution.blue
             var trunk = Path()
             trunk.move(to:.init(x:6,y:first ? 5 : 0))
             trunk.addLine(to:.init(x:6,y:last ? y-11 : size.height))
             trunk.move(to:.init(x:6,y:y-11))
             trunk.addQuadCurve(to:.init(x:17,y:y),control:.init(x:6,y:y))
+            if plot { trunk.addLine(to:.init(x:26,y:y)) }
             c.stroke(trunk,with:.color(ink.opacity(0.54)),lineWidth:1.2)
             if first { c.fill(Path(ellipseIn:CGRect(x:2.6,y:2,width:6.8,height:6.8)),with:.color(ink)) }
-        }.frame(width:22).accessibilityHidden(true)
+        }.frame(width:26).accessibilityHidden(true)
+            .mask(Rectangle().scaleEffect(x:1,y:joined || reduced ? 1 : 0,anchor:.top))
     }
 }

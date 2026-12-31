@@ -35,6 +35,7 @@ final class InspectorRecordingLibrary {
     private final Map<String,String> failures=new HashMap<>();
     private final Set<String> requested=new HashSet<>();
     private final Reading reading=new Reading();
+    private final Runnable refresh = () -> load(reading.page,false);
     private final Runnable searchChanged=() -> load(0,true);
     private Page page;
     private int generation;
@@ -111,7 +112,7 @@ final class InspectorRecordingLibrary {
     }
 
     void show(Reading previous) {
-        recording.libraryChanged=() -> load(reading.page,false);
+        recording.libraryReaders.add(refresh);
         if (previous!=null) {
             reading.search=previous.search;
             reading.from=previous.from;
@@ -125,7 +126,7 @@ final class InspectorRecordingLibrary {
 
     void close() {
         closed=true;
-        recording.libraryChanged=null;
+        recording.libraryReaders.remove(refresh);
         list.removeCallbacks(searchChanged);
         generation++;
     }

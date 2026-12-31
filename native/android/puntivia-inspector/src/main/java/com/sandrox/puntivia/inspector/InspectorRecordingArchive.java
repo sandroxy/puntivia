@@ -162,6 +162,68 @@ final class InspectorRecordingArchive implements AutoCloseable {
         return page;
     }
 
+    private final Map<String,InspectorCaptureLinks.Index> boundaries=new HashMap<>();
+
+    private InspectorCaptureLinks captureLinks(Item item) throws IOException, JSONException {
+        InspectorCaptureLinks.Index index=boundaries.get(item.id);
+        if(index==null || index.checked>item.entries) index=new InspectorCaptureLinks.Index();
+        if(index.checked<item.entries) {
+            // Rebuild after a failed query instead of publishing a partially decoded suffix.
+            boundaries.remove(item.id);
+            try(Cursor c=database.rawQuery("SELECT ordinal,kind,wall,payload FROM events WHERE recording=? " +
+                    "AND ordinal>? AND kind<>'REPORT' ORDER BY ordinal",new String[]{item.id,Integer.toString(index.checked)})) {
+                while(c.moveToNext()) {
+                    Kind kind=Kind.valueOf(c.getString(1));
+                    String key=kind==Kind.OPEN && !c.isNull(3) ? Record.parse(c.getString(3)).fields.get("request") : null;
+                    index.add(kind,key,c.getInt(0),c.getLong(2));
+                }
+            }
+            index.checked=item.entries;
+            boundaries.put(item.id,index);
+        }
+        return index.snapshot(item);
+    }
+
+    private static final String HEADERS="SELECT id,started,updated,active,name,state,entries FROM recordings";
+    InspectorCaptureLinks captureLinks(String id) throws IOException, JSONException {
+        try(Cursor c=database.rawQuery(HEADERS+" WHERE id=?",new String[]{id})) {
+            if(!c.moveToFirst()) throw new IOException("Recording missing");
+            return captureLinks(new Item(c));
+        }
+    }
+
+    Map<String,InspectorCaptureLinks.Match> associations(Set<String> requests,String receipt) throws IOException,JSONException {
+        Map<String,InspectorCaptureLinks.Match> result=new HashMap<>();
+        if(requests.isEmpty()) return result;
+        try(Cursor c=database.rawQuery(HEADERS,null)) {
+            while(c.moveToNext()) {
+                InspectorCaptureLinks links=captureLinks(new Item(c));
+                for(int i=0;i<links.parts.size();i++) {
+                    InspectorCaptureLinks.Part p=links.parts.get(i);
+                    if(p.request==null || !requests.contains(p.request)) continue;
+                    if(result.containsKey(p.request)) throw new IOException("Duplicate recording subscription");
+                    boolean retained=receipt!=null && contains(links.item.id,p,receipt);
+                    result.put(p.request,new InspectorCaptureLinks.Match(links,i,retained));
+                }
+            }
+        }
+        return result;
+    }
+
+    private boolean contains(String id,InspectorCaptureLinks.Part part,String receipt) throws JSONException {
+        // The substring test only limits decoding. Verify the full identity and membership on the saved row.
+        try(Cursor c=database.rawQuery("SELECT payload FROM events WHERE recording=? AND ordinal>? AND ordinal<? " +
+                "AND kind='REPORT' AND instr(payload,?)>0",new String[]{id,Integer.toString(part.ordinal),
+                Integer.toString(part.limit),receipt})) {
+            while(c.moveToNext()) {
+                Record row=Record.parse(c.getString(0));
+                String keys=row.fields.get("requestIDs");
+                if(row.id.equals(receipt) && keys!=null && Arrays.asList(keys.split("\n")).contains(part.request)) return true;
+            }
+        }
+        return false;
+    }
+
     // An older, full archive must still open and allow deletion without allocating an index.
     private boolean indexed;
     private boolean hasIndex() {
@@ -205,6 +267,7 @@ final class InspectorRecordingArchive implements AutoCloseable {
             near = nearLimit();
             database.setTransactionSuccessful();
         } finally { database.endTransaction(); }
+        boundaries.remove(id);
         if (id.equals(lastID)) { lastID=null; lastReport=null; }
         return near;
     }

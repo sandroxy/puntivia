@@ -159,6 +159,7 @@ final class InspectorTools {
     }
     private InspectorBackgroundDetail backgroundDetail;
     void openBackgroundDetail(InspectorBackgroundTask.Run run) {
+        rememberHistoryStep();
         backgroundDetail = new InspectorBackgroundDetail(host, layout, run.id);
         open(Page.BACKGROUND_DETAIL);
     }

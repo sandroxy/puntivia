@@ -15,15 +15,17 @@ final class InspectorRequestDistribution extends View {
     private final int used,skipped,error,blue;
     private final Shader upper,lower,topLight,bottomLight,window,marker;
     private boolean unfold;
+    private final boolean connected;
     private ValueAnimator opening;
     private float progress=1;
 
-    InspectorRequestDistribution(InspectorViews ui, InspectorRequestEvidence evidence,boolean compact,boolean unfold) {
+    InspectorRequestDistribution(InspectorViews ui, InspectorRequestEvidence evidence,boolean compact,boolean unfold,boolean connected) {
         super(ui.context);
         this.ui=ui;
         this.evidence=evidence;
         this.compact=compact;
         this.unfold=unfold;
+        this.connected=connected;
         d=getResources().getDisplayMetrics().density;
         used=ui.dark ? 0xff89dfc1 : 0xff126b59;
         skipped=ui.dark ? 0xfff3b377 : 0xff914807;
@@ -74,7 +76,12 @@ final class InspectorRequestDistribution extends View {
         float right=width;
         width*=.67f+.33f*progress;
         float pivot=evidence.focus==null ? 0 : evidence.focus.floatValue();
-        c.translate((8+(right-width)*pivot)*d,mid*d);
+        float origin=8+(right-width)*pivot;
+        if(connected) {
+            paint.setColor(alpha(blue,138));
+            c.drawRect(0,(mid-.5f)*d,origin*d,(mid+.5f)*d,paint);
+        }
+        c.translate(origin*d,mid*d);
         c.scale(d,d);
         mid*=.42f+.58f*progress;
         InspectorHistoryFilter f=evidence.link.filter;

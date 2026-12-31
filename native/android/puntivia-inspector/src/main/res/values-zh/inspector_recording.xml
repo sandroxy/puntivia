@@ -60,7 +60,7 @@
     <string name="pv_recording_new">新建记录</string>
     <string name="pv_recording_done">完成</string>
     <string name="pv_recording_entire">全程</string>
-    <string name="pv_recording_segments">%1$d 段 · 暂停 %2$d 次</string>
+    <string name="pv_recording_segments">可回看 %1$d 段 · 暂停 %2$d 次</string>
     <string name="pv_recording_summary">记录摘要</string>
     <string name="pv_recording_end_body">轨迹与回包会保存在本机。结束后无法继续这条记录。</string>
     <string name="pv_recording_embedded_end">结束后无法继续这条记录。结果仅在本次会话内可查看。</string>

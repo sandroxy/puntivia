@@ -120,7 +120,10 @@ final class InspectorReceiptScale extends View implements Runnable {
         summary[0]=format.format(start);
         summary[1]=u.s(pv_recording_entire)+String.format(Locale.ROOT,"  %02d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60);
         summary[2]=format.format(end);
-        setContentDescription(u.s(pv_recording_summary_hint)+" "+android.text.TextUtils.join(", ",summary));
+        String label=u.s(pv_recording_summary_hint)+" "+android.text.TextUtils.join(", ",summary);
+        InspectorCaptureLinks.Match source=recording.sourceSection;
+        if(source!=null && source.capture.parts.size()>1) label+=", "+source.capture.label(source.index,u);
+        setContentDescription(label);
         stopTransition();
         if (animate && isAttachedToWindow() && motion()) {
             fraction=0;
@@ -214,6 +217,19 @@ final class InspectorReceiptScale extends View implements Runnable {
         long duration=Math.max(1,data.frozen-data.started);
         double window=fraction==1 ? duration : 60_000*Math.pow(duration/60_000d,fraction);
         drawBackgroundSpans(c,data,now,window,w);
+        // Recall the source along the bottom. The upper lane still means background time.
+        InspectorCaptureLinks.Match source=recording.sourceSection;
+        if(fraction==1 && !miniature && source!=null && source.capture.drawable()) {
+            InspectorCaptureLinks.Part part=source.capture.parts.get(source.index);
+            float left=6*d+w*(float)(1-(now-part.start)/window);
+            float right=6*d+w*(float)(1-(now-part.end)/window);
+            int blue=InspectorRequestDistribution.blue(u);
+            paint.setColor((blue & 0xffffff) | 0xa3000000);
+            paint.setStrokeWidth(1.25f*d);
+            c.drawLine(left,52*d,right,52*d,paint);
+            line(c,left,52*d,49*d,1.75f,blue);
+            line(c,right,52*d,49*d,1.75f,blue);
+        }
         int grid = (u.sub & 0xffffff) | 0x46000000;
         paint.setStrokeWidth(d*.8f); paint.setColor(grid);
         c.drawLine(6*d,y,w+6*d,y,paint);

@@ -482,6 +482,14 @@ final class InspectorHistoryDatabase {
         sqlite3_finalize(query)
         for id in remove { try bound("DELETE FROM \(table) WHERE id=?",[id]) }
     }
+    func requestSummary(_ id: String, now: Int64) throws -> InspectorHistoryRecord? {
+        var result: InspectorHistoryRecord?
+        try readRows("SELECT payload FROM requests WHERE id=? AND received>=?",[id,String(now-limits.ageMs)]) {
+            result = try decodeRecord($0,0)
+        }
+        return result
+    }
+
     // Resolve only this immutable observation. A list offset can change during playback.
     func observation(id: String, now: Int64) throws -> InspectorHistoryRecord? {
         let query = try statement("SELECT payload FROM observations WHERE id=? AND received>=?")
@@ -560,6 +568,14 @@ final class InspectorHistoryDatabase {
         guard code == SQLITE_DONE else { throw failure(code) }
         guard next == part.range.upperBound else { throw ReceiptsChanged() }
         return try reader.finish()
+    }
+
+    func track(_ evidence: InspectorRequestEvidence, now: Int64) throws -> InspectorTrack {
+        let data = try track(request:evidence.id,now:now,ceiling:evidence.link.filter.ceiling)
+        guard data.retained == evidence.identities.count,
+              evidence.identities.indices.allSatisfy({ data.reports[$0+1].id == evidence.identities[$0] })
+        else { throw ReceiptsChanged() }
+        return data
     }
 
     func track(request: String, now: Int64, ceiling: Int64? = nil) throws -> InspectorTrack {
@@ -665,6 +681,7 @@ extension InspectorHistoryDatabase {
         let anchor = record.isRequest ? link.anchor : record.id
         return try requests.map { request in
             var receipts = [InspectorRequestEvidence.Receipt]()
+            var identities = [String]()
             var reader = try InspectorTrack.Reader(capacity:record.isRequest ? limits.count : 1)
             var path = [InspectorTrack.Vertex]()
             try readRows("""
@@ -675,10 +692,13 @@ extension InspectorHistoryDatabase {
                 let id = String(cString:sqlite3_column_text(row,2))
                 receipts.append(.init(time:sqlite3_column_int64(row,0),kind:String(cString:sqlite3_column_text(row,1)),
                                       match:sqlite3_column_int(row,3) == 1,anchor:id == anchor))
-                if record.isRequest { _ = try reader.append(decodeRecord(row,4),to:&path) }
+                if record.isRequest {
+                    identities.append(id)
+                    _ = try reader.append(decodeRecord(row,4),to:&path)
+                }
             }
             return InspectorRequestEvidence(request,context,receipts:receipts,
-                card:record.isRequest ? .init(request,reader:reader,path:path) : nil)
+                card:record.isRequest ? .init(request,reader:reader,path:path) : nil, identities:identities)
         }
     }
 }

@@ -485,6 +485,14 @@ final class InspectorHistoryDatabaseTests: XCTestCase {
         XCTAssertNotNil(scope.reading?.cards["r1"])
         XCTAssertNotNil(scope.reading?.cards["r3"])
         XCTAssertNil(scope.reading?.cards["r4"])
+        XCTAssertEqual(try db.track(proof,now:105).retained,3)
+        XCTAssertEqual(try db.requestSummary("r1",now:105)?.outcome,"completed")
+        XCTAssertNil(try db.requestSummary("r1",now:2_000_000_000))
+        try db.clear()
+        XCTAssertNil(try db.requestSummary("r1",now:105))
+        XCTAssertThrowsError(try db.track(proof,now:105)) {
+            XCTAssertTrue($0 is InspectorHistoryDatabase.ReceiptsChanged)
+        }
     }
 
     func testSingleArrivalNeedsAnObservedIntervalAndUpdatesAfterRetention() throws {

@@ -61,7 +61,7 @@
     <string name="pv_recording_new">New recording</string>
     <string name="pv_recording_done">Done</string>
     <string name="pv_recording_entire">Full span</string>
-    <string name="pv_recording_segments">Segments %1$d · Pauses %2$d</string>
+    <string name="pv_recording_segments">Playable %1$d · Pauses %2$d</string>
     <string name="pv_recording_summary">Recording summary</string>
     <string name="pv_recording_end_body">The track and its reports will be saved on this device. You cannot resume a finished recording.</string>
     <string name="pv_recording_embedded_end">You cannot resume a finished recording. The result is available only in this session.</string>

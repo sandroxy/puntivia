@@ -735,7 +735,7 @@ import PuntiviaLocation
             primary.setTitle(t(reading ? "history_loading" : playable ? "recording_replay" :
                 hasReports ? "recording_reports" : "recording_done"),for:.normal)
             if recording.browsing {
-                finish.setTitle(t(playable ? "recording_reports" : "library_return"),for:.normal)
+                finish.setTitle(t(playable ? "recording_reports" : recording.sourceSection == nil ? "library_return" : "back"),for:.normal)
                 finish.accessibilityIdentifier = playable ? "puntivia.recordingReports" : "puntivia.libraryReturn"
                 finish.isHidden = !hasReports
             }

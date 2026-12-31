@@ -43,6 +43,92 @@ public final class InspectorRecordingArchiveTest {
         assertArrayEquals(new long[]{4000,5000},data.backgroundSpans.get(1));
     }
 
+    @Test public void recordingLinksVerifyTheOwningRequestAndTheExactReceiptSeparately() throws Exception {
+        try(InspectorRecordingArchive db=new InspectorRecordingArchive(null,MAX_BYTES)) {
+            String first="s:request:1", other="s:request:10", second="s:request:2";
+            Set<String> keys=new HashSet<>(Arrays.asList(first,other,second));
+            InspectorHistoryDatabase.Record start=new InspectorHistoryDatabase.Record("r",500,"open",
+                    Collections.singletonMap("request",first),Collections.emptyMap(),Collections.emptyMap());
+            InspectorHistoryDatabase.Record resume=new InspectorHistoryDatabase.Record("r",2000,"open",
+                    Collections.singletonMap("request",second),Collections.emptyMap(),Collections.emptyMap());
+            InspectorHistoryDatabase.Record shared=new InspectorHistoryDatabase.Record("same",1000,"fixAccepted",
+                    Collections.singletonMap("requestIDs",other+"\n"+first),Collections.emptyMap(),Collections.emptyMap());
+            InspectorHistoryDatabase.Record neighbor=new InspectorHistoryDatabase.Record("same2",1000,"sampleOutOfOrder",
+                    Collections.singletonMap("requestIDs",other),Collections.emptyMap(),Collections.emptyMap());
+            db.append("r",Arrays.asList(new Event(Kind.OPEN,500,0,start,false),
+                    new Event(Kind.ENTER_BACKGROUND,600,100,null,false),
+                    new Event(Kind.REPORT,1000,500,shared,false)));
+            InspectorCaptureLinks open=db.captureLinks("r");
+            assertNull(open.parts.get(0).end);
+            assertEquals(1,open.parts.get(0).count);
+            db.append("r",Arrays.asList(new Event(Kind.REPORT,1000,500,neighbor,false),
+                    new Event(Kind.RETURN_FOREGROUND,1000,500,null,false),new Event(Kind.PAUSE,1100,600,null,false),
+                    new Event(Kind.OPEN,2000,600,resume,false),new Event(Kind.FAILURE,2000,600,null,false)));
+            Map<String,InspectorCaptureLinks.Match> result=db.associations(keys,"same");
+            assertEquals(2,result.size());
+            assertFalse(result.containsKey(other));
+            assertTrue(result.get(first).retained);
+            assertFalse(result.get(second).retained);
+            assertFalse(db.associations(keys,"same2").get(first).retained);
+            assertFalse(db.associations(keys,"sam").get(first).retained);
+            assertFalse(db.associations(keys,null).get(first).retained);
+            assertEquals(1,result.get(second).index);
+            InspectorCaptureLinks links=result.get(first).capture;
+            assertEquals(2,links.parts.get(0).count);
+            assertEquals(0,links.parts.get(1).count);
+            assertTrue(links.parts.get(1).interruption);
+            assertNull(open.parts.get(0).end);
+            assertTrue(links.drawable());
+            db.delete("r",links.item.entries,null);
+            assertTrue(db.associations(keys,"same").isEmpty());
+            assertThrows(IOException.class,()->db.captureLinks("r"));
+        }
+    }
+
+    @Test public void clearingHistoryKeepsTheTaskSummaryAndTheIndependentRecording() throws Exception {
+        try (InspectorRecordingArchive archive=new InspectorRecordingArchive(null,MAX_BYTES);
+             InspectorHistoryDatabase history=new InspectorHistoryDatabase(null)) {
+            InspectorBackgroundTask.Run task=new InspectorBackgroundTask.Run();
+            task.started=500;
+            task.request="s:request:9";
+            task.visibility=new InspectorBackgroundTimeline.Visibility(500);
+            task.ended=3000L;
+            String key="s:request:7";
+            var request=new InspectorHistoryDatabase.Record(key,500,"completed",Map.of("recordKind","request"),Map.of(),Map.of());
+            history.saveRequests(List.of(request),List.of(),3000);
+            var opening=new InspectorHistoryDatabase.Record("r",500,"open",Map.of("request",key),Map.of(),Map.of());
+            var events=new ArrayList<Event>();
+            events.add(new Event(Kind.OPEN,500,0,opening,false));
+            for(int i=1;i<=2;i++) {
+                var row=report(i,"fixAccepted","high").row;
+                var fields=new HashMap<>(row.fields);
+                fields.put("requestIDs",key+"\n"+task.request);
+                fields.put("backgroundTaskID",task.id);
+                fields.put("sampledAtMs",Long.toString(row.receivedAtMs));
+                var shared=new InspectorHistoryDatabase.Record(row.id,row.receivedAtMs,row.outcome,fields,row.arguments,row.actual);
+                history.append(shared,3000);
+                task.receive(row.receivedAtMs,row.outcome);
+                events.add(new Event(Kind.REPORT,row.receivedAtMs,row.receivedAtMs-500,shared,false));
+            }
+            events.add(new Event(Kind.END,3000,2500,null,false));
+            archive.append("r",events);
+            var before=history.backgroundSnapshot(task,3000);
+            assertEquals(2,before.entire.count());
+            assertNotNull(history.requestSummary(key,3000));
+            history.clear();
+            var after=history.backgroundSnapshot(task,3001);
+            assertFalse(after.complete);
+            assertEquals(2,after.total);
+            assertEquals(0,after.entire.count());
+            assertThrows(InspectorHistoryDatabase.ReceiptsChanged.class,()->history.backgroundTrack(before,before.entire,3001));
+            assertNull(history.requestSummary(key,3001));
+            assertTrue(archive.associations(Set.of(key),"id2").get(key).retained);
+            var saved=archive.read("r").review(archive);
+            assertEquals(2,saved.retained);
+            assertEquals("id2",archive.observation(saved.recording,2,"id2").id);
+        }
+    }
+
     @Test public void summaryIntervalsKeepReceiptOrderAndArchiveAddresses() throws Exception {
         try (InspectorRecordingArchive db=new InspectorRecordingArchive(null,MAX_BYTES)) {
             InspectorHistoryDatabase.Record opening=new InspectorHistoryDatabase.Record("r",500,"open",
@@ -416,6 +502,24 @@ public final class InspectorRecordingArchiveTest {
             Thread.sleep(2);
         }
         assertTrue(complete.getAsBoolean());
+    }
+
+    @Test public void closingAnEmbeddedPresentationDiscardsPendingLinksAndPrivateRows() throws Exception {
+        InspectorRecording owner=new InspectorRecording();
+        try {
+            owner.access(db->{
+                db.append("r",List.of(new Event(Kind.OPEN,500,0,null,false),report(1,"fixAccepted","a")));
+                return db.captureLinks("r");
+            },(value,issue)->fail("A closed presentation must not receive a pending result"));
+            owner.clear();
+            boolean[] finished={false};
+            owner.access(db->db.latest(),(value,issue)->{
+                assertNull(issue);
+                assertNull(value);
+                finished[0]=true;
+            });
+            await(()->finished[0]);
+        } finally { owner.clear(); }
     }
 
     @Test public void removingTheLatestSummaryRevealsThePreviousRecording() throws Exception {

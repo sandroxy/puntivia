@@ -208,7 +208,9 @@ import PuntiviaLocation
 
     private var libraryOwner: InspectorRecording?
     private var archived: InspectorRecordingArchive.Item?
-    private(set) var revision = 0
+    // Navigation context only. Never change the capture or restrict what is played.
+    var sourceSection: InspectorCaptureLinks.Match?
+    @Published private(set) var revision = 0
     var browsing: Bool { archived != nil }
 
     // A summary borrows the existing renderer and archive, never the active recorder's capture.
@@ -252,7 +254,6 @@ import PuntiviaLocation
 
     private func libraryChanged() {
         revision += 1
-        objectWillChange.send()
     }
 
     func delete(_ completion: @escaping (Error?) -> Void) {

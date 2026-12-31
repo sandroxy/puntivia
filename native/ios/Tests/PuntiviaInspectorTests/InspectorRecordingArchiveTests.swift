@@ -34,6 +34,103 @@ final class InspectorRecordingArchiveTests: XCTestCase {
         XCTAssertEqual(data.backgroundSpans.last,4000..<5000)
     }
 
+    func testLinksVerifyTheOwningRequestAndExactReceiptSeparately() throws {
+        let db = try InspectorRecordingArchive(url:nil)
+        let id = UUID(), first = "s:request:1", other = "s:request:10", second = "s:request:2"
+        let keys: Set<String> = [first,other,second]
+        func record(_ id: String,_ ms: Int64,_ outcome: String,_ fields:[String:String]) -> InspectorHistoryRecord {
+            .init(id:id,receivedAtMs:ms,outcome:outcome,fields:fields,arguments:[:],actual:[:])
+        }
+        let start = record("r",500,"open",["request":first])
+        let resume = record("r",2000,"open",["request":second])
+        let shared = record("same",1000,"fixAccepted",["requestIDs":other+"\n"+first])
+        let neighbor = record("same2",1000,"sampleOutOfOrder",["requestIDs":other])
+        try db.append(id,[Event(.open,500,0,start),Event(.enterBackground,600,100),Event(.report,1000,500,shared)])
+        let open = try db.captureLinks(id)
+        XCTAssertNil(open.parts.first?.end)
+        XCTAssertEqual(open.parts.first?.count,1)
+        try db.append(id,[Event(.report,1000,500,neighbor),Event(.returnForeground,1000,500),
+                          Event(.pause,1100,600),Event(.open,2000,600,resume),Event(.failure,2000,600)])
+        let result = try db.associations(keys,receipt:"same")
+        XCTAssertEqual(result.count,2)
+        XCTAssertNil(result[other])
+        XCTAssertEqual(result[first]?.retained,true)
+        XCTAssertEqual(result[second]?.retained,false)
+        XCTAssertEqual(try db.associations(keys,receipt:"same2")[first]?.retained,false)
+        XCTAssertEqual(try db.associations(keys,receipt:"sam")[first]?.retained,false)
+        XCTAssertEqual(try db.associations(keys,receipt:nil)[first]?.retained,false)
+        XCTAssertEqual(result[second]?.index,1)
+        let links = try XCTUnwrap(result[first]?.capture)
+        XCTAssertEqual(links.parts.map(\.count),[2,0])
+        XCTAssertTrue(links.parts[1].interruption)
+        XCTAssertNil(open.parts.first?.end)
+        XCTAssertTrue(links.drawable)
+        try db.delete(id,entries:links.item.entries,protecting:nil)
+        XCTAssertTrue(try db.associations(keys,receipt:"same").isEmpty)
+        XCTAssertThrowsError(try db.captureLinks(id))
+    }
+
+    func testClearingHistoryKeepsTheTaskSummaryAndTheIndependentRecording() throws {
+        let archive = try InspectorRecordingArchive(url:nil)
+        let history = try InspectorHistoryDatabase(url:nil)
+        var task = InspectorBackgroundTask.Run()
+        let id = UUID(), key = "s:request:7", background = "s:request:9"
+        task.started = 500
+        task.request = background
+        task.visibility = .init(start:500)
+        task.ended = 3000
+        let request = InspectorHistoryRecord(id:key,receivedAtMs:500,outcome:"completed",
+                                        fields:["recordKind":"request"],arguments:[:],actual:[:])
+        try history.saveRequests([request],events:[],now:3000)
+        let opening = InspectorHistoryRecord(id:"r",receivedAtMs:500,outcome:"open",
+                                           fields:["request":key],arguments:[:],actual:[:])
+        var events = [Event(.open,500,0,opening)]
+        for i in 1...2 {
+            let row = try XCTUnwrap(report(i).row)
+            var fields = row.fields
+            fields["requestIDs"] = key+"\n"+background
+            fields["backgroundTaskID"] = task.id
+            fields["sampledAtMs"] = String(row.receivedAtMs)
+            let shared = InspectorHistoryRecord(id:row.id,receivedAtMs:row.receivedAtMs,outcome:row.outcome,
+                                                fields:fields,arguments:row.arguments,actual:row.actual)
+            try history.append(shared,now:3000)
+            _ = task.receive(Double(row.receivedAtMs),outcome:row.outcome)
+            events.append(Event(.report,row.receivedAtMs,row.receivedAtMs-500,shared))
+        }
+        try archive.append(id,events+[Event(.end,3000,2500)])
+        let before = try history.backgroundSnapshot(task,captured:3000)
+        XCTAssertEqual(before.entire.count,2)
+        XCTAssertNotNil(try history.requestSummary(key,now:3000))
+        try history.clear()
+        let after = try history.backgroundSnapshot(task,captured:3001)
+        XCTAssertFalse(after.complete)
+        XCTAssertEqual(after.total,2)
+        XCTAssertEqual(after.entire.count,0)
+        XCTAssertThrowsError(try history.backgroundTrack(before,part:before.entire,now:3001)) {
+            XCTAssertTrue($0 is InspectorHistoryDatabase.ReceiptsChanged)
+        }
+        XCTAssertNil(try history.requestSummary(key,now:3001))
+        XCTAssertEqual(try archive.associations([key],receipt:"id2")[key]?.retained,true)
+        let saved = try archive.read(id).review(archive)
+        XCTAssertEqual(saved.retained,2)
+        XCTAssertEqual(try archive.observation(XCTUnwrap(saved.recording),number:2,expected:"id2").id,"id2")
+    }
+
+    @MainActor func testClosingEmbeddedPresentationDiscardsPendingLinksAndPrivateRows() async throws {
+        let owner = InspectorRecording(), id = UUID()
+        defer { owner.clear() }
+        let events = [Event(.open,500,0),report(1)]
+        owner.access({ db in
+            try db.append(id,events)
+            return try db.captureLinks(id)
+        }) { _ in XCTFail("A closed presentation must not receive a pending result") }
+        owner.clear()
+        let latest: InspectorRecording.Capture? = try await withCheckedThrowingContinuation { continuation in
+            owner.access({ try $0.latest() }) { continuation.resume(with:$0) }
+        }
+        XCTAssertNil(latest)
+    }
+
     func testSummaryIntervalsKeepReceiptOrderAndArchiveAddresses() throws {
         let db = try InspectorRecordingArchive(url:nil)
         let id = UUID()

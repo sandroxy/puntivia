@@ -139,6 +139,11 @@ import SwiftUI
 
     @ViewBuilder private func content(_ data: Snapshot, _ proxy: ScrollViewProxy) -> some View {
         readout(data)
+        if let owner = screen?.owner ?? archive?.summary?.owner {
+            InspectorCaptureInquiry(owner:owner,t:t,data:data,archived:archive != nil,
+                                    source:archive?.summary?.recording.sourceSection)
+                .id(data.id)
+        }
         if !data.periods.isEmpty {
             UI.section(t(archive == nil ? "background_periods" : "recording_interval_list"), aside: String(data.periods.count))
             LazyVStack(spacing: 0) {
@@ -168,7 +173,13 @@ import SwiftUI
                     metric("history_error", p.failed)
                 }.padding(.bottom, 12)
             }
-            if !data.complete { note("background_partial") }
+            if !data.complete {
+                note("background_partial")
+                if archive == nil && !data.interrupted && data.total > data.rows.count {
+                    Text(String(format:t("capture_task_summary"),data.total,data.rows.count)).font(UI.font(13))
+                        .foregroundColor(UI.color(.pvSub))
+                }
+            }
             if !data.ordered {
                 note("background_reversed")
             } else if data.periods.isEmpty && data.entire.duration > 0 {

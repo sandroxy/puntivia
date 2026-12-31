@@ -65,7 +65,8 @@ public final class InspectorRequestEntryTest {
     }
 
     @Test public void linkedRequestsKeepBothBranchesAndTheTimeWindowOnNarrowScreens() throws Exception {
-        try (var lifecycle=Robolectric.buildActivity(Host.class); var db=new InspectorHistoryDatabase(null)) {
+        try (var lifecycle=Robolectric.buildActivity(Host.class); var db=new InspectorHistoryDatabase(null);
+             var archive=new InspectorRecordingArchive(null,InspectorRecordingArchive.MAX_BYTES)) {
             var map=new InspectorHistoryDatabase.Record("map",100000,"cancelled",
                     Map.of("recordKind","request","origin","map","endedAtMs","160000"),Map.of(),Map.of());
             var caller=new InspectorHistoryDatabase.Record("watch",125000,"cancelled",
@@ -82,6 +83,13 @@ public final class InspectorRequestEntryTest {
             var window=new InspectorHistoryFilter(null,null,null,null,null,121000L,141000L,null,false);
             var link=new InspectorRequestEvidence.Link(window,Map.of(),"s30");
             var parents=db.evidence(data.get(30),link,160001);
+            var opening=new InspectorHistoryDatabase.Record("trip",125000,"open",Map.of("request","watch"),Map.of(),Map.of());
+            archive.append("trip",List.of(
+                    new InspectorRecordingArchive.Event(InspectorRecordingArchive.Kind.OPEN,125000,0,opening,false),
+                    new InspectorRecordingArchive.Event(InspectorRecordingArchive.Kind.REPORT,130000,5000,data.get(30),false),
+                    new InspectorRecordingArchive.Event(InspectorRecordingArchive.Kind.END,147000,22000,null,false)));
+            archive.rename("trip","Morning walk across the station to the office");
+            var matches=archive.associations(Set.of("map","watch"),"s30");
             var detail=db.evidence(map,link,160001).get(0);
             Host host=lifecycle.get();
             for(Locale language:new Locale[]{Locale.US,Locale.SIMPLIFIED_CHINESE}) for(boolean dark:new boolean[]{false,true}) {
@@ -97,7 +105,7 @@ public final class InspectorRequestEntryTest {
                 InspectorTools tools=new InspectorTools(host,InspectorTools.Page.HISTORY,2);
                 var slot=ui.column();
                 var face=new InspectorRequestContext(tools,new InspectorToolLayout(ui,slot),new InspectorHistoryText(host));
-                face.parents(slot,data.get(30),parents);
+                face.parents(slot,data.get(30),parents,matches,false);
                 face.request(slot,detail,false);
                 slot.measure(View.MeasureSpec.makeMeasureSpec(ui.dp(272),View.MeasureSpec.EXACTLY),
                         View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));

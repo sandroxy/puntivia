@@ -5,11 +5,12 @@ struct InspectorRequestDistribution: View {
     let evidence: InspectorRequestEvidence
     var compact = false
     var animate = true
+    var connected = false
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var expanded = false
     static let blue = Color(uiColor:.themed(0x286589,0x97d7ff))
     var body: some View {
-        RequestSignalPlot(evidence:evidence,compact:compact,progress:expanded || reduced || !animate ? 1 : 0)
+        RequestSignalPlot(evidence:evidence,compact:compact,connected:connected,progress:expanded || reduced || !animate ? 1 : 0)
             .frame(height:compact ? 32 : 78)
             .onAppear {
                 if !reduced && animate { withAnimation(.easeOut(duration:0.38)) { expanded = true } }
@@ -21,6 +22,7 @@ struct InspectorRequestDistribution: View {
 private struct RequestSignalPlot: View, Animatable {
     let evidence: InspectorRequestEvidence
     let compact: Bool
+    let connected: Bool
     var progress: CGFloat
     var animatableData: CGFloat {
         get { progress }
@@ -36,7 +38,11 @@ private struct RequestSignalPlot: View, Animatable {
             let width = (size.width-16) * (0.67 + 0.33*progress)
             guard width > 0 else { return }
             let pivot = CGFloat(evidence.focus ?? 0)
-            c.translateBy(x:8+(size.width-16-width)*pivot,y:size.height/2)
+            let origin = 8+(size.width-16-width)*pivot
+            if connected {
+                c.fill(Path(CGRect(x:0,y:size.height/2-0.5,width:origin,height:1)),with:.color(Self.blue.opacity(0.54)))
+            }
+            c.translateBy(x:origin,y:size.height/2)
             let line = Color(uiColor:.pvLine)
             let filter = evidence.link.filter
             if focused && evidence.end > evidence.start {

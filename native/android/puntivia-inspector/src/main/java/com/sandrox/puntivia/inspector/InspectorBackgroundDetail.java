@@ -161,6 +161,7 @@ final class InspectorBackgroundDetail {
         summary = ui.column();
         face.addView(summary);
         readout();
+        new InspectorCaptureInquiry(host,layout,data,archive==null ? null : archive.recording).attach();
         if (!data.periods.isEmpty()) {
             layout.section(ui.s(archive == null ? pv_background_periods : pv_recording_interval_list), Integer.toString(data.periods.size()));
             timeline = ui.column();
@@ -328,7 +329,11 @@ final class InspectorBackgroundDetail {
         metric(metrics, pv_history_error, "history_error", part.failed);
         summary.addView(metrics);
         layout.gap(summary, 12);
-        if (!data.complete) note(pv_background_partial);
+        if (!data.complete) {
+            note(pv_background_partial);
+            if (archive == null && !data.interrupted && data.total > data.rows.size())
+                summary.addView(layout.text(ui.s(pv_capture_task_summary,data.total,data.rows.size()),13,ui.sub,false));
+        }
         if (!data.ordered) note(pv_background_reversed);
         else if (data.periods.isEmpty() && data.entire.duration() > 0) note(pv_background_no_phase);
         else if (!data.periods.isEmpty() && data.periods.get(0).phase == Phase.UNKNOWN) note(pv_background_unknown);

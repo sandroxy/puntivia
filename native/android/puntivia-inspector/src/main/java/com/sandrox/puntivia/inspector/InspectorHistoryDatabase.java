@@ -343,6 +343,13 @@ final class InspectorHistoryDatabase implements AutoCloseable {
         }
         for(String id:remove)database.delete(table,"id=?",new String[]{id});
     }
+    Record requestSummary(String id,long now) throws JSONException {
+        try(Cursor c=database.rawQuery("SELECT payload FROM requests WHERE id=? AND received>=?",
+                new String[]{id,Long.toString(now-ageMs)})) {
+            return c.moveToFirst() ? Record.parse(c.getString(0)) : null;
+        }
+    }
+
     // Resolve only this immutable observation. A list offset can change during playback.
     Record observation(String id, long now) throws JSONException {
         try (Cursor rows = database.rawQuery("SELECT payload FROM observations WHERE id=? AND received>=?",
@@ -441,19 +448,31 @@ final class InspectorHistoryDatabase implements AutoCloseable {
         for(Record request:requests) {
             bindings[args.size()]=request.id;
             List<InspectorRequestEvidence.Receipt> receipts=new ArrayList<>();
+            List<String> identities=new ArrayList<>();
             List<InspectorTrack.Vertex> path=new ArrayList<>();
             InspectorTrack.Reader reader=record.isRequest() ? new InspectorTrack.Reader(maxCount) : null;
             try(Cursor c=database.rawQuery(sql,bindings)) {
                 while(c.moveToNext()) {
                     receipts.add(new InspectorRequestEvidence.Receipt(c.getLong(0),c.getString(1),
                             c.getInt(3)==1,c.getString(2).equals(anchor)));
-                    if(reader!=null) reader.append(Record.parse(c.getString(4)),path,false);
+                    if(reader!=null) {
+                        identities.add(c.getString(2));
+                        reader.append(Record.parse(c.getString(4)),path,false);
+                    }
                 }
             }
             result.add(new InspectorRequestEvidence(request,link,receipts,
-                    reader==null ? null : new InspectorRequestReading.Card(request,reader,path)));
+                    reader==null ? null : new InspectorRequestReading.Card(request,reader,path),identities));
         }
         return result;
+    }
+
+    InspectorTrack track(InspectorRequestEvidence evidence, long now) throws JSONException, ReceiptsChanged {
+        InspectorTrack track=track(evidence.request.id,now,evidence.link.filter.ceiling);
+        if(track.retained!=evidence.identities.size()) throw new ReceiptsChanged();
+        for (int i=0;i<track.retained;i++)
+            if (!track.reports.at(i+1).id.equals(evidence.identities.get(i))) throw new ReceiptsChanged();
+        return track;
     }
 
     InspectorTrack track(String request, long now) throws JSONException {

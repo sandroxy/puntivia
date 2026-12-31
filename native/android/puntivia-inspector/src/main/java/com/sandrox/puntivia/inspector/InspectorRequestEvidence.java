@@ -62,6 +62,8 @@ final class InspectorRequestEvidence {
         }
         int count() { return used+skipped+errors; }
     }
+    // Only a full request detail can launch playback. Retain its ordered identities, not raw payloads.
+    final List<String> identities;
     final Record request;
     final Link link;
     final InspectorRequestReading.Card card;
@@ -82,6 +84,12 @@ final class InspectorRequestEvidence {
     }
 
     InspectorRequestEvidence(Record request, Link link, List<Receipt> receipts, InspectorRequestReading.Card card) {
+        this(request,link,receipts,card,Collections.emptyList());
+    }
+
+    InspectorRequestEvidence(Record request, Link link, List<Receipt> receipts, InspectorRequestReading.Card card,
+                             List<String> identities) {
+        this.identities=Collections.unmodifiableList(identities);
         this.request=request;
         this.link=link;
         this.card=card;

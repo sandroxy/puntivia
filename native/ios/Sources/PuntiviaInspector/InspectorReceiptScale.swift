@@ -87,7 +87,11 @@ import UIKit
         let duration = String(format:"%02lld:%02lld:%02lld",seconds/3600,seconds/60%60,seconds%60)
         finalLabels = [formatter.string(from:start),t("recording_entire")+"  "+duration,formatter.string(from:end)]
         accessibilityLabel = t("recording_summary_hint")
-        accessibilityValue = finalLabels.joined(separator:", ")
+        var value = finalLabels.joined(separator:", ")
+        if let source = recording.sourceSection, source.capture.parts.count > 1 {
+            value += ", " + source.capture.label(source.index,t)
+        }
+        accessibilityValue = value
         stopTransition()
         if animate, window != nil, !UIAccessibility.isReduceMotionEnabled {
             fraction = 0
@@ -244,6 +248,18 @@ import UIKit
         let window = fraction == 1 ? span : 60_000 * pow(span/60_000,fraction)
         if let data = recording.capture, !data.backgroundSpans.isEmpty {
             drawBackgroundSpans(c,data,now:now,window:window,width:width)
+        }
+        // A lower bracket recalls the originating request. The upper lane is reserved for background time.
+        if fraction == 1, !miniature, let source = recording.sourceSection, source.capture.drawable {
+            let part = source.capture.parts[source.index]
+            if let end = part.end {
+                let left = 6+width*(1-CGFloat(now-part.start)/span)
+                let right = 6+width*(1-CGFloat(now-end)/span)
+                let color = UIColor.themed(0x286589,0x97d7ff)
+                line(left,52,right,52,1.25,color.withAlphaComponent(0.64))
+                line(left,52,left,49,1.75,color)
+                line(right,52,right,49,1.75,color)
+            }
         }
         line(6,y,width+6,y,0.8,grid)
         let labelStyle: [NSAttributedString.Key:Any] = [.font:UIFont.monospacedDigitSystemFont(ofSize:10.5,weight:.medium),

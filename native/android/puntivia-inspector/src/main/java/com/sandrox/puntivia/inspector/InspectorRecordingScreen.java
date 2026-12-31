@@ -692,7 +692,7 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
             primary.setText(reading ? pv_history_loading : canPlay ? pv_recording_replay :
                     hasReports ? pv_recording_reports : pv_recording_done);
             if (recording.browsing()) {
-                finish.setText(canPlay ? pv_recording_reports : pv_library_return);
+                finish.setText(canPlay ? pv_recording_reports : recording.sourceSection==null ? pv_library_return : pv_back);
                 finish.setTag(canPlay ? "puntivia.recordingReports" : "puntivia.libraryReturn");
                 finish.setVisibility(hasReports ? View.VISIBLE : View.GONE);
             }

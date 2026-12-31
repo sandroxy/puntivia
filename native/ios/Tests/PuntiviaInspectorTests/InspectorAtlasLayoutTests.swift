@@ -125,6 +125,12 @@ final class InspectorAtlasLayoutTests: XCTestCase {
         try db.append(data,now:160000)
         let link = InspectorHistoryLink(.init(from:121000,until:141000),anchor:"s30")
         let parents = try db.evidence(data[30],link:link,now:160001)
+        let archive = try InspectorRecordingArchive(url:nil), id = UUID()
+        let opening = InspectorHistoryRecord(id:"trip",receivedAtMs:125000,outcome:"open",
+                                             fields:["request":"watch"],arguments:[:],actual:[:])
+        try archive.append(id,[.init(.open,125000,0,opening),.init(.report,130000,5000,data[30]),.init(.end,147000,22000)])
+        try archive.rename(id,"Morning walk across the station to the office")
+        let matches = try archive.associations(["map","watch"],receipt:"s30")
         let detail = try XCTUnwrap(db.evidence(map,link:link,now:160001).first)
         XCTAssertEqual(parents.count,2)
         XCTAssertEqual(detail.total.count,60)
@@ -132,7 +138,7 @@ final class InspectorAtlasLayoutTests: XCTestCase {
         for language in ["zh-Hans","en"] {
             let t = InspectorText(locale:Locale(identifier:language))
             let reading = VStack(alignment:.leading,spacing:12) {
-                InspectorReceiptParents(t:t,record:data[30],parents:parents,canReturn:{ $0 == "watch" }) { _ in }
+                InspectorReceiptParents(t:t,record:data[30],parents:parents,captures:matches,tasks:[],canReturn:{ $0 == "watch" }) { _ in }
                 InspectorRequestContext(t:t,evidence:detail,animate:false) { _ in }
             }
             for dark in [true,false] { try render(reading,width:320,dark:dark,name:"links",t:t) }
