@@ -88,12 +88,33 @@ struct InspectorTrackReports {
         return start...min(start+Self.pageSize-1,range.upperBound)
     }
 
-    func rows(_ page: ClosedRange<Int>) -> [ClosedRange<Int>] {
+    /// Align a page boundary to the first focused report. Every receipt still appears exactly once.
+    struct Pages {
+        private let range: ClosedRange<Int>
+        private let inset: Int
+        let count: Int
+
+        init(_ range: ClosedRange<Int>, focus: ClosedRange<Int>?) {
+            self.range = range
+            let leading = focus.map { ($0.lowerBound-range.lowerBound)%pageSize } ?? 0
+            inset = leading==0 || range.count<=pageSize ? 0 : pageSize-leading
+            count = (inset+range.count+pageSize-1)/pageSize
+        }
+
+        func index(_ n: Int) -> Int { (n-range.lowerBound+inset)/pageSize }
+        func at(_ index: Int) -> ClosedRange<Int> {
+            let start = range.lowerBound+index*pageSize-inset
+            return max(range.lowerBound,start)...min(start+pageSize-1,range.upperBound)
+        }
+    }
+
+    func rows(_ page: ClosedRange<Int>, focus: ClosedRange<Int>? = nil) -> [ClosedRange<Int>] {
         var rows = [ClosedRange<Int>]()
         var start = page.lowerBound
         while start <= page.upperBound {
             var end = start
             while end < page.upperBound, self[start].groups(with:self[end+1]) {
+                if let focus, focus.contains(end) != focus.contains(end+1) { break }
                 if let recording, recording.address(end+1).ordinal != recording.address(end).ordinal+1 { break }
                 end += 1
             }

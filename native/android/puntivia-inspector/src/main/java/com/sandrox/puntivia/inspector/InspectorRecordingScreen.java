@@ -550,7 +550,7 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
     private void showReview(boolean reports) {
         if (reports || review.playback==null) {
             sheet=new InspectorSheet(u,u.s(pv_track_reports));
-            new InspectorReportSheet(host,review,sheet,null).timeline();
+            new InspectorReportSheet(host,review,InspectorReviewScope.recording(recordingTitle()),sheet,null).timeline();
             sheet.show();
         } else presentReview(review,null);
     }

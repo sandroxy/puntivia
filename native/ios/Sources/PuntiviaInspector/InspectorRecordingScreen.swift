@@ -576,10 +576,10 @@ import PuntiviaLocation
                                                      returning: returning), reading: true)
     }
 
-    func playPeriod(_ track: InspectorTrack, data: InspectorBackgroundSnapshot, selection: Int?) {
+    func playPeriod(_ track: InspectorTrack, scope: InspectorReviewScope, data: InspectorBackgroundSnapshot, selection: Int?) {
         dismiss(animated: true) { [weak self] in
             guard let self, self.visible, self.runtime.hasConsent else { return }
-            self.showReview(track, reports: false)
+            self.showReview(track, reports: false, scope: scope)
             if self.player != nil { self.returnPeriod = (data, selection) }
         }
     }
@@ -615,10 +615,11 @@ import PuntiviaLocation
         }
     }
 
-    private func showReview(_ track: InspectorTrack, reports: Bool) {
+    private func showReview(_ track: InspectorTrack, reports: Bool, scope: InspectorReviewScope? = nil) {
+        let origin = scope ?? InspectorReviewScope(recording:recordingTitle,t:t)
         guard let owner, let index = track.recording, player == nil else { return }
         guard !reports, let playback = track.playback, let length = track.distanceMeters else {
-            let sheet = InspectorReportSheet(track:track,pair:nil,readings:[],
+            let sheet = InspectorReportSheet(track:track,origin:origin,pair:nil,readings:[],
                 journal:.recording(owner.recording,index),t:t,
                 close:{ [weak self] in self?.dismiss(animated:true) },reveal:nil)
             presentTrackSheet(sheet,reading:true)
@@ -627,7 +628,7 @@ import PuntiviaLocation
         do { try surface.beginPlayback(track) }
         catch { showError(error); return }
         scale.stopTransition()
-        let next = InspectorTrackPlayer(owner:owner,track:track,playback:playback,distance:length)
+        let next = InspectorTrackPlayer(owner:owner,track:track,scope:origin,playback:playback,distance:length)
         player = next
         next.attach(to:self,on:surface)
     }

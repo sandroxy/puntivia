@@ -39,6 +39,7 @@ import SwiftUI
     private struct Trace: Identifiable {
         let id = UUID()
         let track: InspectorTrack
+        let scope: InspectorReviewScope
         let header: InspectorReportSheet.Background
     }
 
@@ -55,7 +56,7 @@ import SwiftUI
         } else if let archive, let summary = archive.summary, let owner = summary.owner, owner.runtime.hasConsent {
             let close: () -> Void = { [weak summary] in summary?.dismiss(animated: true) }
             if let reports, let index = reports.track.recording {
-                InspectorReportSheet(track: reports.track, pair: nil, readings: [],
+                InspectorReportSheet(track: reports.track, origin: reports.scope, pair: nil, readings: [],
                                      journal: .recording(owner.recording, index), t: t, close: close,
                                      reveal: nil, background: reports.header, returnToPeriods: { self.reports = nil })
             } else {
@@ -109,7 +110,7 @@ import SwiftUI
         .onDisappear { inspection = nil }
         .sheet(item: $reports) { trace in
             if screen.owner.runtime.hasConsent {
-                InspectorReportSheet(track: trace.track, pair: nil, readings: [], journal: .history(screen.owner.history),
+                InspectorReportSheet(track: trace.track, origin: trace.scope, pair: nil, readings: [], journal: .history(screen.owner.history),
                                      t: t, close: { reports = nil }, reveal: nil, background: trace.header)
             }
         }
@@ -237,6 +238,8 @@ import SwiftUI
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
             if inspection == token { notice = t("history_loading") }
         }
+        let origin = InspectorReviewScope(data:data, selection:selection, recording:archive != nil,
+                                          name:archive?.summary?.recordingTitle, t:t)
         let finish: @MainActor (Result<InspectorTrack, Error>) -> Void = { [weak owner] result in
             guard inspection == token else { return }
             inspection = nil
@@ -256,18 +259,18 @@ import SwiftUI
                 if replay {
                     guard let playback = track.playback, let distance = track.distanceMeters else { return }
                     if let screen {
-                        InspectorTrackPlayer.open(screen, track: track, playback: playback, distance: distance)
+                        InspectorTrackPlayer.open(screen, track: track, scope: origin, playback: playback, distance: distance)
                     } else {
-                        archive?.summary?.playPeriod(track, data: data, selection: selection)
+                        archive?.summary?.playPeriod(track, scope: origin, data: data, selection: selection)
                     }
                 } else {
                     let cross = clock.date(data.entire.start) != clock.date(data.entire.end)
                     @MainActor func stamp(_ time: Int64) -> String {
                         (cross ? clock.date(time) + " " : "") + clock.readingTime(time, precise: true)
                     }
-                    let title = (selection == nil ? t("background_all") : phase(part)) + "  ·  "
+                    let title = (selection == nil ? t("background_all")+"  ·  " : "")
                         + stamp(part.start) + " – " + stamp(part.end)
-                    reports = Trace(track: track, header: .init(snapshot: data, selection: selection, title: title))
+                    reports = Trace(track: track, scope: origin, header: .init(snapshot: data, selection: selection, title: title))
                 }
             }
         }

@@ -22,6 +22,7 @@ final class InspectorTrackPlayer implements Runnable {
     private final InspectorViews u;
     private final InspectorTrackWindow window;
     private final InspectorRecordingScreen summary;
+    private final InspectorReviewScope scope;
     private final FrameLayout canvas;
     private final LinearLayout frame;
     private static final int CONTROL_SIZE = 48, PLAYBACK_SIZE = 60;
@@ -48,6 +49,7 @@ final class InspectorTrackPlayer implements Runnable {
 
     static final class Session {
         final InspectorTools.RequestPath origin;
+        final InspectorReviewScope scope;
         final InspectorTrackProfile.Focus focus;
         final InspectorTrackComparison.Selection processing;
         final InspectorTrackMap.Camera camera;
@@ -56,6 +58,7 @@ final class InspectorTrackPlayer implements Runnable {
         final boolean estimated, following;
 
         Session(InspectorTrackPlayer player) {
+            scope = player.scope;
             origin = player.summary == null && player.host.tools.page != InspectorTools.Page.BACKGROUND_DETAIL
                     ? new InspectorTools.RequestPath(player.host.tools) : null;
             focus=player.analysis.selection();
@@ -71,22 +74,22 @@ final class InspectorTrackPlayer implements Runnable {
         void restore(PuntiviaInspectorActivity host) {
             if (origin!=null) {
                 origin.restore(host.tools);
-                open(host,focus.track,this);
+                open(host,focus.track,scope,this);
             } else if (host.tools.page == InspectorTools.Page.BACKGROUND_DETAIL && host.recordingScreen == null) {
                 // The retained background reading already restored its own page and selected interval.
-                open(host, focus.track, this);
+                open(host, focus.track, scope, this);
             } else if (host.recordingScreen!=null) {
                 host.recordingScreen.presentReview(focus.track,this);
             }
         }
     }
 
-    static void open(PuntiviaInspectorActivity host, InspectorTrack track) {
-        open(host,track,null);
+    static void open(PuntiviaInspectorActivity host, InspectorTrack track, InspectorReviewScope scope) {
+        open(host,track,scope,null);
     }
 
-    private static void open(PuntiviaInspectorActivity host, InspectorTrack track, Session session) {
-        InspectorTrackPlayer player = new InspectorTrackPlayer(host,null);
+    private static void open(PuntiviaInspectorActivity host, InspectorTrack track, InspectorReviewScope scope, Session session) {
+        InspectorTrackPlayer player = new InspectorTrackPlayer(host,null,scope);
         host.trackPlayer = player;
         player.window.show();
         player.withdrawal = host.runtime.onConsentWithdrawn(player::dismiss);
@@ -94,12 +97,18 @@ final class InspectorTrackPlayer implements Runnable {
     }
 
     static void open(InspectorRecordingScreen summary, InspectorTrack data, Session session) {
-        InspectorTrackPlayer player = new InspectorTrackPlayer(summary.host,summary);
+        InspectorBackgroundDetail.Reading reading = summary.returnPeriod;
+        InspectorReviewScope scope = session != null ? session.scope :
+                reading == null ? InspectorReviewScope.recording(summary.recordingTitle()) :
+                InspectorReviewScope.interval(reading.data, reading.selected < 0 ? reading.data.entire :
+                        reading.data.periods.get(reading.selected),summary.recordingTitle());
+        InspectorTrackPlayer player = new InspectorTrackPlayer(summary.host,summary,scope);
         summary.host.trackPlayer = player;
         player.present(data,session);
     }
 
-    private InspectorTrackPlayer(PuntiviaInspectorActivity host,InspectorRecordingScreen summary) {
+    private InspectorTrackPlayer(PuntiviaInspectorActivity host,InspectorRecordingScreen summary,InspectorReviewScope scope) {
+        this.scope = scope;
         this.host = host;
         this.summary = summary;
         u = host.ui;
@@ -271,6 +280,9 @@ final class InspectorTrackPlayer implements Runnable {
         stamp.setPadding(0,0,u.dp(6),0);
         if (Build.VERSION.SDK_INT>=26) stamp.setAutoSizeTextTypeUniformWithConfiguration(
                 u.dp(9),Math.round(stamp.getTextSize()),1,android.util.TypedValue.COMPLEX_UNIT_PX);
+        stamp.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
+            if (day!=null && r-l!=or-ol) displayStamp(day,reading);
+        });
         line.addView(stamp,new LinearLayout.LayoutParams(0,u.dp(20),1));
         TextView length = label(12,u.sub,true); length.setText(u.s(pv_track_length));
         line.addView(length);
@@ -450,7 +462,7 @@ final class InspectorTrackPlayer implements Runnable {
     }
 
     private InspectorReportSheet reportSheet(InspectorSheet sheet) {
-        return new InspectorReportSheet(host,track,sheet,position -> {
+        return new InspectorReportSheet(host,track,scope,sheet,position -> {
             sheet.dialog.dismiss();
             showMode(0);
             sample(position);
@@ -555,7 +567,7 @@ final class InspectorTrackPlayer implements Runnable {
         if (!date.equals(day) || !kind.equals(reading)) {
             day = date;
             reading = kind;
-            stamp.setText(day+"   ·   "+kind);
+            displayStamp(day,kind);
         }
         if (newSection || resumeChanged) {
             InspectorRecordingIndex.Resume resume=resumeAt(i);
@@ -568,6 +580,15 @@ final class InspectorTrackPlayer implements Runnable {
         next.setEnabled(i < track.measured-1);
         ruler.display(at);
         surface.display(point, index, estimated, at);
+    }
+
+    private void displayStamp(String day, String kind) {
+        String value = day+"  ·  "+kind;
+        String full = scope.label(u)+"  ·  "+value;
+        android.text.TextPaint paint = new android.text.TextPaint(stamp.getPaint());
+        paint.setTextSize(u.dp(10));
+        stamp.setText(paint.measureText(full) < stamp.getWidth()-u.dp(6) ? full : value);
+        stamp.setContentDescription(full);
     }
 
     private String readingKind() {
@@ -609,7 +630,10 @@ final class InspectorTrackPlayer implements Runnable {
         LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(-1,1);
         gap.setMargins(0,u.dp(14),0,u.dp(6));
         sheet.content.addView(rule,gap);
-        if (summary!=null) line(sheet,summary.recordingTitle(),15,etch,true);
+        line(sheet,scope.title(u),15,etch,true);
+        String range = scope.range(history);
+        if (!range.isEmpty()) line(sheet,range,13,u.sub,false);
+        if (scope.partial) line(sheet,u.s(pv_review_partial),13,u.sub,false);
         InspectorRecordingIndex.Resume resume=sample.section==0 ? null : resumeAt(track.cuts[sample.section-1]);
         if (resume!=null) line(sheet,resumeReason(resume)+(resume.elapsed<0 ? "" :
                 " · "+InspectorTrackRuler.elapsed(resume.elapsed,resume.elapsed)),14,u.ink,false);

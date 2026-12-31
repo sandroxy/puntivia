@@ -121,6 +121,7 @@ final class InspectorHistoryDetail {
         row.hint("");
         Runnable loading = () -> row.status(s(pv_history_loading));
         row.view.postDelayed(loading,180);
+        InspectorReviewScope scope = InspectorReviewScope.request(evidence.request.receivedAtMs);
         host.history.track(evidence.request.id,evidence.link.filter.ceiling,(track,error) -> {
             row.view.removeCallbacks(loading);
             row.view.setClickable(true);
@@ -137,7 +138,7 @@ final class InspectorHistoryDetail {
                     TextView open = layout.u.button(pv_track_inspect_reports,"trackReports",() -> {
                         if (!host.runtime.hasConsent()) return;
                         InspectorSheet sheet = new InspectorSheet(layout.u,s(pv_track_reports));
-                        new InspectorReportSheet(host,track,sheet,null).timeline();
+                        new InspectorReportSheet(host,track,scope,sheet,null).timeline();
                         Subscription withdrawal = host.runtime.onConsentWithdrawn(sheet.dialog::dismiss);
                         sheet.onDismiss(withdrawal::close);
                         sheet.show();
@@ -145,7 +146,7 @@ final class InspectorHistoryDetail {
                     reports.addView(open,new LinearLayout.LayoutParams(-1,-2));
                 }
             } else if (row.view.hasWindowFocus() && host.trackPlayer == null && !host.isFinishing()) {
-                InspectorTrackPlayer.open(host,track);
+                InspectorTrackPlayer.open(host,track,scope);
             }
         });
     }

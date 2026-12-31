@@ -22,6 +22,7 @@ import SwiftUI
 @MainActor struct InspectorReportSheet: View {
     private typealias UI = InspectorToolComponents
     let track: InspectorTrack
+    let origin: InspectorReviewScope
     let pair: InspectorTrackProfile.Pair?
     var point: Int? = nil
     var evidence: ClosedRange<Int>? = nil
@@ -39,10 +40,14 @@ import SwiftUI
     var background: Background?
     var returnToPeriods: (() -> Void)?
 
-
     @State private var tracing = false
     @State private var entire = false
     @State private var page = 0
+    @State private var localPage = 0
+    @State private var localBookmark: Int?
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var pose: CGFloat = -1
+    @State private var jump: Int?
     @State private var opened = Set<Int>()
     @State private var current: Int?
     @State private var bookmark: Int?
@@ -69,7 +74,7 @@ import SwiftUI
 
     private var section: Int {
         if let current { return current }
-        return browsing ? -(scope.lowerBound + page * InspectorTrackReports.pageSize) : 0
+        return browsing ? -1 : 0
     }
     private var navigateBack: (() -> Void)? {
         if current == nil && !tracing { return returnToPeriods }
@@ -77,13 +82,22 @@ import SwiftUI
     }
 
     var body: some View {
-        InspectorSheet(t:t,title:title,close:close,readingSection:section,readingBack:navigateBack,tallReading:browsing) {
-            reading
+        ScrollViewReader { reader in
+            InspectorSheet(t:t,title:title,close:close,readingSection:section,readingBack:navigateBack,tallReading:browsing) {
+                reading
+            }.onChange(of:jump) { n in
+                guard let n else { return }
+                if n==0 { reader.scrollTo("reportHeader",anchor:.top) }
+                else { reader.scrollTo("row\(n)",anchor:.center) }
+                jump = nil
+            }
         }
     }
 
     @ViewBuilder private var reading: some View {
         if let current {
+            Text(origin.title).font(UI.font(13,.semibold)).foregroundColor(UI.color(.pvSub))
+                .accessibilityIdentifier("puntivia.trackReviewScope").padding(.bottom,5)
             InspectorReportDetail(number:current,reports:reports,journal:journal,t:t,reveal:reveal)
         } else if browsing {
             timeline
@@ -99,12 +113,16 @@ import SwiftUI
         } else {
             tracing = false
             entire = false
-            turn(0)
+            page = 0
+            bookmark = nil
+            pose = -1
+            opened.removeAll()
         }
     }
 
     private var comparison: some View {
         VStack(alignment:.leading,spacing:10) {
+            Text(origin.title).font(UI.font(13,.semibold)).foregroundColor(UI.color(.pvSub))
             ForEach(readings.indices,id:\.self) { i in
                 let row = readings[i]
                 switch row.kind {
@@ -127,69 +145,152 @@ import SwiftUI
         }.frame(maxWidth:.infinity,alignment:.leading).font(UI.font(14)).monospacedDigit()
     }
 
+    private var pages: InspectorTrackReports.Pages { .init(scope,focus:entire ? focus : nil) }
+
     private func turn(_ page: Int) {
         bookmark = nil
         self.page = page
-        opened.removeAll()
+        jump = 0
+    }
+
+    private func toggle(_ focus: ClosedRange<Int>) {
+        if entire {
+            page = localPage
+            bookmark = localBookmark
+        } else {
+            localPage = page
+            localBookmark = bookmark
+            let anchor = bookmark ?? reports.page(focus,index:page).lowerBound
+            page = InspectorTrackReports.Pages(1...reports.count,focus:focus).index(anchor)
+        }
+        // Groups share their first report because pagination is aligned to the focus.
+        entire.toggle()
+        withAnimation(reduced ? nil : .easeOut(duration:0.38)) { pose = entire ? 1 : 0 }
+    }
+
+    private func locate(_ n: Int) {
+        page = pages.index(n)
+        bookmark = n
+        let span = pages.at(page)
+        if let run = reports.rows(span,focus:focus).first(where:{ $0.contains(n) && $0.count>1 }) {
+            opened.insert(run.lowerBound)
+        }
+        jump = n
+    }
+
+    private var heading: some View {
+        HStack(spacing:6) {
+            VStack(alignment:.leading,spacing:3) {
+                Text(origin.title+(entire ? " · "+String(format:t("track_report_count"),reports.count) : ""))
+                    .font(UI.font(13,.semibold)).foregroundColor(UI.color(.pvEtch))
+                    .accessibilityIdentifier("puntivia.trackReviewScope")
+                if !origin.range.isEmpty { Text(origin.range) }
+                if origin.partial { Text(t("review_partial")) }
+            }.font(UI.font(12)).foregroundColor(UI.color(.pvSub))
+                .frame(maxWidth:.infinity,alignment:.leading).fixedSize(horizontal:false,vertical:true)
+            if let focus, focus.count < reports.count {
+                let key = evidence != nil ? "review_return_span" : focus.count == 1 ? "review_return_point" : "review_return_pair"
+                Button { toggle(focus) } label: {
+                    Text(entire ? t(key) : origin.all(reports.count,t:t))
+                        .font(UI.font(13,.semibold)).multilineTextAlignment(.center)
+                        .padding(.horizontal,12).frame(minHeight:44)
+                        .modifier(InspectorButtonSurface(elevation:.navigation))
+                }.buttonStyle(InspectorPressStyle()).accessibilityIdentifier("puntivia.trackReportAll")
+            } else {
+                Text(origin.all(reports.count,t:t)).font(UI.font(13,.semibold)).foregroundColor(UI.color(.pvSub))
+                    .accessibilityIdentifier("puntivia.trackReportAll")
+            }
+        }.padding(.bottom,focus==nil ? 12 : 2)
+    }
+
+    private func endpoint(_ n: Int, alignment: Alignment, stacked: Bool) -> some View {
+        let point = reports.stop(n).map { String(format:t("track_report_point"),$0+1) }
+        let label = (point.map { $0+"  ·  " } ?? "")+"#\(n)"
+        let lines = (point.map { $0+"\n" } ?? "")+"#\(n)"
+        return Button { locate(n) } label: {
+            HStack(spacing:4) {
+                Text(stacked ? lines : label).font(UI.font(13,.semibold))
+                    .multilineTextAlignment(alignment == .trailing ? .trailing : .leading)
+                    .lineLimit(stacked ? 2 : 1).minimumScaleFactor(0.8)
+                    .fixedSize(horizontal:!stacked,vertical:true)
+                Image(systemName:"chevron.down").font(.system(size:9,weight:.medium)).accessibilityHidden(true)
+            }.foregroundColor(InspectorRequestDistribution.blue)
+                .padding(.horizontal,3).frame(maxWidth:.infinity,minHeight:44,alignment:alignment).contentShape(Rectangle())
+        }.buttonStyle(InspectorRowStyle()).accessibilityLabel(label)
+            .accessibilityHint(String(format:t("review_locate_report"),n))
+            .accessibilityIdentifier(n==focus?.lowerBound ? "puntivia.trackReportStart" : "puntivia.trackReportEnd")
+    }
+
+    private func endpoints(_ range: ClosedRange<Int>, stacked: Bool) -> some View {
+        HStack(spacing:7) {
+            endpoint(range.lowerBound,alignment:range.count==1 ? .center : .leading,stacked:stacked)
+            if range.count>1 {
+                Text(String(format:t("track_report_count"),range.count))
+                    .font(UI.font(12)).foregroundColor(UI.color(.pvSub)).layoutPriority(1)
+                    .accessibilityIdentifier("puntivia.trackReportSpan")
+                endpoint(range.upperBound,alignment:.trailing,stacked:stacked)
+            }
+        }
+    }
+
+    private func relation(_ focus: ClosedRange<Int>) -> some View {
+        VStack(spacing:0) {
+            if #available(iOS 16.0, *) {
+                ViewThatFits(in:.horizontal) {
+                    endpoints(focus,stacked:false)
+                    endpoints(focus,stacked:true)
+                }
+            } else {
+                endpoints(focus,stacked:focus.count>1)
+            }
+            InspectorReportFlow(reports:reports,focus:focus,pose:reduced ? (entire ? 1 : 0) : pose)
+                .onAppear {
+                    if pose<0 { withAnimation(reduced ? nil : .easeOut(duration:0.42)) { pose = 0 } }
+                }
+        }
     }
 
     private var timeline: some View {
-        let span = reports.page(scope,index:page)
+        let span = pages.at(page)
         let dates = reports.spansDays(span)
-        return ScrollViewReader { reader in
-            VStack(alignment:.leading,spacing:0) {
-                if let background {
-                    let data = background.snapshot
-                    let scope = background.selection.map { data.periods[$0] } ?? data.entire
-                    Text(background.title).font(UI.font(13, .semibold)).foregroundColor(UI.color(.pvEtch))
-                        .fixedSize(horizontal: false, vertical: true).padding(.bottom, 8)
-                        .accessibilityIdentifier("puntivia.backgroundReportScope")
-                    if data.ordered && scope.duration > 0 {
-                        InspectorBackgroundDistribution.Miniature(data: data, selection: background.selection, trace: true,
-                                                                  highlight: bookmark.map { reports[$0].received })
-                            .padding(.bottom, 9)
-                    }
-                    if !data.complete {
-                        Text(t("background_partial_short")).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.bottom, 8)
-                    }
-                } else {
-                    HStack(spacing:8) {
-                        Text(scope.count == 1 ? t("track_report_single") : String(format:t("track_report_range"),scope.lowerBound,scope.upperBound))
-                            .font(UI.font(15,.semibold)).foregroundColor(UI.color(.pvEtch))
-                        Spacer(minLength:0)
-                        if let focus {
-                            Button {
-                                turn(entire ? 0 : (focus.lowerBound-1)/InspectorTrackReports.pageSize)
-                                entire.toggle()
-                            } label: {
-                                Text(entire ? t(focus.count == 1 ? "track_point_selected" : evidence != nil ? comparisonTitle : "track_report_pair") : t("track_report_all")+" · \(reports.count)")
-                                    .font(UI.font(13,.semibold)).padding(.horizontal,12).frame(minHeight:44)
-                                    .modifier(InspectorButtonSurface(elevation:.navigation))
-                            }.buttonStyle(InspectorPressStyle()).accessibilityIdentifier("puntivia.trackReportAll")
-                        }
-                    }.padding(.bottom,12)
+        return VStack(alignment:.leading,spacing:0) {
+            Color.clear.frame(height:0).id("reportHeader")
+            if let background {
+                let data = background.snapshot
+                let scope = background.selection.map { data.periods[$0] } ?? data.entire
+                Text(origin.title+"\n"+background.title).font(UI.font(13, .semibold)).foregroundColor(UI.color(.pvEtch))
+                    .fixedSize(horizontal: false, vertical: true).padding(.bottom, 8)
+                    .accessibilityIdentifier("puntivia.backgroundReportScope")
+                if data.ordered && scope.duration > 0 {
+                    InspectorBackgroundDistribution.Miniature(data: data, selection: background.selection, trace: true,
+                                                              highlight: bookmark.map { reports[$0].received })
+                        .padding(.bottom, 9)
                 }
-                summary
-                UI.rule
-                if scope.count > InspectorTrackReports.pageSize { pager("trackReport") }
-                ForEach(reports.rows(span),id:\.lowerBound) { run in
-                    if run.count > 1 {
-                        bundle(run)
-                    }
-                    if run.count == 1 || opened.contains(run.lowerBound) {
-                        ForEach(Array(run),id:\.self) { n in
-                            report(n,dates:dates).id("row\(n)")
-                        }
-                    }
+                if !data.complete {
+                    Text(t("background_partial_short")).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.bottom, 8)
                 }
-                Text(t(background?.selection == nil ? "track_report_notice" : "background_reports_order")).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.top,14)
-                    .fixedSize(horizontal:false,vertical:true)
-                if scope.count > InspectorTrackReports.pageSize { pager("trackReportFooter") }
-            }.monospacedDigit().onAppear {
-                if let bookmark, bookmark > span.lowerBound {
-                    reader.scrollTo("row\(bookmark)",anchor:.center)
+            } else {
+                heading
+                if let focus { relation(focus) }
+            }
+            summary
+            UI.rule
+            if scope.count > InspectorTrackReports.pageSize { pager("trackReport") }
+            ForEach(reports.rows(span,focus:focus),id:\.lowerBound) { run in
+                if run.count > 1 {
+                    bundle(run)
+                }
+                if run.count == 1 || opened.contains(run.lowerBound) {
+                    ForEach(Array(run),id:\.self) { n in
+                        report(n,dates:dates).id("row\(n)")
+                    }
                 }
             }
+            Text(t(origin.local ? "background_reports_order" : "track_report_notice")).font(UI.font(12)).foregroundColor(UI.color(.pvSub)).padding(.top,14)
+                .fixedSize(horizontal:false,vertical:true)
+            if scope.count > InspectorTrackReports.pageSize { pager("trackReportFooter") }
+        }.monospacedDigit().onAppear {
+            if let bookmark, bookmark > span.lowerBound { jump = bookmark }
         }
     }
 
@@ -226,8 +327,7 @@ import SwiftUI
     }
 
     private func pager(_ id: String) -> some View {
-        let size = InspectorTrackReports.pageSize
-        return InspectorPagination(t:t,page:page,pages:(scope.count+size-1)/size,id:id,jump:turn)
+        InspectorPagination(t:t,page:page,pages:pages.count,id:id,jump:turn)
             .padding(.vertical,10)
     }
 
@@ -244,20 +344,36 @@ import SwiftUI
                 Spacer()
                 Text(expanded ? t("track_report_collapse") : String(format:t("track_report_expand"),run.count))
                     .font(UI.font(13,.semibold)).foregroundColor(UI.color(.pvEtch))
-            }.padding(.vertical,12).contentShape(Rectangle())
+            }.padding(.vertical,14).padding(.leading,22).padding(.trailing,4)
+                .background {
+                    Canvas { ctx,size in
+                        let blue = InspectorRequestDistribution.blue
+                        let selected = entire && focus?.contains(first)==true
+                        if selected { ctx.fill(Path(CGRect(origin:.zero,size:size)),with:.color(blue.opacity(0.07))) }
+                        ctx.fill(Path(CGRect(x:5.5,y:0,width:1,height:size.height)),with:.color(selected ? blue : UI.color(.pvLine)))
+                        for dy: CGFloat in [-8,0,8] {
+                            let dot = Path(ellipseIn:CGRect(x:3.5,y:size.height/2+dy-2.5,width:5,height:5))
+                            ctx.fill(dot,with:.color(UI.color(.pvSurface)))
+                            ctx.stroke(dot,with:.color(RequestSignal.skipped),lineWidth:1.2)
+                        }
+                    }
+                }
+                .contentShape(Rectangle())
         }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.trackReportGroup.\(first)")
     }
 
     private func report(_ n: Int,dates: Bool) -> some View {
         let entry = reports[n]
         let status = reports.label(n,t:t)
-        let color: UIColor = entry.category == "error" ? .pvDestructive : entry.category == "accepted" ? .pvEtch : .pvSub
+        let color = entry.category == "error" ? RequestSignal.error : entry.category == "accepted" ? RequestSignal.used : RequestSignal.skipped
+        let selected = entire && focus?.contains(n)==true
+        let edge = n==focus?.lowerBound || n==focus?.upperBound
         return Button { current = n } label: {
             HStack(alignment:.top,spacing:10) {
                 VStack(alignment:.leading,spacing:6) {
                     HStack(alignment:.firstTextBaseline) {
                         Text("#\(n)").foregroundColor(UI.color(.pvSub))
-                        Text(status).foregroundColor(UI.color(color))
+                        Text(status).foregroundColor(color)
                         Spacer(minLength:0)
                         Image(systemName:"chevron.right").font(.system(size:12,weight:.medium)).foregroundColor(UI.color(.pvSub))
                     }.font(UI.font(13,.semibold))
@@ -271,11 +387,23 @@ import SwiftUI
                 .overlay(alignment:.bottom) { UI.rule.padding(.leading,22) }
                 .background(alignment:.topLeading) {
                     Canvas { ctx,size in
-                        let center = CGPoint(x:6,y:22)
-                        ctx.fill(Path(CGRect(x:5.5,y:0,width:1,height:size.height)),with:.color(UI.color(.pvLine)))
-                        let dot = Path(ellipseIn:CGRect(x:2.5,y:center.y-3.5,width:7,height:7))
-                        ctx.fill(dot,with:.color(UI.color(entry.category == "discarded" ? .pvSurface : color)))
-                        ctx.stroke(dot,with:.color(UI.color(color)),lineWidth:1.3)
+                        let blue = InspectorRequestDistribution.blue
+                        if selected || bookmark==n {
+                            let top: CGFloat = !selected || n==focus?.lowerBound ? 0 : -10
+                            let end = !selected || n==focus?.upperBound ? size.height : size.height+10
+                            ctx.clip(to:Path(CGRect(origin:.zero,size:size)))
+                            ctx.fill(Path(roundedRect:CGRect(x:0,y:top,width:size.width,height:end-top),cornerRadius:10),
+                                     with:.color(blue.opacity(bookmark==n ? 0.13 : 0.07)))
+                        }
+                        ctx.fill(Path(CGRect(x:5.5,y:0,width:1,height:size.height)),with:.color(selected ? blue : UI.color(.pvLine)))
+                        if selected && edge {
+                            let ring = Path(ellipseIn:CGRect(x:0.5,y:16.5,width:11,height:11))
+                            ctx.fill(ring,with:.color(UI.color(.pvSurface)))
+                            ctx.stroke(ring,with:.color(blue),lineWidth:1)
+                        }
+                        let dot = Path(ellipseIn:CGRect(x:2.5,y:18.5,width:7,height:7))
+                        ctx.fill(dot,with:.color(entry.category == "discarded" ? UI.color(.pvSurface) : color))
+                        ctx.stroke(dot,with:.color(color),lineWidth:1.3)
                     }
                 }.contentShape(Rectangle())
         }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.trackReport.\(n)")

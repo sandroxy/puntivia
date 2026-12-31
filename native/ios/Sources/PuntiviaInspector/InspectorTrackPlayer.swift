@@ -4,6 +4,7 @@ import PuntiviaLocation
 @MainActor struct InspectorTrackReview: View {
     unowned let screen: InspectorToolsScreen
     let request: String
+    let scope: InspectorReviewScope
     var ceiling: Int64?
 
     @State private var token: UUID?
@@ -29,7 +30,7 @@ import PuntiviaLocation
             }.buttonStyle(InspectorPressStyle()).padding(.top,8)
                 .accessibilityIdentifier("puntivia.trackReports")
                 .sheet(isPresented:$inspecting) {
-                    InspectorReportSheet(track:track,pair:nil,readings:[],journal:.history(screen.owner.history),
+                    InspectorReportSheet(track:track,origin:scope,pair:nil,readings:[],journal:.history(screen.owner.history),
                         t:screen.t,close:{ inspecting = false },reveal:nil)
                 }
         }
@@ -55,7 +56,7 @@ import PuntiviaLocation
                     hint = screen.t(data.retained == 0 ? "track_empty" : "track_untimed")
                     return
                 }
-                InspectorTrackPlayer.open(screen, track: data, playback: playback, distance: distance)
+                InspectorTrackPlayer.open(screen, track: data, scope: scope, playback: playback, distance: distance)
             case .failure(let error):
                 let reason = (error as? LocationProblem).map(screen.t.problem) ?? error.localizedDescription
                 hint = screen.t("history_storage_failed") + " · " + reason
@@ -66,16 +67,17 @@ import PuntiviaLocation
 
 /// The clock is scoped to the presentation. No live location subscription is required.
 @MainActor final class InspectorTrackPlayer: UIViewController {
-    static func open(_ screen: InspectorToolsScreen, track: InspectorTrack, playback: TrackPlayback, distance: Double) {
-        let player = InspectorTrackPlayer(owner: screen.owner, track: track, playback: playback, distance: distance)
+    static func open(_ screen: InspectorToolsScreen, track: InspectorTrack, scope: InspectorReviewScope, playback: TrackPlayback, distance: Double) {
+        let player = InspectorTrackPlayer(owner: screen.owner, track: track, scope: scope, playback: playback, distance: distance)
         player.modalPresentationStyle = .fullScreen
-        player.overrideUserInterfaceStyle = screen.owner.display.appearance
         player.view.tintColor = screen.owner.display.accent
         screen.present(player, animated: true) { [weak player] in
             if screen.page == .backgroundDetail { player?.ruler?.markArrival() }
         }
     }
 
+    private let reviewScope: InspectorReviewScope
+    private var stampKind = ""
     private let player: TrackPlayback
     private let meters: Double
     private let runtime: PuntiviaLocation
@@ -127,8 +129,9 @@ import PuntiviaLocation
     private lazy var play = action("Play","track_play","play.fill",playback: true) { $0.toggle() }
     private lazy var rate = action("Rate","track_rate",nil) { $0.changeSpeed() }
 
-    init(owner: PuntiviaInspectorController, track: InspectorTrack, playback: TrackPlayback, distance: Double) {
+    init(owner: PuntiviaInspectorController, track: InspectorTrack, scope: InspectorReviewScope, playback: TrackPlayback, distance: Double) {
         self.track = track
+        reviewScope = scope
         player = playback
         readout = InspectorTrackReadout(duration: playback.durationMs, t: owner.copy)
         meters = distance
@@ -139,6 +142,8 @@ import PuntiviaLocation
         journal = track.recording.map { .recording(owner.recording,$0) } ?? .history(owner.history)
         history = InspectorHistoryText(t: owner.copy)
         super.init(nibName: nil, bundle: nil)
+        // Sheets use this controller's explicit override even when the player is a child of a recording.
+        overrideUserInterfaceStyle = owner.display.appearance
     }
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
@@ -329,7 +334,9 @@ import PuntiviaLocation
         analysis.frame = CGRect(x:16,y:top+14,width:w,height:254)
         comparison?.frame = analysis.frame
         let right = min(w*0.35,max(76,length.intrinsicContentSize.width))
+        let previousWidth = stamp.bounds.width
         stamp.frame = CGRect(x:16,y:top+13,width:w-right-4,height:20)
+        if stamp.bounds.width != previousWidth { displayStamp() }
         length.frame = CGRect(x:16+w-right,y:top+13,width:right,height:20)
         clock.frame = CGRect(x:16,y:top+33,width:w*0.72,height:48)
         distance.frame = CGRect(x:16+w*0.72,y:top+33,width:w*0.28,height:48)
@@ -443,7 +450,7 @@ import PuntiviaLocation
         let line = comparison.line
         let scope = line?.scope(point,track:track) ?? data.scope(at:point)
         let rows = line?.readings(point,data:data,t:t) ?? data.readings(at:point,t:t)
-        let sheet = InspectorReportSheet(track:track,pair:nil,evidence:scope,
+        let sheet = InspectorReportSheet(track:track,origin:reviewScope,pair:nil,evidence:scope,
             comparisonTitle:line == nil ? "track_processing_info" : "track_line_inspect",readings:rows,journal:journal,t:t,
             close:{ [weak self] in self?.dismiss(animated:true) },reveal:{ [weak self] in self?.reveal($0) })
         presentTrackSheet(sheet,reading:true)
@@ -517,7 +524,8 @@ import PuntiviaLocation
         if lastDate.isEmpty || oldTime/1000 != ms/1000 { lastDate = history.date(ms) }
         if oldTime/1000 != ms/1000 || oldEstimate != estimated || oldGroup != group || stamp.text == nil {
             let title = group == nil ? kind(track) : t(track.receiptTimeline ? "track_received" : "track_sampled")
-            stamp.text = lastDate + "   ·   " + title
+            stampKind = title
+            displayStamp()
         }
         if firstFrame || oldSection != track.stops[i].section || oldGroup != group || resumeChanged {
             if let resume = resumeAt(i) {
@@ -572,11 +580,20 @@ import PuntiviaLocation
             presentTrackSheet(sheet,reading:true)
             return
         }
-        let sheet = InspectorReportSheet(track:track, pair:analysis.pair, point:analysis.singlePoint ? analysis.point : nil,
+        let sheet = InspectorReportSheet(track:track, origin:reviewScope, pair:analysis.pair, point:analysis.singlePoint ? analysis.point : nil,
             comparisonTitle:analysis.detailsTitle,readings:direct ? [] : analysis.readings,
             journal:journal, t:t, close:{ [weak self] in self?.dismiss(animated:true) },
             reveal:{ [weak self] in self?.reveal($0) })
         presentTrackSheet(sheet,reading:true)
+    }
+
+    private func displayStamp() {
+        guard !stampKind.isEmpty else { return }
+        let value = lastDate+"  ·  "+stampKind
+        let full = reviewScope.label+"  ·  "+value
+        let width = (full as NSString).size(withAttributes:[.font:stamp.font.withSize(10)]).width
+        stamp.text = width < stamp.bounds.width ? full : value
+        stamp.accessibilityLabel = full
     }
 
     private func details() {
@@ -592,7 +609,7 @@ import PuntiviaLocation
         let system = position.coordinateSystem.displayName
         let longitude = String(format: "%.8f°",locale: Locale(identifier: "en_US_POSIX"),position.longitude)
         let latitude = String(format: "%.8f°",locale: Locale(identifier: "en_US_POSIX"),position.latitude)
-        let recordingName = summary?.recordingTitle
+        let scope = reviewScope
         let resume = sample.section > 0 ? resumeAt(track.cuts[sample.section-1]) : nil
         let resumption = resume.map { resumeReason($0)+(pauseText($0).map { " · "+$0 } ?? "") }
         let stats = String(format: t("track_stats"),track.measured,track.retained,track.sections)
@@ -626,7 +643,9 @@ import PuntiviaLocation
                     Text(interval).foregroundColor(Color(UIColor.pvSub))
                 }
                 Divider().padding(.vertical,6)
-                if let recordingName { Text(recordingName).fontWeight(.semibold).foregroundColor(Color(UIColor.pvEtch)) }
+                Text(scope.title).fontWeight(.semibold).foregroundColor(Color(UIColor.pvEtch))
+                if !scope.range.isEmpty { Text(scope.range) }
+                if scope.partial { Text(t("review_partial")) }
                 if let resumption { Text(resumption) }
                 Text(stats).font(.system(size: 15,weight: .semibold))
                 Text(span)

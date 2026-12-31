@@ -188,7 +188,7 @@ import SwiftUI
         if text.interrupted(record) { note(t("history_interrupted_hint")) }
         evidence
         if fields["profile"] == "watch", let current = relations?.first {
-            InspectorTrackReview(screen:screen,request:record.id,ceiling:current.link.filter.ceiling).id(record.id)
+            InspectorTrackReview(screen:screen,request:record.id,scope:.init(requestStart:record.receivedAtMs,t:t),ceiling:current.link.filter.ceiling).id(record.id)
         }
         UI.section(t("history_request_state"))
         facts([

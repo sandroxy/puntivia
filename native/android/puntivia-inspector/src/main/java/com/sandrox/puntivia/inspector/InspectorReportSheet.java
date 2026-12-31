@@ -23,19 +23,28 @@ final class InspectorReportSheet {
     private final InspectorSheet sheet;
     private final InspectorTrack track;
     private final InspectorTrackReports reports;
+    private final InspectorReviewScope origin;
     private final InspectorHistoryText history;
     private final IntConsumer reveal;
+    private static final class Reading {
+        int page;
+        int bookmark;
+    }
+    // Pages and groups break at the same focused report in both scopes.
     private final Set<Integer> opened = new HashSet<>();
+    private Reading local = new Reading();
+    private Reading reading = local;
+    private InspectorReportFlow flow;
+    private float pose;
+    private int jump;
     private final int etch;
     private Runnable back;
     private Span focus;
     private boolean entire;
     private int focusTitle=pv_track_report_pair;
-    private int page;
     private InspectorBackgroundSnapshot task;
     private InspectorBackgroundSnapshot.Period period;
     private String periodTitle;
-    private Long highlightedReceipt;
 
     void returnToPeriods(Runnable action) { back = action; }
 
@@ -46,12 +55,13 @@ final class InspectorReportSheet {
         timeline();
     }
 
-    InspectorReportSheet(PuntiviaInspectorActivity host,InspectorTrack track,InspectorSheet sheet,IntConsumer reveal) {
+    InspectorReportSheet(PuntiviaInspectorActivity host,InspectorTrack track, InspectorReviewScope origin, InspectorSheet sheet,IntConsumer reveal) {
         this.host = host;
         this.u = host.ui;
         this.history = new InspectorHistoryText(host);
         this.sheet = sheet;
         this.track = track;
+        this.origin = origin;
         this.reports = track.reports;
         this.reveal = reveal;
         etch = InspectorOptics.etch(u);
@@ -70,12 +80,18 @@ final class InspectorReportSheet {
 
     void focusTimeline(InspectorTrackAnalysis analysis) {
         selectScope(analysis);
+        pose = -1;
         timeline();
+    }
+
+    private void comparisonTitle(int title, boolean tall) {
+        sheet.readingTitle(u.s(title),null,tall);
+        line(origin.title(u),13,u.sub,true);
     }
 
     void comparison(InspectorTrackAnalysis analysis) {
         sheet.content.removeAllViews();
-        sheet.readingTitle(u.s(analysis.detailsTitle()),null,false);
+        comparisonTitle(analysis.detailsTitle(),false);
         selectScope(analysis);
         analysis.readings(text -> line(text,15,etch,true),text -> line(text,14,u.ink,false),
                 text -> line(text,14,u.sub,false),() -> traceButton(() -> comparison(analysis)));
@@ -83,7 +99,7 @@ final class InspectorReportSheet {
 
     void processing(InspectorTrackRules rules,int point) {
         sheet.content.removeAllViews();
-        sheet.readingTitle(u.s(pv_track_processing_info),null,true);
+        comparisonTitle(pv_track_processing_info,true);
         focus=rules.scope(point);
         focusTitle=pv_track_processing_info;
         rules.readings(point,text -> line(text,15,etch,true),text -> line(text,14,u.ink,false),
@@ -93,7 +109,7 @@ final class InspectorReportSheet {
     void vertices(InspectorTrackLine geometry,InspectorTrackProcessing data,int i) {
         sheet.content.removeAllViews();
         focusTitle=pv_track_line_inspect;
-        sheet.readingTitle(u.s(focusTitle),null,true);
+        comparisonTitle(focusTitle,true);
         InspectorTrackLine.Span span=geometry.spans[i];
         focus=new Span(track.stops.get(span==null ? i : span.start).report,track.stops.get(span==null ? i : span.end).report);
         int state=geometry.source.rank[i]<0 ? pv_track_line_outside : !geometry.kept[i] ? pv_track_line_skipped :
@@ -123,11 +139,14 @@ final class InspectorReportSheet {
             int offset = sheet.readingOffset();
             back = () -> {
                 entire = false;
-                page = 0;
+                local = new Reading();
+                reading = local;
                 opened.clear();
+                flow = null;
                 restore.run();
                 sheet.restoreReading(offset);
             };
+            pose = -1;
             timeline();
         });
         action.setText(u.s(pv_track_inspect_reports)+"   ·   "+
@@ -140,43 +159,142 @@ final class InspectorReportSheet {
 
     private Span scope() { return !entire && focus != null ? focus : reports.all; }
 
+    private Pages pages() { return new Pages(scope(),entire ? focus : null); }
+
     private void turn(int index) {
-        page = index;
-        highlightedReceipt = null;
-        opened.clear();
+        reading.page = index;
+        reading.bookmark = 0;
         timeline();
     }
 
-    void timeline() {
-        sheet.content.removeAllViews();
-        sheet.readingTitle(u.s(pv_track_reports),back,true);
-        Span scope = scope(), slice = scope.page(page);
+    private void heading() {
         LinearLayout top = u.row();
-        top.setPadding(0,0,0,u.dp(12));
-        String title = scope.count() == 1 ? u.s(pv_track_report_single) : u.s(pv_track_report_range,scope.first,scope.last);
-        top.addView(label(title,15,etch,true),weight());
-        if (focus != null) {
-            TextView change = u.button(pv_track_report_all,"trackReportAll",() -> {
-                entire = !entire;
-                turn(entire ? (focus.first-1)/PAGE_SIZE : 0);
-            });
-            change.setText(entire ? u.s(focus.count()==1 ? pv_track_point_selected : focusTitle) : u.s(pv_track_report_all)+" · "+reports.all.count());
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout source = u.column();
+        String titleText = origin.title(u);
+        if (entire) titleText += " · "+u.s(pv_track_report_count,reports.all.count());
+        TextView title = label(titleText,13,etch,true);
+        title.setTag("puntivia.trackReviewScope");
+        source.addView(title);
+        String range = origin.range(history);
+        if (!range.isEmpty()) source.addView(label(range,12,u.sub,false));
+        if (origin.partial) source.addView(label(u.s(pv_review_partial),12,u.sub,false));
+        source.setPadding(0,0,u.dp(6),0);
+        top.addView(source,weight());
+        if (focus != null && focus.count()<reports.all.count()) {
+            TextView change = u.button(pv_track_report_all,"trackReportAll",this::toggle);
+            change.setText(entire ? u.s(focusTitle!=pv_track_report_pair ? pv_review_return_span :
+                    focus.count()==1 ? pv_review_return_point : pv_review_return_pair) : origin.all(u,reports.all.count()));
             change.setMaxWidth(u.context.getResources().getDisplayMetrics().widthPixels/2);
             change.setTextSize(13);
             change.setMinHeight(u.dp(44));
             InspectorActionButton.style(change,u,false,false,10,InspectorActionButton.Elevation.NAVIGATION);
             top.addView(change);
-        }
-        if (task == null) {
-            sheet.content.addView(top);
         } else {
-            TextView caption = label(periodTitle, 13, etch, true);
+            TextView all = label(origin.all(u,reports.all.count()),13,u.sub,true);
+            all.setMaxWidth(u.context.getResources().getDisplayMetrics().widthPixels/2);
+            all.setTag("puntivia.trackReportAll");
+            top.addView(all);
+        }
+        top.setPadding(0,0,0,u.dp(focus==null ? 12 : 2));
+        sheet.content.addView(top);
+    }
+
+    private void toggle() {
+        pose = flow.pose();
+        entire = !entire;
+        reading = entire ? new Reading() : local;
+        if (entire) {
+            int anchor = local.bookmark!=0 ? local.bookmark : focus.page(local.page).first;
+            reading.page = pages().index(anchor);
+            reading.bookmark = local.bookmark;
+        }
+        timeline();
+    }
+
+    private void locate(int n) {
+        reading.page = pages().index(n);
+        reading.bookmark = n;
+        jump = n;
+        timeline();
+        jump = 0;
+    }
+
+    private String endpointText(int n, boolean stacked) {
+        int point = reports.stop(n);
+        String number = "#"+n;
+        if (point<0) return number;
+        return u.s(pv_track_report_point,point+1)+(stacked ? "\n" : "  ·  ")+number;
+    }
+
+    private View endpoint(int n,int gravity) {
+        String value = endpointText(n,false);
+        TextView label = label(value,13,InspectorRequestDistribution.blue(u),true);
+        label.setGravity(gravity|Gravity.CENTER_VERTICAL);
+        label.setMinimumHeight(u.dp(44));
+        android.graphics.drawable.Drawable down = u.context.getDrawable(R.drawable.pv_down).mutate();
+        down.setTint(InspectorRequestDistribution.blue(u));
+        down.setBounds(0,0,u.dp(13),u.dp(13));
+        label.setCompoundDrawablePadding(u.dp(4));
+        label.setCompoundDrawables(null,null,down,null);
+        label.setPadding(u.dp(3),0,u.dp(3),0);
+        boolean last = n!=focus.first;
+        u.makeAction(label,last ? "trackReportEnd" : "trackReportStart",10,0);
+        label.setContentDescription(value+", "+u.s(pv_review_locate_report,n));
+        label.setOnClickListener(v -> locate(n));
+        label.setMinimumWidth(u.dp(44));
+        // Apply the same break to both endpoints. Neither number should wrap at the separator.
+        float required = label.getPaint().measureText(endpointText(focus.last,false))
+                +label.getCompoundPaddingLeft()+label.getCompoundPaddingRight();
+        LinearLayout holder = new LinearLayout(u.context) {
+            private boolean stacked;
+            @Override protected void onMeasure(int width,int height) {
+                boolean split = MeasureSpec.getMode(width)!=MeasureSpec.UNSPECIFIED && required>MeasureSpec.getSize(width);
+                if (split!=stacked) {
+                    stacked = split;
+                    label.setText(stacked ? endpointText(n,true) : value);
+                }
+                super.onMeasure(width,height);
+            }
+        };
+        holder.setGravity(gravity|Gravity.CENTER_VERTICAL);
+        holder.addView(label,new LinearLayout.LayoutParams(-2,-2));
+        return holder;
+    }
+
+    private void relation() {
+        LinearLayout points = u.row();
+        points.setGravity(Gravity.CENTER_VERTICAL);
+        if (focus.count()==1) points.addView(endpoint(focus.first,Gravity.CENTER),weight());
+        else {
+            points.addView(endpoint(focus.first,Gravity.LEFT),weight());
+            TextView count = label(u.s(pv_track_report_count,focus.count()),12,u.sub,false);
+            count.setPadding(u.dp(7),0,u.dp(7),0);
+            count.setTag("puntivia.trackReportSpan");
+            points.addView(count);
+            points.addView(endpoint(focus.last,Gravity.RIGHT),weight());
+        }
+        sheet.content.addView(points);
+        flow = new InspectorReportFlow(u,reports,focus,entire,pose);
+        pose = entire ? 1 : 0;
+        sheet.content.addView(flow,new LinearLayout.LayoutParams(-1,u.dp(51)));
+    }
+
+    void timeline() {
+        sheet.content.removeAllViews();
+        sheet.readingTitle(u.s(pv_track_reports),back,true);
+        Span scope = scope(), slice = pages().at(reading.page);
+        if (task == null) {
+            heading();
+            if (focus!=null) relation();
+        } else {
+            TextView caption = label(origin.title(u)+"\n"+periodTitle, 13, etch, true);
             caption.setTag("puntivia.backgroundReportScope");
             caption.setFontFeatureSettings("tnum");
             sheet.content.addView(caption);
             if (task.ordered && period.duration() > 0) {
                 InspectorBackgroundDistribution strip = InspectorBackgroundDistribution.miniature(
-                        u, task, period, true, highlightedReceipt);
+                        u, task, period, true, reading.bookmark==0 ? null : reports.at(reading.bookmark).received);
                 strip.setTag("puntivia.backgroundReportStrip");
                 LinearLayout.LayoutParams bounds = new LinearLayout.LayoutParams(-1, -2);
                 bounds.topMargin = u.dp(8);
@@ -211,12 +329,15 @@ final class InspectorReportSheet {
         divider(sheet.content,0);
         if (scope.count()>PAGE_SIZE) pager("trackReport");
         boolean dates = reports.spansDays(slice,ms -> history.date(ms,false));
-        for (Span group : slice.rows(reports)) {
-            if (group.count()>1) bundle(group);
+        for (Span group : slice.rows(reports,focus)) {
+            if (group.count()>1) {
+                if (group.contains(jump)) opened.add(group.first);
+                bundle(group);
+            }
             if (group.count()==1 || opened.contains(group.first))
                 for (int n=group.first;n<=group.last;n++) row(n,dates);
         }
-        line(u.s(task != null && period != task.entire ? pv_background_reports_order : pv_track_report_notice),12,u.sub,false);
+        line(u.s(origin.local ? pv_background_reports_order : pv_track_report_notice),12,u.sub,false);
         if (scope.count()>PAGE_SIZE) pager("trackReportFooter");
     }
 
@@ -243,20 +364,21 @@ final class InspectorReportSheet {
     }
 
     private void pager(String id) {
-        int pages = (scope().count()+PAGE_SIZE-1)/PAGE_SIZE;
-        InspectorPagination nav = new InspectorPagination(u,page,pages,false,id,this::turn);
+        int pages = pages().count;
+        InspectorPagination nav = new InspectorPagination(u,reading.page,pages,false,id,this::turn);
         nav.setPadding(0,u.dp(10),0,u.dp(8));
         sheet.content.addView(nav);
     }
 
     private void bundle(Span group) {
         boolean expanded = opened.contains(group.first);
-        LinearLayout row = u.row(), info = u.column();
+        LinearLayout row = rail(group.first,u.dark ? 0xfff3b377 : 0xff914807,true), info = u.column();
+        row.setGravity(Gravity.CENTER_VERTICAL);
         info.addView(label("#"+group.first+" – "+group.last,14,u.ink,true));
         info.addView(label(host.fmt.historyOutcome(reports.at(group.first).outcome),12,u.sub,false));
         row.addView(info,weight());
         row.addView(label(expanded ? u.s(pv_track_report_collapse) : u.s(pv_track_report_expand,group.count()),13,etch,true));
-        row.setPadding(0,u.dp(14),0,u.dp(14));
+        row.setPadding(u.dp(22),u.dp(14),u.dp(4),u.dp(14));
         u.makeAction(row,"trackReportGroup."+group.first,10,0);
         row.setOnClickListener(v -> {
             int offset = sheet.readingOffset();
@@ -267,18 +389,49 @@ final class InspectorReportSheet {
         sheet.content.addView(row);
     }
 
-    private void row(int n,boolean dates) {
-        Entry entry = reports.at(n);
-        int color = "accepted".equals(entry.category) ? etch : "error".equals(entry.category) ? u.bad : u.sub;
-        LinearLayout item = new LinearLayout(u.context) {
+    private LinearLayout rail(int n,int color,boolean grouped) {
+        int blue = InspectorRequestDistribution.blue(u);
+        boolean selected = entire && focus.contains(n);
+        return new LinearLayout(u.context) {
             private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
             @Override protected void dispatchDraw(Canvas canvas) {
-                float x = u.dp(6), y = getChildAt(0).getTop() + getChildAt(0).getHeight()/2f;
-                paint.setColor(u.outline);
+                float x = u.dp(6), y = grouped ? getHeight()/2f :
+                        getChildAt(0).getTop()+getChildAt(0).getHeight()/2f;
+                paint.setStyle(Paint.Style.FILL);
+                if (selected || !grouped && n==reading.bookmark) {
+                    paint.setColor(InspectorHistoryRail.tint(blue,!grouped && n==reading.bookmark ? 34 : 18));
+                    int top = !selected || n==focus.first ? 0 : -u.dp(10);
+                    int bottom = !selected || n==focus.last ? getHeight() : getHeight()+u.dp(10);
+                    canvas.save();
+                    canvas.clipRect(0,0,getWidth(),getHeight());
+                    canvas.drawRoundRect(0,top,getWidth(),bottom,u.dp(10),u.dp(10),paint);
+                    canvas.restore();
+                }
+                paint.setColor(selected ? blue : u.outline);
                 paint.setStrokeWidth(Math.max(1,u.dp(1)));
                 canvas.drawLine(x,0,x,getHeight(),paint);
-                paint.setColor("discarded".equals(entry.category) ? u.surface : color);
+                if (grouped) {
+                    for (int j=-1;j<=1;j++) {
+                        float cy = y+j*u.dp(8);
+                        paint.setStyle(Paint.Style.FILL);
+                        paint.setColor(u.surface);
+                        canvas.drawCircle(x,cy,u.dp(5)*0.5f,paint);
+                        paint.setStyle(Paint.Style.STROKE);
+                        paint.setColor(color);
+                        canvas.drawCircle(x,cy,u.dp(5)*0.5f,paint);
+                    }
+                    super.dispatchDraw(canvas);
+                    return;
+                }
+                if (selected && (n==focus.first || n==focus.last)) {
+                    paint.setColor(u.surface);
+                    canvas.drawCircle(x,y,u.dp(11)*0.5f,paint);
+                    paint.setColor(blue);
+                    paint.setStyle(Paint.Style.STROKE);
+                    canvas.drawCircle(x,y,u.dp(11)*0.5f,paint);
+                }
                 paint.setStyle(Paint.Style.FILL);
+                paint.setColor("discarded".equals(reports.at(n).category) ? u.surface : color);
                 canvas.drawCircle(x,y,u.dp(4),paint);
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setColor(color);
@@ -286,6 +439,13 @@ final class InspectorReportSheet {
                 super.dispatchDraw(canvas);
             }
         };
+    }
+
+    private void row(int n,boolean dates) {
+        Entry entry = reports.at(n);
+        int color = "accepted".equals(entry.category) ? (u.dark ? 0xff89dfc1 : 0xff126b59) :
+                "error".equals(entry.category) ? u.bad : (u.dark ? 0xfff3b377 : 0xff914807);
+        LinearLayout item = rail(n,color,false);
         item.setOrientation(LinearLayout.VERTICAL);
         item.setPadding(u.dp(22),u.dp(14),0,0);
         LinearLayout heading = u.row();
@@ -313,13 +473,16 @@ final class InspectorReportSheet {
         u.makeAction(item,"trackReport."+n,10,0);
         item.setOnClickListener(v -> {
             int offset = sheet.readingOffset();
-            new InspectorReportDetail(host,sheet,reports,n,history).show(n,status,summary,color,reports.stop(n),reveal,() -> {
-                highlightedReceipt = entry.received;
+            new InspectorReportDetail(host,sheet,reports,n,history).show(n,origin,status,summary,color,reports.stop(n),reveal,() -> {
+                reading.bookmark = n;
                 timeline();
                 sheet.restoreReading(offset);
             });
         });
         sheet.content.addView(item);
+        if (jump==n) item.post(() -> {
+            if (item.getParent()==sheet.content) sheet.restoreReading(item.getTop()-u.dp(16));
+        });
     }
 
     private String summary(Entry entry) {

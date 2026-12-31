@@ -28,6 +28,21 @@ public final class InspectorBackgroundSnapshotTest {
         return new InspectorBackgroundSnapshot(run, 1800000, rows);
     }
 
+    @Test public void scopePreservesTheSelectedBoundaryEvenWhenEvidenceIsPartial() {
+        add(999,"fixAccepted");
+        add(1000,"sampleTimeRepeated");
+        InspectorBackgroundSnapshot complete = snapshot();
+        assertFalse(InspectorReviewScope.interval(complete,complete.entire,null).local);
+        assertFalse(InspectorReviewScope.interval(complete,complete.periods.get(1),null).partial);
+        rows.remove(0);
+        InspectorBackgroundSnapshot data = snapshot();
+        InspectorReviewScope period = InspectorReviewScope.interval(data,data.periods.get(1),"Walk");
+        assertTrue(period.local);
+        assertTrue(period.partial);
+        assertFalse(InspectorReviewScope.request(1000).local);
+        assertFalse(InspectorReviewScope.recording("Walk").local);
+    }
+
     @Test public void waitsUseEveryReceiptAndHalfOpenEdges() {
         add(999, "fixAccepted");
         add(1000, "fixAccepted");

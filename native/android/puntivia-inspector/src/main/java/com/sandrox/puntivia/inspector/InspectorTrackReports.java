@@ -69,18 +69,42 @@ final class InspectorTrackReports {
             int start = first+index*PAGE_SIZE;
             return new Span(start,Math.min(start+PAGE_SIZE-1,last));
         }
-        List<Span> rows(InspectorTrackReports reports) {
+        boolean contains(int n) { return n>=first && n<=last; }
+        List<Span> rows(InspectorTrackReports reports) { return rows(reports,null); }
+        List<Span> rows(InspectorTrackReports reports, Span focus) {
             List<Span> rows = new ArrayList<>();
             for (int i=first;i<=last;) {
                 int end=i;
                 Entry start=reports.at(i);
-                while (end<last && (reports.recording==null || reports.recording.address(end+1).ordinal==reports.recording.address(end).ordinal+1)
+                while (end<last && (focus==null || focus.contains(end)==focus.contains(end+1))
+                        && (reports.recording==null || reports.recording.address(end+1).ordinal==reports.recording.address(end).ordinal+1)
                         && start.groupsWith(reports.at(end+1))) end++;
                 if (end-i<2) end=i;
                 rows.add(new Span(i,end));
                 i=end+1;
             }
             return rows;
+        }
+    }
+
+    /** Partition once around the focal span. Only the outer pages may be short. */
+    static final class Pages {
+        final Span range;
+        final int count;
+        private final int inset;
+
+        Pages(Span range, Span focus) {
+            this.range = range;
+            int leading = focus==null ? 0 : (focus.first-range.first)%PAGE_SIZE;
+            inset = leading==0 || range.count()<=PAGE_SIZE ? 0 : PAGE_SIZE-leading;
+            count = (inset+range.count()+PAGE_SIZE-1)/PAGE_SIZE;
+        }
+
+        int index(int n) { return (n-range.first+inset)/PAGE_SIZE; }
+
+        Span at(int page) {
+            int start = range.first+page*PAGE_SIZE-inset;
+            return new Span(Math.max(range.first,start),Math.min(start+PAGE_SIZE-1,range.last));
         }
     }
 

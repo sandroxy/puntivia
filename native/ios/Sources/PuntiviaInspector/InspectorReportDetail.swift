@@ -33,7 +33,7 @@ import SwiftUI
                         .padding(.horizontal,12).frame(maxWidth:.infinity,minHeight:48)
                         .modifier(InspectorButtonSurface(primary:true,elevation:.navigation))
                 }.buttonStyle(InspectorPressStyle()).accessibilityIdentifier("puntivia.trackReportLocate")
-            } else if entry.category == "accepted" { note(t("track_report_alone_hint")) }
+            } else if reports.stop(number) == nil && entry.category == "accepted" { note(t("track_report_alone_hint")) }
             savedRecord
         }.frame(maxWidth:.infinity,alignment:.leading)
             .onAppear(perform:load).onDisappear { loadID = nil }

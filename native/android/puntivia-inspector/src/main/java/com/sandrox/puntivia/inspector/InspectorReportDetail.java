@@ -31,11 +31,12 @@ final class InspectorReportDetail {
         u = host.ui;
     }
 
-    void show(int n,String status,String summary,int color,int index,IntConsumer reveal,Runnable back) {
+    void show(int n,InspectorReviewScope origin,String status,String summary,int color,int index,IntConsumer reveal,Runnable back) {
         LinearLayout column = sheet.content;
         column.removeAllViews();
         sheet.readingTitle(u.s(pv_track_report_field)+"  #"+n,back,true);
-        text(column,status,16,color,true,0);
+        text(column,origin.title(u),13,u.sub,true,0).setTag("puntivia.trackReviewScope");
+        text(column,status,16,color,true,5);
         text(column,summary,14,u.ink,true,10);
         rule(column);
         fact(column,u.s(pv_track_report_sample),entry.sampled==null ? u.s(pv_track_report_missing)
@@ -48,7 +49,7 @@ final class InspectorReportDetail {
         if (index>=0 && reveal!=null) {
             TextView locate = button(column,pv_track_report_locate,"trackReportLocate",true,() -> reveal.accept(index));
             locate.setText(u.s(pv_track_report_locate,index+1));
-        } else if ("accepted".equals(entry.category)) note(column,u.s(pv_track_report_alone_hint));
+        } else if (index<0 && "accepted".equals(entry.category)) note(column,u.s(pv_track_report_alone_hint));
         if (entry.networkTime!=null) {
             fact(column,u.s(pv_track_report_network),entry.networkTime);
             note(column,u.s(pv_track_report_network_hint));

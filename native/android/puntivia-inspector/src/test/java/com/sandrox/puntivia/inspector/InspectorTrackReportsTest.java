@@ -142,6 +142,49 @@ public final class InspectorTrackReportsTest {
         assertNull(r.at(3).sampled);
     }
 
+    @Test public void focusSpansRealReceiptsAcrossTheDefaultPageBreak() {
+        for (int n=1;n<=46;n++) {
+            String outcome = n>23 && n<27 ? "networkCacheReplay" : "fixAccepted";
+            append(n,outcome,"1","NETWORK",String.valueOf(n*1000),n*1000);
+        }
+        InspectorTrackReports reports = reader.finish().reports;
+        Span focus = new Span(23,27);
+        assertEquals(22,reports.stop(23));
+        assertEquals(-1,reports.stop(24));
+        assertEquals(23,reports.stop(27));
+        Pages pages = new Pages(reports.all,focus);
+        Span page = pages.at(pages.index(focus.first));
+        assertEquals(23,page.first);
+        assertTrue(page.contains(focus.last));
+        List<Span> rows = page.rows(reports,focus);
+        assertEquals(24,rows.get(1).first);
+        assertEquals(26,rows.get(1).last);
+        assertEquals(27,rows.get(2).first);
+        assertEquals("row27",reports.at(27).id);
+        assertEquals(3,reports.counts(focus).discarded);
+    }
+
+    @Test public void anchoredPagesRetainEveryReceiptAndEachShortSpan() {
+        for (int count : new int[]{1,2,23,24,25,46,117,1182,10000}) {
+            Span scope = new Span(1,count);
+            for (int first : new int[]{1,Math.min(23,count),Math.min(24,count),Math.max(1,count-4),count}) {
+                Span focus = new Span(first,Math.min(first+4,count));
+                Pages pages = new Pages(scope,focus);
+                assertEquals(pages.index(first),pages.index(focus.last));
+                int next = 1;
+                for (int i=0;i<pages.count;i++) {
+                    Span page = pages.at(i);
+                    assertEquals(next,page.first);
+                    assertTrue(page.count()>0 && page.count()<=PAGE_SIZE);
+                    assertEquals(i,pages.index(page.first));
+                    assertEquals(i,pages.index(page.last));
+                    next = page.last+1;
+                }
+                assertEquals(count+1,next);
+            }
+        }
+    }
+
     @Test public void runsRespectPageAttemptSourceAndOutcomeBoundaries() {
         for (int n=1;n<=10000;n++)
             append(n,n==10 ? "networkCacheReplay" : "sampleOutOfOrder",n<4 ? "1" : "2",n<7 ? "WIFI" : "NETWORK",null,n);
@@ -153,6 +196,10 @@ public final class InspectorTrackReportsTest {
         assertEquals(9,rows.get(2).last);
         assertEquals(1,rows.get(3).count());
         assertEquals(PAGE_SIZE,rows.get(4).last);
+        List<Span> split = new Span(11,24).rows(reports,new Span(15,19));
+        assertEquals(3,split.size());
+        assertEquals(15,split.get(1).first);
+        assertEquals(19,split.get(1).last);
         int cursor = 1;
         for (int p=0;cursor<=10000;p++) {
             Span page = reports.all.page(p);

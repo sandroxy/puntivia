@@ -23,6 +23,25 @@ final class InspectorBackgroundSnapshotTests: XCTestCase {
         InspectorBackgroundSnapshot(run, captured: 1_800_000, rows: rows)
     }
 
+    func testScopePreservesTheSelectedBoundaryEvenWhenEvidenceIsPartial() {
+        add(999,"fixAccepted")
+        add(1000,"sampleTimeRepeated")
+        let t = InspectorText(locale:Locale(identifier:"en"))
+        let task = InspectorReviewScope(data:snapshot,selection:nil,recording:false,name:nil,t:t)
+        let slice = InspectorReviewScope(data:snapshot,selection:1,recording:false,name:nil,t:t)
+        XCTAssertFalse(task.local)
+        XCTAssertFalse(slice.partial)
+        XCTAssertNotEqual(task.all(1,t:t),slice.all(1,t:t))
+        rows.removeFirst()
+        let part = InspectorReviewScope(data:snapshot,selection:1,recording:true,name:"Walk",t:t)
+        XCTAssertTrue(part.local)
+        XCTAssertTrue(part.partial)
+        XCTAssertTrue(part.title.contains("Walk"))
+        XCTAssertEqual(slice.all(1,t:t),part.all(1,t:t))
+        XCTAssertFalse(InspectorReviewScope(requestStart:1000,t:t).local)
+        XCTAssertFalse(InspectorReviewScope(recording:"Walk",t:t).local)
+    }
+
     func testWaitsUseEveryReceiptAndHalfOpenEdges() {
         add(999, "fixAccepted")
         add(1000, "fixAccepted")

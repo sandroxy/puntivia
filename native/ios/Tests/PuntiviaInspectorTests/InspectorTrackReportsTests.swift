@@ -121,6 +121,45 @@ final class InspectorTrackReportsTests: XCTestCase {
         XCTAssertFalse(reports.spansDays(3...3,calendar:calendar))
     }
 
+    func testFocusSpansRealReceiptsAcrossTheDefaultPageBreak() throws {
+        var reader = try InspectorTrack.Reader(capacity:46)
+        for n in 1...46 {
+            let outcome = (24...26).contains(n) ? "networkCacheReplay" : "fixAccepted"
+            try append(&reader,n,outcome,"1","network",String(n*1000),Int64(n*1000))
+        }
+        let reports = try reader.finish().reports, focus = 23...27
+        XCTAssertEqual(reports.stop(23),22)
+        XCTAssertNil(reports.stop(24))
+        XCTAssertEqual(reports.stop(27),23)
+        let pages = InspectorTrackReports.Pages(1...reports.count,focus:focus)
+        let page = pages.at(pages.index(focus.lowerBound))
+        XCTAssertEqual(page.lowerBound,23)
+        XCTAssertTrue(page.contains(focus.upperBound))
+        XCTAssertEqual(Array(reports.rows(page,focus:focus).prefix(3)),[23...23,24...26,27...27])
+        XCTAssertEqual(reports[27].id,"row27")
+        XCTAssertEqual(reports.counts(focus).discarded,3)
+    }
+
+    func testAnchoredPagesRetainEveryReceiptAndEachShortSpan() {
+        for count in [1,2,23,24,25,46,117,1182,10000] {
+            for first in [1,min(23,count),min(24,count),max(1,count-4),count] {
+                let focus = first...min(first+4,count)
+                let pages = InspectorTrackReports.Pages(1...count,focus:focus)
+                XCTAssertEqual(pages.index(first),pages.index(focus.upperBound))
+                var next = 1
+                for i in 0..<pages.count {
+                    let page = pages.at(i)
+                    XCTAssertEqual(next,page.lowerBound)
+                    XCTAssertLessThanOrEqual(page.count,InspectorTrackReports.pageSize)
+                    XCTAssertEqual(i,pages.index(page.lowerBound))
+                    XCTAssertEqual(i,pages.index(page.upperBound))
+                    next = page.upperBound+1
+                }
+                XCTAssertEqual(next,count+1)
+            }
+        }
+    }
+
     func testRunsRespectPageAttemptSourceAndOutcomeBoundaries() throws {
         var reader = try InspectorTrack.Reader(capacity:10000)
         for n in 1...10000 {
@@ -130,6 +169,7 @@ final class InspectorTrackReportsTests: XCTestCase {
         let r = try reader.finish().reports
         let all = 1...r.count
         XCTAssertEqual(r.rows(r.page(all,index:0)),[1...3,4...6,7...9,10...10,11...24])
+        XCTAssertEqual(r.rows(11...24,focus:15...19),[11...14,15...19,20...24])
         var cursor = 1
         for page in 0...((r.count-1)/InspectorTrackReports.pageSize) {
             let slice = r.page(all,index:page)

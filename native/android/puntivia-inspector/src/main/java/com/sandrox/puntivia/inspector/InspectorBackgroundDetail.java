@@ -399,18 +399,20 @@ final class InspectorBackgroundDetail {
             message.setVisibility(track.playback == null ? View.VISIBLE : View.GONE);
             if (!actions.isAttachedToWindow() || !actions.hasWindowFocus() || !host.isInspectorForeground()
                     || host.isFinishing() || host.trackPlayer != null) return;
+            InspectorReviewScope scope = InspectorReviewScope.interval(data, part,
+                    archive == null ? null : archive.recordingTitle());
             if (replay) {
                 if (track.playback == null) return;
-                if (archive == null) InspectorTrackPlayer.open(host, track);
+                if (archive == null) InspectorTrackPlayer.open(host, track, scope);
                 else archive.playPeriod(track);
             } else if (archive != null) {
-                InspectorReportSheet trace = new InspectorReportSheet(host, track, sheet, null);
+                InspectorReportSheet trace = new InspectorReportSheet(host, track, scope, sheet, null);
                 trace.returnToPeriods(this::showArchive);
-                trace.background(data, part, (all ? ui.s(pv_background_all) : phase(part)) + "  ·  " + range(part, true));
+                trace.background(data, part, (all ? ui.s(pv_background_all)+"  ·  " : "") + range(part, true));
             } else {
                 InspectorSheet sheet = new InspectorSheet(ui, ui.s(pv_track_reports));
-                String label = (all ? ui.s(pv_background_all) : phase(part)) + "  ·  " + range(part, true);
-                new InspectorReportSheet(host, track, sheet, null).background(data, part, label);
+                String label = (all ? ui.s(pv_background_all)+"  ·  " : "") + range(part, true);
+                new InspectorReportSheet(host, track, scope, sheet, null).background(data, part, label);
                 com.sandrox.puntivia.location.Subscription withdrawal = host.runtime.onConsentWithdrawn(sheet.dialog::dismiss);
                 sheet.onDismiss(withdrawal::close);
                 sheet.show();
