@@ -18,13 +18,17 @@ final class InspectorHistoryDetail {
     void show(InspectorHistoryPage.Visit visit) {
         InspectorHistoryDatabase.Record r=visit==null ? null : visit.record;
         if(r==null){note(s(pv_history_not_recorded));return;}
-        TextView title = r.isRequest() ? layout.text(text.status(r),23,layout.u.ink,true) : InspectorOptics.title(layout.u,text.status(r),30);title.setTag("puntivia.historyDetail");layout.page.addView(title);layout.gap(layout.page,6);layout.note(text.date(r.receivedAtMs,true));layout.gap(layout.page,14);
+        InspectorArchiveDetail archive=new InspectorArchiveDetail(host,layout,text,visit);
+        if(visit.saved==null) archive.heading();
+        else archive.opened();
         if(r.isRequest())request(r,visit);else observation(r,visit);
         configuration(r);
         Map<String,String> raw=new TreeMap<>(r.fields);raw.put("outcome",r.outcome);raw.put("recordID",r.id);rawFields(s(pv_history_raw_snapshot),raw,null);
+        if(visit.saved!=null) { archive.removeButton(); return; }
         Map<String,String> extras=host.history.extras(r.id);if(!extras.isEmpty())rawFields(s(pv_history_transient_extras),extras,s(pv_history_extras_hint));
     }
     private void links(InspectorHistoryPage.Visit visit) {
+        if(visit.saved!=null) return;
         LinearLayout slot=layout.u.column();
         layout.page.addView(slot);
         if(visit.evidence!=null) render(slot,visit,false);
@@ -107,16 +111,34 @@ final class InspectorHistoryDetail {
         if(f.containsKey("sampledAtMs")){fact(times,pv_history_delta,String.format(Locale.getDefault(),"%.3f s",(r.receivedAtMs-Long.parseLong(f.get("sampledAtMs")))/1000.0));note(s(pv_history_delta_hint));}
     }
     private void request(InspectorHistoryDatabase.Record r,InspectorHistoryPage.Visit visit){
-        if(text.interrupted(r))note(s(pv_history_interrupted_hint));
+        InspectorSavedHistory.Summary snapshot=visit.saved==null ? null : visit.saved.item.saved;
+        if(snapshot==null ? text.interrupted(r) : snapshot.interrupted) note(s(pv_history_interrupted_hint));
         links(visit);
-        layout.section(pv_history_request_state);LinearLayout status=layout.panel();Map<String,String> f=r.fields;
+        String state=snapshot==null ? "" : snapshot.ongoing ? s(pv_archive_open_at_save) : text.status(r);
+        layout.section(s(pv_history_request_state),state);
+        LinearLayout status=layout.panel();
+        Map<String,String> f=r.fields;
         fact(status,pv_configuration_scope,s("single".equals(f.get("profile"))?pv_profile_once:pv_profile_watch));
         fact(status,pv_history_request_start,time(f.get("startedAtMs")));fact(status,pv_history_first_fix,"0".equals(f.get("deliveredCount"))?s(pv_history_no_accepted):time(f.get("firstAcceptedAtMs")));
         boolean ongoing=!f.containsKey("endedAtMs") && !text.interrupted(r)
                 && ("waiting".equals(r.outcome) || "active".equals(r.outcome));
-        fact(status,pv_history_request_end,ongoing ? s(pv_request_ongoing) : time(f.get("endedAtMs")));
+        fact(status,pv_history_request_end,snapshot!=null && snapshot.ongoing ? s(pv_archive_open_at_save) : ongoing ? s(pv_request_ongoing) : time(f.get("endedAtMs")));
         fact(status,pv_history_callbacks_count,f.getOrDefault("callbackCount",s(pv_history_not_recorded)));fact(status,pv_history_delivered_count,f.getOrDefault("deliveredCount",s(pv_history_not_recorded)));
         if(f.containsKey("errorCode"))note(host.fmt.eventName(f.get("errorCode"))+(f.containsKey("nativeCode")?" · "+f.get("nativeCode"):""));
+        if(visit.saved!=null) {
+            InspectorSavedHistory data=visit.saved;
+            layout.section(pv_archive_events);
+            if(!data.shared.isEmpty()) note(s(pv_archive_shared));
+            if(data.events.isEmpty()) note(s(pv_archive_events_empty));
+            else disclosure(s(pv_run_section)+"  ·  "+data.events.size(),column -> {
+                for(InspectorHistoryDatabase.Record event:data.events) {
+                    String code=event.fields.get("nativeCode");
+                    String label=host.fmt.serviceEvent(event.outcome)+(code==null ? "" : " · "+code);
+                    layout.row(column,"savedEvent."+event.id,label,text.date(event.receivedAtMs,true),0,null);
+                }
+            });
+            return;
+        }
         layout.section(pv_run_section);
         new InspectorRequestRuns(tools,layout,text,visit).show();
     }

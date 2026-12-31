@@ -35,6 +35,7 @@ final class ToolUpdates: ObservableObject {}
   let page: Page
   var queryPreset = ""
   var geometry: InspectorDrawing.Shape?
+  var savedHistory: InspectorSavedHistory?
   var historyRecord: InspectorHistoryRecord?
   var historyLink = InspectorHistoryLink(InspectorHistoryFilter())
   var backgroundID: String?

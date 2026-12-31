@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pv_archive_all">全部</string>
+    <string name="pv_archive_recordings">主动记录</string>
+    <string name="pv_archive_requests">定位请求</string>
+    <string name="pv_archive_receipts">单条回包</string>
+    <string name="pv_archive_receipt">单条回包</string>
+    <string name="pv_archive_request">定位请求</string>
+    <string name="pv_archive_save_request">保存这次请求</string>
+    <string name="pv_archive_save_receipt">保存这条回包</string>
+    <string name="pv_archive_save">保存到存档</string>
+    <string name="pv_archive_name">名称（可选）</string>
+    <string name="pv_archive_no_reports">零回包</string>
+    <string name="pv_archive_no_details">没有留存的回包明细</string>
+    <string name="pv_archive_partial">仅包含仍留存的回包，原请求共 %d 条。</string>
+    <string name="pv_archive_unknown">原始回包总数未记录。</string>
+    <string name="pv_archive_fixed">只保存此刻显示的请求和留存回包。定位继续运行，后续回包不会追加。</string>
+    <string name="pv_archive_open_at_save">保存时尚未结束</string>
+    <string name="pv_archive_missing_end">未记录结束时间</string>
+    <string name="pv_archive_whole">包含这次请求留存的全部回包，不受列表筛选影响。</string>
+    <string name="pv_archive_one">仅保存这条回包与当时的参数，不包含同一次请求的其他回包。</string>
+    <string name="pv_archive_persistence">保留在本机，清空普通历史后仍可查看。</string>
+    <string name="pv_archive_after">已保存到记录存档</string>
+    <string name="pv_archive_duplicate">存档中已有这份记录，已保留原名称</string>
+    <string name="pv_archive_near_capacity">请求与单条回包的存档空间即将用尽。</string>
+    <string name="pv_archive_full">存档空间不足，请先整理已保存的请求和回包。</string>
+    <string name="pv_archive_changed">原始记录已变化或过期，请重新打开详情核对。</string>
+    <string name="pv_archive_remove">删除这份存档</string>
+    <string name="pv_archive_remove_title">确认删除这份存档？</string>
+    <string name="pv_archive_remove_hint">仅删除这份存档及其内容。普通历史和其他存档不受影响。</string>
+    <string name="pv_archive_time">保存时间</string>
+    <string name="pv_archive_events">留存的运行事件</string>
+    <string name="pv_archive_shared">含共享运行事件，其他请求未一同保存。</string>
+    <string name="pv_archive_events_empty">没有留存的关联运行事件</string>
+    <string name="pv_archive_limits">请求与单条回包</string>
+    <string name="pv_archive_see">查看回包</string>
+    <string name="pv_archive_count">%d 条回包</string>
+    <string name="pv_archive_skip">未采用 %d</string>
+    <string name="pv_archive_used">采用 %d</string>
+    <string name="pv_archive_error">未能定位 %d</string>
+    <string name="pv_archive_projection">存档请求</string>
+    <string name="pv_archive_accuracy">精度</string>
+    <string name="pv_archive_one_count">%d 条回包</string>
+</resources>

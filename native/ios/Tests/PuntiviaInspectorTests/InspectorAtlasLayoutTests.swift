@@ -146,6 +146,41 @@ final class InspectorAtlasLayoutTests: XCTestCase {
     }
 
     @available(iOS 16, *)
+    @MainActor func testArchiveDistinguishesFailureAndMixedReceiptsAtCompactWidth() throws {
+        let history = try InspectorHistoryDatabase(url:nil)
+        let request = InspectorHistoryRecord(id:"watch",receivedAtMs:1000,outcome:"cancelled",
+            fields:["recordKind":"request","profile":"watch","callbackCount":"90","endedAtMs":"151000"],arguments:[:],actual:[:])
+        let failure = InspectorHistoryRecord(id:"failed",receivedAtMs:1030,outcome:"failed",
+            fields:["recordKind":"request","profile":"single","callbackCount":"0","nativeCode":"506","endedAtMs":"1080"],
+            arguments:[:],actual:[:])
+        try history.saveRequests([request,failure],events:[],now:151000)
+        var rows = [InspectorHistoryRecord]()
+        for i in 1...90 {
+            rows.append(.init(id:"r\(i)",receivedAtMs:1000+Int64(i*1500),outcome:i%3 == 0 ? "fixAccepted":"sampleOutOfOrder",
+                              fields:["session":"s","attempt":"1","sequence":String(i),"requestIDs":"watch","source":"wifi",
+                                      "latitude":"31","longitude":"120","coordinateSystem":"wgs84","accuracyMeters":"118.5"],
+                              arguments:[:],actual:[:]))
+        }
+        try history.append(rows,now:151000)
+        let evidence = try history.evidence(request,link:.init(.init()),now:151000)[0]
+        let mixed = InspectorSavedHistory.Summary(request,evidence:evidence,interrupted:false)
+        XCTAssertEqual(mixed.skipped,60)
+        XCTAssertEqual(mixed.used,30)
+        let empty = InspectorSavedHistory.Summary(failure,evidence:nil,interrupted:false)
+        let one = InspectorSavedHistory.Summary(rows[0],evidence:nil,interrupted:false)
+        for language in ["zh-Hans","en"] {
+            let t = InspectorText(locale:Locale(identifier:language))
+            let view = VStack(spacing:0) {
+                InspectorArchiveEntry(t:t,summary:mixed,start:1000,name:"Morning station reception",navigable:true)
+                InspectorArchiveEntry(t:t,summary:empty,start:1030,navigable:true)
+                InspectorArchiveEntry(t:t,summary:one,start:2500,navigable:true)
+                InspectorArchiveEntry(t:t,summary:mixed,start:1000)
+            }
+            for dark in [true,false] { try render(view,width:320,dark:dark,name:"archive",t:t) }
+        }
+    }
+
+    @available(iOS 16, *)
     @MainActor func testServiceRunCardsUseTheSameWidthInBothLanguages() throws {
         func request(_ id: String, _ a: Int64, _ b: Int64, _ keys: String) -> InspectorHistoryRecord {
             .init(id:"app:request:"+id,receivedAtMs:a,outcome:"completed",

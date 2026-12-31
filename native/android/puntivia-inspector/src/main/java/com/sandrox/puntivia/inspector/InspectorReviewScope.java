@@ -10,8 +10,19 @@ final class InspectorReviewScope {
     private final Long requestStart;
     private final Period period;
     final boolean local, partial;
+    final String savedID;
 
     private InspectorReviewScope(int origin, String name, Long requestStart, Period period, boolean local, boolean partial) {
+        this(origin,name,requestStart,period,local,partial,null);
+    }
+
+    static InspectorReviewScope saved(InspectorSavedHistory saved) {
+        return new InspectorReviewScope(pv_archive_projection,saved.item.name,saved.item.started,
+                null,false,saved.item.saved.incomplete(),saved.item.id);
+    }
+
+    private InspectorReviewScope(int origin,String name,Long requestStart,Period period,boolean local,boolean partial,String savedID) {
+        this.savedID=savedID;
         this.origin = origin;
         this.name = name;
         this.requestStart = requestStart;
@@ -54,7 +65,7 @@ final class InspectorReviewScope {
     }
 
     String all(InspectorViews ui, int count) {
-        return ui.s(local ? pv_review_interval_all : origin == pv_review_request ? pv_review_request_all :
+        return ui.s(local ? pv_review_interval_all : (origin == pv_review_request || savedID!=null) ? pv_review_request_all :
                 origin == pv_recording_title ? pv_review_recording_all : pv_review_task_all, count);
     }
 }

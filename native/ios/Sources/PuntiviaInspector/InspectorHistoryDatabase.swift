@@ -1,7 +1,7 @@
 import Foundation
 import SQLite3
 
-struct InspectorHistoryRecord: Codable, Identifiable {
+struct InspectorHistoryRecord: Codable, Identifiable, Equatable {
     let id: String
     let receivedAtMs: Int64
     let outcome: String
@@ -700,5 +700,39 @@ extension InspectorHistoryDatabase {
             return InspectorRequestEvidence(request,context,receipts:receipts,
                 card:record.isRequest ? .init(request,reader:reader,path:path) : nil, identities:identities)
         }
+    }
+}
+
+extension InspectorHistoryDatabase {
+    /// Validate every original identity again on the history worker. New arrivals beyond the
+    /// displayed ceiling are unrelated; eviction within it must never truncate a saved request.
+    func collect(_ draft: InspectorSavedHistory.Draft, now: Int64) throws -> InspectorSavedHistory.Batch {
+        let row = draft.record
+        if !row.isRequest {
+            guard let retained = try observation(id:row.id,now:now), retained == row else { throw ReceiptsChanged() }
+            return .init(draft:draft,reports:[],events:[],shared:[])
+        }
+        guard let source = draft.evidence, source.request == row, let ceiling = source.link.filter.ceiling,
+              source.identities.count == draft.summary.count, try requestSummary(row.id,now:now) != nil
+        else { throw ReceiptsChanged() }
+        var reports = [Data]()
+        try readRows("""
+            SELECT o.id,o.payload FROM observations o JOIN observation_requests r ON r.observation=o.id
+            WHERE r.request=? AND o.received>=? AND o.rowid<=? ORDER BY o.rowid
+            """,[row.id,String(now-limits.ageMs),String(ceiling)]) { q in
+            guard reports.count < source.identities.count,
+                  source.identities[reports.count] == String(cString:sqlite3_column_text(q,0))
+            else { throw ReceiptsChanged() }
+            reports.append(Data(bytes:sqlite3_column_blob(q,1),count:Int(sqlite3_column_bytes(q,1))))
+        }
+        guard reports.count == source.identities.count else { throw ReceiptsChanged() }
+        let attempts = try runs(row,open:source.link.open,now:now)
+        let allowed = Set(["attemptKey","attempt","elapsedMs","failure","nativeCode","errorCode"])
+        let events = attempts.flatMap(\.events).map { event in
+            InspectorHistoryRecord(id:event.id,receivedAtMs:event.receivedAtMs,outcome:event.outcome,
+                                   fields:event.fields.filter { allowed.contains($0.key) },arguments:[:],actual:[:])
+        }
+        return .init(draft:draft,reports:reports,events:events,
+                     shared:attempts.filter { $0.requests.count > 1 }.map(\.id))
     }
 }

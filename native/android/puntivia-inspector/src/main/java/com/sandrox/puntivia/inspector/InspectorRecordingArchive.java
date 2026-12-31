@@ -32,12 +32,14 @@ final class InspectorRecordingArchive implements AutoCloseable {
 
     private final SQLiteDatabase database;
     private final long maxBytes;
+    final InspectorSavedStore snapshots;
 
     InspectorRecordingArchive(File file, long bytes) throws IOException {
         if (file != null && !file.getParentFile().isDirectory() && !file.getParentFile().mkdirs())
             throw new IOException("Cannot create recording directory");
         database = file == null ? SQLiteDatabase.create(null) : SQLiteDatabase.openOrCreateDatabase(file,null);
         try {
+            snapshots = new InspectorSavedStore(database,file);
             maxBytes = database.setMaximumSize(bytes);
             database.execSQL("PRAGMA auto_vacuum=INCREMENTAL");
             database.execSQL("CREATE TABLE IF NOT EXISTS recordings(id TEXT PRIMARY KEY,started INTEGER NOT NULL,name TEXT," +
@@ -125,22 +127,27 @@ final class InspectorRecordingArchive implements AutoCloseable {
         final long started, updated, active;
         final int entries;
         final Kind kind;
+        final InspectorSavedHistory.Summary saved;
         Item(Cursor row) {
             id=row.getString(0);
             started=row.getLong(1);
             updated=row.getLong(2);
             active=row.getLong(3);
             name=row.getString(4);
-            kind=Kind.valueOf(row.getString(5));
+            kind=row.isNull(5) ? null : Kind.valueOf(row.getString(5));
+            try {
+                saved=kind==null ? new InspectorSavedHistory.Summary(row.getString(7)) : null;
+            } catch(JSONException | IOException e) { throw new IllegalStateException("Invalid archive entry",e); }
             entries=row.getInt(6);
         }
     }
 
     static final class Page {
         final List<Item> items=new ArrayList<>();
-        final long used, capacity;
+        final long used, capacity, savedBytes;
         final int index, pages;
-        Page(int requested,int count,long used,long capacity) {
+        Page(int requested,int count,long used,long capacity,long savedBytes) {
+            this.savedBytes=savedBytes;
             pages=(count+PAGE_SIZE-1)/PAGE_SIZE;
             index=Math.max(0,Math.min(requested,pages-1));
             this.used=used;
@@ -150,13 +157,20 @@ final class InspectorRecordingArchive implements AutoCloseable {
 
     // Only headers are searched. Omit the current writer's unfinished or uncommitted recording.
     Page page(String excluded,String search,long from,long until,int requested) {
-        String where=" FROM recordings WHERE id<>? AND started>=? AND started<? AND " +
+        return page(excluded,search,from,until,requested,InspectorSavedHistory.Section.ALL);
+    }
+
+    Page page(String excluded,String search,long from,long until,int requested,InspectorSavedHistory.Section section) {
+        snapshots.attach();
+        String where=" FROM (SELECT id,started,updated,active,name,state,entries,NULL AS summary,1 AS section,rowid AS ordinal "
+                +"FROM recordings UNION ALL SELECT id,started,stored,0,name,NULL,entries,summary,section,rowid FROM saved.files) "
+                +"WHERE id<>? AND started>=? AND started<? AND ("+section.code+"=0 OR section="+section.code+") AND " +
                 "instr(lower(coalesce(name,strftime('%Y-%m-%d %H:%M:%S',started/1000,'unixepoch','localtime'))),lower(?))>0";
         String[] args={excluded==null ? "" : excluded,Long.toString(from),Long.toString(until),search.trim()};
         int count=(int)DatabaseUtils.longForQuery(database,"SELECT count(*)"+where,args);
-        Page page=new Page(requested,count,usedBytes(),maxBytes);
-        try (Cursor c=database.rawQuery("SELECT id,started,updated,active,name,state,entries"+where+
-                " ORDER BY started DESC,rowid DESC LIMIT "+PAGE_SIZE+" OFFSET "+page.index*PAGE_SIZE,args)) {
+        Page page=new Page(requested,count,usedBytes(),maxBytes,snapshots.usage());
+        try (Cursor c=database.rawQuery("SELECT id,started,updated,active,name,state,entries,summary"+where+
+                " ORDER BY started DESC,ordinal DESC,id DESC LIMIT "+PAGE_SIZE+" OFFSET "+page.index*PAGE_SIZE,args)) {
             while (c.moveToNext()) page.items.add(new Item(c));
         }
         return page;

@@ -106,15 +106,18 @@ final class InspectorTools {
     // Page alone does not identify a reader: adjacent requests can share a receipt.
     private static final class HistoryStep {
         final InspectorHistoryPage.Visit visit;
+        final InspectorRecordingLibrary.Reading archive;
         final InspectorHistoryQuery.Position list;
         final InspectorToolSurface.ReadingPosition position;
         HistoryStep(InspectorTools tools) {
+            archive=tools.library==null ? null : tools.library.position();
             boolean records=tools.page==Page.BACKGROUND_RECORDS;
             list=records ? new InspectorHistoryQuery.Position(tools.taskHistory) : null;
             visit=records ? null : tools.historyPage.visit;
             position=tools.layout.surface.position();
         }
         void restore(InspectorTools tools, Page page) {
+            tools.pendingLibrary=archive;
             tools.historyPage.visit=visit;
             if(list!=null) tools.taskHistory=list.restore(tools.host.history);
             tools.positions.put(page,position);
@@ -133,6 +136,16 @@ final class InspectorTools {
         return null;
     }
     boolean hasHistoryParent(String id) { return historyParent(id)!=null; }
+    boolean showing(InspectorHistoryPage.Visit visit) {
+        return historyPage.visit==visit && (page==Page.HISTORY_REQUEST || page==Page.HISTORY_RECORD);
+    }
+    void openSavedHistory(InspectorSavedHistory saved) {
+        if(!host.runtime.hasConsent() || library==null) return;
+        historySteps.put(path.size(),new HistoryStep(this));
+        historyPage.visit=new InspectorHistoryPage.Visit(saved.record,null);
+        historyPage.visit.saved=saved;
+        open(saved.record.isRequest() ? Page.HISTORY_REQUEST : Page.HISTORY_RECORD);
+    }
     void openHistory(InspectorHistoryDatabase.Record record, InspectorRequestEvidence.Link link) {
         if(!host.runtime.hasConsent()) return;
         Integer target=record.isRequest() ? historyParent(record.id) : null;
@@ -572,6 +585,8 @@ final class InspectorTools {
             : page == Page.HISTORY             ? pv_history
             : page == Page.HISTORY_DIAGNOSTICS ? pv_history_diagnostics
             : page == Page.HISTORY_EVENTS      ? pv_history_events
+            : page == Page.HISTORY_REQUEST && historyPage.visit!=null && historyPage.visit.saved!=null ? pv_archive_projection
+            : page == Page.HISTORY_RECORD && historyPage.visit!=null && historyPage.visit.saved!=null ? pv_archive_receipt
             : page == Page.HISTORY_REQUEST     ? pv_request_detail
             : page == Page.HISTORY_RECORD      ? pv_receipt_detail
             : page == Page.APPLICATION         ? pv_application

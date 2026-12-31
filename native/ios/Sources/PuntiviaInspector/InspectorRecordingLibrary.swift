@@ -8,6 +8,7 @@ import SwiftUI
     unowned let screen: InspectorToolsScreen
     @ObservedObject var recording: InspectorRecording
     @State private var page: Archive.Page?
+    @State private var section: InspectorSavedHistory.Section = .all
     @State private var query = ""
     @State private var dates: ClosedRange<Date>?
     @State private var showingDates = false
@@ -18,7 +19,7 @@ import SwiftUI
     @State private var token = UUID()
     @State private var position = 0
     private var t: InspectorText { screen.t }
-    private var filtered: Bool { dates != nil || !query.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }
+    private var filtered: Bool { section != .all || dates != nil || !query.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }
     private var text: InspectorHistoryText { .init(t:t) }
 
     var body: some View {
@@ -35,6 +36,10 @@ import SwiftUI
                     filters
                     if let page, page.used >= page.capacity*9/10 {
                         Text(t("library_storage_full")).font(UI.font(13,.medium)).foregroundColor(UI.color(.pvBad))
+                            .padding(.bottom,12)
+                    }
+                    if let page, page.savedBytes >= Archive.savedCapacity*9/10 {
+                        Text(t("archive_near_capacity")).font(UI.font(13,.medium)).foregroundColor(UI.color(.pvBad))
                             .padding(.bottom,12)
                     }
                     if !recording.persistent {
@@ -54,6 +59,7 @@ import SwiftUI
         .onChange(of:recording.revision) { _ in load(page?.index ?? 0) }
         .onChange(of:recording.protectedID) { _ in load(page?.index ?? 0) }
         .onChange(of:query) { _ in load(0,reset:true,delay:0.18) }
+        .onChange(of:section) { _ in load(0,reset:true) }
         .onChange(of:dates) { _ in load(0,reset:true) }
         .onDisappear { token = UUID(); opening = nil }
         .sheet(isPresented:$showingDates) {
@@ -67,6 +73,10 @@ import SwiftUI
                         Text(String(format:"%.2f / %d MiB",locale:t.locale,Double(page.used)/1048576,page.capacity/1048576))
                             .font(UI.numericSerif(23)).monospacedDigit()
                         ProgressView(value:Double(page.used),total:Double(page.capacity))
+                        Text(t("archive_limits")).font(UI.font(13,.medium)).foregroundColor(UI.color(.pvSub))
+                        Text(String(format:"%.2f / %d MiB",locale:t.locale,Double(page.savedBytes)/1048576,Archive.savedCapacity/1048576))
+                            .font(UI.numericSerif(23)).monospacedDigit()
+                        ProgressView(value:Double(page.savedBytes),total:Double(Archive.savedCapacity))
                         Text(t(recording.persistent ? "library_storage_note" : "library_storage_memory"))
                         Text(t("library_limits")).foregroundColor(UI.color(.pvSub))
                     }.font(UI.font(14)).padding(.vertical,12)
@@ -97,7 +107,21 @@ import SwiftUI
                 Text(first == last ? first : first+" – "+last).font(UI.font(13,.medium)).monospacedDigit()
                     .accessibilityIdentifier("puntivia.libraryRange")
             }
-        }.padding(.bottom,18)
+            HStack(alignment:.bottom,spacing:6) {
+                ForEach(InspectorSavedHistory.Section.allCases,id:\.self) { value in
+                    let selected = value == section
+                    Button { screen.view.endEditing(true); section = value } label: {
+                        VStack(spacing:0) {
+                            Text(t(value.key)).font(UI.font(14,selected ? .semibold : .medium))
+                                .foregroundColor(UI.color(selected ? .pvAccent : .pvSub))
+                                .fixedSize(horizontal:false,vertical:true).frame(maxWidth:.infinity,minHeight:43)
+                            Capsule().fill(UI.color(selected ? .pvAccent : .pvLine)).frame(height:selected ? 2 : 1)
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(InspectorPressStyle()).accessibilityAddTraits(selected ? .isSelected : [])
+                     .accessibilityIdentifier("puntivia.archiveSection."+String(value.rawValue))
+                }
+            }
+        }.padding(.bottom,16)
     }
 
     @ViewBuilder private var directory: some View {
@@ -115,9 +139,13 @@ import SwiftUI
                         }.padding(.top,i == 0 ? 0 : 16).padding(.bottom,4)
                     } else { UI.separator(inset:0) }
                     Button { open(item) } label: {
-                        RecordingEntry(t:t,item:item,recording:recording,busy:opening == item.id)
+                        if let summary = item.saved {
+                            InspectorArchiveEntry(t:t,summary:summary,start:item.started,name:item.name,navigable:true,busy:opening == item.id)
+                        } else {
+                            RecordingEntry(t:t,item:item,recording:recording,busy:opening == item.id)
+                        }
                     }.buttonStyle(InspectorRowStyle())
-                        .accessibilityIdentifier("puntivia.libraryEntry."+item.id.uuidString)
+                        .accessibilityIdentifier((item.saved == nil ? "puntivia.libraryEntry." : "puntivia.savedEntry.")+item.id.uuidString)
                 }
             }
             if page.pages > 1 {
@@ -130,7 +158,7 @@ import SwiftUI
             VStack(spacing:12) {
                 Text(t(filtered ? "library_no_match":"library_empty")).font(UI.font(17,.semibold))
                 if filtered {
-                    Button { query = ""; dates = nil } label: {
+                    Button { query = ""; dates = nil; section = .all } label: {
                         Text(t("library_clear")).font(UI.font(14,.medium)).padding(.horizontal,16).frame(minHeight:48)
                             .modifier(InspectorButtonSurface(elevation:.navigation))
                     }.accessibilityIdentifier("puntivia.libraryClear")
@@ -153,13 +181,13 @@ import SwiftUI
             return
         }
         loading = true
-        let active = recording.protectedID, search = query
+        let active = recording.protectedID, search = query, selected = section
         let from = dates.map { Int64($0.lowerBound.timeIntervalSince1970*1000) } ?? 0
         let until = dates.flatMap { Calendar.current.date(byAdding:.day,value:1,to:$0.upperBound) }
             .map { Int64($0.timeIntervalSince1970*1000) } ?? Int64.max
         DispatchQueue.main.asyncAfter(deadline:.now()+delay) { [weak screen] in
             guard let screen, token == key,screen.owner.runtime.hasConsent else { return }
-            recording.access({ try $0.page(excluding:active,search:search,from:from,until:until,page:index) }) {
+            recording.access({ try $0.page(excluding:active,search:search,from:from,until:until,page:index,section:selected) }) {
                 [weak screen] result in
                 guard let screen, token == key,screen.owner.runtime.hasConsent else { return }
                 loading = false
@@ -179,6 +207,23 @@ import SwiftUI
         let key = UUID()
         token = key
         opening = item.id
+        if item.saved != nil {
+            recording.access({ try $0.saved(item) }) { [weak screen] result in
+                guard let screen, token == key, screen.owner.runtime.hasConsent,
+                      screen.navigationController?.topViewController === screen else { return }
+                opening = nil
+                switch result {
+                case .success(let data):
+                    let next = InspectorToolsScreen(owner:screen.owner,page:.historyRecord)
+                    next.historyRecord = data.record
+                    next.savedHistory = data
+                    next.selectionTitle = t(data.record.isRequest ? "archive_projection" : "archive_receipt")
+                    screen.navigationController?.pushViewController(next,animated:true)
+                case .failure(let error): failure = error.localizedDescription
+                }
+            }
+            return
+        }
         recording.access({ try $0.read(item.id) }) { [weak screen] result in
             guard let screen, token == key, screen.owner.runtime.hasConsent,
                   screen.viewIfLoaded?.window != nil, screen.navigationController?.topViewController === screen else { return }
@@ -242,12 +287,15 @@ import SwiftUI
             }.frame(width:compact ? 76 : 94,height:78)
             VStack(alignment:.leading,spacing:5) {
                 HStack(spacing:6) {
-                    Text(item.name ?? interval).font(UI.font(item.name == nil ? 15 : 17,.semibold))
-                        .monospacedDigit().lineLimit(2).fixedSize(horizontal:false,vertical:true)
+                    Text(t("archive_recordings")).font(UI.font(12,.semibold)).tracking(0.6)
+                        .foregroundColor(Color(uiColor:.themed(0x006878,0x9aeaf3)))
+
                     Spacer(minLength:0)
                     if busy { ProgressView() }
                     else { Image(systemName:"chevron.right").font(.system(size:12,weight:.medium)).foregroundColor(UI.color(.pvSub)) }
                 }
+                Text(item.name ?? interval).font(UI.font(item.name == nil ? 15 : 17,.semibold))
+                    .monospacedDigit().lineLimit(2).fixedSize(horizontal:false,vertical:true)
                 if item.name != nil {
                     Text(interval).font(UI.font(12)).monospacedDigit().foregroundColor(UI.color(.pvSub))
                 }

@@ -10,10 +10,11 @@ import java.util.*;
 import static com.sandrox.puntivia.inspector.InspectorRecordingArchive.*;
 import static com.sandrox.puntivia.inspector.R.string.*;
 
-/** A paged directory of sealed recordings. The foreground writer keeps its own subscriptions and capture. */
+/** A paged directory of recordings and saved history. The foreground writer keeps its own subscriptions and capture. */
 final class InspectorRecordingLibrary {
     static final class Reading {
         String search="";
+        InspectorSavedHistory.Section section=InspectorSavedHistory.Section.ALL;
         long from,until=Long.MAX_VALUE;
         int page;
         InspectorToolSurface.ReadingPosition scroll;
@@ -24,7 +25,7 @@ final class InspectorRecordingLibrary {
     private final InspectorViews ui;
     private final InspectorRecording recording;
     private final InspectorHistoryText text;
-    private final LinearLayout header,footer;
+    private final LinearLayout header,footer,sections;
     private final TextView dates,range,note,storage;
     private final InspectorInputField search;
     private final Adapter adapter=new Adapter();
@@ -79,6 +80,10 @@ final class InspectorRecordingLibrary {
         range.setTag("puntivia.libraryRange");
         range.setPadding(0,ui.dp(10),0,0);
         header.addView(range);
+        sections=ui.row();
+        sections.setGravity(Gravity.BOTTOM);
+        layout.gap(header,10);
+        header.addView(sections);
         note=layout.text("",13,ui.sub,false);
         note.setPadding(0,ui.dp(12),0,0);
         header.addView(note);
@@ -114,6 +119,7 @@ final class InspectorRecordingLibrary {
     void show(Reading previous) {
         recording.libraryReaders.add(refresh);
         if (previous!=null) {
+            reading.section=previous.section;
             reading.search=previous.search;
             reading.from=previous.from;
             reading.until=previous.until;
@@ -121,7 +127,34 @@ final class InspectorRecordingLibrary {
             reading.page=previous.page;
             search.edit.setText(previous.search);
         }
+        tabs();
         load(reading.page,false);
+    }
+
+    private void tabs() {
+        sections.removeAllViews();
+        for(InspectorSavedHistory.Section choice:InspectorSavedHistory.Section.values()) {
+            boolean selected=choice==reading.section;
+            LinearLayout part=ui.column();
+            TextView label=layout.text(ui.s(choice.title),14,selected ? ui.accent : ui.sub,selected);
+            label.setMinHeight(ui.dp(44));
+            label.setGravity(Gravity.CENTER);
+            part.addView(label,layout.lp(-1,-2));
+            View line=new View(ui.context);
+            line.setBackgroundColor(selected ? ui.accent : ui.outline);
+            part.addView(line,layout.lp(-1,selected ? 2 : 1));
+            layout.tap(part,"archiveSection."+choice.code,()->{
+                if(choice==reading.section) return;
+                resign();
+                reading.section=choice;
+                tabs();
+                load(0,true);
+            });
+            part.setSelected(selected);
+            LinearLayout.LayoutParams box=new LinearLayout.LayoutParams(0,-2,1);
+            if(choice!=InspectorSavedHistory.Section.ALL) box.leftMargin=ui.dp(6);
+            sections.addView(part,box);
+        }
     }
 
     void close() {
@@ -160,7 +193,8 @@ final class InspectorRecordingLibrary {
             range.setText(first.equals(last) ? first : first+" – "+last);
         }
         updateNote();
-        recording.access(db -> db.page(protectedID,term,from,until,index),(result,error) -> {
+        InspectorSavedHistory.Section section=reading.section;
+        recording.access(db -> db.page(protectedID,term,from,until,index,section),(result,error) -> {
             if (closed || token!=generation || !host.runtime.hasConsent()) return;
             if (error!=null) { showFailure(error); return; }
             loading=false;
@@ -173,7 +207,7 @@ final class InspectorRecordingLibrary {
             failures.clear();
             footer.removeAllViews();
             adapter.notifyDataSetChanged();
-            if (result.items.isEmpty()) empty(selected || !term.trim().isEmpty());
+            if (result.items.isEmpty()) empty(selected || section!=InspectorSavedHistory.Section.ALL || !term.trim().isEmpty());
             else if (page.pages>1) {
                 layout.gap(footer,14);
                 footer.addView(new InspectorPagination(ui,page.index,page.pages,false,"library",i -> load(i,true)));
@@ -186,10 +220,11 @@ final class InspectorRecordingLibrary {
     }
 
     private void updateNote() {
-        boolean warning=page!=null && page.used>=page.capacity*9/10;
+        boolean limited=page!=null && page.savedBytes>=InspectorSavedStore.CAPACITY*9/10;
+        boolean warning=limited || page!=null && page.used>=page.capacity*9/10;
         note.setVisibility(warning || !recording.persistent ? View.VISIBLE : View.GONE);
         note.setTextColor(warning ? ui.bad : ui.sub);
-        note.setText(warning ? pv_library_storage_full : pv_recording_held);
+        note.setText(limited ? pv_archive_near_capacity : warning ? pv_library_storage_full : pv_recording_held);
     }
 
     private void empty(boolean filtered) {
@@ -202,6 +237,8 @@ final class InspectorRecordingLibrary {
             TextView clear=button(pv_library_clear,"libraryClear",() -> {
                 reading.from=0;
                 reading.until=Long.MAX_VALUE;
+                reading.section=InspectorSavedHistory.Section.ALL;
+                tabs();
                 search.edit.setText("");
                 load(0,true);
             });
@@ -238,6 +275,16 @@ final class InspectorRecordingLibrary {
         resign();
         opening=item.id;
         int token=generation;
+        if(item.saved!=null) {
+            recording.access(db -> db.snapshots.read(item),(data,error)->{
+                if(closed || token!=generation || !host.runtime.hasConsent()) return;
+                opening=null;
+                if(error!=null) { showFailure(error); return; }
+                if(list.hasWindowFocus() && list.isShown() && host.tools.library==this)
+                    host.tools.openSavedHistory(data);
+            });
+            return;
+        }
         recording.access(db -> db.read(item.id),(data,error) -> {
             if (closed || token!=generation || !host.runtime.hasConsent()) return;
             opening=null;
@@ -253,9 +300,18 @@ final class InspectorRecordingLibrary {
         InspectorSheet sheet=new InspectorSheet(ui,ui.s(pv_library_storage));
         LinearLayout column=sheet.content;
         layout.gap(column,12);
-        column.addView(layout.text(ui.s(pv_library_storage_hint),13,ui.sub,true));
+        storageMeter(column,pv_library_storage_hint,page.used,page.capacity);
+        storageMeter(column,pv_archive_limits,page.savedBytes,InspectorSavedStore.CAPACITY);
+        column.addView(layout.text(ui.s(recording.persistent ? pv_library_storage_note : pv_library_storage_memory),14,ui.ink,false));
+        layout.gap(column,14);
+        column.addView(layout.text(ui.s(pv_library_limits),14,ui.sub,false));
+        sheet.show();
+    }
+
+    private void storageMeter(LinearLayout column,int title,long bytes,long limit) {
+        column.addView(layout.text(ui.s(title),13,ui.sub,true));
         layout.gap(column,12);
-        String used=String.format(Locale.getDefault(),"%.2f / %d MiB",page.used/1048576.0,page.capacity/1048576);
+        String used=String.format(Locale.getDefault(),"%.2f / %d MiB",bytes/1048576.0,limit/1048576);
         TextView value=layout.text(used,23,ui.ink,false);
         value.setTypeface(ui.numericSerif);
         column.addView(value);
@@ -263,13 +319,9 @@ final class InspectorRecordingLibrary {
         ProgressBar meter=new ProgressBar(ui.context,null,android.R.attr.progressBarStyleHorizontal);
         meter.setProgressTintList(android.content.res.ColorStateList.valueOf(ui.accent));
         meter.setMax(1000);
-        meter.setProgress((int)(page.used*1000/page.capacity));
+        meter.setProgress((int)(bytes*1000/limit));
         column.addView(meter,new LinearLayout.LayoutParams(-1,ui.dp(8)));
         layout.gap(column,14);
-        column.addView(layout.text(ui.s(recording.persistent ? pv_library_storage_note : pv_library_storage_memory),14,ui.ink,false));
-        layout.gap(column,14);
-        column.addView(layout.text(ui.s(pv_library_limits),14,ui.sub,false));
-        sheet.show();
     }
 
     private void chooseDates() {
@@ -357,6 +409,7 @@ final class InspectorRecordingLibrary {
         private final TextView day,title,when,status,length,active,issue;
         private final LinearLayout heading,body;
         private final View divider;
+        private InspectorArchiveEntry saved;
         private final InspectorRecordingMarks sketch,ticks;
         private Item item;
 
@@ -382,6 +435,10 @@ final class InspectorRecordingLibrary {
             body.addView(sketch,box);
             LinearLayout column=ui.column();
             layout.flexible(body,column);
+            TextView type=layout.text(ui.s(pv_archive_recordings),12,ui.dark ? 0xff9aeaf3 : 0xff006878,true);
+            type.setLetterSpacing(0.045f);
+            column.addView(type);
+            layout.gap(column,5);
             LinearLayout name=ui.row();
             name.setGravity(Gravity.CENTER_VERTICAL);
             title=layout.text("",17,ui.ink,true);
@@ -437,6 +494,21 @@ final class InspectorRecordingLibrary {
             heading.setPadding(0,first ? 0 : ui.dp(16),0,ui.dp(4));
             heading.setVisibility(date==null ? GONE : VISIBLE);
             divider.setVisibility(date==null ? VISIBLE : GONE);
+            if(value.saved!=null) {
+                body.setVisibility(GONE);
+                body.setTag(null);
+                if(saved==null) {
+                    saved=new InspectorArchiveEntry(layout,text,true);
+                    layout.tap(saved,"",()->open(item));
+                    addView(saved);
+                }
+                saved.setTag("puntivia.savedEntry."+item.id);
+                saved.setVisibility(VISIBLE);
+                saved.show(value.saved,item.started,item.name);
+                return;
+            }
+            if(saved!=null) { saved.setVisibility(GONE); saved.setTag(null); }
+            body.setVisibility(VISIBLE);
             String span=interval(item);
             title.setText(item.name==null ? span : item.name);
             title.setTextSize(item.name==null ? 15 : 17);
@@ -458,7 +530,7 @@ final class InspectorRecordingLibrary {
                 // The view which requested this ID may have been recycled while the query ran.
                 for(int i=0;i<list.getChildCount();i++) {
                     View child=list.getChildAt(i);
-                    if(child instanceof Row && ((Row)child).item==value) ((Row)child).display();
+                    if(child instanceof Row && ((Row)child).item==value && value.saved==null) ((Row)child).display();
                 }
             });
         }

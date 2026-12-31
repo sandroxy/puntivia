@@ -6,6 +6,7 @@ import SwiftUI
     unowned let screen: InspectorToolsScreen
     let record: InspectorHistoryRecord
     let scroll: ScrollViewProxy
+    @State private var saving = false
     @State private var mapProblem: LocationProblem?
     @State private var relations: [InspectorRequestEvidence]?
     @State private var reading = false
@@ -28,12 +29,33 @@ import SwiftUI
         if !screen.owner.runtime.hasConsent {
             UI.row(t("history_consent"))
         } else {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(text.status(record)).font(record.isRequest ? UI.font(23, .semibold) : Font(InspectorStyle.display(30, chinese: t.usesChineseLabels))).accessibilityIdentifier("puntivia.historyDetail")
-                Text(text.date(record.receivedAtMs, precise: true)).font(UI.font(13)).monospacedDigit().foregroundColor(
-                    UI.color(.pvSub))
-            }.padding(.bottom, 14).onAppear(perform:loadEvidence)
-                .onReceive(screen.owner.recording.$revision) { version in loadCaptures(version) }
+            if let saved = screen.savedHistory {
+                InspectorArchiveActions(screen:screen,saved:saved)
+            } else {
+                HStack(spacing:8) {
+                    VStack(alignment:.leading,spacing:6) {
+                        Text(text.status(record))
+                            .font(record.isRequest ? UI.font(23,.semibold) : Font(InspectorStyle.display(30,chinese:t.usesChineseLabels)))
+                            .accessibilityIdentifier("puntivia.historyDetail")
+                        Text(text.date(record.receivedAtMs,precise:true)).font(UI.font(13))
+                            .monospacedDigit().foregroundColor(UI.color(.pvSub))
+                    }.frame(maxWidth:.infinity,alignment:.leading)
+                    Button { saving = true } label: {
+                        HStack(spacing:5) {
+                            Image(systemName:"archivebox").font(.system(size:16,weight:.medium))
+                            Text(t("library_short")).font(UI.font(14,.semibold))
+                        }.padding(.horizontal,12).frame(minHeight:48)
+                            .modifier(InspectorButtonSurface(elevation:.navigation))
+                    }.buttonStyle(InspectorPressStyle()).disabled(record.isRequest && relations?.first == nil)
+                        .accessibilityLabel(t(record.isRequest ? "archive_save_request":"archive_save_receipt"))
+                        .accessibilityIdentifier("puntivia.archiveSave")
+                }.padding(.bottom,14).onAppear(perform:loadEvidence)
+                    .onReceive(screen.owner.recording.$revision) { version in loadCaptures(version) }
+                    .sheet(isPresented:$saving) {
+                        InspectorArchiveSheet(screen:screen,draft:.init(record,evidence:relations?.first,
+                            interrupted:text.interrupted(record)),close:{ saving = false })
+                    }
+            }
             if record.isRequest { request } else { observation }
             if let lookupError {
                 note(t("capture_read_error")+" · "+lookupError,error:true)
@@ -44,7 +66,9 @@ import SwiftUI
             rawFields(
                 t("history_raw_snapshot"),
                 record.fields.merging(["outcome": record.outcome, "recordID": record.id]) { _, new in new })
-            if !screen.owner.history.extras(record.id).isEmpty {
+            if let saved = screen.savedHistory {
+                InspectorArchiveRemoval(screen:screen,id:saved.item.id)
+            } else if !screen.owner.history.extras(record.id).isEmpty {
                 rawFields(
                     t("history_transient_extras"), screen.owner.history.extras(record.id),
                     hint: t("history_extras_hint"))
@@ -111,9 +135,9 @@ import SwiftUI
         }
         if fields["snapshotVersion"] == nil { note(t("history_legacy_hint")) }
         if !accepted { times }
-        if record.category == "error" { evidence }
+        if screen.savedHistory == nil && record.category == "error" { evidence }
         position
-        if record.category != "error" { evidence }
+        if screen.savedHistory == nil && record.category != "error" { evidence }
         UI.section(t("history_observations"))
         facts(observationFacts)
         if fields["provider.mockProbability"] != nil { note(t("location_risk_hint")) }
@@ -216,13 +240,15 @@ import SwiftUI
         ]
     }
     @ViewBuilder private var request: some View {
-        if text.interrupted(record) { note(t("history_interrupted_hint")) }
-        evidence
+        let snapshot = screen.savedHistory?.item.saved
+        if snapshot?.interrupted ?? text.interrupted(record) { note(t("history_interrupted_hint")) }
+        if snapshot == nil { evidence }
         if fields["profile"] == "watch", let current = relations?.first {
             InspectorTrackReview(screen:screen,evidence:current,scope:.init(requestStart:record.receivedAtMs,t:t)).id(record.id)
             InspectorCaptureContext(screen:screen,request:record.id,match:captures[record.id])
         }
-        UI.section(t("history_request_state"))
+        let state: String? = snapshot.map { $0.ongoing ? t("archive_open_at_save") : text.status(record) }
+        UI.section(t("history_request_state"),aside:state)
         facts([
             ("configuration_scope", t(fields["profile"] == "single" ? "profile_once" : "profile_watch")),
             ("history_request_start", time(fields["startedAtMs"])),
@@ -230,7 +256,7 @@ import SwiftUI
                 "history_first_fix",
                 fields["deliveredCount"] == "0" ? t("history_no_accepted") : time(fields["firstAcceptedAtMs"])
             ),
-            ("history_request_end", fields["endedAtMs"] == nil && !text.interrupted(record)
+            ("history_request_end", snapshot?.ongoing == true ? t("archive_open_at_save") : fields["endedAtMs"] == nil && !text.interrupted(record)
                 && ["waiting","active"].contains(record.outcome) ? t("request_ongoing") : time(fields["endedAtMs"])),
             ("history_callbacks_count", fields["callbackCount"] ?? t("history_not_recorded")),
             ("history_delivered_count", fields["deliveredCount"] ?? t("history_not_recorded")),
@@ -238,8 +264,11 @@ import SwiftUI
         if let code = fields["errorCode"] {
             note(t.eventName(code) + (fields["nativeCode"].map { " · " + $0 } ?? ""), error: true)
         }
-        UI.section(t("run_section"))
-        InspectorRequestRuns(screen:screen,record:record,scope:relations?.first?.link ?? screen.historyLink,scroll:scroll)
+        if let saved = screen.savedHistory { InspectorArchiveEvents(t:t,saved:saved) }
+        else {
+            UI.section(t("run_section"))
+            InspectorRequestRuns(screen:screen,record:record,scope:relations?.first?.link ?? screen.historyLink,scroll:scroll)
+        }
     }
     @ViewBuilder private var configuration: some View {
         UI.section(t("history_actual"))

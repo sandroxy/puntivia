@@ -57,10 +57,10 @@ final class InspectorReportDetail {
         if (entry.code!=null) fact(column,u.s(pv_track_report_code),entry.code);
         LinearLayout saved = u.column();
         column.addView(saved);
-        load(saved);
+        load(saved,origin.savedID);
     }
 
-    private void load(LinearLayout saved) {
+    private void load(LinearLayout saved,String savedID) {
         saved.removeAllViews();
         note(saved,u.s(pv_history_loading));
         java.util.function.BiConsumer<InspectorHistoryDatabase.Record,Exception> result = (record,error) -> {
@@ -68,11 +68,12 @@ final class InspectorReportDetail {
             saved.removeAllViews();
             if (error!=null) {
                 note(saved,u.s(pv_history_storage_failed)+" · "+InspectorHistory.describe(error));
-                button(saved,pv_retry,"trackReportRetry",false,() -> load(saved));
+                button(saved,pv_retry,"trackReportRetry",false,() -> load(saved,savedID));
             } else if (record==null) note(saved,u.s(pv_track_report_expired));
             else present(saved,record);
         };
-        if (recording==null) host.history.observation(entry.id,result);
+        if (savedID!=null) host.recording.access(db -> db.snapshots.report(savedID,number,entry.id),result::accept);
+        else if (recording==null) host.history.observation(entry.id,result);
         else host.recording.access(db -> db.observation(recording,number,entry.id),result::accept);
     }
 

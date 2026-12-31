@@ -133,6 +133,82 @@ public final class InspectorRequestEntryTest {
         }
     }
 
+    @Test public void archiveDistinguishesFailureAndMixedReceiptsAtCompactWidth() throws Exception {
+        try(var lifecycle=Robolectric.buildActivity(Host.class);var db=new InspectorHistoryDatabase(null)) {
+            var request=new InspectorHistoryDatabase.Record("watch",1000,"cancelled",Map.of(
+                    "recordKind","request","profile","watch","callbackCount","90","endedAtMs","151000"),Map.of(),Map.of());
+            var empty=new InspectorHistoryDatabase.Record("failed",1030,"failed",Map.of(
+                    "recordKind","request","profile","single","callbackCount","0","nativeCode","506","endedAtMs","1080"),Map.of(),Map.of());
+            db.saveRequests(List.of(request,empty),List.of(),151000);
+            var rows=new ArrayList<InspectorHistoryDatabase.Record>();
+            for(int i=1;i<=90;i++) rows.add(new InspectorHistoryDatabase.Record("r"+i,1000+i*1500,
+                    i%3==0 ? "fixAccepted" : "sampleOutOfOrder",Map.of("session","s","attempt","1","sequence",""+i,
+                    "requestIDs","watch","source","wifi","latitude","31","longitude","120","coordinateSystem","wgs84",
+                    "accuracyMeters","118.5"),Map.of(),Map.of()));
+            db.append(rows,151000);
+            var f=new InspectorHistoryFilter(null,null,null,null,null,null,null,null,false);
+            var view=db.evidence(request,new InspectorRequestEvidence.Link(f,Map.of(),null),151000).get(0);
+            InspectorSavedHistory.Summary mixed=new InspectorSavedHistory.Summary(request,view,false);
+            assertEquals(60,mixed.skipped);
+            assertEquals(30,mixed.used);
+            Host host=lifecycle.get();
+            for(Locale language:new Locale[]{Locale.US,Locale.SIMPLIFIED_CHINESE}) for(boolean dark:new boolean[]{false,true}) {
+                Configuration traits=new Configuration(host.getResources().getConfiguration());
+                traits.setLocale(language);
+                traits.uiMode=(traits.uiMode & ~Configuration.UI_MODE_NIGHT_MASK)
+                        | (dark ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO);
+                traits.fontScale=1.3f;
+                Context context=host.createConfigurationContext(traits);
+                context.setTheme(android.R.style.Theme_Material_Light_NoActionBar);
+                InspectorViews ui=new InspectorViews(context,InspectorDisplay.swatch("gold",dark));
+                host.ui=ui;
+                var slot=ui.column();
+                host.fmt=new InspectorFormat(context);
+                var layout=new InspectorToolLayout(ui,slot);
+                for(int i=0;i<4;i++) {
+                    var entry=new InspectorArchiveEntry(layout,new InspectorHistoryText(host),i<3);
+                    var summary=i==1 ? new InspectorSavedHistory.Summary(empty,null,false)
+                            : i==2 ? new InspectorSavedHistory.Summary(rows.get(0),null,false) : mixed;
+                    entry.show(summary,i==1 ? 1030 : i==2 ? 2500 : 1000,i==0 ? "Morning station reception" : null);
+                    slot.addView(entry);
+                }
+                slot.measure(View.MeasureSpec.makeMeasureSpec(ui.dp(272),View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+                slot.layout(0,0,slot.getMeasuredWidth(),slot.getMeasuredHeight());
+                checkArchive(slot);
+                Bitmap image=Bitmap.createBitmap(slot.getWidth(),slot.getHeight(),Bitmap.Config.ARGB_8888);
+                image.eraseColor(ui.canvas);
+                slot.draw(new Canvas(image));
+                String directory=System.getenv("PUNTIVIA_REVIEW_DIR");
+                if(directory!=null) {
+                    String name="archive-"+language+(dark ? "-dark" : "-light")+".png";
+                    try(var out=new java.io.FileOutputStream(new java.io.File(directory,name))) {
+                        image.compress(Bitmap.CompressFormat.PNG,100,out);
+                    }
+                }
+                image.recycle();
+                ui.dockSurface.close();
+            }
+        }
+    }
+
+    private static void checkArchive(View node) {
+        if(node instanceof TextView) {
+            TextView label=(TextView)node;
+            for(int line=0;line<label.getLineCount();line++)
+                assertEquals(label.getText().toString(),0,label.getLayout().getEllipsisCount(line));
+        }
+        if(node instanceof ViewGroup) {
+            ViewGroup group=(ViewGroup)node;
+            for(int i=0;i<group.getChildCount();i++) {
+                View child=group.getChildAt(i);
+                if(child.getVisibility()!=View.VISIBLE) continue;
+                assertTrue(child.getLeft()>=0 && child.getRight()<=group.getWidth());
+                checkArchive(child);
+            }
+        }
+    }
+
     @Test public void sharedRequestsUnfoldAtTheSameWidthAndKeepShortIntervalsSelectable() throws Exception {
         var current=new InspectorHistoryDatabase.Record("app:request:2",150000,"completed",Map.of(
                 "recordKind","request","origin","map","profile","single","session","app","attemptKeys","app:1",

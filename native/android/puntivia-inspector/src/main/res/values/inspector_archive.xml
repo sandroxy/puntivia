@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pv_archive_all">All</string>
+    <string name="pv_archive_recordings">Recordings</string>
+    <string name="pv_archive_requests">Requests</string>
+    <string name="pv_archive_receipts">Reports</string>
+    <string name="pv_archive_receipt">Single report</string>
+    <string name="pv_archive_request">Request</string>
+    <string name="pv_archive_save_request">Save request</string>
+    <string name="pv_archive_save_receipt">Save report</string>
+    <string name="pv_archive_save">Save to archive</string>
+    <string name="pv_archive_name">Name (optional)</string>
+    <string name="pv_archive_no_reports">No reports</string>
+    <string name="pv_archive_no_details">No retained reports</string>
+    <string name="pv_archive_partial">Only the remaining reports are included. Original count: %d.</string>
+    <string name="pv_archive_unknown">The original report count is unknown.</string>
+    <string name="pv_archive_fixed">The request stays open. New reports will not be added to this copy.</string>
+    <string name="pv_archive_open_at_save">Open at capture</string>
+    <string name="pv_archive_missing_end">End time unavailable</string>
+    <string name="pv_archive_whole">Includes all retained reports for this request, regardless of list filters.</string>
+    <string name="pv_archive_one">Includes this report and its settings. Other reports from the request stay in history.</string>
+    <string name="pv_archive_persistence">Kept on this device even after ordinary history is cleared.</string>
+    <string name="pv_archive_after">Saved to archive</string>
+    <string name="pv_archive_duplicate">Already archived. The original name was kept.</string>
+    <string name="pv_archive_near_capacity">Saved requests and reports are nearing their storage limit.</string>
+    <string name="pv_archive_full">Storage is full. Manage saved requests and reports to free up space.</string>
+    <string name="pv_archive_changed">The history changed or expired. Reopen the details to review it.</string>
+    <string name="pv_archive_remove">Delete saved item</string>
+    <string name="pv_archive_remove_title">Delete this saved item?</string>
+    <string name="pv_archive_remove_hint">Deletes only this item and its contents. Ordinary history and other saved items are unaffected.</string>
+    <string name="pv_archive_time">Saved</string>
+    <string name="pv_archive_events">Saved service events</string>
+    <string name="pv_archive_shared">Includes shared service events. Other requests are not included.</string>
+    <string name="pv_archive_events_empty">No linked service events were retained</string>
+    <string name="pv_archive_limits">Requests and reports</string>
+    <string name="pv_archive_see">View reports</string>
+    <string name="pv_archive_count">%d reports</string>
+    <string name="pv_archive_skip">%d skipped</string>
+    <string name="pv_archive_used">%d used</string>
+    <string name="pv_archive_error">%d failed</string>
+    <string name="pv_archive_projection">Saved request</string>
+    <string name="pv_archive_accuracy">Accuracy</string>
+    <string name="pv_archive_one_count">%d report</string>
+</resources>

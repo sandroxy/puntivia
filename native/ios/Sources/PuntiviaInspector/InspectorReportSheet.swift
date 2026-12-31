@@ -3,11 +3,16 @@ import SwiftUI
 /// A persisted recording has its own record identities, retention and saved configuration.
 @MainActor enum InspectorReportSource {
     case history(InspectorHistory)
+    case saved(InspectorRecording, UUID)
     case recording(InspectorRecording, InspectorRecordingIndex)
 
     func observation(_ number: Int, _ id: String,
                      completion: @escaping (Result<InspectorHistoryRecord?,Error>) -> Void) {
         switch self {
+        case .saved(let owner,let key):
+            owner.access({ try $0.savedReport(key,number:number,expected:id) }) { result in
+                completion(result.map { Optional($0) })
+            }
         case .history(let history):
             history.observation(id:id,completion:completion)
         case .recording(let owner,let index):

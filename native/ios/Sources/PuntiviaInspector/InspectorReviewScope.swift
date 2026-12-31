@@ -9,6 +9,17 @@ struct InspectorReviewScope {
     let range: String
     let local: Bool
     let partial: Bool
+    private(set) var savedID: UUID?
+
+    init(saved: InspectorSavedHistory, t: InspectorText) {
+        owner = .request
+        savedID = saved.item.id
+        label = t("archive_projection")
+        title = [label,saved.item.name].compactMap { $0 }.joined(separator:" · ")
+        range = InspectorHistoryText(t:t).date(saved.item.started,precise:true)
+        local = false
+        partial = saved.item.saved?.incomplete == true
+    }
 
     init(requestStart: Int64, t: InspectorText) {
         owner = .request

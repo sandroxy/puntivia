@@ -67,16 +67,16 @@
     <string name="pv_recording_embedded_end">You cannot resume a finished recording. The result is available only in this session.</string>
     <string name="pv_recording_held">Session only</string>
     <string name="pv_recording_summary_hint">Ticks show receipt times and group close arrivals. Blue marks time in the background. Gray marks pauses and interruptions.</string>
-    <string name="pv_recording_library">Track library</string>
-    <string name="pv_library_search">Search tracks</string>
+    <string name="pv_recording_library">Record archive</string>
+    <string name="pv_library_search">Search by name</string>
     <string name="pv_library_dates">Dates</string>
     <string name="pv_library_start_date">From</string>
     <string name="pv_library_end_date">Through</string>
-    <string name="pv_library_dates_note">Filter by the day recording began. Both dates are included.</string>
+    <string name="pv_library_dates_note">Includes both dates. Uses the start of a recording or request and the receipt time of a single report.</string>
     <string name="pv_library_reset">Clear dates</string>
-    <string name="pv_library_empty">No saved tracks</string>
-    <string name="pv_library_empty_note">Start a recording in Tools. Finished tracks appear here.</string>
-    <string name="pv_library_no_match">No matching tracks</string>
+    <string name="pv_library_empty">Nothing archived yet</string>
+    <string name="pv_library_empty_note">Finished recordings appear here. You can also save requests and individual reports from history.</string>
+    <string name="pv_library_no_match">No matching items</string>
     <string name="pv_library_clear">Clear filters</string>
     <string name="pv_library_active">Active&#160;&#160;%1$s</string>
     <string name="pv_library_no_fix">No accepted fixes</string>
@@ -84,13 +84,13 @@
     <string name="pv_library_delete_title">Delete this track?</string>
     <string name="pv_library_delete_body">This track and its saved reports will be permanently deleted. Location history will be kept.</string>
     <string name="pv_library_delete_failed">Could not delete track\n%1$s</string>
-    <string name="pv_library_storage">Track storage</string>
-    <string name="pv_library_storage_note">Tracks stay on this device when you clear location history. Older tracks are never removed to make room.</string>
-    <string name="pv_library_storage_memory">Tracks are kept in memory until you leave the inspector.</string>
+    <string name="pv_library_storage">Archive storage</string>
+    <string name="pv_library_storage_note">Saved items stay on this device. Clearing ordinary history or running low on space will not remove them.</string>
+    <string name="pv_library_storage_memory">Saved items are available in this Inspector session only.</string>
     <string name="pv_library_limits">Recording stops at 10,000 reports per track.</string>
-    <string name="pv_library_storage_hint">Space used</string>
-    <string name="pv_library_storage_full">Storage is almost full. Review your saved tracks.</string>
-    <string name="pv_library_short">Tracks</string>
+    <string name="pv_library_storage_hint">Recordings</string>
+    <string name="pv_library_storage_full">Recording storage is almost full. Review your saved recordings.</string>
+    <string name="pv_library_short">Archive</string>
     <string name="pv_recording_return_active">Recording</string>
     <string name="pv_recording_return_waiting">Awaiting fix</string>
     <string name="pv_recording_return_paused">Paused</string>
@@ -103,7 +103,7 @@
     <string name="pv_library_interrupted">Interrupted</string>
     <string name="pv_library_preview_failed">Preview unavailable · %1$s</string>
     <string name="pv_library_limit">At limit</string>
-    <string name="pv_library_return">Back to tracks</string>
+    <string name="pv_library_return">Back to archive</string>
     <string name="pv_recording_manage">Manage recording</string>
     <string name="pv_recording_solo">No continuous segment</string>
     <string name="pv_recording_no_reports">No reports received</string>
@@ -117,7 +117,7 @@
     <string name="pv_recording_stops">Interruptions: %1$d</string>
     <string name="pv_recording_stop_hint">Each time below marks a stopped location request. A retry starts a separate segment. Interruptions and error reports are counted separately.</string>
     <string name="pv_recording_cause_missing">Cause not recorded</string>
-    <string name="pv_recording_capacity_hint" formatted="false">Track storage is at least 90% full. Manage saved tracks in History. Recording stops when space runs out. Existing tracks are kept.</string>
+    <string name="pv_recording_capacity_hint" formatted="false">Recording storage is 90% full. Manage recordings in History under Archive. Recording stops when storage is full. Existing recordings are kept.</string>
     <string name="pv_recording_write_hint">Data already written is safe. Retry before leaving. Unsaved data cannot be recovered after you leave.</string>
     <string name="pv_recording_error_detail">View error details</string>
     <string name="pv_recording_periods">Recording timeline</string>

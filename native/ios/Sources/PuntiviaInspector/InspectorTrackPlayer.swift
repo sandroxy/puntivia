@@ -139,7 +139,8 @@ import PuntiviaLocation
         home = owner.mapScreen
         t = owner.copy
         palette = owner.display.palette
-        journal = track.recording.map { .recording(owner.recording,$0) } ?? .history(owner.history)
+        if let id = scope.savedID { journal = .saved(owner.recording,id) }
+        else { journal = track.recording.map { .recording(owner.recording,$0) } ?? .history(owner.history) }
         history = InspectorHistoryText(t: owner.copy)
         super.init(nibName: nil, bundle: nil)
         // Sheets use this controller's explicit override even when the player is a child of a recording.

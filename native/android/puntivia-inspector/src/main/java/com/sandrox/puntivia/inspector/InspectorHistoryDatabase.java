@@ -24,6 +24,11 @@ final class InspectorHistoryDatabase implements AutoCloseable {
             this.fields = new LinkedHashMap<>(fields); this.arguments = new LinkedHashMap<>(arguments);
             this.actual = new LinkedHashMap<>(actual);
         }
+        boolean sameContents(Record other) {
+            return other!=null && receivedAtMs==other.receivedAtMs && id.equals(other.id)
+                    && outcome.equals(other.outcome) && fields.equals(other.fields)
+                    && arguments.equals(other.arguments) && actual.equals(other.actual);
+        }
         boolean isRequest() { return "request".equals(fields.get("recordKind")); }
         String category() {
             if (isRequest()) return outcome;
@@ -387,6 +392,41 @@ final class InspectorHistoryDatabase implements AutoCloseable {
     }
 
     static final class ReceiptsChanged extends Exception {}
+    // Check immutable identities on the history queue. Later callbacks are outside the displayed ceiling.
+    InspectorSavedHistory.Batch collect(InspectorSavedHistory.Draft draft,long now) throws JSONException,ReceiptsChanged {
+        Record row=draft.record;
+        InspectorSavedHistory.Batch batch=new InspectorSavedHistory.Batch(draft);
+        if(!row.isRequest()) {
+            Record stored=observation(row.id,now);
+            if(!row.sameContents(stored)) throw new ReceiptsChanged();
+            return batch;
+        }
+        InspectorRequestEvidence source=draft.evidence;
+        if(source==null || !row.sameContents(source.request) || source.link.filter.ceiling==null
+                || source.identities.size()!=draft.summary.count || requestSummary(row.id,now)==null)
+            throw new ReceiptsChanged();
+        try(Cursor c=database.rawQuery("SELECT o.id,o.payload FROM observations o JOIN observation_requests r "
+                +"ON r.observation=o.id WHERE r.request=? AND o.received>=? AND o.rowid<=? ORDER BY o.rowid",
+                new String[]{row.id,Long.toString(now-ageMs),Long.toString(source.link.filter.ceiling)})) {
+            while(c.moveToNext()) {
+                int i=batch.reports.size();
+                if(i>=source.identities.size() || !source.identities.get(i).equals(c.getString(0))) throw new ReceiptsChanged();
+                batch.reports.add(c.getString(1));
+            }
+        }
+        if(batch.reports.size()!=source.identities.size()) throw new ReceiptsChanged();
+        for(InspectorServiceRun run:runs(row,source.link.open,now)) {
+            for(Record event:run.events) {
+                Map<String,String> safe=new LinkedHashMap<>(event.fields);
+                safe.keySet().retainAll(java.util.Arrays.asList("attemptKey","attempt","elapsedMs","failure","nativeCode","errorCode"));
+                batch.events.add(new Record(event.id,event.receivedAtMs,event.outcome,safe,
+                        java.util.Collections.emptyMap(),java.util.Collections.emptyMap()));
+            }
+            if(run.requests.size()>1) batch.shared.add(run.key);
+        }
+        return batch;
+    }
+
 
     // Resolve both boundaries by identity, then verify every row, even when the timestamps tie.
     InspectorTrack backgroundTrack(InspectorBackgroundSnapshot data, InspectorBackgroundSnapshot.Period scope,

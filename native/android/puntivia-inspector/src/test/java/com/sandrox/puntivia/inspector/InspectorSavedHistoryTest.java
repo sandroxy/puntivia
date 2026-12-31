@@ -1,0 +1,102 @@
+package com.sandrox.puntivia.inspector;
+
+import com.sandrox.puntivia.inspector.InspectorHistoryDatabase.Record;
+import java.io.*;
+import java.util.*;
+import org.junit.*;
+import org.junit.rules.TemporaryFolder;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+import static org.junit.Assert.*;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(manifest=Config.NONE,sdk=28)
+public final class InspectorSavedHistoryTest {
+    @Rule public TemporaryFolder directory=new TemporaryFolder();
+    private Record row(String id,long time,String status,String... fields) {
+        Map<String,String> f=new LinkedHashMap<>();
+        for(int i=0;i<fields.length;i+=2) f.put(fields[i],fields[i+1]);
+        return new Record(id,time,status,f,Collections.singletonMap("rate","1"),Collections.singletonMap("rate","0"));
+    }
+
+    @Test public void snapshotsDistinguishMissingReportsFromZeroAndKeepTheirOwnBoundary() throws Exception {
+        Record watch=row("s:w",100,"active","recordKind","request","session","s","callbackCount","2");
+        Record failed=row("s:f",101,"failed","recordKind","request","session","s","callbackCount","0","nativeCode","506");
+        try(InspectorHistoryDatabase source=new InspectorHistoryDatabase(null);
+            InspectorRecordingArchive store=new InspectorRecordingArchive(null,1024*1024)) {
+            source.saveRequests(Arrays.asList(watch,failed),Collections.emptyList(),104);
+            InspectorHistoryFilter all=new InspectorHistoryFilter(null,null,null,null,null,null,null,null,false);
+            InspectorRequestEvidence.Link link=new InspectorRequestEvidence.Link(all,Collections.emptyMap(),null);
+            for(Record request:Arrays.asList(failed,watch)) {
+                InspectorRequestEvidence view=source.evidence(request,link,104).get(0);
+                InspectorSavedHistory.Draft draft=new InspectorSavedHistory.Draft(request,view,false);
+                assertEquals(request==watch,draft.summary.incomplete());
+                assertEquals(request==watch,draft.summary.ongoing);
+                assertTrue(store.snapshots.save(source.collect(draft,104),"test").created);
+            }
+            source.append(row("p",102,"sampleOutOfOrder","session","s","requestIDs","s:w"),104);
+            InspectorSavedHistory.Draft next=new InspectorSavedHistory.Draft(watch,source.evidence(watch,link,104).get(0),false);
+            assertTrue(store.snapshots.save(source.collect(next,104),"test").created);
+            source.clear();
+            List<InspectorRecordingArchive.Item> files=store.page(null,"",0,200,0).items;
+            assertEquals(3,files.size());
+            assertEquals("506",files.get(0).saved.code);
+            assertNull(store.snapshots.read(files.get(0)).track);
+            assertEquals(1,files.get(1).saved.skipped);
+            assertEquals(0,files.get(2).saved.count);
+            assertTrue(files.get(2).saved.incomplete());
+        }
+    }
+
+    @Test public void fullRequestAndOneReceiptSurviveOrdinaryEvictionIndependently() throws Exception {
+        File file=new File(directory.getRoot(),"records");
+        Record request=row("s:a",100,"active","recordKind","request","session","s","attemptKeys","s:1","callbackCount","3");
+        Record peer=row("s:b",100,"active","recordKind","request","session","s","attemptKeys","s:1");
+        Record event=row("e",101,"providerStarted","attemptKey","s:1");
+        List<Record> data=new ArrayList<>();
+        for(int i=1;i<=4;i++) data.add(row("p"+i,100+i,i==2 ? "sampleOutOfOrder" : "fixAccepted",
+                "session","s","attempt","1","sequence",""+i,"requestIDs","s:a\ns:b","longitude","0","latitude","0","coordinateSystem","wgs84"));
+        String id;
+        try(InspectorHistoryDatabase source=new InspectorHistoryDatabase(null);
+            InspectorRecordingArchive store=new InspectorRecordingArchive(file,1024*1024)) {
+            source.saveRequests(Arrays.asList(request,peer),Collections.singletonList(event),104);
+            source.append(data.subList(0,3),104);
+            InspectorHistoryFilter f=new InspectorHistoryFilter("discarded",null,null,null,null,null,null,null,false);
+            InspectorRequestEvidence view=source.evidence(request,new InspectorRequestEvidence.Link(f,Collections.emptyMap(),null),104).get(0);
+            InspectorSavedHistory.Draft draft=new InspectorSavedHistory.Draft(request,view,false);
+            source.append(data.get(3),104);
+            InspectorSavedHistory.Batch batch=source.collect(draft,104);
+            assertEquals(Collections.singletonList("s:1"),batch.shared);
+            assertEquals(event.id,batch.events.get(0).id);
+            id=store.snapshots.save(batch," case ").id;
+            InspectorSavedStore.Result again=store.snapshots.save(batch,"other");
+            assertFalse(again.created);
+            assertEquals(id,again.id);
+            InspectorSavedHistory.Draft single=new InspectorSavedHistory.Draft(data.get(1),null,false);
+            store.snapshots.save(source.collect(single,104),"case");
+            store.append("track",Arrays.asList(new InspectorRecordingArchive.Event(InspectorRecordingArchive.Kind.OPEN,101,0,null,false),
+                    new InspectorRecordingArchive.Event(InspectorRecordingArchive.Kind.END,102,1,null,false)));
+            InspectorRecordingArchive.Page page=store.page(null,"",0,200,0);
+            assertEquals(3,page.items.size());
+            assertEquals("track",page.items.get(1).id);
+            assertEquals(2,store.page("track","",0,200,0).items.size());
+            source.clear();
+            assertThrows(InspectorHistoryDatabase.ReceiptsChanged.class,()->source.collect(draft,104));
+        }
+        try(InspectorRecordingArchive store=new InspectorRecordingArchive(file,1024*1024)) {
+            InspectorRecordingArchive.Item item=store.page(null,"CASE",0,200,0,InspectorSavedHistory.Section.REQUESTS).items.get(0);
+            InspectorSavedHistory opened=store.snapshots.read(item);
+            assertEquals(3,opened.track.retained);
+            assertEquals(1,item.saved.skipped);
+            assertTrue(item.saved.same);
+            assertEquals(request.id,opened.record.id);
+            assertEquals(data.get(1).json(),store.snapshots.report(id,2,"p2").json());
+            assertThrows(IOException.class,()->store.snapshots.report(id,1,"p2"));
+            store.snapshots.delete(id);
+            assertThrows(IOException.class,()->store.snapshots.read(item));
+            InspectorRecordingArchive.Page page=store.page(null,"case",0,200,0,InspectorSavedHistory.Section.RECEIPTS);
+            assertEquals(data.get(1).json(),store.snapshots.read(page.items.get(0)).record.json());
+        }
+    }
+}

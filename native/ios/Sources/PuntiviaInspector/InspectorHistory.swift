@@ -261,3 +261,11 @@ private final class InspectorHistoryWorker: @unchecked Sendable {
         }
     }
 }
+
+extension InspectorHistory {
+    func collect(_ draft: InspectorSavedHistory.Draft,
+                 completion: @escaping (Result<InspectorSavedHistory.Batch,Error>) -> Void) {
+        if let work = journalWork { work.cancel(); flushJournal() }
+        readSnapshot({ try $0.collect(draft,now:$1) },completion)
+    }
+}
