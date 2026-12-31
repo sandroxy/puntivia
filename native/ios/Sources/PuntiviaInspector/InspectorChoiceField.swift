@@ -220,6 +220,7 @@ struct InspectorSheetSize: PreferenceKey {
     var readingSection: Int? = nil
     var readingBack: (() -> Void)? = nil
     var tallReading = false
+    var doneTitle: String? = nil
     @ViewBuilder let content: () -> Content
     @Environment(\.inspectorAccent) private var accent
     @Environment(\.inspectorSheetScheme) private var sheetScheme
@@ -252,13 +253,15 @@ struct InspectorSheetSize: PreferenceKey {
                     .accessibilityIdentifier("puntivia.sheetHeader")
                     .accessibilityAction(.escape, close)
                 if let confirm { sheetAction(t("confirm"), id: "sheetConfirm", primary: true, action: confirm) }
+                else if let doneTitle { sheetAction(doneTitle, id: "sheetDone", primary: false, action: close) }
             }.frame(minHeight: 48).padding(.horizontal, 20).padding(.top, 20)
                 .background(GeometryReader { geometry in Color.clear.preference(key: InspectorSheetSize.self, value: ["header": geometry.size.height]) })
             ScrollView {
                 VStack(alignment: .leading, spacing: 0, content: content).environment(\.inspectorSheetContent, true)
                     .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 20)
                     .background(GeometryReader { geometry in Color.clear.preference(key: InspectorSheetSize.self, value: ["content": geometry.size.height]) })
-            }.id(readingSection).accessibilityIdentifier("puntivia.sheetReading")
+            }.coordinateSpace(name:"inspectorSheetViewport")
+                .id(readingSection).accessibilityIdentifier("puntivia.sheetReading")
         }.frame(maxWidth: .infinity, maxHeight: .infinity).background(UI.color(.pvSurface))
             .overlay(alignment: .top) {
                 if let notification {

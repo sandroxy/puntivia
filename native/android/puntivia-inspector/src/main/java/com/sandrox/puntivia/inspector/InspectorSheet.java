@@ -181,7 +181,16 @@ final class InspectorSheet {
         notification.show(header, kind, message);
     }
     void onDismissRequest(Runnable action) { dismissRequest = action; }
+    void closeReading() { if(!closing) panel.dismissAnimated(); }
     void requestDismiss() { if (!closing) dismissRequest.run(); }
+    void doneAction(int title,Runnable done) {
+        TextView button=headerAction(ui.s(title),"sheetDone",false,done);
+        header.addView(button,new LinearLayout.LayoutParams(-2,ui.dp(48)));
+    }
+    int readingHeight() { return scroll.getHeight(); }
+    void observeReading(Runnable change) {
+        scroll.setOnScrollChangeListener((view,x,y,oldX,oldY)->change.run());
+    }
     void confirmAction(Runnable confirm) {
         titleView.setTextSize(17); titleView.setGravity(Gravity.CENTER);
         TextView cancel = headerAction(ui.s(R.string.pv_cancel), "sheetCancel", false, dialog::dismiss);

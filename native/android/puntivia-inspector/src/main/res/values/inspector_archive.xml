@@ -55,6 +55,22 @@
     <string name="pv_archive_pin_count">%d pinned items</string>
     <string name="pv_archive_pins_show">Show other pinned items</string>
     <string name="pv_archive_pins_hide">Collapse pinned items</string>
+    <string name="pv_archive_organize">Manage</string>
+    <string name="pv_archive_pin_hint">New pins appear first. Unpinning keeps the item in your archive.</string>
+    <string name="pv_archive_sort_pins">Organize pins</string>
+    <string name="pv_archive_organizer">Manage pins</string>
+    <string name="pv_archive_pins_done">Done</string>
+    <string name="pv_archive_move_first">Move to top</string>
+    <string name="pv_archive_first">First in History</string>
+    <string name="pv_archive_other_pins">Other pins</string>
+    <string name="pv_archive_no_pins">No pins. Your items are still in the archive.</string>
+    <string name="pv_archive_undo">Undo</string>
+    <string name="pv_archive_moved">Moved to the top</string>
+    <string name="pv_archive_pins_before">Show earlier pins</string>
+    <string name="pv_archive_pins_after">Show more pins</string>
+    <string name="pv_archive_pins_load">Could not refresh pins</string>
+    <string name="pv_archive_pin_change">Could not update this pin</string>
+    <string name="pv_archive_pin_open">Could not open this item</string>
     <string name="pv_archive_unlinked">Unpinned. The item is still in the archive.</string>
     <string name="pv_archive_remove_pin">If pinned, its shortcut will also be removed from History.</string>
 </resources>

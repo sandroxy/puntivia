@@ -99,6 +99,12 @@ final class InspectorSavedHistoryTests: XCTestCase {
         let old = try source.collect(.init(prior,evidence:nil,interrupted:false),now:105)
         let data = try source.collect(.init(next,evidence:nil,interrupted:false),now:105)
         let key = try InspectorRecordingArchive(url:file).save(old,name:"old",pin:true).id
+        let trip = UUID()
+        do {
+            let db = try InspectorRecordingArchive(url:file)
+            try db.append(trip,[.init(.open,300,0),.init(.end,301,1)])
+            try db.setPin(trip,recording:true,pinned:true,protecting:nil)
+        }
         var connection: OpaquePointer?
         XCTAssertEqual(sqlite3_open(file.appendingPathExtension("saved").path,&connection),SQLITE_OK)
         let sql = "CREATE TRIGGER reject_pin BEFORE INSERT ON home_pins BEGIN SELECT RAISE(ABORT,'busy'); END"
@@ -107,7 +113,12 @@ final class InspectorSavedHistoryTests: XCTestCase {
         let store = try InspectorRecordingArchive(url:file)
         XCTAssertThrowsError(try store.save(data,name:"new",pin:true))
         XCTAssertEqual(try store.page(excluding:nil,search:"",from:0,until:200,page:0).items.count,1)
-        XCTAssertEqual(try store.pins(page:0,excluding:nil).items.first?.id,key)
+        let pinned = try store.pins(page:0,excluding:nil).items[1]
+        XCTAssertEqual(pinned.id,key)
+        XCTAssertThrowsError(try store.changePin(pinned,.promote,protecting:nil))
+        let after = try store.pins(page:0,excluding:nil)
+        XCTAssertEqual(after.items.map(\.id),[trip,key])
+        XCTAssertEqual(after.items[1].pinPosition,pinned.pinPosition)
         XCTAssertTrue(try store.save(data,name:"new").created)
     }
 
@@ -137,7 +148,7 @@ final class InspectorSavedHistoryTests: XCTestCase {
             try store.setPin(ids[0],recording:false,pinned:true,protecting:nil)
             XCTAssertEqual(try store.pins(page:0,excluding:trip).total,4)
             XCTAssertEqual(try store.pins(page:0,excluding:nil).items.map(\.id),[trip,ids[3],ids[2]])
-            XCTAssertEqual(try store.pins(page:1,excluding:nil).items.map(\.id),[ids[1],ids[0]])
+            XCTAssertEqual(try store.pins(page:1,excluding:nil).items.map(\.id),[trip,ids[1],ids[0]])
             XCTAssertEqual(try store.page(excluding:nil,search:"",from:0,until:200,page:0).items.first?.id,ids[3])
             try store.renameSaved(ids[0],name:"retained")
             try source.clear()
@@ -152,6 +163,56 @@ final class InspectorSavedHistoryTests: XCTestCase {
         XCTAssertEqual(try store.pins(page:0,excluding:nil).total,2)
         XCTAssertEqual(try store.page(excluding:nil,search:"",from:0,until:200,page:0).items.count,3)
         XCTAssertThrowsError(try store.setPin(UUID(),recording:false,pinned:true,protecting:nil))
+    }
+
+    func testLeadStaysVisibleAcrossPagesAndUndoRestoresItsExactSlot() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString,isDirectory:true)
+        defer { try? FileManager.default.removeItem(at:dir) }
+        let file = dir.appendingPathComponent("pins")
+        let ids = (0..<50).map { _ in UUID() }
+        do {
+            let db = try InspectorRecordingArchive(url:file)
+            for (i,id) in ids.enumerated() {
+                try db.append(id,[.init(.open,1,0),.init(.end,2,1)])
+                try db.setPin(id,recording:true,pinned:true,protecting:nil)
+                let tail = try db.pins(page:99,excluding:nil)
+                XCTAssertEqual(tail.pages,max(1,(i+1)/2))
+                XCTAssertEqual(tail.items.first?.id,id)
+                if i == 0 {
+                    let only = tail.items[0]
+                    try db.changePin(only,.unpin,protecting:nil)
+                    XCTAssertEqual(try db.pins(page:0,excluding:nil).total,0)
+                    try db.changePin(only,.restore,protecting:nil)
+                    XCTAssertEqual(try db.pins(page:0,excluding:nil).items.first?.id,id)
+                }
+                XCTAssertLessThanOrEqual(tail.items.count,3)
+            }
+            let tail = try db.pins(page:24,excluding:nil)
+            XCTAssertEqual(tail.items.count,2)
+            let last = tail.items[1]
+            try db.changePin(last,.promote,protecting:nil)
+            XCTAssertThrowsError(try db.changePin(last,.unpin,protecting:nil))
+            let head = try db.pins(page:0,excluding:nil)
+            XCTAssertEqual(head.items.map(\.id),[ids[0],ids[49],ids[48]])
+            let slice = try db.pins(page:0,excluding:nil,neighbours:24)
+            XCTAssertEqual(slice.items.count,25)
+            let selected = slice.items[19]
+            XCTAssertEqual(try db.pins(page:0,excluding:nil,anchor:selected).index,9)
+            try db.changePin(selected,.unpin,protecting:nil)
+            XCTAssertEqual(try db.pins(page:9,excluding:nil).items[1].id,ids[30])
+            try db.changePin(selected,.restore,protecting:nil)
+            XCTAssertEqual(try db.pins(page:9,excluding:nil).items[1].id,selected.id)
+            let lead = head.items[0]
+            try db.changePin(lead,.unpin,protecting:nil)
+            XCTAssertEqual(try db.pins(page:0,excluding:nil).items[0].id,ids[49])
+            try db.changePin(lead,.restore,protecting:nil)
+            try db.changePin(selected,.unpin,protecting:nil)
+            try db.delete(selected.id,entries:2,protecting:nil)
+            XCTAssertThrowsError(try db.changePin(selected,.restore,protecting:nil))
+        }
+        let reopened = try InspectorRecordingArchive(url:file)
+        XCTAssertEqual(try reopened.pins(page:0,excluding:nil).items.first?.id,ids[0])
+        XCTAssertEqual(try reopened.pins(page:0,excluding:nil).total,49)
     }
 
     func testFullFrozenRequestAndOneReceiptSurviveOrdinaryEvictionIndependently() throws {

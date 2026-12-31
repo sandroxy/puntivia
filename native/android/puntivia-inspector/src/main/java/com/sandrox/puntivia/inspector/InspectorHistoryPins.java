@@ -18,7 +18,11 @@ final class InspectorHistoryPins extends LinearLayout {
     private final InspectorTools tools;
     private final InspectorToolLayout layout;
     private final InspectorViews ui;
-    private final Runnable refresh=()->load(0);
+    private final Runnable refresh=this::refresh;
+    private boolean managing,promoted;
+    private boolean reopen;
+    private View retry;
+    private LinearLayout lead;
     private InspectorArchivePins.Page page;
     private LinearLayout leaves;
     private ImageView chevron;
@@ -41,7 +45,7 @@ final class InspectorHistoryPins extends LinearLayout {
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         host.recording.libraryReaders.add(refresh);
-        if(revision!=host.recording.libraryRevision) load(page==null ? 0 : page.index);
+        if(revision!=host.recording.libraryRevision) refresh();
     }
 
     @Override protected void onDetachedFromWindow() {
@@ -52,7 +56,13 @@ final class InspectorHistoryPins extends LinearLayout {
         super.onDetachedFromWindow();
     }
 
-    private void load(int index) {
+    private void refresh() {
+        int index=expanded && page!=null && !promoted ? page.index : 0;
+        load(index,index>0 && page.items.size()>1 ? page.items.get(1) : null);
+    }
+
+    private void load(int index) { load(index,null); }
+    private void load(int index,Item anchor) {
         if(!host.runtime.hasConsent()) return;
         int token=++generation;
         long version=host.recording.libraryRevision;
@@ -61,28 +71,38 @@ final class InspectorHistoryPins extends LinearLayout {
         opening=false;
         Map<String,InspectorRecordingPreview> previews=new HashMap<>();
         host.recording.access(db->{
-            InspectorArchivePins.Page result=db.pins.page(index,active);
+            InspectorArchivePins.Page result=db.pins.read(index,active,anchor,2);
             for(Item item:result.items) if(item.saved==null) previews.put(item.id,db.cachedPreview(item));
             return result;
         },(result,error)->{
             if(token!=generation || !host.runtime.hasConsent()) return;
             loading=false;
             if(motion!=null) motion.end();
-            removeAllViews();
             if(error!=null) {
                 revision=-1;
-                TextView failure=layout.text(InspectorHistory.describe(error)+" · "+ui.s(pv_retry),13,ui.bad,false);
-                failure.setMinHeight(ui.dp(48));
-                layout.tap(failure,"historyPinsRetry",refresh);
-                addView(failure);
+                failure(pv_archive_pins_load,error,()->load(index,anchor));
                 return;
             }
+            retry=null;
+            removeAllViews();
             revision=version;
-            display(result,previews,expanded);
+            display(result,previews,expanded || (managing && reopen));
         });
     }
 
+    private void failure(int title,Exception error,Runnable again) {
+        if(retry!=null) removeView(retry);
+        TextView message=layout.text(ui.s(title)+" · "+InspectorHistory.describe(error)+" · "+ui.s(pv_retry),13,ui.bad,false);
+        message.setMinHeight(ui.dp(48));
+        layout.tap(message,"historyPinsRetry",()->{ if(!loading && !opening) again.run(); });
+        addView(message);
+        retry=message;
+    }
+
     void display(InspectorArchivePins.Page result,Map<String,InspectorRecordingPreview> previews,boolean unfold) {
+        lead=null;
+        leaves=null;
+        handle=chevron=null;
         page=result;
         expanded=page.total>1 && unfold;
         if(page.items.isEmpty()) return;
@@ -96,6 +116,7 @@ final class InspectorHistoryPins extends LinearLayout {
         addView(card,layout.lp(-1,-2));
         layout.gap(this,12);
         LinearLayout top=ui.row();
+        lead=top;
         top.setGravity(Gravity.CENTER_VERTICAL);
         card.addView(top,layout.lp(-1,-2));
         Item first=page.items.get(0);
@@ -111,14 +132,71 @@ final class InspectorHistoryPins extends LinearLayout {
             layout.line(leaves,14);
             leaves.addView(row(item,i,previews.get(item.id)),layout.lp(-1,-2));
         }
-        if(page.pages>1) {
-            InspectorPagination pages=new InspectorPagination(layout,page.index,page.pages,false,"pins",this::load);
-            pages.setPadding(ui.dp(10),0,ui.dp(10),0);
-            leaves.addView(pages,layout.lp(-1,-2));
-        }
+        layout.line(leaves,14);
+        LinearLayout footer=new Footer(page);
+        leaves.addView(footer,layout.lp(-1,-2));
         card.addView(leaves,layout.lp(-1,-2));
         leaves.setVisibility(expanded ? VISIBLE : GONE);
         updateHandle();
+    }
+
+    /** Move the action to its own line before squeezing the jump field or reducing its hit target. */
+    private final class Footer extends LinearLayout {
+        private final InspectorPagination pages;
+        private final TextView button;
+        private final int preferred;
+        Footer(InspectorArchivePins.Page data) {
+            super(ui.context);
+            setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
+            layout.pad(this,10,6);
+            button=ui.button(pv_archive_organize,"organizePins",InspectorHistoryPins.this::organize);
+            button.setContentDescription(ui.s(pv_archive_organizer));
+            button.setMinHeight(ui.dp(44));
+            layout.pad(button,14,6);
+            button.setTextSize(14);
+            InspectorActionButton.style(button,ui,false,false,22,InspectorActionButton.Elevation.ON_FACE);
+            pages=data.pages>1 ? new InspectorPagination(layout,data.index,data.pages,false,"pins",
+                    i->{ if(!loading && !opening) load(i); }) : null;
+            if(pages!=null) {
+                addView(pages,new LayoutParams(0,-2,1));
+                View jump=pages.findViewWithTag("puntivia.pinsPageRange");
+                jump.measure(0,0);
+                button.measure(0,0);
+                preferred=ui.dp(96+10+20)+jump.getMeasuredWidth()+button.getMeasuredWidth();
+            } else {
+                preferred=0;
+                button.setText(pv_archive_sort_pins);
+                button.setTextColor(InspectorOptics.etch(ui));
+                int tint=InspectorOptics.etch(ui)&0xffffff;
+                button.setBackground(ui.shape(0x16000000|tint,11,false));
+            }
+            LayoutParams edge=new LayoutParams(pages==null ? -1:-2,-2);
+            if(pages!=null) edge.leftMargin=ui.dp(10);
+            addView(button,edge);
+        }
+        @Override protected void onMeasure(int width,int height) {
+            boolean stack=MeasureSpec.getMode(width)!=MeasureSpec.UNSPECIFIED && MeasureSpec.getSize(width)<preferred;
+            int mode=stack ? VERTICAL:HORIZONTAL;
+            if(pages!=null && getOrientation()!=mode) {
+                setOrientation(mode);
+                pages.setLayoutParams(new LayoutParams(stack ? -1:0,-2,stack ? 0:1));
+                LayoutParams edge=(LayoutParams)button.getLayoutParams();
+                edge.leftMargin=stack ? 0:ui.dp(10);
+                edge.topMargin=stack ? ui.dp(6):0;
+            }
+            super.onMeasure(width,height);
+        }
+    }
+
+    private void organize() {
+        if(managing || opening || loading || page==null || !host.runtime.hasConsent()) return;
+        managing=true;
+        reopen=expanded;
+        new InspectorPinOrganizer(host,ui,page.index,()->promoted=true,()->{
+            managing=false;
+            promoted=false;
+            if(!loading && revision!=host.recording.libraryRevision && isAttachedToWindow()) refresh();
+        }).show();
     }
 
     private View handle() {
@@ -142,58 +220,11 @@ final class InspectorHistoryPins extends LinearLayout {
         handle.setContentDescription(ui.s(pv_archive_pin_count,page.total)+" · "+
                 ui.s(expanded ? pv_archive_pins_hide : pv_archive_pins_show));
         chevron.setRotation(expanded ? 180 : 0);
+        lead.setBackgroundColor(expanded ? (0x11000000|(InspectorOptics.etch(ui)&0xffffff)) : 0);
     }
 
     private View row(Item item,int index,InspectorRecordingPreview preview) {
-        LinearLayout row=ui.row();
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setMinimumHeight(ui.dp(64));
-        layout.pad(row,10,8);
-        String title=item.name;
-        String detail=null;
-        if(item.saved!=null) {
-            InspectorSavedHistory.Summary s=item.saved;
-            FrameLayout box=new FrameLayout(ui.context);
-            InspectorArchiveMark mark=new InspectorArchiveMark(ui);
-            boolean chart=s.preview!=null && s.count>0;
-            mark.display(s,"failed".equals(s.outcome) || "error".equals(s.category),!chart);
-            if(chart) {
-                mark.setScaleX(0.60f);
-                mark.setScaleY(0.60f);
-                box.addView(mark,new FrameLayout.LayoutParams(ui.dp(80),ui.dp(78),Gravity.CENTER));
-            } else box.addView(mark);
-            row.addView(box,layout.lp(48,44));
-            if(title==null) title=InspectorArchiveSearch.caption(s,host.fmt);
-            detail=s.request ? ui.s(s.count==1 ? pv_archive_one_count : pv_archive_count,s.count)
-                    : ui.s(pv_archive_receipt);
-        } else {
-            if(preview!=null) {
-                InspectorRecordingMarks marks=new InspectorRecordingMarks(ui,false);
-                marks.display(preview);
-                row.addView(marks,layout.lp(48,44));
-            } else {
-                ImageView clock=ui.icon(R.drawable.pv_history,ui.sub);
-                layout.pad(clock,13,11);
-                row.addView(clock,layout.lp(48,44));
-            }
-            if(title==null) title=ui.s(pv_archive_recordings);
-            if(preview!=null && preview.distance!=null) detail=host.fmt.distance(preview.distance);
-            else if(item.name!=null) detail=ui.s(pv_archive_recordings);
-        }
-        LinearLayout labels=ui.column();
-        labels.setPadding(ui.dp(9),0,0,0);
-        layout.flexible(row,labels);
-        TextView name=layout.text(title,16,ui.ink,true);
-        name.setMaxLines(2);
-        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        labels.addView(name);
-        layout.gap(labels,4);
-        labels.addView(new Metadata(InspectorHistoryActivity.date(item.started,"MM/dd HH:mm:ss"),detail,ui.sub));
-        String stamp=snapshotStamp(item);
-        if(stamp!=null) {
-            layout.gap(labels,3);
-            labels.addView(new Metadata(ui.s(pv_archive_time),stamp,InspectorOptics.etch(ui)));
-        }
+        LinearLayout row=new InspectorPinSummary(host,layout).row(item,preview);
         if(page.total==1 || index>0) {
             ImageView icon=page.total==1 ? ui.icon(R.drawable.pv_pushpin_filled,InspectorOptics.etch(ui))
                     : ui.icon(R.drawable.pv_chevron,ui.sub);
@@ -206,48 +237,6 @@ final class InspectorHistoryPins extends LinearLayout {
         return row;
     }
 
-    // Only add a second clock when two visible copies would otherwise show the same time and count.
-    private String snapshotStamp(Item item) {
-        if(item.saved==null || !item.saved.request) return null;
-        boolean same=false,precise=false;
-        for(Item other:page.items) {
-            if(item!=other && other.saved!=null && other.saved.request && other.started==item.started
-                    && other.saved.count==item.saved.count) {
-                same=true;
-                if(other.updated!=item.updated && other.updated/1000==item.updated/1000) precise=true;
-            }
-        }
-        if(!same) return null;
-        boolean sameDay=InspectorHistoryActivity.date(item.started,"yyyyMMdd").equals(
-                InspectorHistoryActivity.date(item.updated,"yyyyMMdd"));
-        return InspectorHistoryActivity.date(item.updated,(sameDay ? "" : "MM/dd ") + (precise ? "HH:mm:ss.SSS" : "HH:mm:ss"));
-    }
-
-    private final class Metadata extends LinearLayout {
-        final TextView date,caption;
-        final int together;
-        final String detail;
-        Metadata(String time,String detail,int color) {
-            super(ui.context);
-            date=layout.text(time,12,color,true);
-            caption=layout.text(detail==null ? "" : " · "+detail,12,color,true);
-            addView(date,new LayoutParams(-2,-2));
-            addView(caption,new LayoutParams(-2,-2));
-            if(detail==null) caption.setVisibility(GONE);
-            together=(int)Math.ceil(date.getPaint().measureText(time)+caption.getPaint().measureText(caption.getText().toString()))+2;
-            this.detail=detail;
-        }
-        @Override protected void onMeasure(int width,int height) {
-            boolean stacked=MeasureSpec.getMode(width)!=MeasureSpec.UNSPECIFIED && together>MeasureSpec.getSize(width);
-            int mode=stacked ? VERTICAL : HORIZONTAL;
-            if(getOrientation()!=mode) {
-                setOrientation(mode);
-                if(caption.getVisibility()==VISIBLE) caption.setText((stacked ? "" : " · ")+detail);
-            }
-            super.onMeasure(width,height);
-        }
-    }
-
     private void open(Item item) {
         if(opening || loading || host.tools!=tools || tools.page!=InspectorTools.Page.HISTORY ||
                 !host.runtime.hasConsent() || item.id.equals(host.recording.protectedID())) return;
@@ -255,8 +244,8 @@ final class InspectorHistoryPins extends LinearLayout {
         opening=true;
         InspectorRecordingLibrary.openArchive(host,item,()->generation==token,this,error->{
             opening=false;
-            if(error!=null) host.notification.show(layout.surface.navigation,InspectorNotification.Kind.ERROR,
-                    InspectorHistory.describe(error));
+            if(error!=null) failure(pv_archive_pin_open,error,()->open(item));
+            else if(retry!=null) { removeView(retry); retry=null; }
         });
     }
 
@@ -273,6 +262,7 @@ final class InspectorHistoryPins extends LinearLayout {
         motion.addUpdateListener(animator->{
             float p=(float)animator.getAnimatedValue();
             chevron.setRotation(180*p);
+            lead.setBackgroundColor((Math.round(17*p)<<24)|(InspectorOptics.etch(ui)&0xffffff));
             leaves.getLayoutParams().height=Math.round(height*p);
             leaves.requestLayout();
             for(int i=0;i<leaves.getChildCount();i++) {

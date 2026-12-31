@@ -150,7 +150,7 @@ final class InspectorAtlasLayoutTests: XCTestCase {
         let history = try InspectorHistoryDatabase(url:nil)
         let archive = try InspectorRecordingArchive(url:nil)
         for i in 0..<4 {
-            let request = i >= 2
+            let request = i == 0 || i == 3
             let fields = request ? ["recordKind":"request","profile":"single","callbackCount":"0","nativeCode":"506"]
                                  : ["accuracyMeters":"118.5"]
             let report = InspectorHistoryRecord(id:"r\(i)",receivedAtMs:1000,outcome:request ? "failed":"sampleOutOfOrder",
@@ -162,6 +162,10 @@ final class InspectorAtlasLayoutTests: XCTestCase {
             _ = try archive.save(batch,name:request ? "Site A":"Walk",stored:1120+Int64(i),pin:true)
         }
         let page = try archive.pins(page:0,excluding:nil)
+        let last = try archive.pins(page:1,excluding:nil)
+        XCTAssertTrue(page.items[0].showSavedTime && page.items[0].showMilliseconds)
+        XCTAssertTrue(last.items[1].showSavedTime && last.items[1].showMilliseconds)
+        XCTAssertNotEqual(last.items[1].id,page.items[0].id)
         XCTAssertEqual(page.total,4)
         for language in ["zh-Hans","en"] {
             let t = InspectorText(locale:Locale(identifier:language))
@@ -173,7 +177,12 @@ final class InspectorAtlasLayoutTests: XCTestCase {
                         open:{ _ in },toggle:{},jump:{ _ in })
                 }
             }
-            for dark in [true,false] { try render(view,width:320,dark:dark,name:"pins",t:t) }
+            let list = InspectorPinList(t:t,page:page,previews:[:],selection:page.items[2].id,lifted:nil,
+                                       undoIndex:1,select:{ _ in },change:{ _,_ in },restore:{},previous:{},more:{})
+            for dark in [true,false] {
+                try render(view,width:320,dark:dark,name:"pins",t:t)
+                try render(list,width:320,dark:dark,name:"organizer",t:t)
+            }
         }
     }
 

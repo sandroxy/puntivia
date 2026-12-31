@@ -78,7 +78,7 @@ To keep evidence from a session, open a request or a single report, tap the arch
 
 Tap the summary in the original detail view to open the saved copy. If the request has multiple snapshots, expand the summary to compare their reports on a shared time axis. A bright marker shows the last report in each snapshot. The save time appears separately. Tap the pencil next to that time in the saved copy to rename it.
 
-To keep an item within reach, turn on **Pin to History** when saving it. For a saved request or report, tap the pin in its details. For a finished recording, use the recording management menu. Tap the summary below the History title to open the item directly. If you have pinned more than one item, tap the pin count to see the others.
+To keep an item within reach, turn on **Pin to History** when saving it. For a saved request or report, tap the pin in its details. For a finished recording, use the recording management menu. Tap the summary below the History title to open the item directly. If you have pinned more than one item, tap the pin count to see the others. Tap **Organize pins** or **Manage** beside the page controls, choose an item and tap **Move to top** to open it directly from History next time. Unpinning keeps the archived item.
 
 Open **History → Archive** to find recordings, requests and individual reports by their original dates. Search by name, original time, the source shown in the summary, a reason a report was skipped or an error code. Open a request to inspect its reports or replay consecutive fixes when available. Clearing history keeps the archive. To remove an item, open it and confirm deletion. See [archive scope and retention](contract/provider-settings-en.md#record-archive).
 

@@ -62,15 +62,45 @@ final class InspectorArchivePins {
         db.execSQL("INSERT INTO "+table+"(position,target) VALUES(?,?)",new Object[]{position,id});
     }
 
+    enum Change { PROMOTE, UNPIN, RESTORE }
+
+    void change(Item item,Change action,String active) throws IOException {
+        if(item.pinPosition<=0) throw new IllegalArgumentException("Missing pin position");
+        mutate(item.id,item.saved==null,active,()->{
+            String table=schema(item.saved==null)+"home_pins";
+            String[] position={Long.toString(item.pinPosition)};
+            if(action==Change.RESTORE) {
+                for(boolean live:new boolean[]{true,false}) {
+                    if(exists(db,live) && DatabaseUtils.longForQuery(db,"SELECT count(*) FROM "+
+                            schema(live)+"home_pins WHERE position=?",position)!=0)
+                        throw new IOException("Pin order changed");
+                }
+                db.execSQL("INSERT INTO "+table+"(position,target) VALUES(?,?)",new Object[]{item.pinPosition,item.id});
+            } else {
+                // Compare both fields. A stale row must not remove a newer pin for the same archive.
+                if(db.delete(table,"target=? AND position=?",new String[]{item.id,position[0]})!=1)
+                    throw new IOException("Pin no longer available at this position");
+                if(action==Change.PROMOTE) add(db,item.id,item.saved==null);
+            }
+        });
+    }
+
     void set(String id,boolean recording,boolean pin,String active) throws IOException {
+        mutate(id,recording,active,()->{
+            if(pin) add(db,id,recording);
+            else remove(db,id,recording);
+        });
+    }
+
+    private interface Write { void execute() throws IOException; }
+    private void mutate(String id,boolean recording,String active,Write write) throws IOException {
         if(recording && id.equals(active)) throw new IOException("Recording still active");
         snapshots.attach();
         db.beginTransaction();
         try {
             if(DatabaseUtils.longForQuery(db,"SELECT count(*) FROM "+(recording?"recordings":"saved.files")+
                     " WHERE id=?",new String[]{id})!=1) throw new FileNotFoundException("Archive entry unavailable");
-            if(pin) add(db,id,recording);
-            else remove(db,id,recording);
+            write.execute();
             db.setTransactionSuccessful();
         } finally { db.endTransaction(); }
     }
@@ -80,13 +110,17 @@ final class InspectorArchivePins {
         final List<Item> items=new ArrayList<>();
         Page(int page,int total) {
             this.total=total;
-            pages=(total+2)/3;
+            pages=total==0 ? 0 : Math.max(1,total/2);
             index=Math.max(0,Math.min(page,pages-1));
         }
     }
 
-    // Page over references before decoding headers. No observations or track geometry are scanned.
     Page page(int page,String active) throws IOException {
+        return read(page,active,null,2);
+    }
+
+    // Home has one stable lead and two neighbours. The sheet reads larger slices of the same order.
+    Page read(int page,String active,Item anchor,int neighbours) throws IOException {
         snapshots.attach();
         String refs="";
         boolean recordings=exists(db,true);
@@ -96,8 +130,23 @@ final class InspectorArchivePins {
         if(refs.isEmpty()) return new Page(0,0);
         String[] args=recordings ? new String[]{active==null?"":active}:null;
         int count=(int)DatabaseUtils.longForQuery(db,"SELECT count(*) FROM ("+refs+")",args);
+        if(count==0) return new Page(0,0);
+        if(anchor!=null && pinned(anchor.id,anchor.saved==null)) {
+            long position=DatabaseUtils.longForQuery(db,"SELECT position FROM "+schema(anchor.saved==null)
+                    +"home_pins WHERE target=?",new String[]{anchor.id});
+            long before=DatabaseUtils.longForQuery(db,"SELECT count(*) FROM ("+refs+") WHERE position>"+position,args);
+            page=(int)Math.max(0,before-1)/2;
+        }
         Page result=new Page(page,count);
-        try(Cursor pins=db.rawQuery(refs+" ORDER BY position DESC LIMIT 3 OFFSET "+result.index*3,args)) {
+        String ordered=refs+" ORDER BY position DESC";
+        readHeaders(ordered+" LIMIT 1",args,result);
+        readHeaders(ordered+" LIMIT "+neighbours+" OFFSET "+(1+result.index*2),args,result);
+        distinguishSnapshots(result);
+        return result;
+    }
+
+    private void readHeaders(String sqlRows,String[] args,Page result) throws IOException {
+        try(Cursor pins=db.rawQuery(sqlRows,args)) {
             while(pins.moveToNext()) {
                 boolean recording=pins.getInt(2)!=0;
                 String sql=recording ? "SELECT id,started,updated,active,name,state,entries,NULL FROM recordings WHERE id=?"
@@ -106,10 +155,29 @@ final class InspectorArchivePins {
                     if(!row.moveToFirst()) throw new FileNotFoundException("Archive entry unavailable");
                     Item item=new Item(row);
                     item.pinned=true;
+                    item.pinPosition=pins.getLong(0);
                     result.items.add(item);
                 }
             }
         }
-        return result;
+    }
+
+    // Compare the displayed start second and count across page boundaries without decoding payloads.
+    private void distinguishSnapshots(Page result) {
+        List<Item> requests=new ArrayList<>();
+        for(Item item:result.items) if(item.saved!=null && item.saved.request) requests.add(item);
+        if(requests.isEmpty() || result.total<2) return;
+        String sql="SELECT f.started/1000,f.entries,f.stored FROM saved.home_pins p CROSS JOIN saved.files f "+
+                "WHERE f.id=p.target AND f.section="+InspectorSavedHistory.Section.REQUESTS.code;
+        try(Cursor rows=db.rawQuery(sql,null)) {
+            while(rows.moveToNext()) {
+                long started=rows.getLong(0),stored=rows.getLong(2);
+                int count=rows.getInt(1);
+                for(Item item:requests) if(item.started/1000==started && item.entries==count && item.updated!=stored) {
+                    item.showSavedTime=true;
+                    if(stored/1000==item.updated/1000) item.showMilliseconds=true;
+                }
+            }
+        }
     }
 }

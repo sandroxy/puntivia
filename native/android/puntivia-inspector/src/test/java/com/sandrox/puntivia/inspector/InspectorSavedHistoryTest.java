@@ -83,6 +83,9 @@ public final class InspectorSavedHistoryTest {
             String key;
             try(var store=new InspectorRecordingArchive(file,1024*1024)) {
                 key=store.snapshots.save(old,"old",110,true).id;
+                store.append("trip",List.of(new InspectorRecordingArchive.Event(InspectorRecordingArchive.Kind.OPEN,300,0,null,false),
+                        new InspectorRecordingArchive.Event(InspectorRecordingArchive.Kind.END,301,1,null,false)));
+                store.pins.set("trip",true,true,null);
             }
             try(var db=android.database.sqlite.SQLiteDatabase.openDatabase(file.getPath()+".saved",null,0)) {
                 db.execSQL("CREATE TRIGGER reject_pin BEFORE INSERT ON home_pins BEGIN SELECT RAISE(ABORT,'busy'); END");
@@ -90,7 +93,14 @@ public final class InspectorSavedHistoryTest {
             try(var store=new InspectorRecordingArchive(file,1024*1024)) {
                 assertThrows(android.database.SQLException.class,()->store.snapshots.save(data,"new",111,true));
                 assertEquals(1,store.page(null,"",0,200,0).items.size());
-                assertEquals(key,store.pins.page(0,null).items.get(0).id);
+                var pinned=store.pins.page(0,null).items.get(1);
+                assertEquals(key,pinned.id);
+                assertThrows(android.database.SQLException.class,()->
+                        store.pins.change(pinned,InspectorArchivePins.Change.PROMOTE,null));
+                var after=store.pins.page(0,null);
+                assertEquals("trip",after.items.get(0).id);
+                assertEquals(pinned.pinPosition,after.items.get(1).pinPosition);
+                assertEquals(key,after.items.get(1).id);
                 assertTrue(store.snapshots.save(data,"new").created);
             }
         }
@@ -123,13 +133,13 @@ public final class InspectorSavedHistoryTest {
             assertEquals(5,store.pins.page(0,null).total);
             assertEquals("trip",store.pins.page(0,null).items.get(0).id);
             assertEquals(last,store.pins.page(0,null).items.get(1).id);
-            assertEquals(first,store.pins.page(1,null).items.get(1).id);
+            assertEquals(first,store.pins.page(1,null).items.get(2).id);
             assertEquals(last,store.page(null,"",0,200,0).items.get(0).id);
             store.snapshots.rename(first,"retained");
             source.clear();
         }
         try(InspectorRecordingArchive store=new InspectorRecordingArchive(file,1024*1024)) {
-            assertEquals("retained",store.pins.page(1,null).items.get(1).name);
+            assertEquals("retained",store.pins.page(1,null).items.get(2).name);
             store.snapshots.delete(last);
             store.delete("trip",2,null);
             assertEquals(3,store.pins.page(1,null).total);
@@ -138,6 +148,61 @@ public final class InspectorSavedHistoryTest {
             assertEquals(2,store.pins.page(0,null).total);
             assertEquals(3,store.page(null,"",0,200,0).items.size());
             assertThrows(FileNotFoundException.class,()->store.pins.set("missing",false,true,null));
+        }
+    }
+
+    @Test public void leadStaysVisibleAcrossPagesAndUndoRestoresItsExactSlot() throws Exception {
+        File file=new File(directory.getRoot(),"pins");
+        var promote=InspectorArchivePins.Change.PROMOTE;
+        var unpin=InspectorArchivePins.Change.UNPIN;
+        var restore=InspectorArchivePins.Change.RESTORE;
+        try(var db=new InspectorRecordingArchive(file,1024*1024)) {
+            for(int i=1;i<=50;i++) {
+                String id="walk"+i;
+                db.append(id,List.of(new InspectorRecordingArchive.Event(InspectorRecordingArchive.Kind.OPEN,i,0,null,false),
+                        new InspectorRecordingArchive.Event(InspectorRecordingArchive.Kind.END,i+1,1,null,false)));
+                db.pins.set(id,true,true,null);
+                var tail=db.pins.page(99,null);
+                assertEquals(Math.max(1,i/2),tail.pages);
+                assertEquals(id,tail.items.get(0).id);
+                if(i==1) {
+                    var only=tail.items.get(0);
+                    db.pins.change(only,unpin,null);
+                    assertEquals(0,db.pins.page(0,null).total);
+                    db.pins.change(only,restore,null);
+                    assertEquals(id,db.pins.page(0,null).items.get(0).id);
+                }
+                assertTrue(tail.items.size()<=3);
+            }
+            var tail=db.pins.page(24,null);
+            assertEquals(2,tail.items.size());
+            var first=tail.items.get(0);
+            var last=tail.items.get(1);
+            db.pins.change(last,promote,null);
+            assertThrows(IOException.class,()->db.pins.change(last,unpin,null));
+            var head=db.pins.page(0,null);
+            assertEquals(last.id,head.items.get(0).id);
+            assertEquals(first.id,head.items.get(1).id);
+            assertEquals("walk49",head.items.get(2).id);
+            var slice=db.pins.read(0,null,null,24);
+            assertEquals(25,slice.items.size());
+            var selected=slice.items.get(19);
+            assertEquals(9,db.pins.read(0,null,selected,2).index);
+            db.pins.change(selected,unpin,null);
+            assertEquals("walk31",db.pins.page(9,null).items.get(1).id);
+            db.pins.change(selected,restore,null);
+            assertEquals(selected.id,db.pins.page(9,null).items.get(1).id);
+            var lead=head.items.get(0);
+            db.pins.change(lead,unpin,null);
+            assertEquals(first.id,db.pins.page(0,null).items.get(0).id);
+            db.pins.change(lead,restore,null);
+            db.pins.change(selected,unpin,null);
+            db.delete(selected.id,2,null);
+            assertThrows(FileNotFoundException.class,()->db.pins.change(selected,restore,null));
+        }
+        try(var db=new InspectorRecordingArchive(file,1024*1024)) {
+            assertEquals("walk1",db.pins.page(0,null).items.get(0).id);
+            assertEquals(49,db.pins.page(0,null).total);
         }
     }
 

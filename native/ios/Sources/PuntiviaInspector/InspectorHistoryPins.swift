@@ -83,25 +83,47 @@ import SwiftUI
     @State private var opening: UUID?
     @State private var failure: String?
     @State private var loading = false
+    @State private var retryIndex = 0
+    @State private var retryAnchor: Archive.Item?
+    @State private var retryOpen: Archive.Item?
+    @State private var managing = false
+    @State private var promoted = false
+    @State private var changedInSheet = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing:0) {
             if let page, !page.items.isEmpty {
                 InspectorPinnedStrip(t:screen.t,page:page,previews:previews,expanded:expanded,
-                    opening:opening,loading:loading,open:open,toggle:toggle,jump:{ load($0) })
+                    opening:opening,loading:loading,open:open,toggle:toggle,jump:{ load($0) },
+                    organize:{ promoted = false; changedInSheet = false; managing = true })
                     .padding(.bottom,12)
             }
             if let failure {
-                Button { load(page?.index ?? 0) } label: {
-                    Label(failure,systemImage:"arrow.clockwise")
+                Button {
+                    if let item = retryOpen { open(item) }
+                    else { load(retryIndex,anchor:retryAnchor) }
+                } label: {
+                    Label(failure+" · "+screen.t("retry"),systemImage:"arrow.clockwise")
                         .font(InspectorToolComponents.font(13)).foregroundColor(Color(uiColor:.pvBad))
                         .frame(minHeight:44)
-                }.buttonStyle(InspectorPressStyle())
+                }.buttonStyle(InspectorPressStyle()).disabled(loading || opening != nil)
+                    .accessibilityIdentifier("puntivia.historyPinsRetry")
             }
         }
-        .onAppear { load(page?.index ?? 0) }
-        .onChange(of:recording.revision) { _ in load(page?.index ?? 0) }
+        .sheet(isPresented:$managing,onDismiss:{
+            if changedInSheet && !loading && failure != nil { refresh() }
+            if let page, page.total < 2 { expanded = false }
+            promoted = false
+        }) {
+            InspectorPinOrganizer(screen:screen,start:page?.index ?? 0,
+                                  promoted:{ promoted = true },close:{ managing = false })
+        }
+        .onAppear { if !managing { refresh() } }
+        .onChange(of:recording.revision) { _ in
+            if managing { changedInSheet = true }
+            if managing && promoted { load(0) } else { refresh() }
+        }
         .onDisappear { token = UUID(); opening = nil; loading = false }
     }
 
@@ -111,18 +133,19 @@ import SwiftUI
         if !expanded, page?.index != 0 { load(0) }
     }
 
-    private func load(_ index: Int) {
+    private func refresh() {
+        let index = expanded ? page?.index ?? 0 : 0
+        load(index,anchor:index > 0 ? page?.items.dropFirst().first : nil)
+    }
+
+    private func load(_ index: Int,anchor:Archive.Item? = nil) {
         guard screen.owner.runtime.hasConsent, opening == nil else { return }
         let key = UUID(), active = recording.protectedID
         token = key
         loading = true
         recording.access({ db -> (Archive.PinnedPage,[UUID:InspectorRecordingPreview]) in
-            let result = try db.pins(page:index,excluding:active)
-            var marks = [UUID:InspectorRecordingPreview]()
-            for item in result.items where item.saved == nil {
-                marks[item.id] = try db.cachedPreview(item)
-            }
-            return (result,marks)
+            let result = try db.pins(page:index,excluding:active,anchor:anchor)
+            return (result,try db.pinPreviews(result))
         }) { [weak screen] result in
             guard let screen, key == token, screen.owner.runtime.hasConsent else { return }
             loading = false
@@ -130,9 +153,15 @@ import SwiftUI
             case .success(let (fresh,marks)):
                 page = fresh
                 previews = marks
-                if fresh.total < 2 { expanded = false }
+                if fresh.total < 2 && !managing { expanded = false }
                 failure = nil
-            case .failure(let error): failure = error.localizedDescription
+                retryOpen = nil
+                retryAnchor = nil
+            case .failure(let error):
+                retryIndex = index
+                retryAnchor = anchor
+                retryOpen = nil
+                failure = screen.t("archive_pins_load")+" · "+error.localizedDescription
             }
         }
     }
@@ -144,7 +173,8 @@ import SwiftUI
         opening = item.id
         screen.openArchive(item,valid:{ token == key }) { error in
             opening = nil
-            failure = error?.localizedDescription
+            retryOpen = error == nil ? nil:item
+            failure = error.map { screen.t("archive_pin_open")+" · "+$0.localizedDescription }
         }
     }
 }
@@ -237,6 +267,7 @@ import SwiftUI
     let open: (Item) -> Void
     let toggle: () -> Void
     let jump: (Int) -> Void
+    var organize: () -> Void = {}
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -248,7 +279,10 @@ import SwiftUI
                     if page.total > 1 {
                         InspectorPinDisclosure(t:t,total:page.total,expanded:expanded,toggle:toggle).fixedSize()
                     }
-                }.padding(.trailing,page.total > 1 ? 9:0).zIndex(1)
+                }.fixedSize(horizontal:false,vertical:true)
+                 .padding(.trailing,page.total > 1 ? 9:0)
+                 .background(UI.color(.pvEtch).opacity(expanded ? 0.065:0))
+                 .zIndex(1)
             }
             if expanded {
                 ForEach(Array(page.items.dropFirst().enumerated()),id:\.element.id) { i,item in
@@ -259,10 +293,8 @@ import SwiftUI
                         .asymmetric(insertion:.offset(y:-12).combined(with:.opacity)
                             .animation(.easeOut(duration:0.22).delay(Double(i)*0.06+0.04)),removal:.opacity))
                 }
-                if page.pages > 1 {
-                    InspectorPagination(t:t,page:page.index,pages:page.pages,loading:loading,id:"pins",jump:jump)
-                        .padding(.horizontal,10)
-                }
+                UI.separator(inset:0).padding(.horizontal,14)
+                footer.padding(.horizontal,10).padding(.vertical,6)
             }
         }.background(shape.fill(LinearGradient(colors:[Color(uiColor:.themed(0xF6F1E4,0x39382F)),
             Color(uiColor:.themed(0xEFF3EA,0x213234))],startPoint:.trailing,endPoint:.leading)))
@@ -271,35 +303,84 @@ import SwiftUI
             .accessibilityIdentifier("puntivia.historyPins")
     }
 
+    private var organizeButton: some View {
+        Button(action:organize) {
+            Text(t("archive_organize")).font(UI.font(14,.semibold))
+                .padding(.horizontal,14).frame(minHeight:44)
+                .modifier(InspectorButtonSurface(radius:22,elevation:.onFace))
+        }.buttonStyle(InspectorPressStyle()).fixedSize()
+            .accessibilityIdentifier("puntivia.organizePins")
+            .accessibilityLabel(t("archive_organizer")).disabled(loading || opening != nil)
+    }
+
+    private var pagination: some View {
+        InspectorPagination(t:t,page:page.index,pages:page.pages,loading:loading,id:"pins",jump:jump)
+    }
+
+    @ViewBuilder private var footer: some View {
+        if page.pages == 1 {
+            Button(action:organize) {
+                Text(t("archive_sort_pins")).font(UI.font(14,.semibold)).foregroundColor(UI.color(.pvEtch))
+                    .frame(maxWidth:.infinity,minHeight:44).background(UI.color(.pvEtch).opacity(0.085),
+                        in:RoundedRectangle(cornerRadius:11,style:.continuous))
+            }.buttonStyle(InspectorPressStyle()).accessibilityIdentifier("puntivia.organizePins")
+                .accessibilityLabel(t("archive_organizer")).disabled(loading || opening != nil)
+        } else if #available(iOS 16,*) {
+            ViewThatFits(in:.horizontal) {
+                HStack(spacing:10) {
+                    pagination.fixedSize(horizontal:true,vertical:false)
+                    Spacer(minLength:0)
+                    organizeButton
+                }
+                VStack(alignment:.trailing,spacing:6) { pagination; organizeButton }
+            }
+        } else { VStack(alignment:.trailing,spacing:6) { pagination; organizeButton } }
+    }
+
     private func row(_ item: Item,index: Int) -> some View {
-        let summary = item.saved
-        let title = item.name ?? summary?.caption(t) ?? t("archive_recordings")
-        let preview = previews[item.id]
         let solo = page.total == 1
         return Button { open(item) } label: {
             HStack(spacing:9) {
-                Group {
-                    if let summary {
-                        if summary.marks != nil && summary.count > 0 {
-                            ArchiveMark(summary:summary,t:t).frame(width:80,height:72).scaleEffect(0.60)
-                        } else { ArchiveMark(summary:summary,t:t,compact:true) }
-                    } else if let preview {
-                        InspectorRecordingMarks(preview:preview)
-                    } else { Image(systemName:"clock.arrow.circlepath").font(.system(size:19)).foregroundColor(UI.color(.pvSub)) }
-                }.frame(width:48,height:44).accessibilityHidden(true)
-                VStack(alignment:.leading,spacing:4) {
-                    Text(title).font(UI.font(16,.semibold)).foregroundColor(UI.color(.pvInk))
-                        .lineLimit(2).fixedSize(horizontal:false,vertical:true)
-                    metadata(item,preview).font(UI.font(12,.medium)).monospacedDigit()
-                        .foregroundColor(UI.color(.pvSub)).fixedSize(horizontal:false,vertical:true)
-                }.frame(maxWidth:.infinity,alignment:.leading)
+                InspectorPinSummary(t:t,item:item,preview:previews[item.id])
                 if opening == item.id { ProgressView() }
                 else if solo { InspectorPinSymbol(t:t).padding(.horizontal,9) }
                 else if index > 0 { Image(systemName:"chevron.right").font(.system(size:12,weight:.medium))
                     .foregroundColor(UI.color(.pvSub)).padding(.trailing,8) }
             }.multilineTextAlignment(.leading).padding(.vertical,8).padding(.horizontal,10)
                 .frame(minHeight:64).contentShape(Rectangle())
-        }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.historyPin."+String(index))
+        }.buttonStyle(InspectorRowStyle()).fixedSize(horizontal:false,vertical:true)
+            .accessibilityIdentifier("puntivia.historyPin."+String(index))
+    }
+
+}
+
+@MainActor struct InspectorPinSummary: View {
+    typealias UI = InspectorToolComponents
+    typealias Item = InspectorRecordingArchive.Item
+    let t: InspectorText
+    let item: Item
+    let preview: InspectorRecordingPreview?
+
+    var body: some View {
+        let summary = item.saved
+        let title = item.name ?? summary?.caption(t) ?? t("archive_recordings")
+        HStack(spacing:9) {
+            Group {
+                if let summary {
+                    if summary.marks != nil && summary.count > 0 {
+                        ArchiveMark(summary:summary,t:t).frame(width:80,height:72).scaleEffect(0.60)
+                    } else { ArchiveMark(summary:summary,t:t,compact:true) }
+                } else if let preview {
+                    InspectorRecordingMarks(preview:preview)
+                } else { Image(systemName:"clock.arrow.circlepath").font(.system(size:19)).foregroundColor(UI.color(.pvSub)) }
+            }.frame(width:48,height:44).accessibilityHidden(true)
+            VStack(alignment:.leading,spacing:4) {
+                Text(title).font(UI.font(16,.semibold)).foregroundColor(UI.color(.pvInk))
+                    .lineLimit(2).fixedSize(horizontal:false,vertical:true)
+                metadata(item,preview).font(UI.font(12,.medium)).monospacedDigit()
+                    .foregroundColor(UI.color(.pvSub)).fixedSize(horizontal:false,vertical:true)
+            }.frame(maxWidth:.infinity,alignment:.leading)
+        }.multilineTextAlignment(.leading)
     }
 
     @ViewBuilder private func metadata(_ item: Item,_ preview: InspectorRecordingPreview?) -> some View {
@@ -323,12 +404,8 @@ import SwiftUI
     }
 
     private func snapshotStamp(_ item: Item) -> String? {
-        guard let s = item.saved, s.request else { return nil }
-        let peers = page.items.filter {
-            $0.id != item.id && $0.started == item.started && $0.saved?.request == true && $0.saved?.count == s.count
-        }
-        guard !peers.isEmpty else { return nil }
-        let precise = peers.contains { $0.updated != item.updated && $0.updated/1000 == item.updated/1000 }
+        guard item.showSavedTime else { return nil }
+        let precise = item.showMilliseconds
         let sameDay = InspectorHistoryActivity.midnight(item.started) == InspectorHistoryActivity.midnight(item.updated)
         return InspectorHistoryActivity.date(item.updated,(sameDay ? "":"MM/dd ")+(precise ? "HH:mm:ss.SSS":"HH:mm:ss"))
     }

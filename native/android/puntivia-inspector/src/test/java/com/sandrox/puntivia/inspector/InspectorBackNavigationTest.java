@@ -105,6 +105,67 @@ public final class InspectorBackNavigationTest {
         }
     }
 
+    @Test
+    @Config(instrumentedPackages={"com.baidu.location.LocationClientOption","com.baidu.location.LocationClient"})
+    public void editingPinsFromTheLastPageKeepsUndoInsideTheSameSheet() throws Exception {
+        try(var lifecycle=Robolectric.buildActivity(Embedded.class).create()) {
+            Embedded host=lifecycle.get();
+            host.runtime.setConsent(true);
+            try {
+                host.recording.access(db->{
+                    for(int i=1;i<=50;i++) {
+                        String id="walk"+i;
+                        db.append(id,java.util.List.of(
+                                new InspectorRecordingArchive.Event(InspectorRecordingArchive.Kind.OPEN,i,0,null,false),
+                                new InspectorRecordingArchive.Event(InspectorRecordingArchive.Kind.END,i+1,1,null,false)));
+                        db.rename(id,id);
+                        db.pins.set(id,true,true,null);
+                    }
+                    return true;
+                },(ok,error)->assertNull(error));
+                var manager=new InspectorPinOrganizer(host,host.ui,24,()->{},()->{});
+                manager.show();
+                var dialog=org.robolectric.shadows.ShadowDialog.getLatestDialog();
+                var sheet=dialog.getWindow().getDecorView();
+                awaitPin(()->sheet.findViewWithTag("puntivia.pinsBefore")!=null);
+                assertTrue(hasTitle(sheet,"pinOptions.11","walk1"));
+                sheet.findViewWithTag("puntivia.pinOptions.11").performClick();
+                sheet.findViewWithTag("puntivia.pinPromote").performClick();
+                awaitPin(()->hasTitle(sheet,"pinOptions.0","walk1"));
+                assertTrue(hasTitle(sheet,"pinOptions.1","walk50"));
+                sheet.findViewWithTag("puntivia.pinOptions.0").performClick();
+                assertNull(sheet.findViewWithTag("puntivia.pinPromote"));
+                sheet.findViewWithTag("puntivia.pinRemove").performClick();
+                awaitPin(()->sheet.findViewWithTag("puntivia.pinUndo")!=null);
+                assertTrue(hasTitle(sheet,"pinOptions.0","walk50"));
+                sheet.findViewWithTag("puntivia.pinUndo").performClick();
+                awaitPin(()->hasTitle(sheet,"pinOptions.0","walk1"));
+                assertNull(sheet.findViewWithTag("puntivia.pinUndo"));
+                assertTrue(hasTitle(sheet,"pinOptions.1","walk50"));
+                dialog.dismiss();
+            } finally { host.runtime.setConsent(false); }
+        }
+    }
+
+    private static boolean hasTitle(android.view.View sheet,String row,String name) {
+        android.view.View item=sheet.findViewWithTag("puntivia."+row);
+        if(item==null) return false;
+        var matches=new java.util.ArrayList<android.view.View>();
+        item.findViewsWithText(matches,name,android.view.View.FIND_VIEWS_WITH_TEXT);
+        for(var match:matches) if(match instanceof android.widget.TextView
+                && name.contentEquals(((android.widget.TextView)match).getText())) return true;
+        return false;
+    }
+
+    private static void awaitPin(java.util.function.BooleanSupplier ready) throws InterruptedException {
+        for(int i=0;i<500;i++) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper();
+            if(ready.getAsBoolean()) return;
+            Thread.sleep(10);
+        }
+        fail("Archive worker did not deliver the updated pin list");
+    }
+
     @Test public void mapChildrenAndOtherTabsReturnToMapBeforeSystemExit() {
         Back back;
         try (var lifecycle = Robolectric.buildActivity(Standalone.class).create()) {

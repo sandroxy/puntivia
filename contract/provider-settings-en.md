@@ -42,7 +42,9 @@ Standalone history uses the app's no-backup directory and a serial worker. Reten
 
 A pin refers to one saved item. Pinning is off by default when saving. If you turn it on, the save and the pin succeed or roll back together. Saving identical content reuses the existing item and preserves any pin. A new snapshot of the same request needs its own pin.
 
-History shows the most recently pinned item first. Expand the list to browse up to three items per page. History filters and reading modes have no effect on pins. Opening, renaming or pinning the same item again leaves its order unchanged. Unpinning removes only the shortcut. Deleting the item removes its shortcut as well. The standalone app keeps pins on the device. An embedded Inspector keeps them for the current session only.
+History shows the first pin when the list is collapsed. When expanded, that item stays visible on every page alongside up to two other pins. New pins go to the top. **Move to top** puts an existing pin there and preserves the relative order of the others. Opening, renaming or pinning the same item again leaves the order unchanged. History filters and reading modes do not affect pins. Changing pin order leaves the archive list unchanged.
+
+Unpinning removes only the shortcut. In **Manage pins**, you can briefly undo the last removal to put the item back in its original position. Undo expires after a short time or when you change another pin or leave the panel. You can still pin the item again from the archive. Deleting an archived item removes its shortcut as well. The standalone app keeps pins on the device. An embedded Inspector keeps them for the current session only.
 
 Search reads archive summaries only. It matches names, default titles, original dates and times, sources, reasons for skipped reports and error codes. A request’s source describes its last accepted report in the summary. Renaming changes only the display name. Clear the name to restore the default title.
 

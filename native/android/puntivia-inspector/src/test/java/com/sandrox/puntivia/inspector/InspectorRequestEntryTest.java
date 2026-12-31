@@ -138,7 +138,7 @@ public final class InspectorRequestEntryTest {
             var db=new InspectorHistoryDatabase(null);
             var archive=new InspectorRecordingArchive(null,1024*1024)) {
             for(int i=0;i<4;i++) {
-                boolean request=i>=2;
+                boolean request=i==0 || i==3;
                 var report=new InspectorHistoryDatabase.Record("r"+i,1000,request ? "failed":"sampleOutOfOrder",
                         request ? Map.of("recordKind","request","profile","single","callbackCount","0","nativeCode","506")
                                 : Map.of("accuracyMeters","118.5"),Map.of(),Map.of());
@@ -152,6 +152,10 @@ public final class InspectorRequestEntryTest {
             }
             Host host=lifecycle.get();
             var page=archive.pins.page(0,null);
+            var older=archive.pins.page(1,null).items.get(1);
+            assertTrue(page.items.get(0).showSavedTime && page.items.get(0).showMilliseconds);
+            assertTrue(older.showSavedTime && older.showMilliseconds);
+            assertFalse(page.items.get(0).id.equals(older.id));
             assertEquals(4,page.total);
             for(Locale language:new Locale[]{Locale.US,Locale.SIMPLIFIED_CHINESE}) for(boolean dark:new boolean[]{false,true}) {
                 Configuration traits=new Configuration(host.getResources().getConfiguration());

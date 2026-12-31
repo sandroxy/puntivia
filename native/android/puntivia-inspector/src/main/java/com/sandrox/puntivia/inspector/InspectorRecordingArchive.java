@@ -128,6 +128,8 @@ final class InspectorRecordingArchive implements AutoCloseable {
         final String id;
         String name, match;
         boolean pinned;
+        long pinPosition;
+        boolean showSavedTime, showMilliseconds;
         final long started, updated, active;
         final int entries;
         final Kind kind;
