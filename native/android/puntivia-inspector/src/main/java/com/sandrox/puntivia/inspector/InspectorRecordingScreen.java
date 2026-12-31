@@ -42,6 +42,22 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         open(host,camera,following,host.recording);
     }
 
+    // A home shortcut borrows this map without adding the summary to the back stack.
+    boolean directReading;
+    private boolean openingReading;
+
+    static void openShortcut(PuntiviaInspectorActivity host,InspectorPinDestination source,InspectorReviewMark.Position position) {
+        InspectorRecording model=host.recording.snapshot(source.item,source.capture);
+        open(host,null,false,model);
+        InspectorRecordingScreen screen=host.recordingScreen;
+        if(screen==null || screen.recording!=model) return;
+        screen.directReading=true;
+        screen.openingReading=true;
+        if(source.intervals==null) screen.presentReview(source.track,null,position);
+        else screen.openInterval(source.intervals.data,source.index,source.track,position);
+        screen.openingReading=false;
+    }
+
     private InspectorRecordingTransition expansion;
     static void openFromMap(PuntiviaInspectorActivity host,InspectorRecordingReturn source) {
         open(host,null,true,host.recording,source);
@@ -520,7 +536,11 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         InspectorBackgroundDetail showing = periods;
         sheet.onDismiss(() -> {
             showing.close();
-            if (periods == showing) { periods = null; sheet = null; }
+            if (periods == showing) {
+                periods = null;
+                sheet = null;
+                if(directReading && returnPeriod==null && host.trackPlayer==null && isShowing()) dismiss();
+            }
         });
     }
 
@@ -655,11 +675,13 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
     }
 
     void transition(LinearLayout next,ScrollView destination,InspectorTrackRuler ruler,long received) {
+        if(openingReading) { frame.setVisibility(View.INVISIBLE); return; }
         handoff=new InspectorReviewTransition(u,this,next);
         handoff.begin(panel,destination,scale,ruler,received);
     }
 
     void returnToSummary() {
+        if(directReading) { dismiss(); return; }
         if (handoff!=null) handoff.finish();
         handoff=null;
         controls(frame);

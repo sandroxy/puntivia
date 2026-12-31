@@ -107,7 +107,10 @@ final class InspectorSavedHistoryTests: XCTestCase {
         }
         var connection: OpaquePointer?
         XCTAssertEqual(sqlite3_open(file.appendingPathExtension("saved").path,&connection),SQLITE_OK)
-        let sql = "CREATE TRIGGER reject_pin BEFORE INSERT ON home_pins BEGIN SELECT RAISE(ABORT,'busy'); END"
+        let sql = """
+            CREATE TRIGGER reject_pin BEFORE INSERT ON home_pins BEGIN SELECT RAISE(ABORT,'busy'); END;
+            CREATE TRIGGER reject_move BEFORE UPDATE OF position ON home_pins BEGIN SELECT RAISE(ABORT,'busy'); END;
+            """
         XCTAssertEqual(sqlite3_exec(connection,sql,nil,nil,nil),SQLITE_OK)
         XCTAssertEqual(sqlite3_close(connection),SQLITE_OK)
         let store = try InspectorRecordingArchive(url:file)
@@ -330,6 +333,19 @@ final class InspectorSavedHistoryTests: XCTestCase {
             let otherPair = try XCTUnwrap(InspectorReviewMark.analysis(focus))
             XCTAssertTrue(otherPair.matches(pair))
             try db.editMark(other,otherPair,replacing:nil,name:"later",protecting:nil)
+            let jump = InspectorPinFocus.make(pair,pair.resolve(in:track))
+            XCTAssertThrowsError(try db.choose(other,previous:db.selection(other),next:jump,protecting:nil))
+            XCTAssertFalse(try db.pinned(other.id,recording:false))
+            try db.choose(target,previous:db.selection(target),next:jump,protecting:nil)
+            let first = try XCTUnwrap(db.pins(page:0,excluding:nil).items.first)
+            XCTAssertEqual(first.shortcut?.mark.name,"gap")
+            XCTAssertEqual(Double(jump.preview),focus.pair?.meters)
+            XCTAssertEqual(try InspectorPinDestination(db,item:first)?.start?.focus?.displayedPair?.end,23)
+            try db.choose(target,previous:db.selection(target),next:.make(clock,clock.resolve(in:track)),protecting:nil)
+            XCTAssertNil(try InspectorPinDestination(db,item:first))
+            let fresh = try XCTUnwrap(db.pins(page:0,excluding:nil).items.first)
+            XCTAssertEqual(first.pinPosition,fresh.pinPosition)
+            XCTAssertEqual(try InspectorPinDestination(db,item:fresh)?.start?.focus?.clock,.received)
             try db.deleteSaved(other.id)
             XCTAssertTrue(try db.marks(other).isEmpty)
             try db.setPin(target.id,recording:false,pinned:false,protecting:nil)

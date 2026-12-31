@@ -89,6 +89,7 @@ public final class InspectorSavedHistoryTest {
             }
             try(var db=android.database.sqlite.SQLiteDatabase.openDatabase(file.getPath()+".saved",null,0)) {
                 db.execSQL("CREATE TRIGGER reject_pin BEFORE INSERT ON home_pins BEGIN SELECT RAISE(ABORT,'busy'); END");
+                db.execSQL("CREATE TRIGGER reject_move BEFORE UPDATE OF position ON home_pins BEGIN SELECT RAISE(ABORT,'busy'); END");
             }
             try(var store=new InspectorRecordingArchive(file,1024*1024)) {
                 assertThrows(android.database.SQLException.class,()->store.snapshots.save(data,"new",111,true));
@@ -336,6 +337,19 @@ public final class InspectorSavedHistoryTest {
             var otherPair=InspectorReviewMark.analysis(focus);
             assertTrue(otherPair.matches(pair));
             db.marks.edit(other,otherPair,null,"later",null);
+            var jump=InspectorPinFocus.from(pair,pair.resolve(track));
+            assertThrows(IOException.class,()->db.pins.choose(other,db.pins.selection(other),jump,null));
+            assertFalse(db.pins.pinned(other.id,false));
+            db.pins.choose(target,db.pins.selection(target),jump,null);
+            var first=db.pins.page(0,null).items.get(0);
+            assertEquals("gap",first.shortcut.mark.name);
+            assertEquals(focus.pair().meters,Double.parseDouble(first.shortcut.preview),0);
+            assertEquals(23,InspectorPinDestination.read(db,first).start.focus.displayedPair().end);
+            db.pins.choose(target,db.pins.selection(target),InspectorPinFocus.from(clock,clock.resolve(track)),null);
+            assertNull(InspectorPinDestination.read(db,first));
+            var fresh=db.pins.page(0,null).items.get(0);
+            assertEquals(first.pinPosition,fresh.pinPosition);
+            assertEquals(InspectorTrackIntervals.Clock.RECEIVED,InspectorPinDestination.read(db,fresh).start.focus.clock);
             db.snapshots.delete(other.id);
             assertTrue(db.marks.read(other).isEmpty());
             db.pins.set(target.id,false,false,null);

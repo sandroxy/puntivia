@@ -151,17 +151,30 @@ final class InspectorAtlasLayoutTests: XCTestCase {
         let archive = try InspectorRecordingArchive(url:nil)
         for i in 0..<4 {
             let request = i == 0 || i == 3
-            let fields = request ? ["recordKind":"request","profile":"single","callbackCount":"0","nativeCode":"506"]
+            let fields = request ? ["recordKind":"request","profile":"watch","callbackCount":"2","session":"s\(i)"]
                                  : ["accuracyMeters":"118.5"]
-            let report = InspectorHistoryRecord(id:"r\(i)",receivedAtMs:1000,outcome:request ? "failed":"sampleOutOfOrder",
+            let report = InspectorHistoryRecord(id:"r\(i)",receivedAtMs:1000,outcome:request ? "stopped":"sampleOutOfOrder",
                                                 fields:fields,arguments:[:],actual:[:])
-            if request { try history.saveRequests([report],events:[],now:1100) }
-            else { try history.append(report,now:1100) }
-            let view = request ? try history.evidence(report,link:.init(.init()),now:1100)[0] : nil
-            let batch = try history.collect(.init(report,evidence:view,interrupted:false),now:1100)
-            _ = try archive.save(batch,name:request ? "Site A":"Walk",stored:1120+Int64(i),pin:true)
+            if request {
+                try history.saveRequests([report],events:[],now:10000)
+                for n in 1...2 {
+                    let clock: Int64 = n == 1 ? 1100 : 9100
+                    let data = ["session":"s\(i)","requestIDs":report.id,"attempt":"1","sequence":String(n),
+                                "sampledAtMs":String(clock),"latitude":"31","longitude":"121.00\(n)","coordinateSystem":"wgs84"]
+                    try history.append(InspectorHistoryRecord(id:"p\(i)-\(n)",receivedAtMs:clock,outcome:"fixAccepted",
+                                                             fields:data,arguments:[:],actual:[:]),now:10000)
+                }
+            } else { try history.append(report,now:10000) }
+            let view = request ? try history.evidence(report,link:.init(.init()),now:10000)[0] : nil
+            let batch = try history.collect(.init(report,evidence:view,interrupted:false),now:10000)
+            _ = try archive.save(batch,name:request ? "Site A":"Walk",stored:10020+Int64(i),pin:true)
         }
-        let page = try archive.pins(page:0,excluding:nil)
+        let pinned = try archive.pins(page:0,excluding:nil)
+        var items = pinned.items
+        let mark = InspectorReviewMark(id:UUID(),reading:.received,first:1,last:2,
+            startID:"p3-1",endID:"p3-2",frame:nil,name:"Long pause near the entrance to the underground station")
+        items[0].shortcut = InspectorPinFocus(mark:mark,preview:"8000")
+        let page = InspectorRecordingArchive.PinnedPage(items:items,total:pinned.total,index:pinned.index)
         let last = try archive.pins(page:1,excluding:nil)
         XCTAssertTrue(page.items[0].showSavedTime && page.items[0].showMilliseconds)
         XCTAssertTrue(last.items[1].showSavedTime && last.items[1].showMilliseconds)
@@ -171,10 +184,10 @@ final class InspectorAtlasLayoutTests: XCTestCase {
             let t = InspectorText(locale:Locale(identifier:language))
             let view = VStack(spacing:12) {
                 InspectorPinnedStrip(t:t,page:.init(items:[page.items[2]],total:1,index:0),previews:[:],
-                    expanded:false,open:{ _ in },toggle:{},jump:{ _ in })
+                    expanded:false,open:{ _ in },follow:{ _ in },toggle:{},jump:{ _ in })
                 ForEach([false,true],id:\.self) { expanded in
                     InspectorPinnedStrip(t:t,page:page,previews:[:],expanded:expanded,
-                        open:{ _ in },toggle:{},jump:{ _ in })
+                        open:{ _ in },follow:{ _ in },toggle:{},jump:{ _ in })
                 }
             }
             let list = InspectorPinList(t:t,page:page,previews:[:],selection:page.items[2].id,lifted:nil,

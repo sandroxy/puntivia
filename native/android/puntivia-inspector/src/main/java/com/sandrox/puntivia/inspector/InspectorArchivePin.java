@@ -52,7 +52,14 @@ final class InspectorArchivePin {
         button.setTag("puntivia.archivePin");
         button.setOnClickListener(v->update(state==null ? null : !state));
         render();
-        update(null);
+        button.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            final Runnable refresh=()->{ if(button.isEnabled()) update(null); };
+            @Override public void onViewAttachedToWindow(View v) {
+                host.recording.libraryReaders.add(refresh);
+                refresh.run();
+            }
+            @Override public void onViewDetachedFromWindow(View v) { host.recording.libraryReaders.remove(refresh); }
+        });
     }
 
     private void render() {

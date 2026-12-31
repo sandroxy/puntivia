@@ -1,3 +1,4 @@
+import SQLite3
 import XCTest
 
 @testable import PuntiviaInspector
@@ -393,6 +394,110 @@ final class InspectorRecordingArchiveTests: XCTestCase {
         }
         events += [Event(.returnForeground,17250,16750),Event(.end,17500,17000)]
         try db.append(id,events)
+    }
+
+    func testShortcutRestoresOneReadingWithoutReorderingOrApplyingATrial() throws {
+        let id = UUID(), target = InspectorReviewMark.Target(id:id,recording:true)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(id.uuidString)
+        try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+        defer { try? FileManager.default.removeItem(at:folder) }
+        let file = folder.appendingPathComponent("shortcut.sqlite")
+        do {
+            let db = try InspectorRecordingArchive(url:file)
+            try Self.appendCurve(db,id)
+            let capture = try db.read(id), track = try capture.review(db)
+            let trial = try XCTUnwrap(InspectorTrial.mark(try InspectorTrackProcessing(track,rules:.init(speed:"30")),nil,6))
+            try db.editMark(target,trial,replacing:nil,name:"jump",protecting:nil)
+            let old = try db.selection(target), choice = InspectorPinFocus.make(trial,trial.resolve(in:track))
+            XCTAssertThrowsError(try db.choose(target,previous:old,next:choice,protecting:id))
+            try db.choose(target,previous:old,next:choice,protecting:nil)
+            XCTAssertThrowsError(try db.choose(target,previous:old,next:nil,protecting:nil))
+            let pin = try XCTUnwrap(db.pins(page:0,excluding:nil).items.first)
+            XCTAssertNil(try XCTUnwrap(InspectorPinDestination(db,item:pin)).start?.calculation)
+            let local = try capture.review(db,period:capture.distribution(db).periods[1])
+            let replay = try XCTUnwrap(InspectorReviewMark.replay(local,at:1,frame:nil))
+            try db.editMark(target,replay,replacing:nil,name:"local",protecting:nil)
+            try db.choose(target,previous:db.selection(target),next:.make(replay,replay.resolve(in:local)),protecting:nil)
+            XCTAssertThrowsError(try db.changePin(pin,.unpin,protecting:nil))
+            let current = try XCTUnwrap(db.pins(page:0,excluding:nil).items.first)
+            try db.changePin(current,.promote,protecting:nil)
+            XCTAssertEqual(try db.selection(target).focus?.mark.id,replay.id)
+        }
+        let db = try InspectorRecordingArchive(url:file)
+        let pin = try XCTUnwrap(db.pins(page:0,excluding:nil).items.first)
+        let dest = try XCTUnwrap(InspectorPinDestination(db,item:pin))
+        XCTAssertEqual(dest.intervals?.index(dest.mark),1)
+        XCTAssertEqual(dest.start?.point,1)
+        try db.changePin(pin,.unpin,protecting:nil)
+        XCTAssertNil(try InspectorPinDestination(db,item:pin))
+        try db.changePin(pin,.restore,protecting:nil)
+        try db.editMark(target,dest.mark,replacing:dest.mark,name:"new",protecting:nil)
+        let renamed = try XCTUnwrap(db.selection(target).focus?.mark)
+        XCTAssertEqual(renamed.name,"new")
+        try db.changePin(pin,.unpin,protecting:nil)
+        try db.editMark(target,renamed,replacing:renamed,name:nil,protecting:nil)
+        try db.changePin(pin,.restore,protecting:nil)
+        XCTAssertNil(try db.selection(target).focus)
+        let remaining = try XCTUnwrap(db.marks(target).first)
+        let track = try db.read(id).review(db)
+        try db.choose(target,previous:db.selection(target),next:.make(remaining,remaining.resolve(in:track)),protecting:nil)
+        try db.editMark(target,remaining,replacing:remaining,name:nil,protecting:nil)
+        XCTAssertTrue(try db.pinned(id,recording:true))
+        XCTAssertNil(try db.selection(target).focus)
+    }
+
+    func testFailedShortcutWritesPreserveThePinAndMissingMarksKeepTheArchiveAccessible() throws {
+        let id = UUID(), target = InspectorReviewMark.Target(id:id,recording:true)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(id.uuidString)
+        try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+        defer { try? FileManager.default.removeItem(at:folder) }
+        let file = folder.appendingPathComponent("links.sqlite")
+        func run(_ sql: String) throws {
+            var connection: OpaquePointer?
+            XCTAssertEqual(sqlite3_open(file.path,&connection),SQLITE_OK)
+            let db = try XCTUnwrap(connection)
+            defer { XCTAssertEqual(sqlite3_close(db),SQLITE_OK) }
+            XCTAssertEqual(sqlite3_exec(db,sql,nil,nil,nil),SQLITE_OK)
+        }
+        let first, other: InspectorPinFocus
+        do {
+            let db = try InspectorRecordingArchive(url:file)
+            try Self.appendCurve(db,id)
+            let track = try db.read(id).review(db)
+            let a = try XCTUnwrap(InspectorReviewMark.replay(track,at:1,frame:nil))
+            let b = try XCTUnwrap(InspectorReviewMark.replay(track,at:2,frame:nil))
+            try db.editMark(target,a,replacing:nil,name:"first",protecting:nil)
+            try db.editMark(target,b,replacing:nil,name:"other",protecting:nil)
+            first = .make(a,a.resolve(in:track))
+            other = .make(b,b.resolve(in:track))
+            try db.choose(target,previous:db.selection(target),next:first,protecting:nil)
+        }
+        try run("CREATE TRIGGER reject_link BEFORE INSERT ON pin_focus BEGIN SELECT RAISE(ABORT,'busy'); END")
+        do {
+            let db = try InspectorRecordingArchive(url:file)
+            let old = try db.selection(target)
+            XCTAssertThrowsError(try db.choose(target,previous:old,next:other,protecting:nil))
+            XCTAssertEqual(try db.selection(target).focus?.mark.id,first.mark.id)
+            try db.setPin(id,recording:true,pinned:false,protecting:nil)
+            let plain = try db.selection(target)
+            XCTAssertThrowsError(try db.choose(target,previous:plain,next:first,protecting:nil))
+            XCTAssertFalse(try db.selection(target).pinned)
+        }
+        try run("DROP TRIGGER reject_link")
+        let previous: InspectorRecordingArchive.Item
+        do {
+            let db = try InspectorRecordingArchive(url:file)
+            try db.choose(target,previous:db.selection(target),next:first,protecting:nil)
+            previous = try XCTUnwrap(db.pins(page:0,excluding:nil).items.first)
+        }
+        try run("DELETE FROM review_marks WHERE id='\(first.mark.id.uuidString)'")
+        let db = try InspectorRecordingArchive(url:file)
+        XCTAssertNil(try InspectorPinDestination(db,item:previous))
+        let pin = try XCTUnwrap(db.pins(page:0,excluding:nil).items.first)
+        XCTAssertNil(pin.shortcut)
+        XCTAssertEqual(try db.marks(target).first?.id,other.mark.id)
+        try db.choose(target,previous:db.selection(target),next:other,protecting:nil)
+        XCTAssertEqual(try db.selection(target).focus?.mark.id,other.mark.id)
     }
 
     func testTrialFocusAndRecipeSurviveReopeningWithoutChangingTheArchive() async throws {

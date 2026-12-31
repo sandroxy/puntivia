@@ -414,6 +414,104 @@ public final class InspectorRecordingArchiveTest {
         db.append("walk",events);
     }
 
+    @Test public void shortcutRestoresOneReadingWithoutReorderingOrApplyingATrial() throws Exception {
+        File file=new File(directory.newFolder(),"shortcut.sqlite");
+        var target=new InspectorReviewMark.Target("walk",true);
+        try(var db=new InspectorRecordingArchive(file,MAX_BYTES)) {
+            appendCurve(db);
+            var capture=db.read("walk");
+            var track=capture.review(db);
+            var trial=InspectorTrial.mark(new InspectorTrackProcessing(track,
+                    new InspectorTrackProcessing.Rules("","","30")),null,6);
+            db.marks.edit(target,trial,null,"jump",null);
+            var old=db.pins.selection(target);
+            var choice=InspectorPinFocus.from(trial,trial.resolve(track));
+            assertThrows(IOException.class,()->db.pins.choose(target,old,choice,"walk"));
+            db.pins.choose(target,old,choice,null);
+            assertThrows(IOException.class,()->db.pins.choose(target,old,null,null));
+            var pin=db.pins.page(0,null).items.get(0);
+            assertNull(InspectorPinDestination.read(db,pin).start.calculation);
+            var local=capture.review(db,capture.distribution(db).periods.get(1));
+            var replay=InspectorReviewMark.replay(local,1,-1);
+            db.marks.edit(target,replay,null,"local",null);
+            db.pins.choose(target,db.pins.selection(target),InspectorPinFocus.from(replay,replay.resolve(local)),null);
+            assertThrows(IOException.class,()->db.pins.change(pin,InspectorArchivePins.Change.UNPIN,null));
+            var current=db.pins.page(0,null).items.get(0);
+            db.pins.change(current,InspectorArchivePins.Change.PROMOTE,null);
+            assertEquals(replay.id,db.pins.selection(target).markID());
+        }
+        try(var db=new InspectorRecordingArchive(file,MAX_BYTES)) {
+            var pin=db.pins.page(0,null).items.get(0);
+            var dest=InspectorPinDestination.read(db,pin);
+            assertEquals(1,dest.index);
+            assertEquals(1,dest.start.point);
+            db.pins.change(pin,InspectorArchivePins.Change.UNPIN,null);
+            assertNull(InspectorPinDestination.read(db,pin));
+            db.pins.change(pin,InspectorArchivePins.Change.RESTORE,null);
+            var mark=dest.mark;
+            db.marks.edit(target,mark,mark,"new",null);
+            assertEquals("new",db.pins.selection(target).focus.mark.name);
+            var renamed=db.pins.selection(target).focus.mark;
+            db.pins.change(pin,InspectorArchivePins.Change.UNPIN,null);
+            db.marks.edit(target,renamed,renamed,null,null);
+            db.pins.change(pin,InspectorArchivePins.Change.RESTORE,null);
+            assertNull(db.pins.selection(target).focus);
+            var remaining=db.marks.read(target).get(0);
+            db.pins.choose(target,db.pins.selection(target),InspectorPinFocus.from(remaining,
+                    remaining.resolve(db.read("walk").review(db))),null);
+            db.marks.edit(target,remaining,remaining,null,null);
+            assertTrue(db.pins.pinned("walk",true));
+            assertNull(db.pins.selection(target).focus);
+        }
+    }
+
+    @Test public void failedShortcutWritesPreserveThePinAndMissingMarksKeepTheArchiveAccessible() throws Exception {
+        File file=new File(directory.newFolder(),"links.sqlite");
+        var target=new InspectorReviewMark.Target("walk",true);
+        InspectorPinFocus first,other;
+        try(var db=new InspectorRecordingArchive(file,MAX_BYTES)) {
+            appendCurve(db);
+            var track=db.read("walk").review(db);
+            var a=InspectorReviewMark.replay(track,1,-1);
+            var b=InspectorReviewMark.replay(track,2,-1);
+            db.marks.edit(target,a,null,"first",null);
+            db.marks.edit(target,b,null,"other",null);
+            first=InspectorPinFocus.from(a,a.resolve(track));
+            other=InspectorPinFocus.from(b,b.resolve(track));
+            db.pins.choose(target,db.pins.selection(target),first,null);
+        }
+        try(var sql=android.database.sqlite.SQLiteDatabase.openDatabase(file.getPath(),null,0)) {
+            sql.execSQL("CREATE TRIGGER reject_link BEFORE INSERT ON pin_focus BEGIN SELECT RAISE(ABORT,'busy'); END");
+        }
+        try(var db=new InspectorRecordingArchive(file,MAX_BYTES)) {
+            var old=db.pins.selection(target);
+            assertThrows(android.database.SQLException.class,()->db.pins.choose(target,old,other,null));
+            assertEquals(first.mark.id,db.pins.selection(target).markID());
+            db.pins.set(target.id,true,false,null);
+            var plain=db.pins.selection(target);
+            assertThrows(android.database.SQLException.class,()->db.pins.choose(target,plain,first,null));
+            assertFalse(db.pins.selection(target).pinned);
+        }
+        try(var sql=android.database.sqlite.SQLiteDatabase.openDatabase(file.getPath(),null,0)) {
+            sql.execSQL("DROP TRIGGER reject_link");
+        }
+        Item previous;
+        try(var db=new InspectorRecordingArchive(file,MAX_BYTES)) {
+            db.pins.choose(target,db.pins.selection(target),first,null);
+            previous=db.pins.page(0,null).items.get(0);
+        }
+        try(var sql=android.database.sqlite.SQLiteDatabase.openDatabase(file.getPath(),null,0)) {
+            sql.execSQL("DELETE FROM review_marks WHERE id=?",new Object[]{first.mark.id});
+        }
+        try(var db=new InspectorRecordingArchive(file,MAX_BYTES)) {
+            assertNull(InspectorPinDestination.read(db,previous));
+            assertNull(db.pins.page(0,null).items.get(0).shortcut);
+            assertEquals(other.mark.id,db.marks.read(target).get(0).id);
+            db.pins.choose(target,db.pins.selection(target),other,null);
+            assertEquals(other.mark.id,db.pins.selection(target).markID());
+        }
+    }
+
     @Test public void trialFocusAndRecipeSurviveReopeningWithoutChangingTheArchive() throws Exception {
         File file=new File(directory.newFolder(),"curve.sqlite");
         var target=new InspectorReviewMark.Target("walk",true);

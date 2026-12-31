@@ -15,7 +15,8 @@ import PuntiviaLocation
     }
 
     static func open(from screen: UIViewController, owner: PuntiviaInspectorController,
-                     archive: InspectorRecording? = nil, source: InspectorRecordingReturn? = nil) {
+                     archive: InspectorRecording? = nil, source: InspectorRecordingReturn? = nil,
+                     shortcut: (InspectorPinDestination,InspectorReviewMark.Position?)? = nil) {
         let model = archive ?? owner.recording
         model.prepare()
         let controller = InspectorRecordingScreen(owner,recording:model)
@@ -23,11 +24,31 @@ import PuntiviaLocation
         controller.overrideUserInterfaceStyle = owner.display.appearance
         controller.view.tintColor = owner.display.accent
         controller.returnControl = source
+        controller.shortcut = shortcut
+        if shortcut?.1 != nil { controller.summaryControls.forEach { $0.alpha = 0 } }
         if let source {
             controller.expansion = InspectorRecordingTransition(source:source,in:screen.view,model:model,
                 panel:controller.panel,scale:controller.scale,controls:controller.summaryControls)
         }
         screen.present(controller,animated:source == nil)
+    }
+
+    private var shortcut: (InspectorPinDestination,InspectorReviewMark.Position?)?
+    private var directReading = false
+    private var leavingPeriod = false
+
+    private func enterShortcut(_ destination: InspectorPinDestination, _ position: InspectorReviewMark.Position?) {
+        directReading = true
+        if let intervals = destination.intervals, let index = intervals.index(destination.mark) {
+            guard let track = destination.track else { presentPeriods(intervals.data,selection:index,returning:false); return }
+            returnPeriod = (intervals.data,index)
+            let scope = InspectorReviewScope(data:intervals.data,selection:index,recording:true,name:recordingTitle,t:t)
+            showReview(track,reports:false,scope:scope,start:position)
+        } else if let track = destination.track {
+            review = track
+            showReview(track,reports:false,start:position)
+        }
+        if player == nil { summaryControls.forEach { $0.alpha = 1 } }
     }
 
     static func scopeButton() -> UIButton {
@@ -357,6 +378,10 @@ import PuntiviaLocation
         }
         resume()
         if opening, !ended { expansion?.start(in:view) }
+        if opening, let shortcut {
+            self.shortcut = nil
+            enterShortcut(shortcut.0,shortcut.1)
+        }
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -630,11 +655,16 @@ import PuntiviaLocation
     }
 
     private func presentPeriods(_ data: InspectorBackgroundSnapshot, selection: Int?, returning: Bool) {
-        presentTrackSheet(InspectorBackgroundDetail(summary: self, data: data, initial: selection,
-                                                     returning: returning), reading: true)
+        let detail = InspectorBackgroundDetail(summary:self,data:data,initial:selection,returning:returning)
+        presentTrackSheet(detail.onDisappear { [weak self] in
+            guard let self, self.directReading, !self.leavingPeriod, self.runtime.hasConsent,
+                  !self.isBeingDismissed else { return }
+            self.dismiss(animated:true)
+        },reading:true)
     }
 
     func playPeriod(_ track: InspectorTrack, scope: InspectorReviewScope, data: InspectorBackgroundSnapshot, selection: Int?) {
+        leavingPeriod = true
         dismiss(animated: true) { [weak self] in
             guard let self, self.visible, self.runtime.hasConsent else { return }
             self.returnPeriod = (data, selection)
@@ -736,12 +766,14 @@ import PuntiviaLocation
     }
 
     func transition(_ next: UIView, panel nextPanel: UIView, _ ruler: InspectorTrackRuler, received: Int64) {
+        if directReading { summaryControls.forEach { $0.alpha = 0 }; return }
         let motion = InspectorReviewTransition(summaryControls,face:face,player:next,ruler:ruler)
         handoff = motion
         motion.begin(in:view,scale:scale,received:received,destination:nextPanel)
     }
 
     func returnToSummary() {
+        if directReading { dismiss(animated:true); return }
         handoff?.finish()
         handoff = nil
         player?.detach()

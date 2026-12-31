@@ -42,8 +42,8 @@ final class InspectorRecordingArchive implements AutoCloseable {
         database = file == null ? SQLiteDatabase.create(null) : SQLiteDatabase.openOrCreateDatabase(file,null);
         try {
             snapshots = new InspectorSavedStore(database,file);
-            pins = new InspectorArchivePins(database,snapshots);
             marks = new InspectorReviewMarks(database,snapshots);
+            pins = new InspectorArchivePins(database,snapshots,marks);
             maxBytes = database.setMaximumSize(bytes);
             database.execSQL("PRAGMA auto_vacuum=INCREMENTAL");
             database.execSQL("CREATE TABLE IF NOT EXISTS recordings(id TEXT PRIMARY KEY,started INTEGER NOT NULL,name TEXT," +
@@ -131,6 +131,7 @@ final class InspectorRecordingArchive implements AutoCloseable {
         String name, match;
         boolean pinned;
         long pinPosition;
+        InspectorPinFocus shortcut;
         boolean showSavedTime, showMilliseconds;
         final long started, updated, active;
         final int entries;

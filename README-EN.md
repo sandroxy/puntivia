@@ -84,6 +84,8 @@ To revisit a jump in position, open **Track review** from a location request. Ta
 
 If an identical snapshot already exists, you can mark it directly. You can also add marks when reviewing a saved request or a finished recording. Later, open **Review marks** in the saved request or tap the bookmark in the recording summary. Expand a pair to see which reports arrived between the two points. Tap **Open here** to return to the original reading.
 
+To open the same reading from History, expand its mark and tap **Show on History**. For an unpinned item, choose **Pin archive and add shortcut**. Tap the summary to open the full archive or the blue row beneath it to go straight to the mark. Each item can have one shortcut. You can confirm a replacement or tap **Remove shortcut** to keep the pin and its marks without the extra row.
+
 To revisit a comparison, apply rules or finish simplifying a line. Tap the point and time in the card, then choose **Mark this trial** for an archived item or **Save & mark** for an unsaved request. Expand the mark to inspect the saved settings and local changes. **Recalculate with saved settings** opens the overlay at the same observation within the original scope. If the summary has changed, you can compare it with the saved one before opening the new result.
 
 To check what happened while the app was in the background, tap the timeline in a finished recording’s summary. Select a foreground or background interval and tap **Mark interval**. You can even mark an interval with zero reports. If it supports playback, you can also mark a moment or an analysis reading within it. Tap **View full recording** to see what came before and after, then **Back to interval** to return to where you left off.

@@ -14,7 +14,10 @@ final class InspectorArchivePins {
     private final SQLiteDatabase db;
     private final InspectorSavedStore snapshots;
 
-    InspectorArchivePins(SQLiteDatabase db,InspectorSavedStore snapshots) {
+    private final InspectorReviewMarks marks;
+
+    InspectorArchivePins(SQLiteDatabase db,InspectorSavedStore snapshots,InspectorReviewMarks marks) {
+        this.marks=marks;
         this.db=db;
         this.snapshots=snapshots;
     }
@@ -45,7 +48,66 @@ final class InspectorArchivePins {
     }
 
     static void remove(SQLiteDatabase db,String id,boolean recording) {
+        clearFocus(db,id,recording,null);
         if(exists(db,recording)) db.delete(schema(recording)+"home_pins","target=?",new String[]{id});
+    }
+
+    private static boolean hasFocus(SQLiteDatabase db,boolean recording) {
+        return DatabaseUtils.longForQuery(db,"SELECT count(*) FROM "+schema(recording)
+                +"sqlite_master WHERE type='table' AND name='pin_focus'",null)>0;
+    }
+
+    static void clearFocus(SQLiteDatabase db,String id,boolean recording,String mark) {
+        if(hasFocus(db,recording)) db.delete(schema(recording)+"pin_focus",
+                mark==null ? "target=?" : "target=? AND mark=?",mark==null ? new String[]{id} : new String[]{id,mark});
+    }
+
+    static final class Selection {
+        final boolean pinned;
+        final InspectorPinFocus focus;
+        Selection(boolean pinned,InspectorPinFocus focus) { this.pinned=pinned; this.focus=focus; }
+        String markID() { return focus==null ? null : focus.mark.id; }
+    }
+
+    Selection selection(InspectorReviewMark.Target target) throws IOException {
+        boolean exists=pinned(target.id,target.recording);
+        return new Selection(exists,exists ? focus(target) : null);
+    }
+
+    private InspectorPinFocus focus(InspectorReviewMark.Target target) throws IOException {
+        if(!hasFocus(db,target.recording)) return null;
+        try(Cursor row=db.rawQuery("SELECT mark,preview FROM "+schema(target.recording)+"pin_focus WHERE target=?",
+                new String[]{target.id})) {
+            if(!row.moveToFirst()) return null;
+            List<InspectorReviewMark> result=marks.read(target,row.getString(0));
+            // Older clients can delete a mark without knowing about its optional link.
+            // An absent mark must not hide the archive or the other pins.
+            if(result.isEmpty()) return null;
+            return new InspectorPinFocus(result.get(0),row.getString(1));
+        }
+    }
+
+    // The link is optional. Never upgrade a full archive merely to display its pins.
+    private void link(InspectorReviewMark.Target target,InspectorPinFocus value) {
+        String table=schema(target.recording)+"pin_focus";
+        db.execSQL("CREATE TABLE IF NOT EXISTS "+table+"(target TEXT PRIMARY KEY,mark TEXT NOT NULL,preview TEXT NOT NULL)");
+        db.execSQL("INSERT INTO "+table+"(target,mark,preview) VALUES(?,?,?)",
+                new Object[]{target.id,value.mark.id,value.preview});
+    }
+
+    void choose(InspectorReviewMark.Target target,Selection previous,InspectorPinFocus next,String active) throws IOException {
+        mutate(target.id,target.recording,active,()->{
+            Selection current=selection(target);
+            if(current.pinned!=previous.pinned || !java.util.Objects.equals(current.markID(),previous.markID()))
+                throw new IOException("Home shortcut changed");
+            if(next!=null) {
+                List<InspectorReviewMark> stored=marks.read(target,next.mark.id);
+                if(stored.isEmpty() || !next.mark.matches(stored.get(0))) throw new FileNotFoundException("Review mark changed");
+                if(!current.pinned) add(db,target.id,target.recording);
+            }
+            clearFocus(db,target.id,target.recording,null);
+            if(next!=null) link(target,next);
+        });
     }
 
     private static long latest(SQLiteDatabase db,boolean recording) {
@@ -69,6 +131,7 @@ final class InspectorArchivePins {
         mutate(item.id,item.saved==null,active,()->{
             String table=schema(item.saved==null)+"home_pins";
             String[] position={Long.toString(item.pinPosition)};
+            InspectorReviewMark.Target target=new InspectorReviewMark.Target(item.id,item.saved==null);
             if(action==Change.RESTORE) {
                 for(boolean live:new boolean[]{true,false}) {
                     if(exists(db,live) && DatabaseUtils.longForQuery(db,"SELECT count(*) FROM "+
@@ -76,11 +139,20 @@ final class InspectorArchivePins {
                         throw new IOException("Pin order changed");
                 }
                 db.execSQL("INSERT INTO "+table+"(position,target) VALUES(?,?)",new Object[]{item.pinPosition,item.id});
+                if(item.shortcut!=null && !marks.read(target,item.shortcut.mark.id).isEmpty()) link(target,item.shortcut);
             } else {
-                // Compare both fields. A stale row must not remove a newer pin for the same archive.
-                if(db.delete(table,"target=? AND position=?",new String[]{item.id,position[0]})!=1)
-                    throw new IOException("Pin no longer available at this position");
-                if(action==Change.PROMOTE) add(db,item.id,item.saved==null);
+                String[] key={item.id,position[0]};
+                if(action==Change.PROMOTE) {
+                    android.content.ContentValues values=new android.content.ContentValues();
+                    values.put("position",Math.addExact(Math.max(latest(db,true),latest(db,false)),1L));
+                    if(db.update(table,values,"target=? AND position=?",key)!=1)
+                        throw new IOException("Pin order changed");
+                } else {
+                    if(!java.util.Objects.equals(selection(target).markID(),item.shortcut==null ? null : item.shortcut.mark.id)
+                            || db.delete(table,"target=? AND position=?",key)!=1)
+                        throw new IOException("Pin changed");
+                    clearFocus(db,item.id,target.recording,null);
+                }
             }
         });
     }
@@ -156,6 +228,7 @@ final class InspectorArchivePins {
                     Item item=new Item(row);
                     item.pinned=true;
                     item.pinPosition=pins.getLong(0);
+                    item.shortcut=focus(new InspectorReviewMark.Target(item.id,recording));
                     result.items.add(item);
                 }
             }

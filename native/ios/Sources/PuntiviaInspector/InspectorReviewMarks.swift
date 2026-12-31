@@ -169,6 +169,7 @@ struct InspectorMarkEditing: PreferenceKey {
     @State private var intervals: InspectorMarkedPeriods?
     @State private var items: [InspectorReviewMark] = []
     @State private var selection: UUID?
+    @State private var pin: InspectorRecordingArchive.PinSelection?
     @State private var error: String?
     private var t: InspectorText { context.t }
 
@@ -186,7 +187,7 @@ struct InspectorMarkEditing: PreferenceKey {
                             InspectorMarkRow(context:context,track:intervals?.track(item) ?? track,item:item,
                                              intervals:intervals,expanded:selection == item.id,
                                              toggle:{ selection = selection == item.id ? nil : item.id },
-                                             changed:load,open:open,openPeriod:openPeriod)
+                                             changed:load,open:open,openPeriod:openPeriod,pin:$pin)
                                 .id(item.id)
                             if item.id != items.last?.id { UI.rule }
                         }
@@ -213,12 +214,13 @@ struct InspectorMarkEditing: PreferenceKey {
             let periods = try capture.flatMap { source in
                 marks.contains(where:{ $0.period != nil }) ? try InspectorMarkedPeriods(db,source,marks:marks) : nil
             }
-            return (marks, periods)
+            return (marks, periods, try db.selection(context.target))
         }) { result in
             guard context.runtime.hasConsent else { return }
             switch result {
             case .failure(let issue): error = issue.localizedDescription
-            case .success(let (marks,periods)):
+            case .success(let (marks,periods,selectedPin)):
+                pin = selectedPin
                 intervals = periods
                 error = nil
                 items = marks
@@ -228,7 +230,7 @@ struct InspectorMarkEditing: PreferenceKey {
     }
 }
 
-@MainActor private struct InspectorMarkRow: View {
+@MainActor struct InspectorMarkRow: View {
     typealias UI = InspectorToolComponents
     let context: InspectorReviewContext
     let track: InspectorTrack
@@ -240,6 +242,8 @@ struct InspectorMarkEditing: PreferenceKey {
     let openPeriod: ((InspectorBackgroundSnapshot,Int,InspectorTrack?,InspectorReviewMark.Position?) -> Void)?
     @Environment(\.accessibilityReduceMotion) private var reduced
     private var t: InspectorText { context.t }
+    @Binding var pin: InspectorRecordingArchive.PinSelection?
+    var singleTrial = false
     @State private var job: Task<Void,Never>?
     @State private var revision: InspectorTrial.Calculation?
     @State private var problem: String?
@@ -253,7 +257,7 @@ struct InspectorMarkEditing: PreferenceKey {
 
     private func enter(_ position: InspectorReviewMark.Position?, _ index: Int?) {
         guard context.runtime.hasConsent else { return }
-        if let index, let intervals {
+        if let index, let intervals, !singleTrial {
             openPeriod?(intervals.data,index,position == nil ? nil : track,position)
         } else if let position { open(position) }
     }
@@ -289,16 +293,7 @@ struct InspectorMarkEditing: PreferenceKey {
         problem = nil
     }
 
-    private var label: String {
-        var text = t(item.reading.title)
-        switch item.reading {
-        case .changed: text += " · "+t("track_changed")
-        case .same: text += " · "+t("track_unchanged")
-        case .isolated: text += " · "+t("track_source_only")
-        default: break
-        }
-        return text
-    }
+    private var label: String { item.reading.caption(t) }
 
     private func value(_ focus: InspectorTrackProfile.Focus) -> String {
         let missing = t("track_report_missing")
@@ -363,8 +358,14 @@ struct InspectorMarkEditing: PreferenceKey {
                             Text(value(focus)).font(UI.font(15,.semibold)).foregroundColor(InspectorRequestDistribution.blue)
                                 .multilineTextAlignment(.trailing).fixedSize(horizontal:false,vertical:true)
                         }
-                        Image(systemName:expanded ? "chevron.up" : "chevron.down")
-                            .font(.system(size:13,weight:.medium)).foregroundColor(UI.color(.pvSub))
+                        if singleTrial || pin?.focus?.mark.id == item.id {
+                            Image(systemName:"pin.fill").font(.system(size:14)).foregroundColor(UI.color(.pvEtch))
+                                .accessibilityLabel(t("pin_focus_active"))
+                        }
+                        if !singleTrial {
+                            Image(systemName:expanded ? "chevron.up" : "chevron.down")
+                                .font(.system(size:13,weight:.medium)).foregroundColor(UI.color(.pvSub))
+                        }
                     }
                     if !item.name.isEmpty { Text(label).font(UI.font(13,.medium)).foregroundColor(UI.color(.pvEtch)) }
                     if let intervals, let index, let period = item.period, periodOnly || position != nil {
@@ -386,7 +387,8 @@ struct InspectorMarkEditing: PreferenceKey {
                             .animation(reduced ? nil : .easeOut(duration:0.44),value:expanded)
                     } else { Text(t("review_inactive")).foregroundColor(UI.color(.pvBad)) }
                 }.padding(.top,14).padding(.bottom,4).contentShape(Rectangle())
-            }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier(identifier)
+            }.buttonStyle(InspectorRowStyle()).allowsHitTesting(!singleTrial)
+                .accessibilityRemoveTraits(singleTrial ? .isButton : []).accessibilityIdentifier(identifier)
             if expanded {
                 if let period = item.period, position != nil {
                     Text(t("review_local_order")+"  ·  "+t("review_full_number")+" "+fullNumbers(period))
@@ -413,10 +415,79 @@ struct InspectorMarkEditing: PreferenceKey {
                         UI.primary(t(action))
                     }.buttonStyle(InspectorPressStyle()).disabled(job != nil).accessibilityIdentifier("puntivia.reviewMarkOpen")
                 }
-                InspectorMarkEditor(context:.init(context),mark:item,existing:item,changed:changed).padding(.vertical,10)
+                if !singleTrial {
+                    if position != nil || periodOnly || pin?.focus?.mark.id == item.id {
+                        InspectorMarkShortcut(context:context,item:item,position:position,selection:$pin)
+                    }
+                    InspectorMarkEditor(context:.init(context),mark:item,existing:item,changed:changed).padding(.vertical,10)
+                }
             }
         }.monospacedDigit().onDisappear(perform:cancel)
             .onChange(of:expanded) { if !$0 { cancel() } }
+    }
+}
+
+@MainActor private struct InspectorMarkShortcut: View {
+    typealias UI = InspectorToolComponents
+    typealias Selection = InspectorRecordingArchive.PinSelection
+    let context: InspectorReviewContext
+    let item: InspectorReviewMark
+    let position: InspectorReviewMark.Position?
+    @Binding var selection: Selection?
+    @State private var confirming = false
+    @State private var saving = false
+    @State private var issue: String?
+    private var t: InspectorText { context.t }
+
+    var body: some View {
+        if let selection {
+            let current = selection.focus?.mark.id == item.id
+            let replacing = !current && selection.focus != nil
+            let key = current ? "pin_remove_focus" : replacing ? "pin_replace_focus" : selection.pinned ? "pin_focus":"pin_with_focus"
+            VStack(spacing:4) {
+                if confirming, let old = selection.focus {
+                    Text(String(format:t("pin_replace_question"),old.title(t)+" · "+old.detail(t)))
+                        .font(UI.font(14)).foregroundColor(UI.color(.pvSub)).padding(.top,8)
+                }
+                HStack(spacing:8) {
+                    if confirming {
+                        Button { confirming = false } label: {
+                            Text(t("cancel")).font(UI.font(14,.semibold)).padding(.horizontal,14).frame(minHeight:46)
+                                .modifier(InspectorButtonSurface(elevation:.navigation))
+                        }.buttonStyle(InspectorPressStyle()).accessibilityIdentifier("puntivia.pinFocusCancel")
+                    }
+                    Button {
+                        if replacing && !confirming { confirming = true; return }
+                        update(selection,current ? nil : .make(item,position))
+                    } label: {
+                        HStack(spacing:7) {
+                            Image(systemName:current ? "pin.fill":"pin").font(.system(size:14,weight:.medium))
+                            Text(t(key)).font(UI.font(14,.semibold)).fixedSize(horizontal:false,vertical:true)
+                        }.foregroundColor(InspectorRequestDistribution.blue)
+                            .frame(maxWidth:.infinity,minHeight:46).contentShape(Rectangle())
+                    }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier(confirming ? "puntivia.pinFocusConfirm":"puntivia.pinFocus")
+                }.disabled(saving)
+                if let issue { Text(issue).font(UI.font(13)).foregroundColor(UI.color(.pvBad)) }
+            }
+        }
+    }
+
+    private func update(_ previous: Selection, _ next: InspectorPinFocus?) {
+        guard context.runtime.hasConsent, !saving else { return }
+        saving = true
+        let target = context.target, active = context.archive.protectedID
+        context.archive.access({ try $0.choose(target,previous:previous,next:next,protecting:active) }) { result in
+            guard context.runtime.hasConsent else { return }
+            saving = false
+            confirming = false
+            switch result {
+            case .success:
+                issue = nil
+                selection = Selection(pinned:true,focus:next)
+                context.archive.libraryChanged()
+            case .failure(let error): issue = error.localizedDescription
+            }
+        }
     }
 }
 

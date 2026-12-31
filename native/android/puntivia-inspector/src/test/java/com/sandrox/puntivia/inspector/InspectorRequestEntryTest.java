@@ -139,20 +139,30 @@ public final class InspectorRequestEntryTest {
             var archive=new InspectorRecordingArchive(null,1024*1024)) {
             for(int i=0;i<4;i++) {
                 boolean request=i==0 || i==3;
-                var report=new InspectorHistoryDatabase.Record("r"+i,1000,request ? "failed":"sampleOutOfOrder",
-                        request ? Map.of("recordKind","request","profile","single","callbackCount","0","nativeCode","506")
+                var report=new InspectorHistoryDatabase.Record("r"+i,1000,request ? "stopped":"sampleOutOfOrder",
+                        request ? Map.of("recordKind","request","profile","watch","callbackCount","2","session","s"+i)
                                 : Map.of("accuracyMeters","118.5"),Map.of(),Map.of());
-                if(request) db.saveRequests(List.of(report),List.of(),1100);
-                else db.append(report,1100);
+                if(request) {
+                    db.saveRequests(List.of(report),List.of(),10000);
+                    for(int n=1;n<=2;n++) {
+                        long clock=n==1 ? 1100 : 9100;
+                        var fields=Map.of("session","s"+i,"requestIDs",report.id,"attempt","1","sequence",""+n,
+                                "sampledAtMs",""+clock,"latitude","31","longitude","121.00"+n,"coordinateSystem","wgs84");
+                        db.append(new InspectorHistoryDatabase.Record("p"+i+"-"+n,clock,"fixAccepted",fields,Map.of(),Map.of()),10000);
+                    }
+                } else db.append(report,10000);
                 var filter=new InspectorHistoryFilter(null,null,null,null,null,null,null,null,false);
                 var link=new InspectorRequestEvidence.Link(filter,Map.of(),null);
-                var view=request ? db.evidence(report,link,1100).get(0) : null;
+                var view=request ? db.evidence(report,link,10000).get(0) : null;
                 var draft=new InspectorSavedHistory.Draft(report,view,false);
-                archive.snapshots.save(db.collect(draft,1100),request ? "Site A" : "Walk",1120+i,true);
+                archive.snapshots.save(db.collect(draft,10000),request ? "Site A" : "Walk",10020+i,true);
             }
             Host host=lifecycle.get();
             var page=archive.pins.page(0,null);
             var older=archive.pins.page(1,null).items.get(1);
+            var mark=new InspectorReviewMark("m",InspectorReviewMark.Reading.RECEIVED,1,2,"p3-1","p3-2",-1,
+                    "Station entrance");
+            page.items.get(0).shortcut=new InspectorPinFocus(mark,"8000");
             assertTrue(page.items.get(0).showSavedTime && page.items.get(0).showMilliseconds);
             assertTrue(older.showSavedTime && older.showMilliseconds);
             assertFalse(page.items.get(0).id.equals(older.id));
@@ -194,6 +204,14 @@ public final class InspectorRequestEntryTest {
                 int first=slot.getChildAt(2).findViewWithTag("puntivia.historyPin.0").getHeight();
                 assertEquals(first,slot.getChildAt(3).findViewWithTag("puntivia.historyPin.0").getHeight());
                 assertTrue(slot.getChildAt(3).getHeight()>first*2);
+                for(int i=2;i<=3;i++) {
+                    View card=slot.getChildAt(i);
+                    View top=card.findViewWithTag("puntivia.historyPin.0");
+                    View shortcut=card.findViewWithTag("puntivia.historyFocus.0");
+                    assertTrue(shortcut.isClickable());
+                    assertTrue(shortcut.getHeight()>=ui.dp(54));
+                    assertTrue(shortcut.getTop()>=top.getBottom());
+                }
                 String directory=System.getenv("PUNTIVIA_REVIEW_DIR");
                 if(directory!=null) {
                     Bitmap image=Bitmap.createBitmap(slot.getWidth(),slot.getHeight(),Bitmap.Config.ARGB_8888);
@@ -375,7 +393,12 @@ public final class InspectorRequestEntryTest {
             for(int i=0;i<group.getChildCount();i++) {
                 View child=group.getChildAt(i);
                 if(child.getVisibility()!=View.VISIBLE) continue;
-                assertTrue(child.getLeft()>=0 && child.getRight()<=group.getWidth());
+                // A request thumbnail draws at a smaller scale than its layout bounds.
+                android.graphics.RectF drawn=new android.graphics.RectF(0,0,child.getWidth(),child.getHeight());
+                child.getMatrix().mapRect(drawn);
+                drawn.offset(child.getLeft(),child.getTop());
+                assertTrue(child.getClass().getName()+" "+drawn+" in "+group.getWidth(),
+                        Math.round(drawn.left)>=0 && Math.round(drawn.right)<=group.getWidth());
                 checkArchive(child);
             }
         }

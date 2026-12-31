@@ -129,4 +129,12 @@
     <string name="pv_trial_unchecked">Time unchecked</string>
     <string name="pv_trial_link">Points %1$d → %2$d  ·  Point %3$d skipped</string>
     <string name="pv_trial_removed">Excluded from the result · no shortcut</string>
+    <string name="pv_pin_vertices">Vertices %d</string>
+    <string name="pv_pin_focus">Show on History</string>
+    <string name="pv_pin_with_focus">Pin archive and add shortcut</string>
+    <string name="pv_pin_remove_focus">Remove shortcut</string>
+    <string name="pv_pin_replace_focus">Replace shortcut</string>
+    <string name="pv_pin_replace_question">Replace the shortcut to “%1$s”? The original mark will stay in this archive.</string>
+    <string name="pv_pin_focus_active">History shortcut</string>
+    <string name="pv_pin_focus_missing">This marked position is unavailable. Open the archive to review its marks.</string>
 </resources>

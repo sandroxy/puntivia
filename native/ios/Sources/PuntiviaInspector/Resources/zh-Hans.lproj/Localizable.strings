@@ -2325,3 +2325,11 @@
 "review_saved" = "保存标记";
 "review_rename" = "编辑标记";
 "review_frame" = "估算位置";
+"pin_vertices" = "顶点 %d";
+"pin_focus" = "设为首页直达";
+"pin_with_focus" = "固定资料并直达此处";
+"pin_remove_focus" = "取消此处直达";
+"pin_replace_focus" = "替换首页直达";
+"pin_replace_question" = "将替换「%@」的首页直达。原标记仍会保留。";
+"pin_focus_active" = "首页直达";
+"pin_focus_missing" = "无法恢复这个位置，可打开原资料查看回看标记。";

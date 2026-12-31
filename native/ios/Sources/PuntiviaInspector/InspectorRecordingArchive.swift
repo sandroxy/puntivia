@@ -199,6 +199,7 @@ final class InspectorRecordingArchive {
         var match: String?
         var pinned = false
         var pinPosition: Int?
+        var shortcut: InspectorPinFocus?
         var showSavedTime = false
         var showMilliseconds = false
     }
@@ -820,7 +821,73 @@ extension InspectorRecordingArchive {
     private func removePin(_ id: UUID, recording: Bool) throws {
         guard try hasPins(recording) else { return }
         let file = recording ? "main" : "saved"
+        try clearFocus(.init(id:id,recording:recording))
         try write("DELETE FROM \(file).home_pins WHERE target=?",[id.uuidString])
+    }
+
+    struct PinSelection {
+        let pinned: Bool
+        let focus: InspectorPinFocus?
+    }
+
+    func selection(_ target: InspectorReviewMark.Target) throws -> PinSelection {
+        let exists = try pinned(target.id,recording:target.recording)
+        return PinSelection(pinned:exists,focus:exists ? try pinFocus(target) : nil)
+    }
+
+    private func hasFocus(_ file: String) throws -> Bool {
+        try scalar("SELECT count(*) FROM \(file).sqlite_master WHERE type='table' AND name='pin_focus'") != 0
+    }
+
+    private func pinFocus(_ target: InspectorReviewMark.Target) throws -> InspectorPinFocus? {
+        let file = target.recording ? "main":"saved"
+        guard try hasFocus(file) else { return nil }
+        let q = try statement("SELECT mark,preview FROM \(file).pin_focus WHERE target=?",[target.id.uuidString])
+        defer { sqlite3_finalize(q) }
+        let rc = sqlite3_step(q)
+        if rc == SQLITE_DONE { return nil }
+        guard rc == SQLITE_ROW else { throw failure(rc) }
+        guard let id = UUID(uuidString:String(cString:sqlite3_column_text(q,0))) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        // A client predating shortcuts can remove a mark but leave its link.
+        // Keep the archive visible without opening another mark in its place.
+        guard let mark = try marks(target,id:id).first else { return nil }
+        return InspectorPinFocus(mark:mark,preview:String(cString:sqlite3_column_text(q,1)))
+    }
+
+    private func clearFocus(_ target: InspectorReviewMark.Target, mark: UUID? = nil) throws {
+        let file = target.recording ? "main":"saved"
+        guard try hasFocus(file) else { return }
+        let id = target.id.uuidString
+        try write("DELETE FROM \(file).pin_focus WHERE target=?"+(mark == nil ? "" : " AND mark=?"),
+                  mark.map { [id,$0.uuidString] } ?? [id])
+    }
+
+    /// Only allocate the optional relationship during an explicit write.
+    private func link(_ target: InspectorReviewMark.Target, _ value: InspectorPinFocus) throws {
+        let table = (target.recording ? "main" : "saved")+".pin_focus"
+        try run("CREATE TABLE IF NOT EXISTS \(table)(target TEXT PRIMARY KEY,mark TEXT NOT NULL,preview TEXT NOT NULL)")
+        try write("INSERT INTO \(table)(target,mark,preview) VALUES(?,?,?)",
+                  [target.id.uuidString,value.mark.id.uuidString,value.preview])
+    }
+
+    func choose(_ target: InspectorReviewMark.Target, previous: PinSelection, next: InspectorPinFocus?,
+                protecting active: UUID?) throws {
+        try mutateArchiveItem(target.id,recording:target.recording,protecting:active,orderingPins:true) {
+            let current = try selection(target)
+            guard current.pinned == previous.pinned, current.focus?.mark.id == previous.focus?.mark.id else {
+                throw CocoaError(.fileWriteFileExists)
+            }
+            if let next {
+                guard let stored = try marks(target,id:next.mark.id).first, next.mark.matches(stored) else {
+                    throw CocoaError(.fileNoSuchFile)
+                }
+                if !current.pinned { try addPin(target.id,recording:target.recording) }
+            }
+            try clearFocus(target)
+            if let next { try link(target,next) }
+        }
     }
 
     /// Positions are allocated by the single archive writer, independent of wall-clock changes.
@@ -828,11 +895,15 @@ extension InspectorRecordingArchive {
         let file = recording ? "main" : "saved"
         try run("CREATE TABLE IF NOT EXISTS \(file).home_pins(position INTEGER PRIMARY KEY,target TEXT NOT NULL UNIQUE)")
         if try containsPin(id,recording:recording) { return }
+        try write("INSERT INTO \(file).home_pins(position,target) VALUES(?,?)",[String(try nextPinPosition()),id.uuidString])
+    }
+
+    private func nextPinPosition() throws -> Int {
         let records = try hasPins(true) ? try scalar("SELECT coalesce(max(position),0) FROM main.home_pins") : 0
         let files = try hasPins(false) ? try scalar("SELECT coalesce(max(position),0) FROM saved.home_pins") : 0
         let latest = max(records,files)
         guard latest < Int.max else { throw CocoaError(.fileWriteOutOfSpace) }
-        try write("INSERT INTO \(file).home_pins(position,target) VALUES(?,?)",[String(latest+1),id.uuidString])
+        return latest+1
     }
 
     enum PinChange { case promote, unpin, restore }
@@ -842,6 +913,7 @@ extension InspectorRecordingArchive {
         let recording = item.saved == nil
         let table = recording ? "main.home_pins" : "saved.home_pins"
         try mutateArchiveItem(item.id,recording:recording,protecting:active,orderingPins:true) {
+            let target = InspectorReviewMark.Target(id:item.id,recording:recording)
             if change == .restore {
                 for source in [true,false] where try hasPins(source) {
                     let file = source ? "main" : "saved"
@@ -849,11 +921,17 @@ extension InspectorRecordingArchive {
                     else { throw CocoaError(.fileWriteFileExists) }
                 }
                 try write("INSERT INTO \(table)(position,target) VALUES(?,?)",[String(position),item.id.uuidString])
+                if let focus = item.shortcut, try !marks(target,id:focus.mark.id).isEmpty { try link(target,focus) }
             } else {
-                // Reject stale actions on rows that have since been moved or removed.
-                try write("DELETE FROM \(table) WHERE position=? AND target=?",[String(position),item.id.uuidString])
+                let key = [String(position),item.id.uuidString]
+                if change == .promote {
+                    try write("UPDATE \(table) SET position=? WHERE position=? AND target=?",[String(try nextPinPosition())]+key)
+                } else {
+                    guard try selection(target).focus?.mark.id == item.shortcut?.mark.id else { throw CocoaError(.fileWriteFileExists) }
+                    try clearFocus(target)
+                    try write("DELETE FROM \(table) WHERE position=? AND target=?",key)
+                }
                 guard sqlite3_changes(db) == 1 else { throw CocoaError(.fileNoSuchFile) }
-                if change == .promote { try addPin(item.id,recording:recording) }
             }
         }
     }
@@ -966,6 +1044,7 @@ extension InspectorRecordingArchive {
             var item = try recording ? header(row) : savedHeader(row)
             item.pinned = true
             item.pinPosition = Int(sqlite3_column_int64(query,0))
+            item.shortcut = try pinFocus(.init(id:item.id,recording:recording))
             items.append(item)
         }
     }
@@ -994,15 +1073,16 @@ extension InspectorRecordingArchive {
         }
     }
 
-    func marks(_ target: InspectorReviewMark.Target) throws -> [InspectorReviewMark] {
+    func marks(_ target: InspectorReviewMark.Target, id: UUID? = nil) throws -> [InspectorReviewMark] {
         if !target.recording { try attachHistory() }
         let file = target.recording ? "main" : "saved"
         guard try hasMarks(file) else { return [] }
         let payload = try hasTrialColumn(file) ? "trial" : "NULL"
         let q = try statement("""
             SELECT id,reading,first,last,start_id,end_id,frame,name,\(payload) FROM \(file).review_marks
-            WHERE target=? ORDER BY first,last,rowid
-            """,[target.id.uuidString])
+            WHERE target=?
+            """+(id == nil ? " ORDER BY first,last,rowid" : " AND id=?"),
+            id.map { [target.id.uuidString,$0.uuidString] } ?? [target.id.uuidString])
         defer { sqlite3_finalize(q) }
         var result = [InspectorReviewMark]()
         while true {
@@ -1046,7 +1126,10 @@ extension InspectorRecordingArchive {
                 let args = [target.id.uuidString,previous.id.uuidString,previous.name]
                 let predicate = " WHERE target=? AND id=? AND name=?"
                 if let title { try write("UPDATE \(table) SET name=?"+predicate,[title]+args) }
-                else { try write("DELETE FROM \(table)"+predicate,args) }
+                else {
+                    try clearFocus(target,mark:previous.id)
+                    try write("DELETE FROM \(table)"+predicate,args)
+                }
                 guard sqlite3_changes(db) == 1 else { throw CocoaError(.fileNoSuchFile) }
                 return
             }

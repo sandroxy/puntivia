@@ -23,7 +23,19 @@ final class InspectorMarkDirectory {
     private InspectorMarkedPeriods periods;
     private Row intervalDestination;
     private Row selected;
+    private boolean singleTrial;
     private String expanded;
+    private InspectorArchivePins.Selection home;
+    private boolean writing;
+    private final java.util.Map<String,android.widget.ImageView> indicators=new java.util.HashMap<>();
+    private static final class Contents {
+        final java.util.List<InspectorReviewMark> marks;
+        final InspectorMarkedPeriods intervals;
+        final InspectorArchivePins.Selection pin;
+        Contents(java.util.List<InspectorReviewMark> marks,InspectorMarkedPeriods intervals,InspectorArchivePins.Selection pin) {
+            this.marks=marks; this.intervals=intervals; this.pin=pin;
+        }
+    }
 
     static View link(PuntiviaInspectorActivity host,InspectorSavedHistory saved) {
         InspectorViews u=host.ui;
@@ -68,6 +80,14 @@ final class InspectorMarkDirectory {
         history=new InspectorHistoryText(host);
     }
 
+    void showTrial(InspectorPinDestination source, Consumer<InspectorReviewMark.Position> open) {
+        singleTrial=true;
+        periods=source.intervals;
+        expanded=source.mark.id;
+        show(open,null);
+        new Row(source.mark,sheet.content);
+    }
+
     InspectorSheet showRecording(InspectorRecordingScreen screen, Consumer<InspectorReviewMark.Position> open,Runnable closed) {
         recording=screen;
         return show(open,closed);
@@ -86,7 +106,7 @@ final class InspectorMarkDirectory {
             else if(closed!=null) closed.run();
         });
         sheet.show();
-        load();
+        if(!singleTrial) load();
         return sheet;
     }
 
@@ -101,7 +121,7 @@ final class InspectorMarkDirectory {
                     break;
                 }
             }
-            return new android.util.Pair<>(items,scopes);
+            return new Contents(items,scopes,db.pins.selection(target));
         },(result,error)->{
             if(!host.runtime.hasConsent() || !sheet.dialog.isShowing()) return;
             LinearLayout list=sheet.content;
@@ -113,8 +133,10 @@ final class InspectorMarkDirectory {
                 list.addView(u.button(pv_retry,"reviewMarkRetry",this::load));
                 return;
             }
-            periods=result.second;
-            java.util.List<InspectorReviewMark> items=result.first;
+            periods=result.intervals;
+            home=result.pin;
+            indicators.clear();
+            java.util.List<InspectorReviewMark> items=result.marks;
             if(items.isEmpty()) { sheet.requestDismiss(); return; }
             for(InspectorReviewMark item:items) {
                 if(list.getChildCount()>0) {
@@ -169,16 +191,6 @@ final class InspectorMarkDirectory {
                 (time==null ? u.s(pv_track_report_missing) : history.readingTime(time,true));
     }
 
-    private String caption(InspectorReviewMark item) {
-        String metric=u.s(item.reading.title);
-        switch(item.reading) {
-            case CHANGED: return metric+" · "+u.s(pv_track_changed);
-            case SAME: return metric+" · "+u.s(pv_track_unchanged);
-            case ISOLATED: return metric+" · "+u.s(pv_track_source_only);
-            default: return metric;
-        }
-    }
-
     private final class Row {
         final InspectorReviewMark item;
         final InspectorReviewMark.Position position;
@@ -202,10 +214,10 @@ final class InspectorMarkDirectory {
             String key="reviewMarkRow."+item.first+"."+item.last+"."+item.reading.name().toLowerCase(Locale.ROOT);
             if(item.frame>=0) key+="."+item.frame;
             if(interval>=0) key+=".interval."+interval;
-            u.makeAction(header,key,10,android.graphics.Color.TRANSPARENT);
+            if(!singleTrial) u.makeAction(header,key,10,android.graphics.Color.TRANSPARENT);
             LinearLayout row=u.row();
             row.setGravity(Gravity.CENTER_VERTICAL);
-            TextView title=label(item.name.isEmpty() ? caption(item) : item.name,17,u.ink,true);
+            TextView title=label(item.name.isEmpty() ? item.reading.caption(u) : item.name,17,u.ink,true);
             InspectorMarkEditor.bookmark(title,u,true,InspectorRequestDistribution.blue(u));
             row.addView(title,new LinearLayout.LayoutParams(0,-2,1));
             if(position!=null && item.trial!=null) {
@@ -222,9 +234,14 @@ final class InspectorMarkDirectory {
                 reading.setPadding(u.dp(4),0,u.dp(8),0);
                 row.addView(reading,new LinearLayout.LayoutParams(-2,-2));
             }
-            row.addView(arrow,u.square(18));
+            android.widget.ImageView pin=u.icon(R.drawable.pv_pushpin_filled,InspectorOptics.etch(u));
+            indicators.put(item.id,pin);
+            pin.setContentDescription(u.s(pv_pin_focus_active));
+            pin.setVisibility(singleTrial || item.id.equals(home.markID()) ? View.VISIBLE : View.GONE);
+            row.addView(pin,u.square(17));
+            if(!singleTrial) row.addView(arrow,u.square(18));
             header.addView(row);
-            if(!item.name.isEmpty()) header.addView(label(caption(item),13,InspectorOptics.etch(u),true));
+            if(!item.name.isEmpty()) header.addView(label(item.reading.caption(u),13,InspectorOptics.etch(u),true));
             if(interval>=0 && (periodOnly || position!=null)) {
                 TextView intervalTitle=label(item.period.caption(u,history),13,InspectorOptics.etch(u),true);
                 intervalTitle.setPadding(0,u.dp(5),0,u.dp(3));
@@ -246,7 +263,8 @@ final class InspectorMarkDirectory {
                 flow=InspectorReportFlow.marked(u,track.reports,item);
                 header.addView(flow,new LinearLayout.LayoutParams(-1,u.dp(38)));
             } else header.addView(label(u.s(pv_review_inactive),13,u.bad,false));
-            header.setOnClickListener(v->{
+            if(!singleTrial) header.setOnClickListener(v->{
+                if(writing) return;
                 boolean opening=selected!=this;
                 if(selected!=null) selected.fold();
                 if(opening) expand();
@@ -327,7 +345,7 @@ final class InspectorMarkDirectory {
         }
 
         void enter(InspectorReviewMark.Position reading) {
-            if(interval>=0) intervalDestination=this;
+            if(interval>=0 && !singleTrial) intervalDestination=this;
             destination=reading;
             sheet.requestDismiss();
         }
@@ -377,6 +395,57 @@ final class InspectorMarkDirectory {
             actions.addView(status,actions.indexOfChild(button));
         }
 
+        private void shortcut(LinearLayout box,boolean confirming) {
+            box.removeAllViews();
+            boolean current=item.id.equals(home.markID());
+            boolean replace=!current && home.focus!=null;
+            if(replace && confirming) {
+                String old=home.focus.title(u)+" · "+home.focus.detail(u);
+                box.addView(label(u.s(pv_pin_replace_question,old),14,u.sub,false));
+            }
+            LinearLayout row=u.row();
+            if(replace && confirming) {
+                TextView cancel=u.button(pv_cancel,"pinFocusCancel",()->shortcut(box,false));
+                InspectorActionButton.style(cancel,u,false,false,10,InspectorActionButton.Elevation.NAVIGATION);
+                row.addView(cancel,new LinearLayout.LayoutParams(0,-2,1));
+            }
+            int key=current ? pv_pin_remove_focus : replace ? pv_pin_replace_focus :
+                    home.pinned ? pv_pin_focus : pv_pin_with_focus;
+            TextView action=u.text(14,InspectorRequestDistribution.blue(u),true);
+            action.setText(key);
+            action.setGravity(Gravity.CENTER);
+            action.setMinHeight(u.dp(46));
+            action.setPadding(u.dp(10),u.dp(6),u.dp(10),u.dp(6));
+            InspectorActionButton.leadingIcon(action,u,current ? R.drawable.pv_pushpin_filled : R.drawable.pv_pushpin,16,7);
+            u.makeAction(action,confirming ? "pinFocusConfirm" : "pinFocus",10,android.graphics.Color.TRANSPARENT);
+            action.setOnClickListener(v->{
+                if(writing || !host.runtime.hasConsent()) return;
+                if(replace && !confirming) { shortcut(box,true); return; }
+                InspectorArchivePins.Selection previous=home;
+                InspectorPinFocus next=current ? null : InspectorPinFocus.from(item,position);
+                String active=host.recording.protectedID();
+                writing=true;
+                for(int i=0;i<row.getChildCount();i++) row.getChildAt(i).setEnabled(false);
+                host.recording.access(db->{
+                    db.pins.choose(target,previous,next,active);
+                    return new InspectorArchivePins.Selection(true,next);
+                },(result,error)->{
+                    writing=false;
+                    if(!host.runtime.hasConsent()) return;
+                    if(error==null) host.recording.libraryChanged();
+                    if(!sheet.dialog.isShowing()) return;
+                    if(error==null) {
+                        home=result;
+                        indicators.forEach((id,glyph)->glyph.setVisibility(id.equals(home.markID()) ? View.VISIBLE : View.GONE));
+                    }
+                    shortcut(box,false);
+                    if(error!=null) box.addView(label(InspectorHistory.describe(error),13,u.bad,false));
+                });
+            });
+            row.addView(action,new LinearLayout.LayoutParams(0,-2,2));
+            box.addView(row);
+        }
+
         void expand() {
             selected=this;
             expanded=item.id;
@@ -410,7 +479,12 @@ final class InspectorMarkDirectory {
                 InspectorActionButton.style(view,u,true,false,10,InspectorActionButton.Elevation.NAVIGATION);
                 actions.addView(view,new LinearLayout.LayoutParams(-1,u.dp(48)));
             }
-            new InspectorMarkEditor(host,actions,target,item,InspectorMarkDirectory.this::load);
+            if(!singleTrial && (position!=null || periodOnly || item.id.equals(home.markID()))) {
+                LinearLayout box=u.column();
+                actions.addView(box);
+                shortcut(box,false);
+            }
+            if(!singleTrial) new InspectorMarkEditor(host,actions,target,item,InspectorMarkDirectory.this::load);
             actions.setPadding(0,0,0,u.dp(6));
             if(distribution!=null || item.trial!=null) {
                 int offset=sheet.readingOffset();

@@ -48,7 +48,11 @@ Unpinning removes only the shortcut. In **Manage pins**, you can briefly undo th
 
 When you review a request from history, **Save & mark** uses the entire set of reports and service activity retained when you opened the review. Inspector verifies the original range and endpoint IDs on confirmation. If a report or linked event has expired, the save fails and Inspector asks you to reopen the request. New reports do not extend the saved range. An exact match reuses the existing snapshot. Creating a snapshot and writing its first mark share one transaction.
 
-Each replayable request snapshot or recording can have multiple review marks. Marks belong to that item alone, even when two snapshots contain the same reports. Marking a reading leaves the pin order unchanged. Unpinning an item keeps its marks. Deleting the item removes them.
+Each replayable request snapshot or recording can have multiple review marks. Marks belong to that item alone, even when two snapshots contain the same reports.
+
+A pin can link to one explicitly selected mark. A single report supports only the pin itself. Pinning an archive and linking a mark together is atomic. Changing the shortcut preserves the pin order. Moving a pin keeps its shortcut. Deleting the selected mark clears the shortcut and leaves the pin in place. Unpinning clears the shortcut but preserves the marks. Undo restores the shortcut only if the same mark still exists. Pinning the item again leaves the choice open. Deleting the archive removes the pin, its marks and the shortcut.
+
+History loads the selected mark and a small display summary. Opening a shortcut verifies the original archive, mark, scope and report identities. Playback and analysis open paused at the marked position. An interval opens its details. A trial opens its saved comparison and requires an explicit action to recalculate. If the position is unavailable, Inspector never substitutes a different mark, a nearby report or the start of playback.
 
 Inspector matches reports by both ID and position in the original sequence to restore a playback point or analysis reading. The distribution follows report order, so skipped reports can appear between adjacent playback points. For an estimated position, Inspector stores references to the two endpoints and the playback offset without creating an observation. If the endpoints no longer match, Inspector reports that the original reports are unavailable. Opening a mark leaves playback paused. Opening **Track review** directly still starts at the beginning.
 

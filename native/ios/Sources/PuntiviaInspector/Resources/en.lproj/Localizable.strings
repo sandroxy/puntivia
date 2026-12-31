@@ -2325,3 +2325,11 @@
 "review_saved" = "Save mark";
 "review_rename" = "Edit mark";
 "review_frame" = "Estimated position";
+"pin_vertices" = "Vertices %d";
+"pin_focus" = "Show on History";
+"pin_with_focus" = "Pin archive and add shortcut";
+"pin_remove_focus" = "Remove shortcut";
+"pin_replace_focus" = "Replace shortcut";
+"pin_replace_question" = "Replace the shortcut to “%@”? The original mark will stay in this archive.";
+"pin_focus_active" = "History shortcut";
+"pin_focus_missing" = "This marked position is unavailable. Open the archive to review its marks.";

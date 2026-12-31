@@ -6,6 +6,17 @@ struct InspectorReviewMark: Identifiable, Equatable {
     enum Reading: String {
         case period, replay, spacing, changed, same, accuracy, sampled, received, reported, between, sources, isolated, rules, line
 
+        @MainActor func caption(_ t: InspectorText) -> String {
+            var text = t(title)
+            switch self {
+            case .changed: text += " · "+t("track_changed")
+            case .same: text += " · "+t("track_unchanged")
+            case .isolated: text += " · "+t("track_source_only")
+            default: break
+            }
+            return text
+        }
+
         var title: String {
             switch self {
             case .rules: return "track_rule_view"

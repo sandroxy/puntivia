@@ -14,6 +14,16 @@ final class InspectorReviewMark {
         ISOLATED(pv_track_sources), RULES(pv_track_rule_view), LINE(pv_track_line);
         final int title;
         Reading(int title) { this.title=title; }
+
+        String caption(InspectorViews u) {
+            String metric=u.s(title);
+            switch(this) {
+                case CHANGED: return metric+" · "+u.s(pv_track_changed);
+                case SAME: return metric+" · "+u.s(pv_track_unchanged);
+                case ISOLATED: return metric+" · "+u.s(pv_track_source_only);
+                default: return metric;
+            }
+        }
     }
 
     static final class Target {

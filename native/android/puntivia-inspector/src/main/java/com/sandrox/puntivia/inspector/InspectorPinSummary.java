@@ -62,11 +62,11 @@ final class InspectorPinSummary {
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         labels.addView(name);
         layout.gap(labels,4);
-        labels.addView(new Metadata(InspectorHistoryActivity.date(item.started,"MM/dd HH:mm:ss"),detail,ui.sub));
+        labels.addView(new Metadata(layout,12,InspectorHistoryActivity.date(item.started,"MM/dd HH:mm:ss"),detail,ui.sub));
         String stamp=snapshotStamp(item);
         if(stamp!=null) {
             layout.gap(labels,3);
-            labels.addView(new Metadata(ui.s(pv_archive_time),stamp,InspectorOptics.etch(ui)));
+            labels.addView(new Metadata(layout,12,ui.s(pv_archive_time),stamp,InspectorOptics.etch(ui)));
         }
         return row;
     }
@@ -79,18 +79,20 @@ final class InspectorPinSummary {
         return InspectorHistoryActivity.date(item.updated,(sameDay ? "" : "MM/dd ") + (precise ? "HH:mm:ss.SSS" : "HH:mm:ss"));
     }
 
-    private final class Metadata extends LinearLayout {
-        final TextView date,caption;
+    static final class Metadata extends LinearLayout {
+        final TextView heading,caption;
         final int together;
         final String detail;
-        Metadata(String time,String detail,int color) {
-            super(ui.context);
-            date=layout.text(time,12,color,true);
-            caption=layout.text(detail==null ? "" : " · "+detail,12,color,true);
-            addView(date,new LayoutParams(-2,-2));
+        Metadata(InspectorToolLayout layout,int size,String title,String detail,int color) {
+            super(layout.u.context);
+            heading=layout.text(title,size,color,true);
+            caption=layout.text(detail==null ? "" : " · "+detail,size,color,true);
+            heading.setFontFeatureSettings("tnum");
+            caption.setFontFeatureSettings("tnum");
+            addView(heading,new LayoutParams(-2,-2));
             addView(caption,new LayoutParams(-2,-2));
             if(detail==null) caption.setVisibility(GONE);
-            together=(int)Math.ceil(date.getPaint().measureText(time)+caption.getPaint().measureText(caption.getText().toString()))+2;
+            together=(int)Math.ceil(heading.getPaint().measureText(title)+caption.getPaint().measureText(caption.getText().toString()))+2;
             this.detail=detail;
         }
         @Override protected void onMeasure(int width,int height) {

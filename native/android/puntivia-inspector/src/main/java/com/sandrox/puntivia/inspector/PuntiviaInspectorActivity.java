@@ -288,6 +288,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (tracks != null && runtime.hasConsent() && (!mapPage || tracks.viewer == recording)) {
             if (tracks.library!=null && selectedTab==2) tools.restoreLibrary(tracks.library);
             if (tracks.viewer!=null) InspectorRecordingScreen.open(this,tracks.camera,tracks.following,tracks.viewer);
+            if (recordingScreen != null) recordingScreen.directReading = tracks.directReading;
             if (tracks.periods != null && recordingScreen != null)
                 recordingScreen.restorePeriods(tracks.periods, tracks.session != null);
             if (tracks.session!=null) tracks.session.restore(this);
@@ -300,7 +301,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
     private static final class RetainedTracks {
         InspectorBackgroundTask background;
         InspectorHistory history;
-        boolean backgroundPage;
+        boolean backgroundPage, directReading;
         InspectorBackgroundDetail.Reading periods;
         InspectorBackgroundDetail.Reading backgroundDetail;
         InspectorTrackPlayer.Session session;
@@ -332,6 +333,7 @@ public abstract class PuntiviaInspectorActivity extends Activity {
         if (recordingScreen != null && recordingScreen.isShowing()) {
             tracks.periods = recordingScreen.periods == null ? recordingScreen.returnPeriod
                     : new InspectorBackgroundDetail.Reading(recordingScreen.periods);
+            tracks.directReading = recordingScreen.directReading;
             tracks.viewer = recordingScreen.recording;
             tracks.following = recordingScreen.following;
             tracks.camera = trackPlayer==null ? recordingScreen.surface.camera() : recordingScreen.surface.summaryCamera();

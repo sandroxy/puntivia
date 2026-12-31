@@ -129,4 +129,12 @@
     <string name="pv_trial_unchecked">未校验时间</string>
     <string name="pv_trial_link">点 %1$d → %2$d  ·  跳过点 %3$d</string>
     <string name="pv_trial_removed">排除此点 · 前后不直连</string>
+    <string name="pv_pin_vertices">顶点 %d</string>
+    <string name="pv_pin_focus">设为首页直达</string>
+    <string name="pv_pin_with_focus">固定资料并直达此处</string>
+    <string name="pv_pin_remove_focus">取消此处直达</string>
+    <string name="pv_pin_replace_focus">替换首页直达</string>
+    <string name="pv_pin_replace_question">将替换「%1$s」的首页直达。原标记仍会保留。</string>
+    <string name="pv_pin_focus_active">首页直达</string>
+    <string name="pv_pin_focus_missing">无法恢复这个位置，可打开原资料查看回看标记。</string>
 </resources>

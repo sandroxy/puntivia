@@ -28,7 +28,7 @@ final class InspectorHistoryPins extends LinearLayout {
     private ImageView chevron;
     private View handle;
     private ValueAnimator motion;
-    private boolean expanded,opening,loading;
+    private boolean expanded,opening,loading,refreshOnReturn;
     private long revision=-1;
     private int generation;
 
@@ -56,7 +56,16 @@ final class InspectorHistoryPins extends LinearLayout {
         super.onDetachedFromWindow();
     }
 
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if(focused && refreshOnReturn && isAttachedToWindow()) refresh();
+    }
+
     private void refresh() {
+        // The recording window covers History without detaching it. Preserve the
+        // previous row until the user can see its shortcut unfold on return.
+        refreshOnReturn=page!=null && !managing && !hasWindowFocus();
+        if(refreshOnReturn) return;
         int index=expanded && page!=null && !promoted ? page.index : 0;
         load(index,index>0 && page.items.size()>1 ? page.items.get(1) : null);
     }
@@ -103,6 +112,7 @@ final class InspectorHistoryPins extends LinearLayout {
         lead=null;
         leaves=null;
         handle=chevron=null;
+        InspectorArchivePins.Page previous=page;
         page=result;
         expanded=page.total>1 && unfold;
         if(page.items.isEmpty()) return;
@@ -121,6 +131,7 @@ final class InspectorHistoryPins extends LinearLayout {
         card.addView(top,layout.lp(-1,-2));
         Item first=page.items.get(0);
         layout.flexible(top,row(first,0,previews.get(first.id)));
+        attachShortcut(card,first,0,previous);
         if(page.total==1) return;
         handle=handle();
         LayoutParams inset=layout.lp(-2,-2);
@@ -131,6 +142,7 @@ final class InspectorHistoryPins extends LinearLayout {
             Item item=page.items.get(i);
             layout.line(leaves,14);
             leaves.addView(row(item,i,previews.get(item.id)),layout.lp(-1,-2));
+            attachShortcut(leaves,item,i,previous);
         }
         layout.line(leaves,14);
         LinearLayout footer=new Footer(page);
@@ -235,6 +247,40 @@ final class InspectorHistoryPins extends LinearLayout {
         }
         layout.tap(row,"historyPin."+index,()->open(item));
         return row;
+    }
+
+    private void attachShortcut(LinearLayout parent,Item item,int index,InspectorArchivePins.Page previous) {
+        InspectorPinFocus old=null;
+        if(previous!=null) for(Item entry:previous.items) {
+            if(entry.id.equals(item.id) && (entry.saved==null)==(item.saved==null)) old=entry.shortcut;
+        }
+        InspectorPinFocus focus=item.shortcut;
+        if(focus==null && old==null) return;
+        InspectorPinBranch branch=new InspectorPinBranch(layout,focus==null ? old : focus);
+        parent.addView(branch,layout.lp(-1,-2));
+        if(focus!=null) layout.tap(branch,"historyFocus."+index,()->openFocus(item));
+        if((index==0 || expanded) && isAttachedToWindow()) {
+            if(focus==null || old==null) branch.unfold(focus!=null);
+            else if(!old.mark.id.equals(focus.mark.id)) branch.replace();
+        } else if(focus==null) parent.removeView(branch);
+    }
+
+    private void openFocus(Item item) {
+        if(opening || loading || host.tools!=tools || tools.page!=InspectorTools.Page.HISTORY ||
+                !host.runtime.hasConsent() || item.id.equals(host.recording.protectedID())) return;
+        int token=generation;
+        opening=true;
+        host.recording.access(db->InspectorPinDestination.read(db,item),(destination,error)->{
+            if(token!=generation || !host.runtime.hasConsent()) return;
+            opening=false;
+            if(error!=null) { failure(pv_archive_pin_open,error,()->openFocus(item)); return; }
+            if(retry!=null) { removeView(retry); retry=null; }
+            if(!isShown() || !hasWindowFocus() || host.tools!=tools || tools.page!=InspectorTools.Page.HISTORY) return;
+            if(destination==null) {
+                host.notification.show(this,InspectorNotification.Kind.ERROR,ui.s(pv_pin_focus_missing));
+                refresh();
+            } else destination.open(host);
+        });
     }
 
     private void open(Item item) {

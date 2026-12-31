@@ -36,15 +36,17 @@ final class InspectorReviewMarks {
         if(exists(db,file)) db.delete(file+"review_marks","target=?",new String[]{id});
     }
 
-    List<InspectorReviewMark> read(Target target) throws IOException {
+    List<InspectorReviewMark> read(Target target) throws IOException { return read(target,null); }
+
+    List<InspectorReviewMark> read(Target target,String id) throws IOException {
         if(!target.recording) snapshots.attach();
         String file=target.recording ? "main." : "saved.";
         List<InspectorReviewMark> items=new ArrayList<>();
         if(!exists(db,file)) return items;
         String sql="SELECT id,reading,first,last,start_id,end_id,frame,name,"+
                 (hasTrial(db,file) ? "trial" : "NULL")+" FROM "+file+
-                "review_marks WHERE target=? ORDER BY first,last,rowid";
-        try(Cursor c=db.rawQuery(sql,new String[]{target.id})) {
+                "review_marks WHERE target=?"+(id==null ? " ORDER BY first,last,rowid" : " AND id=?");
+        try(Cursor c=db.rawQuery(sql,id==null ? new String[]{target.id} : new String[]{target.id,id})) {
             while(c.moveToNext()) {
                 InspectorReviewMark.Reading reading;
                 InspectorPeriodKey period;
@@ -104,7 +106,10 @@ final class InspectorReviewMarks {
                 // Compare the old name as well. A stale editor must not replace a newer edit or deletion.
                 if(!mark.matches(previous) || !exists(db,file)) throw new FileNotFoundException("Review mark unavailable");
                 String where=" WHERE target=? AND id=? AND name=?";
-                if(name==null) db.execSQL("DELETE FROM "+table+where,new Object[]{target.id,previous.id,previous.name});
+                if(name==null) {
+                    InspectorArchivePins.clearFocus(db,target.id,target.recording,previous.id);
+                    db.execSQL("DELETE FROM "+table+where,new Object[]{target.id,previous.id,previous.name});
+                }
                 else db.execSQL("UPDATE "+table+" SET name=?"+where,new Object[]{name.trim(),target.id,previous.id,previous.name});
                 if(DatabaseUtils.longForQuery(db,"SELECT changes()",null)!=1) throw new IOException("Review mark changed");
             }

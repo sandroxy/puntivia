@@ -42,6 +42,7 @@ import SwiftUI
                     .fixedSize(horizontal:false,vertical:true)
             }
         }.onAppear { update(nil) }
+            .onReceive(owner.recording.$revision.dropFirst()) { _ in update(nil) }
     }
 
     private func update(_ target: Bool?) {
@@ -86,22 +87,24 @@ import SwiftUI
     @State private var retryIndex = 0
     @State private var retryAnchor: Archive.Item?
     @State private var retryOpen: Archive.Item?
+    @State private var retryFocus = false
     @State private var managing = false
     @State private var promoted = false
     @State private var changedInSheet = false
+    @State private var visible = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing:0) {
             if let page, !page.items.isEmpty {
                 InspectorPinnedStrip(t:screen.t,page:page,previews:previews,expanded:expanded,
-                    opening:opening,loading:loading,open:open,toggle:toggle,jump:{ load($0) },
+                    opening:opening,loading:loading,open:open,follow:follow,toggle:toggle,jump:{ load($0) },
                     organize:{ promoted = false; changedInSheet = false; managing = true })
                     .padding(.bottom,12)
             }
             if let failure {
                 Button {
-                    if let item = retryOpen { open(item) }
+                    if let item = retryOpen { if retryFocus { follow(item) } else { open(item) } }
                     else { load(retryIndex,anchor:retryAnchor) }
                 } label: {
                     Label(failure+" · "+screen.t("retry"),systemImage:"arrow.clockwise")
@@ -119,12 +122,16 @@ import SwiftUI
             InspectorPinOrganizer(screen:screen,start:page?.index ?? 0,
                                   promoted:{ promoted = true },close:{ managing = false })
         }
-        .onAppear { if !managing { refresh() } }
+        .onAppear {
+            visible = true
+            if !managing { refresh() }
+        }
         .onChange(of:recording.revision) { _ in
+            guard visible || managing else { return }
             if managing { changedInSheet = true }
             if managing && promoted { load(0) } else { refresh() }
         }
-        .onDisappear { token = UUID(); opening = nil; loading = false }
+        .onDisappear { visible = false; token = UUID(); opening = nil; loading = false }
     }
 
     private func toggle() {
@@ -151,8 +158,16 @@ import SwiftUI
             loading = false
             switch result {
             case .success(let (fresh,marks)):
-                page = fresh
-                previews = marks
+                // Only animate changes inside the visible archives. Paging and reordering
+                // already have their own transitions.
+                let changingFocus = fresh.items.prefix(expanded ? fresh.items.count : 1).contains { item in
+                    guard let prior = page?.items.first(where:{ $0.id == item.id }) else { return false }
+                    return prior.shortcut?.mark.id != item.shortcut?.mark.id
+                }
+                withAnimation(changingFocus && !reduceMotion ? .easeInOut(duration:0.31) : nil) {
+                    page = fresh
+                    previews = marks
+                }
                 if fresh.total < 2 && !managing { expanded = false }
                 failure = nil
                 retryOpen = nil
@@ -166,6 +181,35 @@ import SwiftUI
         }
     }
 
+    private func follow(_ item: Archive.Item) {
+        guard opening == nil, !loading, screen.owner.runtime.hasConsent, item.id != recording.protectedID else { return }
+        let key = UUID()
+        token = key
+        opening = item.id
+        recording.access({ try InspectorPinDestination($0,item:item) }) { [weak screen] result in
+            guard let screen, key == token, screen.owner.runtime.hasConsent else { return }
+            opening = nil
+            guard screen.page == .history, screen.viewIfLoaded?.window != nil, screen.presentedViewController == nil,
+                  screen.navigationController?.topViewController === screen, item.id != recording.protectedID else { return }
+            retryFocus = true
+            switch result {
+            case .failure(let error):
+                retryOpen = item
+                failure = screen.t("archive_pin_open")+" · "+error.localizedDescription
+            case .success(let destination):
+                retryOpen = nil
+                failure = nil
+                guard let destination else {
+                    retryIndex = page?.index ?? 0
+                    retryAnchor = item
+                    failure = screen.t("pin_focus_missing")
+                    return
+                }
+                destination.open(screen)
+            }
+        }
+    }
+
     private func open(_ item: Archive.Item) {
         guard opening == nil, !loading, screen.owner.runtime.hasConsent else { return }
         let key = UUID()
@@ -173,6 +217,7 @@ import SwiftUI
         opening = item.id
         screen.openArchive(item,valid:{ token == key }) { error in
             opening = nil
+            retryFocus = false
             retryOpen = error == nil ? nil:item
             failure = error.map { screen.t("archive_pin_open")+" · "+$0.localizedDescription }
         }
@@ -265,6 +310,7 @@ import SwiftUI
     var opening: UUID?
     var loading = false
     let open: (Item) -> Void
+    let follow: (Item) -> Void
     let toggle: () -> Void
     let jump: (Int) -> Void
     var organize: () -> Void = {}
@@ -283,12 +329,14 @@ import SwiftUI
                  .padding(.trailing,page.total > 1 ? 9:0)
                  .background(UI.color(.pvEtch).opacity(expanded ? 0.065:0))
                  .zIndex(1)
+                branch(first,0)
             }
             if expanded {
                 ForEach(Array(page.items.dropFirst().enumerated()),id:\.element.id) { i,item in
                     VStack(spacing:0) {
                         UI.separator(inset:0).padding(.horizontal,14)
                         row(item,index:i+1)
+                        branch(item,i+1)
                     }.transition(reduceMotion ? .identity :
                         .asymmetric(insertion:.offset(y:-12).combined(with:.opacity)
                             .animation(.easeOut(duration:0.22).delay(Double(i)*0.06+0.04)),removal:.opacity))
@@ -337,6 +385,16 @@ import SwiftUI
         } else { VStack(alignment:.trailing,spacing:6) { pagination; organizeButton } }
     }
 
+    @ViewBuilder private func branch(_ item: Item,_ index: Int) -> some View {
+        if let focus = item.shortcut {
+            Button { follow(item) } label: {
+                InspectorPinBranch(t:t,focus:focus)
+            }.buttonStyle(InspectorRowStyle()).accessibilityIdentifier("puntivia.historyFocus."+String(index))
+                .accessibilityHint(t("pin_focus_active")).id(focus.mark.id)
+                .transition(reduceMotion ? .identity : .modifier(active:PinUnfold(progress:0),identity:PinUnfold(progress:1)))
+        }
+    }
+
     private func row(_ item: Item,index: Int) -> some View {
         let solo = page.total == 1
         return Button { open(item) } label: {
@@ -352,6 +410,68 @@ import SwiftUI
             .accessibilityIdentifier("puntivia.historyPin."+String(index))
     }
 
+}
+
+/// Use the same animation as the surrounding layout. A fixed delay can reveal the
+/// second line on top of the footer when the transition is interrupted or reversed.
+private struct PinUnfold: Animatable, ViewModifier {
+    var progress: CGFloat
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.environment(\.pinUnfold,progress)
+    }
+}
+
+private struct PinUnfoldKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 1
+}
+
+private extension EnvironmentValues {
+    var pinUnfold: CGFloat {
+        get { self[PinUnfoldKey.self] }
+        set { self[PinUnfoldKey.self] = newValue }
+    }
+}
+
+@MainActor private struct InspectorPinBranch: View {
+    typealias UI = InspectorToolComponents
+    let t: InspectorText
+    let focus: InspectorPinFocus
+    @Environment(\.pinUnfold) private var progress
+
+    var body: some View {
+        let blue = InspectorRequestDistribution.blue
+        HStack(spacing:8) {
+            VStack(alignment:.leading,spacing:3) {
+                Text(focus.title(t)).font(UI.font(15,.semibold)).foregroundColor(blue).lineLimit(2)
+                Group {
+                    if let context = focus.context(t) { InspectorPinSummary.pair(context,focus.value(t)) }
+                    else { Text(focus.value(t)) }
+                }.font(UI.font(13,.medium)).foregroundColor(UI.color(.pvSub))
+            }.monospacedDigit().frame(maxWidth:.infinity,alignment:.leading)
+            Image(systemName:"chevron.right").font(.system(size:12,weight:.medium)).foregroundColor(blue)
+        }.multilineTextAlignment(.leading).padding(.leading,67).padding(.trailing,18)
+            .padding(.top,5).padding(.bottom,9).frame(minHeight:54)
+            .opacity(min(1,max(0,(progress-0.82)/0.18)))
+            .background {
+                Canvas { context,size in
+                    let y = (size.height/2-2)*progress
+                    let radius = min(y,9)
+                    var path = Path()
+                    path.move(to:CGPoint(x:34,y:0))
+                    path.addLine(to:CGPoint(x:34,y:y-radius))
+                    path.addQuadCurve(to:CGPoint(x:34+radius,y:y),control:CGPoint(x:34,y:y))
+                    path.addLine(to:CGPoint(x:54,y:y))
+                    context.stroke(path,with:.color(blue.opacity(0.46)),lineWidth:1.25)
+                    context.fill(Path(ellipseIn:CGRect(x:48,y:y-6,width:12,height:12)),with:.color(blue.opacity(0.14)))
+                    context.fill(Path(ellipseIn:CGRect(x:51,y:y-3,width:6,height:6)),with:.color(blue))
+                }.opacity(min(1,progress*3)).allowsHitTesting(false)
+            }.fixedSize(horizontal:false,vertical:true).contentShape(Rectangle())
+    }
 }
 
 @MainActor struct InspectorPinSummary: View {
@@ -385,14 +505,14 @@ import SwiftUI
 
     @ViewBuilder private func metadata(_ item: Item,_ preview: InspectorRecordingPreview?) -> some View {
         let date = InspectorHistoryActivity.date(item.started,"MM/dd HH:mm:ss")
-        if let extra = detail(item,preview) { pair(date,extra) }
+        if let extra = detail(item,preview) { Self.pair(date,extra) }
         else { Text(date) }
         if let stamp = snapshotStamp(item) {
-            pair(t("archive_time"),stamp).foregroundColor(UI.color(.pvEtch))
+            Self.pair(t("archive_time"),stamp).foregroundColor(UI.color(.pvEtch))
         }
     }
 
-    @ViewBuilder private func pair(_ title: String,_ value: String) -> some View {
+    @ViewBuilder static func pair(_ title: String,_ value: String) -> some View {
         if #available(iOS 16,*) {
             ViewThatFits(in:.horizontal) {
                 Text(title+" · "+value).fixedSize()
