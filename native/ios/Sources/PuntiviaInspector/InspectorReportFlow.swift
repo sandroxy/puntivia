@@ -10,13 +10,15 @@ struct InspectorReportFlow: View, Animatable {
     private let focus: ClosedRange<Int>
     private let total: Int
     private let marks: [Mark]
+    private let marked: Bool
     private var pose: CGFloat
     var animatableData: CGFloat {
         get { pose }
         set { pose = newValue }
     }
 
-    init(reports: InspectorTrackReports, focus: ClosedRange<Int>, pose: CGFloat) {
+    init(reports: InspectorTrackReports, focus: ClosedRange<Int>, pose: CGFloat, marked: Bool = false) {
+        self.marked = marked
         self.focus = focus
         total = reports.count
         self.pose = pose
@@ -39,6 +41,10 @@ struct InspectorReportFlow: View, Animatable {
         Canvas { context, size in
             let w = size.width, d = w-32
             guard d > 0 else { return }
+            if marked {
+                unfold(in:&context,width:w)
+                return
+            }
             let opening = 1+min(0,pose), zoom = max(0,pose)
             let y = 5+opening*26, unit = d/CGFloat(max(1,total-1))
             let a: CGFloat = focus.count==1 ? w/2 : 16, b = w-a
@@ -82,7 +88,59 @@ struct InspectorReportFlow: View, Animatable {
             }
             Self.pin(in:&context,x:right-left<10 ? (left+right)*0.5 : left,y:y)
             if right-left>=10 { Self.pin(in:&context,x:right,y:y) }
-        }.frame(height:51).accessibilityHidden(true)
+        }.frame(height:marked ? 38+(focus.count == 1 ? 0 : pose*56) : 51).accessibilityHidden(true)
+    }
+
+    /// Keep the complete distribution stationary. Only the selected interval opens below it.
+    private func unfold(in context: inout GraphicsContext, width: CGFloat) {
+        let amount = max(0,min(1,pose)), d = width-32
+        let unit = d/CGFloat(max(1,total-1))
+        let x = total == 1 ? width/2 : 16+unit*CGFloat(focus.lowerBound-1)
+        let z = x+unit*CGFloat(focus.count-1)
+        let blue = InspectorRequestDistribution.blue
+        let y: CGFloat = 19
+        context.fill(Path(CGRect(x:16,y:y-0.5,width:d,height:1)),with:.color(blue.opacity(0.25)))
+        for mark in marks {
+            let cx = 16+(mark.middle-1)*unit
+            guard min(abs(cx-x),abs(cx-z)) > 4 else { continue }
+            var ink = context
+            ink.opacity = mark.inside ? 0.86 : 0.50
+            Self.draw(mark.counts,in:&ink,x:cx,y:y,dense:true)
+        }
+        if focus.count == 1 {
+            // A single stop has no interval. Keep the light on its original tick.
+            var light = context
+            light.translateBy(x:x,y:y)
+            light.scaleBy(x:1+0.26*amount,y:1+0.26*amount)
+            Self.pin(in:&light,x:0,y:0)
+            return
+        }
+        if amount > 0 {
+            var ink = context
+            ink.opacity = min(1,amount*3)
+            let a = x+(16-x)*amount
+            let b = z+(width-16-z)*amount
+            let bottom = y+amount*56, half = y+amount*28
+            var band = Path()
+            band.move(to:.init(x:x,y:y))
+            band.addCurve(to:.init(x:a,y:bottom),control1:.init(x:x,y:half),control2:.init(x:a,y:half))
+            band.addLine(to:.init(x:b,y:bottom))
+            band.addCurve(to:.init(x:z,y:y),control1:.init(x:b,y:half),control2:.init(x:z,y:half))
+            ink.fill(band,with:.linearGradient(Gradient(colors:[blue.opacity(0.04),blue.opacity(0.17)]),
+                                                startPoint:.init(x:0,y:y),endPoint:.init(x:0,y:bottom)))
+            ink.stroke(band,with:.color(blue.opacity(0.62)),lineWidth:1)
+            let step = (b-a)/CGFloat(focus.count-1)
+            for mark in marks where mark.inside {
+                let cx = a+(mark.middle-CGFloat(focus.lowerBound))*step
+                var point = ink
+                point.opacity = amount*min(1,max(0,(min(cx-a,b-cx)-5)/4))
+                Self.draw(mark.counts,in:&point,x:cx,y:bottom,dense:step<12)
+            }
+            Self.pin(in:&ink,x:b-a<10 ? (a+b)/2 : a,y:bottom)
+            if b-a >= 10 { Self.pin(in:&ink,x:b,y:bottom) }
+        }
+        Self.pin(in:&context,x:z-x<10 ? (x+z)/2 : x,y:y)
+        if z-x >= 10 { Self.pin(in:&context,x:z,y:y) }
     }
 
     private static func pin(in c: inout GraphicsContext, x: CGFloat, y: CGFloat) {

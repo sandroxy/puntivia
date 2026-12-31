@@ -404,6 +404,7 @@ final class InspectorRecordingArchive {
             try write("DELETE FROM recordings WHERE id=? AND entries=?", [id.uuidString,String(entries)])
             guard sqlite3_changes(db) == 1 else { throw CocoaError(.fileNoSuchFile) }
             try removePin(id,recording:true)
+            try clearMarks(.init(id:id,recording:true))
             try write("DELETE FROM events WHERE recording=?", [id.uuidString])
             if try hasIndex() { try write("DELETE FROM previews WHERE id=?", [id.uuidString]) }
             let near = try nearLimit()
@@ -745,6 +746,7 @@ extension InspectorRecordingArchive {
             try write("DELETE FROM saved.files WHERE id=?",[id.uuidString])
             guard sqlite3_changes(db) == 1 else { throw CocoaError(.fileNoSuchFile) }
             try removePin(id,recording:false)
+            try clearMarks(.init(id:id,recording:false))
             try write("DELETE FROM saved.receipts WHERE file=?",[id.uuidString])
             try run("COMMIT")
         } catch {
@@ -808,7 +810,7 @@ extension InspectorRecordingArchive {
         guard let position = item.pinPosition else { throw CocoaError(.fileNoSuchFile) }
         let recording = item.saved == nil
         let table = recording ? "main.home_pins" : "saved.home_pins"
-        try mutatePin(item.id,recording:recording,protecting:active) {
+        try mutateArchiveItem(item.id,recording:recording,protecting:active,orderingPins:true) {
             if change == .restore {
                 for source in [true,false] where try hasPins(source) {
                     let file = source ? "main" : "saved"
@@ -826,15 +828,17 @@ extension InspectorRecordingArchive {
     }
 
     func setPin(_ id: UUID, recording: Bool, pinned: Bool, protecting active: UUID?) throws {
-        try mutatePin(id,recording:recording,protecting:active) {
+        try mutateArchiveItem(id,recording:recording,protecting:active,orderingPins:true) {
             if pinned { try addPin(id,recording:recording) }
             else { try removePin(id,recording:recording) }
         }
     }
 
-    private func mutatePin(_ id: UUID, recording: Bool, protecting active: UUID?, _ change: () throws -> Void) throws {
+    private func mutateArchiveItem(_ id: UUID, recording: Bool, protecting active: UUID?,
+                                   orderingPins: Bool = false, _ change: () throws -> Void) throws {
         guard !recording || id != active else { throw CocoaError(.fileWriteNoPermission) }
-        try attachHistory()
+        // Pin positions span both files. A recording mark needs only the recording archive.
+        if orderingPins || !recording { try attachHistory() }
         let source = recording ? "recordings" : "saved.files"
         try run("BEGIN IMMEDIATE")
         do {
@@ -932,6 +936,73 @@ extension InspectorRecordingArchive {
             item.pinned = true
             item.pinPosition = Int(sqlite3_column_int64(query,0))
             items.append(item)
+        }
+    }
+}
+
+extension InspectorRecordingArchive {
+    private func hasMarks(_ file: String) throws -> Bool {
+        try scalar("SELECT count(*) FROM \(file).sqlite_master WHERE type='table' AND name='review_marks'") > 0
+    }
+
+    private func clearMarks(_ target: InspectorReviewMark.Target) throws {
+        let file = target.recording ? "main" : "saved"
+        if try hasMarks(file) {
+            try write("DELETE FROM \(file).review_marks WHERE target=?",[target.id.uuidString])
+        }
+    }
+
+    func marks(_ target: InspectorReviewMark.Target) throws -> [InspectorReviewMark] {
+        if !target.recording { try attachHistory() }
+        let file = target.recording ? "main" : "saved"
+        guard try hasMarks(file) else { return [] }
+        let q = try statement("""
+            SELECT id,reading,first,last,start_id,end_id,frame,name FROM \(file).review_marks
+            WHERE target=? ORDER BY first,last,rowid
+            """,[target.id.uuidString])
+        defer { sqlite3_finalize(q) }
+        var result = [InspectorReviewMark]()
+        while true {
+            let status = sqlite3_step(q)
+            if status == SQLITE_DONE { return result }
+            guard status == SQLITE_ROW else { throw failure(status) }
+            func text(_ i: Int32) -> String { String(cString:sqlite3_column_text(q,i)) }
+            guard let id = UUID(uuidString:text(0)), let reading = InspectorReviewMark.Reading(rawValue:text(1)) else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            let frame = sqlite3_column_int64(q,6)
+            result.append(.init(id:id,reading:reading,first:Int(sqlite3_column_int64(q,2)),last:Int(sqlite3_column_int64(q,3)),
+                                startID:text(4),endID:text(5),frame:frame == -1 ? nil : frame,name:text(7)))
+        }
+    }
+
+    /// A matching reading is unique within its owner. Compare the previous name so a
+    /// stale editor cannot replace a later edit, recreate a deletion, or remove another mark.
+    func editMark(_ target: InspectorReviewMark.Target, _ mark: InspectorReviewMark,
+                  replacing previous: InspectorReviewMark?, name: String?, protecting active: UUID?) throws {
+        let file = target.recording ? "main" : "saved"
+        let table = file+".review_marks"
+        try mutateArchiveItem(target.id,recording:target.recording,protecting:active) {
+            let title = name?.trimmingCharacters(in:.whitespacesAndNewlines)
+            if let previous {
+                guard mark.matches(previous), try hasMarks(file) else { throw CocoaError(.fileNoSuchFile) }
+                let args = [target.id.uuidString,previous.id.uuidString,previous.name]
+                let predicate = " WHERE target=? AND id=? AND name=?"
+                if let title { try write("UPDATE \(table) SET name=?"+predicate,[title]+args) }
+                else { try write("DELETE FROM \(table)"+predicate,args) }
+                guard sqlite3_changes(db) == 1 else { throw CocoaError(.fileNoSuchFile) }
+                return
+            }
+            guard let title else { throw CocoaError(.fileNoSuchFile) }
+            try run("""
+                CREATE TABLE IF NOT EXISTS \(table)(
+                target TEXT NOT NULL,id TEXT PRIMARY KEY,reading TEXT NOT NULL,first INTEGER NOT NULL,last INTEGER NOT NULL,
+                start_id TEXT NOT NULL,end_id TEXT NOT NULL,frame INTEGER NOT NULL,name TEXT NOT NULL,
+                UNIQUE(target,first,last,reading,frame))
+                """)
+            try write("INSERT INTO \(table) VALUES(?,?,?,?,?,?,?,?,?)",
+                      [target.id.uuidString,mark.id.uuidString,mark.reading.rawValue,String(mark.first),
+                       String(mark.last),mark.startID,mark.endID,String(mark.frame ?? -1),title])
         }
     }
 }

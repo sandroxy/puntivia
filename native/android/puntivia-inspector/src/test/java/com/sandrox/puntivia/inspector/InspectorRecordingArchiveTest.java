@@ -303,6 +303,33 @@ public final class InspectorRecordingArchiveTest {
         }
     }
 
+    @Test public void marksOnCoincidentStopsPreserveBothSidesOfAPause() throws Exception {
+        try(var db=new InspectorRecordingArchive(null,MAX_BYTES)) {
+            var target=new InspectorReviewMark.Target("walk",true);
+            db.append("walk",Arrays.asList(new Event(Kind.OPEN,500,0,null,false),
+                    report(1,"fixAccepted","high"),report(2,"fixAccepted","high"),new Event(Kind.PAUSE,2500,2000,null,false),
+                    new Event(Kind.OPEN,3500,2000,null,false),report(4,"fixAccepted","high"),report(5,"fixAccepted","high"),
+                    new Event(Kind.END,5500,4000,null,false)));
+            var track=db.read("walk").review(db);
+            assertTrue(track.singlePlace);
+            assertEquals(track.stops.get(1).progressMs,track.stops.get(2).progressMs);
+            assertNull(InspectorReviewMark.replay(track,1,1500));
+            assertEquals(500,InspectorReviewMark.replay(track,0,500).resolve(track).frame);
+            for(int i=1;i<=2;i++) {
+                var point=InspectorReviewMark.replay(track,i,-1);
+                assertThrows(java.io.IOException.class,()->db.marks.edit(target,point,null,"","walk"));
+                db.marks.edit(target,point,null,"",null);
+            }
+            assertEquals(1,db.marks.read(target).get(0).resolve(track).point);
+            assertEquals(2,db.marks.read(target).get(1).resolve(track).point);
+            assertFalse(db.pins.pinned("walk",true));
+            var wrong=new InspectorReviewMark("id",InspectorReviewMark.Reading.SPACING,2,3,"id2","id4",-1,"");
+            assertNull(wrong.resolve(track));
+            db.delete("walk",8,null);
+            assertTrue(db.marks.read(target).isEmpty());
+        }
+    }
+
     @Test public void committedPrefixReopensWithPauseAndSettings() throws Exception {
         File file = new File(directory.newFolder(),"archive.sqlite");
         try (InspectorRecordingArchive db = new InspectorRecordingArchive(file,MAX_BYTES)) {

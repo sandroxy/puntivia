@@ -43,7 +43,9 @@ final class InspectorTrackSourceSheet {
 
     private String name(Group group) { return InspectorTrackSourcePlot.name(u,group.label); }
 
-    void show() {
+    private LinearLayout editor;
+
+    void show(PuntiviaInspectorActivity owner,InspectorTrack track,InspectorReviewScope scope) {
         sheet.readingTitle(u.s(pv_track_source_summary),null,true);
         LinearLayout body = sheet.content;
         line(body,u.s(pv_track_source_distribution)+"   ·   "+total,14,InspectorOptics.etch(u),true);
@@ -58,6 +60,9 @@ final class InspectorTrackSourceSheet {
             } else row.setTag("puntivia.trackSourceRow"+n);
             rows.addView(row,new LinearLayout.LayoutParams(-1,-2));
         }
+        editor=u.column();
+        InspectorMarkEditor.add(owner,editor,track,scope,InspectorReviewMark.analysis(analysis.selection()));
+        body.addView(editor);
         body.addView(details);
         select(data.row(analysis.point()));
         line(body,u.s(pv_track_source_guide),13,u.sub,false);
@@ -85,6 +90,7 @@ final class InspectorTrackSourceSheet {
     }
 
     private void select(int row) {
+        editor.setVisibility(row==data.row(analysis.point()) ? android.view.View.VISIBLE : android.view.View.GONE);
         for (int n=0;n<rows.getChildCount();n++) ((Row)rows.getChildAt(n)).highlight(n==row);
         Group group = data.groups.get(row);
         details.removeAllViews();

@@ -74,10 +74,10 @@ final class InspectorTrackPlayer implements Runnable {
         void restore(PuntiviaInspectorActivity host) {
             if (origin!=null) {
                 origin.restore(host.tools);
-                open(host,focus.track,scope,this);
+                open(host,focus.track,scope,this,null);
             } else if (host.tools.page == InspectorTools.Page.BACKGROUND_DETAIL && host.recordingScreen == null) {
                 // The retained background reading already restored its own page and selected interval.
-                open(host, focus.track, scope, this);
+                open(host, focus.track, scope, this,null);
             } else if (host.recordingScreen!=null) {
                 host.recordingScreen.presentReview(focus.track,this);
             }
@@ -85,18 +85,24 @@ final class InspectorTrackPlayer implements Runnable {
     }
 
     static void open(PuntiviaInspectorActivity host, InspectorTrack track, InspectorReviewScope scope) {
-        open(host,track,scope,null);
+        open(host,track,scope,null,null);
     }
 
-    private static void open(PuntiviaInspectorActivity host, InspectorTrack track, InspectorReviewScope scope, Session session) {
+    static void openMarked(PuntiviaInspectorActivity host, InspectorTrack track, InspectorReviewScope scope,
+                           InspectorReviewMark.Position mark) {
+        open(host,track,scope,null,mark);
+    }
+
+    private static void open(PuntiviaInspectorActivity host, InspectorTrack track, InspectorReviewScope scope, Session session,
+                             InspectorReviewMark.Position mark) {
         InspectorTrackPlayer player = new InspectorTrackPlayer(host,null,scope);
         host.trackPlayer = player;
         player.window.show();
         player.withdrawal = host.runtime.onConsentWithdrawn(player::dismiss);
-        player.present(track,session);
+        player.present(track,session,mark);
     }
 
-    static void open(InspectorRecordingScreen summary, InspectorTrack data, Session session) {
+    static void open(InspectorRecordingScreen summary, InspectorTrack data, Session session, InspectorReviewMark.Position mark) {
         InspectorBackgroundDetail.Reading reading = summary.returnPeriod;
         InspectorReviewScope scope = session != null ? session.scope :
                 reading == null ? InspectorReviewScope.recording(summary.recordingTitle()) :
@@ -104,7 +110,7 @@ final class InspectorTrackPlayer implements Runnable {
                         reading.data.periods.get(reading.selected),summary.recordingTitle());
         InspectorTrackPlayer player = new InspectorTrackPlayer(summary.host,summary,scope);
         summary.host.trackPlayer = player;
-        player.present(data,session);
+        player.present(data,session,mark);
     }
 
     private InspectorTrackPlayer(PuntiviaInspectorActivity host,InspectorRecordingScreen summary,InspectorReviewScope scope) {
@@ -170,7 +176,7 @@ final class InspectorTrackPlayer implements Runnable {
         return image;
     }
 
-    private void present(InspectorTrack data, Session session) {
+    private void present(InspectorTrack data, Session session, InspectorReviewMark.Position mark) {
         track = data;
         if (summary==null) {
             surface = new InspectorTrackMap(host,track,() -> setFollow(false),this::showMapError);
@@ -330,8 +336,10 @@ final class InspectorTrackPlayer implements Runnable {
         controls.addView(line);
         if (summary==null) surface.open(session==null ? null : session.camera);
         if (session==null) {
-            sample(0);
-            if (summary!=null) summary.transition(frame,panel,ruler,track.reports.at(track.stops.get(0).report).received);
+            if(mark!=null && mark.frame>=0) seek(mark.frame);
+            else sample(mark==null ? 0 : mark.point);
+            if(mark!=null && mark.focus!=null) showMode(1,null,mark.focus);
+            if (summary!=null) summary.transition(frame,panel,ruler,track.reports.at(track.stops.get(index).report).received);
             else if (host.tools.page == InspectorTools.Page.BACKGROUND_DETAIL) ruler.markArrival();
             return;
         }
@@ -339,7 +347,7 @@ final class InspectorTrackPlayer implements Runnable {
         if (session.estimated) seek(session.progress); else sample(session.index);
         setSpeed(session.speed);
         if (session.following) setFollow(true);
-        showMode(session.mode,session);
+        showMode(session.mode,session,null);
     }
 
     private void selectMode(int index) {
@@ -353,10 +361,10 @@ final class InspectorTrackPlayer implements Runnable {
 
     private void showMode(int destination) {
         if (mode==destination) return;
-        showMode(destination,null);
+        showMode(destination,null,null);
     }
 
-    private void showMode(int destination, Session session) {
+    private void showMode(int destination, Session session, InspectorTrackProfile.Focus reading) {
         pause();
         InspectorTrackComparison.Selection saved=session==null ? null : session.processing;
         if ((destination==2 || saved!=null) && comparison==null) {
@@ -397,7 +405,8 @@ final class InspectorTrackPlayer implements Runnable {
         // Keep the inspected point independent of the paused replay clock.
         if (mode==2) comparison.enter(prior==1 ? analysis.point() : anchor);
         else if (mode==1) {
-            if (prior==2) analysis.resumeAt(comparison.point());
+            if (reading!=null) analysis.restore(reading,true);
+            else if (prior==2) analysis.resumeAt(comparison.point());
             else analysis.enter(anchor);
         } else surface.compare(null);
     }
@@ -491,7 +500,7 @@ final class InspectorTrackPlayer implements Runnable {
     private void comparisonDetails(boolean direct) {
         InspectorSheet sheet = new InspectorSheet(u,u.s(analysis.detailsTitle()));
         if (!direct && analysis.metric() == InspectorTrackProfile.Metric.SOURCES) {
-            new InspectorTrackSourceSheet(host,track,sheet,analysis).show();
+            new InspectorTrackSourceSheet(host,track,sheet,analysis).show(host,track,scope);
             presentSheet(sheet);
             return;
         }
@@ -617,6 +626,7 @@ final class InspectorTrackPlayer implements Runnable {
         coordinate(sheet,pv_longitude,point.longitude);
         coordinate(sheet,pv_latitude,point.latitude);
         line(sheet,source,14,u.sub,false);
+        InspectorMarkEditor.add(host,sheet.content,track,scope,InspectorReviewMark.replay(track,index,estimated ? at : -1));
         if (group != null) {
             long start = track.stops.get(group.first).timeMs, end = track.stops.get(group.last).timeMs;
             boolean sameDay = history.date(start,false).equals(history.date(end,false));

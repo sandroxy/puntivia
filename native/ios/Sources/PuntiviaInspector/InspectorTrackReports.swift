@@ -49,6 +49,8 @@ struct InspectorTrackReports {
     let recording: InspectorRecordingIndex?
     private let entries: [Entry]
     private let stops: [Int?]
+    // Multiple marked ranges share this immutable index, including the complete backdrop.
+    private let totals: [(used: Int32, skipped: Int32)]
     var count: Int { entries.count }
     init(entries: [Entry], stops: [InspectorTrack.Stop], recording: InspectorRecordingIndex? = nil) {
         self.recording = recording
@@ -56,6 +58,16 @@ struct InspectorTrackReports {
         var index = [Int?](repeating:nil,count:entries.count)
         for (i,p) in stops.enumerated() { index[p.report-1] = i }
         self.stops = index
+        var used: Int32 = 0, skipped: Int32 = 0
+        var totals = [(Int32,Int32)]()
+        totals.reserveCapacity(entries.count+1)
+        totals.append((0,0))
+        for entry in entries {
+            if entry.category == "accepted" { used += 1 }
+            if entry.category == "discarded" { skipped += 1 }
+            totals.append((used,skipped))
+        }
+        self.totals = totals
     }
 
     subscript(report: Int) -> Entry { entries[report-1] }
@@ -72,15 +84,9 @@ struct InspectorTrackReports {
     }
 
     func counts(_ span: ClosedRange<Int>) -> Counts {
-        var result = Counts()
-        for n in span {
-            switch self[n].category {
-            case "accepted": result.accepted += 1
-            case "discarded": result.discarded += 1
-            default: result.failed += 1
-            }
-        }
-        return result
+        let a = totals[span.lowerBound-1], b = totals[span.upperBound]
+        let used = Int(b.used-a.used), skipped = Int(b.skipped-a.skipped)
+        return Counts(accepted:used,discarded:skipped,failed:span.count-used-skipped)
     }
 
     func page(_ range: ClosedRange<Int>, index: Int) -> ClosedRange<Int> {

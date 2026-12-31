@@ -27,6 +27,32 @@ public final class InspectorTrackReportsTest {
                 fields,Collections.emptyMap(),Collections.emptyMap()));
     }
 
+    @Test public void markedMetricsUseTheVisibleReadingAndRejectAReplacedReport() {
+        for(int i=1;i<=46;i++) append(i,i>=24 && i<=26 ? "networkCacheReplay" : "fixAccepted",
+                "1",i<27 ? "WIFI" : "NETWORK",""+i*1000,i*1000L);
+        InspectorTrack track=reader.finish();
+        var focus=new InspectorTrackProfile.Focus(track);
+        focus.compare(InspectorTrackProfile.Filter.CHANGED,23);
+        for(var metric:InspectorTrackProfile.Metric.values()) {
+            focus.metric=metric;
+            for(boolean alternate:new boolean[]{false,true}) {
+                focus.clock=alternate ? InspectorTrackIntervals.Clock.SAMPLED : InspectorTrackIntervals.Clock.RECEIVED;
+                focus.speed=alternate ? InspectorTrackSpeeds.Mode.BETWEEN : InspectorTrackSpeeds.Mode.REPORTED;
+                focus.isolated=metric==InspectorTrackProfile.Metric.SOURCES && alternate;
+                var mark=InspectorReviewMark.analysis(focus);
+                assertNotNull(mark);
+                assertEquals(focus.singlePoint() ? 27 : 23,mark.first);
+                assertEquals(27,mark.last);
+                var restored=mark.resolve(track).focus;
+                assertEquals(metric,restored.metric);
+                assertEquals(23,restored.point());
+                assertTrue(mark.matches(InspectorReviewMark.analysis(restored)));
+                assertNull(new InspectorReviewMark(mark.id,mark.reading,mark.first,mark.last,
+                        "changed",mark.endID,-1,"").resolve(track));
+            }
+        }
+    }
+
     @Test public void intervalClocksUseTheSamePlayableEndpointsAcrossDiscardedReports() {
         append(1,"fixAccepted","1","NETWORK","1000",1100);
         append(2,"sampleTimeRepeated","1","NETWORK","1000",1900);

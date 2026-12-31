@@ -294,6 +294,30 @@ final class InspectorRecordingArchiveTests: XCTestCase {
         XCTAssertThrowsError(try db.observation(index,number:2,expected:"id3"))
     }
 
+    func testMarksOnCoincidentStopsPreserveBothSidesOfAPause() throws {
+        let db = try InspectorRecordingArchive(url:nil)
+        let id = UUID(), target = InspectorReviewMark.Target(id:id,recording:true)
+        try db.append(id,[Event(.open,500,0),report(1),report(2),Event(.pause,2500,2000),
+                          Event(.open,3500,2000),report(4),report(5),Event(.end,5500,4000)])
+        let track = try db.read(id).review(db)
+        XCTAssertTrue(track.singlePlace)
+        XCTAssertEqual(track.stops[1].progressMs,track.stops[2].progressMs)
+        XCTAssertNil(InspectorReviewMark.replay(track,at:1,frame:1500))
+        let frame = try XCTUnwrap(InspectorReviewMark.replay(track,at:0,frame:500))
+        XCTAssertEqual(frame.resolve(in:track)?.frame,500)
+        for i in [1,2] {
+            let point = try XCTUnwrap(InspectorReviewMark.replay(track,at:i,frame:nil))
+            XCTAssertThrowsError(try db.editMark(target,point,replacing:nil,name:"",protecting:id))
+            try db.editMark(target,point,replacing:nil,name:"",protecting:nil)
+        }
+        XCTAssertEqual(try db.marks(target).compactMap { $0.resolve(in:track)?.point },[1,2])
+        XCTAssertFalse(try db.pinned(id,recording:true))
+        let wrong = InspectorReviewMark(id:UUID(),reading:.spacing,first:2,last:3,startID:"id2",endID:"id4",frame:nil,name:"")
+        XCTAssertNil(wrong.resolve(in:track))
+        _ = try db.delete(id,entries:8,protecting:nil)
+        XCTAssertTrue(try db.marks(target).isEmpty)
+    }
+
     func testCommittedPrefixReopensWithPauseAndSettings() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let url = dir.appendingPathComponent("archive.sqlite")

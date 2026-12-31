@@ -94,6 +94,9 @@ import PuntiviaLocation
     private let total = UILabel(), accepted = UILabel(), discarded = UILabel(), errors = UILabel()
     private let accuracy = UILabel(), speed = UILabel(), source = UILabel()
     private let nameLabel = UILabel(), name = UILabel()
+    private var marksOwner: UUID?
+    private var marksRevision = -1
+    private lazy var marks = icon("Marks","review_marks","bookmark.fill") { $0.read(reports:false,marks:true) }
     private lazy var management = icon("Manage","recording_manage","ellipsis") { $0.manage() }
     private let metrics = [UILabel(),UILabel(),UILabel()]
     private lazy var back = icon("Back","back","chevron.down") { $0.collapse() }
@@ -215,6 +218,9 @@ import PuntiviaLocation
         name.lineBreakMode = .byTruncatingTail
         name.isUserInteractionEnabled = true
         name.addGestureRecognizer(UITapGestureRecognizer(target:self,action:#selector(editName)))
+        marks.layer.cornerRadius = 12
+        marks.isHidden = true
+        panel.addSubview(marks)
         management.layer.cornerRadius = 12
         for item in [nameLabel,name,management] { panel.addSubview(item) }
         for button in [primary,finish] {
@@ -320,8 +326,10 @@ import PuntiviaLocation
         scale.frame = CGRect(x:0,y:y+112,width:width,height:72)
         row(metrics,189,19,[1,1.12,1.16])
         row([accuracy,speed,source],208,23,[1,1.12,1.16])
-        nameLabel.frame = CGRect(x:17,y:y+191,width:w-54,height:18)
-        name.frame = CGRect(x:17,y:y+209,width:w-54,height:27)
+        let space: CGFloat = marks.isHidden ? 54 : 106
+        nameLabel.frame = CGRect(x:17,y:y+191,width:w-space,height:18)
+        name.frame = CGRect(x:17,y:y+209,width:w-space,height:27)
+        marks.frame = CGRect(x:width-113,y:y+192,width:44,height:44)
         management.frame = CGRect(x:width-61,y:y+192,width:44,height:44)
         notice.frame = CGRect(x:17,y:y+237,width:w,height:44)
         primary.frame = CGRect(x:17,y:y+248+extra,width:finish.isHidden ? w : (w-10)*0.6,height:48)
@@ -587,10 +595,44 @@ import PuntiviaLocation
         }
     }
 
-    private func read(reports: Bool) {
+    private func updateMarks(_ id: UUID?) {
+        guard let id, let owner else { marks.isHidden = true; marksOwner = nil; return }
+        let archive = owner.recording
+        guard marksOwner != id || marksRevision != archive.revision else { return }
+        marksOwner = id
+        marksRevision = archive.revision
+        archive.access({ try $0.marks(.init(id:id,recording:true)).count }) { [weak self] result in
+            guard let self, self.marksOwner == id, self.runtime.hasConsent else { return }
+            switch result {
+            case .success(let count):
+                self.marks.isHidden = count == 0
+                self.marks.accessibilityValue = String(count)
+            case .failure:
+                // Keep the directory accessible. It presents the actual read error and a retry.
+                self.marks.isHidden = false
+                self.marks.accessibilityValue = nil
+            }
+            self.view.setNeedsLayout()
+        }
+    }
+
+    private func directory(_ track: InspectorTrack) {
+        guard let owner, let id = track.recording?.id else { return }
+        let sheet = InspectorMarkDirectory(context:.init(owner,.init(id:id,recording:true)),track:track,
+            close:{ [weak self] in self?.dismiss(animated:true) { self?.render() } },
+            open:{ [weak self] position in
+                self?.dismiss(animated:true) {
+                    guard let self, self.runtime.hasConsent, self.recording.capture?.id == id else { return }
+                    self.showReview(track,reports:false,start:position)
+                }
+            })
+        presentTrackSheet(sheet,reading:true)
+    }
+
+    private func read(reports: Bool, marks: Bool = false) {
         guard !reading, ended, !recording.saving, recording.storageError == nil, let data = recording.capture,
               let owner, runtime.hasConsent else { return }
-        if let review { showReview(review,reports:reports); return }
+        if let review { if marks { directory(review) } else { showReview(review,reports:reports) }; return }
         if readErrorVisible {
             mapError.isHidden = true
             readErrorVisible = false
@@ -612,13 +654,13 @@ import PuntiviaLocation
             case .success(let track):
                 self.review = track
                 if self.visible, self.view.window?.isKeyWindow == true, self.presentedViewController == nil {
-                    self.showReview(track,reports:reports)
+                    if marks { self.directory(track) } else { self.showReview(track,reports:reports) }
                 }
             }
         }
     }
 
-    private func showReview(_ track: InspectorTrack, reports: Bool, scope: InspectorReviewScope? = nil) {
+    private func showReview(_ track: InspectorTrack, reports: Bool, scope: InspectorReviewScope? = nil, start: InspectorReviewMark.Position? = nil) {
         let origin = scope ?? InspectorReviewScope(recording:recordingTitle,t:t)
         guard let owner, let index = track.recording, player == nil else { return }
         guard !reports, let playback = track.playback, let length = track.distanceMeters else {
@@ -631,7 +673,7 @@ import PuntiviaLocation
         do { try surface.beginPlayback(track) }
         catch { showError(error); return }
         scale.stopTransition()
-        let next = InspectorTrackPlayer(owner:owner,track:track,scope:origin,playback:playback,distance:length)
+        let next = InspectorTrackPlayer(owner:owner,track:track,scope:origin,playback:playback,distance:length,start:start)
         player = next
         next.attach(to:self,on:surface)
     }
@@ -715,6 +757,7 @@ import PuntiviaLocation
         background.isHidden = !recording.running || !recording.backgroundAllowed
         background.text = t(recording.deliveryReady ? "recording_scope_ready" : "recording_scope_pending")
         let saved = ended && !blocked && !busy
+        updateMarks(saved ? data?.id : nil)
         scale.canExplore = saved
         state.text = "●  " + t(Self.status(recording))
         state.textColor = mode == .failed || blocked ? .pvBad :

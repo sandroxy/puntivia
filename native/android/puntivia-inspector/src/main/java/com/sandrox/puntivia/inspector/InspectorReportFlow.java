@@ -21,6 +21,7 @@ final class InspectorReportFlow extends View {
     private final int total;
     private final List<Mark> marks = new ArrayList<>();
     private final float destination;
+    private boolean marked;
     private float pose;
     private ValueAnimator motion;
 
@@ -57,6 +58,28 @@ final class InspectorReportFlow extends View {
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 
+    static InspectorReportFlow marked(InspectorViews ui, InspectorTrackReports reports, InspectorReviewMark item) {
+        InspectorReportFlow flow=new InspectorReportFlow(ui,reports,new Span(item.first,item.last),false,0);
+        flow.marked=true;
+        return flow;
+    }
+
+    void unfold(boolean open) {
+        if(motion!=null) motion.cancel();
+        motion=ValueAnimator.ofFloat(pose,open ? 1f : 0f);
+        motion.setDuration(open ? 440 : 260);
+        motion.setInterpolator(new DecelerateInterpolator(1.35f));
+        motion.addUpdateListener(a->{
+            pose=(float)a.getAnimatedValue();
+            if(focus.count()>1) {
+                getLayoutParams().height=ui.dp(38)+Math.round(56*density*pose);
+                requestLayout();
+            }
+            invalidate();
+        });
+        motion.start();
+    }
+
     private void add(InspectorTrackReports reports, int first, int last, int limit, boolean inside) {
         int count = last-first+1, bins = Math.min(count,limit);
         for (int i=0; i<bins; i++) {
@@ -70,7 +93,7 @@ final class InspectorReportFlow extends View {
 
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        if (pose==destination) return;
+        if (marked || pose==destination) return;
         motion = ValueAnimator.ofFloat(pose,destination);
         motion.setDuration(pose<0 ? 420 : 380);
         motion.setInterpolator(new DecelerateInterpolator(1.35f));
@@ -136,11 +159,62 @@ final class InspectorReportFlow extends View {
         }
     }
 
+    /** The upper row never moves. The lower row contains only receipts between the two anchors. */
+    private void drawMarked(Canvas c,float w,float d) {
+        float unit=d/Math.max(1,total-1),y=19;
+        float x=total==1 ? w/2 : 16+unit*(focus.first-1),z=x+unit*(focus.count()-1);
+        fill(alpha(blue,64));
+        c.drawRect(16,y-.5f,w-16,y+.5f,pen);
+        for(Mark m:marks) {
+            float cx=16+(m.middle-1)*unit;
+            if(Math.min(Math.abs(cx-x),Math.abs(cx-z))>4) mark(c,cx,y,m.counts,m.inside ? .86f : .5f,true);
+        }
+        if(focus.count()==1) {
+            // One measured stop has no interval to unfold. Keep the light on its original tick.
+            c.save();
+            c.scale(1+.26f*pose,1+.26f*pose,x,y);
+            pin(c,x,y);
+            c.restore();
+            return;
+        }
+        if(pose>0) {
+            float a=x+(16-x)*pose,b=z+(w-16-z)*pose;
+            float bottom=y+56*pose,half=y+28*pose;
+            lens.rewind();
+            lens.moveTo(x,y);
+            lens.cubicTo(x,half,a,half,a,bottom);
+            lens.lineTo(b,bottom);
+            lens.cubicTo(b,half,z,half,z,y);
+            fill(blue);
+            pen.setShader(wash);
+            c.drawPath(lens,pen);
+            fill(alpha(blue,Math.round(158*Math.min(1,pose*3))));
+            pen.setStyle(Paint.Style.STROKE);
+            pen.setStrokeWidth(1);
+            c.drawPath(lens,pen);
+            float step=(b-a)/(focus.count()-1);
+            for(Mark m:marks) if(m.inside) {
+                float cx=a+(m.middle-focus.first)*step;
+                float opacity=pose*Math.min(1,Math.max(0,(Math.min(cx-a,b-cx)-5)/4));
+                mark(c,cx,bottom,m.counts,opacity,step<12);
+            }
+            pin(c,b-a<10 ? (a+b)/2 : a,bottom);
+            if(b-a>=10) pin(c,b,bottom);
+        }
+        pin(c,z-x<10 ? (x+z)/2 : x,y);
+        if(z-x>=10) pin(c,z,y);
+    }
+
     @Override protected void onDraw(Canvas c) {
         float w = getWidth()/density, d = w-32;
         if (d<=0) return;
         c.save();
         c.scale(density,density);
+        if (marked) {
+            drawMarked(c,w,d);
+            c.restore();
+            return;
+        }
         float opening = 1+Math.min(0,pose), zoom = Math.max(0,pose);
         float y = 5+opening*26, unit = d/Math.max(1,total-1);
         boolean single = focus.first==focus.last;

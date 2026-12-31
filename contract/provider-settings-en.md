@@ -46,6 +46,10 @@ History shows the first pin when the list is collapsed. When expanded, that item
 
 Unpinning removes only the shortcut. In **Manage pins**, you can briefly undo the last removal to put the item back in its original position. Undo expires after a short time or when you change another pin or leave the panel. You can still pin the item again from the archive. Deleting an archived item removes its shortcut as well. The standalone app keeps pins on the device. An embedded Inspector keeps them for the current session only.
 
+Each replayable request snapshot or recording can have multiple review marks. Marks belong to that item alone, even when two snapshots contain the same reports. Marking a reading leaves the pin order unchanged. Unpinning an item keeps its marks. Deleting the item removes them.
+
+Inspector matches reports by both ID and position in the original sequence to restore a playback point or analysis reading. The distribution follows report order, so skipped reports can appear between adjacent playback points. For an estimated position, Inspector stores references to the two endpoints and the playback offset without creating an observation. If the endpoints no longer match, Inspector reports that the original reports are unavailable. Opening a mark leaves playback paused. Opening **Track review** directly still starts at the beginning.
+
 Search reads archive summaries only. It matches names, default titles, original dates and times, sources, reasons for skipped reports and error codes. A request’s source describes its last accepted report in the summary. Renaming changes only the display name. Clear the name to restore the default title.
 
 The detail view reads the related service runs alongside the request. Reports and events received after that read stay outside the snapshot. Each comparison page shows up to four snapshots of the same request on a shared receipt-time axis. A snapshot with no retained reports has no marker. Matching names or start times cannot link two different requests.

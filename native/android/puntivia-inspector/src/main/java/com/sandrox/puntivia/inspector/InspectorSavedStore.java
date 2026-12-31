@@ -211,6 +211,7 @@ final class InspectorSavedStore {
         try {
             if(db.delete("saved.files","id=?",new String[]{id})!=1) throw new IOException("Missing snapshot");
             InspectorArchivePins.remove(db,id,false);
+            InspectorReviewMarks.clear(db,id,false);
             db.delete("saved.receipts","file=?",new String[]{id});
             db.setTransactionSuccessful();
         } finally { db.endTransaction(); }

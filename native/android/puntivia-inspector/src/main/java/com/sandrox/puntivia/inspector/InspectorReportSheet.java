@@ -40,6 +40,7 @@ final class InspectorReportSheet {
     private final int etch;
     private Runnable back;
     private Span focus;
+    private InspectorReviewMark readingMark;
     private boolean entire;
     private int focusTitle=pv_track_report_pair;
     private InspectorBackgroundSnapshot task;
@@ -79,6 +80,7 @@ final class InspectorReportSheet {
     }
 
     void focusTimeline(InspectorTrackAnalysis analysis) {
+        readingMark=InspectorReviewMark.analysis(analysis.selection());
         selectScope(analysis);
         pose = -1;
         timeline();
@@ -94,7 +96,10 @@ final class InspectorReportSheet {
         comparisonTitle(analysis.detailsTitle(),false);
         selectScope(analysis);
         analysis.readings(text -> line(text,15,etch,true),text -> line(text,14,u.ink,false),
-                text -> line(text,14,u.sub,false),() -> traceButton(() -> comparison(analysis)));
+                text -> line(text,14,u.sub,false),() -> {
+                    InspectorMarkEditor.add(host,sheet.content,track,origin,InspectorReviewMark.analysis(analysis.selection()));
+                    traceButton(() -> comparison(analysis));
+                });
     }
 
     void processing(InspectorTrackRules rules,int point) {
@@ -287,6 +292,7 @@ final class InspectorReportSheet {
         if (task == null) {
             heading();
             if (focus!=null) relation();
+            if (!entire) InspectorMarkEditor.add(host,sheet.content,track,origin,readingMark);
         } else {
             TextView caption = label(origin.title(u)+"\n"+periodTitle, 13, etch, true);
             caption.setTag("puntivia.backgroundReportScope");

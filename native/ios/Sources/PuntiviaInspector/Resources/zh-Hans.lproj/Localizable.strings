@@ -2223,7 +2223,7 @@
 "archive_pin_change" = "未能调整固定记录";
 "archive_pin_open" = "未能打开这份存档";
 "archive_unlinked" = "已取消固定，存档仍保留";
-"archive_remove_pin" = "如已固定，历史首页的对应入口也将移除。";
+"archive_remove_pin" = "资料中的标记和对应的首页固定入口将一并移除。";
 "archive_request" = "定位请求";
 "archive_save_request" = "保存这次请求";
 "archive_save_receipt" = "保存这条回包";
@@ -2268,3 +2268,24 @@
 "archive_projection" = "存档请求";
 "archive_accuracy" = "精度";
 "archive_one_count" = "%d 条回包";
+
+"review_marks" = "回看标记";
+"review_add" = "标记此处";
+"review_pair" = "标记这组数据";
+"review_edit" = "已标记";
+"review_name" = "标记名称（选填）";
+"review_remove" = "移除标记";
+"review_confirm" = "确认移除";
+"review_open" = "回到标记处";
+"review_points" = "播放点";
+"review_point" = "播放点";
+"review_reports" = "回包";
+"review_report" = "回包";
+"review_inactive" = "无法匹配原始回包";
+"review_span" = "中间 %@";
+"review_used" = "%ld 条已采用";
+"review_skipped" = "%ld 条未采用";
+"review_failed" = "%ld 条未能定位";
+"review_saved" = "保存标记";
+"review_rename" = "编辑标记";
+"review_frame" = "估算位置";

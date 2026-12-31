@@ -188,6 +188,7 @@ final class InspectorArchiveDetail {
                 sheet.onDismiss(withdrawal::close);
                 sheet.show();
             }));
+            if(!info.single && saved.track.playback!=null) page.addView(InspectorMarkDirectory.link(host,saved));
         }
         links.attach();
         if(!info.request) {

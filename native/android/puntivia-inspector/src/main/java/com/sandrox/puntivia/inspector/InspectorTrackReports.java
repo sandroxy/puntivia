@@ -124,6 +124,8 @@ final class InspectorTrackReports {
     final Span all;
     private final List<Entry> entries;
     private final int[] stops;
+    // Shared totals make each bin independent of the number of reports in a marked range.
+    private final int[] used,skipped;
 
     InspectorTrackReports(List<Entry> values,List<InspectorTrack.Stop> points) {
         this(values,points,null);
@@ -135,6 +137,13 @@ final class InspectorTrackReports {
         all = new Span(1,values.size());
         stops = new int[values.size()];
         Arrays.fill(stops,-1);
+        used=new int[values.size()+1];
+        skipped=new int[used.length];
+        for(int i=0;i<entries.size();i++) {
+            String category=entries.get(i).category;
+            used[i+1]=used[i]+("accepted".equals(category) ? 1 : 0);
+            skipped[i+1]=skipped[i]+("discarded".equals(category) ? 1 : 0);
+        }
         for (int i=0;i<points.size();i++) stops[points.get(i).report-1] = i;
     }
 
@@ -154,13 +163,9 @@ final class InspectorTrackReports {
 
     Counts counts(Span span) {
         Counts counts = new Counts();
-        for (int i=span.first;i<=span.last;i++) {
-            switch (at(i).category) {
-                case "accepted": counts.accepted++; break;
-                case "discarded": counts.discarded++; break;
-                default: counts.failed++;
-            }
-        }
+        counts.accepted=used[span.last]-used[span.first-1];
+        counts.discarded=skipped[span.last]-skipped[span.first-1];
+        counts.failed=span.count()-counts.accepted-counts.discarded;
         return counts;
     }
 }

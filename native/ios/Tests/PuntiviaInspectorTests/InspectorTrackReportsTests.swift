@@ -11,6 +11,34 @@ final class InspectorTrackReportsTests: XCTestCase {
         try reader.accept(.init(id:"row\(n)",receivedAtMs:received,outcome:outcome,fields:fields,arguments:[:],actual:[:]))
     }
 
+    func testMarkedMetricsUseTheVisibleReadingAndRejectAReplacedReport() throws {
+        var reader = try InspectorTrack.Reader(capacity:46)
+        for i in 1...46 {
+            try append(&reader,i,(24...26).contains(i) ? "networkCacheReplay" : "fixAccepted",
+                       "1",i<27 ? "wifi" : "network",String(i*1000),Int64(i*1000))
+        }
+        let track = try reader.finish()
+        var focus = InspectorTrackProfile.Focus(track:track)
+        focus.compare(.changed,at:23)
+        for metric: InspectorTrackProfile.Metric in [.spacing,.accuracy,.intervals,.speed,.sources] {
+            focus.metric = metric
+            for alternate in [false,true] {
+                focus.clock = alternate ? .sampled : .received
+                focus.speed = alternate ? .between : .reported
+                focus.isolated = metric == .sources && alternate
+                let mark = try XCTUnwrap(InspectorReviewMark.analysis(focus))
+                XCTAssertEqual(mark.span,focus.singlePoint ? 27...27 : 23...27)
+                let restored = try XCTUnwrap(mark.resolve(in:track)?.focus)
+                XCTAssertEqual(restored.metric,metric)
+                XCTAssertEqual(restored.point,23)
+                XCTAssertTrue(mark.matches(try XCTUnwrap(InspectorReviewMark.analysis(restored))))
+                let replaced = InspectorReviewMark(id:mark.id,reading:mark.reading,first:mark.first,last:mark.last,
+                                                   startID:"changed",endID:mark.endID,frame:nil,name:"")
+                XCTAssertNil(replaced.resolve(in:track))
+            }
+        }
+    }
+
     func testIntervalClocksUseTheSamePlayableEndpointsAcrossDiscardedReports() throws {
         var reader = try InspectorTrack.Reader(capacity:8)
         try append(&reader,1,"fixAccepted","1","network","1000",1100)

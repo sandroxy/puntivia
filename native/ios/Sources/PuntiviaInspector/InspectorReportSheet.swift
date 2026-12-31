@@ -42,6 +42,7 @@ import SwiftUI
         let selection: Int?
         let title: String
     }
+    var editor: InspectorMarkEditor?
     var background: Background?
     var returnToPeriods: (() -> Void)?
 
@@ -134,6 +135,7 @@ import SwiftUI
                 case .heading:
                     Text(row.text).font(UI.font(15,.semibold)).foregroundColor(UI.color(.pvEtch)).padding(.top,4)
                 case .trace:
+                    editor
                     let count = scope.count
                     Button { tracing = true } label: {
                         HStack {
@@ -277,6 +279,7 @@ import SwiftUI
             } else {
                 heading
                 if let focus { relation(focus) }
+                if !entire && readings.isEmpty { editor }
             }
             summary
             UI.rule

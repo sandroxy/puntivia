@@ -2223,7 +2223,7 @@
 "archive_pin_change" = "Could not update this pin";
 "archive_pin_open" = "Could not open this item";
 "archive_unlinked" = "Unpinned. The item is still in the archive.";
-"archive_remove_pin" = "If pinned, its shortcut will also be removed from History.";
+"archive_remove_pin" = "Any review marks and History shortcut for this item will also be removed.";
 "archive_request" = "Request";
 "archive_save_request" = "Save request";
 "archive_save_receipt" = "Save report";
@@ -2268,3 +2268,24 @@
 "archive_projection" = "Saved request";
 "archive_accuracy" = "Accuracy";
 "archive_one_count" = "%d report";
+
+"review_marks" = "Review marks";
+"review_add" = "Mark this point";
+"review_pair" = "Mark this pair";
+"review_edit" = "Marked";
+"review_name" = "Mark name (optional)";
+"review_remove" = "Remove mark";
+"review_confirm" = "Confirm removal";
+"review_open" = "Open here";
+"review_points" = "Playback points";
+"review_point" = "Playback point";
+"review_reports" = "Reports";
+"review_report" = "Report";
+"review_inactive" = "Original reports unavailable";
+"review_span" = "%@ in between";
+"review_used" = "%ld used";
+"review_skipped" = "%ld skipped";
+"review_failed" = "%ld failed";
+"review_saved" = "Save mark";
+"review_rename" = "Edit mark";
+"review_frame" = "Estimated position";

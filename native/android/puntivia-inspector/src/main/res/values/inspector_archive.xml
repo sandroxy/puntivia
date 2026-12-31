@@ -72,5 +72,25 @@
     <string name="pv_archive_pin_change">Could not update this pin</string>
     <string name="pv_archive_pin_open">Could not open this item</string>
     <string name="pv_archive_unlinked">Unpinned. The item is still in the archive.</string>
-    <string name="pv_archive_remove_pin">If pinned, its shortcut will also be removed from History.</string>
+    <string name="pv_archive_remove_pin">Any review marks and History shortcut for this item will also be removed.</string>
+    <string name="pv_review_marks">Review marks</string>
+    <string name="pv_review_add">Mark this point</string>
+    <string name="pv_review_pair">Mark this pair</string>
+    <string name="pv_review_edit">Marked</string>
+    <string name="pv_review_name">Mark name (optional)</string>
+    <string name="pv_review_remove">Remove mark</string>
+    <string name="pv_review_confirm">Confirm removal</string>
+    <string name="pv_review_open">Open here</string>
+    <string name="pv_review_points">Playback points</string>
+    <string name="pv_review_point">Playback point</string>
+    <string name="pv_review_reports">Reports</string>
+    <string name="pv_review_report">Report</string>
+    <string name="pv_review_inactive">Original reports unavailable</string>
+    <string name="pv_review_span">%s in between</string>
+    <string name="pv_review_used">%d used</string>
+    <string name="pv_review_skipped">%d skipped</string>
+    <string name="pv_review_failed">%d failed</string>
+    <string name="pv_review_saved">Save mark</string>
+    <string name="pv_review_rename">Edit mark</string>
+    <string name="pv_review_frame">Estimated position</string>
 </resources>

@@ -18,7 +18,7 @@ import UIKit
 
     func begin(in canvas: UIView, scale: InspectorReceiptScale, received: Int64, destination: UIView) {
         guard !UIAccessibility.isReduceMotionEnabled, let origin = scale.position(of:received),
-              let panel = scale.superview, ruler.bounds.width > 0 else { finish(); return }
+              let panel = scale.superview, !ruler.isHidden, ruler.bounds.width > 0 else { finish(); return }
         let start = scale.convert(origin,to:canvas)
         let target = ruler.convert(ruler.needleEnd,to:canvas)
         let frame = panel.convert(panel.bounds,to:canvas)

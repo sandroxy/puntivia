@@ -138,6 +138,12 @@ import SQLite3
                     InspectorReportSheet(track:data,origin:scope,pair:nil,readings:[],
                         journal:.saved(screen.owner.recording,saved.item.id),t:t,close:{ inspecting = false },reveal:nil)
                 }
+                if !item.single, let playback = data.playback, let distance = data.distanceMeters {
+                    InspectorArchiveMarkLink(context:.init(screen.owner,.init(id:saved.item.id,recording:false)),track:data) { start in
+                        guard screen.owner.runtime.hasConsent, screen.presentedViewController == nil else { return }
+                        InspectorTrackPlayer.open(screen,track:data,scope:scope,playback:playback,distance:distance,start:start)
+                    }
+                }
             }
             if !item.request { UI.separator(inset:0).padding(.top,10) }
         }

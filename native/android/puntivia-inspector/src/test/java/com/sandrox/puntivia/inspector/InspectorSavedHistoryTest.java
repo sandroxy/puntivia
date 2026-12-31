@@ -206,6 +206,73 @@ public final class InspectorSavedHistoryTest {
         }
     }
 
+    @Test public void markedPairReopensFromFrozenReportsRegardlessOfPinAndPlaybackPosition() throws Exception {
+        File file=new File(directory.getRoot(),"records");
+        long time=1798693200000L,now=time+900000;
+        Record request=row("s:w",time,"stopped","recordKind","request","profile","watch","session","s","callbackCount","431");
+        InspectorReviewMark.Target target;
+        try(var source=new InspectorHistoryDatabase(null); var db=new InspectorRecordingArchive(file,1024*1024)) {
+            source.saveRequests(List.of(request),List.of(),now);
+            List<Record> records=new ArrayList<>();
+            for(int i=1;i<=431;i++) {
+                records.add(row("p"+i,time+i*2000+105,i>=24 && i<=26 ? "networkCacheReplay":"fixAccepted",
+                        "session","s","attempt","1","sequence",""+i,"requestIDs","s:w",
+                        "longitude",Double.toString(121.470+Math.min(i,80)*0.00002+(i>=27 ? 0.0012 : 0)),
+                        "latitude","31.23","coordinateSystem","wgs84","sampledAtMs",Long.toString(time+i*2000),
+                        "source",i<27 ? "wifi":"network","accuracyMeters",i==27 ? "54":"12","speedMetersPerSecond","1.3"));
+            }
+            source.append(records,now);
+            var all=new InspectorHistoryFilter(null,null,null,null,null,null,null,null,false);
+            var view=source.evidence(request,new InspectorRequestEvidence.Link(all,Collections.emptyMap(),null),now).get(0);
+            var batch=source.collect(new InspectorSavedHistory.Draft(request,view,false),now);
+            target=new InspectorReviewMark.Target(db.snapshots.save(batch,"",now,true).id,false);
+            var track=db.snapshots.read(db.pins.page(0,null).items.get(0)).track;
+            var focus=new InspectorTrackProfile.Focus(track);
+            focus.compare(InspectorTrackProfile.Filter.ALL,23);
+            var pair=InspectorReviewMark.analysis(focus);
+            assertEquals(23,pair.first);
+            assertEquals(27,pair.last);
+            assertEquals(3,track.reports.counts(new InspectorTrackReports.Span(pair.first,pair.last)).discarded);
+            db.marks.edit(target,pair,null,"  gap  ",null);
+            assertThrows(android.database.sqlite.SQLiteConstraintException.class,()->db.marks.edit(target,pair,null,"copy",null));
+            focus.metric=InspectorTrackProfile.Metric.INTERVALS;
+            focus.clock=InspectorTrackIntervals.Clock.RECEIVED;
+            var clock=InspectorReviewMark.analysis(focus);
+            db.marks.edit(target,clock,null,"",null);
+            // Equal request and endpoint IDs do not make two saved snapshots interchangeable.
+            source.append(row("p432",now,"sampleOutOfOrder","session","s","requestIDs","s:w"),now);
+            var next=source.evidence(request,new InspectorRequestEvidence.Link(all,Collections.emptyMap(),null),now).get(0);
+            var data=source.collect(new InspectorSavedHistory.Draft(request,next,false),now);
+            var other=new InspectorReviewMark.Target(db.snapshots.save(data,"",now,false).id,false);
+            assertNotEquals(target.id,other.id);
+            assertTrue(db.marks.read(other).isEmpty());
+            focus.compare(InspectorTrackProfile.Filter.ALL,23);
+            var otherPair=InspectorReviewMark.analysis(focus);
+            assertTrue(otherPair.matches(pair));
+            db.marks.edit(other,otherPair,null,"later",null);
+            db.snapshots.delete(other.id);
+            assertTrue(db.marks.read(other).isEmpty());
+            db.pins.set(target.id,false,false,null);
+            source.clear();
+        }
+        try(var db=new InspectorRecordingArchive(file,1024*1024)) {
+            var marks=db.marks.read(target);
+            assertEquals(2,marks.size());
+            assertEquals("gap",marks.get(0).name);
+            var track=db.snapshots.read(db.page(null,"",0,now+1,0).items.get(0)).track;
+            assertEquals(23,marks.get(0).resolve(track).focus.displayedPair().end);
+            assertEquals(InspectorTrackIntervals.Clock.RECEIVED,marks.get(1).resolve(track).focus.clock);
+            db.marks.edit(target,marks.get(0),marks.get(0),"signal",null);
+            assertThrows(IOException.class,()->db.marks.edit(target,marks.get(0),marks.get(0),null,null));
+            db.marks.edit(target,marks.get(1),marks.get(1),null,null);
+            assertEquals(1,db.marks.read(target).size());
+            assertEquals("signal",db.marks.read(target).get(0).name);
+            db.snapshots.delete(target.id);
+            assertTrue(db.marks.read(target).isEmpty());
+            assertThrows(IOException.class,()->db.marks.edit(target,marks.get(0),null,"",null));
+        }
+    }
+
     @Test public void fullRequestAndOneReceiptSurviveOrdinaryEvictionIndependently() throws Exception {
         File file=new File(directory.getRoot(),"records");
         Record request=row("s:a",100,"active","recordKind","request","session","s","attemptKeys","s:1","callbackCount","3");

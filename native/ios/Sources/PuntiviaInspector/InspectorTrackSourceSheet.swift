@@ -8,6 +8,7 @@ import SwiftUI
     let track: InspectorTrack
     let point: Int
     let t: InspectorText
+    var editor: InspectorMarkEditor?
     let isolate: (InspectorTrackSources.Group) -> Void
     let inspect: (Int) -> Void
     @State private var selection: Int?
@@ -34,6 +35,7 @@ import SwiftUI
                     }
                 }
             }
+            if row == data.row(at:point) { editor }
             details(data.groups[row])
             Divider()
             note("track_source_guide")

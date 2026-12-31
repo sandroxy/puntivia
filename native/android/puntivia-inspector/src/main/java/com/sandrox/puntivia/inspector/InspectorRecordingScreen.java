@@ -17,7 +17,9 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
     final InspectorTrackMap surface;
     private final InspectorReceiptScale scale;
     private final ScrollView panel;
-    private final ImageView follow, full, management;
+    private final ImageView follow, full, management, marks;
+    private long marksRevision=-1;
+    private String marksOwner;
     private final TextView title, name, total, notice, scope, background;
     private final LinearLayout statusRow;
     private final int compactHeight, noticeHeight;
@@ -228,6 +230,16 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         name.setTextSize(TypedValue.COMPLEX_UNIT_PX,u.dp(17)*Math.min(1.18f,config.fontScale));
         naming.addView(name,new LinearLayout.LayoutParams(-1,u.dp(27)));
         naming.setOnClickListener(v -> editName());
+        marks = u.icon(R.drawable.pv_bookmark_filled,u.ink);
+        marks.setContentDescription(u.s(pv_review_marks));
+        marks.setPadding(u.dp(12),u.dp(12),u.dp(12),u.dp(12));
+        InspectorActionButton.style(marks,u,false,false,12,InspectorActionButton.Elevation.ON_FACE);
+        u.markAction(marks,"recordingMarks");
+        marks.setOnClickListener(v->read(false,true));
+        LinearLayout.LayoutParams link=new LinearLayout.LayoutParams(u.dp(44),u.dp(44));
+        link.rightMargin=u.dp(8);
+        identity.addView(marks,link);
+        marks.setVisibility(View.GONE);
         management = new ImageView(u.context);
         management.setImageResource(R.drawable.pv_more);
         management.setContentDescription(u.s(pv_recording_manage));
@@ -525,9 +537,23 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         if (host.trackPlayer == null) returnPeriod = null;
     }
 
-    private void read(boolean reports) {
+    private void updateMarks(String id) {
+        if(id==null) { marksOwner=null; marks.setVisibility(View.GONE); return; }
+        if(id.equals(marksOwner) && marksRevision==host.recording.libraryRevision) return;
+        marksOwner=id;
+        marksRevision=host.recording.libraryRevision;
+        host.recording.access(db->db.marks.read(new InspectorReviewMark.Target(id,true)).size(),(count,error)->{
+            if(!host.runtime.hasConsent() || !id.equals(marksOwner)) return;
+            marks.setVisibility(error!=null || count>0 ? View.VISIBLE : View.GONE);
+            marks.setContentDescription(u.s(pv_review_marks)+(error==null ? " · "+count : ""));
+        });
+    }
+
+    private void read(boolean reports) { read(reports,false); }
+
+    private void read(boolean reports,boolean directory) {
         if (reading || !ended() || recording.saving || recording.storageError!=null) return;
-        if (review!=null) { showReview(reports); return; }
+        if (review!=null) { showReview(reports,directory); return; }
         InspectorRecording.Capture data=recording.capture;
         if (readErrorVisible) {
             mapError.setVisibility(View.GONE);
@@ -548,11 +574,18 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
                 return;
             }
             review=track;
-            if (visible && host.trackPlayer==null) showReview(reports);
+            if (visible && host.trackPlayer==null) showReview(reports,directory);
         });
     }
 
-    private void showReview(boolean reports) {
+    private void showReview(boolean reports,boolean directory) {
+        if(directory) {
+            String id=review.recording.id;
+            sheet=new InspectorMarkDirectory(host,new InspectorReviewMark.Target(id,true),review).show(mark->{
+                if(isShowing() && recording.capture!=null && id.equals(recording.capture.id)) presentReview(review,null,mark);
+            },()->{ if(isShowing()) render(); });
+            return;
+        }
         if (reports || review.playback==null) {
             sheet=new InspectorSheet(u,u.s(pv_track_reports));
             new InspectorReportSheet(host,review,InspectorReviewScope.recording(recordingTitle()),sheet,null).timeline();
@@ -561,6 +594,10 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
     }
 
     void presentReview(InspectorTrack data, InspectorTrackPlayer.Session session) {
+        presentReview(data,session,null);
+    }
+
+    private void presentReview(InspectorTrack data, InspectorTrackPlayer.Session session, InspectorReviewMark.Position mark) {
         if (host.trackPlayer!=null || !host.runtime.hasConsent()) return;
         if (!surface.canPlay(data)) {
             showError(new LocationProblem("mapUnavailable","recording","Recording positions unavailable"));
@@ -569,7 +606,7 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         if (returnPeriod == null) review=data;
         scale.stopTransition();
         if (session!=null) frame.setVisibility(View.INVISIBLE);
-        InspectorTrackPlayer.open(this,data,session);
+        InspectorTrackPlayer.open(this,data,session,mark);
     }
 
     void transition(LinearLayout next,ScrollView destination,InspectorTrackRuler ruler,long received) {
@@ -677,6 +714,7 @@ final class InspectorRecordingScreen extends InspectorTrackWindow implements Run
         }
         updateNotice();
         boolean saved=ended() && !blocked && !busy;
+        updateMarks(saved && recording.capture!=null ? recording.capture.id : null);
         scale.setClickable(saved);
         state.setText(u.s(pv_recording_status,u.s(status(recording))));
         state.setTextColor(mode==State.FAILED || blocked ? u.bad :

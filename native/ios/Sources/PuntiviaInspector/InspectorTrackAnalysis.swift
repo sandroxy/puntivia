@@ -218,6 +218,15 @@ import UIKit
         refresh(seek:false)
     }
 
+    var mark: InspectorReviewMark? { InspectorReviewMark.analysis(focus) }
+
+    func restore(_ reading: Profile.Focus) {
+        focus = reading
+        atReading = true
+        configure()
+        refresh(seek:false)
+    }
+
     func enter(at index: Int) {
         focus.compare(.all,at:index)
         focus.clock = track.receiptTimeline ? .received : .sampled

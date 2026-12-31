@@ -34,6 +34,7 @@ final class InspectorRecordingArchive implements AutoCloseable {
     private final long maxBytes;
     final InspectorSavedStore snapshots;
     final InspectorArchivePins pins;
+    final InspectorReviewMarks marks;
 
     InspectorRecordingArchive(File file, long bytes) throws IOException {
         if (file != null && !file.getParentFile().isDirectory() && !file.getParentFile().mkdirs())
@@ -42,6 +43,7 @@ final class InspectorRecordingArchive implements AutoCloseable {
         try {
             snapshots = new InspectorSavedStore(database,file);
             pins = new InspectorArchivePins(database,snapshots);
+            marks = new InspectorReviewMarks(database,snapshots);
             maxBytes = database.setMaximumSize(bytes);
             database.execSQL("PRAGMA auto_vacuum=INCREMENTAL");
             database.execSQL("CREATE TABLE IF NOT EXISTS recordings(id TEXT PRIMARY KEY,started INTEGER NOT NULL,name TEXT," +
@@ -313,6 +315,7 @@ final class InspectorRecordingArchive implements AutoCloseable {
             if (database.delete("recordings","id=? AND entries=?",new String[]{id,Integer.toString(entries)})!=1)
                 throw new IOException("Recording missing or changed");
             InspectorArchivePins.remove(database,id,true);
+            InspectorReviewMarks.clear(database,id,true);
             database.delete("events","recording=?",new String[]{id});
             if (hasIndex()) database.delete("previews","id=?",new String[]{id});
             near = nearLimit();

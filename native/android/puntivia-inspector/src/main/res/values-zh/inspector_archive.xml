@@ -72,5 +72,25 @@
     <string name="pv_archive_pin_change">未能调整固定记录</string>
     <string name="pv_archive_pin_open">未能打开这份存档</string>
     <string name="pv_archive_unlinked">已取消固定，存档仍保留</string>
-    <string name="pv_archive_remove_pin">如已固定，历史首页的对应入口也将移除。</string>
+    <string name="pv_archive_remove_pin">资料中的标记和对应的首页固定入口将一并移除。</string>
+    <string name="pv_review_marks">回看标记</string>
+    <string name="pv_review_add">标记此处</string>
+    <string name="pv_review_pair">标记这组数据</string>
+    <string name="pv_review_edit">已标记</string>
+    <string name="pv_review_name">标记名称（选填）</string>
+    <string name="pv_review_remove">移除标记</string>
+    <string name="pv_review_confirm">确认移除</string>
+    <string name="pv_review_open">回到标记处</string>
+    <string name="pv_review_points">播放点</string>
+    <string name="pv_review_point">播放点</string>
+    <string name="pv_review_reports">回包</string>
+    <string name="pv_review_report">回包</string>
+    <string name="pv_review_inactive">无法匹配原始回包</string>
+    <string name="pv_review_span">中间 %s</string>
+    <string name="pv_review_used">%d 条已采用</string>
+    <string name="pv_review_skipped">%d 条未采用</string>
+    <string name="pv_review_failed">%d 条未能定位</string>
+    <string name="pv_review_saved">保存标记</string>
+    <string name="pv_review_rename">编辑标记</string>
+    <string name="pv_review_frame">估算位置</string>
 </resources>

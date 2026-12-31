@@ -215,6 +215,75 @@ final class InspectorSavedHistoryTests: XCTestCase {
         XCTAssertEqual(try reopened.pins(page:0,excluding:nil).total,49)
     }
 
+    func testMarkedPairReopensFromFrozenReportsRegardlessOfPinAndPlaybackPosition() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString,isDirectory:true)
+        defer { try? FileManager.default.removeItem(at:folder) }
+        let file = folder.appendingPathComponent("records")
+        let source = try InspectorHistoryDatabase(url:nil)
+        let time: Int64 = 1798693200000
+        let now = time + 900000
+        let request = row("s:w",time,"stopped",["recordKind":"request","profile":"watch","session":"s","callbackCount":"431"])
+        try source.saveRequests([request],events:[],now:now)
+        var records = [InspectorHistoryRecord]()
+        for i in 1...431 {
+            let fields = ["session":"s","attempt":"1","sequence":String(i),"requestIDs":"s:w",
+                          "longitude":String(121.470 + Double(min(i,80))*0.00002 + (i>=27 ? 0.0012 : 0)),
+                          "latitude":"31.23","coordinateSystem":"wgs84","sampledAtMs":String(time+Int64(i)*2000),
+                          "source":i<27 ? "wifi":"network","accuracyMeters":i==27 ? "54":"12","speedMetersPerSecond":"1.3"]
+            records.append(row("p\(i)",time+Int64(i)*2000+105,(24...26).contains(i) ? "networkCacheReplay":"fixAccepted",fields))
+        }
+        try source.append(records,now:now)
+        let view = try source.evidence(request,link:.init(.init()),now:now)[0]
+        let batch = try source.collect(.init(request,evidence:view,interrupted:false),now:now)
+        let target: InspectorReviewMark.Target
+        do {
+            let db = try InspectorRecordingArchive(url:file)
+            target = .init(id:try db.save(batch,name:"",stored:now,pin:true).id,recording:false)
+            let item = try XCTUnwrap(db.pins(page:0,excluding:nil).items.first)
+            let track = try XCTUnwrap(db.saved(item).track)
+            var focus = InspectorTrackProfile.Focus(track:track)
+            focus.compare(.all,at:23)
+            let pair = try XCTUnwrap(InspectorReviewMark.analysis(focus))
+            XCTAssertEqual(pair.span,23...27)
+            XCTAssertEqual(track.reports.counts(pair.span).discarded,3)
+            try db.editMark(target,pair,replacing:nil,name:"  gap  ",protecting:nil)
+            XCTAssertThrowsError(try db.editMark(target,pair,replacing:nil,name:"copy",protecting:nil))
+            focus.metric = .intervals
+            focus.clock = .received
+            let clock = try XCTUnwrap(InspectorReviewMark.analysis(focus))
+            try db.editMark(target,clock,replacing:nil,name:"",protecting:nil)
+            // Another snapshot of the same request may contain the exact same point IDs.
+            try source.append(row("p432",now,"sampleOutOfOrder",["session":"s","requestIDs":"s:w"]),now:now)
+            let next = try source.evidence(request,link:.init(.init()),now:now)[0]
+            let data = try source.collect(.init(request,evidence:next,interrupted:false),now:now)
+            let other = InspectorReviewMark.Target(id:try db.save(data,name:"",stored:now).id,recording:false)
+            XCTAssertNotEqual(target,other)
+            XCTAssertTrue(try db.marks(other).isEmpty)
+            focus.compare(.all,at:23)
+            let otherPair = try XCTUnwrap(InspectorReviewMark.analysis(focus))
+            XCTAssertTrue(otherPair.matches(pair))
+            try db.editMark(other,otherPair,replacing:nil,name:"later",protecting:nil)
+            try db.deleteSaved(other.id)
+            XCTAssertTrue(try db.marks(other).isEmpty)
+            try db.setPin(target.id,recording:false,pinned:false,protecting:nil)
+        }
+        try source.clear()
+        let db = try InspectorRecordingArchive(url:file)
+        let marks = try db.marks(target)
+        XCTAssertEqual(marks.map(\.name),["gap",""])
+        let item = try XCTUnwrap(db.page(excluding:nil,search:"",from:0,until:now+1,page:0).items.first)
+        let track = try XCTUnwrap(db.saved(item).track)
+        XCTAssertEqual(marks[0].resolve(in:track)?.focus?.displayedPair?.end,23)
+        XCTAssertEqual(marks[1].resolve(in:track)?.focus?.clock,.received)
+        try db.editMark(target,marks[0],replacing:marks[0],name:"signal",protecting:nil)
+        XCTAssertThrowsError(try db.editMark(target,marks[0],replacing:marks[0],name:nil,protecting:nil))
+        try db.editMark(target,marks[1],replacing:marks[1],name:nil,protecting:nil)
+        XCTAssertEqual(try db.marks(target).map(\.name),["signal"])
+        try db.deleteSaved(target.id)
+        XCTAssertTrue(try db.marks(target).isEmpty)
+        XCTAssertThrowsError(try db.editMark(target,marks[0],replacing:nil,name:"",protecting:nil))
+    }
+
     func testFullFrozenRequestAndOneReceiptSurviveOrdinaryEvictionIndependently() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString,isDirectory:true)
         defer { try? FileManager.default.removeItem(at:url) }
